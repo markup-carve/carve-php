@@ -374,9 +374,6 @@ trait CompareRules5
      */
     private function resyncNextConstructLine(array $es, array $as, Cursor $at): bool
     {
-        if (($es[$at->i] ?? null)?->kind === NodeType::Text) {
-            return false;
-        }
         $i = self::nextBreak($es, $at->i + 1);
         $j = self::nextBreak($as, $at->j);
         if ($i === count($es) || $j === count($as) || $es[$i]->type !== $as[$j]->type) {

@@ -46,7 +46,7 @@ final class WriterUnheldLeaf6832Test extends TestCase
     public function testSlashWrapperKeepsLinkUrlEscapes(): void
     {
         $source = "= \\/[\\`a](https:\\/\\/x)\\/ a`\n";
-        $expected = "= \\/[\\`a](https:\\/\\/x)/ a\\`\n";
+        $expected = "= \\/[\\`a](https:\\/\\/x)/ a`\n";
 
         self::assertSame($expected, Carve::format($source));
     }

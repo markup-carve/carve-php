@@ -608,7 +608,7 @@ final class HubImporterTest extends TestCase
     {
         $cases = [
             "a\\]{.c}\n" => "a[\\]]{.c}\n",
-            "{=x}\\]{.c}\n" => "{=x}[\\]]{.c}\n",
+            "{=x}\\]{.c}\n" => "\\{=x}[\\]]{.c}\n",
             "(x)\\]{.c}\n" => "(x)[\\]]{.c}\n",
             "a{x}\n" => "a{x}\n",
         ];

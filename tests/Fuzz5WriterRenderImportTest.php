@@ -44,8 +44,10 @@ final class Fuzz5WriterRenderImportTest extends TestCase
 
     public function testTreeWriteKeepsTheEscapesOfACaptionMarkAndADefinitionShape(): void
     {
+        // carve#6579 ruling B: the tree write of `#1` is the carve-js one; fmt keeps its form until carve-php#7219.
+        $written = ["![]()\n^ #1 \\# x\n" => "![]()\n^ \\#1 \\# x\n"];
         foreach (["Text\n\n![]()\n^ Fig \\#\n", "![]()\n^ a \\# b\n", "![]()\n^ #1 \\# x\n", "[^1]\\: n\nx\n"] as $source) {
-            self::assertSame($source, Carve::write(Carve::parse($source)));
+            self::assertSame($written[$source] ?? $source, Carve::write(Carve::parse($source)));
             self::assertSame($source, Carve::format($source));
         }
         self::assertSame("[^1]\\: n\nx\n", Carve::format(" [^1]: n\nx\n"));

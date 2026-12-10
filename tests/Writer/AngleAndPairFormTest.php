@@ -44,7 +44,7 @@ final class AngleAndPairFormTest extends TestCase
             'angle around no url closed by the next text' => [[$t('<a.b'), $t('>')], "<a.b>\n"],
             'angle in link text with a url body' => [[$link($t('<http:a')), $t('>')], "[\\<http:a](x)>\n"],
             'angle in link text with an email body' => [[$link($t('<a@b')), $t('.c>')], "[<a@b](x).c>\n"],
-            'angle in link text with a cross-reference' => [[$em($link($t('-</#'))), $t('/>')], "{/[-\\</#](x)/}/>\n"],
+            'angle in link text with a cross-reference' => [[$em($link($t('-</#'))), $t('/>')], "{/[-\\<\\/#](x)/}/>\n"],
             'angle before code' => [[$t('<a'), ['type' => 'code', 'value' => 'x'], $t('>')], "<a`x`>\n"],
             'angle in emphasis before its closer' => [[$em($t('<a')), $t('>')], "/<a/>\n"],
             'slash in link text' => [[$em($t('e '), $link($t('a/b')), $t(' f'))], "/e [a/b](x) f/\n"],

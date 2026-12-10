@@ -58,8 +58,7 @@ trait WriteLocalAndUnspelledRepair
      *     string|null,
      *     array<string, string>|null,
      *     MarkedBare|null,
-     *     array<string, array<int, true>>|null,
-     *     bool
+     *     array<string, array<int, true>>|null
      * }|\MarkupCarve\Carve\Writer\WriteResult
      */
     private function checkedLocalRound(
@@ -99,7 +98,6 @@ trait WriteLocalAndUnspelledRepair
             $bareFails,
         );
         $needsKindRound = (new OwnMarkPair($this->nodeRead))->atRisk($tree, $localEscapes);
-        $conservativeLater = false;
         if ($read !== null && $bareSource !== null && $readPrint !== $treePrint) {
             $bare = $this->markedCandidate($tree, $layout, $options, [], $bareSource);
             $markedBare = [$bareSource, $bare];
@@ -113,7 +111,7 @@ trait WriteLocalAndUnspelledRepair
             unset($bareCompared, $bare);
         }
         $noteRound = $noteSource && $localDecided !== [];
-        $local = $localEscapes === [] || $pairsOnly || $this->localLayers($parsed);
+        $local = $localEscapes === [] || $pairsOnly;
         if ($local && !$needsKindRound && !$noteRound && $this->takesLocalForm($unchecked, $undecided, $localDecided)) {
             $procedure = $parsed === null && $removed === []
                 ? $this->suppliedProcedure($tree, $layout, $options, $result, $localEscapes, $localOwn, $pairEscapes, $treePrint)
@@ -130,24 +128,10 @@ trait WriteLocalAndUnspelledRepair
                 return $this->withPrunedNoteCarets($result, $treePrint, $options, $parsed);
             }
         }
-        if ($undecided && $this->localLayers($parsed) && !$needsKindRound && !$noteRound) {
-            // C2-W-088: a bracket the plan left bare stays bare where the form reads back; otherwise the rounds
-            // below go on from the bare form, which is this local form where the plan placed no escape.
-            if ($pairsOnly || $this->readsBack($result->source, $treePrint, $options, ($localEscapes ?? []) === [])) {
-                $procedure = $removed === []
-                    ? $this->suppliedProcedure($tree, $layout, $options, $result, $localEscapes ?? [], $localOwn, $pairEscapes, $treePrint)
-                    : null;
-
-                return $procedure ?? $this->withPrunedNoteCarets($result, $treePrint, $options, $parsed);
-            }
-            // C2-W-088: the rounds decide the brackets the plan left open, as in carve-js; the conservative form, which
-            // escapes every undecided bracket, stands only where they stop.
-            $conservativeLater = !$cellTicks;
-        }
 
         return [
             $bareSource, $bareRanges, $read, $readPrint, $readParts,
-            $markedBare, $localEscapes ?? null, $conservativeLater,
+            $markedBare, $localEscapes ?? null,
         ];
     }
 
@@ -192,7 +176,6 @@ trait WriteLocalAndUnspelledRepair
         $readPrint = null;
         $readParts = null;
         $needsKindRound = false;
-        $conservativeLater = false;
         if (
             $localEscapes !== [] && !$pairsOnly && !$gluedNodesOnly
             && ($this->takesLocalForm($unchecked, $undecided, $localDecided) || $undecided)
@@ -219,7 +202,6 @@ trait WriteLocalAndUnspelledRepair
      * @param array<string, mixed> $options
      * @param string|null $unsettled
      * @param bool $cellTicks
-     * @param bool $conservativeLater
      * @param string $treePrint
      * @param bool $risk
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
@@ -234,7 +216,6 @@ trait WriteLocalAndUnspelledRepair
         WriteResult $result,
         bool $risk,
         string $treePrint,
-        bool $conservativeLater,
         bool $cellTicks,
         ?string $unsettled,
         ?array $spans,
@@ -243,13 +224,10 @@ trait WriteLocalAndUnspelledRepair
         if ($repaired === null) {
             // C2-W-125, case eight: the conservative form escapes the bracket of every `^[`, which lets a caret pair the
             // span of a text `^[` keeps ordinary open.
-            if (($cellTicks || $conservativeLater) && !RepairPlanner::hasTextNoteBeforeCaretPair($this->nodeRead, $tree)) {
+            if ($cellTicks && !RepairPlanner::hasTextNoteBeforeCaretPair($this->nodeRead, $tree)) {
                 // The local write left the cell backticks to the rounds, so the conservative form stands where they stop.
                 $result = $this->conservativeWrite($original, $originalLayout, $options, $treePrint)[0];
                 $fallback = $this->conservativeFallback($result, $risk, $original, $treePrint, $options);
-                if ($conservativeLater && ($result->diagnostics !== [] || $fallback !== null)) {
-                    return $result;
-                }
             }
 
             return $this->unrepairedOr($fallback, $tree, $unsettled === null ? $result : new WriteResult($unsettled, []), $options);
@@ -445,6 +423,7 @@ trait WriteLocalAndUnspelledRepair
             $refused = $refused || $w->refused() || $w->exhausted();
             array_push($losses, ...$w->lossLog);
             $between = substr($bare, $at, $start - $at);
+            $between = $this->firstGroupGap($between, $w->blankFirst, $written);
             $form = implode("\n", $w->lines);
             // A standalone group can need a line-one guard that the document's existing gap already supplies.
             $joined .= $between . $this->groupFormAfterGap($form, $between);
@@ -561,6 +540,22 @@ trait WriteLocalAndUnspelledRepair
         }
 
         return ltrim(substr($trimmed, $mismatch), " \t") === ltrim(substr($written, $mismatch), " \t") ? $written : $trimmed;
+    }
+
+    /**
+     * C2-W-005: the first group stands below one blank line only where its passes put it there (carve-js `blankFirst`),
+     * not where its bare form needed one.
+     */
+    private function firstGroupGap(string $between, bool $blankFirst, bool $written): string
+    {
+        if ($written) {
+            return $between;
+        }
+        if ($between === "\n" && !$blankFirst) {
+            return '';
+        }
+
+        return $between === '' && $blankFirst ? "\n" : $between;
     }
 
     private function groupFormAfterGap(string $form, string $between): string

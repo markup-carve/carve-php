@@ -37,8 +37,8 @@ final class SmartRunAcrossNodesTest extends TestCase
         return [
             'a trademark over two text nodes' => [[$t('x(t'), $t('m)y')], "x\\(tm)y\n"],
             'a trademark over three text nodes' => [[$t('x('), $t('t'), $t('m)y')], "x\\(tm)y\n"],
-            'an ellipsis over two text nodes' => [[$t('x.'), $t('..y')], "x\\...y\n"],
-            'an ellipsis over three text nodes' => [[$t('x.'), $t('.'), $t('.y')], "x\\...y\n"],
+            'an ellipsis over two text nodes' => [[$t('x.'), $t('..y')], "x\\.\\..y\n"],
+            'an ellipsis over three text nodes' => [[$t('x.'), $t('.'), $t('.y')], "x\\.\\.\\.y\n"],
             'dots before an ellipsis node' => [[$t('x..'), $ellipsis, $t('y')], "x\\.\\....y\n"],
             'a dot after an ellipsis node' => [[$t('x'), $ellipsis, $t('.y')], "x....y\n"],
             'a long dot run over two text nodes' => [
@@ -46,7 +46,7 @@ final class SmartRunAcrossNodesTest extends TestCase
                 'x\\...\\...\\...\\...\\.\\...' . "y\n",
             ],
             'a double arrow over two text nodes' => [[$t('x=='), $t('>y')], "x\\==>y\n"],
-            'a double arrow over three text nodes' => [[$t('x='), $t('='), $t('>y')], "x\\==>y\n"],
+            'a double arrow over three text nodes' => [[$t('x='), $t('='), $t('>y')], "x\\=\\=>y\n"],
             'a double arrow into a node' => [[$t('x=='), $greaterEqual, $t('y')], "x\\==>=y\n"],
             'an en dash before a closing angle' => [[$t('x'), $en, $t('>y')], "x--\\>y\n"],
             'a leftwards arrow before a closing angle' => [[$t('x'), $left, $t('>y')], "x<--\\>y\n"],

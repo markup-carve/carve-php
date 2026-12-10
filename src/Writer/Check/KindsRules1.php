@@ -239,15 +239,7 @@ trait KindsRules1
     private static function hyphenRun(KindBlock $block, int $index, int $at): array
     {
         $value = self::textOf($block, $index);
-        $start = $at;
-        while ($start > 0 && $value[$start - 1] === '-') {
-            $start--;
-        }
-        $end = $at + 1;
-        $valueLength = strlen($value);
-        while ($end < $valueLength && $value[$end] === '-') {
-            $end++;
-        }
+        [$start, $end] = $block->hyphenRun($index, $value, $at);
         $before = $start === 0 ? self::runOver($block, $index, -1) : 0;
         $after = $end === strlen($value) ? self::runOver($block, $index, 1) : 0;
 

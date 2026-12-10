@@ -161,16 +161,6 @@ trait WriteCheckInitialization
     }
 
     /**
-     * C2-W-088: a local form of a parse with escapes goes through the Stage B passes, as every checked group does in
-     * carve-js. A form whose only escapes are the C2-W-146 pair escapes is the bare form and its pair escapes, which
-     * the passes write too. A supplied tree keeps the local layers until carve-php#7210.
-     */
-    private function localLayers(?string $parsed): bool
-    {
-        return $parsed === null;
-    }
-
-    /**
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
@@ -290,7 +280,7 @@ trait WriteCheckInitialization
         // punctuation in its strings takes no escape decision that could misread.
         // Without the source, a braced opener in the text of its span goes to the rounds as a parse's tree does, and any
         // other tree is read back (C2-W-002).
-        $local = $localEscapes === [] || $pairsOnly || $this->localLayers($parsed);
+        $local = $localEscapes === [] || $pairsOnly;
         if ($unchecked && $local && $this->readsBackUnread($tree, $parsed, $result, $options)) {
             $procedure = !$this->bareRepeats($tree, $localEscapes, $localOwn, $pairEscapes, $localSpelling, $pairsOnly)
                 ? $this->suppliedProcedure($tree, $layout, $options, $result, $localEscapes, $localOwn, $pairEscapes) : null;
@@ -345,7 +335,7 @@ trait WriteCheckInitialization
         }
         [
             $bareSource, $bareRanges, $read, $readPrint, $readParts,
-            $markedBare, $localEscapes, $conservativeLater,
+            $markedBare, $localEscapes,
         ] = $localRound;
         $spans = null;
         if (getenv('CARVE_LEGACY_REPAIR') === false) {
@@ -394,7 +384,6 @@ trait WriteCheckInitialization
             $result,
             $risk,
             $treePrint,
-            $conservativeLater,
             $cellTicks,
             $unsettled,
             $spans,

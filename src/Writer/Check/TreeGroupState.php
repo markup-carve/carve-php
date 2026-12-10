@@ -337,10 +337,12 @@ final class TreeGroupState
      * @param array<string, \MarkupCarve\Carve\Writer\Check\Node> $paragraphs
      * @param array<string, array{int, int}> $ranges
      * @param list<int> $lineStarts
+     * @param string $compactNodes The packed inline node starts of the candidate (`RepairTrace::decode()`).
      */
-    public function notePlaces(array $paragraphs, array $ranges, array $lineStarts): void
+    public function notePlaces(array $paragraphs, array $ranges, array $lineStarts, string $compactNodes = ''): void
     {
         $starts = TreeGroupWriter::firstOffsets($paragraphs, $ranges);
+        $nodeStarts = $this->nodeStarts($compactNodes);
         foreach ($paragraphs as $path => $node) {
             $start = $starts[$path] ?? null;
             if ($start === null) {
@@ -356,11 +358,55 @@ final class TreeGroupState
                     $high = $middle - 1;
                 }
             }
+            // A paragraph that opens with an inline node starts at its opener, not at its first text (carve-js `starts`).
+            $start = $this->firstNodeOnLine($nodeStarts, $lineStarts[$line], $start);
             $column = $start - $lineStarts[$line];
             if ($column < WriterState::PLACE_COLUMNS) {
                 $this->w->starts[] = [$node, $line * WriterState::PLACE_COLUMNS + $column];
             }
         }
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function nodeStarts(string $compact): array
+    {
+        $places = [];
+        for ($at = 0, $length = strlen($compact); $at + 12 <= $length; $at += 12) {
+            $entry = unpack('Nhigh/Nlow', substr($compact, $at, 8));
+            $high = $entry['high'] ?? null;
+            $low = $entry['low'] ?? null;
+            if (is_int($high) && is_int($low)) {
+                $places[] = ($high << 32) | $low;
+            }
+        }
+        sort($places);
+
+        return $places;
+    }
+
+    /**
+     * The first inline node start in `[$lineStart, $start]`, else `$start`.
+     *
+     * @param list<int> $places
+     * @param int $start
+     * @param int $lineStart
+     */
+    private function firstNodeOnLine(array $places, int $lineStart, int $start): int
+    {
+        $low = 0;
+        $high = count($places);
+        while ($low < $high) {
+            $middle = ($low + $high) >> 1;
+            if ($places[$middle] < $lineStart) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        return isset($places[$low]) && $places[$low] < $start ? $places[$low] : $start;
     }
 
     /**

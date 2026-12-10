@@ -482,19 +482,27 @@ trait WriteCandidateAndSourceRules
         $joined = $source;
         $source = $this->keptAbove($source, $layout, $w);
         // C2-W-099: a first block that would read as another tree on line 1 stands below one blank line.
-        $first = $children[0] ?? null;
-        $opener = LineShapes::frontmatter($source, 0, (int)strpos($source, "\n")) !== null;
-        if ($opener && !$this->nodeRead->is($first, NodeType::Frontmatter)) {
-            $source = "\n" . $source;
-        }
-        // A text U+FEFF is a byte order mark only at byte zero. Keep it behind one blank line there.
-        if (str_starts_with($source, "\u{FEFF}")) {
-            $source = "\n" . $source;
+        if (($options['__group'] ?? false) !== true) {
+            $source = $this->blankFirst($source, $children[0] ?? null);
         }
         $this->record($w, $joined, $source);
         $this->keepRanges($keepRanges, $w, $joined, $source);
 
         return new WriteResult($source, $w->losses);
+    }
+
+    /**
+     * C2-W-099: a first block that would read as another tree on line 1 stands below one blank line. A text U+FEFF is
+     * a byte order mark only at byte zero, so it stands there too.
+     */
+    private function blankFirst(string $source, ?Node $first): string
+    {
+        $opener = LineShapes::frontmatter($source, 0, (int)strpos($source, "\n")) !== null;
+        if ($opener && !$this->nodeRead->is($first, NodeType::Frontmatter)) {
+            return "\n" . $source;
+        }
+
+        return str_starts_with($source, "\u{FEFF}") ? "\n" . $source : $source;
     }
 
     /**
