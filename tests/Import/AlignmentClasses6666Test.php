@@ -165,4 +165,24 @@ final class AlignmentClasses6666Test extends TestCase
             self::assertStringContainsString('.text-center', $source);
         }
     }
+
+    public function testCssAllResetsAlignmentAccordingToOrderAndPriority(): void
+    {
+        $host = new PhpImport(alignmentClasses: ['left' => 'text-left']);
+        $cases = [
+            ['text-align:left; all:initial', false],
+            ['all:initial; text-align:left', true],
+            ['text-align:left!important; all:initial', true],
+            ['text-align:left; all:initial!important', false],
+            ['text-align:left; all:bogus', true],
+        ];
+        foreach ($cases as [$style, $mapped]) {
+            $html = '<p style="' . $style . '">x</p>';
+            $source = Carve::importDocument($html, new Options(), $host)->source;
+            self::assertSame($mapped, str_contains($source, '.text-left'), $style);
+            if (!$mapped) {
+                self::assertStringContainsString('style="' . $style . '"', $source);
+            }
+        }
+    }
 }
