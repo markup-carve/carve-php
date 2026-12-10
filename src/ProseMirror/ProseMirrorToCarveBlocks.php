@@ -62,7 +62,7 @@ trait ProseMirrorToCarveBlocks
         foreach (Kit::nodes($pm['marks'] ?? null) as $index => $mark) {
             $this->collectIgnored($mark, $path . '/marks/' . $index);
         }
-        foreach ($this->content($pm) as $index => $child) {
+        foreach (self::content($pm) as $index => $child) {
             $this->collectIgnored($child, $path . '/content/' . $index);
         }
     }
@@ -92,7 +92,7 @@ trait ProseMirrorToCarveBlocks
      *
      * @return array<array<string, mixed>>
      */
-    private function content(array $pm): array
+    private static function content(array $pm): array
     {
         return Kit::nodes($pm['content'] ?? null);
     }
@@ -104,7 +104,7 @@ trait ProseMirrorToCarveBlocks
      */
     private function isPlaceholder(array $pm): bool
     {
-        if (($pm['type'] ?? null) !== 'paragraph' || $this->content($pm) !== []) {
+        if (($pm['type'] ?? null) !== 'paragraph' || self::content($pm) !== []) {
             return false;
         }
 
@@ -221,7 +221,7 @@ trait ProseMirrorToCarveBlocks
     private function saveMapped(array $pm, MappingEntry $entry, string $position, string $pointer): array
     {
         $type = Kit::str($pm['type'] ?? null);
-        $content = $this->content($pm);
+        $content = self::content($pm);
         if ($entry->as === null) {
             [$node, $call] = $this->mappedCallbackNode($pm, $entry, $position, $pointer);
 
@@ -331,7 +331,7 @@ trait ProseMirrorToCarveBlocks
     {
         $node = $this->with(['type' => $type], Kit::treeFields(Kit::carveOf($pm)));
 
-        return $node + ['children' => $this->blocks($this->content($pm), $pointer)];
+        return $node + ['children' => $this->blocks(self::content($pm), $pointer)];
     }
 
     /**
@@ -342,7 +342,7 @@ trait ProseMirrorToCarveBlocks
      */
     private function captioned(array $pm, string $pointer): ?array
     {
-        $content = $this->content($pm);
+        $content = self::content($pm);
         $node = isset($content[0]) ? $this->block($content[0], $pointer . '/content/0') : null;
         $caption = $content[1] ?? null;
         // An empty caption the editor made (to fill the wrapper) is no caption.
@@ -379,7 +379,7 @@ trait ProseMirrorToCarveBlocks
     private function textOf(array $pm): string
     {
         $text = '';
-        foreach ($this->content($pm) as $child) {
+        foreach (self::content($pm) as $child) {
             $text .= Kit::str($child['text'] ?? null);
         }
 
@@ -403,7 +403,7 @@ trait ProseMirrorToCarveBlocks
                 $node[$key] = $attrs[$key];
             }
         }
-        $node['children'] = $this->inlines($this->content($pm), $pointer);
+        $node['children'] = $this->inlines(self::content($pm), $pointer);
 
         return $node;
     }
@@ -480,10 +480,10 @@ trait ProseMirrorToCarveBlocks
                 $node[$key] = $attrs[$key];
             }
         }
-        $content = $this->content($pm);
+        $content = self::content($pm);
         $offset = 0;
         if (($content[0]['type'] ?? null) === 'carveTitle') {
-            $title = $this->inlines($this->content($content[0]), $pointer . '/content/0');
+            $title = $this->inlines(self::content($content[0]), $pointer . '/content/0');
             if ($title !== []) {
                 $node['title'] = $title;
             }
@@ -517,7 +517,7 @@ trait ProseMirrorToCarveBlocks
      */
     private function filled(array $pm): bool
     {
-        return array_filter($this->content($pm), fn (array $c): bool => !$this->isPlaceholder($c)) !== [];
+        return array_filter(self::content($pm), fn (array $c): bool => !$this->isPlaceholder($c)) !== [];
     }
 
     /**
@@ -531,7 +531,7 @@ trait ProseMirrorToCarveBlocks
         $fields = Kit::treeFields(Kit::carveOf($pm));
         // An item with nothing in it is what Enter or a toggle leaves behind, unless it was loaded empty.
         $items = array_filter(
-            $this->content($pm),
+            self::content($pm),
             fn (array $item): bool => (Kit::carveOf($item)['$empty'] ?? null) === true || $this->filled($item),
         );
         if ($items === []) {
@@ -590,7 +590,7 @@ trait ProseMirrorToCarveBlocks
                 $child['task'] = ['mark' => $checked ? 'x' : ' '];
             }
         }
-        $child['children'] = $this->blocks($this->content($item), $pointer);
+        $child['children'] = $this->blocks(self::content($item), $pointer);
 
         return $child;
     }

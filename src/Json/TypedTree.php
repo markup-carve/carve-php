@@ -125,16 +125,6 @@ final class TypedTree
     }
 
     /**
-     * Read one encoded node while releasing its arrays as children become typed nodes.
-     *
-     * @param array<array-key, DecodedValue> $tree
-     */
-    public static function consumeNode(array &$tree): TypedNode
-    {
-        return (new self(true, true))->taken($tree);
-    }
-
-    /**
      * @param array<array-key, DecodedValue> $value
      */
     private function taken(array &$value): TypedNode

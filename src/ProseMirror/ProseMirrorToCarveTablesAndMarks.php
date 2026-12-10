@@ -29,9 +29,9 @@ trait ProseMirrorToCarveTablesAndMarks
             $sections = [['type' => 'table_body']];
         }
         $pmRows = [];
-        foreach ($this->content($pm) as $at => $row) {
+        foreach (self::content($pm) as $at => $row) {
             $kept = array_filter(
-                $this->content($row),
+                self::content($row),
                 fn (array $cell): bool => (Kit::carveOf($cell)['$pad'] ?? null) !== true || $this->filled($cell),
             );
             $pmRows[] = [
@@ -306,7 +306,7 @@ trait ProseMirrorToCarveTablesAndMarks
      */
     private function cell(array $pm, string $pointer): array
     {
-        $content = $this->cellContent($this->content($pm));
+        $content = $this->cellContent(self::content($pm));
         $single = count(array_filter($content, fn (array $c): bool => !$this->isPlaceholder($c))) === 1;
         $children = [];
         foreach ($content as $at => $child) {
@@ -314,7 +314,7 @@ trait ProseMirrorToCarveTablesAndMarks
                 continue;
             }
             $node = isset($child['$run'])
-                ? $this->tag(['type' => 'paragraph', 'children' => $this->inlines($this->content($child), $pointer, $at)], $pointer)
+                ? $this->tag(['type' => 'paragraph', 'children' => $this->inlines(self::content($child), $pointer, $at)], $pointer)
                 : $this->block($child, $pointer . '/content/' . $at);
             if ($node === null) {
                 continue;
@@ -679,7 +679,7 @@ trait ProseMirrorToCarveTablesAndMarks
      */
     private function legacyText(array $pm, array $attrs): string
     {
-        return $this->content($pm) !== [] ? $this->textOf($pm) : Kit::str($attrs['content'] ?? null);
+        return self::content($pm) !== [] ? $this->textOf($pm) : Kit::str($attrs['content'] ?? null);
     }
 
     /**
