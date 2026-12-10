@@ -414,11 +414,6 @@ final class ReadonlyTransforms
             }
             $all[] = $transform;
         }
-        foreach ($all as $transform) {
-            if ($transform->transform instanceof EngineViewTransform) {
-                return null;
-            }
-        }
 
         return $all;
     }
@@ -550,9 +545,15 @@ final class ReadonlyTransforms
     {
         $this->ran = true;
         try {
-            $result = $transform->transform instanceof ScopedViewTransform
-                ? $transform->transform->transformIn($view, null, new ViewTypography($this->opts->smartTypography, $this->opts->quotes))
-                : $transform->transform->transform($view);
+            $result = match (true) {
+                $transform->transform instanceof ScopedViewTransform => $transform->transform->transformIn(
+                    $view,
+                    null,
+                    new ViewTypography($this->opts->smartTypography, $this->opts->quotes),
+                ),
+                $transform->transform instanceof EngineViewTransform => $transform->transform->checked($view, $this->readerOptions()),
+                default => $transform->transform->transform($view),
+            };
         } catch (Throwable $thrown) {
             $this->replayed[$at] = new DocumentTransform($transform->name, new ReplayedViewTransform($view, $thrown));
 
