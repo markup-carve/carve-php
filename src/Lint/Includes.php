@@ -13,8 +13,6 @@ use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\IncludeSite;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Extension\ClaimReplay;
-use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -123,20 +121,10 @@ final class Includes
         $engineOptions = ['includes' => $config] + array_intersect_key($this->options, ['extensions' => true, 'headingIds' => true]);
         $opts = Options::from($engineOptions, ['parse', 'resolve']);
         $parse = new TypedParse($opts);
-        $replay = null;
         if ($parse->takes($source) || $parse->takesClaimed()) {
-            try {
-                return $parse->parse($source, true);
-            } catch (TypedClaimFallback $fallback) {
-                $replay = $fallback->replay;
-            }
+            return $parse->parse($source, true);
         }
-        ClaimReplay::$pending = $replay;
-        try {
-            $parsed = Engine::parseWithDiagnostics($source, $engineOptions);
-        } finally {
-            ClaimReplay::$pending = null;
-        }
+        $parsed = Engine::parseWithDiagnostics($source, $engineOptions);
 
         return new ParseResult(
             TypedSources::typed(

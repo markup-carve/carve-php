@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
+use LogicException;
+use MarkupCarve\Carve\Ast\DistinctNodes;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -12,7 +14,6 @@ use MarkupCarve\Carve\Extension\ClaimLog;
 use MarkupCarve\Carve\Extension\ClaimScan;
 use MarkupCarve\Carve\Extension\RefusedClaimReport;
 use MarkupCarve\Carve\Extension\SlotCopies;
-use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Extension\TypedClaims;
 use MarkupCarve\Carve\Html\Typed\TypedResultWriter;
 use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
@@ -25,6 +26,7 @@ use MarkupCarve\Carve\Layout\TypedLayoutBuilder;
 use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\ParseResult;
+use MarkupCarve\Carve\Resolve\ResolveResults;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 
 /**
@@ -216,7 +218,15 @@ final readonly class TypedParse
             $linkKeys += $included->ownLinkKeys;
         }
 
-        return new TypedClaims($extensions, $names, $linkKeys, $this->claimQuotes, $this->slotCopies, $expander !== null);
+        return new TypedClaims(
+            $extensions,
+            $names,
+            $linkKeys,
+            $this->claimQuotes,
+            $this->slotCopies,
+            $expander !== null,
+            $this->options->rendered,
+        );
     }
 
     /**
@@ -285,7 +295,7 @@ final readonly class TypedParse
     private function claimed(Document $doc, TypedClaims $claims): Document
     {
         $claimed = $claims->apply($doc);
-        if ($claims->claimedInHeading()) {
+        if ($claims->resolvesAgain()) {
             $claimed = $this->resolvedAgain($claimed, $claims);
         }
         if ($this->claimLog !== null) {
@@ -296,18 +306,21 @@ final readonly class TypedParse
     }
 
     /**
-     * The engine resolves after the claims (C2-X-032): heading ids and keys read the claimed nodes.
-     *
-     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
+     * The engine resolves after the claims (C2-X-032), visiting the view of each extension node.
      */
     private function resolvedAgain(Document $claimed, TypedClaims $claims): Document
     {
+        if ($claims->sharesNodes()) {
+            $claimed = (new DistinctNodes())->of($claimed);
+        }
         try {
-            $resolution = (new TypedViewResolver($this->options, expandUses: false))->resolve($claimed);
-        } catch (UnsupportedNode) {
-            throw new TypedClaimFallback($claims->replay());
+            // A whole tree with snippet uses unread walks every kind and refuses none.
+            $resolution = (new TypedViewResolver($this->options, wholeTree: true, expandUses: false))->resolve($claimed);
+        } catch (UnsupportedNode $refused) {
+            throw new LogicException('A whole-tree resolve refused a node', 0, $refused);
         }
 
-        return (new TypedResultWriter($resolution))->document($claimed);
+        // The engine resolves once, after the claims: a node outside the views keeps no result of the parse's resolve.
+        return (new TypedResultWriter($resolution, new ResolveResults(columns: false)))->document($claimed);
     }
 }

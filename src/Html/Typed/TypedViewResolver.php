@@ -381,6 +381,10 @@ final class TypedViewResolver
         if ($node instanceof SnippetUse || $node instanceof SnippetDefinition) {
             return [null, []];
         }
+        if ($this->inDefinition && $this->walker !== null && ($node instanceof BlockExtension || $node instanceof InlineExtension)) {
+            // A definition resolves for its copies, through every list of an extension node it holds.
+            return [$node->attrs, $this->walker->children($node)];
+        }
         try {
             return $this->viewChildrenOf($node, $claimed);
         } catch (UnsupportedNode $refused) {
@@ -646,6 +650,11 @@ final class TypedViewResolver
 
     private function captionOf(object $node): ?Caption
     {
+        if ($node instanceof BlockExtension) {
+            // A whole tree numbers a claimed fence's caption through its extension node, as the engine does.
+            return $this->walker === null ? null : $this->extensionView?->captionedFence($node)?->caption;
+        }
+
         return $node instanceof Paragraph || $node instanceof CodeBlock || $node instanceof BlockQuote || $node instanceof Table
             || $node instanceof FigureGroup || $node instanceof IncludeNode ? $node->caption : null;
     }

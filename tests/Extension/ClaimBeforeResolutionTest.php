@@ -137,8 +137,10 @@ final class ClaimBeforeResolutionTest extends TestCase
             return new BlockExtension(children: [], name: 'm.item', version: '1', fallback: $fallback);
         };
 
-        $tree = $this->assertEngineTree($source, $rebuild);
+        // C2-A-138: the engine leaks the position of the link the transform rebuilt into an unpositioned tree.
+        $tree = $this->assertEngineTree($source, $rebuild, withoutPositions: true);
         self::assertStringContainsString('"href":"/url"', $tree);
+        self::assertStringNotContainsString('"pos"', $tree);
     }
 
     public function testAnUnpositionedParseHandsTheTransformThePositionsTheEngineHandsIt(): void
@@ -182,8 +184,9 @@ final class ClaimBeforeResolutionTest extends TestCase
     /**
      * @param string $source
      * @param \Closure(\MarkupCarve\Carve\Ast\Generated\Div): \MarkupCarve\Carve\Ast\Generated\BlockExtension $transform
+     * @param bool $withoutPositions Compare with the engine tree without the positions it leaks into an unpositioned tree.
      */
-    private function assertEngineTree(string $source, Closure $transform): string
+    private function assertEngineTree(string $source, Closure $transform, bool $withoutPositions = false): string
     {
         $definition = new ExtensionDefinition(
             'm.item',
@@ -197,6 +200,9 @@ final class ClaimBeforeResolutionTest extends TestCase
             },
         );
         $engine = Carve::encodeTree(TypedTree::fromInternal(Engine::parse($source, ['extensions' => [$definition]], false), null));
+        if ($withoutPositions) {
+            $engine = (string)preg_replace('/"pos":\{[^}]*\},/', '', $engine);
+        }
         $typed = Carve::encodeTree(Carve::parse($source, new Options(extensions: [$definition]), false));
 
         self::assertSame($engine, $typed);

@@ -25,7 +25,6 @@ use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ReplayedViewTransform;
-use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Extension\View\ScopedViewTransform;
 use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
@@ -150,13 +149,7 @@ final class ReadonlyTransforms
             return null;
         }
         $ownLines = $html->ownLines($this->opts, true);
-        try {
-            $parsed = $parse->parse($source, true, $ownLines);
-        } catch (TypedClaimFallback $fallback) {
-            $this->claimReplay = $fallback->replay;
-
-            return null;
-        }
+        $parsed = $parse->parse($source, true, $ownLines);
 
         return $this->fromParsed($html, $parsed, $source, $all, $ownLines);
     }

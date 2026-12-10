@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Resolve\ResolveResults;
 
 /**
  * Writes the results of a TypedResolution into the nodes of the view it resolved, as the engine's resolve stage
@@ -28,7 +29,12 @@ use MarkupCarve\Carve\Ast\NodeWalker;
  */
 final class TypedResultWriter
 {
-    public function __construct(private readonly TypedResolution $resolution)
+    /**
+     * @param \MarkupCarve\Carve\Html\Typed\TypedResolution $resolution
+     * @param \MarkupCarve\Carve\Resolve\ResolveResults|null $unvisited Clears the results of a node the resolve did not
+     *   visit; null keeps them as the tree holds them.
+     */
+    public function __construct(private readonly TypedResolution $resolution, private readonly ?ResolveResults $unvisited = null)
     {
     }
 
@@ -77,7 +83,7 @@ final class TypedResultWriter
     {
         $resolution = $this->resolution;
         if (!$resolution->visited($node)) {
-            return $node;
+            return $this->unvisited?->cleared($node) ?? $node;
         }
 
         return match (true) {

@@ -8,20 +8,12 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
 use MarkupCarve\Carve\Ast\Generated\Div;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Image;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\Math;
-use MarkupCarve\Carve\Ast\Generated\TableColumn;
-use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Resolve\ResolveResults;
 use WeakMap;
 
 /**
@@ -49,11 +41,19 @@ final class UnresolvedClaim
      */
     private WeakMap $known;
 
+    /**
+     * The transform built a node the resolve would still fill, so the tree resolves again after the claims.
+     */
+    public bool $built = false;
+
+    private ResolveResults $results;
+
     public function __construct(Node $claimed)
     {
+        $this->results = new ResolveResults();
         $this->originals = new WeakMap();
         $this->known = new WeakMap();
-        $this->view = (new ChildListRewriter($this->cleared(...)))->rewrite($this->unresolved($claimed));
+        $this->view = (new ChildListRewriter($this->cleared(...)))->rewrite($this->results->cleared($claimed));
         $views = (new NodeWalker($this->view))->walk();
         foreach ((new NodeWalker($claimed))->walk() as $node) {
             $copy = $views->current();
@@ -101,7 +101,7 @@ final class UnresolvedClaim
     /**
      * The transform's result with each copy it kept replaced by the resolved node, where the engine resolves after
      * the claims: a parse resolves only the fallback, a render view all but the slots, a render the whole node. A node
-     * the transform built that the resolve would still fill throws `TypedClaimFallback`.
+     * the transform built that the resolve would still fill sets `$built`.
      */
     public function resolved(BlockExtension|InlineExtension $node, SlotCopies $mode): BlockExtension|InlineExtension
     {
@@ -131,14 +131,12 @@ final class UnresolvedClaim
      */
     private function cleared(array $items, ChildSlot $slot): array
     {
-        return array_map($this->unresolved(...), $items);
+        return array_map($this->results->cleared(...), $items);
     }
 
     /**
      * @param list<\MarkupCarve\Carve\Ast\Node> $items
      * @param \MarkupCarve\Carve\Ast\ChildSlot $slot
-     *
-     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
      *
      * @return list<\MarkupCarve\Carve\Ast\Node>
      */
@@ -146,56 +144,12 @@ final class UnresolvedClaim
     {
         $out = [];
         foreach ($items as $item) {
-            if (!isset($this->known[$item]) && $this->pending($item)) {
-                throw new TypedClaimFallback();
+            if (!$this->built && !isset($this->known[$item]) && $this->results->pending($item)) {
+                $this->built = true;
             }
             $out[] = $this->originals[$item] ?? $item;
         }
 
         return $out;
-    }
-
-    /**
-     * A node the resolve would write to: one the transform built carries no result of it yet.
-     */
-    private function pending(Node $node): bool
-    {
-        return match (true) {
-            $node instanceof FootnoteRef, $node instanceof InlineFootnote => $node->number === null,
-            $node instanceof Heading => $node->generatedId === null,
-            $node instanceof CaptionNumber => $node->n === null,
-            $node instanceof Math => $node->numberPrefix !== null && $node->number === null,
-            $node instanceof Link => $node->key !== null && $node->namespace === 'link' && $node->href === null,
-            $node instanceof Image => $node->key !== null && $node->namespace === 'link' && $node->src === null,
-            $node instanceof Xref => $node->href === null,
-            default => false,
-        };
-    }
-
-    private function unresolved(Node $node): Node
-    {
-        return match (true) {
-            $node instanceof FootnoteRef, $node instanceof InlineFootnote => $node->number === null ? $node : $node->withNumber(null),
-            $node instanceof Heading => $node->generatedId === null ? $node : $node->withGeneratedId(null),
-            $node instanceof CaptionNumber => $node->n === null ? $node : $node->withN(null),
-            $node instanceof Math => $node->numberPrefix === null || $node->number === null ? $node : $node->withNumber(null),
-            default => $this->unreferenced($node),
-        };
-    }
-
-    /**
-     * The targets of reference links and images, cross-references and table columns.
-     */
-    private function unreferenced(Node $node): Node
-    {
-        return match (true) {
-            $node instanceof Link => $node->key === null || $node->namespace !== 'link' ? $node : $node->withHref(null)->withTooltip(null),
-            $node instanceof Image => $node->key === null || $node->namespace !== 'link' ? $node : $node->withSrc(null)->withTooltip(null),
-            $node instanceof Xref => $node->href === null ? $node : $node->withHref(null),
-            $node instanceof TableColumn => $node->resolvedAlign === null && $node->resolvedValign === null
-                ? $node
-                : $node->withResolvedAlign(null)->withResolvedValign(null),
-            default => $node,
-        };
     }
 }
