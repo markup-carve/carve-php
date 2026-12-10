@@ -43,7 +43,6 @@ use MarkupCarve\Carve\RenderView;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use Throwable;
 use UnexpectedValueException;
-use WeakMap;
 
 /**
  * C2-X-053 to C2-X-055 on readonly nodes: the typed parse (or an unchanged `parse()` result) is the render view, each
@@ -75,11 +74,9 @@ final class ReadonlyTransforms
     private ?IncludeReplay $includeReplay = null;
 
     /**
-     * The snippet definitions at the top of the view the transforms were handed.
-     *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition, true>|null
+     * The snippet nodes of a changed view (C2-N-095), read against the view the transforms were handed.
      */
-    private ?WeakMap $authored = null;
+    private ?TypedUnexpandedSnippets $unexpanded = null;
 
     private ?TypedViewCopies $copies = null;
 
@@ -277,9 +274,11 @@ final class ReadonlyTransforms
         ?OwnLines $ownLines,
         array $expansion = [],
     ): ?RenderResult {
-        if ($this->holdsRefusedKinds($final->children)) {
+        // A copy of a snippet an include defines resolves in the scopes around that file, which only the engine keeps.
+        if ($this->copies !== null && $this->unexpanded?->included === true) {
             return null;
         }
+        $final = $this->unexpanded?->rewrite($final) ?? $final;
         try {
             $resolution = (new TypedViewResolver($this->opts))->resolve($final);
         } catch (UnsupportedNode) {
@@ -292,8 +291,10 @@ final class ReadonlyTransforms
         if ($out === null) {
             return null;
         }
-        // The expansion's losses come before the render's own (C2-N-093).
-        $out = $expansion === [] ? $out : new TypedRendered($out->html, array_values([...$expansion, ...$out->losses]), $out->authored);
+        // The expansion's losses come before the render's own (C2-N-093), then those of the snippet nodes a transform
+        // inserted (C2-N-095).
+        $first = [...$expansion, ...$this->unexpanded->losses ?? []];
+        $out = $first === [] ? $out : new TypedRendered($out->html, array_values([...$first, ...$out->losses]), $out->authored);
 
         return $this->result($final, $out, $entries, $suppressed, $source, $shifted);
     }
@@ -487,13 +488,7 @@ final class ReadonlyTransforms
         $changedView = false;
         $entries = [];
         $beforeIds = null;
-        // The definitions of the view are the authored ones; the engine reports a definition a transform adds.
-        $this->authored = new WeakMap();
-        foreach ($view->children as $child) {
-            if ($child instanceof SnippetDefinition) {
-                $this->authored[$child] = true;
-            }
-        }
+        $this->unexpanded = new TypedUnexpandedSnippets($view);
         foreach ($transforms as $i => $transform) {
             try {
                 $changed = $this->run($i, $transform, $view);
@@ -585,8 +580,6 @@ final class ReadonlyTransforms
     /**
      * How often each authored id occurs in the nodes the render walks.
      *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode A kind only the engine path walks.
-     *
      * @return array<string, int>
      */
     private function authoredIds(Document $doc): array
@@ -595,11 +588,8 @@ final class ReadonlyTransforms
         $pending = $doc->children;
         while ($pending !== []) {
             $node = array_pop($pending);
-            if ($this->resolvedAgain($node)) {
-                throw new UnsupportedNode();
-            }
-            // C2-N-090: a definition renders nothing, so its ids take no place.
-            if ($node instanceof SnippetDefinition) {
+            // C2-N-090: a definition renders nothing, so its ids take no place; a use is written as its spelling.
+            if ($node instanceof SnippetDefinition || $node instanceof SnippetUse) {
                 continue;
             }
             [$attrs, $children] = $this->viewChildrenOf($node, $this->opts->rendered !== []);
@@ -610,16 +600,6 @@ final class ReadonlyTransforms
         }
 
         return $counts;
-    }
-
-    /**
-     * The kinds the engine expands again on a changed view, which the readonly renderer reads as the parse expanded
-     * them: snippets. TypedViewResolver derives every other result again, per file of an expanded include (C2-N-053).
-     */
-    private function resolvedAgain(object $node): bool
-    {
-        return $node instanceof SnippetUse
-            || ($node instanceof SnippetDefinition && ($this->authored === null || !isset($this->authored[$node])));
     }
 
     /**
@@ -682,31 +662,5 @@ final class ReadonlyTransforms
         $this->copies = new TypedViewCopies($tree);
 
         return $this->copies->losses($expansion, $expanded, $view);
-    }
-
-    /**
-     * A view that holds a kind resolved again takes the engine path before any transform runs.
-     *
-     * @param array<object> $nodes
-     */
-    private function holdsRefusedKinds(array $nodes): bool
-    {
-        try {
-            $pending = $nodes;
-            while ($pending !== []) {
-                $node = array_pop($pending);
-                if ($this->resolvedAgain($node)) {
-                    return true;
-                }
-                if ($node instanceof SnippetDefinition) {
-                    continue;
-                }
-                array_push($pending, ...$this->viewChildrenOf($node, $this->opts->rendered !== [])[1]);
-            }
-        } catch (UnsupportedNode) {
-            return true;
-        }
-
-        return false;
     }
 }
