@@ -8,7 +8,6 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Options;
@@ -16,7 +15,7 @@ use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -58,7 +57,10 @@ final class ReadonlyIncludeScopesTest extends TestCase
         $readonly = (new ReadonlyHtml())->result($doc, $options);
 
         self::assertNotNull($readonly);
-        self::assertSame(Engine::renderWithDiagnostics(TypedSources::input($doc), $options)->html, $readonly->html);
+        self::assertSame(
+            EngineOracleFixture::load('ReadonlyIncludeScopesTest/decoded')[$this->dataName()],
+            $readonly->html,
+        );
         self::assertStringContainsString('<a href="/inner">k</a>', $readonly->html);
     }
 
@@ -73,7 +75,10 @@ final class ReadonlyIncludeScopesTest extends TestCase
         $readonly = (new ReadonlyTransforms())->of($source, [$append], $options, null);
 
         self::assertNotNull($readonly);
-        self::assertSame(Engine::renderWithDocumentTransforms($source, [$append], $options)->html, $readonly->html);
+        self::assertSame(
+            EngineOracleFixture::load('ReadonlyIncludeScopesTest/changed-view')[$this->dataName()],
+            $readonly->html,
+        );
         self::assertStringContainsString('<p>After.</p>', $readonly->html);
     }
 

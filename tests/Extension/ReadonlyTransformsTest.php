@@ -465,7 +465,10 @@ final class ReadonlyTransformsTest extends TestCase
         self::assertSame($expected['diagnostics'], self::encoded($result->diagnostics));
         self::assertStringContainsString('<a href="/url">k</a>', $result->html);
         self::assertNotNull($own);
-        self::assertSame(Engine::renderWithDocumentTransforms("{{ b.crv }}\n", [$append], $options)->html, $own->html);
+        self::assertSame(
+            EngineOracleFixture::load('ReadonlyTransformsTest/own-include')['b.crv'],
+            $own->html,
+        );
         self::assertStringContainsString('<a href="/own">k</a>', $own->html);
     }
 
