@@ -329,13 +329,17 @@ final class DiffRenderer
      * @param array<mixed> $node
      * @param bool $deleted
      * @param bool $oldLive
+     * @param bool $inner A block inside a quote, item or description: a heading there has no section wrapper.
      */
-    private function fragment(array $node, bool $deleted = false, bool $oldLive = false): string
+    private function fragment(array $node, bool $deleted = false, bool $oldLive = false, bool $inner = false): string
     {
         $doc = $deleted || $oldLive ? $this->old : $this->next;
         $definitions = $deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions;
         $doc['children'] = [$node, ...$definitions->for($node)];
         $options = $deleted ? $this->oldOptions() : $this->options;
+        if ($inner) {
+            $options['sections'] = false;
+        }
         $html = $this->markup->withoutNotes(Engine::render($doc, $options));
 
         return $deleted ? $this->markup->inert($html) : $html;
@@ -508,7 +512,7 @@ final class DiffRenderer
     {
         $out = [];
         foreach (self::align($a, $b) as $step) {
-            $html = $this->blockStep($step);
+            $html = $this->blockStep($step, true);
             if ($html !== '') {
                 $out[] = $html;
             }
@@ -651,22 +655,22 @@ final class DiffRenderer
      *
      * @param array<mixed> $step
      */
-    private function blockStep(array $step): string
+    private function blockStep(array $step, bool $inner = false): string
     {
         if ($step['kind'] === 'old') {
-            return $this->markup->mark('old', $this->fragment($step['old'], true), true);
+            return $this->markup->mark('old', $this->fragment($step['old'], true, inner: $inner), true);
         }
         if ($step['kind'] === 'new') {
-            return $this->markup->mark('new', $this->fragment($step['next']), true);
+            return $this->markup->mark('new', $this->fragment($step['next'], inner: $inner), true);
         }
         $old = $step['old'];
         $next = $step['next'];
-        $before = $this->fragment($old, true);
-        $after = $this->fragment($next);
+        $before = $this->fragment($old, true, inner: $inner);
+        $after = $this->fragment($next, inner: $inner);
         if ($step['kind'] === 'same' && $this->markup->inert($before) === $this->markup->inert($after)) {
             return $after;
         }
-        if ($step['kind'] === 'same' && $this->markup->inert($this->fragment($old, false, true)) === $this->markup->inert($after)) {
+        if ($step['kind'] === 'same' && $this->markup->inert($this->fragment($old, false, true, $inner)) === $this->markup->inert($after)) {
             return $after;
         }
 

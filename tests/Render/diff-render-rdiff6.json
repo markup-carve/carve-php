@@ -88,6 +88,28 @@
       "expected": {
         "html": "<ul class=\"task-list\">\n  <li class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" disabled aria-label=\"a\"> <p>a</p></li>\n  <li class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" disabled aria-label=\"c\"> <p><del class=\"carve-diff\">b</del><ins class=\"carve-diff\">c</ins></p></li>\n</ul>"
       }
+    },
+    {
+      "id": "RD6-09",
+      "summary": "a changed heading inside a block quote has no section wrapper",
+      "ticket": "carve-php#7107",
+      "before": "> # a b\n",
+      "after": "> # a c\n",
+      "options": {},
+      "expected": {
+        "html": "<blockquote>\n  <h1 id=\"a-c\">a <del class=\"carve-diff\">b</del><ins class=\"carve-diff\">c</ins></h1>\n</blockquote>"
+      }
+    },
+    {
+      "id": "RD6-10",
+      "summary": "an inserted heading inside a block quote has no section wrapper",
+      "ticket": "carve-php#7107",
+      "before": "> a\n",
+      "after": "> a\n>\n> # h\n",
+      "options": {},
+      "expected": {
+        "html": "<blockquote>\n  <p>a</p>\n  <ins class=\"carve-diff\">\n    <h1 id=\"h\">h</h1>\n  </ins>\n</blockquote>"
+      }
     }
   ]
 }
