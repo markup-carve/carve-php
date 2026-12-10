@@ -239,6 +239,105 @@ final class TypedExportResolveTest extends TestCase
     }
 
     /**
+     * Supplied kinds where the export reads them besides writing them: the note order, the heading slugs and the
+     * snippet expansion, each with the Markdown the engine export wrote.
+     *
+     * @return array<string, array{0: list<array<string, mixed>>, 1: string}>
+     */
+    public static function suppliedKindsInContext(): array
+    {
+        $text = static fn (string $value): array => ['type' => 'text', 'value' => $value];
+        $ruby = static fn (array $base): array => [
+            'type' => 'ruby',
+            'pairs' => [['type' => 'ruby_pair', 'base' => $base, 'annotation' => [$text('kan')]]],
+        ];
+
+        return [
+            'a note referenced in a section' => [
+                [
+                    [
+
+                        'type' => 'section',
+                        'level' => 1,
+                        'children' => [
+                            [
+
+                                'type' => 'paragraph',
+                                'children' => [
+                                    $text('Hi'),
+                                    ['type' => 'footnote_ref', 'namespace' => 'footnote', 'key' => 'n'],
+                                ],
+                            ],
+                        ],
+                    ],
+                    [
+
+                        'type' => 'footnote',
+                        'namespace' => 'footnote',
+                        'key' => 'n',
+                        'children' => [
+                            ['type' => 'paragraph', 'children' => [$text('Note')]],
+                        ],
+                    ],
+                ],
+                "Hi[^n]\n\n[^n]: Note\n",
+            ],
+            'a heading in a section' => [
+                [
+                    [
+
+                        'type' => 'section',
+                        'level' => 1,
+                        'children' => [
+                            ['type' => 'heading', 'level' => 1, 'children' => [$text('Hello')]],
+                            [
+
+                                'type' => 'paragraph',
+                                'children' => [
+                                    [
+                                        'type' => 'link',
+                                        'key' => 'Hello',
+                                        'namespace' => 'link',
+                                        'refForm' => 'collapsed',
+                                        'children' => [$text('Hello')],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                "# Hello\n\n[Hello](#hello)\n",
+            ],
+            'ruby in a heading' => [
+                [
+                    ['type' => 'heading', 'level' => 1, 'children' => [$ruby([$text('Han')])]],
+                    ['type' => 'paragraph', 'children' => [['type' => 'link', 'href' => '#han', 'children' => [$text('x')]]]],
+                ],
+                "# <ruby>Han<rp>(</rp><rt>kan</rt><rp>)</rp></ruby>\n\n[x](#han)\n",
+            ],
+            'a snippet use in a ruby base' => [
+                [
+                    ['type' => 'snippet_definition', 'name' => 's', 'children' => [$text('Snip')]],
+                    ['type' => 'paragraph', 'children' => [$ruby([['type' => 'snippet_use', 'name' => 's', 'mode' => 'inline']])]],
+                ],
+                "<ruby>Snip<rp>(</rp><rt>kan</rt><rp>)</rp></ruby>\n",
+            ],
+        ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $children
+     * @param string $markdown
+     */
+    #[DataProvider('suppliedKindsInContext')]
+    public function testASuppliedKindIsReadAsTheEngineReadsIt(array $children, string $markdown): void
+    {
+        $doc = Carve::decodeTree((string)json_encode(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
+
+        self::assertSame($markdown, (new MarkdownExporter())->write($doc));
+    }
+
+    /**
      * The tree without the result fields a resolve gives (data/ast-results).
      */
     private function stripped(mixed $value): mixed

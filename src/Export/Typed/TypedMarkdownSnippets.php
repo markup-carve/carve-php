@@ -38,6 +38,7 @@ use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\ListItem;
 use MarkupCarve\Carve\Ast\Generated\ListNode;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Ruby;
 use MarkupCarve\Carve\Ast\Generated\Section;
 use MarkupCarve\Carve\Ast\Generated\SmallCaps;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
@@ -360,6 +361,9 @@ final class TypedMarkdownSnippets
         if ($node instanceof InlineExtension) {
             return $this->inlineExtension($node);
         }
+        if ($node instanceof Ruby) {
+            return $this->ruby($node);
+        }
         if (
             $node instanceof Emphasis || $node instanceof Strong || $node instanceof Delete || $node instanceof Insert
             || $node instanceof Highlight || $node instanceof Strike || $node instanceof Subscript
@@ -372,6 +376,23 @@ final class TypedMarkdownSnippets
         }
 
         return $node;
+    }
+
+    /**
+     * A supplied tree's ruby with the uses of each base and annotation expanded.
+     */
+    private function ruby(Ruby $node): Ruby
+    {
+        $pairs = [];
+        foreach ($node->pairs as $pair) {
+            $base = $this->inlines($pair->base);
+            $annotation = $this->inlines($pair->annotation);
+            $pairs[] = $base === $pair->base && $annotation === $pair->annotation
+                ? $pair
+                : $pair->withBase($base)->withAnnotation($annotation);
+        }
+
+        return $pairs === $node->pairs ? $node : $node->withPairs($pairs);
     }
 
     /**

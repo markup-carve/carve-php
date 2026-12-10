@@ -198,17 +198,13 @@ final class TypedMarkdownScan
     public function ordered(Document $doc, array $definitions): string
     {
         $out = '';
+        $walker = new NodeWalker($doc);
         $pending = array_reverse($doc->children);
         while ($pending !== []) {
             $node = array_pop($pending);
             $id = spl_object_id($node);
             $out .= $definitions[$id] ?? $this->run->inlineNotes[$id]['definition'] ?? '';
-            try {
-                $kids = $this->childrenOf($node)[1];
-            } catch (UnsupportedNode $unknown) {
-                $kids = $this->extensionKids($node) ?? throw $unknown;
-            }
-            foreach (array_reverse($kids) as $child) {
+            foreach (array_reverse($this->kids($node, $walker)) as $child) {
                 $pending[] = $child;
             }
         }
