@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Html\Typed\Diff\DiffLayout;
+
 /**
  * C2-H-220 to C2-H-222: the string edits a diff makes on rendered fragments.
  *
@@ -63,7 +65,7 @@ final readonly class DiffMarkup
      */
     public function indent(string $html, int $level): string
     {
-        return preg_replace('/^(?=[^\S\n]*<)(?!<\/code>)/m', str_repeat('  ', $level), $html) ?? $html;
+        return (new DiffLayout())->indent($html, $level);
     }
 
     public function inside(string $html): string
@@ -100,19 +102,16 @@ final readonly class DiffMarkup
      */
     public function replaceItemText(string $html, string $value, bool $task): string
     {
-        if (!$task || !preg_match('/<input\b[^>]*>/', $html, $control, PREG_OFFSET_CAPTURE)) {
+        // A loose item keeps its `<p>`: only the paragraph's content is replaced (C2-H-221).
+        $pattern = $task ? '/^<li\b[^>]*>(?:<input\b[^>]*>)?\s*(<p\b[^>]*>)?/' : '/^<li\b[^>]*>\s*(<p\b[^>]*>)?/';
+        if (!preg_match($pattern, $html, $head)) {
             return $this->replaceText($html, $value);
         }
-        $start = $control[0][1] + strlen($control[0][0]);
-        $paragraph = strpos($html, '</p>', $start);
-        $item = (int)strrpos($html, '</li>');
-        $end = $paragraph === false ? $item : min($paragraph, $item);
-        if ($end < $start) {
-            return $html;
-        }
-        preg_match('/^\s*/', substr($html, $start, $end - $start), $spacing);
+        $start = strlen($head[0]);
+        $paragraph = ($head[1] ?? '') === '' ? false : strpos($html, '</p>', $start);
+        $end = $paragraph === false ? strrpos($html, '</li>') : $paragraph;
 
-        return substr($html, 0, $start) . ($spacing[0] ?? '') . $value . substr($html, $end);
+        return $end === false || $end < $start ? $html : substr($html, 0, $start) . $value . substr($html, $end);
     }
 
     public function withoutNotes(string $html): string
@@ -132,5 +131,21 @@ final readonly class DiffMarkup
     public function pairInside(string $before, string $after): string
     {
         return $this->withInside($after, $this->mark('old', $this->inside($before)) . $this->mark('new', $this->inside($after)));
+    }
+
+    /**
+     * C2-H-219: a deleted `<li>` still takes a number, so a later live item states its after-list ordinal.
+     */
+    public function liveOrdinal(string $item, int $ordinal): string
+    {
+        return preg_replace('/^<li\b(?![^>]*\svalue=)/', '<li value="' . $ordinal . '"', $item, 1) ?? $item;
+    }
+
+    /**
+     * The first match of `$pattern` replaced by `$text` taken literally, so a `$1` in it is not a backreference.
+     */
+    public function replaceFirst(string $pattern, string $html, string $text): string
+    {
+        return preg_replace_callback($pattern, static fn (): string => $text, $html, 1) ?? $html;
     }
 }

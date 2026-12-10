@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Ast\Generated\TableFoot;
 use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 
 /**
  * C2-H-220: the paired quotes, lists, tables and description lists of a diff. Their required `li`, `tr`, `td`, `dt`
@@ -92,8 +93,16 @@ final readonly class DiffStructures
     public function list(ListNode $old, ListNode $next, string $html): string
     {
         $out = [];
+        $ordinal = $next->marker instanceof ListNodeMarkerOrdered ? ($next->marker->start ?? 1) : null;
+        $removed = false;
         foreach ($this->nodes->align($old->children, $next->children) as $step) {
-            $out[] = $this->listItemStep($step, $old, $next);
+            $item = $this->listItemStep($step, $old, $next);
+            $removed = $removed || $step->kind === DiffStepKind::Old;
+            if ($ordinal !== null && $step->next !== null) {
+                $item = $removed ? $this->liveOrdinal($item, $ordinal) : $item;
+                $ordinal++;
+            }
+            $out[] = $item;
         }
         $first = strpos($html, '<li');
         $end = strrpos($html, '</li>');
@@ -146,6 +155,14 @@ final readonly class DiffStructures
             $html,
             "\n" . implode("\n", array_map(fn (string $item): string => $this->markup->indent($item, 1), $items)) . "\n",
         );
+    }
+
+    /**
+     * C2-H-219: a deleted `<li>` still takes a number, so a later live item states its after-list ordinal.
+     */
+    private function liveOrdinal(string $item, int $ordinal): string
+    {
+        return preg_replace('/^<li\b(?![^>]*\svalue=)/', '<li value="' . $ordinal . '"', $item, 1) ?? $item;
     }
 
     private function itemHtml(ListNode $list, Node $item, bool $deleted, bool $oldLive = false): string
@@ -372,14 +389,19 @@ final readonly class DiffStructures
     /**
      * The `tr` of `$row` alone in `$group`, with every group of that kind in the table replaced by it.
      */
-    private function rowHtml(Table $table, TableHead|TableBody|TableFoot $group, Node $row, bool $deleted): string
-    {
+    private function rowHtml(
+        Table $table,
+        TableHead|TableBody|TableFoot $group,
+        Node $row,
+        bool $deleted,
+        bool $oldLive = false,
+    ): string {
         $only = $group->withChildren([$row]);
         $children = [];
         foreach ($table->children as $part) {
             $children[] = $part::class === $group::class ? $only : $part;
         }
-        $html = $this->diff->fragment($table->withChildren($children), $deleted);
+        $html = $this->diff->fragment($table->withChildren($children), $deleted, $oldLive);
         $section = strpos($html, '<' . self::GROUPS[$group::class]);
         $start = $section === false ? false : strpos($html, '<tr', $section);
         $end = $start === false ? false : strpos($html, '</tr>', $start);
@@ -396,10 +418,15 @@ final readonly class DiffStructures
     ): string {
         $before = $a !== null && $step->old instanceof Node ? $this->rowHtml($old, $a, $step->old, true) : '';
         $after = $b !== null && $step->next instanceof Node ? $this->rowHtml($next, $b, $step->next, false) : '';
-        if ($step->kind === DiffStepKind::Same) {
+        // An equal row whose links now resolve elsewhere (a changed definition) is paired like any other row.
+        if (
+            $step->kind === DiffStepKind::Same && $a !== null && $step->old instanceof Node
+            && ($this->markup->inert($before) === $this->markup->inert($after)
+                || $this->markup->inert($this->rowHtml($old, $a, $step->old, false, true)) === $this->markup->inert($after))
+        ) {
             return $after;
         }
-        if ($step->kind === DiffStepKind::Pair) {
+        if ($step->kind === DiffStepKind::Same || $step->kind === DiffStepKind::Pair) {
             return $this->pairedRow($this->diff->node($step->old), $this->diff->node($step->next), $before, $after);
         }
         $kind = $step->kind;
