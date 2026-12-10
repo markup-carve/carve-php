@@ -6,13 +6,13 @@ namespace MarkupCarve\Carve\Test\Support;
 
 use Closure;
 use PHPUnit\Framework\Assert;
+use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\IncompleteTest;
 use PHPUnit\Framework\SkippedTest;
-use Throwable;
 
 /**
- * The known failures of `tests/HELD.md`. A held case still runs: it is skipped while it fails and fails once it passes,
- * so its line goes the moment the case is fixed.
+ * The known failures of `tests/HELD.md`. A held case still runs: it is skipped while an assertion fails and fails once it
+ * passes, so its line goes the moment the case is fixed. Any other error still fails it.
  */
 final class Held
 {
@@ -39,7 +39,7 @@ final class Held
             $case();
         } catch (SkippedTest|IncompleteTest $e) {
             throw $e;
-        } catch (Throwable) {
+        } catch (AssertionFailedError) {
             Assert::markTestSkipped('held: ' . $reason);
         }
         Assert::fail($id . ' now passes, remove it from HELD.md');
