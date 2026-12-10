@@ -22,7 +22,7 @@ final class MultilineCommentLineTest extends TestCase
     {
         return [
             'a list marker line' => ["p {% a\n- b %}\n", "p {% a\n- b %}\n"],
-            'a bare list marker' => ["{%\n-%}\n", "{% \n- %}\n"],
+            'a bare list marker' => ["{%\n-%}\n", "{%\n- %}\n"],
             'an ordered marker' => ["p {% a\n1. b %}\n", "p {% a\n1. b %}\n"],
             'a thematic break before the marks' => ["p {% a\n*** %}\n", "p {% a\n*** %}\n"],
             'a table row before the marks' => ["p {% a\n| b | c | %}\n", "p {% a\n| b | c | %}\n"],

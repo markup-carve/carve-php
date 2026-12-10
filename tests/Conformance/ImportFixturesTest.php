@@ -53,6 +53,30 @@ final class ImportFixturesTest extends TestCase
     public const CRASHES = [];
 
     /**
+     * Rows whose expected tree pins carve-js's document-level import provenance, which the import README leaves out of
+     * `expected.tree` (markup-carve/carve#8007); it is not compared until the pin carries the fix.
+     *
+     * @var array<string, true>
+     */
+    public const PROVENANCE = [
+        'ticket-carve-7853-code-in-header-cell' => true,
+        'ticket-carve-7853-hr-in-cell' => true,
+        'ticket-carve-7853-inline-cell-control' => true,
+        'ticket-carve-7853-list-in-cell' => true,
+        'ticket-carve-7853-quote-in-cell' => true,
+        'ticket-carve-7853-strict-allowed' => true,
+        'ticket-carve-7853-text-around-block' => true,
+        'ticket-carve-7876-brace-strong' => true,
+        'ticket-carve-7876-content-brace' => true,
+        'ticket-carve-7876-emphasis-strong' => true,
+        'ticket-carve-7876-emphasis-strong-lines' => true,
+        'ticket-carve-7876-strong-closer' => true,
+        'ticket-carve-7876-strong-slash' => true,
+        'ticket-carve-7876-tag-brace' => true,
+        'ticket-carve-7876-tag-brace-lines' => true,
+    ];
+
+    /**
      * Expected results a ruling corrected after the pinned spec commit (markup-carve/carve#7764), until the pin moves.
      *
      * @var array<string, array<string, mixed>>
@@ -121,6 +145,17 @@ final class ImportFixturesTest extends TestCase
         $this->assertSame([], $mismatches, $case['id'] . ': ' . json_encode($mismatches));
     }
 
+    public function testProvenanceRowsStillCarryProvenanceAtThePin(): void
+    {
+        $cases = self::cases();
+        foreach (array_keys(self::PROVENANCE) as $id) {
+            $this->assertArrayHasKey($id, $cases);
+            $tree = $cases[$id][0]['expected']['tree'] ?? [];
+            $this->assertIsArray($tree);
+            $this->assertArrayHasKey('data', $tree, $id . ' no longer pins provenance: remove it from PROVENANCE');
+        }
+    }
+
     public function testKnownFailuresBelongToThePinnedManifest(): void
     {
         $manifest = Corpus::file('conformance/import/manifest.json');
@@ -142,6 +177,9 @@ final class ImportFixturesTest extends TestCase
     private function mismatches(array $case, string $from): array
     {
         $expected = self::CORRECTED[$case['id']] ?? $case['expected'];
+        if (isset(self::PROVENANCE[$case['id']])) {
+            unset($expected['tree']['extensions'], $expected['tree']['data']);
+        }
         $input = self::input($case);
         // `constructs` only adds carve-js construct assessments, which the fixture contract does not compare.
         unset($case['options']['constructs']);

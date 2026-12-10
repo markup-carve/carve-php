@@ -23,7 +23,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static tryRenderHtmlStreaming(string $source, Closure $sink, ?Options $options = null, ?PhpRender $host = null): StreamOutcome`: Renders the complete document, then hands the HTML to `$sink` in one call. A refused render throws as `render()` does and never calls the sink, so this engine returns `StreamOutcome::Complete` only.
 - `static lint(PreparedLint|string $source, ?Options $options = null): array`: C2-W-103, C2-W-109: the lint findings of a source, with the catalog messages, byte ranges and tree paths. A prepared handle carries its own options.
 - `static prepareLint(string $source, ?Options $options = null): PreparedLint`: C2-T-005 `prepareLint`: one parse that `lint()` and the host's own tree reads share.
-- `static importDocument(string $input, ?Options $options = null, ?PhpImport $host = null): ImportResult`: C2-T-005 `importDocument`: the tree, the canonical source and the diagnostics of the input, read by the importer of the format the host companion names (HTML by default). HTML needs `ext-dom`; the companion also carries the PHP-only HTML switch `maxDepth`.
+- `static importDocument(string $input, ?Options $options = null, ?PhpImport $host = null): ImportResult`: C2-T-005 `importDocument`: the tree, the canonical source and the diagnostics of the input, read by the importer of the format the host companion names (HTML by default). HTML needs `ext-dom`.
 - `static includeDependencies(Document|string $input, ?Options $options = null, bool $ranges = false): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read. With `$ranges`, each dependency whose node has a position carries the directive's byte range; source is then parsed with positions.
 - `static includeRegion(string $text, string $name, bool $code = false): IncludeRegion`: C2-N-037 to C2-N-043: the region `$name` of the file text `$text` as an include directive with `@region:name` selects it, `$code` as `@code` does: its text and its first and last line, from 1, or the reason the directive reports `include-region-invalid`.
 - `static write(Document $tree, ?Options $options = null, Layout|string|null $layout = null): string`: C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
@@ -97,7 +97,7 @@ Class. An engine with reusable, validated options: every call of `Carve` (C2-T-0
 
 Class. Named, immutable options from the pinned 0.2 options table (C2-H-137). Engine services read it through the internal `OptionsConverter`.
 
-Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?CodeBlockRenderer $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `array $labels`, `bool $listTable`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `Renderers $renderers`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `UrlPolicy $urlPolicy`, `bool $xrefDisplay`, `string $idPrefix`.
+Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?CodeBlockRenderer $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `array $labels`, `bool $listTable`, `?int $maxDepth`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `Renderers $renderers`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `UrlPolicy $urlPolicy`, `bool $xrefDisplay`, `string $idPrefix`.
 
 - `static defaults(): Options`
 - `withProfile(RenderProfile $profile): Options`
@@ -160,7 +160,7 @@ Fields: `string $name`.
 
 Class. PHP host import format, kept separate from normative Options.
 
-Fields: `ImportFormat $from`, `?int $maxDepth`, `?array $preserveHeadingIds`, `?bool $math`, `?bool $highlight`, `?bool $fencedDivs`, `?bool $attributes`, `?bool $inlineFootnotes`, `?bool $abbreviations`.
+Fields: `ImportFormat $from`, `?array $preserveHeadingIds`, `?bool $math`, `?bool $highlight`, `?bool $fencedDivs`, `?bool $attributes`, `?bool $inlineFootnotes`, `?bool $abbreviations`.
 
 ### `MarkupCarve\Carve\Generated\Option\PhpRender`
 

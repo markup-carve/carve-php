@@ -28,7 +28,7 @@ final readonly class OptionsConverter
         'headingShift', 'includes', 'labels', 'listTable', 'maxLosses', 'maxNodes', 'mode',
         'normalize', 'platforms', 'profile', 'rawHtml', 'renderers', 'roundtrip', 'rules',
         'sections', 'smartTypography', 'social', 'softBreak', 'sourceLines', 'strictLosses',
-        'symbols', 'upgrade', 'urlPolicy', 'xrefDisplay', 'idPrefix',
+        'symbols', 'upgrade', 'urlPolicy', 'xrefDisplay', 'idPrefix', 'maxDepth',
     ];
 
     private const ALIGN_TABLES = 1;
@@ -57,8 +57,10 @@ final readonly class OptionsConverter
     public function toInternal(): LegacyOptions
     {
         $options = $this->options();
-        if ($options->maxNodes !== null) {
-            throw new CarveOptionError('maxNodes', 'HTML only', OptionErrorReason::UnreadOption);
+        foreach (['maxNodes' => $options->maxNodes, 'maxDepth' => $options->maxDepth] as $name => $budget) {
+            if ($budget !== null) {
+                throw new CarveOptionError($name, 'HTML only', OptionErrorReason::UnreadOption);
+            }
         }
 
         return LegacyOptions::from($this->legacyArray($options));
@@ -108,12 +110,12 @@ final readonly class OptionsConverter
     }
 
     /**
-     * The HTML importer consumes maxNodes before validating ordinary options.
+     * The HTML importer consumes maxNodes and maxDepth before validating ordinary options.
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array{adapter: string, rawHtml: bool, labels: array<string, string>, listTable: bool,
-     *     strictLosses: bool, allowLosses: list<string>, maxLosses: int, maxNodes?: int}
+     *     strictLosses: bool, allowLosses: list<string>, maxLosses: int, maxNodes?: int, maxDepth?: int}
      */
     public function toHtmlImportArray(): array
     {
@@ -130,6 +132,9 @@ final readonly class OptionsConverter
         ];
         if ($options->maxNodes !== null) {
             $input['maxNodes'] = $options->maxNodes;
+        }
+        if ($options->maxDepth !== null) {
+            $input['maxDepth'] = $options->maxDepth;
         }
 
         return $input;
@@ -190,6 +195,7 @@ final readonly class OptionsConverter
         }
         $all = $this->legacyArray($options);
         $all['maxNodes'] = $options->maxNodes;
+        $all['maxDepth'] = $options->maxDepth;
         $mask = $this->mask();
         $out = [];
         foreach (self::OPTION_NAMES as $index => $name) {

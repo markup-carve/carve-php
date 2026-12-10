@@ -254,7 +254,10 @@ final class BbcodeHtml
     {
         $html = '';
         foreach ($cells as $cell) {
-            $html .= '<' . $cell->name . '>' . $this->text->trim($this->inline($cell->children)) . '</' . $cell->name . '>';
+            $content = $this->tags->cellHasBlocks($cell->children)
+                ? $this->blocks($cell->children)
+                : $this->text->trim($this->inline($cell->children));
+            $html .= '<' . $cell->name . '>' . $content . '</' . $cell->name . '>';
         }
 
         return '<tr>' . $html . '</tr>';

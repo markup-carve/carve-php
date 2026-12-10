@@ -19,8 +19,9 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
    a `SocialRequest` instead of an array), and `Social::$context` is a `JsonValue` (`SocialContext` is gone).
    `labels`, `renderers` and `urlPolicy` no longer accept `null`.
 2. **PHP-only switches.** Pass `xhtml` and `stripAuthoredStyle` as `new PhpRender(...)`, the third argument of the
-   render calls. Pass the import format, `maxDepth` and the Markdown dialect switches as `new PhpImport(...)`, the
-   third argument of `importHtml()` and `importDocument()`.
+   render calls. Pass the import format and the Markdown dialect switches as `new PhpImport(...)`, the third
+   argument of `importHtml()` and `importDocument()`. The HTML budgets `maxNodes` and `maxDepth` are named
+   arguments of `Options` (C2-M-114); `PhpImport` has no `maxDepth`.
 3. **Trees.** `parse()`, `decodeTree()`, `applyPatch()` and the result objects return a readonly `Document` from
    `MarkupCarve\Carve\Ast\Generated`. Read fields as properties (`$heading->level`, `$node->attrs?->id`), test kinds
    with `instanceof` or `$node->type()`, and walk every slot with `NodeWalker`.

@@ -58,6 +58,8 @@ final readonly class Options extends OptionSelection
 
     public bool $listTable;
 
+    public ?int $maxDepth;
+
     public int $maxLosses;
 
     public ?int $maxNodes;
@@ -143,6 +145,7 @@ final readonly class Options extends OptionSelection
         UrlPolicy|OptionDefault $urlPolicy = OptionDefault::Unset,
         bool|OptionDefault $xrefDisplay = OptionDefault::Unset,
         string|OptionDefault $idPrefix = OptionDefault::Unset,
+        int|OptionDefault|null $maxDepth = OptionDefault::Unset,
     ) {
         $this->assignImportAndFormat(
             $adapter,
@@ -152,6 +155,7 @@ final readonly class Options extends OptionSelection
             $listTable,
             $maxLosses,
             $maxNodes,
+            $maxDepth,
             $normalize,
             $strictLosses,
         );
@@ -160,7 +164,7 @@ final readonly class Options extends OptionSelection
         $this->assignParseAndLint($extensions, $headingIds, $includes, $platforms, $rules, $upgrade);
         $mask = 0;
         foreach (func_get_args() as $index => $value) {
-            if ($index < 31 && $value !== OptionDefault::Unset) {
+            if ($index < 32 && $value !== OptionDefault::Unset) {
                 $mask |= 1 << $index;
             }
         }
@@ -180,6 +184,7 @@ final readonly class Options extends OptionSelection
         bool|OptionDefault $listTable,
         int|OptionDefault $maxLosses,
         int|OptionDefault|null $maxNodes,
+        int|OptionDefault|null $maxDepth,
         bool|OptionDefault $normalize,
         bool|OptionDefault $strictLosses,
     ): void {
@@ -190,10 +195,14 @@ final readonly class Options extends OptionSelection
         $this->listTable = $listTable === OptionDefault::Unset ? false : $listTable;
         $this->maxLosses = $maxLosses === OptionDefault::Unset ? 100 : $maxLosses;
         $this->maxNodes = $maxNodes === OptionDefault::Unset ? null : $maxNodes;
+        $this->maxDepth = $maxDepth === OptionDefault::Unset ? null : $maxDepth;
         $this->normalize = $normalize === OptionDefault::Unset ? false : $normalize;
         $this->strictLosses = $strictLosses === OptionDefault::Unset ? false : $strictLosses;
         if ($this->maxNodes !== null && $this->maxNodes < 0) {
             throw new CarveOptionError('maxNodes', 'not a count');
+        }
+        if ($this->maxDepth !== null && $this->maxDepth < 0) {
+            throw new CarveOptionError('maxDepth', 'not a count');
         }
     }
 
@@ -316,6 +325,7 @@ final readonly class Options extends OptionSelection
             urlPolicy: $this->selected(28) ? $this->urlPolicy : OptionDefault::Unset,
             xrefDisplay: $this->selected(29) ? $this->xrefDisplay : OptionDefault::Unset,
             idPrefix: $this->selected(30) ? $this->idPrefix : OptionDefault::Unset,
+            maxDepth: $this->selected(31) ? $this->maxDepth : OptionDefault::Unset,
         );
     }
 
