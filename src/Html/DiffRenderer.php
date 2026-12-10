@@ -657,9 +657,7 @@ final class DiffRenderer
         $before = $this->noteSection($this->old);
         $after = $this->noteSection($this->next);
 
-        return $before === $after ? $after : implode("\n", array_filter([
-            DiffMarkup::mark('old', DiffMarkup::inert($this->noteSection($this->old, true)), true), DiffMarkup::mark('new', $after, true),
-        ]));
+        return $before === $after ? $after : DiffMarkup::replaced(DiffMarkup::inert($this->noteSection($this->old, true)), $after);
     }
 
     /**
@@ -786,20 +784,20 @@ final class DiffRenderer
         }
         if ($next['type'] === 'table') {
             if ($this->definitionsDiffer()) {
-                return DiffMarkup::mark('old', $before, true) . "\n" . DiffMarkup::mark('new', $after, true);
+                return DiffMarkup::replaced($before, $after);
             }
 
             return $this->captionDiff($this->tableDiff($old, $next, $after), $old, $next);
         }
         if ($next['type'] === 'definition_list') {
             if ($this->definitionsDiffer()) {
-                return DiffMarkup::mark('old', $before, true) . "\n" . DiffMarkup::mark('new', $after, true);
+                return DiffMarkup::replaced($before, $after);
             }
 
             return $this->definitionDiff($old, $next, $after);
         }
 
-        return DiffMarkup::mark('old', $before, true) . "\n" . DiffMarkup::mark('new', $after, true);
+        return DiffMarkup::replaced($before, $after);
     }
 
     /**
