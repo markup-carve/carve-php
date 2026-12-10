@@ -8,7 +8,6 @@ use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
-use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
@@ -27,13 +26,6 @@ final class AttributeLineFeedScan
      * @var array<string, true>
      */
     private const UNSCANNED_FIELDS = ['attrs' => true, 'metadata' => true, 'data' => true, 'pos' => true, 'segments' => true];
-
-    /**
-     * The scanned fields of each node class, in `NodeRead::walkedFields()` order, and whether the class has `slots`.
-     *
-     * @var array<class-string, array{array<int, string>, bool}>
-     */
-    private array $fields = [];
 
     /**
      * @var array<int, string> The path steps of the node being read.
@@ -83,35 +75,20 @@ final class AttributeLineFeedScan
         if ($attrs instanceof Attributes) {
             $this->keyValues($attrs);
         }
-        [$names, $slotted] = $this->fields[$node::class] ??= $this->fieldsOf($node);
+        $include = $node instanceof IncludeNode;
         $depth = count($this->steps);
-        foreach ($names as $name) {
-            if ($slotted && $name === 'children') {
-                $this->slots($node, $depth);
+        foreach ($this->read->walkedFields($node) as $name => $value) {
+            if (isset(self::UNSCANNED_FIELDS[$name]) || ($include && $name === 'children')) {
+                continue;
             }
-            $value = $node->{$name};
+            $this->steps[$depth] = $name;
             if ($value instanceof Node) {
-                $this->steps[$depth] = $name;
                 $this->node($value);
-            } elseif (is_array($value)) {
-                $this->steps[$depth] = $name;
+            } else {
                 $this->list($value);
             }
         }
-        if ($slotted && !in_array('children', $names, true)) {
-            $this->slots($node, $depth);
-        }
         unset($this->steps[$depth]);
-    }
-
-    private function slots(Node $node, int $depth): void
-    {
-        $slots = $node->slots ?? null;
-        if (!$slots instanceof NodeSlots || $slots->items === []) {
-            return;
-        }
-        $this->steps[$depth] = 'slots';
-        $this->list($slots->items);
     }
 
     /**
@@ -137,7 +114,7 @@ final class AttributeLineFeedScan
 
     private function keyValues(Attributes $attrs): void
     {
-        foreach (array_values($attrs->keyValues ?? []) as $at => [$key, $value]) {
+        foreach ($attrs->keyValues ?? [] as $at => [$key, $value]) {
             if (BraceBlock::isKey($key) && str_contains($value, "\n")) {
                 $this->losses[] = new Diagnostic(
                     'field-unspellable',
@@ -158,20 +135,5 @@ final class AttributeLineFeedScan
         }
 
         return $path;
-    }
-
-    /**
-     * @return array{array<int, string>, bool}
-     */
-    private function fieldsOf(Node $node): array
-    {
-        $names = [];
-        foreach ($this->read->nodeFieldNames($node) as $name) {
-            if (!isset(self::UNSCANNED_FIELDS[$name]) && !($node instanceof IncludeNode && $name === 'children')) {
-                $names[] = $name;
-            }
-        }
-
-        return [$names, property_exists($node, 'slots')];
     }
 }

@@ -24,8 +24,8 @@ use ReflectionUnionType;
 trait NodeReadWrite
 {
     /**
-     * @var array<class-string, array{array<int, string>, array<int, string>}> `nodeFields()` and `walkFields()` by
-     *   node class, shared by every reader.
+     * @var array<class-string, array{array<int, string>, array<int, string>, bool}> `nodeFields()`, `walkFields()`
+     *   and whether the class has `slots`, by node class, shared by every reader.
      */
     private static array $nodeFields = [];
 
@@ -46,16 +46,6 @@ trait NodeReadWrite
         }
 
         return $out;
-    }
-
-    /**
-     * The names `fieldValues()` reads, in its order.
-     *
-     * @return array<int, string>
-     */
-    public function nodeFieldNames(Node $node): array
-    {
-        return $this->nodeFields($node);
     }
 
     /**
@@ -101,7 +91,7 @@ trait NodeReadWrite
     /**
      * @param \ReflectionClass<\MarkupCarve\Carve\Ast\Node> $class
      *
-     * @return array{array<int, string>, array<int, string>}
+     * @return array{array<int, string>, array<int, string>, bool}
      */
     private function classifyNodeFields(ReflectionClass $class): array
     {
@@ -131,7 +121,7 @@ trait NodeReadWrite
             $names[] = 'children';
         }
 
-        return [$names, $walked];
+        return [$names, $walked, $class->hasProperty('slots')];
     }
 
     private function holdsNodes(?ReflectionType $type): bool
@@ -185,8 +175,15 @@ trait NodeReadWrite
      */
     public function walkedFields(Node $node): array
     {
-        $fields = $this->fieldValues($node);
-        $slots = $this->slots($node);
+        $plan = self::$nodeFields[$node::class] ??= $this->classifyNodeFields(new ReflectionClass($node));
+        $fields = [];
+        foreach ($plan[0] as $name) {
+            $value = $node->{$name};
+            if ($value instanceof Node || is_array($value)) {
+                $fields[$name] = $value;
+            }
+        }
+        $slots = $plan[2] ? $this->slots($node) : [];
         if ($slots === []) {
             return $fields;
         }

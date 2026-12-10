@@ -37,13 +37,6 @@ final class FieldLossScan
     private const UNWALKED_FIELDS = TreeDepth::OPAQUE_FIELDS + ['attrs' => true, 'pos' => true, 'metadata' => true];
 
     /**
-     * The walked fields of each node class, in `NodeRead::walkedValues()` order.
-     *
-     * @var array<class-string, array<int, string>>
-     */
-    private array $fields = [];
-
-    /**
      * @var array<int, string> The path steps of the node being read.
      */
     private array $steps = [];
@@ -83,7 +76,7 @@ final class FieldLossScan
     {
         $type = $node->type()->value;
         foreach (self::UNSPELLED_FIELDS[$type] ?? [] as $field) {
-            if (isset($node->{$field})) {
+            if ($this->w->read->has($node, $field)) {
                 $this->w->lose($this->path(), $type, $field);
             }
         }
@@ -91,8 +84,10 @@ final class FieldLossScan
             $this->w->lose($this->path(), $type, 'dir');
         }
         $depth = count($this->steps);
-        foreach ($this->fields[$node::class] ??= $this->fieldsOf($node) as $field) {
-            $value = $node->{$field};
+        foreach ($this->w->read->walkedValues($node) as $field => $value) {
+            if (isset(self::UNWALKED_FIELDS[$field])) {
+                continue;
+            }
             if ($value instanceof NodeSlots) {
                 $value = $value->items;
             }
@@ -110,16 +105,5 @@ final class FieldLossScan
     private function path(): string
     {
         return '/' . implode('/', $this->steps);
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function fieldsOf(Node $node): array
-    {
-        return array_values(array_filter(
-            $this->w->read->walkFields($node),
-            static fn (string $field): bool => !isset(self::UNWALKED_FIELDS[$field]),
-        ));
     }
 }
