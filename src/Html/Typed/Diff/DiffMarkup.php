@@ -100,11 +100,13 @@ final readonly class DiffMarkup
     }
 
     /**
-     * Both markers of a changed block, the old one first.
+     * Both markers of a changed block, the old one first; an empty side (a block that renders nothing) writes no line.
      */
     public function replaced(string $before, string $after): string
     {
-        return $this->mark(DiffStepKind::Old, $before, true) . "\n" . $this->mark(DiffStepKind::New, $after, true);
+        $marks = [$this->mark(DiffStepKind::Old, $before, true), $this->mark(DiffStepKind::New, $after, true)];
+
+        return implode("\n", array_filter($marks, static fn (string $html): bool => $html !== ''));
     }
 
     /**
