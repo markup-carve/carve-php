@@ -46,6 +46,7 @@ use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLoss;
 use MarkupCarve\Carve\Json\ParseOrigin;
+use MarkupCarve\Carve\Json\TypedDepth;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\ParseResult;
@@ -242,7 +243,7 @@ final class ReadonlyHtml
             return null;
         }
         try {
-            if (!$this->walks($input)) {
+            if (!(new TypedDepth())->walkable($input)) {
                 return null;
             }
             $resolution = (new TypedViewResolver($opts))->resolve($input);
@@ -269,22 +270,6 @@ final class ReadonlyHtml
         if ($max !== null && $source !== null && strlen($source) > $max) {
             throw new CarveInputError($opts->profile, $max);
         }
-    }
-
-    /**
-     * Whether every node of a host's tree can be walked.
-     */
-    private function walks(Document $doc): bool
-    {
-        try {
-            foreach ((new NodeWalker($doc))->walk() as $node) {
-                // Each node is visited once.
-            }
-        } catch (InvalidArgumentException) {
-            return false;
-        }
-
-        return true;
     }
 
     /**

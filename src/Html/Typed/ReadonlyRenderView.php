@@ -36,6 +36,7 @@ use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TypedDepth;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\RenderView;
@@ -191,9 +192,10 @@ final class ReadonlyRenderView
     private function scan(Document $doc): bool
     {
         $uses = false;
-        foreach ((new NodeWalker($doc))->walk() as $node) {
+        // C2-A-171: the walk refuses a host's tree past the depth, as the engine path does.
+        (new TypedDepth())->visit($doc, static function (Node $node) use (&$uses): void {
             $uses = $uses || $node instanceof SnippetUse;
-        }
+        });
 
         return $uses;
     }
