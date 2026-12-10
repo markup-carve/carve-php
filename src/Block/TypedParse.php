@@ -96,9 +96,10 @@ final readonly class TypedParse
     }
 
     /**
-     * The parse with its source-layout record (C2-L-001, C2-L-003); its tree carries positions.
+     * The parse with its source-layout record (C2-L-001, C2-L-003). The record is built from positions; a tree
+     * without them is the positioned tree with its positions dropped (C2-A-138).
      */
-    public function withLayout(string $source): LayoutResult
+    public function withLayout(string $source, bool $positions = true): LayoutResult
     {
         $facts = new LayoutFacts();
         // The walk holds the whole tree; a collector run there finds no garbage, as in the parse.
@@ -114,8 +115,31 @@ final readonly class TypedParse
         }
 
         $record = (new LayoutDecoder())->layout($layout);
+        $tree = $positions ? $parsed->tree : $this->unplaced($parsed->tree);
 
-        return new LayoutResult($parsed->tree, $record, $parsed->diagnostics, $parsed->suppressedDiagnostics);
+        return new LayoutResult($tree, $record, $parsed->diagnostics, $parsed->suppressedDiagnostics);
+    }
+
+    /**
+     * The tree without positions, with the parse facts of a parse that read none.
+     */
+    private function unplaced(Document $tree): Document
+    {
+        $origin = TypedSources::origin($tree);
+        $copy = (new Unplaced())->of($tree);
+        if ($origin !== null) {
+            TypedSources::remember(
+                $copy,
+                null,
+                $origin->headingIds,
+                $origin->includes,
+                $origin->snippets,
+                $origin->includeSources,
+                $origin->rendered,
+            );
+        }
+
+        return $copy;
     }
 
     private function run(

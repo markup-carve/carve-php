@@ -407,7 +407,7 @@ final class ReadonlyHtml
         // A social resolver takes the engine path at its node, which would run the claim transforms again.
         $resolves = $opts->resolveMention !== null || $opts->resolveTag !== null;
 
-        return $resolves && $opts->extensions !== [] || !$parse->takes($source) && !$parse->takesClaimed() ? null : $parse;
+        return $resolves && $opts->extensions !== [] ? null : $parse;
     }
 
     /**

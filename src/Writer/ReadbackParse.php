@@ -6,11 +6,8 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Block\TypedParse;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\SlotCopies;
-use MarkupCarve\Carve\Json\TypedTree;
-use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\Options;
 
@@ -31,14 +28,7 @@ final class ReadbackParse
 
     public function tree(string $source, bool $positions = false, ?ReadbackScope $scope = null): Document
     {
-        $parse = $this->typed();
-        if ($parse->takes($source) || $parse->takesClaimed()) {
-            return $parse->parse($source, $positions, scope: $scope)->tree;
-        }
-        $options = ['extensions' => $this->extensions];
-        $parsed = $scope === null ? Engine::parse($source, $options, $positions) : Engine::parseInScope($source, $options, $scope);
-
-        return TypedTree::fromInternal($parsed, $positions || $scope !== null ? $source : null);
+        return $this->typed()->parse($source, $positions, scope: $scope)->tree;
     }
 
     /**
@@ -46,18 +36,7 @@ final class ReadbackParse
      */
     public function withLayout(string $source): LayoutResult
     {
-        $parse = $this->typed();
-        if ($parse->takesLayout($source) || $parse->takesClaimed()) {
-            return $parse->withLayout($source);
-        }
-        $parsed = Engine::parseWithLayout($source, ['extensions' => $this->extensions]);
-
-        return new LayoutResult(
-            TypedTree::fromInternal($parsed->tree, $source),
-            (new LayoutDecoder())->layout($parsed->layout),
-            $parsed->diagnostics,
-            $parsed->suppressedDiagnostics,
-        );
+        return $this->typed()->withLayout($source);
     }
 
     private function typed(): TypedParse
