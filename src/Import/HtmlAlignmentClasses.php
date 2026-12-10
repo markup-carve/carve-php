@@ -35,6 +35,17 @@ final class HtmlAlignmentClasses
     ];
 
     /**
+     * @var array<string, true>
+     */
+    private const CSS_GLOBAL_VALUES = [
+        'inherit' => true,
+        'initial' => true,
+        'unset' => true,
+        'revert' => true,
+        'revert-layer' => true,
+    ];
+
+    /**
      * The caller's class for each supported alignment value.
      *
      * @var array<string, string>
@@ -83,7 +94,11 @@ final class HtmlAlignmentClasses
         $important = false;
         foreach (explode(';', $style) as $declaration) {
             $parts = explode(':', $declaration, 2);
-            if (count($parts) !== 2 || strtolower(trim($parts[0])) !== 'text-align') {
+            if (count($parts) !== 2) {
+                continue;
+            }
+            $property = strtolower(trim($parts[0]));
+            if ($property !== 'text-align' && $property !== 'all') {
                 continue;
             }
             $value = trim($parts[1]);
@@ -95,6 +110,15 @@ final class HtmlAlignmentClasses
                 $value = preg_replace('/\s*!\s*important\s*$/iD', '', $value) ?? $value;
             }
             $value = strtolower(trim($value));
+            if ($property === 'all') {
+                if (!isset(self::CSS_GLOBAL_VALUES[$value])) {
+                    continue;
+                }
+                $class = null;
+                $important = $priority;
+
+                continue;
+            }
             if (
                 !isset(self::CSS_VALUES[$value]) && !str_starts_with($value, 'var(')
                 && !str_starts_with($value, 'env(') && !str_starts_with($value, '-')
