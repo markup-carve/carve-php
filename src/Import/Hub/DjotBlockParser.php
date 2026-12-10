@@ -267,6 +267,30 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param array<int, int>|null $lineMap
+     */
+    protected function tryParseBlockQuote(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
+    {
+        if (!str_starts_with($lines[$start], '>')) {
+            return null;
+        }
+
+        $quote = (new DjotQuoteColumns($this->sourceLines, $this->opensBlock))->shift($lines, $start, $lineMap);
+        if ($quote === null) {
+            return parent::tryParseBlockQuote($parent, $lines, $start, $lineMap);
+        }
+        $map = [];
+        foreach (array_keys($quote) as $at) {
+            $map[] = $lineMap === null ? $start + $at : ($lineMap[$start + $at] ?? -1);
+        }
+
+        return parent::tryParseBlockQuote($parent, $quote, 0, $map);
+    }
+
+    /**
      * djot.js reads a `#` run after any indentation: a deeper indented line of the heading's level continues it, and
      * one of another level opens a heading. The library takes such a line as plain text, so it reaches it unindented.
      *
@@ -762,7 +786,7 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * djot.js does not count a blank before an item opening a nested list as spacing between outer items.
+     * djot.js does not count a blank before an item opening a nested list, or one inside a fence, as spacing between outer items.
      *
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
@@ -782,10 +806,11 @@ final class DjotBlockParser extends BlockParser
         }
         $base = IndentationHelper::getLeadingSpaces($lines[$start]);
         $blank = false;
+        $spaced = false;
         $nestedStart = false;
         $inner = $this->nestedMarker($marker['content']);
         $nestedContent = $inner === null ? null : $base + strlen(ltrim($lines[$start])) - strlen($inner['content']);
-        [$fence, $paragraph, $owner] = $this->fenceAfter($marker['content'], null, false, $base);
+        [$fence, $paragraph, $owner] = $this->fenceAfter($lines[$start], $marker, false, $base, $base);
         for ($i = $start + 1; $i < $start + $consumed; $i++) {
             if ($this->skipFencedListLine($lines[$i], $fence, $owner)) {
                 continue;
@@ -806,6 +831,7 @@ final class DjotBlockParser extends BlockParser
                 return $consumed;
             }
             $afterBlank = $blank;
+            $spaced = $spaced || $blank;
             $nestedStart = $nestedStart || ($blank && ($nestedContent !== null || $nextNested || $item !== null));
             $blank = false;
             if ($nextItem) {
@@ -815,9 +841,13 @@ final class DjotBlockParser extends BlockParser
             } elseif ($nestedContent !== null && $indent < $nestedContent) {
                 $nestedContent = null;
             }
-            [$fence, $paragraph, $owner] = $this->fenceAfter($lines[$i], $item, $indent > $base && $paragraph, $base);
+            // A fence left of the paragraph's item is no lazy line: it closes that item.
+            $continues = $indent > $base && $paragraph
+                && ($indent > $owner || $this->fencedBlockParser->parseCodeFenceOpener(ltrim($lines[$i], " \t")) === null);
+            [$fence, $paragraph, $owner] = $this->fenceAfter($lines[$i], $item, $continues, $base, $owner);
         }
-        if ($nestedStart) {
+        // A blank line inside a fence is code, so it spaces no items (carve-php#7111).
+        if ($nestedStart || !$spaced) {
             $list->setTight(true);
         }
 
@@ -854,17 +884,23 @@ final class DjotBlockParser extends BlockParser
      * @param array{content: string}|null $item The list marker the line opens.
      * @param bool $continues
      * @param int $base
+     * @param int $owner The column of the item holding the open paragraph.
      *
      * @return array{0: array{fence: string, char: string, length: int, info: string, indent: string}|null, 1: bool, 2: int}
      */
-    private function fenceAfter(string $line, ?array $item, bool $continues, int $base): array
+    private function fenceAfter(string $line, ?array $item, bool $continues, int $base, int $owner): array
     {
         if ($continues) {
-            return [null, true, $base];
+            return [null, true, $owner];
         }
         $text = ltrim($item === null ? $line : $item['content'], " \t");
-        $fence = $this->fencedBlockParser->parseCodeFenceOpener($text);
         $owner = $item === null ? $base : IndentationHelper::getLeadingSpaces($line);
+        // Items opened on the same line: the innermost one holds what follows.
+        for ($inner = $item === null ? null : $this->nestedMarker($text); $inner !== null; $inner = $this->nestedMarker($text)) {
+            $owner = strlen($line) - strlen($text);
+            $text = ltrim($inner['content'], " \t");
+        }
+        $fence = $this->fencedBlockParser->parseCodeFenceOpener($text);
 
         return [$fence, $fence === null && $text !== '' && !($this->opensBlock)($text), $owner];
     }
