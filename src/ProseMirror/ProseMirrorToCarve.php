@@ -15,7 +15,6 @@ use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeErrorReason;
-use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Writer\CarveWriteError;
@@ -365,10 +364,16 @@ final class ProseMirrorToCarve
 
     /**
      * @param array<string, mixed> $tree
+     *
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private function read(array $tree): Document
     {
-        return TreeReader::document(Kit::encode($tree));
+        if (TreeDepth::exceeds($tree)) {
+            throw new CarveTreeError('', TreeErrorReason::TooDeep);
+        }
+
+        return TypedTree::consumeArray($tree);
     }
 
     /**
@@ -543,8 +548,6 @@ final class ProseMirrorToCarve
         }
         $tree['children'] = $children;
         $tree['$pointer'] = '';
-        // A loaded role stays in `carve` after an edit; the content decides it. A paragraph without one stays as the kit saves it.
-        $tree = $this->withRoles($tree, false);
         $this->pointers = [];
         $this->mappedBlocks = [];
         $tree = $this->strip($tree, '');
@@ -587,6 +590,8 @@ final class ProseMirrorToCarve
             $node[$key] = $value;
         }
 
-        return $node;
+        // A loaded role stays in `carve` after an edit; the content decides it.
+        return ($node['type'] ?? null) === 'paragraph' && array_key_exists('role', $node)
+            ? $this->withRole($node) : $node;
     }
 }
