@@ -95,6 +95,11 @@ trait NodeReadInline
      */
     public function textHolds(Node $node, string $mark, ?string $skip = null): bool
     {
+        // A text's strings are its value, id and lang, and the schema value of its dir; its other fields are objects.
+        if ($node instanceof Text && ($skip === null || $skip === 'children')) {
+            return str_contains($node->value, $mark) || str_contains($node->lang ?? '', $mark)
+                || str_contains($node->id ?? '', $mark) || str_contains($node->dir->value ?? '', $mark);
+        }
         foreach ((array)$node as $key => $value) {
             if ($key === $skip || $value === null) {
                 continue;
