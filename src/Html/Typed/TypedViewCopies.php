@@ -175,7 +175,11 @@ final class TypedViewCopies
             }
             $copy = $copy || ($this->authored[$before] ?? null) instanceof SnippetUse;
             if ($copy) {
-                $inside[spl_object_id($after)] = true;
+                foreach ((new NodeWalker($after))->walk() as $descendant) {
+                    $inside[spl_object_id($descendant)] = true;
+                }
+
+                continue;
             }
             $oldChildren = $walker->children($before);
             $newChildren = $walker->children($after);
