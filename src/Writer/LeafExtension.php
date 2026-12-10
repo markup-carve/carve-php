@@ -36,7 +36,7 @@ final class LeafExtension
     /**
      * @param \MarkupCarve\Carve\Writer\State $w
      * @param \MarkupCarve\Carve\Writer\Inline $inline
-     * @param \Closure(array<mixed>): \MarkupCarve\Carve\Writer\Context $context
+     * @param \Closure(array<int, \MarkupCarve\Carve\Ast\Node>): \MarkupCarve\Carve\Writer\Context $context
      */
     public function __construct(private State $w, private Inline $inline, private Closure $context)
     {

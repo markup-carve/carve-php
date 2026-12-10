@@ -152,23 +152,23 @@ trait NodeReadEdit
     /**
      * A paragraph, or the paragraph of a table cell.
      *
-     * @param array<\MarkupCarve\Carve\Ast\Node> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param bool $inCell
      */
     public function paragraph(array $children, bool $inCell = false): Paragraph|CellParagraph
     {
-        /** @var array<\MarkupCarve\Carve\Ast\InlineContent> $children */
+        /** @var array<int, \MarkupCarve\Carve\Ast\InlineContent> $children */
         return $inCell ? new CellParagraph($children) : new Paragraph($children);
     }
 
     /**
      * A document of `$blocks`.
      *
-     * @param array<\MarkupCarve\Carve\Ast\Node> $blocks
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
      */
     public function document(array $blocks): Document
     {
-        /** @var array<\MarkupCarve\Carve\Ast\BlockContent> $blocks */
+        /** @var array<int, \MarkupCarve\Carve\Ast\BlockContent> $blocks */
         return new Document($blocks, AstVersion::CURRENT);
     }
 

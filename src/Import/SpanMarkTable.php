@@ -34,7 +34,7 @@ final class SpanMarkTable
         foreach ($grid as $group) {
             $rows = [];
             foreach ($group['rows'] as $cells) {
-                $rows[] = new TableRow(array_map($this->cell(...), $cells));
+                $rows[] = new TableRow(array_values(array_map($this->cell(...), $cells)));
             }
             $groups[] = new (self::GROUP_CLASSES[$group['type']] ?? TableBody::class)($rows);
         }
