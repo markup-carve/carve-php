@@ -81,7 +81,7 @@ final readonly class DiffStructures
         if ($start === false || $open === false || $close === false) {
             return $html;
         }
-        $body = $this->diff->blockSteps($a, $b);
+        $body = $this->diff->blockSteps($a, $b, true);
         preg_match('/(?:^|\n)( *)$/', substr($html, 0, $start), $indent);
         $level = intdiv(strlen($indent[1] ?? ''), 2);
         $inner = $body === '' ? "\n" : "\n" . $this->markup->indent($body, $level + 1) . "\n" . str_repeat('  ', $level);
@@ -185,7 +185,7 @@ final readonly class DiffStructures
             return $this->markup->replaceItemText($after, $this->diff->inlineSteps($a->children, $b->children), $task);
         }
 
-        return $this->nestedBlocks($left, $right, $after);
+        return $this->nestedBlocks($left, $right, $task, $after);
     }
 
     /**
@@ -262,30 +262,27 @@ final readonly class DiffStructures
     }
 
     /**
-     * The blocks of an item or description as render lays them out: tight first text on the opening line, the other
-     * blocks one step in, the closing tag on its own line.
+     * The blocks of an item or description as render lays them out: the first paragraph on the opening line when render
+     * puts it there, the other blocks one step in, the closing tag on its own line.
      *
-     * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent> $a
-     * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent> $b
+     * @param list<\MarkupCarve\Carve\Ast\Node> $a
+     * @param list<\MarkupCarve\Carve\Ast\Node> $b
+     * @param bool $task
      * @param string $html
      */
-    private function nestedBlocks(array $a, array $b, string $html): string
+    private function nestedBlocks(array $a, array $b, bool $task, string $html): string
     {
         if (!preg_match('/^<(li|dd)\b[^>]*>/', $html, $open)) {
             return $html;
         }
-        $control = preg_match('/^<input\b[^>]*>/', substr($html, strlen($open[0])), $input) ? $input[0] : null;
+        $control = $task && preg_match('/^<input\b[^>]*>/', substr($html, strlen($open[0])), $input) ? $input[0] : null;
         $lead = substr($html, strlen($open[0]) + strlen($control ?? ''));
         $lead = str_starts_with($lead, ' ') ? substr($lead, 1) : $lead;
-        $tight = ($b[0] ?? null) instanceof Paragraph && !str_starts_with($lead, "\n") && !preg_match('/^<p[\s>]/', $lead);
-        $rest = $this->diff->blockSteps($a, $b);
-        $first = '';
-        if ($tight && preg_match('~^<p\b[^>]*>(.*?)</p>(?:\n|$)~s', $rest, $paragraph)) {
-            $first = $paragraph[1];
-            $rest = substr($rest, strlen($paragraph[0]));
-        }
+        $onLine = ($b[0] ?? null) instanceof Paragraph && $lead !== '' && !str_starts_with($lead, "\n");
+        [$first, $rest] = $onLine ? $this->liftedLead($a, $b, preg_match('/^<p[\s>]/', $lead) === 1)
+            : ['', $this->diff->blockSteps($a, $b, true)];
         if ($control !== null) {
-            if ($first !== '' || !str_starts_with($rest, '<p')) {
+            if ($first !== '' || !preg_match('/^<p[\s>]/', $rest)) {
                 $first = $control . ' ' . $first;
             } elseif (preg_match('/^<p\b[^>]*>/', $rest, $tag)) {
                 $rest = $tag[0] . $control . ' ' . substr($rest, strlen($tag[0]));
@@ -293,6 +290,68 @@ final readonly class DiffStructures
         }
 
         return $open[0] . $first . ($rest === '' ? '' : "\n" . $this->markup->indent($rest, 1) . "\n") . '</' . $open[1] . '>';
+    }
+
+    /**
+     * Lifts the first paragraph of `$b` onto the opening line, as text or (`$element`) as its `<p>`, whatever steps come
+     * before it. A lead with no old paragraph (inserted, or paired with another block) is marked inline; that old block
+     * stays a deleted block (carve#7965).
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node> $a
+     * @param list<\MarkupCarve\Carve\Ast\Node> $b
+     * @param bool $element
+     *
+     * @return array{0: string, 1: string} The opening-line text and the remaining blocks.
+     */
+    private function liftedLead(array $a, array $b, bool $element): array
+    {
+        $steps = $this->nodes->align($a, $b);
+        $lead = null;
+        foreach ($steps as $step) {
+            if ($step->next === $b[0]) {
+                $lead = $step;
+
+                break;
+            }
+        }
+        if ($lead === null) {
+            return ['', $this->blocks($steps)];
+        }
+        if ($lead->old instanceof Paragraph) {
+            if (!preg_match(self::LEAD_PARAGRAPH, $this->diff->blockStep($lead, true), $found)) {
+                return ['', $this->blocks($steps)];
+            }
+
+            return [$element ? $found[1] . $found[2] . '</p>' : $found[2], $this->blocks($steps, $lead)];
+        }
+        if (!preg_match(self::LEAD_PARAGRAPH, $this->diff->fragment($b[0], inner: true), $found)) {
+            return ['', $this->blocks($steps)];
+        }
+        $kept = $lead->old instanceof Node
+            ? $this->markup->mark(DiffStepKind::Old, $this->diff->fragment($lead->old, true, inner: true), true) : '';
+        $text = $this->markup->mark(DiffStepKind::New, $found[2]);
+
+        return [$element ? $found[1] . $text . '</p>' : $text, $this->blocks($steps, $lead, $kept)];
+    }
+
+    /**
+     * The aligned blocks of an item, one per line; `$skip` is written as `$kept`.
+     *
+     * @param list<\MarkupCarve\Carve\Html\Typed\Diff\DiffStep> $steps
+     * @param \MarkupCarve\Carve\Html\Typed\Diff\DiffStep|null $skip
+     * @param string $kept
+     */
+    private function blocks(array $steps, ?DiffStep $skip = null, string $kept = ''): string
+    {
+        $out = [];
+        foreach ($steps as $step) {
+            $html = $step === $skip ? $kept : $this->diff->blockStep($step, true);
+            if ($html !== '') {
+                $out[] = $html;
+            }
+        }
+
+        return implode("\n", $out);
     }
 
     /**
@@ -480,7 +539,7 @@ final readonly class DiffStructures
             return $this->markup->withInside($after, $this->diff->inlineSteps($left, $right));
         }
         if ($a instanceof DefinitionDescription && $b instanceof DefinitionDescription) {
-            return $this->nestedBlocks($a->children, $b->children, $after);
+            return $this->nestedBlocks($this->diff->children($a) ?? [], $this->diff->children($b) ?? [], false, $after);
         }
 
         return $this->markup->withInside($after, $this->markup->mark(DiffStepKind::Old, $this->markup->inside($before))
