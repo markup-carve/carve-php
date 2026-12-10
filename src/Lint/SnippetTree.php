@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Metadata;
@@ -25,14 +25,14 @@ use MarkupCarve\Carve\Ast\Value\NodeSlots;
 final class SnippetTree
 {
     /**
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\SnippetDefinition>
      */
     private array $registry = [];
 
     /**
      * The expanded includes around the first definition of each name, outermost first.
      *
-     * @var array<string, list<\MarkupCarve\Carve\Ast\Generated\IncludeNode>>
+     * @var array<string, list<\MarkupCarve\Carve\Ast\Node\IncludeNode>>
      */
     private array $scopes = [];
 
@@ -91,7 +91,7 @@ final class SnippetTree
     /**
      * The first definition of each name in document order, includes expanded in place.
      *
-     * @return array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     * @return array<string, \MarkupCarve\Carve\Ast\Node\SnippetDefinition>
      */
     public function registry(): array
     {
@@ -106,7 +106,7 @@ final class SnippetTree
      * The expanded includes around each definition `registry()` gave, outermost first (C2-N-092: a copy resolves in its
      * definition's file).
      *
-     * @return array<string, list<\MarkupCarve\Carve\Ast\Generated\IncludeNode>>
+     * @return array<string, list<\MarkupCarve\Carve\Ast\Node\IncludeNode>>
      */
     public function scopes(): array
     {
@@ -115,7 +115,7 @@ final class SnippetTree
 
     /**
      * @param array<mixed> $nodes
-     * @param list<\MarkupCarve\Carve\Ast\Generated\IncludeNode> $includes
+     * @param list<\MarkupCarve\Carve\Ast\Node\IncludeNode> $includes
      */
     private function register(array $nodes, array $includes): void
     {

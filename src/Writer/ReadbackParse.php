@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\LayoutResult;
-use MarkupCarve\Carve\Options;
 
 /**
  * The parse of a source the writer reads back: the typed parse `Carve::parse()` runs, claims included. A claim the

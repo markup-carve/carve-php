@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Position;
 use WeakMap;

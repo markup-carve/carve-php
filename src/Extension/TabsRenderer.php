@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
@@ -150,7 +150,7 @@ final readonly class TabsRenderer implements NodeRenderer
     }
 
     /**
-     * @return array<int, \MarkupCarve\Carve\Ast\Generated\BlockExtension>
+     * @return array<int, \MarkupCarve\Carve\Ast\Node\BlockExtension>
      */
     private function tabsOf(TypedNode $node): array
     {
@@ -171,7 +171,7 @@ final readonly class TabsRenderer implements NodeRenderer
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Generated\BlockExtension> $tabs
+     * @param array<\MarkupCarve\Carve\Ast\Node\BlockExtension> $tabs
      */
     private function selected(array $tabs): int
     {

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Output\Attribute;

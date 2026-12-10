@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\HtmlRenderer;
-use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Test\Support\Opts;
 

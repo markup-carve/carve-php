@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Slug;
 
 /**

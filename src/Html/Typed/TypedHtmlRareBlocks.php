@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\RawBlock;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\RawBlock;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\ThematicBreak;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\OwnLines;
@@ -45,14 +45,14 @@ trait TypedHtmlRareBlocks
      * losses are reported. `$doc` must be resolved with the heading ids of the options (an unchanged `parse()` result);
      * nothing here resolves it again.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param bool $includes The document may hold expanded includes; a typed parse never does.
      * @param bool $lossless Give up on any loss, as under `strictLosses`, so the caller can report none.
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a source render.
      * @param bool $snippets False when the parse saw no snippet definition or use.
      * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The results of a view a document
      *   transform changed, in place of those the parse wrote into the nodes.
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $targets The tree `$doc` is a fragment of: its
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $targets The tree `$doc` is a fragment of: its
      *   cross-reference targets (C2-H-219).
      */
     public function render(

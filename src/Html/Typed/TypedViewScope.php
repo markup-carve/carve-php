@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 
 /**
  * C2-N-053 to C2-N-055: the definitions of one file of a view, the first of each key (C2-B-085, C2-N-060). A key the
@@ -17,17 +17,17 @@ use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 final class TypedViewScope
 {
     /**
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition>
      */
     private array $links = [];
 
     /**
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\Footnote>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\Footnote>
      */
     private array $footnotes = [];
 
     /**
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\AbbreviationDef>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\AbbreviationDef>
      */
     private array $abbreviations = [];
 

@@ -15,7 +15,7 @@ final class NodeWalkerSlotCoverageTest extends TestCase
     {
         foreach (NodeSlotOrder::BY_KIND as $kind => $paths) {
             $type = NodeType::from($kind);
-            $nodeClass = new ReflectionClass('MarkupCarve\\Carve\\Ast\\Generated\\' . $type->name);
+            $nodeClass = new ReflectionClass('MarkupCarve\\Carve\\Ast\\Node\\' . $type->name);
             foreach ($paths as $path) {
                 $property = explode('.', $path, 2)[0];
                 self::assertTrue($nodeClass->hasProperty($property), $kind . '.' . $path);

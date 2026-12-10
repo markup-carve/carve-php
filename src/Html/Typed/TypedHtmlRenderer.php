@@ -8,48 +8,48 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
-use MarkupCarve\Carve\Ast\Generated\Admonition;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\BlockQuote;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\Comment;
-use MarkupCarve\Carve\Ast\Generated\DefinitionList;
-use MarkupCarve\Carve\Ast\Generated\Directive;
-use MarkupCarve\Carve\Ast\Generated\Div;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\FigureGroup;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\Frontmatter;
-use MarkupCarve\Carve\Ast\Generated\HardBreak;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\LeafExtension;
-use MarkupCarve\Carve\Ast\Generated\LineBlock;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\Generated\ListItem;
-use MarkupCarve\Carve\Ast\Generated\ListNode;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\RawBlock;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\SoftBreak;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\Admonition;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\Directive;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\FigureGroup;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\Frontmatter;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\LeafExtension;
+use MarkupCarve\Carve\Ast\Node\LineBlock;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\RawBlock;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\ThematicBreak;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\OwnLines;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ClaimScan;
-use MarkupCarve\Carve\Generated\Option\Adapter;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\RenderLog;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\Adapter;
+use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Snippet\Expander;
 use WeakMap;
 
@@ -120,7 +120,7 @@ final class TypedHtmlRenderer
     /**
      * The cross-reference targets of each tree whose fragments this renderer writes.
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, \MarkupCarve\Carve\Html\Typed\TypedXrefs>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Html\Typed\TypedXrefs>
      */
     private WeakMap $targets;
 
@@ -136,9 +136,9 @@ final class TypedHtmlRenderer
     public readonly TypedTaskLabels $taskLabels;
 
     /**
-     * @param \MarkupCarve\Carve\Options $o
+     * @param \MarkupCarve\Carve\EngineOptions $o
      * @param bool $transformsRun The caller ran the registered document transforms on the view it renders.
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $shifted The view the heading shift raised before the
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $shifted The view the heading shift raised before the
      *   transforms changed it (C2-H-208): the rendered view is written at its own levels, and the shift's loss names the
      *   first heading of this view above level 6.
      */
@@ -190,13 +190,13 @@ final class TypedHtmlRenderer
      * The HTML of `$doc` with the render losses it logged, or null when a node or an option needs the engine
      * renderer. With `$lossless` a loss the readonly nodes cannot place sends the render to the engine path.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param bool $includes The document may hold expanded includes; a typed parse never does.
      * @param bool $lossless Losses are reported, so each one must name its node.
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of the captioned blocks of a source render.
      * @param bool $snippets False when the parse saw no snippet definition or use.
      * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The results of a changed view.
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $targets The tree `$doc` is a fragment of.
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $targets The tree `$doc` is a fragment of.
      * @param \MarkupCarve\Carve\Html\Typed\TypedCopyCarriers|null $copyCarriers The roundtrip carriers of the copies an
      *   expanded view holds.
      */
@@ -721,7 +721,7 @@ final class TypedHtmlRenderer
     /**
      * A paragraph written as the lead of its container: no caption, and not a block image, which stands on its own line.
      *
-     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Generated\Paragraph|\MarkupCarve\Carve\Ast\Generated\IncludeNode $node
+     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Node\Paragraph|\MarkupCarve\Carve\Ast\Node\IncludeNode $node
      */
     public function leadParagraph(BlockContent $node): bool
     {
@@ -739,7 +739,7 @@ final class TypedHtmlRenderer
     /**
      * C2-H-133: an uncaptioned paragraph, or an unexpanded include without a caption, which is laid out as one.
      *
-     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Generated\Paragraph|\MarkupCarve\Carve\Ast\Generated\IncludeNode $node
+     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Node\Paragraph|\MarkupCarve\Carve\Ast\Node\IncludeNode $node
      */
     public function paragraphLike(BlockContent $node): bool
     {

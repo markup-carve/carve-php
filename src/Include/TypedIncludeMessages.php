@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Include;
 
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\Message;
 use function is_array;

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Preservation;
 
 use Generator;
-use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
 use UnitEnum;
 
@@ -48,7 +48,7 @@ final class TableWalk
     private array $found = [];
 
     /**
-     * @return \Generator<int, array{0: \MarkupCarve\Carve\Ast\Generated\Table, 1: string}>
+     * @return \Generator<int, array{0: \MarkupCarve\Carve\Ast\Node\Table, 1: string}>
      */
     public function tables(Node $root): Generator
     {

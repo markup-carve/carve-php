@@ -8,10 +8,19 @@ to contract 3.0 (step 14).
 with the ten operations most hosts use. Hosts still on 0.1 first follow the
 [0.1 to 0.2 guide](docs/migration-0.1.md).
 
+The typed API preview used `Ast\Generated\*`, `Generated\Options` and `Generated\Option\*`.
+These names move to `Ast\Node\*`, `Options` and `Option\*` in 0.2.1, with no aliases for the preview names.
+The former internal root `Options` class is now `EngineOptions`; hosts use the readonly public `Options`.
+
 ## What to change
 
-1. **Options.** Replace every option array with `new Options(...)` from `MarkupCarve\Carve\Generated`, using its
-   enums (`RenderProfile`, `HeadingIds`, `RenderMode`, `Adapter`, `RuleState`, ...) and value objects (`Renderers`,
+**ProseMirror bridge mappings.** Pass the mapping table directly to either constructor:
+`new ProseMirrorRenderer($mapping)` and `new ProseMirrorToCarve($mapping)`. The 0.2.0 wrapper
+`['mapping' => $mapping]` is no longer accepted; an unknown top-level mapping key now throws
+`CarveOptionError` when the bridge is constructed. See [the bridge guide](docs/prosemirror.md#application-nodes).
+
+1. **Options.** Replace every option array with `new Options(...)` from `MarkupCarve\Carve`, using the types in `MarkupCarve\Carve\Option`:
+   its enums (`RenderProfile`, `HeadingIds`, `RenderMode`, `Adapter`, `RuleState`, ...) and value objects (`Renderers`,
    `Includes`, `UrlPolicy`, `Social`). `Options::from()` is gone. Options take no strings, booleans or bare
    closures where a type exists: `extensions` lists definitions, bundles or `Extension\Name` cases (not
    `'carve.tabs'`), `rules` maps to `RuleState` (not `true`/`false`), `codeBlockRenderer` is a `CodeBlockRenderer`
@@ -25,8 +34,10 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
    argument of `importDocument()`, which also replaces `importHtml()`. The HTML budgets `maxNodes` and `maxDepth` are named
    arguments of `Options` (C2-M-114); `PhpImport` has no `maxDepth`.
 3. **Trees.** `parse()`, `decodeTree()`, `applyPatch()` and the result objects return a readonly `Document` from
-   `MarkupCarve\Carve\Ast\Generated`. Read fields as properties (`$heading->level`, `$node->attrs?->id`), test kinds
-   with `instanceof` or `$node->type()`, and walk every slot with `NodeWalker`.
+   `MarkupCarve\Carve\Ast\Node`. Read fields as properties (`$heading->level`, `$node->attrs?->id`), test kinds
+   with `instanceof` or `$node->type()`, and walk every slot with `NodeWalker`. When constructing one by hand,
+   `new Document($blocks)` uses the engine's current AST version; an explicit second argument remains valid and
+   is checked.
 4. **Edits.** Nodes are readonly. Change a tree with `with...()` copies, rebuilding the path to the root.
 5. **Extensions.** Callbacks receive readonly nodes. Renderers implement `NodeRenderer`, matcher transforms
    `ClaimTransform`, exporters `NodeExporter` and document transforms `ViewTransform`, or are closures of the same

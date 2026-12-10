@@ -7,10 +7,10 @@ namespace MarkupCarve\Carve\Html\Typed;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
-use MarkupCarve\Carve\Ast\Generated\Abbreviation;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Writer\Writer;
@@ -25,7 +25,7 @@ use MarkupCarve\Carve\Writer\Writer;
 final class TypedSnippetTemplates
 {
     /**
-     * @var list<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     * @var list<\MarkupCarve\Carve\Ast\Node\SnippetDefinition>
      */
     private array $run = [];
 

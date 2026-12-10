@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Resolve;
 
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Option\HeadingIds;
 use Normalizer;
 use function in_array;
 use function is_string;
@@ -21,20 +21,20 @@ final class Slug
     /**
      * C2-H-131: the policies that lower the slug.
      *
-     * @var array<\MarkupCarve\Carve\Generated\Option\HeadingIds>
+     * @var array<\MarkupCarve\Carve\Option\HeadingIds>
      */
     private const LOWERED = [HeadingIds::Lower, HeadingIds::AsciiLower, HeadingIds::AsciiStrictLower];
 
     /**
      * C2-H-131: the policies that transliterate the slug to ASCII.
      *
-     * @var array<\MarkupCarve\Carve\Generated\Option\HeadingIds>
+     * @var array<\MarkupCarve\Carve\Option\HeadingIds>
      */
     private const TRANSLITERATED = [HeadingIds::Ascii, HeadingIds::AsciiLower, HeadingIds::AsciiStrict, HeadingIds::AsciiStrictLower];
 
     /**
      * @param string $plain The plain text of the heading (C2-H-143).
-     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $policy C2-H-131.
+     * @param \MarkupCarve\Carve\Option\HeadingIds $policy C2-H-131.
      *
      * @return string
      */

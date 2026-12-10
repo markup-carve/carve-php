@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Preservation;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Preservation\TableFinding;
 use MarkupCarve\Carve\Preservation\TableTarget;

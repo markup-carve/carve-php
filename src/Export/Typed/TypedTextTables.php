@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
-use MarkupCarve\Carve\Ast\Generated\CellParagraph;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableBody;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableFoot;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
-use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
+use MarkupCarve\Carve\Ast\Node\TableHead;
+use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Export\AnsiText;
 
 /**

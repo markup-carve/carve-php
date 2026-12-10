@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Snippet\Syntax;
 
 /**
@@ -44,7 +44,7 @@ final class Snippets
     /**
      * The findings of the snippet rules on `$document`, as arguments of Context::report().
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $document
+     * @param \MarkupCarve\Carve\Ast\Node\Document $document
      * @param string $source
      * @param array<string, mixed> $options
      *

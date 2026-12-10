@@ -46,7 +46,7 @@ final class ListValidator
             if ($allowed !== [] && !in_array($identity, $allowed, true)) {
                 throw new \InvalidArgumentException('Invalid list value');
             }
-            if ($item instanceof \MarkupCarve\Carve\Ast\Generated\SnippetUse && $item->mode === $forbiddenSnippetMode) {
+            if ($item instanceof \MarkupCarve\Carve\Ast\Node\SnippetUse && $item->mode === $forbiddenSnippetMode) {
                 throw new \InvalidArgumentException('Invalid snippet mode in slot');
             }
             if ($tupleKeyPattern !== null && (!is_array($item) || count($item) !== 2 || !array_is_list($item))) {

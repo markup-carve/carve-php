@@ -6,11 +6,11 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Caption;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use WeakMap;

@@ -6,11 +6,11 @@ namespace MarkupCarve\Carve\Html;
 
 use Closure;
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Option\SoftBreak;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\SoftBreak;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
@@ -100,7 +100,7 @@ final class InlineRenderer
     public ?Profile $profile = null;
 
     /**
-     * @param \MarkupCarve\Carve\Options $o
+     * @param \MarkupCarve\Carve\EngineOptions $o
      * @param \MarkupCarve\Carve\Html\RenderState $state
      * @param \MarkupCarve\Carve\Html\AttrWriter $aw
      * @param \MarkupCarve\Carve\Html\RenderLog $log

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Block\TypedParse;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\EngineOptions as Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use WeakReference;

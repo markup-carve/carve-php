@@ -6,9 +6,9 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use Generator;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
-use MarkupCarve\Carve\Ast\Generated\Abbreviation;
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Json\DecodedExpansions;
 use WeakMap;
@@ -23,7 +23,7 @@ use WeakMap;
 final class ExpansionBudget
 {
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Abbreviation, true>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Abbreviation, true>
      */
     private WeakMap $dropped;
 

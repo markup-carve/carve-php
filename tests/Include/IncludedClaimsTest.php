@@ -4,21 +4,21 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Include;
 
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Div;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
-use MarkupCarve\Carve\Generated\Option\Includes;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Include\IncludeFailure;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 

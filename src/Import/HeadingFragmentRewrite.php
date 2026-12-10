@@ -7,8 +7,8 @@ namespace MarkupCarve\Carve\Import;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Json\TreeDecoder;
-use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 
 /**

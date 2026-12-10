@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer\PlannerTrace;
 
-use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\Spell;

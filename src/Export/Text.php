@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export;
 
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\AttributeText;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Resolve\PlainText;
 
 /**

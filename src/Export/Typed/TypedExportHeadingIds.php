@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Enum\DocumentStage;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\NodeWalker;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Slug;
 
 /**
@@ -22,7 +22,7 @@ use MarkupCarve\Carve\Resolve\Slug;
 final class TypedExportHeadingIds
 {
     /**
-     * @var array<\MarkupCarve\Carve\Generated\Option\HeadingIds>
+     * @var array<\MarkupCarve\Carve\Option\HeadingIds>
      */
     private const SLUG_MODES = [
         HeadingIds::KeepCase,
@@ -44,10 +44,10 @@ final class TypedExportHeadingIds
      * A resolved tree keeps the ids it holds; one with snippet uses regenerates them under the value its ids carry,
      * and a tree that was never resolved takes keep-case.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc The tree before snippet expansion.
-     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds|null $resolved The value its parse resolved it with.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc The tree before snippet expansion.
+     * @param \MarkupCarve\Carve\Option\HeadingIds|null $resolved The value its parse resolved it with.
      *
-     * @return \MarkupCarve\Carve\Generated\Option\HeadingIds|null Null keeps the heading ids the tree holds.
+     * @return \MarkupCarve\Carve\Option\HeadingIds|null Null keeps the heading ids the tree holds.
      */
     public function of(Document $doc, ?HeadingIds $resolved): ?HeadingIds
     {
@@ -71,8 +71,8 @@ final class TypedExportHeadingIds
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Generated\Heading> $headings The headings without an authored id.
-     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds|null $resolved
+     * @param list<\MarkupCarve\Carve\Ast\Node\Heading> $headings The headings without an authored id.
+     * @param \MarkupCarve\Carve\Option\HeadingIds|null $resolved
      */
     private function carried(array $headings, ?HeadingIds $resolved): HeadingIds
     {
@@ -94,8 +94,8 @@ final class TypedExportHeadingIds
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Generated\Heading> $headings Headings with a generated id.
-     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $mode
+     * @param list<\MarkupCarve\Carve\Ast\Node\Heading> $headings Headings with a generated id.
+     * @param \MarkupCarve\Carve\Option\HeadingIds $mode
      */
     private function carries(array $headings, HeadingIds $mode): bool
     {

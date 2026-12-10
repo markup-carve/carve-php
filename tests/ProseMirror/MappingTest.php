@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\OptionErrorReason;
 use MarkupCarve\Carve\ProseMirror\Kit;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
@@ -84,6 +86,38 @@ final class MappingTest extends TestCase
         // A key/value pair holds text, so a number loads back as a string.
         $this->assertSame(['type' => 'poll', 'attrs' => ['question' => 'Lunch?', 'votes' => '3']], $loaded['content'][1]);
         $this->assertSame(self::SOURCE, $bridge->convert($loaded));
+    }
+
+    /**
+     * @return array<string, array{class-string, array<string, mixed>, string}>
+     */
+    public static function unknownTopLevelKeys(): array
+    {
+        return [
+            'reader wrapped call' => [ProseMirrorToCarve::class, ['mapping' => self::MAPPING], 'mapping'],
+            'renderer wrapped call' => [ProseMirrorRenderer::class, ['mapping' => self::MAPPING], 'mapping'],
+            'reader typo' => [ProseMirrorToCarve::class, ['nodse' => self::MAPPING['nodes']], 'nodse'],
+            'renderer typo' => [ProseMirrorRenderer::class, ['nodes' => self::MAPPING['nodes'], 'makrs' => []], 'makrs'],
+        ];
+    }
+
+    /**
+     * @param class-string $constructor
+     * @param array<string, mixed> $mapping
+     * @param string $key
+     */
+    #[DataProvider('unknownTopLevelKeys')]
+    public function testAnUnknownTopLevelKeyIsRefusedAtConstruction(string $constructor, array $mapping, string $key): void
+    {
+        try {
+            new $constructor($mapping);
+            $this->fail('The constructor accepted an unknown mapping key');
+        } catch (CarveOptionError $error) {
+            $this->assertSame('mapping', $error->option);
+            $this->assertSame('/mapping/' . $key, $error->path);
+            $this->assertSame(OptionErrorReason::UnknownOption, $error->reason);
+            $this->assertStringContainsString('unknown key "' . $key . '"; pass the table itself', $error->getMessage());
+        }
     }
 
     /**

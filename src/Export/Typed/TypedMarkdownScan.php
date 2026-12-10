@@ -4,22 +4,22 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\LeafExtension;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\LeafExtension;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Export\MarkdownAutolinks;
 use MarkupCarve\Carve\Html\Typed\TypedChildren;
@@ -39,7 +39,7 @@ final class TypedMarkdownScan
     /**
      * The first footnote definition of each key among the document's blocks and its expanded includes.
      *
-     * @var array<\MarkupCarve\Carve\Ast\Generated\Footnote>
+     * @var array<\MarkupCarve\Carve\Ast\Node\Footnote>
      */
     public array $definitions = [];
 
@@ -192,7 +192,7 @@ final class TypedMarkdownScan
     /**
      * Markdown::orderedFootnoteSection(): the written definitions in the order their nodes take in the tree.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param array<int, string> $definitions
      */
     public function ordered(Document $doc, array $definitions): string

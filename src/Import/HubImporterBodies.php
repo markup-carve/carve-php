@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\Hub\AlertQuotes;
 use MarkupCarve\Carve\Import\Hub\DjotCommentSpaces;
 use MarkupCarve\Carve\Import\Hub\GfmComments;
 use MarkupCarve\Carve\Import\Hub\RawPlaceholders;
 use MarkupCarve\Carve\Import\Hub\Sink;
+use MarkupCarve\Carve\Option\ImportFormat;
 
 /**
  * A cohesive part of the hub importer.
@@ -110,7 +110,7 @@ trait HubImporterBodies
 
     /**
      * @param array<mixed> $children
-     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
+     * @param \MarkupCarve\Carve\Option\ImportFormat $format
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
      * @param bool $math
      *
@@ -320,7 +320,7 @@ trait HubImporterBodies
      * intermediate HTML.
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
-     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
+     * @param \MarkupCarve\Carve\Option\ImportFormat $format
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */

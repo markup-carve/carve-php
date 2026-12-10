@@ -8,6 +8,7 @@ use Generator;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\NodeRenderer;
@@ -15,15 +16,14 @@ use MarkupCarve\Carve\Extension\Output\OutputWriter;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Extension\TrustedRawRenderer;
 use MarkupCarve\Carve\Extension\TypedRenderHelpers;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
@@ -135,7 +135,7 @@ final class HtmlRenderer
 
     /**
      * @param \MarkupCarve\Carve\Node $doc A tree; it is resolved here unless `$resolved` is given.
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param string|null $source The source, needed only for `sourceLines`.
      * @param \MarkupCarve\Carve\Resolve\Facts|null $resolved Resolver::resolve(..., keep: true)->facts of this
      *   tree, unchanged since, which spares the renderer a walk; without it the output is the same.
@@ -149,7 +149,7 @@ final class HtmlRenderer
 
     /**
      * @param \MarkupCarve\Carve\Node $doc
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param string|null $source
      * @param \MarkupCarve\Carve\Resolve\Facts|null $resolved
      * @param bool $shifted The caller applied `headingShift` before its document transforms (C2-H-208).

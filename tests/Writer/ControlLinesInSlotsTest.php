@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Details;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\TestCase;
 
 /**

@@ -4,21 +4,21 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node as ReadonlyNode;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Json\TreeDepth;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
@@ -250,10 +250,10 @@ final class ReferenceHrefLosses
     }
 
     /**
-     * @param-out \MarkupCarve\Carve\Ast\Generated\Document $parsed
+     * @param-out \MarkupCarve\Carve\Ast\Node\Document $parsed
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $parsed
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $parsed
      *
      * @return array<string, string>
      */
@@ -368,10 +368,10 @@ final class ReferenceHrefLosses
     }
 
     /**
-     * @param-out \MarkupCarve\Carve\Ast\Generated\Document $parsed
+     * @param-out \MarkupCarve\Carve\Ast\Node\Document $parsed
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $parsed
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $parsed
      *
      * @return array<string, string|null>
      */

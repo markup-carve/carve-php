@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Block\OwnLines;
@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Extension\ClaimLog;
 use MarkupCarve\Carve\Extension\ClaimReplay;
@@ -28,8 +29,6 @@ use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ReplayedViewTransform;
 use MarkupCarve\Carve\Extension\View\ScopedViewTransform;
 use MarkupCarve\Carve\Extension\View\ViewTypography;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\Profile;
@@ -37,7 +36,8 @@ use MarkupCarve\Carve\Include\IncludeReplay;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\ParseResult;
 use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Carve\RenderView;
@@ -104,10 +104,10 @@ final class ReadonlyTransforms
     private ?TypedCopyCarriers $carriers = null;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
+     * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
      * @param array<object> $transforms
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
+     * @param \MarkupCarve\Carve\Options|null $options
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host
      *
      * @return \MarkupCarve\Carve\RenderResult|null
      */
@@ -210,10 +210,10 @@ final class ReadonlyTransforms
      * The transforms get the render view of a tree. An unchanged view renders as `renderWithDiagnostics()` renders
      * the tree.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $all
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
+     * @param \MarkupCarve\Carve\Options|null $options
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host
      */
     private function ofTree(Document $doc, array $all, ?TypedOptions $options, ?PhpRender $host): ?RenderResult
     {
@@ -256,11 +256,11 @@ final class ReadonlyTransforms
      * The transforms run on the view: the final view, or null when none changed it, and the failures. Null when a
      * changed view holds a kind only the engine path resolves again.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $view
+     * @param \MarkupCarve\Carve\Ast\Node\Document $view
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $all
      * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets|null $expansion The expansion of the view's copies.
      *
-     * @return array{\MarkupCarve\Carve\Ast\Generated\Document|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>}|null
+     * @return array{\MarkupCarve\Carve\Ast\Node\Document|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>}|null
      */
     private function applied(Document $view, array $all, ?TypedMarkdownSnippets $expansion): ?array
     {
@@ -280,8 +280,8 @@ final class ReadonlyTransforms
     /**
      * A changed view resolved again on readonly nodes (TypedViewResolver), as the engine resolves the transformed view.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $final
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $view The view the transforms were handed, which a heading
+     * @param \MarkupCarve\Carve\Ast\Node\Document $final
+     * @param \MarkupCarve\Carve\Ast\Node\Document $view The view the transforms were handed, which a heading
      *   shift already raised (C2-H-208).
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param int $suppressed
@@ -372,12 +372,12 @@ final class ReadonlyTransforms
     /**
      * The entries, then the render losses, capped once (C2-H-205); under `strictLosses` a counted loss empties the HTML.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param \MarkupCarve\Carve\Html\Typed\TypedRendered $out
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param int $suppressed
      * @param string|null $source
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $shifted The view before the transforms, where the
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $shifted The view before the transforms, where the
      *   heading shift's loss is located.
      *
      * @return \MarkupCarve\Carve\RenderResult
@@ -506,11 +506,11 @@ final class ReadonlyTransforms
     /**
      * C2-X-054, C2-X-055: each transform gets a copy of the view; a failed transform leaves the view as it was.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $view
+     * @param \MarkupCarve\Carve\Ast\Node\Document $view
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
      * @param \MarkupCarve\Carve\Html\Typed\TypedCopyCarriers|null $carriers The carriers of the view's copies.
      *
-     * @return array{\MarkupCarve\Carve\Ast\Generated\Document|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>}
+     * @return array{\MarkupCarve\Carve\Ast\Node\Document|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>}
      *   The final view, or null when no transform changed it, and the failures.
      */
     private function apply(Document $view, array $transforms, ?TypedCopyCarriers $carriers): array
@@ -621,7 +621,7 @@ final class ReadonlyTransforms
     /**
      * How often each authored id occurs in the nodes the render walks.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param (\Closure(object): void)|null $visit Takes each node of the walk.
      *
      * @return array<string, int>

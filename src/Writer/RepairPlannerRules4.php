@@ -41,7 +41,7 @@ trait RepairPlannerRules4
      *     equal: bool,
      *     openers: array<string, array<int, true>>,
      *     moved: array<int, array{string, string, int, int, int}>,
-     *     read: \MarkupCarve\Carve\Ast\Generated\Document
+     *     read: \MarkupCarve\Carve\Ast\Node\Document
      * } $comparison
      */
     private function applyRound(array &$candidate, array &$comparison): bool
@@ -81,7 +81,7 @@ trait RepairPlannerRules4
      *     equal: bool,
      *     openers: array<string, array<int, true>>,
      *     moved: array<int, array{string, string, int, int, int}>,
-     *     read: \MarkupCarve\Carve\Ast\Generated\Document
+     *     read: \MarkupCarve\Carve\Ast\Node\Document
      * } $comparison
      */
     private function applyRoundOnce(array &$candidate, array &$comparison): bool

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\AstVersion;
-use MarkupCarve\Carve\Ast\Generated\Admonition;
-use MarkupCarve\Carve\Ast\Generated\Directive;
-use MarkupCarve\Carve\Ast\Generated\Div;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\FigureGroup;
-use MarkupCarve\Carve\Ast\Generated\LineBlock;
+use MarkupCarve\Carve\Ast\Node\Admonition;
+use MarkupCarve\Carve\Ast\Node\Directive;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\FigureGroup;
+use MarkupCarve\Carve\Ast\Node\LineBlock;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\MarkdownCarrierLines;
 use Throwable;

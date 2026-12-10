@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListItem;
 use WeakMap;
 
 /**
@@ -16,12 +16,12 @@ use WeakMap;
 final class TypedTaskLabels
 {
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\ListItem, string>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\ListItem, string>
      */
     private WeakMap $written;
 
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\ListItem, string>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\ListItem, string>
      */
     private WeakMap $given;
 

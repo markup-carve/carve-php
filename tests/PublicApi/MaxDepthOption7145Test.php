@@ -6,12 +6,12 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
-use MarkupCarve\Carve\Generated\Option\PhpImport;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\Import\ImportLimitOption;
+use MarkupCarve\Carve\Option\ImportFormat;
+use MarkupCarve\Carve\Option\PhpImport;
 use MarkupCarve\Carve\OptionErrorReason;
+use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\TestCase;
 use ReflectionException;
 use ReflectionParameter;

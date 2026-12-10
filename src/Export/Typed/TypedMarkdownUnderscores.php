@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\CitationGroup;
-use MarkupCarve\Carve\Ast\Generated\Comment;
-use MarkupCarve\Carve\Ast\Generated\HardBreak;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\LiteralInline;
-use MarkupCarve\Carve\Ast\Generated\Mention;
-use MarkupCarve\Carve\Ast\Generated\RawInline;
-use MarkupCarve\Carve\Ast\Generated\SoftBreak;
-use MarkupCarve\Carve\Ast\Generated\Span;
-use MarkupCarve\Carve\Ast\Generated\Symbol;
-use MarkupCarve\Carve\Ast\Generated\Tag;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node\CitationGroup;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\LiteralInline;
+use MarkupCarve\Carve\Ast\Node\Mention;
+use MarkupCarve\Carve\Ast\Node\RawInline;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Symbol;
+use MarkupCarve\Carve\Ast\Node\Tag;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
 
 /**

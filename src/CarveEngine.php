@@ -5,15 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Ast\EditorSession;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Generated\Option\OptionDefault;
-use MarkupCarve\Carve\Generated\Option\PhpImport;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Merge\MergeResult;
+use MarkupCarve\Carve\Option\OptionDefault;
+use MarkupCarve\Carve\Option\PhpImport;
+use MarkupCarve\Carve\Option\PhpRender;
 use MarkupCarve\Carve\Output\WriterRegistry;
 use MarkupCarve\Carve\Preservation\TablePreservationOptions;
 use MarkupCarve\Carve\Preservation\TablePreservationOutput;
@@ -68,7 +67,7 @@ final readonly class CarveEngine
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Layout\Layout|string|null $layout The source-layout sidecar, typed or as JSON (C2-L-046).
      */
     public function write(Document $tree, Layout|string|null $layout = null): string
@@ -77,7 +76,7 @@ final readonly class CarveEngine
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Layout\Layout|string|null $layout The source-layout sidecar, typed or as JSON (C2-L-046).
      */
     public function writeWithDiagnostics(Document $tree, Layout|string|null $layout = null): WriteResult
@@ -115,7 +114,7 @@ final readonly class CarveEngine
     /**
      * C2-T-061 (staged): `Carve::smartTypographyTree()` with the engine's `extensions`.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $document
+     * @param \MarkupCarve\Carve\Ast\Node\Document $document
      * @param string $locale Matched as C2-X-075.
      */
     public function smartTypographyTree(Document $document, string $locale = 'en'): Document
@@ -143,9 +142,9 @@ final readonly class CarveEngine
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
+     * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host
      */
     public function renderWithDocumentTransforms(Document|string $input, array $transforms, ?PhpRender $host = null): RenderResult
     {

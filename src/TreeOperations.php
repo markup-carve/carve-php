@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use Composer\InstalledVersions;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Cli\CliOptions;
 use MarkupCarve\Carve\Export\AnsiExporter;
@@ -17,8 +17,6 @@ use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Extensions;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\Include\ResolverBridge;
 use MarkupCarve\Carve\Json\Envelope;
@@ -31,6 +29,8 @@ use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Merge\JsonValue;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Output\CarveWriter;
 use MarkupCarve\Carve\Output\HtmlWriter;
 use MarkupCarve\Carve\Output\WriterRegistry;
@@ -84,7 +84,7 @@ trait TreeOperations
      *
      * @param array<string, mixed> $options
      * @param string $name
-     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $from
+     * @param \MarkupCarve\Carve\Option\ImportFormat $from
      * @param bool $default Value when the flag is absent.
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
@@ -174,7 +174,7 @@ trait TreeOperations
                 throw new CarveOptionError($name, 'not an option of headingId', OptionErrorReason::UnreadOption);
             }
         }
-        $mode = Options::from($options)->headingIds;
+        $mode = EngineOptions::from($options)->headingIds;
 
         return $mode === HeadingIds::Off ? null : Slug::of($text, $mode);
     }
@@ -506,7 +506,7 @@ trait TreeOperations
         $hasAnnotations = array_key_exists('annotations', $options);
         $annotations = $options['annotations'] ?? null;
         unset($options['annotations']);
-        $reader = self::readerExtensions(Options::from(self::normalize($options), ['tree'])->extensions);
+        $reader = self::readerExtensions(EngineOptions::from(self::normalize($options), ['tree'])->extensions);
         if ($hasAnnotations) {
             $reader['annotations'] = $annotations;
         }
@@ -572,7 +572,7 @@ trait TreeOperations
      * and checked first.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param bool $expand Run the snippet expansion (C2-N-091); the editor bridge keeps the authored uses.
      * @param bool $exportIds Resolve with the heading ids of the tree's parse, as an export does (C2-H-022, C2-H-131).
      * @param bool $origins
@@ -581,7 +581,7 @@ trait TreeOperations
      */
     private static function resolvedTree(
         Node|array $tree,
-        Options $opts,
+        EngineOptions $opts,
         bool $expand = true,
         bool $exportIds = false,
         bool $origins = false,

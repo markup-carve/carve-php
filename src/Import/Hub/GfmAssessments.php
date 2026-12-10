@@ -31,8 +31,8 @@ use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Parser\Block\ParagraphParser;
 use League\CommonMark\Parser\MarkdownParser;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\UrlPolicy;
-use MarkupCarve\Carve\Options;
 use ReflectionProperty;
 use WeakMap;
 

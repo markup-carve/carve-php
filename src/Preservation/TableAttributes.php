@@ -6,12 +6,12 @@ namespace MarkupCarve\Carve\Preservation;
 
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\Enum\Dir;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableColumn;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\AttrValuePolicy;
-use MarkupCarve\Carve\Options;
 
 /**
  * The `attributes` field of the matrix: which authored attributes, `lang` and `dir` of a table node a target loses. For

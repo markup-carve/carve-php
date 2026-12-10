@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Preservation;
 
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableBody;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableFoot;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
-use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
+use MarkupCarve\Carve\Ast\Node\TableHead;
+use MarkupCarve\Carve\Ast\Node\TableRow;
 
 /**
  * C2-B-213: the alignment each column takes from the head, and the alignments a Markdown table writes.
@@ -89,7 +89,7 @@ final class TableHeadMarks
     }
 
     /**
-     * @return array<\MarkupCarve\Carve\Ast\Generated\TableRow>
+     * @return array<\MarkupCarve\Carve\Ast\Node\TableRow>
      */
     private function rows(Table $table): array
     {

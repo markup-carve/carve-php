@@ -6,13 +6,13 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
@@ -219,7 +219,7 @@ final class ProseMirrorToCarve
      * The canonical Carve source of a ProseMirror document.
      *
      * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
-     * @param \MarkupCarve\Carve\Generated\Options|null $options Passed to `Carve::write()`.
+     * @param \MarkupCarve\Carve\Options|null $options Passed to `Carve::write()`.
      *
      * @throws \MarkupCarve\Carve\Writer\CarveWriteError
      */
@@ -243,7 +243,7 @@ final class ProseMirrorToCarve
      * The nearest Carve source and writer losses of the same tree used by `convert()`.
      *
      * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
-     * @param \MarkupCarve\Carve\Generated\Options|null $options Passed to `Carve::writeWithDiagnostics()`.
+     * @param \MarkupCarve\Carve\Options|null $options Passed to `Carve::writeWithDiagnostics()`.
      */
     public function convertWithDiagnostics(array|string $doc, ?TypedOptions $options = null): WriteResult
     {
@@ -258,7 +258,7 @@ final class ProseMirrorToCarve
      * rest is written.
      *
      * @param array<string, mixed> $tree
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Options|null $options
      *
      * @throws \MarkupCarve\Carve\Json\CarveTreeError Where no node of the tree can be taken out to make it holdable.
      */

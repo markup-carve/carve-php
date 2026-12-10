@@ -16,7 +16,7 @@ use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 
 $opt = getopt('', ['runs:']);

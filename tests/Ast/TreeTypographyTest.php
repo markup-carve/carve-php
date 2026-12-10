@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Ast;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveEngine;
 use MarkupCarve\Carve\CarveOptionError;
@@ -291,7 +291,7 @@ final class TreeTypographyTest extends TestCase
     /**
      * The staged transform on an engine tree: the tree as `smartTypographyTree()` reads it, transformed in a copy.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed> $document
+     * @param \MarkupCarve\Carve\Ast\Node\Document|array<string, mixed> $document
      * @param array<string, mixed> $options `locale` and `extensions`.
      *
      * @throws \MarkupCarve\Carve\CarveOptionError

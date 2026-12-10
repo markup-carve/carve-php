@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Options;
 
 /**
  * Writes the attributes of one element in the order of C2-H-009 and filters authored values

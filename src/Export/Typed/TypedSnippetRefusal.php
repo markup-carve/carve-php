@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
 
 /**
  * A use the readonly expansion wrote as its spelling (C2-N-093, C2-N-094).
@@ -17,8 +17,8 @@ final readonly class TypedSnippetRefusal
     /**
      * @param string $code The code the engine reports, `snippet-budget` for a use past a budget.
      * @param \MarkupCarve\Carve\Ast\Node $placed The node written in the use's place.
-     * @param \MarkupCarve\Carve\Ast\Generated\SnippetUse $use
-     * @param \MarkupCarve\Carve\Ast\Generated\SnippetUse|null $authored The authored use, where the use stands in a copy.
+     * @param \MarkupCarve\Carve\Ast\Node\SnippetUse $use
+     * @param \MarkupCarve\Carve\Ast\Node\SnippetUse|null $authored The authored use, where the use stands in a copy.
      */
     public function __construct(
         public string $code,

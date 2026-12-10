@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use MarkupCarve\Carve\Ast\Generated\Admonition;
+use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HtmlNode;
+use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use Throwable;
 
@@ -24,7 +24,7 @@ final class GfmAdmonitionCarriers
     private const SLOT = 'data-carve-gfm-carrier';
 
     /**
-     * @param array{fields: array<string, \MarkupCarve\Carve\Ast\Generated\Admonition>, hasRaw: bool} $state
+     * @param array{fields: array<string, \MarkupCarve\Carve\Ast\Node\Admonition>, hasRaw: bool} $state
      */
     public static function consumedAll(array $state): bool
     {
@@ -35,9 +35,9 @@ final class GfmAdmonitionCarriers
      * @param \MarkupCarve\Carve\Import\HtmlNode $root
      * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param string $input
-     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
+     * @param \MarkupCarve\Carve\Option\ImportFormat $format
      *
-     * @return array{fields: array<string, \MarkupCarve\Carve\Ast\Generated\Admonition>, hasRaw: bool}
+     * @return array{fields: array<string, \MarkupCarve\Carve\Ast\Node\Admonition>, hasRaw: bool}
      */
     public static function prepare(HtmlNode $root, RawPlaceholders $raw, ImportFormat $format, string $input): array
     {
@@ -71,9 +71,9 @@ final class GfmAdmonitionCarriers
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param \MarkupCarve\Carve\Import\HtmlNode $host
      * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
-     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Admonition> $fields
+     * @param array<string, \MarkupCarve\Carve\Ast\Node\Admonition> $fields
      * @param string $token
-     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Admonition|null> $parsed
+     * @param array<string, \MarkupCarve\Carve\Ast\Node\Admonition|null> $parsed
      */
     private static function pairSiblings(
         array &$nodes,
@@ -132,9 +132,9 @@ final class GfmAdmonitionCarriers
     /**
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
-     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Admonition|null> $parsed
+     * @param array<string, \MarkupCarve\Carve\Ast\Node\Admonition|null> $parsed
      *
-     * @return array<int, array{element: \MarkupCarve\Carve\Import\HtmlNode, fields: \MarkupCarve\Carve\Ast\Generated\Admonition}>
+     * @return array<int, array{element: \MarkupCarve\Carve\Import\HtmlNode, fields: \MarkupCarve\Carve\Ast\Node\Admonition}>
      */
     private static function pairable(array $nodes, RawPlaceholders $raw, array &$parsed): array
     {
@@ -218,7 +218,7 @@ final class GfmAdmonitionCarriers
     /**
      * @param array{payload: string, width: int, closer: bool} $marker
      * @param array<string> $preludes
-     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Admonition|null> $cache
+     * @param array<string, \MarkupCarve\Carve\Ast\Node\Admonition|null> $cache
      */
     private static function parsedFields(array $marker, array $preludes, array &$cache): ?Admonition
     {
@@ -237,11 +237,11 @@ final class GfmAdmonitionCarriers
     }
 
     /**
-     * @param array{element: \MarkupCarve\Carve\Import\HtmlNode, fields: \MarkupCarve\Carve\Ast\Generated\Admonition} $template
+     * @param array{element: \MarkupCarve\Carve\Import\HtmlNode, fields: \MarkupCarve\Carve\Ast\Node\Admonition} $template
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $siblings
      * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param array{payload: string, width: int, closer: bool} $marker
-     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Admonition|null> $parsed
+     * @param array<string, \MarkupCarve\Carve\Ast\Node\Admonition|null> $parsed
      */
     private static function applyPreludes(array &$template, array &$siblings, RawPlaceholders $raw, array $marker, array &$parsed): void
     {
@@ -274,7 +274,7 @@ final class GfmAdmonitionCarriers
 
     /**
      * @param array<mixed> $nodes
-     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Admonition> $fields
+     * @param array<string, \MarkupCarve\Carve\Ast\Node\Admonition> $fields
      */
     public static function restoreFields(array &$nodes, array $fields): void
     {
@@ -297,7 +297,7 @@ final class GfmAdmonitionCarriers
 
     /**
      * @param array<string, mixed> $node
-     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Admonition> $fields
+     * @param array<string, \MarkupCarve\Carve\Ast\Node\Admonition> $fields
      */
     private static function restoreNode(array &$node, array $fields): void
     {
@@ -330,7 +330,7 @@ final class GfmAdmonitionCarriers
 
     /**
      * @param array<string, mixed> $node
-     * @param \MarkupCarve\Carve\Ast\Generated\Admonition $saved
+     * @param \MarkupCarve\Carve\Ast\Node\Admonition $saved
      */
     private static function dropFallbacks(array &$node, Admonition $saved): void
     {

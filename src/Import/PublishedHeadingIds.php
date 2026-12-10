@@ -7,9 +7,9 @@ namespace MarkupCarve\Carve\Import;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Resolve\Resolver;
 use WeakMap;
 
@@ -49,7 +49,7 @@ final class PublishedHeadingIds
      *
      * @param array<mixed> $children The imported document children.
      * @param array<string> $ids
-     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $from
+     * @param \MarkupCarve\Carve\Option\ImportFormat $from
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError A list whose length is not the number of headings.
      *

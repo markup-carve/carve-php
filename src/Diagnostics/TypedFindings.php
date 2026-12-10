@@ -6,9 +6,9 @@ namespace MarkupCarve\Carve\Diagnostics;
 
 use Closure;
 use LogicException;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
@@ -453,7 +453,7 @@ final class TypedFindings
      * Drops the entries of a parse a section include took only some blocks from, for nodes outside the tree.
      *
      * @param list<\MarkupCarve\Carve\Diagnostics\TypedAuthoredId> $entries
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $root
+     * @param \MarkupCarve\Carve\Ast\Node\Document $root
      *
      * @return list<\MarkupCarve\Carve\Diagnostics\TypedAuthoredId>
      */
@@ -570,7 +570,7 @@ final class TypedFindings
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $root
+     * @param \MarkupCarve\Carve\Ast\Node\Document $root
      * @param \MarkupCarve\Carve\Extension\ClaimMoves|null $moves Where the claim pass put the nodes, once it changed
      *   the tree.
      * @param array<string, \MarkupCarve\Carve\Extension\NodeRenderer> $rendered The extensions with a renderer

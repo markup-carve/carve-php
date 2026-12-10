@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableBody;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableFoot;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
-use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
+use MarkupCarve\Carve\Ast\Node\TableHead;
+use MarkupCarve\Carve\Ast\Node\TableRow;
 
 /**
  * The table of an imported grid as `SpanMarks` reads it: its groups, rows and cells with their header flags and span
@@ -21,7 +21,7 @@ use MarkupCarve\Carve\Ast\Generated\TableRow;
 final class SpanMarkTable
 {
     /**
-     * @var array<string, class-string<\MarkupCarve\Carve\Ast\Generated\TableHead|\MarkupCarve\Carve\Ast\Generated\TableFoot>>
+     * @var array<string, class-string<\MarkupCarve\Carve\Ast\Node\TableHead|\MarkupCarve\Carve\Ast\Node\TableFoot>>
      */
     private const GROUP_CLASSES = ['table_head' => TableHead::class, 'table_foot' => TableFoot::class];
 

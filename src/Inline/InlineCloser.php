@@ -10,43 +10,43 @@ use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Enum\XrefNamespace;
-use MarkupCarve\Carve\Ast\Generated\Abbreviation;
-use MarkupCarve\Carve\Ast\Generated\Autolink;
-use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
-use MarkupCarve\Carve\Ast\Generated\Code;
-use MarkupCarve\Carve\Ast\Generated\Comment;
-use MarkupCarve\Carve\Ast\Generated\CriticComment;
-use MarkupCarve\Carve\Ast\Generated\Delete;
-use MarkupCarve\Carve\Ast\Generated\Emphasis;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\HardBreak;
-use MarkupCarve\Carve\Ast\Generated\Highlight;
-use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\Insert;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\LiteralInline;
-use MarkupCarve\Carve\Ast\Generated\Math;
-use MarkupCarve\Carve\Ast\Generated\Mention;
-use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
-use MarkupCarve\Carve\Ast\Generated\RawInline;
-use MarkupCarve\Carve\Ast\Generated\SmallCaps;
-use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\SoftBreak;
-use MarkupCarve\Carve\Ast\Generated\Span;
-use MarkupCarve\Carve\Ast\Generated\Strike;
-use MarkupCarve\Carve\Ast\Generated\Strong;
-use MarkupCarve\Carve\Ast\Generated\Subscript;
-use MarkupCarve\Carve\Ast\Generated\Superscript;
-use MarkupCarve\Carve\Ast\Generated\Symbol;
-use MarkupCarve\Carve\Ast\Generated\Tag;
-use MarkupCarve\Carve\Ast\Generated\Text;
-use MarkupCarve\Carve\Ast\Generated\Underline;
-use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
+use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\CaptionNumber;
+use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\CriticComment;
+use MarkupCarve\Carve\Ast\Node\Delete;
+use MarkupCarve\Carve\Ast\Node\Emphasis;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Highlight;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\Insert;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\LiteralInline;
+use MarkupCarve\Carve\Ast\Node\Math;
+use MarkupCarve\Carve\Ast\Node\Mention;
+use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Node\RawInline;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
+use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Strike;
+use MarkupCarve\Carve\Ast\Node\Strong;
+use MarkupCarve\Carve\Ast\Node\Subscript;
+use MarkupCarve\Carve\Ast\Node\Superscript;
+use MarkupCarve\Carve\Ast\Node\Symbol;
+use MarkupCarve\Carve\Ast\Node\Tag;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Node\Underline;
+use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
@@ -63,7 +63,7 @@ use MarkupCarve\Carve\Layout\LayoutFacts;
  * Builders are read field by field without helpers: this runs once per inline node of the document.
  *
  * @internal
- * @implements \MarkupCarve\Carve\Inline\InlineLeaves<\MarkupCarve\Carve\Ast\Generated\Text|\MarkupCarve\Carve\Ast\Generated\SoftBreak|\MarkupCarve\Carve\Ast\Generated\HardBreak>
+ * @implements \MarkupCarve\Carve\Inline\InlineLeaves<\MarkupCarve\Carve\Ast\Node\Text|\MarkupCarve\Carve\Ast\Node\SoftBreak|\MarkupCarve\Carve\Ast\Node\HardBreak>
  */
 final class InlineCloser implements InlineLeaves
 {

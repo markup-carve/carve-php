@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Support;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Generated\Tables;
 use RuntimeException;
 
@@ -108,7 +108,7 @@ final class Corpus
      *
      * @param array<string, mixed> $spec
      *
-     * @return \Closure(\MarkupCarve\Carve\Ast\Generated\CodeBlock, string): mixed
+     * @return \Closure(\MarkupCarve\Carve\Ast\Node\CodeBlock, string): mixed
      */
     private static function codeBlockRenderer(array $spec): Closure
     {

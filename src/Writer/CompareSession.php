@@ -5,18 +5,18 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\LayoutResult;
-use MarkupCarve\Carve\Options;
 use WeakMap;
 
 /**
@@ -61,7 +61,7 @@ final class CompareSession
     /**
      * `tree()` of each read-back, while it lives.
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, array<string, mixed>>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, array<string, mixed>>
      */
     private WeakMap $trees;
 
@@ -136,7 +136,7 @@ final class CompareSession
     private const MEMO_BYTES = 65536;
 
     /**
-     * @var array{string, \MarkupCarve\Carve\Ast\Generated\Document}|null A read-back `pin()` keeps past the memo's budget.
+     * @var array{string, \MarkupCarve\Carve\Ast\Node\Document}|null A read-back `pin()` keeps past the memo's budget.
      */
     private ?array $pinned = null;
 
@@ -159,7 +159,7 @@ final class CompareSession
      * The last read-backs of the outer write, keyed by source, oldest first and at most `MEMO_BYTES` of source;
      * null outside `memoized()`.
      *
-     * @var array<array-key, \MarkupCarve\Carve\Ast\Generated\Document>|null
+     * @var array<array-key, \MarkupCarve\Carve\Ast\Node\Document>|null
      */
     private ?array $memo = null;
 
@@ -174,7 +174,7 @@ final class CompareSession
     private ?string $memoLong = null;
 
     /**
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\Document>|null
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\Document>|null
      */
     private ?array $keptTrees = null;
 
@@ -195,7 +195,7 @@ final class CompareSession
      *     equal: bool,
      *     openers: array<string, array<int, true>>,
      *     moved: array<int, array{string, string, int, int, int}>,
-     *     read: \MarkupCarve\Carve\Ast\Generated\Document
+     *     read: \MarkupCarve\Carve\Ast\Node\Document
      * }
      */
     public function inspect(array $candidate, Node $expected, array $options = [], ?string $expectedPrint = null): array
@@ -316,7 +316,7 @@ final class CompareSession
      * source stays.
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      */
     private function remember(string $source, Document $tree): void
     {
@@ -511,7 +511,7 @@ final class CompareSession
 
     /**
      * @param string $source
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      */
     private function keepTree(string $source, Document $tree): void
     {
@@ -569,7 +569,7 @@ final class CompareSession
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $read
+     * @param \MarkupCarve\Carve\Ast\Node\Document $read
      * @param \MarkupCarve\Carve\Ast\Node $expected
      * @param string|null $expectedPrint `TreeEquality::fingerprint()` of `$expected`.
      */
@@ -599,7 +599,7 @@ final class CompareSession
      *     nodes: array<int, array{string, string, int, int}>,
      *     ranges?: array<string, array{int, int}>
      * } $candidate
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $read `read()` of the candidate's source.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $read `read()` of the candidate's source.
      * @param \MarkupCarve\Carve\Ast\Node $expected
      * @param string|null $expectedPrint
      * @param bool|null $equal `equal()` of the read, when the caller has it.
@@ -609,7 +609,7 @@ final class CompareSession
      *     equal: bool,
      *     openers: array<string, array<int, true>>,
      *     moved: array<int, array{string, string, int, int, int}>,
-     *     read: \MarkupCarve\Carve\Ast\Generated\Document
+     *     read: \MarkupCarve\Carve\Ast\Node\Document
      * }
      */
     public function compare(
@@ -691,7 +691,7 @@ final class CompareSession
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $root
+     * @param \MarkupCarve\Carve\Ast\Node\Document $root
      * @param array{source: string, text: array<int, int>, paths: array<int, string>} $text
      * @param array<string, int> $actual
      * @param array<string, array<int, true>> $openers
@@ -774,7 +774,7 @@ final class CompareSession
      * C2-W-092: a paragraph that starts below the opener line of a container the read opened inside the text starts a
      * block on its line too, so a punctuation mark that starts it is reported with the container's opener.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Paragraph $node
+     * @param \MarkupCarve\Carve\Ast\Node\Paragraph $node
      * @param int $opened
      * @param array{source: string, text: array<int, int>, paths: array<int, string>} $text
      * @param array<string, array<int, true>> $openers

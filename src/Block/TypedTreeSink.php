@@ -7,21 +7,21 @@ namespace MarkupCarve\Carve\Block;
 use LogicException;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Enum\DocumentStage;
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
-use MarkupCarve\Carve\Ast\Generated\Comment;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Include\TypedExpander;
 use MarkupCarve\Carve\Include\TypedIncludedSource;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Layout\LayoutFacts;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\TypedDefinitions;
 use MarkupCarve\Carve\Resolve\TypedResolver;
@@ -110,7 +110,7 @@ final class TypedTreeSink implements Sink
     /**
      * @param string $source
      * @param bool $positions
-     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $headingIds
+     * @param \MarkupCarve\Carve\Option\HeadingIds $headingIds
      * @param bool $includeResolverConfigured
      * @param \MarkupCarve\Carve\Layout\LayoutFacts|null $layout
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines
@@ -469,7 +469,7 @@ final class TypedTreeSink implements Sink
     /**
      * @throws \LogicException
      *
-     * @return list<\MarkupCarve\Carve\Ast\Generated\Comment>
+     * @return list<\MarkupCarve\Carve\Ast\Node\Comment>
      */
     private function captionComments(TypedFrameBuilder $parent, int $at): array
     {

@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Include;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\CellParagraph;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableBody;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableFoot;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
-use MarkupCarve\Carve\Ast\Generated\TableRow;
-use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
+use MarkupCarve\Carve\Ast\Node\TableHead;
+use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\IncludeNodeOptions;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\Frame;
@@ -110,7 +110,7 @@ final class TypedTableInclude
     /**
      * The groups with the body rows `$keep` takes by their record index; head and foot rows stay.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Table $table
+     * @param \MarkupCarve\Carve\Ast\Node\Table $table
      * @param \Closure(int, int): bool $keep
      *
      * @return list<\MarkupCarve\Carve\Ast\Node>
@@ -152,7 +152,7 @@ final class TypedTableInclude
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Table $table
+     * @param \MarkupCarve\Carve\Ast\Node\Table $table
      * @param array<string>|string $spec A range of column numbers, or the names in the first header row.
      */
     private function selectedColumns(Table $table, array|string $spec): Table|DiagnosticCode
@@ -182,7 +182,7 @@ final class TypedTableInclude
      * A short record stays short: the columns it lacks behind its last selected cell add no cell, as a delimited table
      * pads no row; one it lacks before that cell keeps its place with an empty cell.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\TableRow $row
+     * @param \MarkupCarve\Carve\Ast\Node\TableRow $row
      * @param list<int> $indexes
      */
     private function rowColumns(TableRow $row, array $indexes): TableRow
@@ -212,7 +212,7 @@ final class TypedTableInclude
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Table $table
+     * @param \MarkupCarve\Carve\Ast\Node\Table $table
      * @param array<string> $requested
      *
      * @return list<int>|\MarkupCarve\Carve\Diagnostics\DiagnosticCode

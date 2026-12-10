@@ -6,21 +6,21 @@ namespace MarkupCarve\Carve\Cli;
 
 use JsonException;
 use MarkupCarve\Carve\Ast\AstVersion;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\Standard;
-use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeMigration;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\RenderMode;
 use stdClass;
 
 /**
@@ -571,7 +571,7 @@ trait CommandOperations
      * @param string $source
      * @param array<string, mixed> $options
      * @param array<string, mixed> $dependencies
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
+     * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
      * @param resource $out
      * @param resource $err
      *
@@ -629,10 +629,10 @@ trait CommandOperations
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
+     * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
      * @param array<string, mixed> $parseOptions
      *
-     * @return array{\MarkupCarve\Carve\Ast\Generated\Document, bool}
+     * @return array{\MarkupCarve\Carve\Ast\Node\Document, bool}
      */
     private static function exportInput(Document|string $input, array $parseOptions): array
     {

@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\Xref;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Slug;
 use WeakMap;
 
@@ -30,12 +30,12 @@ final class TypedHeadingIds
     /**
      * Set only when a heading holds a use.
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Heading, string>|null
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Heading, string>|null
      */
     private ?WeakMap $ids = null;
 
     /**
-     * @var list<\MarkupCarve\Carve\Ast\Generated\Heading>
+     * @var list<\MarkupCarve\Carve\Ast\Node\Heading>
      */
     private array $headings = [];
 
@@ -73,8 +73,8 @@ final class TypedHeadingIds
     /**
      * Derives the ids again in document order when a heading holds a use.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
-     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $mode The `headingIds` option.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
+     * @param \MarkupCarve\Carve\Option\HeadingIds $mode The `headingIds` option.
      * @param \MarkupCarve\Carve\Html\Typed\TypedSnippets $snippets
      * @param \MarkupCarve\Carve\Html\Typed\TypedPlainText $plain Reads a use as the text of its copy.
      *

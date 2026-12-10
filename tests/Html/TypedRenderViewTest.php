@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\Html;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
@@ -61,7 +61,7 @@ final class TypedRenderViewTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Options|null}>
      */
     public static function documents(): array
     {

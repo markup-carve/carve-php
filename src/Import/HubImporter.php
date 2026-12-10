@@ -6,10 +6,8 @@ namespace MarkupCarve\Carve\Import;
 
 use Error;
 use Exception;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Generated\Option\Adapter;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\Hub\DjotHtml;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviationResolution;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviations;
@@ -23,6 +21,8 @@ use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
 use MarkupCarve\Carve\Import\Hub\NoteKeys;
 use MarkupCarve\Carve\Import\Hub\NoteParagraphs;
 use MarkupCarve\Carve\Import\Hub\Sink;
+use MarkupCarve\Carve\Option\Adapter;
+use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\OptionErrorReason;
 
 /**
@@ -66,7 +66,7 @@ final class HubImporter
 
     /**
      * @param string $input
-     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format Markdown, GFM or Djot.
+     * @param \MarkupCarve\Carve\Option\ImportFormat $format Markdown, GFM or Djot.
      * @param array<string, mixed> $options `strictLosses` (C2-M-082), `allowLosses` and `maxLosses` (C2-H-204, C2-H-205).
      * @param bool $checksTree Internal: as `HtmlImporter::import()`.
      * @param bool $math Enable dollar math for Markdown/GFM.
@@ -222,14 +222,14 @@ final class HubImporter
      * The hub's own steps on the parsed HTML, before the HTML importer reads it.
      *
      * @param \MarkupCarve\Carve\Import\HtmlNode $root
-     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
+     * @param \MarkupCarve\Carve\Option\ImportFormat $format
      * @param bool $fencedDivs
      * @param bool $attributes
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
      * @param string $input
      *
      * @return array{
-     *     fields: array<string, \MarkupCarve\Carve\Ast\Generated\Admonition>,
+     *     fields: array<string, \MarkupCarve\Carve\Ast\Node\Admonition>,
      *     hasRaw: bool,
      *     lists: array<string, \MarkupCarve\Carve\Ast\Value\Attributes>
      * }
@@ -265,7 +265,7 @@ final class HubImporter
      *
      * @param array<mixed> $children
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
-     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
+     * @param \MarkupCarve\Carve\Option\ImportFormat $format
      * @param bool $math
      * @param bool $hasAbbreviations
      * @param array<string>|null $headingIds
@@ -418,7 +418,7 @@ final class HubImporter
     }
 
     /**
-     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
+     * @param \MarkupCarve\Carve\Option\ImportFormat $format
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError When the library of the format is not installed.
      *

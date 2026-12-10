@@ -6,10 +6,11 @@ namespace MarkupCarve\Carve\Block;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\DistinctNodes;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ClaimLog;
 use MarkupCarve\Carve\Extension\ClaimScan;
 use MarkupCarve\Carve\Extension\RefusedClaimReport;
@@ -24,7 +25,6 @@ use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Layout\TypedLayoutBuilder;
 use MarkupCarve\Carve\LayoutResult;
-use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\ParseResult;
 use MarkupCarve\Carve\Resolve\ResolveResults;
 use MarkupCarve\Carve\Writer\ReadbackScope;
@@ -37,7 +37,7 @@ use MarkupCarve\Carve\Writer\ReadbackScope;
 final readonly class TypedParse
 {
     /**
-     * @param \MarkupCarve\Carve\Options $options
+     * @param \MarkupCarve\Carve\EngineOptions $options
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $renderQuotes The quote glyphs of the render
      *   the parse runs in: a claim writes plain text with them (`Claim::$quotes`), and heading ids and keys resolve with
      *   them as the render resolves them.

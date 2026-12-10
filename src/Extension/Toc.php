@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\Fragment;
@@ -181,7 +181,7 @@ final class Toc
     /**
      * The title and label lines of a placed table, and the attribute that names its nav.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\BlockExtension $node
+     * @param \MarkupCarve\Carve\Ast\Node\BlockExtension $node
      * @param array<\MarkupCarve\Carve\Ast\Node> $title
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      *

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Extension\View\ViewRewrite;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
@@ -31,7 +31,7 @@ final class AuthoredMarks
     /**
      * The view's definitions among the blocks of the document and of its expanded includes.
      *
-     * @var array<int, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     * @var array<int, \MarkupCarve\Carve\Ast\Node\SnippetDefinition>
      */
     private array $definitions = [];
 
@@ -62,7 +62,7 @@ final class AuthoredMarks
     /**
      * The definitions of the last restored result that kept a mark.
      *
-     * @var array<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     * @var array<\MarkupCarve\Carve\Ast\Node\SnippetDefinition>
      */
     public array $kept = [];
 

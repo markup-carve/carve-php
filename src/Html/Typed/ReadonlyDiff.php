@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup;
 use MarkupCarve\Carve\Html\Typed\Diff\DiffProfileBlocks;
 use MarkupCarve\Carve\Html\Typed\Diff\TypedDiffRenderer;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Options as TypedOptions;
 
 /**
  * C2-H-219: `renderDiff` of two trees, read from the readonly nodes of their render views.

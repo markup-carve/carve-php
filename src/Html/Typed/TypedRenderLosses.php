@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\Autolink;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -18,8 +18,8 @@ use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Diagnostics\TypedNodePaths;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\RenderLoss;
-use MarkupCarve\Carve\Options;
 
 /**
  * The render-loss entries of a render of readonly nodes (C2-H-132, C2-A-173): each loss with the path, range and
@@ -50,10 +50,10 @@ final class TypedRenderLosses
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses
      * @param string|null $source The source the node offsets point into; null for a tree without one.
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $authored The tree before expansion, when `$doc`
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $authored The tree before expansion, when `$doc`
      *   is an expanded view.
      * @param (\Closure(\MarkupCarve\Carve\Ast\Node, string): bool)|null $skips The slots of `$doc` whose nodes have no
      *   path of their own there.

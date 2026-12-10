@@ -6,9 +6,9 @@ namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveRenderError;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyDiff;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -142,7 +142,7 @@ final class ReadonlyDiffShapesTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string, string, \MarkupCarve\Carve\Generated\Options}>
+     * @return array<string, array{string, string, \MarkupCarve\Carve\Options}>
      */
     public static function optionPairs(): array
     {

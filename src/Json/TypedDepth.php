@@ -6,11 +6,11 @@ namespace MarkupCarve\Carve\Json;
 
 use Closure;
 use InvalidArgumentException;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
 use MarkupCarve\Carve\Generated\Tables;
 use UnitEnum;
@@ -60,7 +60,7 @@ final class TypedDepth
      * Calls `$visit` on every node of the tree, not in slot order; a host's tree past the depth is refused on the same
      * walk.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param \Closure(\MarkupCarve\Carve\Ast\Node): void $visit
      *
      * @throws \InvalidArgumentException ! An undeclared extension slot, as `NodeWalker` throws.
@@ -76,7 +76,7 @@ final class TypedDepth
      * `TreeReader::checkTree()` counts them. Past the depth, a tree with no parse behind it gets the reader's own check
      * on its engine form, which names the path of the first node past the bound; a parse is bounded by its parser.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param (\Closure(\MarkupCarve\Carve\Ast\Node): void)|null $visit Called on each node.
      *
      * @throws \InvalidArgumentException ! An undeclared extension slot.

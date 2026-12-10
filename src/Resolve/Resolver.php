@@ -10,13 +10,13 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ClaimedFence;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use Normalizer;
 use WeakMap;
@@ -59,7 +59,7 @@ final class Resolver
     /**
      * The `headingIds` value each tree was last resolved with, which its `generatedId` fields carry.
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Generated\Option\HeadingIds>|null
+     * @var \WeakMap<\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Option\HeadingIds>|null
      */
     private static ?WeakMap $resolvedHeadingIds = null;
 
@@ -262,7 +262,7 @@ final class Resolver
     /**
      * @param \MarkupCarve\Carve\Node $doc
      *
-     * @return \MarkupCarve\Carve\Generated\Option\HeadingIds|null The `headingIds` value `$doc` was last resolved with.
+     * @return \MarkupCarve\Carve\Option\HeadingIds|null The `headingIds` value `$doc` was last resolved with.
      */
     public static function resolvedHeadingIds(Node $doc): ?HeadingIds
     {
@@ -271,7 +271,7 @@ final class Resolver
 
     /**
      * @param \MarkupCarve\Carve\Node $doc
-     * @param \MarkupCarve\Carve\Options $o
+     * @param \MarkupCarve\Carve\EngineOptions $o
      * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings
      * @param \WeakMap<\MarkupCarve\Carve\Node, string>|null $published carve#7116, carve#7174: the published id of each
      *     heading, for resolvePublishedIds().
@@ -301,7 +301,7 @@ final class Resolver
     /**
      * @param \MarkupCarve\Carve\Node $doc
      * @param string|null $s The source, or null for a supplied tree.
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param bool $keep Keep the walk's lists as Facts for HtmlRenderer::render().
      * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings Where duplicates are reported (C2-B-085, C2-A-039).
      * @param bool $source `$doc` is the parse of a source this render reads.
@@ -331,7 +331,7 @@ final class Resolver
     /**
      * @param \MarkupCarve\Carve\Node $doc
      * @param string|null $s
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param bool $keep
      * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings
      * @param \WeakMap<\MarkupCarve\Carve\Node, string>|null $published

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Options;
 
 /**
  * C2-H-219: a diff fragment holds one block of a render view, so its references keep the targets of the whole view:
@@ -24,7 +24,7 @@ final class DiffFragmentTargets
     /**
      * @param string $id
      * @param string $display
-     * @param \MarkupCarve\Carve\Options $options The fragment's render options; the labels read no option an
+     * @param \MarkupCarve\Carve\EngineOptions $options The fragment's render options; the labels read no option an
      *   old-only fragment changes.
      */
     public function xrefText(string $id, string $display, Options $options): ?string

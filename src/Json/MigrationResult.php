@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use JsonSerializable;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticsJson;
 use MarkupCarve\Carve\Layout\Layout;
@@ -22,7 +22,7 @@ final readonly class MigrationResult implements JsonSerializable
     use DiagnosticsJson;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Layout\Layout $layout The source-layout record (C2-L-046).
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics The `migration-loss` entries.
      * @param string|null $envelope

@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Extension;
 
 use DOMDocument;
 use DOMElement;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use RuntimeException;

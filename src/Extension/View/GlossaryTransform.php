@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension\View;
 
 use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
-use MarkupCarve\Carve\Ast\Generated\DefinitionList;
-use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
-use MarkupCarve\Carve\Ast\Generated\Directive;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Node\Directive;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Extension\Glossary;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Slug;
 use Normalizer;
 use function is_string;
@@ -80,7 +80,7 @@ final readonly class GlossaryTransform implements ScopedViewTransform
     }
 
     /**
-     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Generated\Directive $node
+     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Node\Directive $node
      */
     private function isGlossary(Node $node): bool
     {

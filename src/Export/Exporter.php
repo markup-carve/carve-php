@@ -14,9 +14,9 @@ use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\NodeExporter;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttributeText;
 use MarkupCarve\Carve\Html\HeadingShift;
@@ -27,7 +27,7 @@ use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Snippet\Placement;
@@ -123,7 +123,7 @@ final class Exporter
     /**
      * @param string $target `markdown`, `plain` or `ansi`.
      * @param \MarkupCarve\Carve\Node $document The resolved copy.
-     * @param \MarkupCarve\Carve\Options $options
+     * @param \MarkupCarve\Carve\EngineOptions $options
      * @param \MarkupCarve\Carve\Resolve\Facts|null $facts
      */
     private function __construct(

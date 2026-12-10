@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
-use MarkupCarve\Carve\Ast\Generated\Admonition;
-use MarkupCarve\Carve\Ast\Generated\Directive;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Node\Admonition;
+use MarkupCarve\Carve\Ast\Node\Directive;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 
 /**
@@ -32,7 +32,7 @@ final class TypedNotes
     /**
      * Notes by number: a footnote definition, or the inline footnote itself.
      *
-     * @var array<int, \MarkupCarve\Carve\Ast\Generated\Footnote|\MarkupCarve\Carve\Ast\Generated\InlineFootnote>
+     * @var array<int, \MarkupCarve\Carve\Ast\Node\Footnote|\MarkupCarve\Carve\Ast\Node\InlineFootnote>
      */
     public array $notes = [];
 
@@ -93,7 +93,7 @@ final class TypedNotes
     /**
      * The first definition of each key among the document's blocks (C2-B-085).
      *
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\Footnote>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\Footnote>
      */
     private array $definitions = [];
 
@@ -101,14 +101,14 @@ final class TypedNotes
      * The definitions of the expanded includes around the node being scanned, innermost last: a mark resolves in its
      * own file first (C2-N-053, C2-N-055).
      *
-     * @var list<array<string, \MarkupCarve\Carve\Ast\Generated\Footnote>>
+     * @var list<array<string, \MarkupCarve\Carve\Ast\Node\Footnote>>
      */
     private array $scopes = [];
 
     private TypedResolution $resolution;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param \MarkupCarve\Carve\Html\Typed\TypedHeadingIds|null $headingIds
      * @param bool $snippets The parse saw a snippet definition or use.
      * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The note numbers of a changed view.

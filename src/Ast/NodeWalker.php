@@ -7,9 +7,9 @@ namespace MarkupCarve\Carve\Ast;
 use Generator;
 use InvalidArgumentException;
 use LogicException;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use function is_array;
 use function is_object;
 
@@ -97,7 +97,7 @@ final readonly class NodeWalker
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\BlockExtension|\MarkupCarve\Carve\Ast\Generated\InlineExtension $extension
+     * @param \MarkupCarve\Carve\Ast\Node\BlockExtension|\MarkupCarve\Carve\Ast\Node\InlineExtension $extension
      * @param bool $deep
      *
      * @throws \InvalidArgumentException When a slot is absent from the document's extension declaration.

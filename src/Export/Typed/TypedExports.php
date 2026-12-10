@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\CarveInputError;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\AnsiText;
 use MarkupCarve\Carve\Export\ExportOptionNames;
 use MarkupCarve\Carve\Export\ExportResult;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Options as TypedOptions;
 
 /**
  * The plain-text, ANSI and Markdown exports of a readonly tree.

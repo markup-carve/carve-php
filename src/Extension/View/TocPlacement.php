@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension\View;
 
 use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Directive;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Directive;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Extension\Toc;
@@ -154,12 +154,12 @@ final readonly class TocPlacement implements ViewTransform
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Directive $directive
-     * @param \MarkupCarve\Carve\Ast\Generated\ListNode|null $list The generated list, or null when there is none or
+     * @param \MarkupCarve\Carve\Ast\Node\Directive $directive
+     * @param \MarkupCarve\Carve\Ast\Node\ListNode|null $list The generated list, or null when there is none or
      *   the budget is spent.
      * @param list<\MarkupCarve\Carve\Ast\BlockContent> $fallbackBody
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\BlockExtension
+     * @return \MarkupCarve\Carve\Ast\Node\BlockExtension
      */
     private function place(Directive $directive, ?object $list, array $fallbackBody): BlockExtension
     {

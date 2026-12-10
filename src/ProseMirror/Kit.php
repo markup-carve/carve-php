@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use Closure;
 use InvalidArgumentException;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\OptionErrorReason;
 use stdClass;
 
 /**
@@ -105,6 +107,7 @@ final class Kit
      * `as`, `class`, `attributes` and `content`; a callback entry is `toTree` and `fromTree`.
      *
      * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array{
      *     nodes: array<string, \MarkupCarve\Carve\ProseMirror\MappingEntry>,
@@ -119,6 +122,16 @@ final class Kit
         }
         if (!is_array($mapping)) {
             throw new InvalidArgumentException('mapping: expected an array with "nodes" and "marks"');
+        }
+        foreach (array_keys($mapping) as $key) {
+            if ($key !== 'nodes' && $key !== 'marks') {
+                throw new CarveOptionError(
+                    'mapping',
+                    sprintf('unknown key "%s"; pass the table itself to the constructor (new ProseMirrorRenderer($mapping))', $key),
+                    OptionErrorReason::UnknownOption,
+                    '/' . str_replace(['~', '/'], ['~0', '~1'], (string)$key),
+                );
+            }
         }
         foreach (['nodes', 'marks'] as $kind) {
             $entries = $mapping[$kind] ?? [];

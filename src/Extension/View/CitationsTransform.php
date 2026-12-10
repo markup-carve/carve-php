@@ -6,18 +6,18 @@ namespace MarkupCarve\Carve\Extension\View;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
-use MarkupCarve\Carve\Ast\Generated\DefinitionList;
-use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
-use MarkupCarve\Carve\Ast\Generated\Directive;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\ListNode;
-use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Node\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Node\Directive;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Extension\Apparatus;
@@ -100,9 +100,9 @@ final readonly class CitationsTransform implements ScopedViewTransform
      * The walk of the uses and the directives: a citation in a note is met after the body's (`$inNote`), a directive
      * is not entered.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $view
-     * @param \Closure(\MarkupCarve\Carve\Ast\Generated\InlineExtension, bool): (\MarkupCarve\Carve\Ast\Node|null) $cite
-     * @param \Closure(\MarkupCarve\Carve\Ast\Generated\Directive, bool): (\MarkupCarve\Carve\Ast\Node|false) $directive
+     * @param \MarkupCarve\Carve\Ast\Node\Document $view
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\InlineExtension, bool): (\MarkupCarve\Carve\Ast\Node|null) $cite
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\Directive, bool): (\MarkupCarve\Carve\Ast\Node|false) $directive
      */
     private function walk(Document $view, Closure $cite, Closure $directive): Document
     {
@@ -110,8 +110,8 @@ final readonly class CitationsTransform implements ScopedViewTransform
     }
 
     /**
-     * @param \Closure(\MarkupCarve\Carve\Ast\Generated\InlineExtension, bool): (\MarkupCarve\Carve\Ast\Node|null) $cite
-     * @param \Closure(\MarkupCarve\Carve\Ast\Generated\Directive, bool): (\MarkupCarve\Carve\Ast\Node|false) $directive
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\InlineExtension, bool): (\MarkupCarve\Carve\Ast\Node|null) $cite
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\Directive, bool): (\MarkupCarve\Carve\Ast\Node|false) $directive
      * @param \Closure|null $notes The visitor inside a note; null inside one.
      *
      * @return \Closure(\MarkupCarve\Carve\Ast\Node): (\MarkupCarve\Carve\Ast\Node|false|null)
@@ -136,7 +136,7 @@ final readonly class CitationsTransform implements ScopedViewTransform
     /**
      * The citations in document order with their keys, and whether each is in a note.
      *
-     * @return list<array{list<string>|null, bool, \MarkupCarve\Carve\Ast\Generated\InlineExtension}>
+     * @return list<array{list<string>|null, bool, \MarkupCarve\Carve\Ast\Node\InlineExtension}>
      */
     private function uses(Document $view): array
     {
@@ -158,7 +158,7 @@ final readonly class CitationsTransform implements ScopedViewTransform
      * The resolved references of each use, by its place in document order; numbering takes the body's uses first.
      * A citation with an undefined key keeps its text, as in 0.1: it is no use and takes no number.
      *
-     * @param list<array{list<string>|null, bool, \MarkupCarve\Carve\Ast\Generated\InlineExtension}> $uses
+     * @param list<array{list<string>|null, bool, \MarkupCarve\Carve\Ast\Node\InlineExtension}> $uses
      * @param array<string, \MarkupCarve\Carve\Extension\View\CitationEntry> $entries
      * @param \MarkupCarve\Carve\Extension\View\CitationNumbers $numbers
      *
@@ -210,7 +210,7 @@ final readonly class CitationsTransform implements ScopedViewTransform
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\InlineExtension $node
+     * @param \MarkupCarve\Carve\Ast\Node\InlineExtension $node
      * @param list<array<string, string>> $refs
      */
     private function withRefs(InlineExtension $node, array $refs): JsonValue
@@ -232,7 +232,7 @@ final readonly class CitationsTransform implements ScopedViewTransform
     }
 
     /**
-     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Generated\Directive $node
+     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Node\Directive $node
      */
     private function isReferences(Node $node): bool
     {
@@ -329,7 +329,7 @@ final readonly class CitationsTransform implements ScopedViewTransform
      * The entries of one description list: each run of terms takes the description that follows it; the last entry
      * of a duplicate key wins, as in 0.1.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\DefinitionList $list
+     * @param \MarkupCarve\Carve\Ast\Node\DefinitionList $list
      * @param \MarkupCarve\Carve\Html\Typed\TypedPlainText $plain
      * @param array<string, \MarkupCarve\Carve\Extension\View\CitationEntry> $entries
      * @param list<string> $keys The keys in source order, duplicates included.

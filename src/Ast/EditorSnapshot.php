@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast;
 
 use JsonSerializable;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutEncoding;
@@ -20,7 +20,7 @@ final readonly class EditorSnapshot implements JsonSerializable
     /**
      * @param string $source
      * @param int $revision 0 for the session's first source, one more for each update.
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Layout\Layout $layout
      * @param list<\MarkupCarve\Carve\Ast\EditorNode> $nodes Every node of the tree, in structural walk order.
      * @param int $parsedSourceBytes The bytes this revision parsed: less than the source when it reused the previous tree.

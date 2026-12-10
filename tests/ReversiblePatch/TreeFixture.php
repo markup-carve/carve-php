@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\ReversiblePatch;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
 use stdClass;
@@ -26,7 +26,7 @@ final class TreeFixture
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param (\Closure(\stdClass): void)|null $edit
      * @param array<string, mixed> $options
      */

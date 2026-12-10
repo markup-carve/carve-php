@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast;
 
 use InvalidArgumentException;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 use function count;
 use function is_array;
 use function is_string;
@@ -59,8 +59,8 @@ final class EditorSession
 
     /**
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $priorTree A tree of the same source whose host node ids
+     * @param \MarkupCarve\Carve\Options|null $options
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $priorTree A tree of the same source whose host node ids
      *   the session carries.
      */
     public function __construct(string $source, private readonly ?Options $options = null, private readonly ?Document $priorTree = null)

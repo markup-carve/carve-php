@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\EngineOptions as Options;
 use Throwable;
 
 /**
@@ -18,7 +18,7 @@ final class Social
     /**
      * The URL for `$name`, or null. A resolver is final, and its error stays inside.
      *
-     * @param \MarkupCarve\Carve\Options $o
+     * @param \MarkupCarve\Carve\EngineOptions $o
      * @param bool $mention
      * @param string $name
      *

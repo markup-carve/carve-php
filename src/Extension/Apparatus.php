@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
@@ -280,7 +280,7 @@ final class Apparatus
     /**
      * The attributes of an inline extension node with `$base` as its first class and without the keys `$drop` names.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\InlineExtension $node
+     * @param \MarkupCarve\Carve\Ast\Node\InlineExtension $node
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      * @param string $base
      * @param \Closure(string): bool $drop

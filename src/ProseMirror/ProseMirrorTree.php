@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 
 /**
  * The tree of a ProseMirror document with where its nodes came from: for each top-level block the index of the loaded
@@ -13,7 +13,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 final readonly class ProseMirrorTree
 {
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<int|null> $origins
      * @param array<string, string> $pointers
      */

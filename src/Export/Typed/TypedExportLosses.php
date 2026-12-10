@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\NodeSlotOrder;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportResult;
-use MarkupCarve\Carve\Options;
 use SplObjectStorage;
 
 /**
@@ -78,10 +78,10 @@ final class TypedExportLosses
     /**
      * Exporter::finish(): the first `maxLosses` losses, or the export error under `strictLosses`.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc The tree the export wrote.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc The tree the export wrote.
      * @param string $output
-     * @param \MarkupCarve\Carve\Options $options
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $authored The tree before its snippet uses were expanded;
+     * @param \MarkupCarve\Carve\EngineOptions $options
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $authored The tree before its snippet uses were expanded;
      *   a node it holds is located there (C2-A-173).
      *
      * @throws \MarkupCarve\Carve\Export\CarveExportError

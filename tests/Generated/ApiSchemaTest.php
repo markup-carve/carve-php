@@ -9,19 +9,19 @@ use MarkupCarve\Carve\Ast\Enum\BulletChar;
 use MarkupCarve\Carve\Ast\Enum\OrderedDelimiter;
 use MarkupCarve\Carve\Ast\Enum\OrderedStyle;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Caption;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\Math;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\TableColumn;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Math;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\CarveAnnotation;
@@ -58,7 +58,7 @@ final class ApiSchemaTest extends TestCase
 
         foreach ($defs as $kind => $definition) {
             $type = NodeType::from($kind);
-            $class = 'MarkupCarve\\Carve\\Ast\\Generated\\' . $type->name;
+            $class = 'MarkupCarve\\Carve\\Ast\\Node\\' . $type->name;
             $reflection = new ReflectionClass($class);
             self::assertTrue($reflection->isReadOnly(), $kind);
             self::assertTrue($reflection->isSubclassOf(Node::class), $kind);
@@ -225,7 +225,7 @@ final class ApiSchemaTest extends TestCase
     /**
      * @param array<string, scalar|array|object|null> $shape
      *
-     * @return array<int, \MarkupCarve\Carve\Ast\Generated\Text>
+     * @return array<int, \MarkupCarve\Carve\Ast\Node\Text>
      */
     private function sampleList(array $shape): array
     {

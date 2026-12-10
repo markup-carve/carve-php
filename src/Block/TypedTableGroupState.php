@@ -12,27 +12,27 @@ namespace MarkupCarve\Carve\Block;
 final class TypedTableGroupState
 {
     /**
-     * @var list<\MarkupCarve\Carve\Ast\Generated\TableRow|\MarkupCarve\Carve\Ast\Generated\Comment>
+     * @var list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Comment>
      */
     public array $head = [];
 
     /**
-     * @var list<\MarkupCarve\Carve\Ast\Generated\TableRow|\MarkupCarve\Carve\Ast\Generated\Comment>
+     * @var list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Comment>
      */
     public array $body = [];
 
     /**
-     * @var list<\MarkupCarve\Carve\Ast\Generated\TableRow|\MarkupCarve\Carve\Ast\Generated\Comment>
+     * @var list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Comment>
      */
     public array $foot = [];
 
     /**
-     * @var list<\MarkupCarve\Carve\Ast\Generated\Comment>
+     * @var list<\MarkupCarve\Carve\Ast\Node\Comment>
      */
     public array $pendingComments = [];
 
     /**
-     * @var list<\MarkupCarve\Carve\Ast\Generated\Comment>
+     * @var list<\MarkupCarve\Carve\Ast\Node\Comment>
      */
     public array $trailing = [];
 

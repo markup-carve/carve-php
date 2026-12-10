@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Option\HeadingIds;
 use WeakMap;
 use function is_string;
 
@@ -21,7 +21,7 @@ use function is_string;
 final class TypedSources
 {
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, \MarkupCarve\Carve\Json\ParseOrigin>|null
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Json\ParseOrigin>|null
      */
     private static ?WeakMap $sources = null;
 
@@ -29,7 +29,7 @@ final class TypedSources
      * The engine tree a document of `parse()` was read from. It keeps facts the AST JSON does not carry, such as the
      * include file a reference's definition came from.
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, \MarkupCarve\Carve\Node>|null
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Node>|null
      */
     private static ?WeakMap $engineTrees = null;
 
@@ -37,14 +37,14 @@ final class TypedSources
      * The heading id value an engine tree was resolved with, for a document read from it without its parse: an export
      * that infers the value from the ids takes it when the ids fit several values (C2-H-131).
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, \MarkupCarve\Carve\Generated\Option\HeadingIds>|null
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Option\HeadingIds>|null
      */
     private static ?WeakMap $resolvedHeadingIds = null;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param string|null $source
-     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds|null $headingIds
+     * @param \MarkupCarve\Carve\Option\HeadingIds|null $headingIds
      * @param bool $includes
      * @param bool $snippets False only when the parse saw no snippet definition or use.
      * @param array<string, string> $includeSources The text of each expanded include file, by id.
@@ -127,7 +127,7 @@ final class TypedSources
      *
      * @param \MarkupCarve\Carve\Node $doc
      * @param string|null $source
-     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds|null $headingIds
+     * @param \MarkupCarve\Carve\Option\HeadingIds|null $headingIds
      * @param bool $snippets
      * @param array<string>|null $rendered The extensions with a renderer the parse resolved with (ParseOrigin).
      */

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -138,7 +138,7 @@ trait WriteGroupPasses
      * @param array{string, array<string, string>|null} $prints The fingerprint of the tree, and its parts where known.
      * @param string $bare The bare form of the whole, written with `$seed`.
      * @param array<int, array{int, int, int, int, bool}>|null $ranges Its group ranges.
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $read Its read-back.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $read Its read-back.
      * @param array<string, string>|null $readParts `RepairPlanner::readPrints()` of that read-back.
      *
      * @return array{string, array<int, array{int, int, string, string, string}>}|null
@@ -362,7 +362,7 @@ trait WriteGroupPasses
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $own
      * @param string $wanted
-     * @param array{string, \MarkupCarve\Carve\Ast\Generated\Document|null, bool}|null $plain The source, read-back
+     * @param array{string, \MarkupCarve\Carve\Ast\Node\Document|null, bool}|null $plain The source, read-back
      *   and fit of the form without escapes; null where `$own` is not empty.
      */
     private function procedureForm(
@@ -400,7 +400,7 @@ trait WriteGroupPasses
      * @param array<string, array<int, true>> $own
      * @param string $wanted
      * @param string $bare
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $read The read-back of `$bare`, which holds.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $read The read-back of `$bare`, which holds.
      */
     private function pairRounds(
         Node $tree,

@@ -16,9 +16,9 @@ Named `carve.tabs` accepts a host renderer option:
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Tabs;
-use MarkupCarve\Carve\Generated\Option\Renderers;
-use MarkupCarve\Carve\Generated\Option\StandardRenderer;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\Renderers;
+use MarkupCarve\Carve\Option\StandardRenderer;
+use MarkupCarve\Carve\Options;
 
 $source = ":::: tabs\n::: tab \"First\"\nHello.\n:::\n::::\n";
 Carve::render($source, new Options(
@@ -59,7 +59,7 @@ use MarkupCarve\Carve\Extension\CodeCallouts;
 use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Extension\MathBlock;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 
 $source = "```math\nx^2\n```\n";
 $all = Bundle::merge(FencedRender::presets(), MathBlock::bundle(), CodeGroup::bundle(), CodeCallouts::bundle());
@@ -76,7 +76,7 @@ An option is snake_case and binds to the factory parameter of the same name in c
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Name;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 
 $source = "= Title\n\nSee [the site](https://example.com).\n";
 $extensions = [
@@ -112,8 +112,8 @@ Presets, each taking the other parameters of `bundle()` by name: `mermaid()`, `d
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\FencedRender;
-use MarkupCarve\Carve\Generated\Option\RenderMode;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\RenderMode;
+use MarkupCarve\Carve\Options;
 
 $source = "```mermaid\ngraph TD; A-->B\n```\n";
 $bundle = FencedRender::mermaid(build: fn (string $source): string => '<svg></svg>');
@@ -148,7 +148,7 @@ the transform replaced.
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\CodeCallouts;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 
 $bundle = CodeCallouts::bundle();
 $result = Carve::renderWithDocumentTransforms(
@@ -196,7 +196,7 @@ without `q`, `cite` keeps its element meaning. Lint reads the same keys for `sem
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\SemanticSpan;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 
 Carve::render('[x]{samp} [w]{dfn=term}', new Options(extensions: [SemanticSpan::bundle()]));
 // <p><samp>x</samp> <dfn title="term">w</dfn></p>
@@ -225,7 +225,7 @@ bundle is in their `extensions` option. Straight glyphs for all four reproduce t
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\SmartQuotes;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 
 Carve::render("\"Hi\" it's 'x'", new Options(extensions: [SmartQuotes::bundle('de')]));
 // <p>„Hi“ it’s ‚x‘</p>
@@ -253,7 +253,7 @@ use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\Glossary;
 use MarkupCarve\Carve\Extension\IndexTerms;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 
 $source = "Use :term[HTTP].\n\n::: glossary\n:: HTTP\n: HyperText Transfer Protocol.\n:::\n";
 $all = Bundle::merge(Glossary::bundle(), IndexTerms::bundle(), Citations::bundle());
@@ -287,9 +287,9 @@ resolved view (C2-X-053). Pass the bundles straight in `extensions`; no transfor
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Navigation;
-use MarkupCarve\Carve\Generated\Option\Renderers;
-use MarkupCarve\Carve\Generated\Option\StandardRenderer;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\Renderers;
+use MarkupCarve\Carve\Option\StandardRenderer;
+use MarkupCarve\Carve\Options;
 
 $source = "= Heading\n";
 Carve::render($source, new Options(
@@ -345,7 +345,7 @@ The output keeps only presentational elements and attributes: no `<script>`, `<f
 handlers, external references or active CSS. `SvgSanitizeOptions` widens that:
 `allowLinks` keeps `<a>` with external `href`, `allowExternalImages` keeps `<image>`, `allowAnimation` keeps
 `<animate>`, `<animateTransform>`, `<animateMotion>`, `<set>` and `<mpath>`, and `allowStyle` keeps a `style` attribute that cannot fetch or execute.
-`urlPolicy` takes a `Generated\Option\UrlPolicy`, the type of the render option of the same name.
+`urlPolicy` takes a `Option\UrlPolicy`, the type of the render option of the same name.
 
 ```php
 use MarkupCarve\Carve\Extension\SvgSanitizer;

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use WeakMap;
 
 /**
@@ -19,7 +19,7 @@ final class TypedViewOrigins
     /**
      * The authored use behind each copied use.
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\SnippetUse, \MarkupCarve\Carve\Ast\Generated\SnippetUse>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\SnippetUse, \MarkupCarve\Carve\Ast\Node\SnippetUse>
      */
     private WeakMap $authored;
 

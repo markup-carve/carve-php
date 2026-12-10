@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Ast\Node\Document;
 
 /**
  * A resolved parse and its source-layout facts for lint callers that also inspect the document (C2-T-005

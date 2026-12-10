@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Import;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\Slug;
 
 /**

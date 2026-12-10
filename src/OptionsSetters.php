@@ -10,16 +10,16 @@ use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Extension\Standard;
-use MarkupCarve\Carve\Generated\Option\Adapter;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Option\RenderMode;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Option\RuleState;
-use MarkupCarve\Carve\Generated\Option\SoftBreak;
-use MarkupCarve\Carve\Generated\Option\StandardRenderer;
-use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TypedNodeMap;
+use MarkupCarve\Carve\Option\Adapter;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\RenderMode;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\RuleState;
+use MarkupCarve\Carve\Option\SoftBreak;
+use MarkupCarve\Carve\Option\StandardRenderer;
+use MarkupCarve\Carve\Option\UrlPolicy as UrlPolicyOption;
 use function in_array;
 use function is_array;
 use function is_bool;
@@ -341,9 +341,9 @@ trait OptionsSetters
     /**
      * C2-X-072: a row that registers others, as `carve.glossary` does `carve.term`, gives each its standard renderer.
      *
-     * @param array<string, \MarkupCarve\Carve\Extension\NodeRenderer|\MarkupCarve\Carve\Generated\Option\StandardRenderer> $renderers
+     * @param array<string, \MarkupCarve\Carve\Extension\NodeRenderer|\MarkupCarve\Carve\Option\StandardRenderer> $renderers
      *
-     * @return array<string, \MarkupCarve\Carve\Generated\Option\StandardRenderer>
+     * @return array<string, \MarkupCarve\Carve\Option\StandardRenderer>
      */
     private static function registeredRenderers(array $renderers): array
     {
@@ -558,10 +558,12 @@ trait OptionsSetters
         }
         $names = [];
         $claims = [];
+        $validated = [];
         foreach ($expanded as $item) {
             if (!$item instanceof ExtensionDefinition) {
                 throw new CarveOptionError('extensions', 'an invalid extension registration');
             }
+            $validated[] = $item;
             if (isset($names[$item->name])) {
                 throw new CarveOptionError('extensions', 'duplicate name ' . $item->name);
             }
@@ -580,7 +582,7 @@ trait OptionsSetters
             }
             $claims[(string)$claim] = true;
         }
-        $this->extensions = $expanded;
+        $this->extensions = $validated;
     }
 
     /**

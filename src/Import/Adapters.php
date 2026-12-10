@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use Closure;
-use MarkupCarve\Carve\Generated\Option\Adapter;
+use MarkupCarve\Carve\Option\Adapter;
 
 /**
  * The editor adapters of the importer (C2-M-102 to C2-M-110): `word` and `google-docs` read the notes a word processor

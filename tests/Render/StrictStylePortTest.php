@@ -9,7 +9,7 @@ use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Extension\TabsMode;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
+use MarkupCarve\Carve\Option\PhpRender;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
