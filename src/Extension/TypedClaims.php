@@ -634,7 +634,7 @@ final class TypedClaims
     }
 
     /**
-     * @return array<\MarkupCarve\Carve\Ast\InlineContent>|null
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
      */
     private function titleOf(Node $node): ?array
     {
@@ -650,7 +650,7 @@ final class TypedClaims
     }
 
     /**
-     * @return array<\MarkupCarve\Carve\Ast\BlockContent>
+     * @return list<\MarkupCarve\Carve\Ast\BlockContent>
      */
     private function blocksOf(Node $node): array
     {
