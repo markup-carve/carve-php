@@ -772,7 +772,7 @@ final class DiffRenderer
         $start = strpos($html, '<li');
         $end = strrpos($html, '</li>');
 
-        return $start === false || $end === false ? '' : substr($html, $start, $end + 5 - $start);
+        return $start === false || $end === false ? '' : $this->markup->indent(substr($html, $start, $end + 5 - $start), -1);
     }
 
     /**
@@ -809,7 +809,8 @@ final class DiffRenderer
         $head = strrpos(substr($html, 0, $first), "\n");
         $head = $head === false ? $first : $head + 1;
 
-        return substr($html, 0, $head) . preg_replace('/^/m', '  ', implode("\n", $out)) . substr($html, $end + 5);
+        return substr($html, 0, $head) . implode("\n", array_map(fn (string $item): string => $this->markup->indent($item, 1), $out))
+            . substr($html, $end + 5);
     }
 
     /**

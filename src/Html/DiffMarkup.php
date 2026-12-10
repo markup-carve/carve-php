@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Html\Typed\Diff\DiffLayout;
+
 /**
  * C2-H-220 to C2-H-222: the string edits a diff makes on rendered fragments.
  *
@@ -63,7 +65,7 @@ final readonly class DiffMarkup
      */
     public function indent(string $html, int $level): string
     {
-        return preg_replace('/^(?=[^\S\n]*<)(?!<\/code>)/m', str_repeat('  ', $level), $html) ?? $html;
+        return (new DiffLayout())->indent($html, $level);
     }
 
     public function inside(string $html): string

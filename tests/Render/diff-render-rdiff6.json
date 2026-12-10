@@ -165,6 +165,28 @@
       "expected": {
         "html": "<table>\n  <tbody>\n    <tr><td><del class=\"carve-diff\">[x][a]</del><ins class=\"carve-diff\"><a href=\"/z\">x</a></ins></td><td>b</td></tr>\n  </tbody>\n</table>"
       }
+    },
+    {
+      "id": "RD6-16",
+      "summary": "an inserted item whose text continues with an image keeps the text column",
+      "ticket": "carve-php#7105",
+      "before": "- a\n",
+      "after": "- a\n- c\n  ![a](u)\n",
+      "options": {},
+      "expected": {
+        "html": "<ul>\n  <li>a</li>\n  <li><ins class=\"carve-diff\">c\n<img src=\"u\" alt=\"a\"></ins></li>\n</ul>"
+      }
+    },
+    {
+      "id": "RD6-17",
+      "summary": "an image item between changed items keeps its block layout",
+      "ticket": "carve-php#7105",
+      "before": "3. [x][a]\n4. ![a](u)\n",
+      "after": "3. [x][a]\n4. ![a](u)\n\n[a]: /z\n",
+      "options": {},
+      "expected": {
+        "html": "<ol start=\"3\">\n  <li><del class=\"carve-diff\">[x][a]</del><ins class=\"carve-diff\"><a href=\"/z\">x</a></ins></li>\n  <li>\n    <img src=\"u\" alt=\"a\">\n  </li>\n</ol>"
+      }
     }
   ]
 }
