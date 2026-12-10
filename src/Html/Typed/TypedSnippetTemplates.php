@@ -82,8 +82,16 @@ final class TypedSnippetTemplates
         $this->included = false;
         $written = Writer::writeWithDiagnostics(new Document(array_map($this->plain(...), $run), astVersion: AstVersion::CURRENT));
         foreach ($written->diagnostics as $entry) {
-            $this->log->loss($entry->code, 'warning', [], $run[0]->pos?->file, at: $run[0]);
-            $this->log->lastMessage($entry->message);
+            // A field the template cannot carry degrades the authored definition as a construct in the render.
+            $language = $entry->code === 'field-unspellable' && str_ends_with((string)$entry->path, '/lang');
+            $this->log->loss(
+                $language ? 'structure-unspellable' : $entry->code,
+                'warning',
+                [],
+                $run[0]->pos?->file,
+                at: $run[0],
+            );
+            $this->log->lastMessage($language ? 'Carve source cannot spell a text node here' : $entry->message);
         }
         $source = str_ends_with($written->source, "\n") ? substr($written->source, 0, -1) : $written->source;
         $out[] = $this->r->pad($depth) . '<template data-carve-snippets' . ($this->r->o->xhtml ? '=""' : '') . $scope . '>'
