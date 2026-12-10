@@ -286,8 +286,12 @@ final class TreeSpell implements Spell
         $cursor = [0, false, ''];
         $valueLength = strlen($value);
         for ($at = $from; $rest > 0 && $at < $valueLength; $at++) {
-            $asked = $next < $count && $escapes[$next] === $at;
-            $next += $asked ? 1 : 0;
+            $asked = false;
+            // A repair can list an offset twice; the writer places one backslash for it.
+            while ($next < $count && $escapes[$next] === $at) {
+                $asked = true;
+                $next++;
+            }
             $rest -= 1 + ($asked || self::alwaysEscaped($value, $at, $flags, $cursor) ? 1 : 0);
         }
 
