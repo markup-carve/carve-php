@@ -51,7 +51,7 @@ final class WriteExamplesTest extends TestCase
     {
         $file = json_decode((string)file_get_contents(__DIR__ . '/../../spec/conformance/examples.json'), true, 512, JSON_THROW_ON_ERROR);
         foreach (is_array($file) ? $file['examples'] : [] as $example) {
-            if ($example['kind'] === 'write' && !Held::has($example['id'])) {
+            if ($example['kind'] === 'write') {
                 yield $example['id'] => [$example['id'], $example['options'] ?? [], $example['input'], $example['expected']['carve']];
             }
         }
@@ -68,11 +68,13 @@ final class WriteExamplesTest extends TestCase
     #[DataProvider('examples')]
     public function testWrite(string $id, array $options, string $input, string $expected): void
     {
-        $tree = WriterGate::tree($input);
-        $result = Writer::writeWithDiagnostics($tree, WriterTree::layout(self::LAYOUTS[$id] ?? null), $options);
+        Held::run($id, function () use ($id, $options, $input, $expected): void {
+            $tree = WriterGate::tree($input);
+            $result = Writer::writeWithDiagnostics($tree, WriterTree::layout(self::LAYOUTS[$id] ?? null), $options);
 
-        $this->assertSame($expected, $result->source);
-        $layout = isset(self::LAYOUTS[$id]) ? (new LayoutDecoder())->layout(self::LAYOUTS[$id]) : null;
-        $this->assertSame($expected, Carve::format($expected, Opts::of($options), $layout));
+            $this->assertSame($expected, $result->source);
+            $layout = isset(self::LAYOUTS[$id]) ? (new LayoutDecoder())->layout(self::LAYOUTS[$id]) : null;
+            $this->assertSame($expected, Carve::format($expected, Opts::of($options), $layout));
+        });
     }
 }

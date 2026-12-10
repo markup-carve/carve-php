@@ -35,9 +35,6 @@ final class ImportCorpusTest extends TestCase
     {
         $out = [];
         foreach (Corpus::examples('import') as $id => $example) {
-            if (Held::has($id)) {
-                continue;
-            }
             $out[$id] = [$example];
         }
 
@@ -55,12 +52,14 @@ final class ImportCorpusTest extends TestCase
         if (!HtmlParser::html5() && isset(self::LEGACY_DIFFERS[$example['id']])) {
             $this->markTestSkipped(self::LEGACY_DIFFERS[$example['id']]);
         }
-        $result = HtmlImporter::import($example['html'], $example['options']);
-        $this->assertSame(Corpus::sorted($example['expected']['children']), Corpus::sorted(ImportTree::array($result)['children']));
-        foreach ($example['expected']['diagnostics'] ?? [] as $code) {
-            $this->assertContains($code, $result->codes());
-        }
-        $this->assertSame($example['expected']['carve'], $result->source);
+        Held::run($example['id'], function () use ($example): void {
+            $result = HtmlImporter::import($example['html'], $example['options']);
+            $this->assertSame(Corpus::sorted($example['expected']['children']), Corpus::sorted(ImportTree::array($result)['children']));
+            foreach ($example['expected']['diagnostics'] ?? [] as $code) {
+                $this->assertContains($code, $result->codes());
+            }
+            $this->assertSame($example['expected']['carve'], $result->source);
+        });
     }
 
     /**

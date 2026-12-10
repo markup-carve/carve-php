@@ -94,7 +94,7 @@ final class WriterClausesTest extends TestCase
             'C2-W-006 a list marker stays lazy in a top-level paragraph' => ["a `x\n- y` b\n", "a `x\n- y` b\n"],
         ];
 
-        return array_filter($cases, static fn (string $id): bool => !Held::has('writer-clauses/' . $id), ARRAY_FILTER_USE_KEY);
+        return $cases;
     }
 
     /**
@@ -106,8 +106,10 @@ final class WriterClausesTest extends TestCase
     #[DataProvider('formatCases')]
     public function testFormat(string $input, string $expected): void
     {
-        $this->assertSame($expected, Carve::format($input));
-        $this->assertNull(WriterGate::check($input));
+        Held::run('writer-clauses/' . $this->dataName(), function () use ($input, $expected): void {
+            $this->assertSame($expected, Carve::format($input));
+            $this->assertNull(WriterGate::check($input));
+        });
     }
 
     /**
