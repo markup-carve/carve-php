@@ -30,7 +30,7 @@ final class TreeMerge
      * @param string $base The encoded base tree.
      * @param string $ours
      * @param string $theirs
-     * @param \Closure(string): \MarkupCarve\Carve\Ast\Generated\Document $read The tree reader for the merged JSON.
+     * @param \Closure(string): \MarkupCarve\Carve\Ast\Node\Document $read The tree reader for the merged JSON.
      *
      * @throws \MarkupCarve\Carve\Merge\CarveMergeError
      */

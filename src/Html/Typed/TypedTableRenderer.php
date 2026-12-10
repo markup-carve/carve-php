@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
-use MarkupCarve\Carve\Ast\Generated\CellParagraph;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableBody;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableColumn;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Decimal;
@@ -82,7 +82,7 @@ final class TypedTableRenderer
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\Generated\TableColumn> $columns
+     * @param array<\MarkupCarve\Carve\Ast\Node\TableColumn> $columns
      * @param int $depth
      */
     private function colgroup(array $columns, int $depth): ?string
@@ -109,7 +109,7 @@ final class TypedTableRenderer
     /**
      * @param array<\MarkupCarve\Carve\Html\Typed\TypedGridRow> $rows
      * @param \MarkupCarve\Carve\Html\Typed\TypedTableGrid $grid
-     * @param array<\MarkupCarve\Carve\Ast\Generated\TableColumn> $columns
+     * @param array<\MarkupCarve\Carve\Ast\Node\TableColumn> $columns
      * @param int $depth
      *
      * @return array<string>
@@ -132,7 +132,7 @@ final class TypedTableRenderer
      *
      * @param \MarkupCarve\Carve\Html\Typed\TypedGridRow $entry
      * @param \MarkupCarve\Carve\Html\Typed\TypedTableGrid $grid
-     * @param array<\MarkupCarve\Carve\Ast\Generated\TableColumn> $columns
+     * @param array<\MarkupCarve\Carve\Ast\Node\TableColumn> $columns
      * @param int $depth
      */
     private function cells(TypedGridRow $entry, TypedTableGrid $grid, array $columns, int $depth): string
@@ -163,7 +163,7 @@ final class TypedTableRenderer
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\TableCell $cell
+     * @param \MarkupCarve\Carve\Ast\Node\TableCell $cell
      * @param \MarkupCarve\Carve\Html\Typed\TypedTableGrid $grid
      * @param bool $head
      * @param bool $header

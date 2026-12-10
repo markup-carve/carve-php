@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Extension\Bundle;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Include\FileResolver;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -92,7 +92,7 @@ trait CommandOutput
      * @param string $source
      * @param array<string, mixed> $options
      * @param array<string, mixed> $dependencies
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
+     * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
      * @param resource $out
      * @param resource $err
      *
@@ -426,7 +426,7 @@ trait CommandOutput
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\Document
+     * @return \MarkupCarve\Carve\Ast\Node\Document
      */
     private static function typedTree(string $json, array $options): Document
     {

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Generated\Math;
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\IncludeShape;

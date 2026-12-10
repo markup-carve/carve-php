@@ -6,11 +6,11 @@ namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\AnsiExporter;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Output\WriterRegistry;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;

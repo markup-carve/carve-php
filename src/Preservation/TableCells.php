@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Preservation;
 
 use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
-use MarkupCarve\Carve\Ast\Generated\CellParagraph;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableRow;
 
 /**
  * The row and cell fields of the matrix: header roles, spans, cell alignment, cell blocks and header associations.
@@ -31,7 +31,7 @@ final class TableCells
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\TableRow $row
+     * @param \MarkupCarve\Carve\Ast\Node\TableRow $row
      * @param string $path
      * @param bool $firstHeader The row is the one header row the Markdown table keeps.
      * @param int $rowHeads The row-header columns of the body.
@@ -194,7 +194,7 @@ final class TableCells
     }
 
     /**
-     * @return array<int, \MarkupCarve\Carve\Ast\Generated\TableCell>
+     * @return array<int, \MarkupCarve\Carve\Ast\Node\TableCell>
      */
     private function cells(TableRow $row): array
     {

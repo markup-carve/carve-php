@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\TableBody;
-use MarkupCarve\Carve\Ast\Generated\TableFoot;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
+use MarkupCarve\Carve\Ast\Node\TableHead;
 
 /**
  * A row group as a table writes it: its element, the group node whose attributes it takes, and its rows.

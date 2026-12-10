@@ -7,9 +7,9 @@ namespace MarkupCarve\Carve\Test\Html;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveRenderError;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -52,7 +52,7 @@ final class TypedRenderLossesTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Options|null}>
      */
     public static function variants(): array
     {

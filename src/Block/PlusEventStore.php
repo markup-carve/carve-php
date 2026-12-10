@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Node;
 use WeakMap;
 use function is_array;
@@ -19,12 +19,12 @@ final class PlusEventStore
     /**
      * The plus forms of each readonly document a typed parse made.
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, array<\MarkupCarve\Carve\Block\PlusEvent>>|null
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, array<\MarkupCarve\Carve\Block\PlusEvent>>|null
      */
     private static ?WeakMap $typed = null;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param array<\MarkupCarve\Carve\Block\PlusEvent> $events
      */
     public function remember(Document $doc, array $events): void
@@ -42,7 +42,7 @@ final class PlusEventStore
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Node|\MarkupCarve\Carve\Ast\Node\Document $doc
      *
      * @return array<\MarkupCarve\Carve\Block\PlusEvent>
      */

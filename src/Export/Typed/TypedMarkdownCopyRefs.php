@@ -5,22 +5,22 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Enum\RefForm;
-use MarkupCarve\Carve\Ast\Generated\Abbreviation;
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Html\Typed\TypedXrefs;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
-use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 
@@ -33,12 +33,12 @@ use MarkupCarve\Carve\Resolve\Resolver;
 final class TypedMarkdownCopyRefs
 {
     /**
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition>
      */
     private array $links = [];
 
     /**
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\AbbreviationDef>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\AbbreviationDef>
      */
     private array $abbreviations = [];
 
@@ -46,7 +46,7 @@ final class TypedMarkdownCopyRefs
      * The expanded includes around the definition being copied, innermost first; its references resolve in them
      * before the document (Resolver::definition()).
      *
-     * @var array<int, \MarkupCarve\Carve\Ast\Generated\IncludeNode>
+     * @var array<int, \MarkupCarve\Carve\Ast\Node\IncludeNode>
      */
     public array $includes = [];
 

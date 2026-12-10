@@ -6,9 +6,9 @@ namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -30,7 +30,7 @@ final class RenderDiffXrefTargets7206Test extends TestCase
     private const AFTER = "{#h}\n= ABC\n\n</#h> </#h>\n";
 
     /**
-     * @return array<string, array{0: \MarkupCarve\Carve\Generated\Option\RenderProfile, 1: int|null, 2: string}>
+     * @return array<string, array{0: \MarkupCarve\Carve\Option\RenderProfile, 1: int|null, 2: string}>
      */
     public static function cases(): array
     {

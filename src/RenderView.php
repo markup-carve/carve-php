@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Json\TreeReader;
 use stdClass;
 use function is_array;

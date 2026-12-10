@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Diagnostics;
 
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Options;
 
 /**
  * Caps typed parse diagnostics after all block, inline and resolver findings are collected.
@@ -16,7 +16,7 @@ final class TypedCap
 {
     /**
      * @param list<\MarkupCarve\Carve\Diagnostics\TypedDiagnostic> $entries
-     * @param \MarkupCarve\Carve\Options $options
+     * @param \MarkupCarve\Carve\EngineOptions $options
      *
      * @return array{list<\MarkupCarve\Carve\Diagnostics\TypedDiagnostic>, int}
      */

@@ -25,9 +25,9 @@ $document = new Document([new Paragraph([new Text('Hello')])]);
 specification; an unknown name or a bad value throws `CarveOptionError`.
 
 ```php
-use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 
 $options = new Options(sections: false);
 $html = Carve::render("# Title\n\nSome *strong* text.\n", $options);
@@ -82,7 +82,7 @@ of the table. A later contract version may add a code, so a `match` on a reason 
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\CarveOptionError;
 
 try {
@@ -97,8 +97,8 @@ try {
 
 ```php
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
-use MarkupCarve\Carve\Generated\Option\PhpImport;
+use MarkupCarve\Carve\Option\ImportFormat;
+use MarkupCarve\Carve\Option\PhpImport;
 
 assert(Carve::format("a  \nb\n") === "a\nb\n");
 assert(Carve::write(Carve::parse("Some *x*\n")) === "Some *x*\n");
@@ -221,8 +221,8 @@ and is reported.
 
 ```php
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\Includes;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
 use MarkupCarve\Carve\Include\IncludeResponse;
@@ -289,7 +289,7 @@ HTML rendering accepts `stripAuthoredStyle => true` to omit authored `style` att
 
 ```php
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
+use MarkupCarve\Carve\Option\PhpRender;
 
 assert(Carve::render('{style="color:red" data-ok="1"}' . "\n" . ':::' . "\n" . 'Content.' . "\n" . ':::',
     null, new PhpRender(stripAuthoredStyle: true)) === "<div data-ok=\"1\">\n  <p>Content.</p>\n</div>");
@@ -390,9 +390,9 @@ assert($change->path === '/children/0/children/0' && $change->field === 'value')
 throws `CarveOptionError`, whose message lists the known targets.
 
 ```php
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Output\OutputWriter;
 
 $registry = Carve::writers()->register(new class implements OutputWriter {
@@ -449,8 +449,8 @@ use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Extension\RenderHost;
-use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 
@@ -523,7 +523,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\CodeCallouts;
 use MarkupCarve\Carve\Extension\FencedRender;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 
 $bundle = Bundle::merge(FencedRender::mermaid(), CodeCallouts::bundle());
 $source = "```mermaid\ngraph TD; A-->B\n```\n";

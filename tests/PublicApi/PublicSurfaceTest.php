@@ -11,6 +11,16 @@ use ReflectionMethod;
 
 final class PublicSurfaceTest extends TestCase
 {
+    public function testNodeAndOptionNamesUseTheirFinalPublicNamespaces(): void
+    {
+        $this->assertSame('MarkupCarve\\Carve\\Ast\\Node\\Document', get_class(Carve::parse('text')));
+        $this->assertTrue(class_exists('MarkupCarve\\Carve\\Options'));
+        $this->assertTrue(class_exists('MarkupCarve\\Carve\\Option\\HeadingIds'));
+        $this->assertFalse(class_exists('MarkupCarve\\Carve\\Ast\\Generated\\Document'));
+        $this->assertFalse(class_exists('MarkupCarve\\Carve\\Generated\\Options'));
+        $this->assertFalse(class_exists('MarkupCarve\\Carve\\Generated\\Option\\HeadingIds'));
+    }
+
     /**
      * The calls of `Carve`; a change here is an API change and needs a migration note.
      */

@@ -6,10 +6,10 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
-use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportInputReason;
+use MarkupCarve\Carve\Option\ImportFormat;
+use MarkupCarve\Carve\Option\PhpImport;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

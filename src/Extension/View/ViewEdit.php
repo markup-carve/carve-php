@@ -8,13 +8,13 @@ use LogicException;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
-use MarkupCarve\Carve\Ast\Generated\Autolink;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
@@ -44,7 +44,7 @@ final readonly class ViewEdit
      * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\Link
+     * @return \MarkupCarve\Carve\Ast\Node\Link
      */
     public function link(string $href, array $children, ?Attributes $attrs = null): Link
     {
@@ -226,11 +226,11 @@ final readonly class ViewEdit
     /**
      * C2-X-054: a node the transform inserts or marks is declared on the view.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $view
+     * @param \MarkupCarve\Carve\Ast\Node\Document $view
      * @param string $name
      * @param list<string> $slots
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\Document
+     * @return \MarkupCarve\Carve\Ast\Node\Document
      */
     public function declared(Document $view, string $name, array $slots = []): Document
     {

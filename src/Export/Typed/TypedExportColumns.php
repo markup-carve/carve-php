@@ -8,11 +8,11 @@ use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Enum\TableAlign;
 use MarkupCarve\Carve\Ast\Enum\TableVerticalAlign;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableColumn;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Resolve\TypedTableGrid;
 use WeakMap;
 

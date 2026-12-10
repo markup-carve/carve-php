@@ -7,10 +7,10 @@ namespace MarkupCarve\Carve\Extension\View;
 use LogicException;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Extension\ViewTransform;
 
 /**

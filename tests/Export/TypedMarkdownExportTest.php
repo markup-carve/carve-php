@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveInputError;
+use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Export\MarkdownExporter;
@@ -19,12 +20,11 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\NodeExporter;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Option\Social;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\Options as EngineOptions;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\Social;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\EngineExportOracle;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -63,7 +63,7 @@ final class TypedMarkdownExportTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Options|null}>
      */
     public static function documents(): array
     {
@@ -146,7 +146,7 @@ final class TypedMarkdownExportTest extends TestCase
      * Inputs the readonly export now writes itself (stage A5): snippets, list tables, degrading profiles, every heading
      * id mode, abbreviations past the parse budget, headings in notes and registered exporters that take readonly nodes.
      *
-     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null, 2: \MarkupCarve\Carve\Generated\Options|null}>
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Options|null, 2: \MarkupCarve\Carve\Options|null}>
      */
     public static function formerEngineInputs(): array
     {

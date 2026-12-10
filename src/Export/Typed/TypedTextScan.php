@@ -21,7 +21,7 @@ final class TypedTextScan
     /**
      * The first definition of each abbreviation key among the document's blocks.
      *
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\AbbreviationDef>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\AbbreviationDef>
      */
     public array $abbreviationDefs = [];
 

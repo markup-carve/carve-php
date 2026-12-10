@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Generated\Option\UrlPolicy;
+use MarkupCarve\Carve\Option\UrlPolicy;
 
 /**
  * Options for `SvgSanitizer::sanitize()`, the same as carve-js `SanitizeSvgOptions`. Every flag defaults to off.
@@ -19,7 +19,7 @@ final readonly class SvgSanitizeOptions
      *   `mpath`.
      * @param bool $allowExternalImages Keep `<image>` and its external `href` (safe schemes only; `data:` stays
      *   refused).
-     * @param \MarkupCarve\Carve\Generated\Option\UrlPolicy|null $urlPolicy The scheme policy of C2-H-128; null is
+     * @param \MarkupCarve\Carve\Option\UrlPolicy|null $urlPolicy The scheme policy of C2-H-128; null is
      *   the default deny list.
      */
     public function __construct(

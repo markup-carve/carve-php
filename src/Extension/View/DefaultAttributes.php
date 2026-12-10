@@ -7,8 +7,8 @@ namespace MarkupCarve\Carve\Extension\View;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use function in_array;
 

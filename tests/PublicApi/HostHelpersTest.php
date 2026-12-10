@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\TableGridRow;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
@@ -210,9 +210,9 @@ final class HostHelpersTest extends TestCase
 
     /**
      * @param array<int, array{
-     *     row: \MarkupCarve\Carve\Ast\Generated\TableRow,
+     *     row: \MarkupCarve\Carve\Ast\Node\TableRow,
      *     group: \MarkupCarve\Carve\Ast\Node,
-     *     cells: array<int, \MarkupCarve\Carve\Ast\Generated\TableCell|null>,
+     *     cells: array<int, \MarkupCarve\Carve\Ast\Node\TableCell|null>,
      * }> $grid
      *
      * @return array<int, array<int, string|null>>

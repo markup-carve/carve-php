@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\Div;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
@@ -25,9 +25,9 @@ use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\ParentSlot;
 use MarkupCarve\Carve\Extension\RenderHost;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\TestCase;
 
 /**

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use InvalidArgumentException;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Test\Support\Opts;

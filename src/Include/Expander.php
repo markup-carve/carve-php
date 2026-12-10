@@ -9,10 +9,10 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineTally;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use Throwable;
@@ -45,7 +45,7 @@ final class Expander
     /**
      * Parse a selected source as a document.
      *
-     * @param \MarkupCarve\Carve\Options $options
+     * @param \MarkupCarve\Carve\EngineOptions $options
      * @param \MarkupCarve\Carve\Diagnostics\Findings $findings
      * @param \Closure(string, array<string, string>, bool, \MarkupCarve\Carve\Writer\ReadbackScope|null,
      *     array<string, true>, \MarkupCarve\Carve\Inline\InlineTally): array{0: \MarkupCarve\Carve\Node,

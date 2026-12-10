@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use HashContext;
-use MarkupCarve\Carve\Ast\Generated\Abbreviation;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
 use WeakMap;
@@ -32,12 +32,12 @@ final class ReadbackPrint
     private const CHUNK = 65536;
 
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, string>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, string>
      */
     private WeakMap $prints;
 
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Document, array{string, array<string, string>}>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, array{string, array<string, string>}>
      */
     private WeakMap $parts;
 
@@ -120,7 +120,7 @@ final class ReadbackPrint
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<string, true> $stop The node types below which no part is kept.
      *
      * @return array{string, array<string, string>}

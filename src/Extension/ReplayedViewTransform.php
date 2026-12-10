@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use Throwable;
 
 /**
@@ -16,8 +16,8 @@ use Throwable;
 final readonly class ReplayedViewTransform implements ViewTransform
 {
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $input The view the transform got.
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|\Throwable $result What it returned or threw.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $input The view the transform got.
+     * @param \MarkupCarve\Carve\Ast\Node\Document|\Throwable $result What it returned or threw.
      */
     public function __construct(public Document $input, private Document|Throwable $result)
     {

@@ -20,10 +20,10 @@ use League\CommonMark\Reference\Reference;
 use League\CommonMark\Reference\ReferenceInterface;
 use League\CommonMark\Util\RegexHelper;
 use League\CommonMark\Util\UrlEncoder;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Import\ReferenceForms;
 use MarkupCarve\Carve\Inline\Chars;
-use MarkupCarve\Carve\Options;
 
 /**
  * carve#7070: GFM reference links keep their authored form, and every definition the document holds is written, used

@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Ast\AstVersion;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Fidelity;
 use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\Hub\InlineBudgetParser;
+use MarkupCarve\Carve\Option\ImportFormat;
 
 /**
  * Internal engine type.

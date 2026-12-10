@@ -5,309 +5,693 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use Closure;
+use InvalidArgumentException;
+use MarkupCarve\Carve\Extension\CitationMode;
+use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
-use MarkupCarve\Carve\Extension\SmartQuotes;
-use MarkupCarve\Carve\Extension\Standard;
-use MarkupCarve\Carve\Generated\Option\Adapter;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Option\RenderMode;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Option\SoftBreak;
-use MarkupCarve\Carve\Generated\Option\StandardRenderer;
+use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\Name;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Html\DiffFragmentTargets;
-use function in_array;
-use function is_bool;
+use MarkupCarve\Carve\Option\Adapter;
+use MarkupCarve\Carve\Option\ClosureCodeBlockRenderer;
+use MarkupCarve\Carve\Option\CodeBlockRenderer;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\OptionDefault;
+use MarkupCarve\Carve\Option\OptionSelection;
+use MarkupCarve\Carve\Option\Renderers;
+use MarkupCarve\Carve\Option\RenderMode;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\RuleState;
+use MarkupCarve\Carve\Option\Social;
+use MarkupCarve\Carve\Option\SoftBreak;
+use MarkupCarve\Carve\Option\StandardRenderer;
+use MarkupCarve\Carve\Option\UrlPolicy;
 
 /**
- * Validated options of options.json (C2-H-137). Every option of the table is accepted, also the ones
- * that only the formatter or the linter read; an unknown name or a bad value throws CarveOptionError.
+ * Named, immutable options from the pinned 0.2 options table (C2-H-137).
+ * Engine services read it through the internal `OptionsConverter`.
  *
- * @internal
+ * @phpstan-type ExtensionRegistration (\MarkupCarve\Carve\Extension\ExtensionDefinition|
+ *     \MarkupCarve\Carve\Extension\ExtensionProvider|\MarkupCarve\Carve\Extension\Name)
  */
-final class Options
+final readonly class Options extends OptionSelection
 {
-    use OptionsSetters;
+    public Adapter $adapter;
+
+    public bool $alignTables;
 
     /**
-     * @var array<string, array{type: string}>
+     * @var list<string>
      */
-    private const FORWARD_OPTIONS = [
-        'xrefDisplay' => ['type' => 'boolean', 'readBy' => ['render']],
-        'idPrefix' => ['type' => 'string', 'readBy' => ['render']],
-    ];
+    public array $allowLosses;
 
-    public HeadingIds $headingIds = HeadingIds::KeepCase;
+    public ?CodeBlockRenderer $codeBlockRenderer;
 
     /**
-     * Keep the heading ids a resolved tree holds instead of generating them under `headingIds`, as an export does.
+     * @var list<\MarkupCarve\Carve\Extension\ExtensionDefinition>
      */
-    public bool $parseIds = false;
+    public array $extensions;
 
-    public RenderMode $mode = RenderMode::Interactive;
+    public HeadingIds $headingIds;
 
-    public RenderProfile $profile = RenderProfile::Full;
+    public int $headingShift;
 
-    public bool $rawHtml = false;
-
-    public bool $xhtml = false;
-
-    public bool $stripAuthoredStyle = false;
-
-    /**
-     * C2-M-102: the editor that wrote the imported HTML.
-     */
-    public Adapter $adapter = Adapter::Generic;
-
-    /**
-     * C2-M-112: a table with a cell of blocks is imported as a list table.
-     */
-    public bool $listTable = false;
-
-    /**
-     * @var array<\MarkupCarve\Carve\Extension\ExtensionDefinition> C2-X-002, C2-X-033.
-     */
-    public array $extensions = [];
-
-    /**
-     * @var array<string, \MarkupCarve\Carve\Extension\NodeRenderer> The registered renderers by name and version
-     *   (C2-X-033).
-     */
-    public array $rendered = [];
-
-    /**
-     * A registered renderer is host code the caller passed, not the standard renderer of its extension.
-     */
-    public bool $hostRendered = false;
-
-    /**
-     * @var array<string, \MarkupCarve\Carve\Extension\NodeRenderer|\MarkupCarve\Carve\Generated\Option\StandardRenderer>
-     */
-    private array $rendererOptions = [];
-
-    public bool $roundtrip = false;
-
-    public bool $xrefDisplay = false;
-
-    public string $idPrefix = '';
-
-    /**
-     * C2-H-075: the semantic span keys from inside out, with what a registered extension sets.
-     *
-     * @var array<array{0: string, 1: string|null}>
-     */
-    public array $semanticKeys = self::SEMANTIC_KEYS;
-
-    /**
-     * The quote glyphs of a registered extension and its apostrophe, or null for those of C2-H-078.
-     *
-     * @var array{0: string, 1: string, 2: string, 3: string, 4: string}|null
-     */
-    public ?array $quotes = null;
-
-    /**
-     * @var array<array{0: string, 1: string|null}>
-     */
-    public const SEMANTIC_KEYS = [['abbr', 'title'], ['time', 'datetime'], ['kbd', null]];
-
-    /**
-     * The one renderer option of a catalog row, its values, and whether it is open to any string (`rendererOptions` of
-     * `data/extensions.json`); an open locale falls back to its language, then to `en` (C2-X-075).
-     *
-     * @var array<string, array{0: string, 1: array<string>, 2?: true}>
-     */
-    private const RENDERER_OPTIONS = [
-        'carve.tabs' => ['mode', ['css', 'aria']],
-        'carve.codeGroup' => ['mode', ['css', 'aria']],
-        'carve.cite' => ['mode', ['numbered', 'author-date']],
-        'carve.smartQuotes' => [
-            'locale', [
-                'en', 'de', 'de-CH', 'fr', 'pl', 'ru', 'ja', 'zh', 'sv', 'da',
-                'fi', 'cs', 'hu', 'it', 'es', 'pt', 'nl', 'nb', 'nn', 'uk',
-            ],
-            true,
-        ],
-    ];
-
-    public bool $sections = true;
-
-    public bool $smartTypography = true;
-
-    public bool $sourceLines = false;
-
-    public bool $strictLosses = false;
+    public ?Includes $includes;
 
     /**
      * @var array<string, string>
      */
-    public array $labels = [];
+    public array $labels;
+
+    public bool $listTable;
+
+    public ?int $maxDepth;
+
+    public int $maxLosses;
+
+    public ?int $maxNodes;
+
+    public RenderMode $mode;
+
+    public bool $normalize;
+
+    /**
+     * @var list<\MarkupCarve\Carve\Option\Platform>
+     */
+    public array $platforms;
+
+    public RenderProfile $profile;
+
+    public bool $rawHtml;
+
+    public Renderers $renderers;
+
+    public bool $roundtrip;
+
+    /**
+     * @var array<string, \MarkupCarve\Carve\Option\RuleState>
+     */
+    public array $rules;
+
+    public bool $sections;
+
+    public bool $smartTypography;
+
+    public ?Social $social;
+
+    public SoftBreak $softBreak;
+
+    public bool $sourceLines;
+
+    public bool $strictLosses;
 
     /**
      * @var array<string, string>
      */
-    public array $symbols = [];
+    public array $symbols;
+
+    public bool $upgrade;
+
+    public UrlPolicy $urlPolicy;
+
+    public bool $xrefDisplay;
+
+    public string $idPrefix;
 
     /**
-     * Deny list or allow list of lowercased schemes (C2-H-128).
+     * @param \MarkupCarve\Carve\Option\Adapter|\MarkupCarve\Carve\Option\OptionDefault $adapter
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $alignTables
+     * @param list<string>|\MarkupCarve\Carve\Option\OptionDefault $allowLosses
+     * @param \MarkupCarve\Carve\Option\CodeBlockRenderer|\Closure|\MarkupCarve\Carve\Option\OptionDefault|null $codeBlockRenderer
+     * @param list<ExtensionRegistration>|\MarkupCarve\Carve\Option\OptionDefault $extensions
+     * @param \MarkupCarve\Carve\Option\Includes|\MarkupCarve\Carve\Option\OptionDefault|null $includes
+     * @param \MarkupCarve\Carve\Option\OptionDefault|int $headingShift
+     * @param \MarkupCarve\Carve\Option\HeadingIds|\MarkupCarve\Carve\Option\OptionDefault $headingIds
+     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, string> $labels
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $normalize
+     * @param \MarkupCarve\Carve\Option\RenderMode|\MarkupCarve\Carve\Option\OptionDefault $mode
+     * @param \MarkupCarve\Carve\Option\OptionDefault|int|null $maxNodes
+     * @param \MarkupCarve\Carve\Option\OptionDefault|int $maxLosses
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $listTable
+     * @param list<\MarkupCarve\Carve\Option\Platform>|\MarkupCarve\Carve\Option\OptionDefault $platforms
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $roundtrip
+     * @param \MarkupCarve\Carve\Option\Renderers|\MarkupCarve\Carve\Option\OptionDefault $renderers
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $rawHtml
+     * @param \MarkupCarve\Carve\Option\RenderProfile|\MarkupCarve\Carve\Option\OptionDefault $profile
+     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, \MarkupCarve\Carve\Option\RuleState> $rules
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $strictLosses
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $sourceLines
+     * @param \MarkupCarve\Carve\Option\SoftBreak|\MarkupCarve\Carve\Option\OptionDefault $softBreak
+     * @param \MarkupCarve\Carve\Option\Social|\MarkupCarve\Carve\Option\OptionDefault|null $social
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $smartTypography
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $sections
+     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, string> $symbols
+     * @param \MarkupCarve\Carve\Option\OptionDefault|int|null $maxDepth
+     * @param \MarkupCarve\Carve\Option\OptionDefault|string $idPrefix
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $xrefDisplay
+     * @param \MarkupCarve\Carve\Option\UrlPolicy|\MarkupCarve\Carve\Option\OptionDefault $urlPolicy
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $upgrade
+     */
+    public function __construct(
+        Adapter|OptionDefault $adapter = OptionDefault::Unset,
+        OptionDefault|bool $alignTables = OptionDefault::Unset,
+        OptionDefault|array $allowLosses = OptionDefault::Unset,
+        CodeBlockRenderer|Closure|OptionDefault|null $codeBlockRenderer = OptionDefault::Unset,
+        OptionDefault|array $extensions = OptionDefault::Unset,
+        HeadingIds|OptionDefault $headingIds = OptionDefault::Unset,
+        OptionDefault|int $headingShift = OptionDefault::Unset,
+        Includes|OptionDefault|null $includes = OptionDefault::Unset,
+        OptionDefault|array $labels = OptionDefault::Unset,
+        OptionDefault|bool $listTable = OptionDefault::Unset,
+        OptionDefault|int $maxLosses = OptionDefault::Unset,
+        OptionDefault|int|null $maxNodes = OptionDefault::Unset,
+        RenderMode|OptionDefault $mode = OptionDefault::Unset,
+        OptionDefault|bool $normalize = OptionDefault::Unset,
+        OptionDefault|array $platforms = OptionDefault::Unset,
+        RenderProfile|OptionDefault $profile = OptionDefault::Unset,
+        OptionDefault|bool $rawHtml = OptionDefault::Unset,
+        Renderers|OptionDefault $renderers = OptionDefault::Unset,
+        OptionDefault|bool $roundtrip = OptionDefault::Unset,
+        OptionDefault|array $rules = OptionDefault::Unset,
+        OptionDefault|bool $sections = OptionDefault::Unset,
+        OptionDefault|bool $smartTypography = OptionDefault::Unset,
+        Social|OptionDefault|null $social = OptionDefault::Unset,
+        SoftBreak|OptionDefault $softBreak = OptionDefault::Unset,
+        OptionDefault|bool $sourceLines = OptionDefault::Unset,
+        OptionDefault|bool $strictLosses = OptionDefault::Unset,
+        OptionDefault|array $symbols = OptionDefault::Unset,
+        OptionDefault|bool $upgrade = OptionDefault::Unset,
+        UrlPolicy|OptionDefault $urlPolicy = OptionDefault::Unset,
+        OptionDefault|bool $xrefDisplay = OptionDefault::Unset,
+        OptionDefault|string $idPrefix = OptionDefault::Unset,
+        OptionDefault|int|null $maxDepth = OptionDefault::Unset,
+    ) {
+        $this->assignImportAndFormat(
+            $adapter,
+            $alignTables,
+            $allowLosses,
+            $labels,
+            $listTable,
+            $maxLosses,
+            $maxNodes,
+            $maxDepth,
+            $normalize,
+            $strictLosses,
+        );
+        $this->assignRender(
+            $codeBlockRenderer,
+            $headingShift,
+            $mode,
+            $profile,
+            $rawHtml,
+            $renderers,
+            $roundtrip,
+            $sections,
+            $smartTypography,
+            $social,
+            $softBreak,
+            $sourceLines,
+            $symbols,
+            $urlPolicy,
+            $xrefDisplay,
+            $idPrefix,
+        );
+        $this->assignParseAndLint($extensions, $headingIds, $includes, $platforms, $rules, $upgrade);
+        $mask = 0;
+        foreach (func_get_args() as $index => $value) {
+            if ($index < 32 && $value !== OptionDefault::Unset) {
+                $mask |= 1 << $index;
+            }
+        }
+        parent::__construct($mask);
+        (new OptionsConverter($this))->validate();
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Option\Adapter|\MarkupCarve\Carve\Option\OptionDefault $adapter
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $alignTables
+     * @param list<string>|\MarkupCarve\Carve\Option\OptionDefault $allowLosses
+     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, string> $labels
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $strictLosses
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $normalize
+     * @param \MarkupCarve\Carve\Option\OptionDefault|int|null $maxDepth
+     * @param \MarkupCarve\Carve\Option\OptionDefault|int|null $maxNodes
+     * @param \MarkupCarve\Carve\Option\OptionDefault|int $maxLosses
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $listTable
      *
-     * @var array<string, true>
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
-    public array $schemes = [];
-
-    public bool $allowList = false;
-
-    public ?string $mentionUrl = null;
-
-    public ?string $tagUrl = null;
-
-    public ?Closure $resolveMention = null;
-
-    public ?Closure $resolveTag = null;
-
-    public mixed $socialContext = null;
-
-    public bool $socialHasContext = false;
-
-    public ?Closure $includeResolver = null;
-
-    public ?string $includeFile = null;
-
-    public int $includeDepth = Tables::INCLUDE_DEPTH;
-
-    public int $includeBytes = Tables::INCLUDE_BYTES;
-
-    public int $includeDiagnostics = Tables::INCLUDE_DIAGNOSTICS;
-
-    public SoftBreak $softBreak = SoftBreak::Newline;
+    private function assignImportAndFormat(
+        Adapter|OptionDefault $adapter,
+        OptionDefault|bool $alignTables,
+        OptionDefault|array $allowLosses,
+        OptionDefault|array $labels,
+        OptionDefault|bool $listTable,
+        OptionDefault|int $maxLosses,
+        OptionDefault|int|null $maxNodes,
+        OptionDefault|int|null $maxDepth,
+        OptionDefault|bool $normalize,
+        OptionDefault|bool $strictLosses,
+    ): void {
+        $this->adapter = $adapter === OptionDefault::Unset ? Adapter::Generic : $adapter;
+        $this->alignTables = $alignTables === OptionDefault::Unset ? false : $alignTables;
+        $this->allowLosses = $allowLosses === OptionDefault::Unset ? [] : $allowLosses;
+        $this->labels = $labels === OptionDefault::Unset ? Tables::OPTIONS['labels']['default'] : $labels;
+        $this->listTable = $listTable === OptionDefault::Unset ? false : $listTable;
+        $this->maxLosses = $maxLosses === OptionDefault::Unset ? 100 : $maxLosses;
+        $this->maxNodes = $maxNodes === OptionDefault::Unset ? null : $maxNodes;
+        $this->maxDepth = $maxDepth === OptionDefault::Unset ? null : $maxDepth;
+        $this->normalize = $normalize === OptionDefault::Unset ? false : $normalize;
+        $this->strictLosses = $strictLosses === OptionDefault::Unset ? false : $strictLosses;
+        if ($this->maxNodes !== null && $this->maxNodes < 0) {
+            throw new CarveOptionError('maxNodes', 'not a count');
+        }
+        if ($this->maxDepth !== null && $this->maxDepth < 0) {
+            throw new CarveOptionError('maxDepth', 'not a count');
+        }
+    }
 
     /**
-     * C2-H-204: the allowed render-loss codes.
+     * @param list<ExtensionRegistration>|\MarkupCarve\Carve\Option\OptionDefault $extensions
+     * @param \MarkupCarve\Carve\Option\Includes|\MarkupCarve\Carve\Option\OptionDefault|null $includes
+     * @param \MarkupCarve\Carve\Option\HeadingIds|\MarkupCarve\Carve\Option\OptionDefault $headingIds
+     * @param list<\MarkupCarve\Carve\Option\Platform>|\MarkupCarve\Carve\Option\OptionDefault $platforms
+     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, \MarkupCarve\Carve\Option\RuleState> $rules
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $upgrade
+     */
+    private function assignParseAndLint(
+        OptionDefault|array $extensions,
+        HeadingIds|OptionDefault $headingIds,
+        Includes|OptionDefault|null $includes,
+        OptionDefault|array $platforms,
+        OptionDefault|array $rules,
+        OptionDefault|bool $upgrade,
+    ): void {
+        $this->extensions = $extensions === OptionDefault::Unset ? [] : $this->definitionsOf($extensions);
+        $this->headingIds = $headingIds === OptionDefault::Unset ? HeadingIds::KeepCase : $headingIds;
+        $this->includes = $includes === OptionDefault::Unset ? null : $includes;
+        $this->platforms = $platforms === OptionDefault::Unset ? [] : $platforms;
+        $this->rules = $rules === OptionDefault::Unset ? [] : $this->ruleStates($rules);
+        $this->upgrade = $upgrade === OptionDefault::Unset ? false : $upgrade;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Option\CodeBlockRenderer|\Closure|\MarkupCarve\Carve\Option\OptionDefault|null $codeBlockRenderer
+     * @param \MarkupCarve\Carve\Option\OptionDefault|int $headingShift
+     * @param \MarkupCarve\Carve\Option\RenderMode|\MarkupCarve\Carve\Option\OptionDefault $mode
+     * @param \MarkupCarve\Carve\Option\RenderProfile|\MarkupCarve\Carve\Option\OptionDefault $profile
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $rawHtml
+     * @param \MarkupCarve\Carve\Option\Renderers|\MarkupCarve\Carve\Option\OptionDefault $renderers
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $roundtrip
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $sections
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $smartTypography
+     * @param \MarkupCarve\Carve\Option\Social|\MarkupCarve\Carve\Option\OptionDefault|null $social
+     * @param \MarkupCarve\Carve\Option\SoftBreak|\MarkupCarve\Carve\Option\OptionDefault $softBreak
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $sourceLines
+     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, string> $symbols
+     * @param \MarkupCarve\Carve\Option\OptionDefault|string $idPrefix
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $xrefDisplay
+     * @param \MarkupCarve\Carve\Option\UrlPolicy|\MarkupCarve\Carve\Option\OptionDefault $urlPolicy
+     */
+    private function assignRender(
+        CodeBlockRenderer|Closure|OptionDefault|null $codeBlockRenderer,
+        OptionDefault|int $headingShift,
+        RenderMode|OptionDefault $mode,
+        RenderProfile|OptionDefault $profile,
+        OptionDefault|bool $rawHtml,
+        Renderers|OptionDefault $renderers,
+        OptionDefault|bool $roundtrip,
+        OptionDefault|bool $sections,
+        OptionDefault|bool $smartTypography,
+        Social|OptionDefault|null $social,
+        SoftBreak|OptionDefault $softBreak,
+        OptionDefault|bool $sourceLines,
+        OptionDefault|array $symbols,
+        UrlPolicy|OptionDefault $urlPolicy,
+        OptionDefault|bool $xrefDisplay,
+        OptionDefault|string $idPrefix,
+    ): void {
+        $this->codeBlockRenderer = match (true) {
+            $codeBlockRenderer instanceof Closure => new ClosureCodeBlockRenderer($codeBlockRenderer),
+            $codeBlockRenderer === OptionDefault::Unset => null,
+            default => $codeBlockRenderer,
+        };
+        $this->headingShift = $headingShift === OptionDefault::Unset ? 0 : $headingShift;
+        $this->mode = $mode === OptionDefault::Unset ? RenderMode::Interactive : $mode;
+        $this->profile = $profile === OptionDefault::Unset ? RenderProfile::Full : $profile;
+        $this->rawHtml = $rawHtml === OptionDefault::Unset ? false : $rawHtml;
+        $this->renderers = $renderers === OptionDefault::Unset ? new Renderers() : $renderers;
+        $this->roundtrip = $roundtrip === OptionDefault::Unset ? false : $roundtrip;
+        $this->sections = $sections === OptionDefault::Unset ? true : $sections;
+        $this->assignRenderStyle(
+            $smartTypography,
+            $social,
+            $softBreak,
+            $sourceLines,
+            $symbols,
+            $urlPolicy,
+            $xrefDisplay,
+            $idPrefix,
+        );
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $smartTypography
+     * @param \MarkupCarve\Carve\Option\Social|\MarkupCarve\Carve\Option\OptionDefault|null $social
+     * @param \MarkupCarve\Carve\Option\SoftBreak|\MarkupCarve\Carve\Option\OptionDefault $softBreak
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $sourceLines
+@param \MarkupCarve\Carve\Option\OptionDefault|array<string, string> $symbols
+     * @param \MarkupCarve\Carve\Option\OptionDefault|string $idPrefix
+     * @param \MarkupCarve\Carve\Option\OptionDefault|bool $xrefDisplay
+     * @param \MarkupCarve\Carve\Option\UrlPolicy|\MarkupCarve\Carve\Option\OptionDefault $urlPolicy
+     */
+    private function assignRenderStyle(
+        OptionDefault|bool $smartTypography,
+        Social|OptionDefault|null $social,
+        SoftBreak|OptionDefault $softBreak,
+        OptionDefault|bool $sourceLines,
+        OptionDefault|array $symbols,
+        UrlPolicy|OptionDefault $urlPolicy,
+        OptionDefault|bool $xrefDisplay,
+        OptionDefault|string $idPrefix,
+    ): void {
+        $this->smartTypography = $smartTypography === OptionDefault::Unset ? true : $smartTypography;
+        $this->social = $social === OptionDefault::Unset ? null : $social;
+        $this->softBreak = $softBreak === OptionDefault::Unset ? SoftBreak::Newline : $softBreak;
+        $this->sourceLines = $sourceLines === OptionDefault::Unset ? false : $sourceLines;
+        $this->symbols = $symbols === OptionDefault::Unset ? [] : $symbols;
+        $this->urlPolicy = $urlPolicy === OptionDefault::Unset
+            ? new UrlPolicy(deny: Tables::OPTIONS['urlPolicy']['default']['deny']) : $urlPolicy;
+        $this->xrefDisplay = $xrefDisplay === OptionDefault::Unset ? false : $xrefDisplay;
+        $this->idPrefix = $idPrefix === OptionDefault::Unset ? '' : $idPrefix;
+    }
+
+    public static function defaults(): self
+    {
+        return new self();
+    }
+
+    public function withProfile(RenderProfile $profile): self
+    {
+        return $this->copy(profile: $profile);
+    }
+
+    public function withRawHtml(bool $rawHtml): self
+    {
+        return $this->copy(rawHtml: $rawHtml);
+    }
+
+    public function withHeadingShift(int $headingShift): self
+    {
+        return $this->copy(headingShift: $headingShift);
+    }
+
+    private function copy(?RenderProfile $profile = null, ?bool $rawHtml = null, ?int $headingShift = null): self
+    {
+        return new self(
+            adapter: $this->copyAdapter(),
+            alignTables: $this->copyAlignTables(),
+            allowLosses: $this->copyAllowLosses(),
+            codeBlockRenderer: $this->copyCodeBlockRenderer(),
+            extensions: $this->copyExtensions(),
+            headingIds: $this->copyHeadingIds(),
+            headingShift: $headingShift ?? ($this->copyHeadingShift()),
+            includes: $this->copyIncludes(),
+            labels: $this->copyLabels(),
+            listTable: $this->copyListTable(),
+            maxLosses: $this->copyMaxLosses(),
+            maxNodes: $this->copyMaxNodes(),
+            mode: $this->copyMode(),
+            normalize: $this->copyNormalize(),
+            platforms: $this->copyPlatforms(),
+            profile: $profile ?? ($this->copyProfile()),
+            rawHtml: $rawHtml ?? ($this->copyRawHtml()),
+            renderers: $this->copyRenderers(),
+            roundtrip: $this->copyRoundtrip(),
+            rules: $this->copyRules(),
+            sections: $this->copySections(),
+            smartTypography: $this->copySmartTypography(),
+            social: $this->copySocial(),
+            softBreak: $this->copySoftBreak(),
+            sourceLines: $this->copySourceLines(),
+            strictLosses: $this->copyStrictLosses(),
+            symbols: $this->copySymbols(),
+            upgrade: $this->copyUpgrade(),
+            urlPolicy: $this->copyUrlPolicy(),
+            xrefDisplay: $this->copyXrefDisplay(),
+            idPrefix: $this->copyIdPrefix(),
+            maxDepth: $this->copyMaxDepth(),
+        );
+    }
+
+    private function copyAdapter(): Adapter|OptionDefault
+    {
+        return $this->selected(0) ? $this->adapter : OptionDefault::Unset;
+    }
+
+    private function copyAlignTables(): OptionDefault|bool
+    {
+        return $this->selected(1) ? $this->alignTables : OptionDefault::Unset;
+    }
+
+    /**
+     * @return list<string>|\MarkupCarve\Carve\Option\OptionDefault
+     */
+    private function copyAllowLosses(): OptionDefault|array
+    {
+        return $this->selected(2) ? $this->allowLosses : OptionDefault::Unset;
+    }
+
+    private function copyCodeBlockRenderer(): CodeBlockRenderer|OptionDefault|null
+    {
+        return $this->selected(3) ? $this->codeBlockRenderer : OptionDefault::Unset;
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Extension\ExtensionDefinition>|\MarkupCarve\Carve\Option\OptionDefault
+     */
+    private function copyExtensions(): OptionDefault|array
+    {
+        return $this->selected(4) ? $this->extensions : OptionDefault::Unset;
+    }
+
+    private function copyHeadingIds(): HeadingIds|OptionDefault
+    {
+        return $this->selected(5) ? $this->headingIds : OptionDefault::Unset;
+    }
+
+    private function copyHeadingShift(): OptionDefault|int
+    {
+        return $this->selected(6) ? $this->headingShift : OptionDefault::Unset;
+    }
+
+    private function copyIncludes(): Includes|OptionDefault|null
+    {
+        return $this->selected(7) ? $this->includes : OptionDefault::Unset;
+    }
+
+    /**
+     * @return \MarkupCarve\Carve\Option\OptionDefault|array<string, string>
+     */
+    private function copyLabels(): OptionDefault|array
+    {
+        return $this->selected(8) ? $this->labels : OptionDefault::Unset;
+    }
+
+    private function copyListTable(): OptionDefault|bool
+    {
+        return $this->selected(9) ? $this->listTable : OptionDefault::Unset;
+    }
+
+    private function copyMaxLosses(): OptionDefault|int
+    {
+        return $this->selected(10) ? $this->maxLosses : OptionDefault::Unset;
+    }
+
+    private function copyMaxNodes(): OptionDefault|int|null
+    {
+        return $this->selected(11) ? $this->maxNodes : OptionDefault::Unset;
+    }
+
+    private function copyMode(): RenderMode|OptionDefault
+    {
+        return $this->selected(12) ? $this->mode : OptionDefault::Unset;
+    }
+
+    private function copyNormalize(): OptionDefault|bool
+    {
+        return $this->selected(13) ? $this->normalize : OptionDefault::Unset;
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Option\Platform>|\MarkupCarve\Carve\Option\OptionDefault
+     */
+    private function copyPlatforms(): OptionDefault|array
+    {
+        return $this->selected(14) ? $this->platforms : OptionDefault::Unset;
+    }
+
+    private function copyProfile(): RenderProfile|OptionDefault
+    {
+        return $this->selected(15) ? $this->profile : OptionDefault::Unset;
+    }
+
+    private function copyRawHtml(): OptionDefault|bool
+    {
+        return $this->selected(16) ? $this->rawHtml : OptionDefault::Unset;
+    }
+
+    private function copyRenderers(): Renderers|OptionDefault
+    {
+        return $this->selected(17) ? $this->renderers : OptionDefault::Unset;
+    }
+
+    private function copyRoundtrip(): OptionDefault|bool
+    {
+        return $this->selected(18) ? $this->roundtrip : OptionDefault::Unset;
+    }
+
+    /**
+     * @return \MarkupCarve\Carve\Option\OptionDefault|array<string, \MarkupCarve\Carve\Option\RuleState>
+     */
+    private function copyRules(): OptionDefault|array
+    {
+        return $this->selected(19) ? $this->rules : OptionDefault::Unset;
+    }
+
+    private function copySections(): OptionDefault|bool
+    {
+        return $this->selected(20) ? $this->sections : OptionDefault::Unset;
+    }
+
+    private function copySmartTypography(): OptionDefault|bool
+    {
+        return $this->selected(21) ? $this->smartTypography : OptionDefault::Unset;
+    }
+
+    private function copySocial(): Social|OptionDefault|null
+    {
+        return $this->selected(22) ? $this->social : OptionDefault::Unset;
+    }
+
+    private function copySoftBreak(): SoftBreak|OptionDefault
+    {
+        return $this->selected(23) ? $this->softBreak : OptionDefault::Unset;
+    }
+
+    private function copySourceLines(): OptionDefault|bool
+    {
+        return $this->selected(24) ? $this->sourceLines : OptionDefault::Unset;
+    }
+
+    private function copyStrictLosses(): OptionDefault|bool
+    {
+        return $this->selected(25) ? $this->strictLosses : OptionDefault::Unset;
+    }
+
+    /**
+     * @return \MarkupCarve\Carve\Option\OptionDefault|array<string, string>
+     */
+    private function copySymbols(): OptionDefault|array
+    {
+        return $this->selected(26) ? $this->symbols : OptionDefault::Unset;
+    }
+
+    private function copyUpgrade(): OptionDefault|bool
+    {
+        return $this->selected(27) ? $this->upgrade : OptionDefault::Unset;
+    }
+
+    private function copyUrlPolicy(): UrlPolicy|OptionDefault
+    {
+        return $this->selected(28) ? $this->urlPolicy : OptionDefault::Unset;
+    }
+
+    private function copyXrefDisplay(): OptionDefault|bool
+    {
+        return $this->selected(29) ? $this->xrefDisplay : OptionDefault::Unset;
+    }
+
+    private function copyIdPrefix(): OptionDefault|string
+    {
+        return $this->selected(30) ? $this->idPrefix : OptionDefault::Unset;
+    }
+
+    private function copyMaxDepth(): OptionDefault|int|null
+    {
+        return $this->selected(31) ? $this->maxDepth : OptionDefault::Unset;
+    }
+
+    /**
+     * The definitions of an `extensions` list: a provider (a bundle) and a standard extension name expand in place.
      *
-     * @var array<string, true>
-     */
-    public array $allowLosses = [];
-
-    public int $maxLosses = 100;
-
-    /**
-     * C2-H-208: the levels every heading of the render view moves down.
-     */
-    public int $headingShift = 0;
-
-    /**
-     * C2-H-206: host HTML for a code block, or null to keep the default.
-     *
-     * @var \Closure(\MarkupCarve\Carve\Node, string, \MarkupCarve\Carve\Json\TypedNodeMap): mixed|null
-     */
-    public ?Closure $codeBlockRenderer = null;
-
-    /**
-     * The `codeBlockRenderer` as given; the readonly renderer calls it directly.
-     */
-    public ?Closure $typedCodeBlockRenderer = null;
-
-    /**
-     * Set while a diff renders one fragment of a view: the view's reference targets (C2-H-219).
-     */
-    public ?DiffFragmentTargets $fragmentTargets = null;
-
-    /**
-     * @param array<string, mixed> $options
-     * @param array<string>|null $stages
+     * @param list<ExtensionRegistration> $extensions
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
-     * @return self
+     * @return list<\MarkupCarve\Carve\Extension\ExtensionDefinition>
      */
-    public static function from(array $options, ?array $stages = null): self
+    private function definitionsOf(array $extensions): array
     {
-        $o = new self();
-        foreach (Tables::OPTIONS['labels']['default'] as $k => $v) {
-            $o->labels[$k] = $v;
-        }
-        $o->setUrlPolicy([]);
-        foreach ($options as $name => $value) {
-            try {
-                $reads = in_array($name, ['xhtml', 'stripAuthoredStyle'], true)
-                    ? ['render'] : self::optionReads((string)$name);
-                if ($stages !== null && $reads !== null && array_intersect((array)$reads, $stages) === []) {
-                    throw new CarveOptionError($name, 'not read by this call', OptionErrorReason::UnreadOption);
+        $out = [];
+        foreach ($extensions as $item) {
+            $items = $item instanceof Name ? $this->standard($item) : [$item];
+            foreach ($items as $entry) {
+                if ($entry instanceof ExtensionProvider) {
+                    array_push($out, ...array_values($entry->definitions()));
+                } elseif ($entry instanceof ExtensionDefinition) {
+                    $out[] = $entry;
+                } else {
+                    // The list type is not checked at run time; the engine would read a string as a catalog name.
+                    throw new CarveOptionError('extensions', 'an invalid extension registration');
                 }
-                self::assign($o, (string)$name, $value);
-            } catch (CarveOptionError $error) {
-                if ($error->option === (string)$name) {
-                    throw $error;
-                }
-
-                throw new CarveOptionError((string)$name, $error->getMessage(), $error->reason, previous: $error);
             }
         }
-        // Choose the channel after all options are read, independent of map order.
-        foreach ($o->extensions as $extension) {
-            $o->channel($extension);
-        }
 
-        return $o;
-    }
-
-    private function channel(ExtensionDefinition $extension): void
-    {
-        $row = $this->rendererOptions === [] ? null : Standard::row($extension->name);
-        $renderer = $this->rendererOptions[$extension->name] ?? ($row === null ? null : $this->rendererOptions[$row] ?? null);
-        $this->hostRendered = $this->hostRendered || $renderer !== null && !$renderer instanceof StandardRenderer;
-        if ($renderer instanceof StandardRenderer) {
-            if ($extension->quotes !== null && ($renderer->mode !== null || $renderer->locale !== null)) {
-                $bundle = $renderer->locale === null ? SmartQuotes::bundle() : SmartQuotes::bundle($renderer->locale);
-                $this->quotes = self::quotesOf($bundle->definitions()[0]);
-
-                return;
-            }
-            $renderer = $renderer->mode === null
-                ? Standard::renderer($extension->name, $this->mode)
-                : Standard::renderer($extension->name, $this->mode, $renderer->mode);
-        }
-        if ($renderer === null) {
-            $renderer = $this->mode === RenderMode::Static ? $extension->buildTimeRenderer : $extension->renderer;
-            // The renderer of an extension the host defined is host code as well.
-            $this->hostRendered = $this->hostRendered
-                || $renderer !== null && Standard::definitions($extension->name) === null && Standard::row($extension->name) === null;
-        }
-        if ($renderer !== null) {
-            $this->rendered[$extension->name . "\0" . $extension->version] = $renderer;
-        }
-    }
-
-    private static function assign(self $o, string $name, mixed $value): void
-    {
-        if ($name === 'xhtml' || $name === 'stripAuthoredStyle') {
-            if (!is_bool($value)) {
-                throw new CarveOptionError($name, 'not a boolean');
-            }
-            $o->{$name} = $value;
-
-            return;
-        }
-        $o->set($name, $value);
+        return $out;
     }
 
     /**
-     * C2-X-075: the quote glyphs derived plain text writes; none while smart typography is off. A profile that degrades
-     * smart punctuation keeps them, as 0.1 did.
+     * The map type is not checked at run time; a boolean or a string state is refused here, not deep in the lint.
      *
-     * @return array{0: string, 1: string, 2: string, 3: string, 4: string}|null
+     * @param array<array-key, object|scalar|null> $rules
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     *
+     * @return array<string, \MarkupCarve\Carve\Option\RuleState>
      */
-    public function textQuotes(): ?array
+    private function ruleStates(array $rules): array
     {
-        return $this->smartTypography ? $this->quotes : null;
+        $out = [];
+        foreach ($rules as $name => $state) {
+            if (!$state instanceof RuleState) {
+                throw new CarveOptionError('rules', 'a rule is on or off');
+            }
+            $out[(string)$name] = $state;
+        }
+
+        return $out;
     }
 
     /**
-     * @param string $key
+     * A standard extension by name; with a standard `carve.cite` renderer, citations take the renderer's mode.
      *
-     * @return string
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     *
+     * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition|\MarkupCarve\Carve\Extension\ExtensionProvider>
      */
-    public function label(string $key): string
+    private function standard(Name $name): array
     {
-        return $this->labels[$key] ?? '';
+        $renderer = $this->renderers->byName[Citations::CITE] ?? null;
+        if ($name === Name::Citations && $renderer instanceof StandardRenderer) {
+            return Citations::standardDefinitions(CitationMode::tryFrom($renderer->mode ?? '') ?? CitationMode::Numbered);
+        }
+        try {
+            return [$name->create()];
+        } catch (InvalidArgumentException $e) {
+            throw new CarveOptionError('extensions', $e->getMessage());
+        }
     }
 }

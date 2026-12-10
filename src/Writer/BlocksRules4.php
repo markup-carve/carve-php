@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
-use MarkupCarve\Carve\Ast\Generated\DefinitionList;
-use MarkupCarve\Carve\Ast\Generated\HardBreak;
-use MarkupCarve\Carve\Ast\Generated\ListItem;
-use MarkupCarve\Carve\Ast\Generated\RawBlock;
-use MarkupCarve\Carve\Ast\Generated\SoftBreak;
-use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Node\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\RawBlock;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Generated\Tables;
 
 /**

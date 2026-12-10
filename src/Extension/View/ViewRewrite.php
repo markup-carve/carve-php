@@ -8,9 +8,9 @@ use Closure;
 use LogicException;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Span;
 
 /**
  * A pre-order rewrite of every child list below a readonly view: each node is offered to the replacement before the
@@ -64,13 +64,13 @@ final class ViewRewrite
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $view
+     * @param \MarkupCarve\Carve\Ast\Node\Document $view
      * @param \Closure(\MarkupCarve\Carve\Ast\Node, int, self): (\MarkupCarve\Carve\Ast\Node|list<object>|false|null) $replace
      * @param bool $fallbacks
      * @param bool $visitReplacements
      * @param (\Closure(\MarkupCarve\Carve\Ast\Node): bool)|null $enter
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\Document
+     * @return \MarkupCarve\Carve\Ast\Node\Document
      */
     public static function document(
         Document $view,
@@ -123,7 +123,7 @@ final class ViewRewrite
     /**
      * Calls `$visit` on every node below the view in document order.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $view
+     * @param \MarkupCarve\Carve\Ast\Node\Document $view
      * @param \Closure(\MarkupCarve\Carve\Ast\Node): void $visit
      * @param bool $fallbacks
      *

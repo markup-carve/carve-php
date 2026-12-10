@@ -6,9 +6,9 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Name;
-use MarkupCarve\Carve\Generated\Option\Renderers;
-use MarkupCarve\Carve\Generated\Option\StandardRenderer;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\Renderers;
+use MarkupCarve\Carve\Option\StandardRenderer;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 

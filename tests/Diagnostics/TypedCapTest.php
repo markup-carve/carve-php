@@ -8,7 +8,7 @@ use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TypedTreeSink;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\TypedCap;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\EngineOptions as Options;
 use PHPUnit\Framework\TestCase;
 
 final class TypedCapTest extends TestCase

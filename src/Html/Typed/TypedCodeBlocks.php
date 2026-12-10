@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Html\AttrWriter;
@@ -22,7 +22,7 @@ final class TypedCodeBlocks
     /**
      * The code blocks for the `codeBlockRenderer`, with their default HTML.
      *
-     * @var array<array{0: \MarkupCarve\Carve\Ast\Generated\CodeBlock, 1: string}>
+     * @var array<array{0: \MarkupCarve\Carve\Ast\Node\CodeBlock, 1: string}>
      */
     private array $hosted = [];
 

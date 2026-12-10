@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
+use MarkupCarve\Carve\Option\ImportFormat;
 
 /**
  * Counts parsed HTML nodes and their depth before import and covered table slots as the table reader builds cells.

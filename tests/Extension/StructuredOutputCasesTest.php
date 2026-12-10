@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\NodeRenderer;
@@ -14,7 +15,6 @@ use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Json\TreeReader;
-use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\OutputJson;
 use PHPUnit\Framework\Attributes\DataProvider;

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Inline\Chars;
-use MarkupCarve\Carve\Options;
 
 /**
  * C2-W-078: a smart punctuation node with a run character beside it is written as its source only where the leaf reads

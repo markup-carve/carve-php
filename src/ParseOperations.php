@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve;
 
 use Closure;
 use LogicException;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TreeSink;
@@ -23,8 +23,6 @@ use MarkupCarve\Carve\Extension\ReplayedViewTransform;
 use MarkupCarve\Carve\Extension\View\ScopedViewTransform;
 use MarkupCarve\Carve\Extension\View\ViewTypography;
 use MarkupCarve\Carve\Extension\ViewTransform;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
@@ -42,6 +40,8 @@ use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\ViewCheck;
 use MarkupCarve\Carve\Layout\LayoutBuilder;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Preservation\TablePreservation;
 use MarkupCarve\Carve\Preservation\TablePreservationOutput;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -67,7 +67,7 @@ trait ParseOperations
  * Parse and resolve: the tree of a source.
  *
  * @param string $source
- * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+ * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
  * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
  *
  * @return \MarkupCarve\Carve\Node
@@ -76,7 +76,7 @@ trait ParseOperations
     {
         $opts = $options instanceof TypedOptions
             ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])
-            : Options::from(self::normalize($options), ['parse', 'resolve']);
+            : EngineOptions::from(self::normalize($options), ['parse', 'resolve']);
         $doc = self::parsed($source, $opts)[0];
 
         return $positions ? self::remember($doc, $source) : $doc;
@@ -96,7 +96,7 @@ trait ParseOperations
      */
     public static function parseInScope(string $source, array $options, ReadbackScope $scope): Node
     {
-        $opts = Options::from(self::normalize($options), ['parse', 'resolve']);
+        $opts = EngineOptions::from(self::normalize($options), ['parse', 'resolve']);
 
         return self::remember(self::parsed($source, $opts, readScope: $scope)[0], $source);
     }
@@ -117,7 +117,7 @@ trait ParseOperations
     ): ParsedTree {
         $opts = $options instanceof TypedOptions
             ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])
-            : Options::from(self::normalize($options), ['parse', 'resolve']);
+            : EngineOptions::from(self::normalize($options), ['parse', 'resolve']);
         [$doc, $findings] = self::parsed($source, $opts);
         [$entries, $suppressed] = Cap::apply($findings->finish($doc), $opts, false);
 
@@ -128,7 +128,7 @@ trait ParseOperations
      * Parse and resolve, with the source-layout record of the input (C2-L-001, C2-L-003: the tree is the same).
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      *
      * @return \MarkupCarve\Carve\ParsedLayout
@@ -137,7 +137,7 @@ trait ParseOperations
     {
         $opts = $options instanceof TypedOptions
             ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])
-            : Options::from(self::normalize($options), ['parse', 'resolve']);
+            : EngineOptions::from(self::normalize($options), ['parse', 'resolve']);
         [$doc, $findings] = self::parsed($source, $opts);
         [$entries, $suppressed] = Cap::apply($findings->finish($doc), $opts, false);
 
@@ -158,8 +158,8 @@ trait ParseOperations
      * Render, with the entries of the parse and the render-loss channels (C2-A-173). A tree has no parse entries.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input Carve source, or a tree (see `render()`).
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
      *
      * @return \MarkupCarve\Carve\RenderResult
      */
@@ -175,14 +175,14 @@ trait ParseOperations
      * C2-T-054: the resolved render tree before document transforms or HTML.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
      */
     public static function renderView(Node|array|string $input, TypedOptions|array $options = [], ?PhpRender $host = null): Node
     {
         $opts = $options instanceof TypedOptions
             ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
-            : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+            : EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
 
         return PlainText::withTextTypography(
@@ -196,9 +196,9 @@ trait ParseOperations
      * Builds the transient render view inside the render typography context.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      */
-    private static function renderViewWith(Node|array|string $input, Options $opts): Node
+    private static function renderViewWith(Node|array|string $input, EngineOptions $opts): Node
     {
         if (is_string($input)) {
             self::checkRenderInput($input, $opts);
@@ -218,8 +218,8 @@ trait ParseOperations
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
      * @param bool $withRegistered
      */
     public static function renderWithDocumentTransforms(
@@ -257,8 +257,8 @@ trait ParseOperations
     /**
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
      * @param bool $withRegistered False when `$transforms` already holds the transforms of the registered extensions.
      * @param \Closure|null $assess
      */
@@ -272,7 +272,7 @@ trait ParseOperations
     ): RenderResult {
         $opts = $options instanceof TypedOptions
             ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
-            : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+            : EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
         if ($withRegistered) {
             $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];
@@ -289,12 +289,12 @@ trait ParseOperations
      * The resolved tree of a render source with the source, its resolver facts and parse findings.
      *
      * @param string $input
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param (\Closure(\MarkupCarve\Carve\Node): void)|null $assess Reads the parsed tree of a source before it renders.
      *
      * @return array{\MarkupCarve\Carve\Node, string, \MarkupCarve\Carve\Resolve\Facts|null, \MarkupCarve\Carve\Diagnostics\Findings}
      */
-    private static function renderInput(string $input, Options $opts, ?Closure $assess): array
+    private static function renderInput(string $input, EngineOptions $opts, ?Closure $assess): array
     {
         self::checkRenderInput($input, $opts);
         [$doc, $findings, $facts] = self::parsed($input, $opts, true);
@@ -310,13 +310,13 @@ trait ParseOperations
     /**
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param (\Closure(\MarkupCarve\Carve\Node): void)|null $assess Reads the parsed tree of a source before it renders.
      */
     private static function renderDetailedWith(
         Node|array|string $input,
         array $transforms,
-        Options $opts,
+        EngineOptions $opts,
         ?Closure $assess = null,
     ): RenderResult {
         [$doc, $source, $facts, $findings] = is_string($input)
@@ -369,14 +369,14 @@ trait ParseOperations
      * transform included, throws.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      *
      * @throws \MarkupCarve\Carve\CarveRenderError
      *
      * @return string
      */
-    private static function transformedHtml(Node|array|string $input, TypedOptions|array $options, Options $opts): string
+    private static function transformedHtml(Node|array|string $input, TypedOptions|array $options, EngineOptions $opts): string
     {
         $host = new PhpRender($opts->xhtml, $opts->stripAuthoredStyle);
         $result = self::renderDetailed($input, [], $options, $host);
@@ -415,12 +415,12 @@ trait ParseOperations
      * on the copies of a large document costs more than the transforms.
      *
      * @param \MarkupCarve\Carve\Node $doc
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param array<mixed> $transforms
      *
      * @return array{\MarkupCarve\Carve\Node|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>}
      */
-    private static function transformWithoutCollector(Node $doc, Options $opts, array $transforms): array
+    private static function transformWithoutCollector(Node $doc, EngineOptions $opts, array $transforms): array
     {
         $gc = self::collectorOff();
         try {
@@ -437,13 +437,13 @@ trait ParseOperations
      * checks before the transform ran.
      *
      * @param \MarkupCarve\Carve\Node $doc
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param array<mixed> $transforms
      *
      * @return array{\MarkupCarve\Carve\Node|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>} The final view,
      *   or null when no transform changed the resolved document, and the failures.
      */
-    private static function applyDocumentTransforms(Node $doc, Options $opts, array $transforms): array
+    private static function applyDocumentTransforms(Node $doc, EngineOptions $opts, array $transforms): array
     {
         $view = $doc;
         $changedView = false;
@@ -536,7 +536,7 @@ trait ParseOperations
     /**
      * @return array<string, int>
      */
-    private static function authoredIdCounts(Node $doc, Options $opts): array
+    private static function authoredIdCounts(Node $doc, EngineOptions $opts): array
     {
         Walk::$rendered = $opts->rendered;
         $counts = [];
@@ -554,7 +554,7 @@ trait ParseOperations
         return $counts;
     }
 
-    private static function checkRenderInput(string $source, Options $opts): void
+    private static function checkRenderInput(string $source, EngineOptions $opts): void
     {
         $max = Profile::maxLength($opts->profile);
         if ($max !== null && strlen($source) > $max) {
@@ -564,7 +564,7 @@ trait ParseOperations
 
     /**
      * @param string $source
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param bool $keep Keep the facts of the resolve for the renderer.
      * @param bool $origins
      * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $readScope The scope of an outer document (`parseInScope()`).
@@ -573,7 +573,7 @@ trait ParseOperations
      */
     private static function parsed(
         string $source,
-        Options $opts,
+        EngineOptions $opts,
         bool $keep = false,
         bool $origins = false,
         ?ReadbackScope $readScope = null,
@@ -694,7 +694,7 @@ trait ParseOperations
         return [$doc, $sink->findings, $sink->hasInclude];
     }
 
-    private static function expand(Node $doc, Findings $findings, Options $opts, bool $hasInclude, InlineTally $tally): void
+    private static function expand(Node $doc, Findings $findings, EngineOptions $opts, bool $hasInclude, InlineTally $tally): void
     {
         if ($opts->includeResolver !== null) {
             $doc->f['stages'] = ['includeExpansion'];

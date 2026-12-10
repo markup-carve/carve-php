@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\Abbreviation;
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
-use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
-use MarkupCarve\Carve\Options;
 
 /**
  * Spans with their semantic layers, and abbreviations, which a span with an `abbr` layer writes as their term

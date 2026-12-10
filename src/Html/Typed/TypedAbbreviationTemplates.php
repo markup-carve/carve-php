@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Html\AbbreviationSource;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
@@ -19,7 +19,7 @@ use MarkupCarve\Carve\Html\RenderLog;
 final class TypedAbbreviationTemplates
 {
     /**
-     * @var array<\MarkupCarve\Carve\Ast\Generated\AbbreviationDef>
+     * @var array<\MarkupCarve\Carve\Ast\Node\AbbreviationDef>
      */
     private array $run = [];
 

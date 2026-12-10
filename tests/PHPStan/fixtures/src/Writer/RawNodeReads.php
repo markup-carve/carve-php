@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PHPStan\Fixture;
 
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Writer\NodeRead;
 
 function computed(Node $node, string $field): ?string

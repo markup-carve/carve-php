@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Html;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveRenderError;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyDiff;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\TestCase;
 

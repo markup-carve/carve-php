@@ -6,26 +6,26 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
-use MarkupCarve\Carve\Ast\Generated\Admonition;
-use MarkupCarve\Carve\Ast\Generated\BlockQuote;
-use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
-use MarkupCarve\Carve\Ast\Generated\DefinitionList;
-use MarkupCarve\Carve\Ast\Generated\Directive;
-use MarkupCarve\Carve\Ast\Generated\Div;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\ListItem;
-use MarkupCarve\Carve\Ast\Generated\ListNode;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\Span;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node\Admonition;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Node\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\Directive;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\RenderLog;
@@ -51,7 +51,7 @@ final class TypedSnippets
     /**
      * The first definition of each name in document order.
      *
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\SnippetDefinition>
      */
     private array $registry = [];
 
@@ -65,14 +65,14 @@ final class TypedSnippets
     /**
      * The paragraph each block use writes, by the use's object id: its copy, or its spelling.
      *
-     * @var array<int, \MarkupCarve\Carve\Ast\Generated\Paragraph>
+     * @var array<int, \MarkupCarve\Carve\Ast\Node\Paragraph>
      */
     private array $paragraphs = [];
 
     /**
      * The definition of each copy paragraph, by the paragraph's object id.
      *
-     * @var array<int, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     * @var array<int, \MarkupCarve\Carve\Ast\Node\SnippetDefinition>
      */
     private array $copyOf = [];
 
@@ -132,7 +132,7 @@ final class TypedSnippets
     /**
      * The use each copy paragraph stands for, by the paragraph's object id.
      *
-     * @var array<int, \MarkupCarve\Carve\Ast\Generated\SnippetUse>
+     * @var array<int, \MarkupCarve\Carve\Ast\Node\SnippetUse>
      */
     private array $useOf = [];
 
@@ -146,7 +146,7 @@ final class TypedSnippets
     /**
      * The headings that hold a use, in document order.
      *
-     * @var list<\MarkupCarve\Carve\Ast\Generated\Heading>
+     * @var list<\MarkupCarve\Carve\Ast\Node\Heading>
      */
     private array $retitledHeadings = [];
 
@@ -245,7 +245,7 @@ final class TypedSnippets
      * where it stands.
      *
      * @param array<object> $nodes
-     * @param list<array{0: string, 1: \MarkupCarve\Carve\Ast\Generated\SnippetUse}> $refused
+     * @param list<array{0: string, 1: \MarkupCarve\Carve\Ast\Node\SnippetUse}> $refused
      */
     private function walkUses(array $nodes, array &$refused): void
     {
@@ -277,8 +277,8 @@ final class TypedSnippets
     /**
      * Expander::expandUse(): a refused use is recorded with its code; an admitted one walks its definition's content.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\SnippetUse $use
-     * @param list<array{0: string, 1: \MarkupCarve\Carve\Ast\Generated\SnippetUse}> $refused
+     * @param \MarkupCarve\Carve\Ast\Node\SnippetUse $use
+     * @param list<array{0: string, 1: \MarkupCarve\Carve\Ast\Node\SnippetUse}> $refused
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
@@ -488,7 +488,7 @@ final class TypedSnippets
      * not expanded. Writing the use charges the budgets; the text read here is bounded by them on its own, so a label
      * that would outgrow them takes the engine path, where the expansion pass refuses the uses.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\SnippetUse $use
+     * @param \MarkupCarve\Carve\Ast\Node\SnippetUse $use
      * @param (\Closure(array<\MarkupCarve\Carve\Ast\InlineContent>): string)|null $of The text of the copy's nodes; their
      *   plain text by default.
      *
@@ -665,7 +665,7 @@ final class TypedSnippets
     /**
      * What `$read` writes for a copy paragraph, read inside its definition, or null for any other paragraph.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Paragraph $paragraph
+     * @param \MarkupCarve\Carve\Ast\Node\Paragraph $paragraph
      * @param \Closure(): string $read
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode

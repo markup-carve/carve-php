@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Bbcode;
 
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Import\ImportInputError;
@@ -13,6 +12,7 @@ use MarkupCarve\Carve\Import\ImportInputReason;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Import\ReferenceForms;
 use MarkupCarve\Carve\Merge\JsonValue;
+use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\OptionErrorReason;
 use stdClass;
 

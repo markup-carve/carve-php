@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -118,7 +118,7 @@ final class GfmAssessmentFinish
     /**
      * @param array<array{type: string, line: int, parent: int|null, denied?: bool, url?: string|null}> $entries
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $document The imported tree.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $document The imported tree.
      * @param string $json The imported tree as JSON, for the pointers of writer losses.
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>

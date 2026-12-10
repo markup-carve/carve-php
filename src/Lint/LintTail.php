@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Option\RuleState;
 
 /**
  * Work split from the engine class without changing its call contract.

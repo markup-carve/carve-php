@@ -9,16 +9,16 @@ use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Enum\TableAlign;
 use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
 use MarkupCarve\Carve\Ast\Enum\TableVerticalAlign;
-use MarkupCarve\Carve\Ast\Generated\CellParagraph;
-use MarkupCarve\Carve\Ast\Generated\Comment;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableBody;
-use MarkupCarve\Carve\Ast\Generated\TableCell as ClosedCell;
-use MarkupCarve\Carve\Ast\Generated\TableFoot;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
-use MarkupCarve\Carve\Ast\Generated\TableRow;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell as ClosedCell;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
+use MarkupCarve\Carve\Ast\Node\TableHead;
+use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
@@ -174,7 +174,7 @@ final class TypedTableFactory
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Generated\TableRow> $rows
+     * @param list<\MarkupCarve\Carve\Ast\Node\TableRow> $rows
      * @param int $head
      * @param int $footStart
      * @param list<array{rows: int, headers: int, columns: int|null}>|null $plan
@@ -313,13 +313,13 @@ final class TypedTableFactory
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Comment $comment
+     * @param \MarkupCarve\Carve\Ast\Node\Comment $comment
      * @param int $rowIndex
      * @param int $headCount
      * @param int $footStart
-     * @param list<\MarkupCarve\Carve\Ast\Generated\TableRow|\MarkupCarve\Carve\Ast\Generated\Comment> $head
-     * @param list<\MarkupCarve\Carve\Ast\Generated\TableRow|\MarkupCarve\Carve\Ast\Generated\Comment> $body
-     * @param list<\MarkupCarve\Carve\Ast\Generated\TableRow|\MarkupCarve\Carve\Ast\Generated\Comment> $foot
+     * @param list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Comment> $head
+     * @param list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Comment> $body
+     * @param list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Comment> $foot
      */
     private function appendContinuationComment(
         Comment $comment,
@@ -347,10 +347,10 @@ final class TypedTableFactory
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Generated\TableRow|\MarkupCarve\Carve\Ast\Generated\Comment> $children
+     * @param list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Comment> $children
      * @param list<array{rows: int, headers: int, columns: int|null}> $plan
      *
-     * @return list<\MarkupCarve\Carve\Ast\Generated\TableBody>
+     * @return list<\MarkupCarve\Carve\Ast\Node\TableBody>
      */
     private function splitBodies(array $children, array $plan): array
     {
@@ -410,7 +410,7 @@ final class TypedTableFactory
     }
 
     /**
-     * @return list<\MarkupCarve\Carve\Ast\Generated\TableColumn>
+     * @return list<\MarkupCarve\Carve\Ast\Node\TableColumn>
      */
     private function columns(int $width, ?Attrs $attrs, TypedTableAlignment $alignment): array
     {
@@ -543,7 +543,7 @@ final class TypedTableFactory
      * @param \MarkupCarve\Carve\Block\TableCell $cell
      * @param array<int, array{int, int}> $joins
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\CellParagraph
+     * @return \MarkupCarve\Carve\Ast\Node\CellParagraph
      */
     private function cellParagraph(TableCell $cell, array &$joins): CellParagraph
     {
@@ -570,8 +570,8 @@ final class TypedTableFactory
      * C2-L-013, C2-L-020: the range of a joined cell and where each row's fragment starts in its paragraph.
      *
      * @param \MarkupCarve\Carve\Block\TableCell $cell
-     * @param \MarkupCarve\Carve\Ast\Generated\TableCell $closed
-     * @param \MarkupCarve\Carve\Ast\Generated\CellParagraph $paragraph
+     * @param \MarkupCarve\Carve\Ast\Node\TableCell $closed
+     * @param \MarkupCarve\Carve\Ast\Node\CellParagraph $paragraph
      * @param array<int, array{int, int}> $joins
      */
     private function joinedCellFacts(TableCell $cell, ClosedCell $closed, CellParagraph $paragraph, array $joins): void
@@ -649,7 +649,7 @@ final class TypedTableFactory
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Generated\TableRow|\MarkupCarve\Carve\Ast\Generated\Comment> $rows
+     * @param list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Comment> $rows
      */
     private function groupPosition(array $rows): ?Position
     {

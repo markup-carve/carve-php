@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Output;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 
 /**
  * The output targets by name. `Carve::writers()` gives a registry with `html`, `carve` and the exports `markdown`,

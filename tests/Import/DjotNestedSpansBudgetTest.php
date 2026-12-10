@@ -38,7 +38,7 @@ final class DjotNestedSpansBudgetTest extends TestCase
             . '$r=\\MarkupCarve\\Carve\\Carve::importDocument(
                 $s,
                 null,
-                new \\MarkupCarve\\Carve\\Generated\\Option\\PhpImport(\\MarkupCarve\\Carve\\Generated\\Option\\ImportFormat::from("djot")),
+                new \\MarkupCarve\\Carve\\Option\\PhpImport(\\MarkupCarve\\Carve\\Option\\ImportFormat::from("djot")),
             );'
             . 'echo hash("sha256",$r->source)," ",memory_get_peak_usage(true);';
         [$sourceHash, $peak] = self::runBounded($program);
@@ -51,8 +51,8 @@ final class DjotNestedSpansBudgetTest extends TestCase
     {
         $file = dirname(__DIR__) . '/fixtures/import/djot-superscript-6654.txt';
         $program = '$r=\\MarkupCarve\\Carve\\Carve::importDocument(file_get_contents(' . var_export($file, true)
-            . '),null,new \\MarkupCarve\\Carve\\Generated\\Option\\PhpImport(
-                \\MarkupCarve\\Carve\\Generated\\Option\\ImportFormat::from("djot"),
+            . '),null,new \\MarkupCarve\\Carve\\Option\\PhpImport(
+                \\MarkupCarve\\Carve\\Option\\ImportFormat::from("djot"),
             )); echo hash("sha256",$r->source)," ",memory_get_peak_usage(true);';
         [$sourceHash, $peak] = self::runBounded($program);
 
@@ -68,7 +68,7 @@ final class DjotNestedSpansBudgetTest extends TestCase
             . '$r=\\MarkupCarve\\Carve\\Carve::importDocument(
                 $s,
                 null,
-                new \\MarkupCarve\\Carve\\Generated\\Option\\PhpImport(\\MarkupCarve\\Carve\\Generated\\Option\\ImportFormat::from("djot")),
+                new \\MarkupCarve\\Carve\\Option\\PhpImport(\\MarkupCarve\\Carve\\Option\\ImportFormat::from("djot")),
             );'
             . 'echo hash("sha256",$r->source)," ",memory_get_peak_usage(true);';
         [$sourceHash, $peak] = self::runBounded($program);

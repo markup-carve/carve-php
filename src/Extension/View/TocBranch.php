@@ -8,10 +8,10 @@ use MarkupCarve\Carve\Ast\Enum\BulletChar;
 use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\Enum\OrderedDelimiter;
 use MarkupCarve\Carve\Ast\Enum\OrderedStyle;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\ListItem;
-use MarkupCarve\Carve\Ast\Generated\ListNode;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use function count;
@@ -24,7 +24,7 @@ use function count;
 final class TocBranch
 {
     /**
-     * @var list<\MarkupCarve\Carve\Ast\Generated\Link>
+     * @var list<\MarkupCarve\Carve\Ast\Node\Link>
      */
     private array $links = [];
 

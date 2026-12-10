@@ -5,17 +5,18 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Enum\RefForm;
-use MarkupCarve\Carve\Ast\Generated\Abbreviation;
-use MarkupCarve\Carve\Ast\Generated\Autolink;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\Generated\Math;
-use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
-use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
+use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\Math;
+use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\ExportText;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Html\AttributeText;
@@ -23,7 +24,6 @@ use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Html\Typed\TypedXrefs;
 use MarkupCarve\Carve\Html\UrlPolicy;
-use MarkupCarve\Carve\Options;
 
 /**
  * The readonly inlines whose Markdown does not depend on the inline list around them: destinations, references,
@@ -43,7 +43,7 @@ final class TypedMarkdownLeaves implements TypedXrefText
     /**
      * The first link definition of each key among the blocks of the document, or of the expanded include being written.
      *
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition>
      */
     public array $linkDefs = [];
 
@@ -51,7 +51,7 @@ final class TypedMarkdownLeaves implements TypedXrefText
      * The first abbreviation definition of each key among the blocks of the document, then of each expanded include
      * being written over those around it.
      *
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\AbbreviationDef>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\AbbreviationDef>
      */
     public array $abbreviationDefs = [];
 

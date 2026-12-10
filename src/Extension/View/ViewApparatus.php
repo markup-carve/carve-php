@@ -6,13 +6,13 @@ namespace MarkupCarve\Carve\Extension\View;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Attributed;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Directive;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\Span;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Directive;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
@@ -36,10 +36,10 @@ final readonly class ViewApparatus
      * Visits every node below the view in document order, skipping fallbacks. A visit that returns a node replaces
      * the visited one, and its nodes are not visited; false skips the nodes below it.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $view
+     * @param \MarkupCarve\Carve\Ast\Node\Document $view
      * @param \Closure(\MarkupCarve\Carve\Ast\Node): (\MarkupCarve\Carve\Ast\Node|false|null) $visit
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\Document
+     * @return \MarkupCarve\Carve\Ast\Node\Document
      */
     public function walk(Document $view, Closure $visit): Document
     {
@@ -88,10 +88,10 @@ final readonly class ViewApparatus
      * A block node that claims a directive: its body is the rewritten directive, its fallback the authored one.
      *
      * @param string $name
-     * @param \MarkupCarve\Carve\Ast\Generated\Directive $authored
+     * @param \MarkupCarve\Carve\Ast\Node\Directive $authored
      * @param list<\MarkupCarve\Carve\Ast\Node> $body
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\BlockExtension
+     * @return \MarkupCarve\Carve\Ast\Node\BlockExtension
      */
     public function claimDirective(string $name, Directive $authored, array $body): BlockExtension
     {

@@ -5,20 +5,20 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
 use MarkupCarve\Carve\Html\Typed\TypedViewOrigins;
-use MarkupCarve\Carve\Options;
 
 /**
  * The footnote definitions the note marks of snippet copies use (C2-N-092, C2-H-087): the marks of the expanded view,
@@ -32,7 +32,7 @@ final class SnippetFootnotes
     /**
      * The expanded includes around the first definition of each name, outermost first.
      *
-     * @var array<string, list<\MarkupCarve\Carve\Ast\Generated\IncludeNode>>
+     * @var array<string, list<\MarkupCarve\Carve\Ast\Node\IncludeNode>>
      */
     private array $scopes;
 
@@ -43,14 +43,14 @@ final class SnippetFootnotes
     /**
      * C2-B-085: the first definition of each key among the document's blocks.
      *
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\Footnote>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\Footnote>
      */
     private array $notes = [];
 
     /**
      * The first definition of each key among the blocks of each expanded include, by include (C2-N-053).
      *
-     * @var array<int, array<string, \MarkupCarve\Carve\Ast\Generated\Footnote>>
+     * @var array<int, array<string, \MarkupCarve\Carve\Ast\Node\Footnote>>
      */
     private array $includeNotes = [];
 
@@ -62,7 +62,7 @@ final class SnippetFootnotes
     /**
      * The document's definitions a mark used, whose marks are read once each.
      *
-     * @var list<\MarkupCarve\Carve\Ast\Generated\Footnote>
+     * @var list<\MarkupCarve\Carve\Ast\Node\Footnote>
      */
     private array $queue = [];
 
@@ -85,7 +85,7 @@ final class SnippetFootnotes
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $document The parsed document, includes expanded if enabled.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $document The parsed document, includes expanded if enabled.
      *
      * @return array<string, true> Definition file and start offset.
      */
@@ -112,7 +112,7 @@ final class SnippetFootnotes
      * The marks below `$nodes`, which stand in the expanded includes `$scope` (outermost first).
      *
      * @param array<object> $nodes
-     * @param list<\MarkupCarve\Carve\Ast\Generated\IncludeNode> $scope
+     * @param list<\MarkupCarve\Carve\Ast\Node\IncludeNode> $scope
      */
     private function walk(array $nodes, array $scope): void
     {
@@ -203,7 +203,7 @@ final class SnippetFootnotes
      * C2-N-053, C2-N-055: a mark resolves in the innermost include that defines its key, then in the document.
      *
      * @param string $key
-     * @param list<\MarkupCarve\Carve\Ast\Generated\IncludeNode> $scope
+     * @param list<\MarkupCarve\Carve\Ast\Node\IncludeNode> $scope
      */
     private function mark(string $key, array $scope): void
     {
@@ -236,7 +236,7 @@ final class SnippetFootnotes
     }
 
     /**
-     * @return array<string, \MarkupCarve\Carve\Ast\Generated\Footnote>
+     * @return array<string, \MarkupCarve\Carve\Ast\Node\Footnote>
      */
     private function includeNotes(IncludeNode $include): array
     {

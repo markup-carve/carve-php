@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\SourcePatch;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Layout\LayoutErrorReason;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use MarkupCarve\Carve\Writer\Writer;
 
@@ -40,9 +40,9 @@ final class SourcePlanner
      * @param string $bytes
      * @param array<array-key, Json> $base The encoded snapshot tree.
      * @param array<array-key, Json> $target The encoded target tree.
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $targetTree The target tree `$target` encodes.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $targetTree The target tree `$target` encodes.
      * @param array<string, Json> $layout
-     * @param \MarkupCarve\Carve\Generated\Options $options `extensions` for the writer.
+     * @param \MarkupCarve\Carve\Options $options `extensions` for the writer.
      * @param \MarkupCarve\Carve\SourcePatch\TreeIdentity $identity
      * @param \MarkupCarve\Carve\SourcePatch\Utf8Units $units
      * @param \MarkupCarve\Carve\SourcePatch\NodeSlots $slots

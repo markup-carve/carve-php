@@ -8,29 +8,29 @@ use BackedEnum;
 use Closure;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\NodeRenderer;
-use MarkupCarve\Carve\Generated\Option\Adapter;
-use MarkupCarve\Carve\Generated\Option\CodeBlockRenderer;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Option\Includes;
-use MarkupCarve\Carve\Generated\Option\OptionDefault;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Option\Platform;
-use MarkupCarve\Carve\Generated\Option\Renderers;
-use MarkupCarve\Carve\Generated\Option\RenderMode;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Option\RuleState;
-use MarkupCarve\Carve\Generated\Option\Social;
-use MarkupCarve\Carve\Generated\Option\SoftBreak;
-use MarkupCarve\Carve\Generated\Option\StandardRenderer;
-use MarkupCarve\Carve\Generated\Option\UrlPolicy;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Include\ResolverBridge;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\Adapter;
+use MarkupCarve\Carve\Option\CodeBlockRenderer;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\OptionDefault;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Option\Platform;
+use MarkupCarve\Carve\Option\Renderers;
+use MarkupCarve\Carve\Option\RenderMode;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\RuleState;
+use MarkupCarve\Carve\Option\Social;
+use MarkupCarve\Carve\Option\SoftBreak;
+use MarkupCarve\Carve\Option\StandardRenderer;
+use MarkupCarve\Carve\Option\UrlPolicy;
+use MarkupCarve\Carve\Options as TypedOptions;
 
 /**
  * The option array of a CLI call as the typed options and render host of `Carve`. The array is validated first with
@@ -194,7 +194,7 @@ final class CliOptions
      * @param string $name
      * @param class-string<T> $enum
      *
-     * @return T|\MarkupCarve\Carve\Generated\Option\OptionDefault
+     * @return T|\MarkupCarve\Carve\Option\OptionDefault
      */
     private function enum(string $name, string $enum): BackedEnum|OptionDefault
     {
@@ -230,7 +230,7 @@ final class CliOptions
     }
 
     /**
-     * @return list<string>|\MarkupCarve\Carve\Generated\Option\OptionDefault
+     * @return list<string>|\MarkupCarve\Carve\Option\OptionDefault
      */
     private function strings(string $name): OptionDefault|array
     {
@@ -242,7 +242,7 @@ final class CliOptions
     }
 
     /**
-     * @return \MarkupCarve\Carve\Generated\Option\OptionDefault|array<string, string>
+     * @return \MarkupCarve\Carve\Option\OptionDefault|array<string, string>
      */
     private function stringMap(string $name): OptionDefault|array
     {
@@ -260,7 +260,7 @@ final class CliOptions
     }
 
     /**
-     * @return list<\MarkupCarve\Carve\Generated\Option\Platform>|\MarkupCarve\Carve\Generated\Option\OptionDefault
+     * @return list<\MarkupCarve\Carve\Option\Platform>|\MarkupCarve\Carve\Option\OptionDefault
      */
     private function platforms(): OptionDefault|array
     {
@@ -270,7 +270,7 @@ final class CliOptions
     }
 
     /**
-     * @return \MarkupCarve\Carve\Generated\Option\OptionDefault|array<string, \MarkupCarve\Carve\Generated\Option\RuleState>
+     * @return \MarkupCarve\Carve\Option\OptionDefault|array<string, \MarkupCarve\Carve\Option\RuleState>
      */
     private function rules(): OptionDefault|array
     {

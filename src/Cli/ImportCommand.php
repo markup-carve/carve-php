@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Cli;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\Bbcode\BbcodeImporter;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
@@ -16,6 +15,7 @@ use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Merge\JsonValue;
+use MarkupCarve\Carve\Option\ImportFormat;
 use RuntimeException;
 
 /**
@@ -38,7 +38,7 @@ final class ImportCommand
     /**
      * The formats `math`, `highlight` and `abbreviations` apply to.
      *
-     * @var array<\MarkupCarve\Carve\Generated\Option\ImportFormat>
+     * @var array<\MarkupCarve\Carve\Option\ImportFormat>
      */
     private const MARKDOWN_FORMATS = [ImportFormat::Markdown, ImportFormat::Gfm];
 
@@ -165,7 +165,7 @@ final class ImportCommand
 
     /**
      * @param string $input
-     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $from
+     * @param \MarkupCarve\Carve\Option\ImportFormat $from
      * @param array<string, mixed> $options
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
@@ -247,7 +247,7 @@ final class ImportCommand
      * @param \MarkupCarve\Carve\Import\ImportResult $result
      * @param array<string, mixed> $options
      * @param string $display
-     * @param array{\MarkupCarve\Carve\Generated\Option\ImportFormat, string} $input The format and the input, for the
+     * @param array{\MarkupCarve\Carve\Option\ImportFormat, string} $input The format and the input, for the
      *   line and column of an entry with a range.
      * @param string|null $output
      * @param string|null $report
@@ -291,7 +291,7 @@ final class ImportCommand
     /**
      * @param \MarkupCarve\Carve\Import\ImportResult $result
      * @param string $display
-     * @param array{\MarkupCarve\Carve\Generated\Option\ImportFormat, string} $input
+     * @param array{\MarkupCarve\Carve\Option\ImportFormat, string} $input
      * @param string|null $report
      * @param resource $err
      */
@@ -329,7 +329,7 @@ final class ImportCommand
      * entry it reports at an input line carries that line (carve#7238).
      *
      * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $entry
-     * @param array{\MarkupCarve\Carve\Generated\Option\ImportFormat, string} $input
+     * @param array{\MarkupCarve\Carve\Option\ImportFormat, string} $input
      */
     private static function placed(Diagnostic $entry, array $input): ?int
     {
@@ -341,7 +341,7 @@ final class ImportCommand
     /**
      * @param \MarkupCarve\Carve\Import\ImportResult $result
      * @param string $display
-     * @param array{\MarkupCarve\Carve\Generated\Option\ImportFormat, string} $input
+     * @param array{\MarkupCarve\Carve\Option\ImportFormat, string} $input
      * @param resource $err
      */
     private static function writeDiagnostics(ImportResult $result, string $display, array $input, $err): void

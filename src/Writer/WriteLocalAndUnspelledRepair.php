@@ -54,7 +54,7 @@ trait WriteLocalAndUnspelledRepair
      * @return array{
      *     string|null,
      *     array<int, array{int, int, int, int, bool}>|null,
-     *     \MarkupCarve\Carve\Ast\Generated\Document|null,
+     *     \MarkupCarve\Carve\Ast\Node\Document|null,
      *     string|null,
      *     array<string, string>|null,
      *     MarkedBare|null,
@@ -168,7 +168,7 @@ trait WriteLocalAndUnspelledRepair
      * @param bool $bareFails
      *
      * @return array{
-     *     string|null, array<int, GroupRange>|null, \MarkupCarve\Carve\Ast\Generated\Document|null,
+     *     string|null, array<int, GroupRange>|null, \MarkupCarve\Carve\Ast\Node\Document|null,
      *     string|null, array<string, string>|null
      * }
      */

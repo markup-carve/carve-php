@@ -6,38 +6,38 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
-use MarkupCarve\Carve\Ast\Generated\Abbreviation;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\BlockQuote;
-use MarkupCarve\Carve\Ast\Generated\Caption;
-use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\FigureGroup;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\LeafExtension;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\Math;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\Text;
-use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\CaptionNumber;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\FigureGroup;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\LeafExtension;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Math;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\TypedTableAlignment;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
@@ -83,12 +83,12 @@ final class TypedViewResolver
     /**
      * Notes in number order: a footnote definition or an inline footnote.
      *
-     * @var list<\MarkupCarve\Carve\Ast\Generated\Footnote|\MarkupCarve\Carve\Ast\Generated\InlineFootnote>
+     * @var list<\MarkupCarve\Carve\Ast\Node\Footnote|\MarkupCarve\Carve\Ast\Node\InlineFootnote>
      */
     private array $notes = [];
 
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\Footnote, int>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Footnote, int>
      */
     private WeakMap $noteNumbers;
 
@@ -109,14 +109,14 @@ final class TypedViewResolver
     /**
      * The headings of each block of the document, in document order.
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\BlockContent, list<\MarkupCarve\Carve\Ast\Generated\Heading>>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\BlockContent, list<\MarkupCarve\Carve\Ast\Node\Heading>>
      */
     private WeakMap $headings;
 
     /**
      * Link, image, cross-reference and abbreviation uses in document order.
      *
-     * @var list<\MarkupCarve\Carve\Ast\Generated\Link|\MarkupCarve\Carve\Ast\Generated\Image|\MarkupCarve\Carve\Ast\Generated\Xref|\MarkupCarve\Carve\Ast\Generated\Abbreviation>
+     * @var list<\MarkupCarve\Carve\Ast\Node\Link|\MarkupCarve\Carve\Ast\Node\Image|\MarkupCarve\Carve\Ast\Node\Xref|\MarkupCarve\Carve\Ast\Node\Abbreviation>
      */
     private array $uses = [];
 
@@ -173,7 +173,7 @@ final class TypedViewResolver
     /**
      * C2-N-090: the first definition of each name, for the plain text of a use's copy.
      *
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\SnippetDefinition>
      */
     private array $snippets = [];
 
@@ -206,7 +206,7 @@ final class TypedViewResolver
     private int $copyBudget = 0;
 
     /**
-     * @param \MarkupCarve\Carve\Options $o
+     * @param \MarkupCarve\Carve\EngineOptions $o
      * @param bool $wholeTree Resolve a tree no renderer reads, such as an importer's probe: a kind the readonly
      *   renderer does not write is walked through its schema slots instead of refused, and the render's own checks
      *   are skipped.
@@ -274,9 +274,9 @@ final class TypedViewResolver
     /**
      * C2-N-053: the blocks of an expanded include are a file of their own, whose definitions its uses look up first.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\IncludeNode $include
+     * @param \MarkupCarve\Carve\Ast\Node\IncludeNode $include
      * @param array<object> $blocks
-     * @param list<\MarkupCarve\Carve\Ast\Generated\Heading> $headings
+     * @param list<\MarkupCarve\Carve\Ast\Node\Heading> $headings
      */
     private function collectInclude(IncludeNode $include, array $blocks, array &$headings): void
     {
@@ -293,7 +293,7 @@ final class TypedViewResolver
      * One walk of a block: the authored ids it takes, its headings and the uses the references pass resolves.
      *
      * @param array<object> $nodes
-     * @param list<\MarkupCarve\Carve\Ast\Generated\Heading> $headings
+     * @param list<\MarkupCarve\Carve\Ast\Node\Heading> $headings
      */
     private function collect(array $nodes, array &$headings): void
     {
@@ -360,8 +360,8 @@ final class TypedViewResolver
     /**
      * C2-N-090: a definition writes nothing at its place; its references resolve for the copies, which write its nodes.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\SnippetDefinition $node
-     * @param list<\MarkupCarve\Carve\Ast\Generated\Heading> $headings
+     * @param \MarkupCarve\Carve\Ast\Node\SnippetDefinition $node
+     * @param list<\MarkupCarve\Carve\Ast\Node\Heading> $headings
      */
     private function snippetDefinition(SnippetDefinition $node, array &$headings): void
     {
@@ -671,7 +671,7 @@ final class TypedViewResolver
      * Resolver::captionMark(): the first caption number in the top-level inlines of a block's caption, and the label
      * before it (C2-B-207).
      *
-     * @return array{0: \MarkupCarve\Carve\Ast\Generated\CaptionNumber, 1: list<\MarkupCarve\Carve\Ast\InlineContent>}|null
+     * @return array{0: \MarkupCarve\Carve\Ast\Node\CaptionNumber, 1: list<\MarkupCarve\Carve\Ast\InlineContent>}|null
      */
     private function mark(object $node): ?array
     {

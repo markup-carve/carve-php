@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\DocumentData;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeData;
@@ -71,7 +71,7 @@ final class TypedTreeOperationsTest extends TestCase
     }
 
     /**
-     * @return array<string, array{\MarkupCarve\Carve\Ast\Generated\Document}>
+     * @return array<string, array{\MarkupCarve\Carve\Ast\Node\Document}>
      */
     public static function payloads(): array
     {

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -21,7 +21,7 @@ final class TypedAbbreviationTemplateTest extends TestCase
     use EngineOracleOutputs;
 
     /**
-     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options}>
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Options}>
      */
     public static function documents(): array
     {

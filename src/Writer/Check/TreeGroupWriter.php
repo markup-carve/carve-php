@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\BlockContent;
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\NodeRead;
@@ -319,7 +319,7 @@ final class TreeGroupWriter implements GroupWriter
      *
      * @throws \LogicException For a group node that is no read-back view.
      *
-     * @return array{\MarkupCarve\Carve\Ast\Generated\Document, array<string, array<int, true>>, array<string, bool>}
+     * @return array{\MarkupCarve\Carve\Ast\Node\Document, array<string, array<int, true>>, array<string, bool>}
      */
     private function document(WriterState $w, array $group): array
     {

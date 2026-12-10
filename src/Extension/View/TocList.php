@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
-use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Node\ListNode;
 use function count;
 
 /**
@@ -26,7 +26,7 @@ final readonly class TocList
      * @param list<\MarkupCarve\Carve\Extension\View\TocEntry> $entries
      * @param bool $ordered
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\ListNode|null
+     * @return \MarkupCarve\Carve\Ast\Node\ListNode|null
      */
     public function of(array $entries, bool $ordered): ?ListNode
     {

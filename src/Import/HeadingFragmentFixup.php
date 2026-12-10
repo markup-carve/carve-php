@@ -6,9 +6,9 @@ namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Slug;
 
 /**

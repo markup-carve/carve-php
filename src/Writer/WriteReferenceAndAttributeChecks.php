@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -111,7 +111,7 @@ trait WriteReferenceAndAttributeChecks
      *
      * @param string $source
      * @param array<int, array{int, int, string, int}> $spans
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $read The read-back with every verbatim text.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $read The read-back with every verbatim text.
      * @param \MarkupCarve\Carve\Ast\Node $trimmed
      * @param array<string, mixed> $options
      *

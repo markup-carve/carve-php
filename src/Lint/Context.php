@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
-use MarkupCarve\Carve\Generated\Option\Platform;
-use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\Platform;
+use MarkupCarve\Carve\Option\RuleState;
 
 /**
  * The state of one lint run over one source. Offsets are bytes of the source.
@@ -95,7 +95,7 @@ final class Context
     public array $leafMask = [];
 
     /**
-     * @var array<array{0: \MarkupCarve\Carve\Ast\Generated\Link, 1: string}>
+     * @var array<array{0: \MarkupCarve\Carve\Ast\Node\Link, 1: string}>
      */
     public array $fragmentLinks = [];
 
@@ -110,7 +110,7 @@ final class Context
     public array $usedFootnotes = [];
 
     /**
-     * @var array<array{0: \MarkupCarve\Carve\Ast\Generated\Footnote, 1: string}>
+     * @var array<array{0: \MarkupCarve\Carve\Ast\Node\Footnote, 1: string}>
      */
     public array $footnoteDefinitions = [];
 

@@ -7,34 +7,34 @@ namespace MarkupCarve\Carve\ProseMirror;
 use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\DocumentStage;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\Comment;
-use MarkupCarve\Carve\Ast\Generated\DefinitionList;
-use MarkupCarve\Carve\Ast\Generated\Div;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Frontmatter;
-use MarkupCarve\Carve\Ast\Generated\LineBlock;
-use MarkupCarve\Carve\Ast\Generated\ListNode;
-use MarkupCarve\Carve\Ast\Generated\RawBlock;
-use MarkupCarve\Carve\Ast\Generated\Span;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\ThematicBreak;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Frontmatter;
+use MarkupCarve\Carve\Ast\Node\LineBlock;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\RawBlock;
+use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\ThematicBreak;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\Typed\TypedResolvedView;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Option\UrlPolicy as TypedUrlPolicy;
 use MarkupCarve\Carve\Generated\OptionArrays;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node as EngineNode;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\UrlPolicy as TypedUrlPolicy;
+use MarkupCarve\Carve\Options as TypedOptions;
 
 /**
  * ProseMirror JSON of a Carve 0.2 tree, in the schema of the carve-grammars Tiptap kit (`tiptap/tree.js`).
@@ -77,7 +77,7 @@ final class ProseMirrorRenderer
 
     /**
      * @param array<string, mixed>|null $mapping The host's own ProseMirror nodes and marks (docs/prosemirror.md).
-     * @param \MarkupCarve\Carve\Generated\Option\UrlPolicy|null $urlPolicy As for `Carve::render()`.
+     * @param \MarkupCarve\Carve\Option\UrlPolicy|null $urlPolicy As for `Carve::render()`.
      */
     public function __construct(?array $mapping = null, ?TypedUrlPolicy $urlPolicy = null)
     {
@@ -135,7 +135,7 @@ final class ProseMirrorRenderer
     /**
      * `render()` as JSON, for the editor's `setContent()`.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param int $flags
      */
     public function renderJson(Document $tree, int $flags = 0): string
@@ -147,7 +147,7 @@ final class ProseMirrorRenderer
      * The ProseMirror `doc` of Carve source.
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|null $options Passed to `Carve::parse()`.
+     * @param \MarkupCarve\Carve\Options|null $options Passed to `Carve::parse()`.
      *
      * @return array<string, mixed>
      */

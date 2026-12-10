@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
 final class ReadonlyRenderReachTest extends TestCase
 {
     /**
-     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null, 2: string}>
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Options|null, 2: string}>
      */
     public static function sources(): array
     {

@@ -13,7 +13,7 @@ use MarkupCarve\Carve\Layout\Layout;
  *
  * @phpstan-type GroupRange array{int, int, int, int, bool}
  * @phpstan-type BareRead array{
- *     string, \MarkupCarve\Carve\Ast\Generated\Document, string, array<string, string>|null, string, array<int, GroupRange>|null
+ *     string, \MarkupCarve\Carve\Ast\Node\Document, string, array<string, string>|null, string, array<int, GroupRange>|null
  * }
  * @phpstan-type MarkedCandidate array{
  *     source: string,

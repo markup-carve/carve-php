@@ -10,16 +10,16 @@ The typed API needs PHP 8.2 or newer. It removes three things from the public su
 - option arrays,
 - the `Options` class with `Options::from()`.
 
-A parsed tree is made of readonly classes under `MarkupCarve\Carve\Ast\Generated`, one per node kind of the 0.2
-schema. Options are a readonly `MarkupCarve\Carve\Generated\Options` with one named argument per option of the
+A parsed tree is made of readonly classes under `MarkupCarve\Carve\Ast\Node`, one per node kind of the 0.2
+schema. Options are a readonly `MarkupCarve\Carve\Options` with one named argument per option of the
 specification. PHP-only switches have their own companions: `PhpRender` for rendering and `PhpImport` for import.
 
 What stays the same: every rendered, written and formatted output, the AST JSON, diagnostic codes and their JSON, and
 the refusal paths. `parse()` still returns a document, `render()` HTML, `write()` and `format()` Carve source and
 `lint()` diagnostics.
 
-The examples import `Carve` from `MarkupCarve\Carve`, `Options` from `MarkupCarve\Carve\Generated`, the option enums
-and companions from `MarkupCarve\Carve\Generated\Option` and the node classes from `MarkupCarve\Carve\Ast\Generated`.
+The examples import `Carve` from `MarkupCarve\Carve`, `Options` from `MarkupCarve\Carve`, the option enums
+and companions from `MarkupCarve\Carve\Option` and the node classes from `MarkupCarve\Carve\Ast\Node`.
 
 ## Ten common operations
 
@@ -33,8 +33,8 @@ $document = Carve::parse($source, ['headingIds' => 'lower']);
 
 ```php
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Options;
 
 $document = Carve::parse("= Title\n", new Options(headingIds: HeadingIds::Lower));
 $bare = Carve::parse("= Title\n", positions: false); // no `pos` on any node
@@ -48,9 +48,9 @@ $html = Carve::render($source, ['profile' => 'article', 'xhtml' => true]);
 
 ```php
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options;
 
 $html = Carve::render("Text.\n", new Options(profile: RenderProfile::Article), new PhpRender(xhtml: true));
 ```
@@ -65,7 +65,7 @@ foreach ($document->children ?? [] as $child) { /* ... */ }
 ```
 
 ```php
-use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
@@ -99,7 +99,7 @@ if ($node->type === 'heading') { $level = $node->f['level']; }
 ```
 
 ```php
-use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
 
@@ -140,8 +140,8 @@ $diagnostics = Carve::lint($source, ['rules' => ['unresolved-reference-link' => 
 
 ```php
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\RuleState;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\RuleState;
+use MarkupCarve\Carve\Options;
 
 $options = new Options(rules: ['unresolved-reference-link' => RuleState::Off]);
 $diagnostics = Carve::lint("See [x][].\n", $options);
@@ -157,10 +157,10 @@ $source = Carve::importDocument($html, ['from' => 'html', 'adapter' => 'tiptap']
 
 ```php
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\Adapter;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
-use MarkupCarve\Carve\Generated\Option\PhpImport;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\Adapter;
+use MarkupCarve\Carve\Option\ImportFormat;
+use MarkupCarve\Carve\Option\PhpImport;
+use MarkupCarve\Carve\Options;
 
 $result = Carve::importDocument(
     '<p>Hello</p>',
@@ -199,7 +199,7 @@ $tree = Carve::decodeTree($json, ['extensions' => $extensions]); // a generic No
 
 ```php
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 
 $json = Carve::encodeTree(Carve::parse("Text.\n"));
 $document = Carve::decodeTree($json, new Options()); // a readonly Document
@@ -299,8 +299,8 @@ New: a readonly engine that holds validated options, for a host that renders man
 
 ```php
 use MarkupCarve\Carve\CarveEngine;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options;
 
 $engine = new CarveEngine(new Options(profile: RenderProfile::Article));
 $first = $engine->render("Text.\n");
@@ -496,7 +496,7 @@ typed values instead of arrays and strings.
 | `quotes: ['„', '“', '‚', '‘']` | `quotes: new QuoteGlyphs('„', '“', '‚', '‘')`; `apostrophe` stays a string |
 | `Citations::bundle('author-date')`, `Citations::MODES` | `Citations::bundle(CitationMode::AuthorDate)`; `MODES` is gone, `CitationMode::cases()` lists the modes |
 | `FencedRender::bundle(..., contentMode: 'json')` | `contentMode: FenceContent::Json` |
-| `SvgSanitizer::sanitize($svg, ['allowLinks' => true])`, `SvgSanitizeOptions::fromArray()` | `SvgSanitizer::sanitize($svg, new SvgSanitizeOptions(allowLinks: true))`; `urlPolicy` is a `Generated\Option\UrlPolicy` |
+| `SvgSanitizer::sanitize($svg, ['allowLinks' => true])`, `SvgSanitizeOptions::fromArray()` | `SvgSanitizer::sanitize($svg, new SvgSanitizeOptions(allowLinks: true))`; `urlPolicy` is a `Option\UrlPolicy` |
 | `Navigation::headingPermalinks()`, `headingNumbers()`, `headingReference()`, `externalLinks()`, `linkPolicy()`, `autolink()`, `tableOfContents()`, `tocPlacement()` returning an `ExtensionDefinition` | each returns a `Bundle`; pass it in `extensions` as before |
 | `headingNumbers(crossref: 'number-title')` | `crossref: CrossReference::NumberTitle` (`Number`, `NumberTitle`, `Title`) |
 | `tableOfContents(listType: 'ol', position: 'bottom')` | `listType: TocListType::Ol, position: TocPosition::Bottom` |
@@ -514,4 +514,4 @@ unwritable, so those checks are gone.
 | 0.2.0 | Typed API |
 |---|---|
 | `Node`, `Node::at()`, `Node::text()`, `$node->type`, `$node->f[...]` | the generated node classes, `$node->type()`, named properties |
-| `Options::from()`, `Options->label()`, `Options->textQuotes()` | `Generated\Options` |
+| `Options::from()`, `Options->label()`, `Options->textQuotes()` | `Options` |

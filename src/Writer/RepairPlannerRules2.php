@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
@@ -111,7 +111,7 @@ trait RepairPlannerRules2
      *     equal: bool,
      *     openers: array<string, array<int, true>>,
      *     moved: array<int, array{string, string, int, int, int}>,
-     *     read: \MarkupCarve\Carve\Ast\Generated\Document
+     *     read: \MarkupCarve\Carve\Ast\Node\Document
      * } $comparison
      * @param array<string, string>|null $parts `readPrints()` of the read-back.
      * @param array<string, array<int, true>>|null $escapes The escapes the candidate was written with.
@@ -515,7 +515,7 @@ trait RepairPlannerRules2
      * @param array{source: string, text: array<int, int>, paths: array<int, string>,
      *     nodes: array<int, array{string, string, int, int}>, ranges: array<string, array{int, int}>} $candidate
      * @param array{equal: bool, openers: array<string, array<int, true>>,
-     *     moved: array<int, array{string, string, int, int, int}>, read: \MarkupCarve\Carve\Ast\Generated\Document} $comparison
+     *     moved: array<int, array{string, string, int, int, int}>, read: \MarkupCarve\Carve\Ast\Node\Document} $comparison
      * @param array<string, true> $seen
      * @param int $pairRounds
      * @param string|null $settled
@@ -550,7 +550,7 @@ trait RepairPlannerRules2
      *     array{source: string, text: array<int, int>, paths: array<int, string>,
      *         nodes: array<int, array{string, string, int, int}>, ranges: array<string, array{int, int}>},
      *     array{equal: bool, openers: array<string, array<int, true>>,
-     *         moved: array<int, array{string, string, int, int, int}>, read: \MarkupCarve\Carve\Ast\Generated\Document}
+     *         moved: array<int, array{string, string, int, int, int}>, read: \MarkupCarve\Carve\Ast\Node\Document}
      * }|null $compared
      *
      * @param string $source
@@ -559,7 +559,7 @@ trait RepairPlannerRules2
      *     array{source: string, text: array<int, int>, paths: array<int, string>,
      *         nodes: array<int, array{string, string, int, int}>, ranges: array<string, array{int, int}>},
      *     array{equal: bool, openers: array<string, array<int, true>>,
-     *         moved: array<int, array{string, string, int, int, int}>, read: \MarkupCarve\Carve\Ast\Generated\Document}
+     *         moved: array<int, array{string, string, int, int, int}>, read: \MarkupCarve\Carve\Ast\Node\Document}
      * } $compared
      * @param array<string, true> $seen
      */

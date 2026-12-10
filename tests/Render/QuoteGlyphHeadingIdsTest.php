@@ -23,7 +23,7 @@ final class QuoteGlyphHeadingIdsTest extends TestCase
     /**
      * @param array<string, mixed> $options
      *
-     * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: \MarkupCarve\Carve\Generated\Option\PhpRender|null}
+     * @return array{0: \MarkupCarve\Carve\Options|null, 1: \MarkupCarve\Carve\Option\PhpRender|null}
      */
     private static function fr(array $options = []): array
     {

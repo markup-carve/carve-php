@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
-use MarkupCarve\Carve\Ast\Generated\CellParagraph;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableBody;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableFoot;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
-use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
+use MarkupCarve\Carve\Ast\Node\TableHead;
+use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 
@@ -68,7 +68,7 @@ final class TypedMarkdownTables
     /**
      * The rows of each section. A comment between rows writes nothing.
      *
-     * @return array<\MarkupCarve\Carve\Ast\Generated\TableRow>
+     * @return array<\MarkupCarve\Carve\Ast\Node\TableRow>
      */
     private function tableRows(Table $node): array
     {
@@ -126,7 +126,7 @@ final class TypedMarkdownTables
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      *
-     * @return array<\MarkupCarve\Carve\Ast\Generated\TableCell>
+     * @return array<\MarkupCarve\Carve\Ast\Node\TableCell>
      */
     private function cells(TableRow $row): array
     {

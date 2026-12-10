@@ -1405,10 +1405,10 @@ parameters:
 			path: ../../src/Lint/Linter.php
 
 		-
-			message: '#^Property MarkupCarve\\Carve\\Options\:\:\$extensions \(array\<MarkupCarve\\Carve\\Extension\\ExtensionDefinition\>\) does not accept list\<mixed\>\.$#'
+			message: '#^Property MarkupCarve\\Carve\\EngineOptions\:\:\$extensions \(array\<MarkupCarve\\Carve\\Extension\\ExtensionDefinition\>\) does not accept list\<mixed\>\.$#'
 			identifier: assign.propertyType
 			count: 1
-			path: ../../src/Options.php
+			path: ../../src/EngineOptions.php
 
 		-
 			message: '#^Method MarkupCarve\\Carve\\ProseMirror\\Kit\:\:treeFields\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'

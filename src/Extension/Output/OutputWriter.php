@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttrValuePolicy;
 use MarkupCarve\Carve\Html\AttrWriter;
@@ -15,7 +16,6 @@ use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\IdPrefix;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Html\UrlPolicy;
-use MarkupCarve\Carve\Options;
 
 /**
  * C2-X-084, C2-X-085: checks the whole output of an extension renderer, then writes it with the escaping, filters and
@@ -98,7 +98,7 @@ final class OutputWriter
     private ?Node $at = null;
 
     /**
-     * @param \MarkupCarve\Carve\Options $o
+     * @param \MarkupCarve\Carve\EngineOptions $o
      * @param \MarkupCarve\Carve\Html\RenderLog $log
      * @param \Closure(\MarkupCarve\Carve\Extension\Output\Content): string $content The core HTML of a content node.
      * @param bool $oldOnly C2-H-222: an old-only region of a diff omits ids and names and escapes raw HTML.

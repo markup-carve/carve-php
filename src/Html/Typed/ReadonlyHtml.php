@@ -6,41 +6,39 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use Closure;
 use InvalidArgumentException;
-use MarkupCarve\Carve\Ast\Generated\Abbreviation;
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Caption;
-use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
-use MarkupCarve\Carve\Ast\Generated\Citation;
-use MarkupCarve\Carve\Ast\Generated\CitationDefinition;
-use MarkupCarve\Carve\Ast\Generated\CitationGroup;
-use MarkupCarve\Carve\Ast\Generated\Comment;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\FigureGroup;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\Generated\Math;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\CaptionNumber;
+use MarkupCarve\Carve\Ast\Node\Citation;
+use MarkupCarve\Carve\Ast\Node\CitationDefinition;
+use MarkupCarve\Carve\Ast\Node\CitationGroup;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\FigureGroup;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\Math;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\Cap;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ClaimLog;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\SlotCopies;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\Profile;
@@ -48,7 +46,9 @@ use MarkupCarve\Carve\Html\RenderLoss;
 use MarkupCarve\Carve\Json\ParseOrigin;
 use MarkupCarve\Carve\Json\TypedDepth;
 use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\ParseResult;
 use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Carve\Snippet\Expander;
@@ -65,15 +65,15 @@ final class ReadonlyHtml
     private ?ClaimReplay $claimReplay = null;
 
     /**
-     * @var (\Closure(\MarkupCarve\Carve\Ast\Generated\Document): void)|null
+     * @var (\Closure(\MarkupCarve\Carve\Ast\Node\Document): void)|null
      */
     private ?Closure $assess = null;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $input
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Ast\Node\Document $input
+     * @param \MarkupCarve\Carve\Options|null $options
      * @param bool $lossless Null for a render with a loss too, for a caller that reports losses.
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host `xhtml` and `stripAuthoredStyle`, which the
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host `xhtml` and `stripAuthoredStyle`, which the
      *   shared attribute writer and the readonly writers read.
      *
      * @return string|null Null for the engine path.
@@ -117,8 +117,8 @@ final class ReadonlyHtml
     /**
      * `renderWithDiagnostics()` of a tree whose document transforms the caller ran: `$entries` come before the losses.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $input
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\Ast\Node\Document $input
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param int $suppressed
      *
@@ -130,8 +130,8 @@ final class ReadonlyHtml
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $input
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\Ast\Node\Document $input
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param bool $diagnostics
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries The entries before the losses.
      * @param int $suppressed The count of the entries dropped before.
@@ -173,14 +173,14 @@ final class ReadonlyHtml
      * resolves the view it expands (TypedCopyView), or null. A loss on a copied node names the definition's node it
      * stands for, as the engine places it.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param bool $treeCap The engine reads the document as a tree, whose budget the length of its JSON caps; below the
      *   floor of the budget that cap changes nothing.
      * @param bool $lossless The caller reports losses.
      * @param bool $transformsRun The caller ran the document transforms.
      *
-     * @return array{0: \MarkupCarve\Carve\Ast\Generated\Document, 1: \MarkupCarve\Carve\Html\Typed\TypedRendered}|null
+     * @return array{0: \MarkupCarve\Carve\Ast\Node\Document, 1: \MarkupCarve\Carve\Html\Typed\TypedRendered}|null
      */
     private function fromCopies(Document $doc, Options $opts, bool $treeCap, bool $lossless = false, bool $transformsRun = false): ?array
     {
@@ -219,8 +219,8 @@ final class ReadonlyHtml
      * readonly nodes (C2-A-188), as the engine resolves a copy. An expanded include, whose definitions resolve per file
      * (carve-php#6605), takes the engine path.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $input
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\Ast\Node\Document $input
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param bool $diagnostics
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param int $suppressed
@@ -276,9 +276,9 @@ final class ReadonlyHtml
      * The record of a render: the given entries, then the losses, capped once (C2-H-205); under `strictLosses` a
      * counted loss empties the HTML, or without entries refuses the render.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param \MarkupCarve\Carve\Html\Typed\TypedRendered $out
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param string|null $source
      * @param bool $diagnostics
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
@@ -314,10 +314,10 @@ final class ReadonlyHtml
      * holds the parse entries, then the losses; without `$lossless` it holds no entries.
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Options|null $options
      * @param bool $lossless The caller reports losses.
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
-     * @param (\Closure(\MarkupCarve\Carve\Ast\Generated\Document): void)|null $assess Reads the parsed tree before it
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host
+     * @param (\Closure(\MarkupCarve\Carve\Ast\Node\Document): void)|null $assess Reads the parsed tree before it
      *   renders (C2-T-075).
      *
      * @return \MarkupCarve\Carve\RenderResult|null Null for the engine path.
@@ -378,7 +378,7 @@ final class ReadonlyHtml
     /**
      * The typed parse of a source render, or null when it does not read `$source`.
      *
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param string $source
      * @param \MarkupCarve\Carve\Extension\ClaimLog|null $claimLog Receives the claim calls of a parse that completes.
      */
@@ -415,7 +415,7 @@ final class ReadonlyHtml
      *
      * @param \MarkupCarve\Carve\ParseResult $parsed
      * @param string $source
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param int $suppressed
@@ -450,7 +450,7 @@ final class ReadonlyHtml
      *
      * @return array{
      *     0: \MarkupCarve\Carve\ParseResult,
-     *     1: \MarkupCarve\Carve\Ast\Generated\Document,
+     *     1: \MarkupCarve\Carve\Ast\Node\Document,
      *     2: \MarkupCarve\Carve\Html\Typed\TypedRendered|null,
      * }
      */

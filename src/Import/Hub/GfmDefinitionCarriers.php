@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HtmlNode;
+use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use Throwable;
 
@@ -41,7 +41,7 @@ final class GfmDefinitionCarriers
      *
      * @param \MarkupCarve\Carve\Import\HtmlNode $root
      * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
-     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
+     * @param \MarkupCarve\Carve\Option\ImportFormat $format
      * @param string $input
      *
      * @return array<string, \MarkupCarve\Carve\Ast\Value\Attributes> The carried attributes per list slot.

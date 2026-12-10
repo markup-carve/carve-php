@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Test\Support;
 
 use Closure;
 use ErrorException;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
 use Throwable;

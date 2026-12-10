@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
-use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Lint\Context;
 use MarkupCarve\Carve\Lint\Linter;

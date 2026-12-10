@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Support;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Json\TypedTree;
 use UnexpectedValueException;
@@ -37,7 +37,7 @@ final class ClauseHost
     /**
      * Edits the view by path copies, so every node the registration does not touch stays the same object.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $view
+     * @param \MarkupCarve\Carve\Ast\Node\Document $view
      * @param array<string, mixed> $registration
      */
     private static function edit(Document $view, array $registration): Document
@@ -77,7 +77,7 @@ final class ClauseHost
      *
      * @throws \UnexpectedValueException
      *
-     * @return ($node is \MarkupCarve\Carve\Ast\Generated\Document ? \MarkupCarve\Carve\Ast\Generated\Document : object)
+     * @return ($node is \MarkupCarve\Carve\Ast\Node\Document ? \MarkupCarve\Carve\Ast\Node\Document : object)
      */
     private static function at(object $node, array $steps, Closure $edit): object
     {
