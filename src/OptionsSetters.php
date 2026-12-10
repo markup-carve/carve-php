@@ -558,10 +558,12 @@ trait OptionsSetters
         }
         $names = [];
         $claims = [];
+        $validated = [];
         foreach ($expanded as $item) {
             if (!$item instanceof ExtensionDefinition) {
                 throw new CarveOptionError('extensions', 'an invalid extension registration');
             }
+            $validated[] = $item;
             if (isset($names[$item->name])) {
                 throw new CarveOptionError('extensions', 'duplicate name ' . $item->name);
             }
@@ -580,7 +582,7 @@ trait OptionsSetters
             }
             $claims[(string)$claim] = true;
         }
-        $this->extensions = $expanded;
+        $this->extensions = $validated;
     }
 
     /**
