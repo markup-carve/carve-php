@@ -41,6 +41,21 @@ final class ProfileXrefBudget7990Test extends TestCase
             'div title' => ["::: note \"</#h> </#h>\"\nb\n:::", RenderProfile::Comment, 3, '<p>ABC h b</p>', 1],
             'snippet document' => ['{$v}: X' . "\n\n" . '</#h> </#h> {{ $v }}', RenderProfile::Comment, 3, '<p>ABC h {{ $v }}</p>', 1],
             'snippet document caption' => ['{$v}: X' . "\n\n| a |\n^ </#h>", RenderProfile::Comment, 100, "<p>a</p>\n<p>ABC</p>", 0],
+            // The engine path measures whether a nested paragraph writes text before it writes it; the measure charges nothing.
+            'snippet document list item' => [
+                '{$v}: X' . "\n\n- </#h> </#h>",
+                RenderProfile::Comment,
+                3,
+                "<ul>\n  <li>ABC h</li>\n</ul>",
+                1,
+            ],
+            'snippet document quote' => [
+                '{$v}: X' . "\n\n> </#h> </#h>",
+                RenderProfile::Comment,
+                3,
+                '<blockquote><p>ABC h</p></blockquote>',
+                1,
+            ],
             'within the budget' => ['</#h> </#h>', RenderProfile::Comment, 6, '<p>ABC ABC</p>', 0],
         ];
     }

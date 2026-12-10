@@ -159,6 +159,8 @@ final class Profile
 
     public ?RenderState $renderState = null;
 
+    private bool $measuring = false;
+
     public function __construct(private RenderProfile $name, private RenderLog $log, private ?Options $o = null)
     {
         $spec = Tables::PROFILES[$name->value];
@@ -312,6 +314,19 @@ final class Profile
     }
 
     /**
+     * Whether a degraded `$node` writes no text; the measure draws nothing on the derived-text budget.
+     */
+    public function writesNoText(Node $node): bool
+    {
+        $this->measuring = true;
+        try {
+            return $this->inlineText($node) === '';
+        } finally {
+            $this->measuring = false;
+        }
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Node $node
      * @param bool $block
      *
@@ -440,13 +455,14 @@ final class Profile
         if (!isset($node->f['href'])) {
             return '</#' . $key . '>';
         }
-        $text = $this->renderState?->xrefText($key, $display);
-        // C2-H-201: the label draws on the render's budget as written, escaped; past it, the key.
-        if ($text === null || !$this->renderState->derived->fits(strlen(Escape::text($text)), $this->log, $node)) {
+        $state = $this->renderState;
+        $text = $state?->xrefText($key, $display);
+        if ($state === null || $text === null) {
             return $key;
         }
 
-        return $text;
+        // C2-H-201: the label draws on the render's budget as written, escaped; past it, the key.
+        return $this->measuring || $state->derived->fits(strlen(Escape::text($text)), $this->log, $node) ? $text : $key;
     }
 
     /**

@@ -276,7 +276,7 @@ final class InlineRenderer
             return false;
         }
         if (!$profile->allowsInline($node)) {
-            return $node->type !== 'comment' && $profile->plainInline($node) === '';
+            return $node->type !== 'comment' && $profile->writesNoText($node);
         }
         if ($node->type !== 'link' || $this->o->profile !== RenderProfile::Comment) {
             return false;
@@ -287,7 +287,7 @@ final class InlineRenderer
             return false;
         }
 
-        return !UrlPolicy::passes($href, $this->o) && $profile->plainInline($node) === '';
+        return !UrlPolicy::passes($href, $this->o) && $profile->writesNoText($node);
     }
 
     /**
