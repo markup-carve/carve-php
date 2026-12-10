@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
-use MarkupCarve\Carve\Ast\Generated\Comment;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Layout\Layout;
 use UnitEnum;
 
@@ -106,7 +106,7 @@ final class ControlLines
      * Leaves out the blank lines below each control comment of `$live` that suppressed a line of the source.
      *
      * @param string $written
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<int, bool> $live
      *
      * @return string
@@ -155,7 +155,7 @@ final class ControlLines
      * Puts a blank line below each control comment that suppressed nothing in the source and would now.
      *
      * @param string $written
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<int, bool> $live
      *
      * @return string
@@ -194,7 +194,7 @@ final class ControlLines
      * Whether `$candidate` reads back as `$tree` and gives no control comment a line it did not suppress.
      *
      * @param string $candidate
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<int, bool> $live
      *
      * @return bool
@@ -290,9 +290,9 @@ final class ControlLines
      * The next-line control comments of a tree, in the order of the decoded tree's sorted keys.
      *
      * @param object $node
-     * @param list<\MarkupCarve\Carve\Ast\Generated\Comment> $found
+     * @param list<\MarkupCarve\Carve\Ast\Node\Comment> $found
      *
-     * @return list<\MarkupCarve\Carve\Ast\Generated\Comment>
+     * @return list<\MarkupCarve\Carve\Ast\Node\Comment>
      */
     private function controls(object $node, array $found = []): array
     {
@@ -313,9 +313,9 @@ final class ControlLines
      * `controls()` of each node or value in a field, a list or a map (an extension's named slots hold lists).
      *
      * @param array<array-key, mixed> $values
-     * @param list<\MarkupCarve\Carve\Ast\Generated\Comment> $found
+     * @param list<\MarkupCarve\Carve\Ast\Node\Comment> $found
      *
-     * @return list<\MarkupCarve\Carve\Ast\Generated\Comment>
+     * @return list<\MarkupCarve\Carve\Ast\Node\Comment>
      */
     private function controlsIn(array $values, array $found): array
     {
@@ -336,7 +336,7 @@ final class ControlLines
     /**
      * Whether the line below `$comment` holds content, so that the comment suppresses findings on it.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Comment $comment
+     * @param \MarkupCarve\Carve\Ast\Node\Comment $comment
      * @param array<int, string> $lines
      *
      * @return bool

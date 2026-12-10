@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
-use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Generated\HardBreak;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\SoftBreak;
-use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;

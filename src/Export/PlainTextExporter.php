@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedTextTarget;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Output\OutputWriter;
 
 /**
@@ -19,9 +19,9 @@ final class PlainTextExporter implements OutputWriter
     /**
      * The plain text of `$tree` and the losses of the run.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree A tree of `Carve::parse()` or `Carve::decodeTree()`; it is not
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree A tree of `Carve::parse()` or `Carve::decodeTree()`; it is not
      *   changed.
-     * @param \MarkupCarve\Carve\Generated\Options|null $options `smartTypography`, `strictLosses`, `maxLosses` (C2-H-205),
+     * @param \MarkupCarve\Carve\Options|null $options `smartTypography`, `strictLosses`, `maxLosses` (C2-H-205),
      *   `urlPolicy`, `extensions`, `profile`.
      *
      * @return \MarkupCarve\Carve\Export\ExportResult

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Resolve\Resolver;
@@ -29,7 +29,7 @@ final class HeadingTargets
     private array $headings = [];
 
     /**
-     * @var list<\MarkupCarve\Carve\Ast\Generated\Footnote|\MarkupCarve\Carve\Ast\Generated\InlineFootnote>
+     * @var list<\MarkupCarve\Carve\Ast\Node\Footnote|\MarkupCarve\Carve\Ast\Node\InlineFootnote>
      */
     private array $notes = [];
 
@@ -41,7 +41,7 @@ final class HeadingTargets
     private TypedPlainText $plain;
 
     /**
-     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Footnote> $definitions The note definitions by folded key.
+     * @param array<string, \MarkupCarve\Carve\Ast\Node\Footnote> $definitions The note definitions by folded key.
      * @param \MarkupCarve\Carve\Ast\NodeWalker $walker
      */
     public function __construct(private readonly array $definitions, private readonly NodeWalker $walker)

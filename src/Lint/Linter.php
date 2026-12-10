@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
-use MarkupCarve\Carve\Ast\Generated\BlockQuote;
-use MarkupCarve\Carve\Ast\Generated\CellParagraph;
-use MarkupCarve\Carve\Ast\Generated\Comment;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\Frontmatter;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableColumn;
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Frontmatter;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableColumn;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\PlusEventStore;
@@ -23,16 +23,16 @@ use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\SlotCopies;
-use MarkupCarve\Carve\Generated\Option\Platform;
-use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\OptionArrays;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\LayoutResult;
+use MarkupCarve\Carve\Option\Platform;
+use MarkupCarve\Carve\Option\RuleState;
 use MarkupCarve\Carve\OptionErrorReason;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\PreparedLint;
 use MarkupCarve\Carve\Writer\HeapPages;
 
@@ -88,7 +88,7 @@ final class Linter
 
     /**
      * @param \MarkupCarve\Carve\PreparedLint|string $source
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
@@ -326,7 +326,7 @@ final class Linter
     /**
      * C2-W-156, C2-B-231: the line-1 frontmatter declares with `carve` or `carve-version` a version below 0.2.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $document
+     * @param \MarkupCarve\Carve\Ast\Node\Document $document
      *
      * @return bool
      */

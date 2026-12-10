@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Support;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\Check\Node as CheckNode;
 use MarkupCarve\Carve\Writer\ReadbackPrint;
@@ -55,7 +55,7 @@ final class ReadonlyTree
     /**
      * The `Check\Node` view of a written tree, as the writer's group passes make it.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document|array<string, mixed> $tree
      */
     public static function written(Document|array $tree): CheckNode
     {

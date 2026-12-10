@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Cli;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Options as TypedOptions;
 
 /**
  * Internal engine type.
@@ -52,7 +52,7 @@ final class Fixer
     /**
      * @param string $source
      * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Generated\Options $typed
+     * @param \MarkupCarve\Carve\Options $typed
      * @param array<string, true> $fixable
      *
      * @return array<array{int, int, string, string}>

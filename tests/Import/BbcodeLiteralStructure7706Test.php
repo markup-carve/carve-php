@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
-use MarkupCarve\Carve\Generated\Option\PhpImport;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\ImportFormat;
+use MarkupCarve\Carve\Option\PhpImport;
+use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\TestCase;
 
 /**

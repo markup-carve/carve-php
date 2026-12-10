@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Support;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
@@ -52,7 +52,7 @@ final class WriterTree
     /**
      * The document the write calls take for a decoded tree, read as the writer reads it (no `astVersion` needed).
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document|array<string, mixed> $tree
      */
     public static function document(Document|array $tree): Document
     {

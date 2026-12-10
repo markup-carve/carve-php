@@ -5,37 +5,37 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\Abbreviation;
-use MarkupCarve\Carve\Ast\Generated\Autolink;
-use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
-use MarkupCarve\Carve\Ast\Generated\Code;
-use MarkupCarve\Carve\Ast\Generated\Delete;
-use MarkupCarve\Carve\Ast\Generated\Emphasis;
-use MarkupCarve\Carve\Ast\Generated\HardBreak;
-use MarkupCarve\Carve\Ast\Generated\Highlight;
-use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\Insert;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\LiteralInline;
-use MarkupCarve\Carve\Ast\Generated\Math;
-use MarkupCarve\Carve\Ast\Generated\Mention;
-use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
-use MarkupCarve\Carve\Ast\Generated\Ruby;
-use MarkupCarve\Carve\Ast\Generated\SmallCaps;
-use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\SoftBreak;
-use MarkupCarve\Carve\Ast\Generated\Span;
-use MarkupCarve\Carve\Ast\Generated\Strike;
-use MarkupCarve\Carve\Ast\Generated\Strong;
-use MarkupCarve\Carve\Ast\Generated\Subscript;
-use MarkupCarve\Carve\Ast\Generated\Superscript;
-use MarkupCarve\Carve\Ast\Generated\Symbol;
-use MarkupCarve\Carve\Ast\Generated\Tag;
-use MarkupCarve\Carve\Ast\Generated\Text;
-use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
+use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\CaptionNumber;
+use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\Delete;
+use MarkupCarve\Carve\Ast\Node\Emphasis;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Highlight;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Insert;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\LiteralInline;
+use MarkupCarve\Carve\Ast\Node\Math;
+use MarkupCarve\Carve\Ast\Node\Mention;
+use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Node\Ruby;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
+use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Strike;
+use MarkupCarve\Carve\Ast\Node\Strong;
+use MarkupCarve\Carve\Ast\Node\Subscript;
+use MarkupCarve\Carve\Ast\Node\Superscript;
+use MarkupCarve\Carve\Ast\Node\Symbol;
+use MarkupCarve\Carve\Ast\Node\Tag;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Generated\Tables;
 
 /**
@@ -62,7 +62,7 @@ final class TypedPlainText
     /**
      * The plain text of a snippet use: that of its copy, or its spelling (C2-N-091, C2-N-093).
      *
-     * @var (\Closure(\MarkupCarve\Carve\Ast\Generated\SnippetUse): string)|null
+     * @var (\Closure(\MarkupCarve\Carve\Ast\Node\SnippetUse): string)|null
      */
     public ?Closure $useText = null;
 

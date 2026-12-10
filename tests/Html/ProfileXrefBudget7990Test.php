@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
 final class ProfileXrefBudget7990Test extends TestCase
 {
     /**
-     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Option\RenderProfile, 2: int, 3: string, 4: int}>
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Option\RenderProfile, 2: int, 3: string, 4: int}>
      */
     public static function cases(): array
     {

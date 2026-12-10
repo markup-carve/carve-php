@@ -8,7 +8,7 @@ use DOMDocument;
 use DOMXPath;
 use MarkupCarve\Carve\Extension\SvgSanitizeOptions;
 use MarkupCarve\Carve\Extension\SvgSanitizer;
-use MarkupCarve\Carve\Generated\Option\UrlPolicy;
+use MarkupCarve\Carve\Option\UrlPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;

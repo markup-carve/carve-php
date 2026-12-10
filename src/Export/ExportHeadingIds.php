@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export;
 
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
@@ -20,7 +20,7 @@ use MarkupCarve\Carve\Resolve\Slug;
 final class ExportHeadingIds
 {
     /**
-     * @var array<\MarkupCarve\Carve\Generated\Option\HeadingIds>
+     * @var array<\MarkupCarve\Carve\Option\HeadingIds>
      */
     private const SLUG_MODES = [
         HeadingIds::KeepCase,
@@ -39,7 +39,7 @@ final class ExportHeadingIds
      * @param \MarkupCarve\Carve\Node $document The tree before snippet expansion.
      * @param \MarkupCarve\Carve\Node|null $original The caller's tree `$document` was copied from.
      *
-     * @return \MarkupCarve\Carve\Generated\Option\HeadingIds|null Null keeps the heading ids the tree holds.
+     * @return \MarkupCarve\Carve\Option\HeadingIds|null Null keeps the heading ids the tree holds.
      */
     public static function of(Node $document, ?Node $original = null): ?HeadingIds
     {
@@ -74,9 +74,9 @@ final class ExportHeadingIds
      * The `headingIds` value whose slugs the generated ids of `$headings` carry.
      *
      * @param array<\MarkupCarve\Carve\Node> $headings The headings without an authored id.
-     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds|null $resolved The value the tree was resolved with, if known.
+     * @param \MarkupCarve\Carve\Option\HeadingIds|null $resolved The value the tree was resolved with, if known.
      *
-     * @return \MarkupCarve\Carve\Generated\Option\HeadingIds
+     * @return \MarkupCarve\Carve\Option\HeadingIds
      */
     private static function carriedMode(array $headings, ?HeadingIds $resolved): HeadingIds
     {
@@ -105,7 +105,7 @@ final class ExportHeadingIds
 
     /**
      * @param array<array{0: string, 1: \MarkupCarve\Carve\Node}> $headings Each generated id and its heading.
-     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $mode
+     * @param \MarkupCarve\Carve\Option\HeadingIds $mode
      *
      * @return bool
      */

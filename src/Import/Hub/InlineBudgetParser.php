@@ -12,10 +12,10 @@ use League\CommonMark\Parser\Block\BlockStartParserInterface;
 use League\CommonMark\Parser\Block\ParagraphParser;
 use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\MarkdownParserStateInterface;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportInputReason;
+use MarkupCarve\Carve\Option\ImportFormat;
 
 /**
  * Refuses an inline block with more candidate positions than MAX_CANDIDATES. league/commonmark keeps an entry for every

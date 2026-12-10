@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\ListNode;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Snippet\Syntax;

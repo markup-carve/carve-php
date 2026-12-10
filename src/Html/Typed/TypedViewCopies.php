@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
@@ -88,7 +88,7 @@ final class TypedViewCopies
      * The render losses as diagnostics, located in `$doc` as the engine locates the losses of a view of copies.
      *
      * @param \MarkupCarve\Carve\Html\Typed\TypedRenderLosses $losses
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param array<\MarkupCarve\Carve\Html\RenderLoss> $counted
      * @param string|null $source
      *

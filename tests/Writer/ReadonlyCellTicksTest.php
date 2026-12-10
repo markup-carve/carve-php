@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Ast\Generated\CellParagraph;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\RepairPlanner;

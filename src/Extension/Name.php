@@ -6,9 +6,9 @@ namespace MarkupCarve\Carve\Extension;
 
 use BackedEnum;
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Output\Attribute;

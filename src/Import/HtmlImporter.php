@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Import;
 
 use Closure;
 use MarkupCarve\Carve\Ast\AstVersion;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\CarveRenderError;
@@ -16,12 +16,12 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\Generated\Option\Adapter;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
 use MarkupCarve\Carve\Json\TreeDepth;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\Adapter;
+use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Writer\HeapPages;
 use MarkupCarve\Carve\Writer\Kinds;
 use MarkupCarve\Carve\Writer\Writer;
@@ -30,7 +30,7 @@ use WeakMap;
 /**
  * The HTML importer of import-html.md: HTML in, a 0.2 tree, its canonical source and a diagnostics record out (C2-M-001).
  *
- * @phpstan-type Assess \Closure(\MarkupCarve\Carve\Ast\Generated\Document, string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): void
+ * @phpstan-type Assess \Closure(\MarkupCarve\Carve\Ast\Node\Document, string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): void
  *
  * @internal
  */
@@ -382,7 +382,7 @@ final class HtmlImporter
 
     /**
      * @param Assess|null $assess
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param string $json
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      */

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 use MarkupCarve\Carve\Ast\ChildListRewriter;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Frontmatter;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Frontmatter;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 
 /**
  * The tree `flatten` writes: each expanded include replaced by the blocks it expanded to.

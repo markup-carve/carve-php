@@ -4,15 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Extension\Extensions;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
-use MarkupCarve\Carve\Generated\Option\PhpImport;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\OptionArrays;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\DiffFragmentTargets;
@@ -34,6 +30,10 @@ use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Merge\JsonValue;
+use MarkupCarve\Carve\Option\ImportFormat;
+use MarkupCarve\Carve\Option\PhpImport;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
@@ -56,8 +56,8 @@ trait OutputOperations
  * Carve source to HTML; `render()` takes a tree as well.
  *
  * @param string $source
- * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
- * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+ * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
+ * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
  *
  * @return string
  */
@@ -65,7 +65,7 @@ trait OutputOperations
     {
         $opts = $options instanceof TypedOptions
             ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
-            : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+            : EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
 
         return PlainText::withTextTypography(
@@ -77,14 +77,14 @@ trait OutputOperations
 
     /**
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      *
      * @throws \MarkupCarve\Carve\CarveRenderError
      *
      * @return string
      */
-    private static function sourceHtml(string $source, TypedOptions|array $options, Options $opts): string
+    private static function sourceHtml(string $source, TypedOptions|array $options, EngineOptions $opts): string
     {
         if (self::registeredTransforms($opts->extensions) !== []) {
             return self::transformedHtml($source, $options, $opts);
@@ -133,7 +133,7 @@ trait OutputOperations
      * Carve source to the bare tree as JSON (C2-A-012), with positions.
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed>|null $options
+     * @param \MarkupCarve\Carve\Options|array<string, mixed>|null $options
      *
      * @return string
      */
@@ -149,7 +149,7 @@ trait OutputOperations
      * `includes`, which lints the included files too (C2-N-085). Nothing of lint runs unless this is called.
      *
      * @param \MarkupCarve\Carve\PreparedLint|string $source
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
@@ -180,7 +180,7 @@ trait OutputOperations
      * the import with `CarveRenderError` and returns no tree or source. Needs `ext-dom`.
      *
      * @param string $html
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      *
      * @throws \MarkupCarve\Carve\CarveRenderError ! An unallowed loss under `strictLosses`.
      *
@@ -198,7 +198,7 @@ trait OutputOperations
      * for any include to be read.
      *
      * @param \MarkupCarve\Carve\Node|string $input A tree of `parse()` or `decodeTree()`, or Carve source.
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      *
      * @return array<array{path: string, from: string|null, file: string|null, read: bool}>
      */
@@ -206,7 +206,7 @@ trait OutputOperations
     {
         $opts = $options instanceof TypedOptions
             ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])
-            : Options::from(self::normalize($options));
+            : EngineOptions::from(self::normalize($options));
         if ($input instanceof Node) {
             $input->syncKinds();
         }
@@ -243,7 +243,7 @@ trait OutputOperations
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree A tree, or the decoded AST JSON of `toJson()`.
      * @param \MarkupCarve\Carve\Layout\Layout|array<string, mixed>|null $layout The sidecar (C2-L-046), read and refused as
      *   C2-L-058 says; null writes the defaults (C2-L-015).
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      *
      * @return string
      */
@@ -260,7 +260,7 @@ trait OutputOperations
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
      * @param \MarkupCarve\Carve\Layout\Layout|array<string, mixed>|null $layout
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
@@ -278,7 +278,7 @@ trait OutputOperations
     /**
      * C2-W-001: the write calls read a supplied sidecar against the tree they write.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Layout\Layout|array<mixed>|null $layout
      */
     private static function sidecar(Document $tree, Layout|array|null $layout): ?Layout
@@ -294,7 +294,7 @@ trait OutputOperations
      * C2-W-100: parse and write again.
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Layout\Layout|array<string, mixed>|null $layout
      *
      * @return string
@@ -310,7 +310,7 @@ trait OutputOperations
      * `format()` with the writer losses as diagnostics (C2-W-134).
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Layout\Layout|array<string, mixed>|null $layout
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
@@ -331,8 +331,8 @@ trait OutputOperations
      * the caller's tree is not changed.
      *
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
      * @param \MarkupCarve\Carve\Html\DiffFragmentTargets|null $fragment The view a diff fragment `$input` is from.
      *
      * @return string
@@ -348,7 +348,7 @@ trait OutputOperations
         }
         $opts = $options instanceof TypedOptions
             ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
-            : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
+            : EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
         $opts->fragmentTargets = $fragment;
 
@@ -361,14 +361,14 @@ trait OutputOperations
 
     /**
      * @param \MarkupCarve\Carve\Node|array<string, mixed> $input
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      *
      * @throws \MarkupCarve\Carve\CarveRenderError
      *
      * @return string
      */
-    private static function treeHtml(Node|array $input, TypedOptions|array $options, Options $opts): string
+    private static function treeHtml(Node|array $input, TypedOptions|array $options, EngineOptions $opts): string
     {
         if (self::registeredTransforms($opts->extensions) !== []) {
             return self::transformedHtml($input, $options, $opts);
@@ -405,11 +405,11 @@ trait OutputOperations
      * GFM and Djot.
      *
      * @param string $input
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options `from`, `rawHtml`, `strictLosses`;
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options `from`, `rawHtml`, `strictLosses`;
      *   `math` enables dollar math for Markdown/GFM.
      *   `preserveHeadingIds` (Markdown/GFM/Djot, carve#7116) gives the published id of each heading in document order, and
      *   each id the renderer would not generate becomes the heading's authored id; another count throws `ImportInputError`.
-     * @param \MarkupCarve\Carve\Generated\Option\PhpImport|null $host PHP-only import switches.
+     * @param \MarkupCarve\Carve\Option\PhpImport|null $host PHP-only import switches.
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      * @throws \MarkupCarve\Carve\CarveRenderError ! An HTML or BBCode import with an unallowed loss under `strictLosses`.
@@ -449,7 +449,7 @@ trait OutputOperations
             $normalized = self::normalize($options);
             $importer = new BbcodeImporter();
             $importer->refuse(array_keys($normalized));
-            Options::from($normalized);
+            EngineOptions::from($normalized);
             $losses = array_filter(array_intersect_key($normalized, BbcodeImporter::LOSS_OPTIONS), (new JsonValue())->isJson(...));
             $bbcode = $importer->import($input, $losses);
 
@@ -474,7 +474,7 @@ trait OutputOperations
         $inlineFootnotes = self::hubFlag($options, 'inlineFootnotes', $format);
         $abbreviations = self::hubFlag($options, 'abbreviations', $format, $format === ImportFormat::Gfm);
         $options = self::normalize($options);
-        Options::from($options);
+        EngineOptions::from($options);
 
         return HubImporter::import(
             $input,

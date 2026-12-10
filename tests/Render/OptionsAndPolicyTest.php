@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Json\TreeDecoder;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**

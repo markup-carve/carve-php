@@ -6,38 +6,38 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
-use MarkupCarve\Carve\Ast\Generated\CitationGroup;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\LeafExtension;
-use MarkupCarve\Carve\Ast\Generated\Math;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CaptionNumber;
+use MarkupCarve\Carve\Ast\Node\CitationGroup;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\LeafExtension;
+use MarkupCarve\Carve\Ast\Node\Math;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\CarveRenderError;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Extension\UnresolvedClaim;
 use MarkupCarve\Carve\Extension\View\ViewRewrite;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedDepth;
 use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\RenderView;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
@@ -63,9 +63,9 @@ final class ReadonlyRenderView
     public ?Document $encoded = null;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $input
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
+     * @param \MarkupCarve\Carve\Ast\Node\Document $input
+     * @param \MarkupCarve\Carve\Options|null $options
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host
      * @param bool $origins Whether each snippet copy names its origin; the view a document transform gets does not
      *   (C2-X-053).
      *
@@ -237,7 +237,7 @@ final class ReadonlyRenderView
      * The view of a source parse with the render options (C2-X-053 hands it to the document transforms): the parse
      * itself unless a snippet use or a heading shift changes it. The view carries no snippet origins.
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\Document|null Null for the engine path.
+     * @return \MarkupCarve\Carve\Ast\Node\Document|null Null for the engine path.
      */
     public function ofParsed(Document $tree, Options $opts, string $source): ?Document
     {
@@ -261,7 +261,7 @@ final class ReadonlyRenderView
      * of each extension node keep the state `parse()` leaves them in, and the render resolves again those a renderer
      * claims (C2-X-032), so a source hands over the view its parse does.
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\Document|null Null for the engine path.
+     * @return \MarkupCarve\Carve\Ast\Node\Document|null Null for the engine path.
      */
     public function ofResolvedParse(Document $tree, Options $opts, string $source): ?Document
     {
@@ -390,8 +390,8 @@ final class ReadonlyRenderView
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param string|null $source
      * @param bool $snippets False when the parse saw no snippet definition or use.
      * @param bool $named Whether each copy names its origin.

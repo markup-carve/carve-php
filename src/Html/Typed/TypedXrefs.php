@@ -4,38 +4,38 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\BlockQuote;
-use MarkupCarve\Carve\Ast\Generated\Caption;
-use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
-use MarkupCarve\Carve\Ast\Generated\CellParagraph;
-use MarkupCarve\Carve\Ast\Generated\CitationDefinition;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
-use MarkupCarve\Carve\Ast\Generated\Delete;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Emphasis;
-use MarkupCarve\Carve\Ast\Generated\FigureGroup;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Highlight;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\Insert;
-use MarkupCarve\Carve\Ast\Generated\LeafExtension;
-use MarkupCarve\Carve\Ast\Generated\Line;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\SmallCaps;
-use MarkupCarve\Carve\Ast\Generated\Span;
-use MarkupCarve\Carve\Ast\Generated\Strike;
-use MarkupCarve\Carve\Ast\Generated\Strong;
-use MarkupCarve\Carve\Ast\Generated\Subscript;
-use MarkupCarve\Carve\Ast\Generated\Superscript;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\CaptionNumber;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\CitationDefinition;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Node\Delete;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Emphasis;
+use MarkupCarve\Carve\Ast\Node\FigureGroup;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Highlight;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\Insert;
+use MarkupCarve\Carve\Ast\Node\LeafExtension;
+use MarkupCarve\Carve\Ast\Node\Line;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
+use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Strike;
+use MarkupCarve\Carve\Ast\Node\Strong;
+use MarkupCarve\Carve\Ast\Node\Subscript;
+use MarkupCarve\Carve\Ast\Node\Superscript;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\Underline;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\Escape;
-use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 
 /**
@@ -52,7 +52,7 @@ final class TypedXrefs
     /**
      * Heading targets keep their node until their text is asked for.
      *
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\Heading|string>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\Heading|string>
      */
     private array $text = [];
 
@@ -76,8 +76,8 @@ final class TypedXrefs
     private ?Document $unscanned;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
-     * @param \MarkupCarve\Carve\Options $o
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
+     * @param \MarkupCarve\Carve\EngineOptions $o
      * @param \MarkupCarve\Carve\Html\Typed\TypedPlainText $written
      * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The heading ids and caption numbers of a
      * @param \MarkupCarve\Carve\Html\Typed\TypedExtensionView|null $extensionView

@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Enum\DirectiveKind;
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
-use MarkupCarve\Carve\Ast\Generated\Directive;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\Directive;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\RenderLog;
 
@@ -88,7 +88,7 @@ final class TypedDocumentWriter
      * The link definitions of the document's blocks (C2-B-085), whether one of them is a footnote, and the first
      * `footnotes` directive among them, which places the notes (C2-H-093).
      *
-     * @return array{0: bool, 1: \MarkupCarve\Carve\Ast\Generated\Directive|null}
+     * @return array{0: bool, 1: \MarkupCarve\Carve\Ast\Node\Directive|null}
      */
     private function facts(Document $doc): array
     {
@@ -169,7 +169,7 @@ final class TypedDocumentWriter
     /**
      * C2-H-026, C2-H-027: a heading closes the open sections of its level or below and opens its own.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Heading $heading
+     * @param \MarkupCarve\Carve\Ast\Node\Heading $heading
      * @param array<int> $open The levels of the open sections.
      * @param array<string> $out
      */

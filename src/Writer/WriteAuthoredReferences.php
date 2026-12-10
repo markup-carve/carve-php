@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Writer;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -298,12 +298,12 @@ trait WriteAuthoredReferences
      *
      * @param string $authored
      * @param array{int, int} $block The block in `$authored`.
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $authoredRead The read of `$authored` with offsets, taken
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $authoredRead The read of `$authored` with offsets, taken
      *   when first needed.
      * @param array<string, mixed> $options
      * @param string $source
      * @param array{int, int} $span The written block in `$source`.
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $writtenRead The read of `$source`, with offsets.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $writtenRead The read of `$source`, with offsets.
      * @param string $path
      */
     private function authoredBlock(

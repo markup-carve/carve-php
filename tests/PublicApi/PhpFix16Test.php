@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -19,7 +20,6 @@ use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;

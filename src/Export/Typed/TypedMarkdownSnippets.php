@@ -7,57 +7,57 @@ namespace MarkupCarve\Carve\Export\Typed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
-use MarkupCarve\Carve\Ast\Generated\Admonition;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\BlockQuote;
-use MarkupCarve\Carve\Ast\Generated\Caption;
-use MarkupCarve\Carve\Ast\Generated\CellParagraph;
-use MarkupCarve\Carve\Ast\Generated\Code;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
-use MarkupCarve\Carve\Ast\Generated\DefinitionList;
-use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
-use MarkupCarve\Carve\Ast\Generated\Delete;
-use MarkupCarve\Carve\Ast\Generated\Directive;
-use MarkupCarve\Carve\Ast\Generated\Div;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Emphasis;
-use MarkupCarve\Carve\Ast\Generated\FigureGroup;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Highlight;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\Insert;
-use MarkupCarve\Carve\Ast\Generated\LeafExtension;
-use MarkupCarve\Carve\Ast\Generated\Line;
-use MarkupCarve\Carve\Ast\Generated\LineBlock;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\ListItem;
-use MarkupCarve\Carve\Ast\Generated\ListNode;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\Ruby;
-use MarkupCarve\Carve\Ast\Generated\Section;
-use MarkupCarve\Carve\Ast\Generated\SmallCaps;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\Span;
-use MarkupCarve\Carve\Ast\Generated\Strike;
-use MarkupCarve\Carve\Ast\Generated\Strong;
-use MarkupCarve\Carve\Ast\Generated\Subscript;
-use MarkupCarve\Carve\Ast\Generated\Superscript;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableBody;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableFoot;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
-use MarkupCarve\Carve\Ast\Generated\TableRow;
-use MarkupCarve\Carve\Ast\Generated\Text;
-use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Admonition;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Node\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Node\Delete;
+use MarkupCarve\Carve\Ast\Node\Directive;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Emphasis;
+use MarkupCarve\Carve\Ast\Node\FigureGroup;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Highlight;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\Insert;
+use MarkupCarve\Carve\Ast\Node\LeafExtension;
+use MarkupCarve\Carve\Ast\Node\Line;
+use MarkupCarve\Carve\Ast\Node\LineBlock;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Ruby;
+use MarkupCarve\Carve\Ast\Node\Section;
+use MarkupCarve\Carve\Ast\Node\SmallCaps;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Strike;
+use MarkupCarve\Carve\Ast\Node\Strong;
+use MarkupCarve\Carve\Ast\Node\Subscript;
+use MarkupCarve\Carve\Ast\Node\Superscript;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
+use MarkupCarve\Carve\Ast\Node\TableHead;
+use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
@@ -79,7 +79,7 @@ final class TypedMarkdownSnippets
     /**
      * The first definition of each name in document order.
      *
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\SnippetDefinition>
      */
     private array $registry = [];
 
@@ -87,7 +87,7 @@ final class TypedMarkdownSnippets
      * The expanded includes around the first definition of each name, innermost first: a copy resolves in the
      * definition's file (C2-N-092).
      *
-     * @var array<string, array<int, \MarkupCarve\Carve\Ast\Generated\IncludeNode>>
+     * @var array<string, array<int, \MarkupCarve\Carve\Ast\Node\IncludeNode>>
      */
     private array $scopes = [];
 
@@ -209,7 +209,7 @@ final class TypedMarkdownSnippets
     /**
      * The first definition of each name, in document order.
      *
-     * @return list<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
+     * @return list<\MarkupCarve\Carve\Ast\Node\SnippetDefinition>
      */
     public function definitions(): array
     {
@@ -249,7 +249,7 @@ final class TypedMarkdownSnippets
      * Expander::registry(): definitions count where they stand, in containers and expanded includes too.
      *
      * @param array<object> $nodes
-     * @param array<int, \MarkupCarve\Carve\Ast\Generated\IncludeNode> $includes The expanded includes around them, innermost first.
+     * @param array<int, \MarkupCarve\Carve\Ast\Node\IncludeNode> $includes The expanded includes around them, innermost first.
      */
     private function register(array $nodes, array $includes): void
     {

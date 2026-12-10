@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -61,7 +61,7 @@ final class ReadonlyRenderViewTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Options|null}>
      */
     public static function expandedDocuments(): array
     {

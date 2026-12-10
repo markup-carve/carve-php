@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveEngine;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\OptionErrorReason;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;

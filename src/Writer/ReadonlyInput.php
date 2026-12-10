@@ -6,11 +6,11 @@ namespace MarkupCarve\Carve\Writer;
 
 use BackedEnum;
 use MarkupCarve\Carve\Ast\BlockContent;
-use MarkupCarve\Carve\Ast\Generated\Abbreviation;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
@@ -102,7 +102,7 @@ final class ReadonlyInput
     /**
      * `tree()`, with the form of each node it converts put in `$forms`.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $document
+     * @param \MarkupCarve\Carve\Ast\Node\Document $document
      * @param \WeakMap<object, array<string, DecodedValue>> $forms
      *
      * @return array<string, DecodedValue>

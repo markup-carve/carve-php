@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Merge;
 
 use JsonSerializable;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Json\TreeJsonValue;
 
 /**
@@ -16,7 +16,7 @@ final readonly class MergeResult implements JsonSerializable
     public MergeStatus $status;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $tree The merged tree, or null when the merge conflicted.
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $tree The merged tree, or null when the merge conflicted.
      * @param array<\MarkupCarve\Carve\Merge\MergeConflict> $conflicts
      */
     public function __construct(

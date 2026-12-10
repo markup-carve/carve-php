@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use WeakMap;
 
 /**
@@ -19,14 +19,14 @@ final class TypedCopyFiles
     /**
      * The expanded include around the definition, or the document for a definition in the top-level file.
      *
-     * @var \WeakMap<object, \MarkupCarve\Carve\Ast\Generated\IncludeNode|\MarkupCarve\Carve\Ast\Generated\Document>
+     * @var \WeakMap<object, \MarkupCarve\Carve\Ast\Node\IncludeNode|\MarkupCarve\Carve\Ast\Node\Document>
      */
     private WeakMap $files;
 
     /**
      * The include node of the view for each authored include the expansion rebuilt.
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\IncludeNode, \MarkupCarve\Carve\Ast\Generated\IncludeNode>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\IncludeNode, \MarkupCarve\Carve\Ast\Node\IncludeNode>
      */
     private WeakMap $placed;
 
@@ -38,7 +38,7 @@ final class TypedCopyFiles
 
     /**
      * @param object $copy A copied reference node.
-     * @param \MarkupCarve\Carve\Ast\Generated\IncludeNode|null $include The innermost expanded include around the
+     * @param \MarkupCarve\Carve\Ast\Node\IncludeNode|null $include The innermost expanded include around the
      *   definition, null in the top-level file.
      */
     public function set(object $copy, ?IncludeNode $include): void

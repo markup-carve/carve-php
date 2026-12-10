@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
-use MarkupCarve\Carve\Ast\Generated\Autolink;
-use MarkupCarve\Carve\Ast\Generated\Code;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\LiteralInline;
-use MarkupCarve\Carve\Ast\Generated\Math;
-use MarkupCarve\Carve\Ast\Generated\RawInline;
-use MarkupCarve\Carve\Ast\Generated\Text;
-use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\LiteralInline;
+use MarkupCarve\Carve\Ast\Node\Math;
+use MarkupCarve\Carve\Ast\Node\RawInline;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use function strlen;
 

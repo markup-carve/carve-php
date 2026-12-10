@@ -6,10 +6,10 @@ namespace MarkupCarve\Carve\Test\Html;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;

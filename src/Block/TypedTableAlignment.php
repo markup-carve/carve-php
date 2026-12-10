@@ -6,10 +6,10 @@ namespace MarkupCarve\Carve\Block;
 
 use MarkupCarve\Carve\Ast\Enum\TableAlign;
 use MarkupCarve\Carve\Ast\Enum\TableVerticalAlign;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableColumn;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
-use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\Ast\Node\TableHead;
+use MarkupCarve\Carve\Ast\Node\TableRow;
 
 /**
  * Resolves column alignment from readonly header cells and authored column declarations.

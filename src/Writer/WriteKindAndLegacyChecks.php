@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use LogicException;
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -348,7 +348,7 @@ trait WriteKindAndLegacyChecks
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      * @param array<string, array<int>> $removed
      * @param array<mixed>|null $firstBare
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $read
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $read
      * @param string|null $readPrint
      * @param array<string, string>|null $readParts
      * @param string|null $bareSource
@@ -481,7 +481,7 @@ trait WriteKindAndLegacyChecks
      * @param array<string, mixed> $options
      * @param array<string, array<int>> $removed
      * @param array<mixed>|null $firstBare
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $read
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $read
      * @param string|null $readPrint
      * @param array<string, string>|null $readParts
      * @param string|null $bareSource
@@ -491,7 +491,7 @@ trait WriteKindAndLegacyChecks
      *
      * @return array{
      *     array<string, array<int, true>>, string, array<int, GroupRange>|null,
-     *     \MarkupCarve\Carve\Ast\Generated\Document, string|null, array<string, string>|null
+     *     \MarkupCarve\Carve\Ast\Node\Document, string|null, array<string, string>|null
      * }
      */
     private function legacyBareRead(

@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Lint;
 
 use Closure;
 use Generator;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;

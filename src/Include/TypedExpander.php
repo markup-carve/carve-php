@@ -6,11 +6,11 @@ namespace MarkupCarve\Carve\Include;
 
 use Closure;
 use LogicException;
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TypedFrameBuilder;
@@ -23,8 +23,8 @@ use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Diagnostics\TypedFindingOrigin;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Diagnostics\TypedIdSpan;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\TypedDefinitions;
 use MarkupCarve\Carve\Utf8;
 use SplObjectStorage;
@@ -95,9 +95,9 @@ final class TypedExpander
     public array $sinks = [];
 
     /**
-     * @param \MarkupCarve\Carve\Options $options
+     * @param \MarkupCarve\Carve\EngineOptions $options
      * @param bool $positions
-     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $headingIds
+     * @param \MarkupCarve\Carve\Option\HeadingIds $headingIds
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs of the render
      *   the parse runs in, which heading ids resolve with.
      */

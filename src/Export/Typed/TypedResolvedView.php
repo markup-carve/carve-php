@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\DistinctNodes;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\Typed\TypedResultWriter;
 use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Json\TypedDepth;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\HeadingIds;
 
 /**
  * Engine::resolvedTree() for an export of a readonly tree whose results it cannot take from a parse: the snippet uses
@@ -32,9 +32,9 @@ final class TypedResolvedView
     public readonly Document $document;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
-     * @param \MarkupCarve\Carve\Options $o
-     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds|null $parsed The value a parse resolved the tree with.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $doc
+     * @param \MarkupCarve\Carve\EngineOptions $o
+     * @param \MarkupCarve\Carve\Option\HeadingIds|null $parsed The value a parse resolved the tree with.
      * @param bool $export Expand the snippet uses and resolve with the heading ids of the tree's parse, as an export
      *   does (C2-H-022, C2-H-131); the editor bridge keeps the authored uses and resolves with `$o` as given.
      */

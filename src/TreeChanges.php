@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTreeCheck;
 use MarkupCarve\Carve\Merge\MergeResult;
 use MarkupCarve\Carve\Merge\TreeMerge;
+use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Preservation\TablePreservation;
 use MarkupCarve\Carve\Preservation\TablePreservationOptions;
 use MarkupCarve\Carve\Preservation\TableTarget;
@@ -72,7 +72,7 @@ final class TreeChanges
     }
 
     /**
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Options|null $options
      * @param array<string> $allowed
      *
      * @throws \MarkupCarve\Carve\CarveOptionError An option outside `$allowed`.

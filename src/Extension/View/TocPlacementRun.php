@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
-use MarkupCarve\Carve\Ast\Generated\ListNode;
-use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use function count;
 use function is_array;
@@ -62,7 +62,7 @@ final class TocPlacementRun
      * @param int $depth
      * @param int $authored
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\ListNode|null
+     * @return \MarkupCarve\Carve\Ast\Node\ListNode|null
      */
     public function listFor(array $window, int $depth, int $authored): ?ListNode
     {
@@ -127,7 +127,7 @@ final class TocPlacementRun
     }
 
     /**
-     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Generated\Text $inline
+     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Node\Text $inline
      */
     private function plainText(object $inline): bool
     {

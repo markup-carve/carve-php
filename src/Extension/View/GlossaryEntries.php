@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension\View;
 
-use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use SplObjectStorage;
 
 /**
@@ -26,7 +26,7 @@ final class GlossaryEntries
     private array $slugs = [];
 
     /**
-     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Generated\DefinitionTerm, string>
+     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node\DefinitionTerm, string>
      */
     private SplObjectStorage $ids;
 

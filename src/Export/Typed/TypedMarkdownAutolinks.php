@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Export\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\Autolink;
-use MarkupCarve\Carve\Ast\Generated\Comment;
-use MarkupCarve\Carve\Ast\Generated\HardBreak;
-use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\SoftBreak;
-use MarkupCarve\Carve\Ast\Generated\Span;
-use MarkupCarve\Carve\Ast\Generated\Symbol;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Export\MarkdownAutolinks;
 
 /**

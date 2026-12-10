@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Block;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
-use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Caption;
 
 /**
  * A caption and every node below it without source positions.

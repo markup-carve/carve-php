@@ -5,18 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Ast\EditorSession;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Table;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\TreeTypography;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\SlotCopies;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Option\PhpImport;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\ReadonlyDiff;
@@ -42,6 +38,10 @@ use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Merge\MergeResult;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\PhpImport;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Output\WriterRegistry;
 use MarkupCarve\Carve\Preservation\TablePreservationOptions;
 use MarkupCarve\Carve\Preservation\TablePreservationOutput;
@@ -82,13 +82,13 @@ final class Carve
      */
     public const NODE_TYPES = ['block' => NodeType::BLOCK, 'inline' => NodeType::INLINE];
 
-    private static ?Options $defaultParseOptions = null;
+    private static ?EngineOptions $defaultParseOptions = null;
 
     /**
      * Parse and resolve: the tree of a source.
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Options|null $options
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      */
     public static function parse(string $source, ?TypedOptions $options = null, bool $positions = true): Document
@@ -100,7 +100,7 @@ final class Carve
      * Parse and resolve, with the entries of the parse channel (C2-A-173).
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Options|null $options
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      */
     public static function parseWithDiagnostics(string $source, ?TypedOptions $options = null, bool $positions = true): ParseResult
@@ -112,7 +112,7 @@ final class Carve
      * Parse and resolve, with the source-layout record of the input (C2-L-001, C2-L-003: the tree is the same).
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Options|null $options
      * @param bool $positions Whether the returned tree carries source positions (C2-A-138).
      */
     public static function parseWithLayout(string $source, ?TypedOptions $options = null, bool $positions = true): LayoutResult
@@ -195,10 +195,10 @@ final class Carve
     /**
      * C2-X-053 to C2-X-055: run named host passes on a copied resolved view before HTML rendering.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
+     * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host
+     * @param \MarkupCarve\Carve\Options|null $options
      */
     public static function renderWithDocumentTransforms(
         Document|string $input,
@@ -326,8 +326,8 @@ final class Carve
     /**
      * C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Options|null $options
      * @param \MarkupCarve\Carve\Layout\Layout|string|null $layout The source-layout sidecar, typed or as JSON; a record
      *   C2-L-058 refuses throws `CarveLayoutError` and nothing is written. Null writes the defaults (C2-L-015).
      */
@@ -339,8 +339,8 @@ final class Carve
     /**
      * `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Options|null $options
      * @param \MarkupCarve\Carve\Layout\Layout|string|null $layout As for `write()`.
      */
     public static function writeWithDiagnostics(
@@ -363,7 +363,7 @@ final class Carve
      * C2-W-100: parse and write again.
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Options|null $options
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      */
     public static function format(string $source, ?TypedOptions $options = null, ?Layout $layout = null): string
@@ -375,7 +375,7 @@ final class Carve
      * `format()` with the writer losses as diagnostics (C2-W-134).
      *
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Options|null $options
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      */
     public static function formatWithDiagnostics(string $source, ?TypedOptions $options = null, ?Layout $layout = null): WriteResult
@@ -440,11 +440,11 @@ final class Carve
     /**
      * Applies a JSON Patch to the encoded tree and decodes the result; `$tree` is not changed.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<\MarkupCarve\Carve\Json\PatchOperation> $patch A stored patch reads in with
      *   `PatchOperationReader::fromJson()`.
      * @param string|null $fingerprint The `treeFingerprint` of the tree the patch was made against.
-     * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`, as for `decodeTree()`.
+     * @param \MarkupCarve\Carve\Options|null $options `extensions`, as for `decodeTree()`.
      */
     public static function applyPatch(
         Document $tree,
@@ -465,10 +465,10 @@ final class Carve
     /**
      * C2-T-063: merges two revisions of a common tree; the result holds a tree without positions, or the conflicts.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $base
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $ours
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $theirs
-     * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`, as for `decodeTree()`.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $base
+     * @param \MarkupCarve\Carve\Ast\Node\Document $ours
+     * @param \MarkupCarve\Carve\Ast\Node\Document $theirs
+     * @param \MarkupCarve\Carve\Options|null $options `extensions`, as for `decodeTree()`.
      */
     public static function mergeTree(Document $base, Document $ours, Document $theirs, ?TypedOptions $options = null): MergeResult
     {
@@ -583,7 +583,7 @@ final class Carve
      * C2-A-188: reads the JSON of a 3.0 tree or envelope.
      *
      * @param string $json
-     * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`.
+     * @param \MarkupCarve\Carve\Options|null $options `extensions`.
      * @param \MarkupCarve\Carve\Json\AnnotationRanges|null $annotations The annotation-range sidecar (C2-T-005).
      */
     public static function decodeTree(string $json, ?TypedOptions $options = null, ?AnnotationRanges $annotations = null): Document
@@ -606,8 +606,8 @@ final class Carve
      * C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise. A
      * string is the tree's JSON.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $tree
-     * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`.
+     * @param \MarkupCarve\Carve\Ast\Node\Document|string $tree
+     * @param \MarkupCarve\Carve\Options|null $options `extensions`.
      * @param \MarkupCarve\Carve\Json\AnnotationRanges|null $annotations The annotation-range sidecar (C2-T-005).
      */
     public static function validateTree(Document|string $tree, ?TypedOptions $options = null, ?AnnotationRanges $annotations = null): void
@@ -624,9 +624,9 @@ final class Carve
     /**
      * C2-T-061 (staged): a fresh tree with literal Unicode punctuation in its prose text; `$document` is unchanged.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $document
+     * @param \MarkupCarve\Carve\Ast\Node\Document $document
      * @param string $locale Matched as C2-X-075.
-     * @param \MarkupCarve\Carve\Generated\Options|null $options `extensions`, as for `validateTree()`.
+     * @param \MarkupCarve\Carve\Options|null $options `extensions`, as for `validateTree()`.
      */
     public static function smartTypographyTree(Document $document, string $locale = 'en', ?TypedOptions $options = null): Document
     {

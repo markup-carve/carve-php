@@ -56,7 +56,7 @@ final class ApiRewriterGenerator
     {
         $groups = [];
         foreach ($this->paths as $kind => $paths) {
-            $class = self::AST . 'Generated\\' . $this->nodeClasses[$kind];
+            $class = self::AST . 'Node\\' . $this->nodeClasses[$kind];
             $body = $this->ownerBody($class, $this->trie($paths, ''), '$node', false);
             $groups[$body][] = $class;
         }
@@ -316,7 +316,7 @@ final class ApiRewriterGenerator
 
     private function isNode(string $type): bool
     {
-        return in_array($type, self::NODE_TYPES, true) || str_starts_with($type, self::AST . 'Generated\\');
+        return in_array($type, self::NODE_TYPES, true) || str_starts_with($type, self::AST . 'Node\\');
     }
 
     /** @return array{name: string, php: string, doc: ?string} */

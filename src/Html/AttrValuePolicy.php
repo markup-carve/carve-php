@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Options;
 
 /**
  * The name and value tests the attribute writer applies to authored attributes (C2-H-116, C2-H-161, C2-H-162).
@@ -36,7 +36,7 @@ final class AttrValuePolicy
      *
      * @param string $lower
      * @param string $value
-     * @param \MarkupCarve\Carve\Options|null $o
+     * @param \MarkupCarve\Carve\EngineOptions|null $o
      *
      * @return bool
      */

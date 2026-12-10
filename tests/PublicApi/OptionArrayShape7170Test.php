@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Generated\Option\Includes;
-use MarkupCarve\Carve\Generated\Option\PhpImport;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Option\Renderers;
-use MarkupCarve\Carve\Generated\Option\Social;
-use MarkupCarve\Carve\Generated\Option\StandardRenderer;
-use MarkupCarve\Carve\Generated\Option\UrlPolicy;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\PhpImport;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Option\Renderers;
+use MarkupCarve\Carve\Option\Social;
+use MarkupCarve\Carve\Option\StandardRenderer;
+use MarkupCarve\Carve\Option\UrlPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;

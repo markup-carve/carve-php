@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Inline\Chars;
-use MarkupCarve\Carve\Options;
 
 /**
  * Link, image and reference carrier assembly for one HTML import.

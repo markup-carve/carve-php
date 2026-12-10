@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\CarveException;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
+use MarkupCarve\Carve\Option\ImportFormat;
 use RuntimeException;
 use Throwable;
 

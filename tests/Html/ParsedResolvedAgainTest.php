@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
 final class ParsedResolvedAgainTest extends TestCase
 {
     /**
-     * @return array<string, array{string, \MarkupCarve\Carve\Generated\Options}>
+     * @return array<string, array{string, \MarkupCarve\Carve\Options}>
      */
     public static function documents(): array
     {

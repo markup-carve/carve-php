@@ -5,22 +5,22 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Div;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Writer\ReadbackParse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -180,7 +180,7 @@ final class ClaimBeforeResolutionTest extends TestCase
 
     /**
      * @param string $source
-     * @param \Closure(\MarkupCarve\Carve\Ast\Generated\Div): \MarkupCarve\Carve\Ast\Generated\BlockExtension $transform
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\Div): \MarkupCarve\Carve\Ast\Node\BlockExtension $transform
      * @param bool $withoutPositions Compare with the engine tree without the positions it leaks into an unpositioned tree.
      */
     private function assertEngineTree(string $source, Closure $transform, bool $withoutPositions = false): string
@@ -238,7 +238,7 @@ final class ClaimBeforeResolutionTest extends TestCase
     }
 
     /**
-     * @param \Closure(\MarkupCarve\Carve\Ast\Generated\Div): list<string|int|null> $record
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\Div): list<string|int|null> $record
      */
     private function definition(Closure $record): ExtensionDefinition
     {

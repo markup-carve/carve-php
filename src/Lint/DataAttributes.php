@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
-use MarkupCarve\Carve\Ast\Generated\Comment;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableBody;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableFoot;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
-use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
+use MarkupCarve\Carve\Ast\Node\TableHead;
+use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\AttributeParser;
@@ -438,7 +438,7 @@ final class DataAttributes
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Table $table
+     * @param \MarkupCarve\Carve\Ast\Node\Table $table
      * @param class-string $group
      */
     private static function groupRows(Table $table, string $group): int

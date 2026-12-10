@@ -4,26 +4,26 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Html;
 
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\CarveRenderError;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Option\Includes;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Option\RenderMode;
-use MarkupCarve\Carve\Generated\Option\Social;
-use MarkupCarve\Carve\Generated\Option\SoftBreak;
-use MarkupCarve\Carve\Generated\Option\UrlPolicy;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\Options as EngineOptions;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Option\RenderMode;
+use MarkupCarve\Carve\Option\Social;
+use MarkupCarve\Carve\Option\SoftBreak;
+use MarkupCarve\Carve\Option\UrlPolicy;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -168,7 +168,7 @@ final class TypedHtmlRendererTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Options|null}>
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Options|null}>
      */
     public static function documents(): array
     {

@@ -5,23 +5,23 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Preservation;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\ExportOptionNames;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\RegisteredTransforms;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTreeCheck;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options as TypedOptions;
 
 /**
  * C2-T-074, C2-T-075: the table preservation report, alone or with the render of the same tree.
@@ -55,7 +55,7 @@ final class TablePreservation
     /**
      * @param \MarkupCarve\Carve\Preservation\TableTarget|string $target
      * @param array<string, DecodedValue> $options The array form of `$typed` and `$run`.
-     * @param \MarkupCarve\Carve\Generated\Options|null $typed The options of the target renderer.
+     * @param \MarkupCarve\Carve\Options|null $typed The options of the target renderer.
      * @param \MarkupCarve\Carve\Preservation\TablePreservationOptions|null $run
      *
      * @throws \MarkupCarve\Carve\CarveOptionError Before the tree is read.

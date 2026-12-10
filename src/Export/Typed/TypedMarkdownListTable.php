@@ -6,25 +6,25 @@ namespace MarkupCarve\Carve\Export\Typed;
 
 use MarkupCarve\Carve\Ast\Enum\TableAlign;
 use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\BlockQuote;
-use MarkupCarve\Carve\Ast\Generated\Caption;
-use MarkupCarve\Carve\Ast\Generated\CellParagraph;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\Div;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\ListItem;
-use MarkupCarve\Carve\Ast\Generated\ListNode;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\Section;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableBody;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableColumn;
-use MarkupCarve\Carve\Ast\Generated\TableRow;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Section;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use SplObjectStorage;
 
@@ -69,7 +69,7 @@ final class TypedMarkdownListTable
     /**
      * The span cells this builder made, which report their loss on the list item they stand for.
      *
-     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Generated\TableCell, \MarkupCarve\Carve\Ast\Generated\ListItem>
+     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node\TableCell, \MarkupCarve\Carve\Ast\Node\ListItem>
      */
     private SplObjectStorage $spans;
 
@@ -135,7 +135,7 @@ final class TypedMarkdownListTable
     /**
      * Every list in a row gives cells; any other block joins the cell before it (0.1.17).
      *
-     * @return array<array{0: \MarkupCarve\Carve\Ast\Generated\ListItem, 1: array<int, \MarkupCarve\Carve\Ast\Node>}>|null
+     * @return array<array{0: \MarkupCarve\Carve\Ast\Node\ListItem, 1: array<int, \MarkupCarve\Carve\Ast\Node>}>|null
      */
     private function rowEntries(ListItem $row): ?array
     {
@@ -174,7 +174,7 @@ final class TypedMarkdownListTable
     }
 
     /**
-     * @return array{0: array<int, \MarkupCarve\Carve\Ast\Generated\TableRow>, 1: int}|null
+     * @return array{0: array<int, \MarkupCarve\Carve\Ast\Node\TableRow>, 1: int}|null
      */
     private function rowsOf(ListNode $outer, ?Attributes $attrs): ?array
     {
@@ -223,7 +223,7 @@ final class TypedMarkdownListTable
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\ListItem $item
+     * @param \MarkupCarve\Carve\Ast\Node\ListItem $item
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
      * @param bool $header
      */
@@ -245,7 +245,7 @@ final class TypedMarkdownListTable
     /**
      * A cell is a span mark only as the bare `^` or `<`; an escaped `\^` spans two source bytes and stays text.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\ListItem $item
+     * @param \MarkupCarve\Carve\Ast\Node\ListItem $item
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $blocks
      */
     private function span(ListItem $item, array $blocks): ?string

@@ -6,9 +6,9 @@ declare(strict_types=1);
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
-use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Import\ImportInputError;
+use MarkupCarve\Carve\Option\ImportFormat;
+use MarkupCarve\Carve\Option\PhpImport;
 
 $src = dirname(__DIR__, 3) . '/src/';
 spl_autoload_register(static function (string $class) use ($src): void {

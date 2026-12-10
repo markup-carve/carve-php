@@ -6,24 +6,24 @@ namespace MarkupCarve\Carve\Html\Typed\Diff;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
-use MarkupCarve\Carve\Ast\Generated\BlockQuote;
-use MarkupCarve\Carve\Ast\Generated\CellParagraph;
-use MarkupCarve\Carve\Ast\Generated\DefinitionList;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\ListNode;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\SoftBreak;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\CarveRenderError;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
+use MarkupCarve\Carve\Option\RenderProfile;
 
 /**
  * C2-H-219 to C2-H-222 on readonly nodes: one diff of two trees that are their own render views. A fragment is the
@@ -64,14 +64,14 @@ final class TypedDiffRenderer
     private array $inner = [];
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $old
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $next
+     * @param \MarkupCarve\Carve\Ast\Node\Document $old
+     * @param \MarkupCarve\Carve\Ast\Node\Document $next
      * @param \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer $oldHtml The renderer with the old-only options.
      * @param \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer $nextHtml
      * @param \MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup $markup
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $oldTargets The view `$old` is the profile form of; its
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $oldTargets The view `$old` is the profile form of; its
      *   cross-reference targets, which a degraded heading or caption no longer holds.
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $nextTargets The same for `$next`.
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $nextTargets The same for `$next`.
      */
     public function __construct(
         private readonly Document $old,

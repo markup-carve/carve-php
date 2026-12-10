@@ -85,10 +85,10 @@ final class ApiGenerator
             }
             $class = $this->nodeName($name);
             $base = $this->baseFor($name);
-            $this->files["src/Ast/Generated/$class.php"] = $this->emitClass(
+            $this->files["src/Ast/Node/$class.php"] = $this->emitClass(
                 $class,
                 $definition,
-                'MarkupCarve\\Carve\\Ast\\Generated',
+                'MarkupCarve\\Carve\\Ast\\Node',
                 $base,
                 'return \\MarkupCarve\\Carve\\Ast\\NodeType::' . $class . ';',
                 isset($this->blocks[$name], $this->inlines[$name])
@@ -577,7 +577,7 @@ PHP
             $ref = $schema['$ref'];
             $class = $this->name(basename($ref));
             if (str_starts_with($ref, '#/$defs/')) {
-                return $this->info('\\MarkupCarve\\Carve\\Ast\\Generated\\' . $this->nodeName(basename($ref)));
+                return $this->info('\\MarkupCarve\\Carve\\Ast\\Node\\' . $this->nodeName(basename($ref)));
             }
             return $this->describeDefinition($class);
         }
@@ -866,14 +866,14 @@ PHP
     {
         $constant = strtoupper((string) preg_replace('/(?<!^)[A-Z]/', '_$0', $name)) . '_CLASSES';
         $classes = array_map(
-            fn (string $kind): string => '\\MarkupCarve\\Carve\\Ast\\Generated\\' . $this->nodeName($kind) . '::class => true',
+            fn (string $kind): string => '\\MarkupCarve\\Carve\\Ast\\Node\\' . $this->nodeName($kind) . '::class => true',
             $nodeTypes,
         );
         $this->classConstants[] = "    /** @var array<class-string, true> */\n    private const $constant = [\n        " . implode(",\n        ", $classes) . ",\n    ];\n\n";
         $condition = "!isset(self::{$constant}[get_debug_type(\$item)])";
         $mode = $schema['items']['not']['properties']['mode']['const'] ?? null;
         if (is_string($mode)) {
-            $condition .= "\n                || (\$item instanceof \\MarkupCarve\\Carve\\Ast\\Generated\\SnippetUse && \$item->mode === "
+            $condition .= "\n                || (\$item instanceof \\MarkupCarve\\Carve\\Ast\\Node\\SnippetUse && \$item->mode === "
                 . $this->snippetMode($mode) . ')';
         }
         return "foreach (\$$name as \$item) {\n            if ($condition) {\n                "

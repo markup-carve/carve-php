@@ -8,11 +8,12 @@ use Closure;
 use LogicException;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
-use MarkupCarve\Carve\Generated\Option\PhpImport;
-use MarkupCarve\Carve\Generated\Option\Platform;
-use MarkupCarve\Carve\Generated\Option\RuleState;
+use MarkupCarve\Carve\Option\PhpImport;
+use MarkupCarve\Carve\Option\Platform;
+use MarkupCarve\Carve\Option\RuleState;
 use MarkupCarve\Carve\OptionErrorReason;
-use MarkupCarve\Carve\Options as LegacyOptions;
+use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\EngineOptions as LegacyOptions;
 
 /**
  * The engine forms of one public `Options`: the validated engine options, per-stage checks and the array forms the

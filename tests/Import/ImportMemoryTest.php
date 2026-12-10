@@ -32,8 +32,8 @@ final class ImportMemoryTest extends TestCase
             ? '"<p>" . str_repeat(' . var_export($part, true) . ', 13000) . "</p>"'
             : 'str_repeat(' . var_export($part, true) . ', 16000)';
         $program = 'require ' . var_export($autoload, true) . '; '
-            . '$host = new \\MarkupCarve\\Carve\\Generated\\Option\\PhpImport('
-            . '\\MarkupCarve\\Carve\\Generated\\Option\\ImportFormat::from(' . var_export($from, true) . ')); '
+            . '$host = new \\MarkupCarve\\Carve\\Option\\PhpImport('
+            . '\\MarkupCarve\\Carve\\Option\\ImportFormat::from(' . var_export($from, true) . ')); '
             . '$result = \\MarkupCarve\\Carve\\Carve::importDocument(' . $source . ', null, $host); '
             . '$first = $result->tree->children[0]; '
             . 'echo count($result->tree->children), ":", $first->type()->value, ":", $first->children[0]->type()->value;';

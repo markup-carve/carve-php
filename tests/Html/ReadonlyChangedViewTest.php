@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Html;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\Navigation;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -43,7 +43,7 @@ final class ReadonlyChangedViewTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string, \MarkupCarve\Carve\Generated\Options|null, string}>
+     * @return array<string, array{string, \MarkupCarve\Carve\Options|null, string}>
      */
     public static function changedViews(): array
     {

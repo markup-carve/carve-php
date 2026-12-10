@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Option\UrlPolicy;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use MarkupCarve\Carve\Test\Support\Opts;

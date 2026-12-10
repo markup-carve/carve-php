@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -22,7 +22,7 @@ use PHPUnit\Framework\TestCase;
 final class TypedProfileRenderTest extends TestCase
 {
     /**
-     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Option\RenderProfile}>
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Option\RenderProfile}>
      */
     public static function documents(): array
     {
@@ -128,7 +128,7 @@ final class TypedProfileRenderTest extends TestCase
     /**
      * A degraded block in a note is laid out by the readonly path as the engine lays it out.
      *
-     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Generated\Option\RenderProfile}>
+     * @return array<string, array{0: string, 1: \MarkupCarve\Carve\Option\RenderProfile}>
      */
     public static function noteDocuments(): array
     {

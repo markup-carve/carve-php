@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Json\TypedTree;
@@ -37,11 +37,11 @@ final readonly class EngineViewTransform implements ViewTransform
      * beyond 2^53). A result equal to the view leaves the view; a top-level block equal to one of the view's keeps the
      * view's node, so a copy or a carrier of the view stays the node the render knows.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $view
+     * @param \MarkupCarve\Carve\Ast\Node\Document $view
      * @param array{}|array{extensions: array<int|string, \MarkupCarve\Carve\Extension\ExtensionDefinition|string>} $readerOptions
      *   The options of `TreeReader::check()`.
      * @param string|null $source The main source, which the offsets of a node the transform builds are read against.
-     * @param (\Closure(\MarkupCarve\Carve\Ast\Generated\SnippetDefinition): void)|null $authored Told each definition
+     * @param (\Closure(\MarkupCarve\Carve\Ast\Node\SnippetDefinition): void)|null $authored Told each definition
      *   of the result that is one of the view's (C2-N-095).
      *
      * @throws \UnexpectedValueException

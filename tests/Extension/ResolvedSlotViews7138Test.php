@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -131,7 +131,7 @@ final class ResolvedSlotViews7138Test extends TestCase
      * @param string $source
      * @param array<string> $extensions
      *
-     * @return array<string, \Closure(): (\MarkupCarve\Carve\Ast\Generated\Document|string)>
+     * @return array<string, \Closure(): (\MarkupCarve\Carve\Ast\Node\Document|string)>
      */
     private static function inputs(string $source, array $extensions): array
     {
@@ -145,9 +145,9 @@ final class ResolvedSlotViews7138Test extends TestCase
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
+     * @param \MarkupCarve\Carve\Ast\Node\Document|string $input
+     * @param \MarkupCarve\Carve\Options|null $options
+     * @param \MarkupCarve\Carve\Option\PhpRender|null $host
      */
     private static function transformView(Document|string $input, ?Options $options, ?PhpRender $host): string
     {

@@ -10,7 +10,7 @@ declare(strict_types=1);
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\EngineOptions as Options;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 

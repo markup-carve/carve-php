@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\BlockQuote;
-use MarkupCarve\Carve\Ast\Generated\Div;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Emphasis;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Emphasis;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\AnsiExporter;
@@ -30,7 +30,7 @@ use PHPUnit\Framework\TestCase;
 final class ReadonlyTreeDepthTest extends TestCase
 {
     /**
-     * @return array<string, array{\Closure(\MarkupCarve\Carve\Ast\Generated\Document): mixed}>
+     * @return array<string, array{\Closure(\MarkupCarve\Carve\Ast\Node\Document): mixed}>
      */
     public static function paths(): array
     {

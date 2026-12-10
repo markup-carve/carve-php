@@ -9,16 +9,16 @@ use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Enum\XrefDisplay;
 use MarkupCarve\Carve\Ast\Enum\XrefNamespace;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\Generated\Text;
-use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Node\Xref;
 use SplObjectStorage;
 use function count;
 
@@ -45,7 +45,7 @@ final class HeadingTitles
     /**
      * The heading each text was read from.
      *
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\Heading>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\Heading>
      */
     private array $sources = [];
 
@@ -182,7 +182,7 @@ final class HeadingTitles
     /**
      * The links that are references a heading resolved (C2-H-083), before or after `freezeReferences()`.
      *
-     * @return list<\MarkupCarve\Carve\Ast\Generated\Link>
+     * @return list<\MarkupCarve\Carve\Ast\Node\Link>
      */
     public function headingReferences(Document $view): array
     {
@@ -214,7 +214,7 @@ final class HeadingTitles
     /**
      * Whether a link definition decides the reference: one of its own file, else of a file further out (C2-N-054).
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Link $link
+     * @param \MarkupCarve\Carve\Ast\Node\Link $link
      * @param string $key
      * @param array<string, true> $definitions The keys of the document.
      * @param array<string, array<string, true>> $included The keys of each included file.
@@ -253,10 +253,10 @@ final class HeadingTitles
      * each one to a heading read here becomes a direct link with the text from before the edit. `$numbered` may
      * replace a cross-reference first, given its key.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $view
-     * @param (\Closure(\MarkupCarve\Carve\Ast\Generated\Xref, string): (\MarkupCarve\Carve\Ast\Generated\Link|null))|null $numbered
+     * @param \MarkupCarve\Carve\Ast\Node\Document $view
+     * @param (\Closure(\MarkupCarve\Carve\Ast\Node\Xref, string): (\MarkupCarve\Carve\Ast\Node\Link|null))|null $numbered
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\Document
+     * @return \MarkupCarve\Carve\Ast\Node\Document
      */
     public function freezeCrossReferences(Document $view, ?Closure $numbered = null): Document
     {
@@ -315,10 +315,10 @@ final class HeadingTitles
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Xref $xref
+     * @param \MarkupCarve\Carve\Ast\Node\Xref $xref
      * @param list<\MarkupCarve\Carve\Ast\InlineContent> $children
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\Link
+     * @return \MarkupCarve\Carve\Ast\Node\Link
      */
     public function crossReferenceLink(Xref $xref, array $children): Link
     {

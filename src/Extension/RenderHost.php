@@ -8,9 +8,9 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Extension\Output\Content;
-use MarkupCarve\Carve\Generated\Option\RenderMode;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Option\UrlPolicy;
+use MarkupCarve\Carve\Option\RenderMode;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\UrlPolicy;
 
 /**
  * C2-X-033: what an extension renderer receives beside its node. The engine builds it for each call; a renderer returns
@@ -23,9 +23,9 @@ final readonly class RenderHost
      *
      * @param \MarkupCarve\Carve\Extension\HostServices $services
      * @param array<string, string> $labels The `labels` render option (C2-H-125).
-     * @param \MarkupCarve\Carve\Generated\Option\RenderProfile $profile
-     * @param \MarkupCarve\Carve\Generated\Option\UrlPolicy $urlPolicy
-     * @param \MarkupCarve\Carve\Generated\Option\RenderMode $mode C2-H-122.
+     * @param \MarkupCarve\Carve\Option\RenderProfile $profile
+     * @param \MarkupCarve\Carve\Option\UrlPolicy $urlPolicy
+     * @param \MarkupCarve\Carve\Option\RenderMode $mode C2-H-122.
      * @param bool $sourceLines The effective `sourceLines` render option.
      * @param int $blockDepth The indent of the current block in two-space units (C2-H-042).
      * @param bool $captioned The host writes the output inside the figure of a claimed code block's caption (C2-X-082).

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Preservation;
 
 use MarkupCarve\Carve\Ast\Enum\TableCellSpan;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableBody;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableFoot;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
-use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
+use MarkupCarve\Carve\Ast\Node\TableHead;
+use MarkupCarve\Carve\Ast\Node\TableRow;
 
 /**
  * The column each head cell starts in, placed as the resolver places them (C2-A-093, C2-B-174): past the slots spans
@@ -26,7 +26,7 @@ final class TableHeadGrid
     private const MAX_SPAN = 1000;
 
     /**
-     * @var array<array{0: \MarkupCarve\Carve\Ast\Generated\TableRow, 1: bool}> Each row and whether it is in the head.
+     * @var array<array{0: \MarkupCarve\Carve\Ast\Node\TableRow, 1: bool}> Each row and whether it is in the head.
      */
     private array $rows = [];
 
@@ -45,7 +45,7 @@ final class TableHeadGrid
     private array $pending = [];
 
     /**
-     * @var array<array{0: \MarkupCarve\Carve\Ast\Generated\TableCell, 1: int}>
+     * @var array<array{0: \MarkupCarve\Carve\Ast\Node\TableCell, 1: int}>
      */
     private array $head = [];
 
@@ -77,7 +77,7 @@ final class TableHeadGrid
     /**
      * The head cells in order, each with its column.
      *
-     * @return array<array{0: \MarkupCarve\Carve\Ast\Generated\TableCell, 1: int}>
+     * @return array<array{0: \MarkupCarve\Carve\Ast\Node\TableCell, 1: int}>
      */
     public function headCells(): array
     {
@@ -156,7 +156,7 @@ final class TableHeadGrid
     /**
      * The rows and columns a cell takes before its row span is decided, and the columns it spans.
      *
-     * @param array<\MarkupCarve\Carve\Ast\Generated\TableCell> $cells
+     * @param array<\MarkupCarve\Carve\Ast\Node\TableCell> $cells
      * @param int $at
      *
      * @return array{0: int, 1: int, 2: int}

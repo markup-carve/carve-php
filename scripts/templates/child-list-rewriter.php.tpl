@@ -40,7 +40,7 @@ final readonly class ChildListRewriter
     /**
      * Rewrites a document, visiting extension slots in the order its extension declarations give.
      */
-    public function document(\MarkupCarve\Carve\Ast\Generated\Document $document): \MarkupCarve\Carve\Ast\Generated\Document
+    public function document(\MarkupCarve\Carve\Ast\Node\Document $document): \MarkupCarve\Carve\Ast\Node\Document
     {
         $order = [];
         foreach ($document->extensions ?? [] as $extension) {

@@ -6,11 +6,11 @@ namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Option\Includes;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Option\RuleState;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\RuleState;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 

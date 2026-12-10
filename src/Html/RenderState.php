@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
@@ -250,7 +250,7 @@ final class RenderState
 
     /**
      * @param \MarkupCarve\Carve\Node $doc
-     * @param \MarkupCarve\Carve\Options $o
+     * @param \MarkupCarve\Carve\EngineOptions $o
      * @param \MarkupCarve\Carve\Html\Profile|null $profile
      * @param \MarkupCarve\Carve\Resolve\Facts|null $facts The lists of the resolve of this tree, in place of a walk.
      * @param string|null $source The source used for optional line annotations.

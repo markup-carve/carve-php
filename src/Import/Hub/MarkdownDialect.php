@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\HtmlNode;
 use MarkupCarve\Carve\Import\HtmlParser;
 use MarkupCarve\Carve\Import\Notes;
+use MarkupCarve\Carve\Options;
 use Throwable;
 
 /**

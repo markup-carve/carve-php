@@ -6,14 +6,14 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableBody;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableFoot;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
-use MarkupCarve\Carve\Ast\Generated\TableRow;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
+use MarkupCarve\Carve\Ast\Node\TableHead;
+use MarkupCarve\Carve\Ast\Node\TableRow;
 
 /**
  * Tables of readonly nodes as ProseMirror tables: rectangular, with the sections, comments and span marks they cannot
@@ -25,7 +25,7 @@ final class ProseMirrorTables
 {
     /**
      * @param \MarkupCarve\Carve\ProseMirror\TreeJson $json
-     * @param \Closure(\MarkupCarve\Carve\Ast\Generated\TableCell): array<array<string, mixed>> $cellContent
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\TableCell): array<array<string, mixed>> $cellContent
      */
     public function __construct(private TreeJson $json, private Closure $cellContent)
     {
@@ -97,7 +97,7 @@ final class ProseMirrorTables
     }
 
     /**
-     * @return array<\MarkupCarve\Carve\Ast\Generated\TableRow>
+     * @return array<\MarkupCarve\Carve\Ast\Node\TableRow>
      */
     private function rowsOf(Table $node): array
     {

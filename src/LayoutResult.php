@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use JsonSerializable;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticsJson;
 use MarkupCarve\Carve\Json\TreeJsonValue;
@@ -21,7 +21,7 @@ final readonly class LayoutResult implements JsonSerializable
     use DiagnosticsJson;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Layout\Layout $layout
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      * @param int $suppressedDiagnostics The include failures the cap held back (C2-T-024).

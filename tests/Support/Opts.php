@@ -5,31 +5,15 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Support;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Extension\Standard;
-use MarkupCarve\Carve\Generated\Option\Adapter;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
-use MarkupCarve\Carve\Generated\Option\Includes;
-use MarkupCarve\Carve\Generated\Option\PhpImport;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Option\Platform;
-use MarkupCarve\Carve\Generated\Option\Renderers;
-use MarkupCarve\Carve\Generated\Option\RenderMode;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Option\RuleState;
-use MarkupCarve\Carve\Generated\Option\Social;
-use MarkupCarve\Carve\Generated\Option\SocialRequest;
-use MarkupCarve\Carve\Generated\Option\SoftBreak;
-use MarkupCarve\Carve\Generated\Option\StandardRenderer;
-use MarkupCarve\Carve\Generated\Option\UrlPolicy;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
@@ -38,8 +22,24 @@ use MarkupCarve\Carve\Include\ResolverBridge;
 use MarkupCarve\Carve\Json\AnnotationRanges;
 use MarkupCarve\Carve\Json\AnnotationRangesReader;
 use MarkupCarve\Carve\Json\PatchOperationReader;
+use MarkupCarve\Carve\Option\Adapter;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\ImportFormat;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\PhpImport;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Option\Platform;
+use MarkupCarve\Carve\Option\Renderers;
+use MarkupCarve\Carve\Option\RenderMode;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\RuleState;
+use MarkupCarve\Carve\Option\Social;
+use MarkupCarve\Carve\Option\SocialRequest;
+use MarkupCarve\Carve\Option\SoftBreak;
+use MarkupCarve\Carve\Option\StandardRenderer;
+use MarkupCarve\Carve\Option\UrlPolicy;
 use MarkupCarve\Carve\OptionErrorReason;
-use MarkupCarve\Carve\Options as EngineOptions;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Preservation\TablePreservationOptions;
 use MarkupCarve\Carve\Preservation\TableTarget;
 use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
@@ -64,7 +64,7 @@ final class Opts
     ];
 
     /**
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed>|null $map
+     * @param \MarkupCarve\Carve\Options|array<string, mixed>|null $map
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      */
@@ -108,11 +108,11 @@ final class Opts
     /**
      * The options and the PHP render switches of one map, for `...` into a render call.
      *
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed>|null $map
+     * @param \MarkupCarve\Carve\Options|array<string, mixed>|null $map
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
-     * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: \MarkupCarve\Carve\Generated\Option\PhpRender|null}
+     * @return array{0: \MarkupCarve\Carve\Options|null, 1: \MarkupCarve\Carve\Option\PhpRender|null}
      */
     public static function render(Options|array|null $map): array
     {
@@ -135,11 +135,11 @@ final class Opts
     /**
      * The options and the import companion of one map, for `...` into `importDocument()`.
      *
-     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed>|null $map
+     * @param \MarkupCarve\Carve\Options|array<string, mixed>|null $map
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
-     * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: \MarkupCarve\Carve\Generated\Option\PhpImport|null}
+     * @return array{0: \MarkupCarve\Carve\Options|null, 1: \MarkupCarve\Carve\Option\PhpImport|null}
      */
     public static function import(Options|array|null $map): array
     {
@@ -178,7 +178,7 @@ final class Opts
      *
      * @param array<string, mixed>|null $map
      *
-     * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: \MarkupCarve\Carve\Json\AnnotationRanges|null}
+     * @return array{0: \MarkupCarve\Carve\Options|null, 1: \MarkupCarve\Carve\Json\AnnotationRanges|null}
      */
     public static function tree(?array $map): array
     {
@@ -209,7 +209,7 @@ final class Opts
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
-     * @return array{0: string|null, 1: \MarkupCarve\Carve\Generated\Options|null}
+     * @return array{0: string|null, 1: \MarkupCarve\Carve\Options|null}
      */
     public static function patch(?array $map): array
     {
@@ -228,7 +228,7 @@ final class Opts
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
-     * @return array<\MarkupCarve\Carve\Generated\Option\HeadingIds>
+     * @return array<\MarkupCarve\Carve\Option\HeadingIds>
      */
     public static function headingId(array $map): array
     {
@@ -245,7 +245,7 @@ final class Opts
     /**
      * A tree argument as the facade takes it: a decoded AST JSON array is read with `decodeTree()`.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed>|string $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document|array<string, mixed>|string $tree
      */
     public static function doc(Document|array|string $tree): Document|string
     {
@@ -255,7 +255,7 @@ final class Opts
     /**
      * A tree for an API that takes only a document: a decoded AST JSON array is read with `decodeTree()`.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document|array<string, mixed> $tree
      */
     public static function document(Document|array $tree): Document
     {
@@ -265,7 +265,7 @@ final class Opts
     /**
      * A tree argument for `validateTree()`: a decoded AST JSON array is passed as its JSON text.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|array<string, mixed>|string $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document|array<string, mixed>|string $tree
      */
     public static function treeInput(Document|array|string $tree): Document|string
     {
@@ -290,7 +290,7 @@ final class Opts
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
-     * @return array{0: \MarkupCarve\Carve\Generated\Options|null, 1: \MarkupCarve\Carve\Preservation\TablePreservationOptions|null}
+     * @return array{0: \MarkupCarve\Carve\Options|null, 1: \MarkupCarve\Carve\Preservation\TablePreservationOptions|null}
      */
     public static function preservation(array $map): array
     {

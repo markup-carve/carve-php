@@ -31,7 +31,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static formatWithDiagnostics(string $source, ?Options $options = null, ?Layout $layout = null): WriteResult`: `format()` with the writer losses as diagnostics (C2-W-134).
 - `static positionOf(string $source, int $offset): SourcePosition`: C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
 - `static version(): ?string`: The version of this package as Composer installed it, or null outside a Composer install.
-- `static headingId(string $text, HeadingIds $mode = \MarkupCarve\Carve\Generated\Option\HeadingIds::KeepCase): ?string`: The id `headingIds` generates for a heading with the plain text `$text` (C2-H-022, C2-H-143 to C2-H-148), or null under `off`. Each call stands alone: no `-2` suffix of a repeated id (C2-H-024).
+- `static headingId(string $text, HeadingIds $mode = \MarkupCarve\Carve\Option\HeadingIds::KeepCase): ?string`: The id `headingIds` generates for a heading with the plain text `$text` (C2-H-022, C2-H-143 to C2-H-148), or null under `off`. Each call stands alone: no `-2` suffix of a repeated id (C2-H-024).
 - `static sourceFingerprint(string $source): string`: The fingerprint of a source: `sha256:` and the SHA-256 of its bytes.
 - `static treeFingerprint(Document $tree): string`: The fingerprint of a tree: `sha256:` and the SHA-256 of `encodeTree($tree)`.
 - `static diffTree(Document $a, Document $b): array`: The JSON Patch (RFC 6902) that turns the encoded tree `$a` into the encoded tree `$b`, with RFC 6901 paths. `json_encode()` of the list gives the patch; `PatchOperationReader::fromJson()` reads it back.
@@ -91,7 +91,7 @@ Class. An engine with reusable, validated options: every call of `Carve` (C2-T-0
 - `decodeTree(string $json): Document`
 - `validateTree(Document|string $tree): void`
 
-### `MarkupCarve\Carve\Generated\Options`
+### `MarkupCarve\Carve\Options`
 
 Class. Named, immutable options from the pinned 0.2 options table (C2-H-137). Engine services read it through the internal `OptionsConverter`.
 
@@ -102,7 +102,7 @@ Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?CodeBlo
 - `withRawHtml(bool $rawHtml): Options`
 - `withHeadingShift(int $headingShift): Options`
 
-### `MarkupCarve\Carve\Generated\Option\Adapter`
+### `MarkupCarve\Carve\Option\Adapter`
 
 Enum. HTML importer adapter selected by the typed options API.
 
@@ -112,13 +112,13 @@ Fields: `string $name`, `string $value`.
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
-### `MarkupCarve\Carve\Generated\Option\CodeBlockRenderer`
+### `MarkupCarve\Carve\Option\CodeBlockRenderer`
 
 Interface. C2-H-206, C2-H-207: the host's HTML for an ordinary code block. Pass an instance, or a closure of the same shape, as the `codeBlockRenderer` option.
 
 - `render(CodeBlock $node, string $defaultHtml): ?string`: Trusted HTML written in place of the block, or null for `$defaultHtml`.
 
-### `MarkupCarve\Carve\Generated\Option\HeadingIds`
+### `MarkupCarve\Carve\Option\HeadingIds`
 
 Enum. Heading ID policy selected by the typed options API.
 
@@ -128,7 +128,7 @@ Fields: `string $name`, `string $value`.
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
-### `MarkupCarve\Carve\Generated\Option\ImportFormat`
+### `MarkupCarve\Carve\Option\ImportFormat`
 
 Enum. Source format for PHP import operations.
 
@@ -138,13 +138,13 @@ Fields: `string $name`, `string $value`.
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
-### `MarkupCarve\Carve\Generated\Option\Includes`
+### `MarkupCarve\Carve\Option\Includes`
 
 Class. Include resolver and limits; the legacy validator preserves the normative refusal paths.
 
 Fields: `IncludeResolver|Closure $resolver`, `?string $file`, `?int $depth`, `?int $bytes`, `?int $maxDiagnostics`.
 
-### `MarkupCarve\Carve\Generated\Option\OptionDefault`
+### `MarkupCarve\Carve\Option\OptionDefault`
 
 Enum. Distinguishes an omitted named option from an explicitly supplied default value.
 
@@ -152,13 +152,13 @@ Fields: `string $name`.
 
 - `static cases(): array`
 
-### `MarkupCarve\Carve\Generated\Option\PhpImport`
+### `MarkupCarve\Carve\Option\PhpImport`
 
 Class. PHP host import format, kept separate from normative Options.
 
 Fields: `ImportFormat $from`, `?array $preserveHeadingIds`, `?bool $math`, `?bool $highlight`, `?bool $fencedDivs`, `?bool $attributes`, `?bool $inlineFootnotes`, `?bool $abbreviations`.
 
-### `MarkupCarve\Carve\Generated\Option\PhpRender`
+### `MarkupCarve\Carve\Option\PhpRender`
 
 Class. PHP host render switches outside the normative options table.
 
@@ -170,7 +170,7 @@ Class. The switches of a table preservation run that are no render option (C2-T-
 
 Fields: `int $maxDiagnostics`, `bool $strictPreservation`, `?bool $useColors`, `?PhpRender $render`.
 
-### `MarkupCarve\Carve\Generated\Option\Platform`
+### `MarkupCarve\Carve\Option\Platform`
 
 Enum. Lint platform selected by the typed options API.
 
@@ -180,7 +180,7 @@ Fields: `string $name`, `string $value`.
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
-### `MarkupCarve\Carve\Generated\Option\RenderMode`
+### `MarkupCarve\Carve\Option\RenderMode`
 
 Enum. Rendering mode selected by the typed options API.
 
@@ -190,7 +190,7 @@ Fields: `string $name`, `string $value`.
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
-### `MarkupCarve\Carve\Generated\Option\RenderProfile`
+### `MarkupCarve\Carve\Option\RenderProfile`
 
 Enum. Rendering profile selected by the typed options API.
 
@@ -200,13 +200,13 @@ Fields: `string $name`, `string $value`.
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
-### `MarkupCarve\Carve\Generated\Option\Renderers`
+### `MarkupCarve\Carve\Option\Renderers`
 
 Class. Named extension renderer registrations (C2-H-123).
 
 Fields: `array $byName`.
 
-### `MarkupCarve\Carve\Generated\Option\RuleState`
+### `MarkupCarve\Carve\Option\RuleState`
 
 Enum. State of a configured lint rule.
 
@@ -216,13 +216,13 @@ Fields: `string $name`, `string $value`.
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
-### `MarkupCarve\Carve\Generated\Option\Social`
+### `MarkupCarve\Carve\Option\Social`
 
 Class. Host social-link settings (C2-H-126). A resolver replaces the template of its pair; `context` reaches every resolver request unchanged, and `new JsonValue('null')` is a present null.
 
 Fields: `?SocialResolver $resolveMention`, `?SocialResolver $resolveTag`, `?string $mentionUrl`, `?string $tagUrl`, `?JsonValue $context`.
 
-### `MarkupCarve\Carve\Generated\Option\SocialKind`
+### `MarkupCarve\Carve\Option\SocialKind`
 
 Enum. C2-H-126: what a social resolver is asked to link.
 
@@ -232,19 +232,19 @@ Fields: `string $name`, `string $value`.
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
-### `MarkupCarve\Carve\Generated\Option\SocialRequest`
+### `MarkupCarve\Carve\Option\SocialRequest`
 
 Class. C2-H-126: what a social resolver is called with; `context` is the host value of the `social` option, unchanged.
 
 Fields: `SocialKind $kind`, `string $name`, `?JsonValue $context`.
 
-### `MarkupCarve\Carve\Generated\Option\SocialResolver`
+### `MarkupCarve\Carve\Option\SocialResolver`
 
 Interface. C2-H-126: a host resolver of mention or tag URLs. Pass an instance, or a closure of the same shape, as `resolveMention` or `resolveTag` of the `social` option.
 
 - `resolve(SocialRequest $request): ?string`: The URL of the request, or null (or an empty string) for the inert span.
 
-### `MarkupCarve\Carve\Generated\Option\SoftBreak`
+### `MarkupCarve\Carve\Option\SoftBreak`
 
 Enum. Rendering of a soft line break.
 
@@ -254,13 +254,13 @@ Fields: `string $name`, `string $value`.
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
-### `MarkupCarve\Carve\Generated\Option\StandardRenderer`
+### `MarkupCarve\Carve\Option\StandardRenderer`
 
 Class. A standard extension renderer, optionally configured with a mode or locale.
 
 Fields: `?string $mode`, `?string $locale`.
 
-### `MarkupCarve\Carve\Generated\Option\UrlPolicy`
+### `MarkupCarve\Carve\Option\UrlPolicy`
 
 Class. A single allow or deny list of URL schemes (C2-H-128).
 
@@ -543,7 +543,7 @@ Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spell
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
-### `MarkupCarve\Carve\Ast\Generated\Abbreviation`
+### `MarkupCarve\Carve\Ast\Node\Abbreviation`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -562,7 +562,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): Abbreviation`
 - `withId(?string $id): Abbreviation`
 
-### `MarkupCarve\Carve\Ast\Generated\AbbreviationDef`
+### `MarkupCarve\Carve\Ast\Node\AbbreviationDef`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -581,7 +581,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): AbbreviationDef`
 - `withId(?string $id): AbbreviationDef`
 
-### `MarkupCarve\Carve\Ast\Generated\Admonition`
+### `MarkupCarve\Carve\Ast\Node\Admonition`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -602,7 +602,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Admonition`
 - `withChild(int $index, BlockContent $child): Admonition`
 
-### `MarkupCarve\Carve\Ast\Generated\Autolink`
+### `MarkupCarve\Carve\Ast\Node\Autolink`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -620,7 +620,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): Autolink`
 - `withId(?string $id): Autolink`
 
-### `MarkupCarve\Carve\Ast\Generated\BlockExtension`
+### `MarkupCarve\Carve\Ast\Node\BlockExtension`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -646,7 +646,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): BlockExtension`
 - `withChild(int $index, BlockContent $child): BlockExtension`
 
-### `MarkupCarve\Carve\Ast\Generated\BlockQuote`
+### `MarkupCarve\Carve\Ast\Node\BlockQuote`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -665,7 +665,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): BlockQuote`
 - `withChild(int $index, BlockContent $child): BlockQuote`
 
-### `MarkupCarve\Carve\Ast\Generated\Caption`
+### `MarkupCarve\Carve\Ast\Node\Caption`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -684,7 +684,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Caption`
 - `withChild(int $index, BlockContent $child): Caption`
 
-### `MarkupCarve\Carve\Ast\Generated\CaptionNumber`
+### `MarkupCarve\Carve\Ast\Node\CaptionNumber`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -701,7 +701,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): CaptionNumber`
 - `withId(?string $id): CaptionNumber`
 
-### `MarkupCarve\Carve\Ast\Generated\CellParagraph`
+### `MarkupCarve\Carve\Ast\Node\CellParagraph`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -719,7 +719,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): CellParagraph`
 - `withChild(int $index, InlineContent $child): CellParagraph`
 
-### `MarkupCarve\Carve\Ast\Generated\Citation`
+### `MarkupCarve\Carve\Ast\Node\Citation`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -743,7 +743,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): Citation`
 - `withId(?string $id): Citation`
 
-### `MarkupCarve\Carve\Ast\Generated\CitationDefinition`
+### `MarkupCarve\Carve\Ast\Node\CitationDefinition`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -763,7 +763,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): CitationDefinition`
 - `withChild(int $index, InlineContent $child): CitationDefinition`
 
-### `MarkupCarve\Carve\Ast\Generated\CitationGroup`
+### `MarkupCarve\Carve\Ast\Node\CitationGroup`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -782,7 +782,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): CitationGroup`
 - `withChild(int $index, Node $child): CitationGroup`
 
-### `MarkupCarve\Carve\Ast\Generated\Code`
+### `MarkupCarve\Carve\Ast\Node\Code`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -799,7 +799,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): Code`
 - `withId(?string $id): Code`
 
-### `MarkupCarve\Carve\Ast\Generated\CodeBlock`
+### `MarkupCarve\Carve\Ast\Node\CodeBlock`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -820,7 +820,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): CodeBlock`
 - `withId(?string $id): CodeBlock`
 
-### `MarkupCarve\Carve\Ast\Generated\Comment`
+### `MarkupCarve\Carve\Ast\Node\Comment`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -838,7 +838,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): Comment`
 - `withId(?string $id): Comment`
 
-### `MarkupCarve\Carve\Ast\Generated\CriticComment`
+### `MarkupCarve\Carve\Ast\Node\CriticComment`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -855,7 +855,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): CriticComment`
 - `withId(?string $id): CriticComment`
 
-### `MarkupCarve\Carve\Ast\Generated\DefinitionDescription`
+### `MarkupCarve\Carve\Ast\Node\DefinitionDescription`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -873,7 +873,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): DefinitionDescription`
 - `withChild(int $index, BlockContent $child): DefinitionDescription`
 
-### `MarkupCarve\Carve\Ast\Generated\DefinitionList`
+### `MarkupCarve\Carve\Ast\Node\DefinitionList`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -891,7 +891,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): DefinitionList`
 - `withChild(int $index, Node $child): DefinitionList`
 
-### `MarkupCarve\Carve\Ast\Generated\DefinitionTerm`
+### `MarkupCarve\Carve\Ast\Node\DefinitionTerm`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -909,7 +909,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): DefinitionTerm`
 - `withChild(int $index, InlineContent $child): DefinitionTerm`
 
-### `MarkupCarve\Carve\Ast\Generated\Delete`
+### `MarkupCarve\Carve\Ast\Node\Delete`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -927,7 +927,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Delete`
 - `withChild(int $index, InlineContent $child): Delete`
 
-### `MarkupCarve\Carve\Ast\Generated\Directive`
+### `MarkupCarve\Carve\Ast\Node\Directive`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -949,7 +949,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Directive`
 - `withChild(int $index, BlockContent $child): Directive`
 
-### `MarkupCarve\Carve\Ast\Generated\Div`
+### `MarkupCarve\Carve\Ast\Node\Div`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -969,7 +969,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Div`
 - `withChild(int $index, BlockContent $child): Div`
 
-### `MarkupCarve\Carve\Ast\Generated\Document`
+### `MarkupCarve\Carve\Ast\Node\Document`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -990,7 +990,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Document`
 - `withChild(int $index, BlockContent $child): Document`
 
-### `MarkupCarve\Carve\Ast\Generated\Emphasis`
+### `MarkupCarve\Carve\Ast\Node\Emphasis`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1008,7 +1008,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Emphasis`
 - `withChild(int $index, InlineContent $child): Emphasis`
 
-### `MarkupCarve\Carve\Ast\Generated\FigureGroup`
+### `MarkupCarve\Carve\Ast\Node\FigureGroup`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1027,7 +1027,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): FigureGroup`
 - `withChild(int $index, BlockContent $child): FigureGroup`
 
-### `MarkupCarve\Carve\Ast\Generated\Footnote`
+### `MarkupCarve\Carve\Ast\Node\Footnote`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1047,7 +1047,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Footnote`
 - `withChild(int $index, BlockContent $child): Footnote`
 
-### `MarkupCarve\Carve\Ast\Generated\FootnoteRef`
+### `MarkupCarve\Carve\Ast\Node\FootnoteRef`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1066,7 +1066,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): FootnoteRef`
 - `withId(?string $id): FootnoteRef`
 
-### `MarkupCarve\Carve\Ast\Generated\Frontmatter`
+### `MarkupCarve\Carve\Ast\Node\Frontmatter`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1084,7 +1084,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): Frontmatter`
 - `withId(?string $id): Frontmatter`
 
-### `MarkupCarve\Carve\Ast\Generated\HardBreak`
+### `MarkupCarve\Carve\Ast\Node\HardBreak`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1100,7 +1100,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): HardBreak`
 - `withId(?string $id): HardBreak`
 
-### `MarkupCarve\Carve\Ast\Generated\Heading`
+### `MarkupCarve\Carve\Ast\Node\Heading`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1120,7 +1120,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Heading`
 - `withChild(int $index, InlineContent $child): Heading`
 
-### `MarkupCarve\Carve\Ast\Generated\Highlight`
+### `MarkupCarve\Carve\Ast\Node\Highlight`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1138,7 +1138,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Highlight`
 - `withChild(int $index, InlineContent $child): Highlight`
 
-### `MarkupCarve\Carve\Ast\Generated\Image`
+### `MarkupCarve\Carve\Ast\Node\Image`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1164,7 +1164,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLongDescription(?array $longDescription): Image`
 - `withId(?string $id): Image`
 
-### `MarkupCarve\Carve\Ast\Generated\IncludeNode`
+### `MarkupCarve\Carve\Ast\Node\IncludeNode`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1188,7 +1188,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): IncludeNode`
 - `withChild(int $index, BlockContent $child): IncludeNode`
 
-### `MarkupCarve\Carve\Ast\Generated\InlineExtension`
+### `MarkupCarve\Carve\Ast\Node\InlineExtension`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1214,7 +1214,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): InlineExtension`
 - `withChild(int $index, InlineContent $child): InlineExtension`
 
-### `MarkupCarve\Carve\Ast\Generated\InlineFootnote`
+### `MarkupCarve\Carve\Ast\Node\InlineFootnote`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1233,7 +1233,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): InlineFootnote`
 - `withChild(int $index, InlineContent $child): InlineFootnote`
 
-### `MarkupCarve\Carve\Ast\Generated\Insert`
+### `MarkupCarve\Carve\Ast\Node\Insert`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1251,7 +1251,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Insert`
 - `withChild(int $index, InlineContent $child): Insert`
 
-### `MarkupCarve\Carve\Ast\Generated\LeafExtension`
+### `MarkupCarve\Carve\Ast\Node\LeafExtension`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1270,7 +1270,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): LeafExtension`
 - `withChild(int $index, InlineContent $child): LeafExtension`
 
-### `MarkupCarve\Carve\Ast\Generated\Line`
+### `MarkupCarve\Carve\Ast\Node\Line`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1288,7 +1288,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Line`
 - `withChild(int $index, InlineContent $child): Line`
 
-### `MarkupCarve\Carve\Ast\Generated\LineBlock`
+### `MarkupCarve\Carve\Ast\Node\LineBlock`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1306,7 +1306,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): LineBlock`
 - `withChild(int $index, Node $child): LineBlock`
 
-### `MarkupCarve\Carve\Ast\Generated\Link`
+### `MarkupCarve\Carve\Ast\Node\Link`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1330,7 +1330,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Link`
 - `withChild(int $index, InlineContent $child): Link`
 
-### `MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition`
+### `MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1350,7 +1350,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withTooltip(?string $tooltip): LinkReferenceDefinition`
 - `withId(?string $id): LinkReferenceDefinition`
 
-### `MarkupCarve\Carve\Ast\Generated\ListItem`
+### `MarkupCarve\Carve\Ast\Node\ListItem`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1369,7 +1369,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): ListItem`
 - `withChild(int $index, BlockContent $child): ListItem`
 
-### `MarkupCarve\Carve\Ast\Generated\ListNode`
+### `MarkupCarve\Carve\Ast\Node\ListNode`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1389,7 +1389,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): ListNode`
 - `withChild(int $index, Node $child): ListNode`
 
-### `MarkupCarve\Carve\Ast\Generated\LiteralInline`
+### `MarkupCarve\Carve\Ast\Node\LiteralInline`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1406,7 +1406,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): LiteralInline`
 - `withId(?string $id): LiteralInline`
 
-### `MarkupCarve\Carve\Ast\Generated\Math`
+### `MarkupCarve\Carve\Ast\Node\Math`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1426,7 +1426,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): Math`
 - `withId(?string $id): Math`
 
-### `MarkupCarve\Carve\Ast\Generated\Mention`
+### `MarkupCarve\Carve\Ast\Node\Mention`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1445,7 +1445,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): Mention`
 - `withId(?string $id): Mention`
 
-### `MarkupCarve\Carve\Ast\Generated\NonBreakingSpace`
+### `MarkupCarve\Carve\Ast\Node\NonBreakingSpace`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1461,7 +1461,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): NonBreakingSpace`
 - `withId(?string $id): NonBreakingSpace`
 
-### `MarkupCarve\Carve\Ast\Generated\Paragraph`
+### `MarkupCarve\Carve\Ast\Node\Paragraph`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1481,7 +1481,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Paragraph`
 - `withChild(int $index, InlineContent $child): Paragraph`
 
-### `MarkupCarve\Carve\Ast\Generated\RawBlock`
+### `MarkupCarve\Carve\Ast\Node\RawBlock`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1499,7 +1499,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): RawBlock`
 - `withId(?string $id): RawBlock`
 
-### `MarkupCarve\Carve\Ast\Generated\RawInline`
+### `MarkupCarve\Carve\Ast\Node\RawInline`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1517,7 +1517,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): RawInline`
 - `withId(?string $id): RawInline`
 
-### `MarkupCarve\Carve\Ast\Generated\Ruby`
+### `MarkupCarve\Carve\Ast\Node\Ruby`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1534,7 +1534,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): Ruby`
 - `withId(?string $id): Ruby`
 
-### `MarkupCarve\Carve\Ast\Generated\RubyPair`
+### `MarkupCarve\Carve\Ast\Node\RubyPair`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1552,7 +1552,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): RubyPair`
 - `withId(?string $id): RubyPair`
 
-### `MarkupCarve\Carve\Ast\Generated\Section`
+### `MarkupCarve\Carve\Ast\Node\Section`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1571,7 +1571,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Section`
 - `withChild(int $index, BlockContent $child): Section`
 
-### `MarkupCarve\Carve\Ast\Generated\SmallCaps`
+### `MarkupCarve\Carve\Ast\Node\SmallCaps`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1589,7 +1589,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): SmallCaps`
 - `withChild(int $index, InlineContent $child): SmallCaps`
 
-### `MarkupCarve\Carve\Ast\Generated\SmartPunctuation`
+### `MarkupCarve\Carve\Ast\Node\SmartPunctuation`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1608,7 +1608,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): SmartPunctuation`
 - `withId(?string $id): SmartPunctuation`
 
-### `MarkupCarve\Carve\Ast\Generated\SnippetDefinition`
+### `MarkupCarve\Carve\Ast\Node\SnippetDefinition`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1625,7 +1625,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): SnippetDefinition`
 - `withChild(int $index, InlineContent $child): SnippetDefinition`
 
-### `MarkupCarve\Carve\Ast\Generated\SnippetUse`
+### `MarkupCarve\Carve\Ast\Node\SnippetUse`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1637,7 +1637,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withSegments(?array $segments): SnippetUse`
 - `withId(?string $id): SnippetUse`
 
-### `MarkupCarve\Carve\Ast\Generated\SoftBreak`
+### `MarkupCarve\Carve\Ast\Node\SoftBreak`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1653,7 +1653,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): SoftBreak`
 - `withId(?string $id): SoftBreak`
 
-### `MarkupCarve\Carve\Ast\Generated\Span`
+### `MarkupCarve\Carve\Ast\Node\Span`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1671,7 +1671,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Span`
 - `withChild(int $index, InlineContent $child): Span`
 
-### `MarkupCarve\Carve\Ast\Generated\Strike`
+### `MarkupCarve\Carve\Ast\Node\Strike`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1689,7 +1689,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Strike`
 - `withChild(int $index, InlineContent $child): Strike`
 
-### `MarkupCarve\Carve\Ast\Generated\Strong`
+### `MarkupCarve\Carve\Ast\Node\Strong`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1707,7 +1707,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Strong`
 - `withChild(int $index, InlineContent $child): Strong`
 
-### `MarkupCarve\Carve\Ast\Generated\Subscript`
+### `MarkupCarve\Carve\Ast\Node\Subscript`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1725,7 +1725,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Subscript`
 - `withChild(int $index, InlineContent $child): Subscript`
 
-### `MarkupCarve\Carve\Ast\Generated\Superscript`
+### `MarkupCarve\Carve\Ast\Node\Superscript`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1743,7 +1743,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Superscript`
 - `withChild(int $index, InlineContent $child): Superscript`
 
-### `MarkupCarve\Carve\Ast\Generated\Symbol`
+### `MarkupCarve\Carve\Ast\Node\Symbol`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1760,7 +1760,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): Symbol`
 - `withId(?string $id): Symbol`
 
-### `MarkupCarve\Carve\Ast\Generated\Table`
+### `MarkupCarve\Carve\Ast\Node\Table`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1780,7 +1780,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Table`
 - `withChild(int $index, Node $child): Table`
 
-### `MarkupCarve\Carve\Ast\Generated\TableBody`
+### `MarkupCarve\Carve\Ast\Node\TableBody`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1799,7 +1799,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): TableBody`
 - `withChild(int $index, Node $child): TableBody`
 
-### `MarkupCarve\Carve\Ast\Generated\TableCell`
+### `MarkupCarve\Carve\Ast\Node\TableCell`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1825,7 +1825,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): TableCell`
 - `withChild(int $index, Node $child): TableCell`
 
-### `MarkupCarve\Carve\Ast\Generated\TableColumn`
+### `MarkupCarve\Carve\Ast\Node\TableColumn`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1846,7 +1846,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): TableColumn`
 - `withId(?string $id): TableColumn`
 
-### `MarkupCarve\Carve\Ast\Generated\TableFoot`
+### `MarkupCarve\Carve\Ast\Node\TableFoot`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1864,7 +1864,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): TableFoot`
 - `withChild(int $index, Node $child): TableFoot`
 
-### `MarkupCarve\Carve\Ast\Generated\TableHead`
+### `MarkupCarve\Carve\Ast\Node\TableHead`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1882,7 +1882,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): TableHead`
 - `withChild(int $index, Node $child): TableHead`
 
-### `MarkupCarve\Carve\Ast\Generated\TableRow`
+### `MarkupCarve\Carve\Ast\Node\TableRow`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1900,7 +1900,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): TableRow`
 - `withChild(int $index, Node $child): TableRow`
 
-### `MarkupCarve\Carve\Ast\Generated\Tag`
+### `MarkupCarve\Carve\Ast\Node\Tag`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1917,7 +1917,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): Tag`
 - `withId(?string $id): Tag`
 
-### `MarkupCarve\Carve\Ast\Generated\Text`
+### `MarkupCarve\Carve\Ast\Node\Text`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1934,7 +1934,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): Text`
 - `withId(?string $id): Text`
 
-### `MarkupCarve\Carve\Ast\Generated\ThematicBreak`
+### `MarkupCarve\Carve\Ast\Node\ThematicBreak`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1950,7 +1950,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withLang(?string $lang): ThematicBreak`
 - `withId(?string $id): ThematicBreak`
 
-### `MarkupCarve\Carve\Ast\Generated\Underline`
+### `MarkupCarve\Carve\Ast\Node\Underline`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
@@ -1968,7 +1968,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withId(?string $id): Underline`
 - `withChild(int $index, InlineContent $child): Underline`
 
-### `MarkupCarve\Carve\Ast\Generated\Xref`
+### `MarkupCarve\Carve\Ast\Node\Xref`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 

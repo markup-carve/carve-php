@@ -6,12 +6,12 @@ namespace MarkupCarve\Carve\Extension\View;
 
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
-use MarkupCarve\Carve\Ast\Generated\Autolink;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\Link;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Autolink;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Extension\LinkPolicy;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use function in_array;

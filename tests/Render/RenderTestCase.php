@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Json\TreeDecoder;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Resolver;
 use PHPUnit\Framework\TestCase;
 

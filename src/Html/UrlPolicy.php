@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Options;
 
 /**
  * The scheme test of C2-H-159 and C2-H-160, public for every consumer that writes a URL sink (C2-H-173).
@@ -91,7 +91,7 @@ final class UrlPolicy
      * C2-H-160: whether a destination passes the policy of the options.
      *
      * @param string $url
-     * @param \MarkupCarve\Carve\Options $opts
+     * @param \MarkupCarve\Carve\EngineOptions $opts
      *
      * @return bool
      */

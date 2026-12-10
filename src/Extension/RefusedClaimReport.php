@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
@@ -30,7 +30,7 @@ final class RefusedClaimReport
     /**
      * @param list<\MarkupCarve\Carve\Extension\RefusedClaim> $refused
      * @param \MarkupCarve\Carve\Ast\Node $claimed The tree the claim pass returned.
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $before The tree before the claims, for a node the claimed tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $before The tree before the claims, for a node the claimed tree
      *   does not hold.
      *
      * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
@@ -64,7 +64,7 @@ final class RefusedClaimReport
      * tree; one an enclosing claim did not keep stays at its place before the claims.
      *
      * @param list<\MarkupCarve\Carve\Extension\RefusedClaim> $refused
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $before
+     * @param \MarkupCarve\Carve\Ast\Node\Document $before
      * @param \MarkupCarve\Carve\Ast\Node $claimed
      *
      * @return list<\MarkupCarve\Carve\Extension\RefusedClaimPlace>

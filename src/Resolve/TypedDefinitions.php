@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Resolve;
 
-use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Block\TypedFrameBuilder;
 
 /**
@@ -17,12 +17,12 @@ use MarkupCarve\Carve\Block\TypedFrameBuilder;
 final class TypedDefinitions
 {
     /**
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition>
      */
     private array $links = [];
 
     /**
-     * @var array<string, \MarkupCarve\Carve\Ast\Generated\AbbreviationDef>
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\AbbreviationDef>
      */
     private array $abbreviations = [];
 

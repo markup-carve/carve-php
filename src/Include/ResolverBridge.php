@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Include;
 use Closure;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Value\IncludeNodeOptions;
-use MarkupCarve\Carve\Generated\Option\Includes;
+use MarkupCarve\Carve\Option\Includes;
 use function is_array;
 use function is_bool;
 use function is_int;

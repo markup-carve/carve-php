@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use BackedEnum;
-use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Value\CarveAnnotation;
 use MarkupCarve\Carve\Ast\Value\CarveSource;
 use MarkupCarve\Carve\Ast\Value\CarveStyleNode;
@@ -197,7 +197,7 @@ trait TypedTreeConversion
     {
         $name = str_replace(' ', '', ucwords(str_replace(['_', '-'], ' ', $type)));
         $name = in_array($name, ['List', 'Include'], true) ? $name . 'Node' : $name;
-        $class = 'MarkupCarve\\Carve\\Ast\\Generated\\' . $name;
+        $class = 'MarkupCarve\\Carve\\Ast\\Node\\' . $name;
         if (!class_exists($class)) {
             throw new CarveTreeError('', TreeErrorReason::UnknownNodeType, 'unknown node type ' . $type);
         }

@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\MarkdownExporter;
-use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HubImporter;
+use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 

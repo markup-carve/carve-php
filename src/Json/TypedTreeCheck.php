@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 
 /**

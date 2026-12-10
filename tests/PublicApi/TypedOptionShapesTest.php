@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Details;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Name;
-use MarkupCarve\Carve\Generated\Option\CodeBlockRenderer;
-use MarkupCarve\Carve\Generated\Option\RuleState;
-use MarkupCarve\Carve\Generated\Option\Social;
-use MarkupCarve\Carve\Generated\Option\SocialKind;
-use MarkupCarve\Carve\Generated\Option\SocialRequest;
-use MarkupCarve\Carve\Generated\Option\SocialResolver;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Option\CodeBlockRenderer;
+use MarkupCarve\Carve\Option\RuleState;
+use MarkupCarve\Carve\Option\Social;
+use MarkupCarve\Carve\Option\SocialKind;
+use MarkupCarve\Carve\Option\SocialRequest;
+use MarkupCarve\Carve\Option\SocialResolver;
+use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -104,7 +104,7 @@ final class TypedOptionShapesTest extends TestCase
         $seen = [];
         $resolver = new class ($seen) implements SocialResolver {
             /**
-             * @param list<\MarkupCarve\Carve\Generated\Option\SocialRequest> $seen
+             * @param list<\MarkupCarve\Carve\Option\SocialRequest> $seen
              */
             public function __construct(private array &$seen)
             {

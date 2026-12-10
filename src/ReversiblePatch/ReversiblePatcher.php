@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ReversiblePatch;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Json\CarvePatchError;
 use MarkupCarve\Carve\Json\PatchErrorReason;
 use MarkupCarve\Carve\Json\TreePatch;
@@ -18,8 +18,8 @@ use MarkupCarve\Carve\Json\TreePatch;
 final class ReversiblePatcher
 {
     /**
-     * @param \Closure(\MarkupCarve\Carve\Ast\Generated\Document): string $encode `encodeTree`.
-     * @param \Closure(string): \MarkupCarve\Carve\Ast\Generated\Document $read The tree reader with the caller's extensions.
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\Document): string $encode `encodeTree`.
+     * @param \Closure(string): \MarkupCarve\Carve\Ast\Node\Document $read The tree reader with the caller's extensions.
      */
     public function __construct(private readonly Closure $encode, private readonly Closure $read)
     {

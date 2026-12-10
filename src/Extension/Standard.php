@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Extension\View\CodeCalloutsTransform;
 use MarkupCarve\Carve\Extension\View\GlossaryTransform;
 use MarkupCarve\Carve\Extension\View\IndexTransform;
-use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
+use MarkupCarve\Carve\Option\RenderMode;
 
 /**
  * The named standard matchers in the 0.2 extension catalog.

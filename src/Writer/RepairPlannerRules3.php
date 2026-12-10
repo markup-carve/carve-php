@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -149,7 +149,7 @@ trait RepairPlannerRules3
      *         equal: bool,
      *         openers: array<string, array<int, true>>,
      *         moved: array<int, array{string, string, int, int, int}>,
-     *         read: \MarkupCarve\Carve\Ast\Generated\Document
+     *         read: \MarkupCarve\Carve\Ast\Node\Document
      *     }
      * } $compared
      *
@@ -269,7 +269,7 @@ trait RepairPlannerRules3
      * Whether the round reports an opener in or behind the first link of the tree that its parse did not form.
      *
      * @param array{nodes: array<int, array{string, string, int, int}>} $candidate
-     * @param array{openers: array<string, array<int, true>>, read: \MarkupCarve\Carve\Ast\Generated\Document} $comparison
+     * @param array{openers: array<string, array<int, true>>, read: \MarkupCarve\Carve\Ast\Node\Document} $comparison
      */
     private function reportsBehindUnformedLink(array $candidate, array $comparison): bool
     {
@@ -326,7 +326,7 @@ trait RepairPlannerRules3
      * still ends there.
      *
      * @param array{nodes: array<int, array{string, string, int, int}>} $candidate
-     * @param array{openers: array<string, array<int, true>>, read: \MarkupCarve\Carve\Ast\Generated\Document} $comparison
+     * @param array{openers: array<string, array<int, true>>, read: \MarkupCarve\Carve\Ast\Node\Document} $comparison
      * @param array<string, array<string, true>> $links The text paths with a lone bracket, by link path.
      */
     private function breaksLink(array $candidate, array $comparison, array $links): bool
@@ -467,7 +467,7 @@ trait RepairPlannerRules3
      *         equal: bool,
      *         openers: array<string, array<int, true>>,
      *         moved: array<int, array{string, string, int, int, int}>,
-     *         read: \MarkupCarve\Carve\Ast\Generated\Document
+     *         read: \MarkupCarve\Carve\Ast\Node\Document
      *     }
      * }|null
      */
@@ -520,7 +520,7 @@ trait RepairPlannerRules3
      *     equal: bool,
      *     openers: array<string, array<int, true>>,
      *     moved: array<int, array{string, string, int, int, int}>,
-     *     read: \MarkupCarve\Carve\Ast\Generated\Document
+     *     read: \MarkupCarve\Carve\Ast\Node\Document
      * } $comparison
      */
     private function appliedRound(array $escapes, array &$candidate, array &$comparison): bool

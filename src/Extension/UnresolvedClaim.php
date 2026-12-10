@@ -7,11 +7,11 @@ namespace MarkupCarve\Carve\Extension;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\Div;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Resolve\ResolveResults;
 use WeakMap;
@@ -69,7 +69,7 @@ final class UnresolvedClaim
     /**
      * Gives each div copy its original's source name, so a claim below a copy the transform keeps finds it.
      *
-     * @param \WeakMap<\MarkupCarve\Carve\Ast\Generated\Div, string> $names
+     * @param \WeakMap<\MarkupCarve\Carve\Ast\Node\Div, string> $names
      */
     public function nameCopies(WeakMap $names): void
     {

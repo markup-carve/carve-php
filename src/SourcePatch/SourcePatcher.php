@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\SourcePatch;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
@@ -15,6 +14,7 @@ use MarkupCarve\Carve\Layout\LayoutErrorReason;
 use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Merge\JsonValue;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use MarkupCarve\Carve\Writer\Writer;
 
@@ -36,8 +36,8 @@ final class SourcePatcher
 
     /**
      * @param \MarkupCarve\Carve\SourcePatch\SourceSnapshot $snapshot
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $target
-     * @param \MarkupCarve\Carve\Generated\Options $options `extensions` only.
+     * @param \MarkupCarve\Carve\Ast\Node\Document $target
+     * @param \MarkupCarve\Carve\Options $options `extensions` only.
      *
      * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      * @throws \MarkupCarve\Carve\Json\CarveTreeError
@@ -73,7 +73,7 @@ final class SourcePatcher
 
     /**
      * @param string $source
-     * @param \MarkupCarve\Carve\Generated\Options $options `alignTables`, `normalize` and `extensions`.
+     * @param \MarkupCarve\Carve\Options $options `alignTables`, `normalize` and `extensions`.
      */
     public function format(string $source, Options $options): SourcePatchResult
     {
@@ -99,7 +99,7 @@ final class SourcePatcher
 
     /**
      * @param string $source
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $target
+     * @param \MarkupCarve\Carve\Ast\Node\Document $target
      * @param array<\MarkupCarve\Carve\SourcePatch\SourceEdit> $edits
      */
     private function patch(string $source, Document $target, array $edits): SourcePatch
@@ -119,7 +119,7 @@ final class SourcePatcher
 
     /**
      * @param \MarkupCarve\Carve\SourcePatch\SourceSnapshot $snapshot
-     * @param \MarkupCarve\Carve\Generated\Options $options
+     * @param \MarkupCarve\Carve\Options $options
      *
      * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      */

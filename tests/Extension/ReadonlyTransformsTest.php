@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Footnote;
-use MarkupCarve\Carve\Ast\Generated\Heading;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
-use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Claim;
@@ -20,13 +20,13 @@ use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Standard;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
-use MarkupCarve\Carve\Generated\Option\Includes;
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -205,7 +205,7 @@ final class ReadonlyTransformsTest extends TestCase
     }
 
     /**
-     * @return array<string, array{\Closure(): \MarkupCarve\Carve\Ast\Generated\Document, \MarkupCarve\Carve\Generated\Options|null}>
+     * @return array<string, array{\Closure(): \MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Options|null}>
      */
     public static function resolvedAgainTrees(): array
     {
@@ -225,8 +225,8 @@ final class ReadonlyTransformsTest extends TestCase
      * C2-X-053: a tree the render resolves again hands the transforms the view `renderView()` serves, and an unchanged
      * view renders as `renderWithDiagnostics()` renders the tree.
      *
-     * @param \Closure(): \MarkupCarve\Carve\Ast\Generated\Document $tree
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \Closure(): \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Options|null $options
      */
     #[DataProvider('resolvedAgainTrees')]
     public function testATreeResolvedAgainHandsOverItsRenderView(Closure $tree, ?Options $options): void
@@ -301,7 +301,7 @@ final class ReadonlyTransformsTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string, \MarkupCarve\Carve\Generated\Options|null}>
+     * @return array<string, array{string, \MarkupCarve\Carve\Options|null}>
      */
     public static function renderViews(): array
     {

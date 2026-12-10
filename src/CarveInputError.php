@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
-use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Option\RenderProfile;
 use RuntimeException;
 
 /**

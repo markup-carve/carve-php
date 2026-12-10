@@ -5,18 +5,18 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Generated;
 
 use Closure;
-use MarkupCarve\Carve\Generated\Option\Includes;
-use MarkupCarve\Carve\Generated\Option\PhpImport;
-use MarkupCarve\Carve\Generated\Option\PhpRender;
-use MarkupCarve\Carve\Generated\Option\Renderers;
-use MarkupCarve\Carve\Generated\Option\Social;
-use MarkupCarve\Carve\Generated\Option\SocialEngineResolver;
-use MarkupCarve\Carve\Generated\Option\StandardRenderer;
-use MarkupCarve\Carve\Generated\Option\UrlPolicy;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\PhpImport;
+use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Option\Renderers;
+use MarkupCarve\Carve\Option\Social;
+use MarkupCarve\Carve\Option\SocialEngineResolver;
+use MarkupCarve\Carve\Option\StandardRenderer;
+use MarkupCarve\Carve\Option\UrlPolicy;
 use MarkupCarve\Carve\Include\ResolverBridge;
 
 /**
- * The internal option array of each option value object, as `MarkupCarve\Carve\Options::from()` reads it. The array
+ * The internal option array of each option value object, as `MarkupCarve\Carve\EngineOptions::from()` reads it. The array
  * shape is not API, so the value objects do not expose it.
  *
  * @internal

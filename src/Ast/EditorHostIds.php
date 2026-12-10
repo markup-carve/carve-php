@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Json\PatchOp;
 use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\PatchValue;
+use MarkupCarve\Carve\Options;
 use function count;
 use function in_array;
 use function is_array;
@@ -84,14 +84,14 @@ final class EditorHostIds
     /**
      * The next tree with the carried host IDs.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Ast\EditorTreeMap $next The map of `$tree`.
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $priorTree
+     * @param \MarkupCarve\Carve\Ast\Node\Document $priorTree
      * @param \MarkupCarve\Carve\Ast\EditorTreeMap $prior The map of `$priorTree`.
      * @param list<\MarkupCarve\Carve\Ast\EditorNodeId> $oldIdentity
      * @param list<\MarkupCarve\Carve\Ast\EditorNodeId> $identity
      * @param list<\MarkupCarve\Carve\Ast\EditorChange> $changes
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Options|null $options
      */
     public static function carry(
         Document $tree,

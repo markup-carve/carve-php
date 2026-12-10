@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use JsonSerializable;
 use MarkupCarve\Carve\Ast\AstVersion;
-use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticsJson;
 use MarkupCarve\Carve\Json\TreeJsonValue;
@@ -35,7 +35,7 @@ final class ImportResult implements JsonSerializable
     /**
      * @internal Built by the importers.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $tree The document, or its JSON text read on the first
+     * @param \MarkupCarve\Carve\Ast\Node\Document|string $tree The document, or its JSON text read on the first
      *   read of `tree` (carve-php#5965).
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics The importer's entries, then the writer's.
      * @param string $source The canonical source (C2-M-074).
@@ -85,7 +85,7 @@ final class ImportResult implements JsonSerializable
      *
      * @throws \MarkupCarve\Carve\Json\CarveTreeError ! A lazily read tree the reader refuses: an engine defect.
      *
-     * @return \MarkupCarve\Carve\Ast\Generated\Document|null
+     * @return \MarkupCarve\Carve\Ast\Node\Document|null
      */
     public function __get(string $name): ?Document
     {

@@ -150,7 +150,7 @@ final class RepairPlanner
      *         equal: bool,
      *         openers: array<string, array<int, true>>,
      *         moved: array<int, array{string, string, int, int, int}>,
-     *         read: \MarkupCarve\Carve\Ast\Generated\Document
+     *         read: \MarkupCarve\Carve\Ast\Node\Document
      *     }
      * }|null
      */
@@ -166,7 +166,7 @@ final class RepairPlanner
     /**
      * `roundSource` and the round's read-back, while the trials of the round are read.
      *
-     * @var array{array<string, array<int, true>>, string, \MarkupCarve\Carve\Ast\Generated\Document}|null
+     * @var array{array<string, array<int, true>>, string, \MarkupCarve\Carve\Ast\Node\Document}|null
      */
     private ?array $roundRead = null;
 
@@ -194,7 +194,7 @@ final class RepairPlanner
     /**
      * A source a trial read and its read-back, which the next round takes when it writes the same source.
      *
-     * @var array{string, \MarkupCarve\Carve\Ast\Generated\Document}|null
+     * @var array{string, \MarkupCarve\Carve\Ast\Node\Document}|null
      */
     private ?array $nextRead = null;
 

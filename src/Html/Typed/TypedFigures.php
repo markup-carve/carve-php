@@ -6,18 +6,18 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\BlockQuote;
-use MarkupCarve\Carve\Ast\Generated\Caption;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\Comment;
-use MarkupCarve\Carve\Ast\Generated\FigureGroup;
-use MarkupCarve\Carve\Ast\Generated\Image;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\SoftBreak;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\FigureGroup;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\LineOptions;
 
@@ -37,7 +37,7 @@ final class TypedFigures
      * its comment lines met its images twice.
      *
      * @param string|null $html
-     * @param array<\MarkupCarve\Carve\Ast\Generated\Image> $images
+     * @param array<\MarkupCarve\Carve\Ast\Node\Image> $images
      * @param int $depth
      */
     public function withLongDescriptions(?string $html, array $images, int $depth): ?string
@@ -179,7 +179,7 @@ final class TypedFigures
      * C2-H-065: a caption of one paragraph is written bare, several blocks each get their element.
      *
      * @param string $tag `figcaption` or `caption`.
-     * @param \MarkupCarve\Carve\Ast\Generated\Caption $caption
+     * @param \MarkupCarve\Carve\Ast\Node\Caption $caption
      * @param int $depth
      */
     public function caption(string $tag, Caption $caption, int $depth): string

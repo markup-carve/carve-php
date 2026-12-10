@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Output;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Options;
 
 /**
  * A writer of one output target. It reads a tree and the typed options; it validates its own options and throws
@@ -21,8 +21,8 @@ interface OutputWriter
     public function target(): string;
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree A tree of `Carve::parse()` or `Carve::decodeTree()`.
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree A tree of `Carve::parse()` or `Carve::decodeTree()`.
+     * @param \MarkupCarve\Carve\Options|null $options
      */
     public function write(Document $tree, ?Options $options = null): string;
 }

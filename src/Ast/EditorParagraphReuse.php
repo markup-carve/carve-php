@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Options;
 use function count;
 use function strlen;
 
@@ -63,7 +63,7 @@ final readonly class EditorParagraphReuse
 
     /**
      * @param \MarkupCarve\Carve\Ast\EditorSnapshot $current
-     * @param list<\MarkupCarve\Carve\Ast\Generated\Paragraph> $blocks
+     * @param list<\MarkupCarve\Carve\Ast\Node\Paragraph> $blocks
      * @param int $index
      * @param string $source
      * @param \MarkupCarve\Carve\Ast\EditorChange $change
@@ -104,7 +104,7 @@ final readonly class EditorParagraphReuse
     /**
      * The document's children when every one is a paragraph of text on one line, starting a line.
      *
-     * @return list<\MarkupCarve\Carve\Ast\Generated\Paragraph>|null
+     * @return list<\MarkupCarve\Carve\Ast\Node\Paragraph>|null
      */
     private static function reusableBlocks(Document $tree): ?array
     {
@@ -123,7 +123,7 @@ final readonly class EditorParagraphReuse
     }
 
     /**
-     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Generated\Paragraph $node
+     * @phpstan-assert-if-true \MarkupCarve\Carve\Ast\Node\Paragraph $node
      */
     private static function reusable(BlockContent $node): bool
     {

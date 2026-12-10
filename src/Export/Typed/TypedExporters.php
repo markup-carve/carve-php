@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export\Typed;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\ExportHost;
-use MarkupCarve\Carve\Options;
 
 /**
  * Exporter::extensionOutput() for the readonly exports: a registered extension's exporter for the target gets the
@@ -24,7 +24,7 @@ final class TypedExporters
     private array $definitions = [];
 
     /**
-     * @param \MarkupCarve\Carve\Options $o
+     * @param \MarkupCarve\Carve\EngineOptions $o
      * @param string $target `markdown`, `plain` or `ansi`.
      */
     public function __construct(Options $o, private string $target)
@@ -37,7 +37,7 @@ final class TypedExporters
     /**
      * The output of the exporter registered for the node, or the fallback where none is.
      *
-     * @param \MarkupCarve\Carve\Ast\Generated\BlockExtension|\MarkupCarve\Carve\Ast\Generated\InlineExtension $node
+     * @param \MarkupCarve\Carve\Ast\Node\BlockExtension|\MarkupCarve\Carve\Ast\Node\InlineExtension $node
      * @param \Closure(): string $fallback
      */
     public function output(BlockExtension|InlineExtension $node, Closure $fallback): string

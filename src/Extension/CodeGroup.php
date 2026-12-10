@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
-use MarkupCarve\Carve\Ast\Generated\BlockExtension;
-use MarkupCarve\Carve\Ast\Generated\CodeBlock;
-use MarkupCarve\Carve\Ast\Generated\Comment;
-use MarkupCarve\Carve\Ast\Generated\Div;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Extension\Output\Attribute;
@@ -196,8 +196,8 @@ final class CodeGroup
 
     /**
      * @param array{
-     *     block: \MarkupCarve\Carve\Ast\Generated\CodeBlock,
-     *     node: \MarkupCarve\Carve\Ast\Generated\CodeBlock|\MarkupCarve\Carve\Ast\Generated\BlockExtension,
+     *     block: \MarkupCarve\Carve\Ast\Node\CodeBlock,
+     *     node: \MarkupCarve\Carve\Ast\Node\CodeBlock|\MarkupCarve\Carve\Ast\Node\BlockExtension,
      *     label: string,
      *     selected: bool,
      * } $panel
@@ -263,8 +263,8 @@ final class CodeGroup
 
     /**
      * @return array<int, array{
-     *     block: \MarkupCarve\Carve\Ast\Generated\CodeBlock,
-     *     node: \MarkupCarve\Carve\Ast\Generated\CodeBlock|\MarkupCarve\Carve\Ast\Generated\BlockExtension,
+     *     block: \MarkupCarve\Carve\Ast\Node\CodeBlock,
+     *     node: \MarkupCarve\Carve\Ast\Node\CodeBlock|\MarkupCarve\Carve\Ast\Node\BlockExtension,
      *     label: string,
      *     selected: bool,
      * }>

@@ -4,26 +4,26 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed\Diff;
 
-use MarkupCarve\Carve\Ast\Generated\BlockQuote;
-use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
-use MarkupCarve\Carve\Ast\Generated\DefinitionList;
-use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
-use MarkupCarve\Carve\Ast\Generated\ListItem;
-use MarkupCarve\Carve\Ast\Generated\ListNode;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\Table;
-use MarkupCarve\Carve\Ast\Generated\TableBody;
-use MarkupCarve\Carve\Ast\Generated\TableCell;
-use MarkupCarve\Carve\Ast\Generated\TableFoot;
-use MarkupCarve\Carve\Ast\Generated\TableHead;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Node\DefinitionList;
+use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
+use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 
 /**
  * C2-H-220: the paired quotes, lists, tables and description lists of a diff. Their required `li`, `tr`, `td`, `dt`
  * and `dd` elements stay in place and the markers go inside their content.
  *
- * @phpstan-type RowGroup \MarkupCarve\Carve\Ast\Generated\TableHead|\MarkupCarve\Carve\Ast\Generated\TableBody|\MarkupCarve\Carve\Ast\Generated\TableFoot
+ * @phpstan-type RowGroup \MarkupCarve\Carve\Ast\Node\TableHead|\MarkupCarve\Carve\Ast\Node\TableBody|\MarkupCarve\Carve\Ast\Node\TableFoot
  *
  * @internal
  */
@@ -372,7 +372,7 @@ final readonly class DiffStructures
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Table $table
+     * @param \MarkupCarve\Carve\Ast\Node\Table $table
      * @param class-string<RowGroup> $class
      */
     private function group(Table $table, string $class): TableHead|TableBody|TableFoot|null

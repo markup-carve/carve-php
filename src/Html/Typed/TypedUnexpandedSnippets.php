@@ -6,13 +6,13 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
-use MarkupCarve\Carve\Ast\Generated\Document;
-use MarkupCarve\Carve\Ast\Generated\IncludeNode;
-use MarkupCarve\Carve\Ast\Generated\Paragraph;
-use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
-use MarkupCarve\Carve\Ast\Generated\SnippetUse;
-use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Extension\View\ViewRewrite;
@@ -37,7 +37,7 @@ final class TypedUnexpandedSnippets
      * The definitions among the blocks of the view the transforms were handed and of its expanded includes, read at
      * the first definition a rewrite meets.
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition, true>|null
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\SnippetDefinition, true>|null
      */
     private ?WeakMap $authored = null;
 
@@ -60,7 +60,7 @@ final class TypedUnexpandedSnippets
     /**
      * The definitions among the blocks of the rewritten view and of its expanded includes.
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition, true>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\SnippetDefinition, true>
      */
     private WeakMap $top;
 
@@ -162,7 +162,7 @@ final class TypedUnexpandedSnippets
     }
 
     /**
-     * @return \WeakMap<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition, true>
+     * @return \WeakMap<\MarkupCarve\Carve\Ast\Node\SnippetDefinition, true>
      */
     private function authored(): WeakMap
     {
@@ -183,7 +183,7 @@ final class TypedUnexpandedSnippets
     }
 
     /**
-     * @param \WeakMap<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition, true> $authored
+     * @param \WeakMap<\MarkupCarve\Carve\Ast\Node\SnippetDefinition, true> $authored
      * @param array<object> $blocks
      * @param bool $included
      */

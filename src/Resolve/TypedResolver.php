@@ -8,11 +8,11 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TypedFrameBuilder;
 use MarkupCarve\Carve\Block\TypedLeafFactory;
-use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
+use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Utf8;
 use function count;
 use function strlen;
@@ -96,7 +96,7 @@ final class TypedResolver
     /**
      * @param \MarkupCarve\Carve\Block\TypedLeafFactory $leaves
      * @param \MarkupCarve\Carve\Resolve\TypedDefinitions $definitions
-     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $headingIds
+     * @param \MarkupCarve\Carve\Option\HeadingIds $headingIds
      * @param int $sourceLength
      * @param array<string, string> $symbols
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs of the render the
