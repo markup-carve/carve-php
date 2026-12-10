@@ -68,14 +68,6 @@ trait TypedHtmlRareBlocks
     }
 
     /**
-     * No source line is written, or the own lines of the captioned blocks are recorded.
-     */
-    public function knowsOwnLines(): bool
-    {
-        return !$this->lines || $this->ownLines !== null;
-    }
-
-    /**
      * C2-N-090, C2-H-214: a definition writes nothing at its place, a block use the paragraph of its copy.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
