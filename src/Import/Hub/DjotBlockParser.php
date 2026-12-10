@@ -269,6 +269,59 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param array<int, int>|null $lineMap
+     */
+    protected function tryParseBlockQuote(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
+    {
+        if (!str_starts_with($lines[$start], '>')) {
+            return null;
+        }
+
+        $quote = (new DjotQuoteColumns($this->sourceLines, $this->opensBlock))->shift($lines, $start, $lineMap);
+        if ($quote === null) {
+            return parent::tryParseBlockQuote($parent, $lines, $start, $lineMap);
+        }
+        $map = [];
+        foreach (array_keys($quote) as $at) {
+            $map[] = $lineMap === null ? $start + $at : ($lineMap[$start + $at] ?? -1);
+        }
+
+        return parent::tryParseBlockQuote($parent, $quote, 0, $map);
+    }
+
+    /**
+     * The code fence a list line opens, whether it leaves a paragraph open, and the column of the item holding it. A
+     * line that continues the item's paragraph is text, whatever it looks like.
+     *
+     * @param string $line
+     * @param array{content: string}|null $item The list marker the line opens.
+     * @param bool $continues
+     * @param int $base
+     * @param int $owner The column of the item holding the open paragraph.
+     *
+     * @return array{0: array{fence: string, char: string, length: int, info: string, indent: string}|null, 1: bool, 2: int}
+     */
+    private function fenceAfter(string $line, ?array $item, bool $continues, int $base, int $owner): array
+    {
+        if ($continues) {
+            return [null, true, $owner];
+        }
+        $text = ltrim($item === null ? $line : $item['content'], " \t");
+        $owner = $item === null ? $base : strspn($line, " \t");
+        // Items opened on the same line: the innermost one holds what follows.
+        for ($inner = $item === null ? null : $this->nestedMarker($text); $inner !== null; $inner = $this->nestedMarker($text)) {
+            $owner = strlen($line) - strlen($text);
+            $text = ltrim($inner['content'], " \t");
+        }
+        $fence = $this->fencedBlockParser->parseCodeFenceOpener($text);
+
+        return [$fence, $fence === null && $text !== '' && !($this->opensBlock)($text), $owner];
+    }
+
+    /**
      * djot.js reads a `#` run after any indentation: a deeper indented line of the heading's level continues it, and
      * one of another level opens a heading. The library takes such a line as plain text, so it reaches it unindented.
      *

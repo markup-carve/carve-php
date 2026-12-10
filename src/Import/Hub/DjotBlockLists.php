@@ -167,7 +167,7 @@ trait DjotBlockLists
     }
 
     /**
-     * djot.js does not count a blank before an item opening a nested list as spacing between outer items.
+     * djot.js does not count a blank before an item opening a nested list, or one inside a fence, as spacing between outer items.
      *
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
@@ -187,10 +187,11 @@ trait DjotBlockLists
         }
         $base = strspn($lines[$start], " \t");
         $blank = false;
+        $spaced = false;
         $nestedStart = false;
         $inner = $this->nestedMarker($marker['content']);
         $nestedContent = $inner === null ? null : $base + strlen(ltrim($lines[$start])) - strlen($inner['content']);
-        [$fence, $paragraph, $owner] = $this->fenceAfter($marker['content'], null, false, $base);
+        [$fence, $paragraph, $owner] = $this->fenceAfter($lines[$start], $marker, false, $base, $base);
         for ($i = $start + 1; $i < $start + $consumed; $i++) {
             if ($this->skipFencedListLine($lines[$i], $fence, $owner)) {
                 continue;
@@ -211,6 +212,7 @@ trait DjotBlockLists
                 return $consumed;
             }
             $afterBlank = $blank;
+            $spaced = $spaced || $blank;
             $nestedStart = $nestedStart || ($blank && ($nestedContent !== null || $nextNested || $item !== null));
             $blank = false;
             if ($nextItem) {
@@ -220,9 +222,13 @@ trait DjotBlockLists
             } elseif ($nestedContent !== null && $indent < $nestedContent) {
                 $nestedContent = null;
             }
-            [$fence, $paragraph, $owner] = $this->fenceAfter($lines[$i], $item, $indent > $base && $paragraph, $base);
+            // A fence left of the paragraph's item is no lazy line: it closes that item.
+            $continues = $indent > $base && $paragraph
+                && ($indent > $owner || $this->fencedBlockParser->parseCodeFenceOpener(ltrim($lines[$i], " \t")) === null);
+            [$fence, $paragraph, $owner] = $this->fenceAfter($lines[$i], $item, $continues, $base, $owner);
         }
-        if ($nestedStart) {
+        // A blank line inside a fence is code, so it spaces no items (carve-php#7111).
+        if ($nestedStart || !$spaced) {
             $list->setTight(true);
         }
 
@@ -249,29 +255,6 @@ trait DjotBlockLists
         $marker = $this->nestedMarker(ltrim($below, " \t"));
 
         return $marker === null ? null : ['content' => ''];
-    }
-
-    /**
-     * The code fence a list line opens, whether it leaves a paragraph open, and the column of the item holding it. A
-     * line that continues the item's paragraph is text, whatever it looks like.
-     *
-     * @param string $line
-     * @param array{content: string}|null $item The list marker the line opens.
-     * @param bool $continues
-     * @param int $base
-     *
-     * @return array{0: array{fence: string, char: string, length: int, info: string, indent: string}|null, 1: bool, 2: int}
-     */
-    private function fenceAfter(string $line, ?array $item, bool $continues, int $base): array
-    {
-        if ($continues) {
-            return [null, true, $base];
-        }
-        $text = ltrim($item === null ? $line : $item['content'], " \t");
-        $fence = $this->fencedBlockParser->parseCodeFenceOpener($text);
-        $owner = $item === null ? $base : strspn($line, " \t");
-
-        return [$fence, $fence === null && $text !== '' && !($this->opensBlock)($text), $owner];
     }
 
     /**
