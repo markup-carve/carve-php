@@ -36,7 +36,7 @@ final class LintMemoryTest extends TestCase
     /**
      * @throws \LogicException
      *
-     * @return array<string, array{string}>
+     * @return array<string, array{string, int}>
      */
     public static function sources(): array
     {
@@ -46,20 +46,20 @@ final class LintMemoryTest extends TestCase
         }
 
         return [
-            'CC-1488' => [$input],
-            'CC-1488 x4' => [str_repeat($input . "\n\n", 4)],
+            'CC-1488' => [$input, 14_945_040],
+            'CC-1488 x4' => [str_repeat($input . "\n\n", 4), 45_681_056],
         ];
     }
 
+    /**
+     * The bound is 0.2.0's lint peak on the same input (PHP 8.2 and 8.5); `typed-api` measured 14,917,080 and 45,541,160 bytes.
+     */
     #[DataProvider('sources')]
-    public function testLintPeaksBelowTwiceTheParse(string $source): void
+    public function testLintPeaksAtMostTheReleasePeak(string $source, int $bound): void
     {
         $lint = self::probe('lint', $source);
-        $parse = self::probe('parse', $source);
 
-        // Before #6776 lint peaked at 2.28 times the parse on CC-1488; before lint moved to readonly nodes, at 1.75.
-        // #6658 stage P1 lowered the parse peak (8.5 to 6.8 MB) with lint's own peak unchanged, which is 2.19 times.
-        self::assertLessThanOrEqual((int)($parse['peak'] * 2.25), $lint['peak']);
+        self::assertLessThanOrEqual($bound, $lint['peak']);
         self::assertLessThan(4096, $lint['left']);
     }
 
