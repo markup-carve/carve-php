@@ -81,6 +81,11 @@ final class TreeJson
         $this->converted[$node] = $encoded;
     }
 
+    public function forget(Node $node): void
+    {
+        unset($this->converted[$node]);
+    }
+
     /**
      * The node and its subtree without positions at any depth.
      *

@@ -387,6 +387,9 @@ final class ProseMirrorToCarve
             if (!$node instanceof Node || !$node instanceof BlockContent) {
                 throw new CarveOptionError('mapping', 'blocks helper must produce block nodes');
             }
+            if (isset($this->callbackPointers[$node])) {
+                $node = clone $node;
+            }
             $this->callbackPointers[$node] = true;
             $this->json->remember($node, $child);
             $out[] = $node;
@@ -411,6 +414,9 @@ final class ProseMirrorToCarve
             if (!$node instanceof InlineContent) {
                 throw new CarveOptionError('mapping', 'inlines helper must produce inline nodes');
             }
+            if (isset($this->callbackPointers[$node])) {
+                $node = clone $node;
+            }
             $this->callbackPointers[$node] = true;
             $this->json->remember($node, $child);
             $out[] = $node;
@@ -430,6 +436,8 @@ final class ProseMirrorToCarve
     private function restoreCallbackPointers(Node $node, array &$encoded): void
     {
         if (isset($this->callbackPointers[$node])) {
+            $encoded = $this->json->node($node);
+
             return;
         }
         foreach (get_object_vars($node) as $field => $value) {

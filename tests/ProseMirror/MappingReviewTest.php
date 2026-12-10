@@ -107,4 +107,52 @@ final class MappingReviewTest extends TestCase
         self::assertInstanceOf(Paragraph::class, $node);
         self::assertSame('kept', $node->children[0]->value);
     }
+
+    public function testChildHelperPointersSurviveInTitle(): void
+    {
+        $mapping = [
+            'nodes' => [
+                'host' => MappingEntry::custom(
+                    toTree: static fn (array $pm, array $helpers): Div => new Div([], title: $helpers['inlines']($pm['content'])),
+                ),
+            ],
+        ];
+        $doc = [
+
+            'type' => 'doc',
+            'content' => [
+                [
+                    'type' => 'host',
+                    'content' => [['type' => 'text', 'text' => 'title']],
+                ],
+            ],
+        ];
+
+        $pointers = (new ProseMirrorToCarve($mapping))->toTreeWithOrigins($doc)->pointers;
+        self::assertSame('/content/0/content/0', $pointers['/children/0/title/0']);
+    }
+
+    public function testReusedTypedBlocksGetOccurrencePointers(): void
+    {
+        $shared = new Div([]);
+        $mapping = [
+            'nodes' => [
+                'host' => MappingEntry::custom(toTree: static fn (): Div => $shared),
+                'wrap' => MappingEntry::custom(
+                    toTree: static fn (array $pm, array $helpers): Div => new Div($helpers['blocks']($pm['content'])),
+                ),
+            ],
+        ];
+        $doc = [
+            'type' => 'doc',
+            'content' => [
+                ['type' => 'wrap', 'content' => [['type' => 'host']]],
+                ['type' => 'wrap', 'content' => [['type' => 'host']]],
+            ],
+        ];
+
+        $pointers = (new ProseMirrorToCarve($mapping))->toTreeWithOrigins($doc)->pointers;
+        self::assertSame('/content/0/content/0', $pointers['/children/0/children/0']);
+        self::assertSame('/content/1/content/0', $pointers['/children/1/children/0']);
+    }
 }

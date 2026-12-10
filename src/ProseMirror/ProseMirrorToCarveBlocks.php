@@ -244,6 +244,7 @@ trait ProseMirrorToCarveBlocks
                 );
             }
 
+            $this->json->forget($node);
             $encoded = $this->json->node($node);
             $this->restoreCallbackPointers($node, $encoded);
             if ($position === 'block') {
