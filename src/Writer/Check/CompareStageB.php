@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -18,7 +19,11 @@ trait CompareStageB
      * @var array<string, true> The leaf blocks, whose inline content the bare parse reports constructs in.
      */
     private const LEAF_BLOCKS = [
-        'paragraph' => true, 'cell_paragraph' => true, 'heading' => true, 'definition_term' => true, 'line' => true,
+        'paragraph' => true,
+        'cell_paragraph' => true,
+        'heading' => true,
+        'definition_term' => true,
+        'line' => true,
         'citation_definition' => true,
     ];
 
@@ -101,7 +106,7 @@ trait CompareStageB
      *
      * @return list<int>
      */
-    private static function ownerClosers(string $value, string $mark, \Closure $escaped): array
+    private static function ownerClosers(string $value, string $mark, Closure $escaped): array
     {
         $closers = [];
         $depth = 0;

@@ -119,7 +119,9 @@ final class WriterState
     public bool $linkFallback = false;
 
     /**
-     * @var array<int, \MarkupCarve\Carve\Writer\Check\Node> Links whose leading caret stays bare behind a text note closer (C2-W-125 case eight).
+     * Links whose leading caret stays bare behind a text note closer (C2-W-125 case eight).
+     *
+     * @var array<int, \MarkupCarve\Carve\Writer\Check\Node>
      */
     public array $caseEightLinks = [];
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -20,6 +21,7 @@ final class Notes
     /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $roots
+     * @param bool $allPairs
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
@@ -66,8 +68,14 @@ final class Notes
      * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node): bool $pair
      * @param bool $allPairs
      */
-    private static function scanTextNoteChild(WriterState $w, Node $child, TextNoteScan $scan, array &$found, \Closure $pair, bool $allPairs): void
-    {
+    private static function scanTextNoteChild(
+        WriterState $w,
+        Node $child,
+        TextNoteScan $scan,
+        array &$found,
+        Closure $pair,
+        bool $allPairs,
+    ): void {
         if ($child->kind === NodeType::Text) {
             $scan->scan($child, $allPairs);
 

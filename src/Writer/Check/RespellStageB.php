@@ -41,7 +41,8 @@ trait RespellStageB
         // An unheld construct can be escaped in the fallback and preserve the bare form.
         $parsedConstruct = false;
         foreach (array_slice($c->parsed, $c->parsedAt) as $parsed) {
-            $parsedConstruct = $parsedConstruct || ($parsed->kind !== NodeType::Text && !$parsed->isBreak() && $parsed->type !== $node->type);
+            $parsedConstruct = $parsedConstruct
+                || ($parsed->kind !== NodeType::Text && !$parsed->isBreak() && $parsed->type !== $node->type);
         }
         if ($alternate && $c->constructs === [] && !$parsedConstruct && !$c->compare()->repairedBracketBelow($node)) {
             $c->compare()->changeForm($node);
@@ -68,8 +69,16 @@ trait RespellStageB
      * @var array<string, true>
      */
     private const LENGTHENABLE = [
-        'code' => true, 'literal_inline' => true, 'math' => true, 'raw_inline' => true, 'mention' => true, 'tag' => true,
-        'link' => true, 'image' => true, 'autolink' => true, 'inline_footnote' => true,
+        'code' => true,
+        'literal_inline' => true,
+        'math' => true,
+        'raw_inline' => true,
+        'mention' => true,
+        'tag' => true,
+        'link' => true,
+        'image' => true,
+        'autolink' => true,
+        'inline_footnote' => true,
     ];
 
     /**

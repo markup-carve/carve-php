@@ -33,6 +33,7 @@ final class PlainGroupsLinearityTest extends TestCase
     {
         $source = str_repeat(self::UNIT, 40);
 
-        $this->assertSame(substr($source, 0, -1), Carve::format($source));
+        // C2-W-088 Stage B: each group drops the backslash of its last bracket, as carve-js writes it.
+        $this->assertSame(str_replace("[]\\[\n", "[][\n", substr($source, 0, -1)), Carve::format($source));
     }
 }

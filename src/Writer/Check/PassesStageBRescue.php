@@ -62,7 +62,10 @@ trait PassesStageBRescue
         $fallback = $this->stageBCompare($document, $group, $lead, $w->parsed);
         $fallback->kinds()->dropTextBraceRepairs($group);
         $fallbackKinds = $fallback->kinds()->constructKinds($group);
-        if ($this->quoteRescued($group, $first, $fallback) || ($capRuns !== [] && $this->depthCapRescued($group, $first, $bulk, $capRuns))) {
+        if (
+            $this->quoteRescued($group, $first, $fallback)
+            || ($capRuns !== [] && $this->depthCapRescued($group, $first, $bulk, $capRuns))
+        ) {
             return;
         }
         $fallbackRepairs = [];

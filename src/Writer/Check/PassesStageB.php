@@ -111,6 +111,7 @@ trait PassesStageB
      * Whether the written group reads back as its blocks; the parse stays the writer's current one.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
      */
     private function stageBReadsBack(array $group, bool $first): bool
     {

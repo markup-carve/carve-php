@@ -153,7 +153,8 @@ final class TreeGroupState
 
     private function bracedPair(Node $pair, int $flags): bool
     {
-        return PairForm::bracedAnyway($pair, ($flags & Spell::IN_EMPHASIS) !== 0, ($flags & Spell::IN_STRONG) !== 0) || ($this->w->forms[spl_object_id($pair)] ?? 0) > 0;
+        return PairForm::bracedAnyway($pair, ($flags & Spell::IN_EMPHASIS) !== 0, ($flags & Spell::IN_STRONG) !== 0)
+            || ($this->w->forms[spl_object_id($pair)] ?? 0) > 0;
     }
 
     private function placeEscape(Node $text, int $at): void

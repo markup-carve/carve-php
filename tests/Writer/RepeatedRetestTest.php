@@ -53,6 +53,8 @@ final class RepeatedRetestTest extends TestCase
         $result = Carve::formatWithDiagnostics($source, Opts::of($options));
 
         $this->assertSame([], $result->diagnostics);
-        $this->assertSame(substr($source, 0, -1), $result->source);
+        // C2-W-088 Stage B: without normalize a group drops the backslash of its last bracket, as carve-js writes it.
+        $expected = substr($source, 0, -1);
+        $this->assertSame($normalize ? $expected : str_replace("[]\\[\n", "[][\n", $expected), $result->source);
     }
 }

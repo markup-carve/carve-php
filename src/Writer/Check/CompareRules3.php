@@ -294,6 +294,7 @@ trait CompareRules3
     /**
      * C2-I-089: a footnote reference shape in a note reads as its source, its backslashes too, so its bracket takes one.
      */
+
     /**
      * The first mismatch behind the shared text prefix takes its repair.
      *
@@ -456,6 +457,7 @@ trait CompareRules3
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
      */
     private function unformedStageB(array $es, array $as, Cursor $at): bool
     {

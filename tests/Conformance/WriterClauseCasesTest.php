@@ -36,7 +36,6 @@ final class WriterClauseCasesTest extends TestCase
         'CC-3123' => 'C2-W-125 backtick pairing at the new spec pin',
         'CC-3295' => 'carve-php#6345 braced emphasis escapes (waits for carve#6579)',
         'CC-3432' => 'carve#6579 Stage B writer escape (carve#7872 kind rescue)',
-        'CC-3442' => 'carve#6579 Stage B writer escape (carve#7879 kind rescue after the authored fallback)',
         'CC-3453' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
         'CC-3454' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
         'CC-3455' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',

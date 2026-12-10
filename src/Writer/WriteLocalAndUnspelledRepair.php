@@ -7,7 +7,9 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\Check\Compare;
 use MarkupCarve\Carve\Writer\Check\Node;
+use MarkupCarve\Carve\Writer\Check\WriterState;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -363,7 +365,7 @@ trait WriteLocalAndUnspelledRepair
      *   group ranges and the groups, by first block, that keep their range in it; the bare write is not made.
      *
      * @return array{string, bool, bool, string|null} The source, whether a group lost a node or field, whether one
-     *   refused, and the source where every lossy group whose authored source reads back takes it (null if none does).
+     *   refused, and the source where every lossy group takes its authored source (null unless each one reads back so).
      */
     private function passesRepair(
         AstNode $tree,
@@ -395,6 +397,7 @@ trait WriteLocalAndUnspelledRepair
         $joined = '';
         $joinedAuthored = '';
         $authoredUsed = false;
+        $authoredMissing = false;
         $at = 0;
         $written = false;
         $lost = false;
@@ -447,13 +450,18 @@ trait WriteLocalAndUnspelledRepair
             $form = implode("\n", $w->lines);
             // A standalone group can need a line-one guard that the document's existing gap already supplies.
             $joined .= $between . $this->groupFormAfterGap($form, $between);
-            $joinedAuthored .= $between . $this->groupFormAfterGap($authoredLines === null ? $form : implode("\n", $authoredLines), $between);
+            $authoredGroup = $authoredLines === null ? $form : implode("\n", $authoredLines);
+            $joinedAuthored .= $between . $this->groupFormAfterGap($authoredGroup, $between);
             $authoredUsed = $authoredUsed || $authoredLines !== null;
+            $authoredMissing = $authoredMissing || ($authoredLines === null && $w->lost !== []);
             $at = $end;
             $written = $written || $w->lines !== [];
         }
 
-        return [$joined . substr($bare, $at), $lost, $refused, $authoredUsed ? $joinedAuthored . substr($bare, $at) : null];
+        $authoredForm = $authoredUsed && !$authoredMissing ? $joinedAuthored . substr($bare, $at) : null;
+        $this->authoredGroupForm = $authoredForm ?? $this->authoredGroupForm;
+
+        return [$joined . substr($bare, $at), $lost, $refused, $authoredForm];
     }
 
     /**
@@ -469,7 +477,7 @@ trait WriteLocalAndUnspelledRepair
      *
      * @return list<string>|null
      */
-    private function deferredKindRescue(Check\WriterState $w, array $group, bool $first, ?string $authored, array $span): ?array
+    private function deferredKindRescue(WriterState $w, array $group, bool $first, ?string $authored, array $span): ?array
     {
         if ($w->lost === []) {
             $w->deferredRescue = null;
@@ -503,7 +511,7 @@ trait WriteLocalAndUnspelledRepair
      *
      * @return list<string>|null
      */
-    private function authoredGroupLines(Check\WriterState $w, array $group, bool $first, string $authored, array $span): ?array
+    private function authoredGroupLines(WriterState $w, array $group, bool $first, string $authored, array $span): ?array
     {
         [$start, $end] = $span;
         if ($start === null || $end === null || $start < 0 || $end > strlen($authored) || $end <= $start) {
@@ -520,7 +528,7 @@ trait WriteLocalAndUnspelledRepair
         foreach ($lines as $at => $line) {
             $lines[$at] = self::authoredLine($line, $same ? $written[$at] : null);
         }
-        $parsed = Check\Compare::parseChunk($w, ($first ? '' : "\n") . implode("\n", $lines) . "\n");
+        $parsed = Compare::parseChunk($w, ($first ? '' : "\n") . implode("\n", $lines) . "\n");
 
         return $w->roundState()->groupEqual($group, $parsed->children()) ? $lines : null;
     }
@@ -533,7 +541,7 @@ trait WriteLocalAndUnspelledRepair
     {
         $core = $written === null ? null : rtrim($written, " \t");
         if (
-            $written !== null && $core !== null && preg_match('/[ \t]$/', $written) === 1
+            $core !== null && preg_match('/[ \t]$/', (string)$written) === 1
             && str_ends_with(rtrim($line, " \t"), $core)
         ) {
             return $line;
@@ -598,7 +606,7 @@ trait WriteLocalAndUnspelledRepair
             [$bare, $ranges, $this->bareRepaired] = $plainBare;
             $form = [$bare, $ranges, null];
         }
-        [$repaired, $lost, $refused, $authoredForm] = $this->passesRepair($tree, $layout, $options, $losses, null, $form);
+        [$repaired, $lost, $refused] = $this->passesRepair($tree, $layout, $options, $losses, null, $form);
         if (!$lost) {
             return $repaired;
         }
@@ -609,8 +617,6 @@ trait WriteLocalAndUnspelledRepair
         }
 
         // carve-js `refuseRepair`: the group keeps the form of its last round and reports the loss.
-        $this->authoredGroupForm = $authoredForm;
-
         return $this->unrepaired($tree, new WriteResult($repaired, []), $options);
     }
 

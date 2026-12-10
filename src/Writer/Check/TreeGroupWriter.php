@@ -354,6 +354,7 @@ final class TreeGroupWriter implements GroupWriter
      * @param string|null $path
      * @param array<string, string> $roots
      */
+
     /**
      * The write options of the group: the forms the comparison decided and the links case eight leaves bare (C2-W-125).
      *
@@ -384,6 +385,10 @@ final class TreeGroupWriter implements GroupWriter
         return $links === [] ? $options : [...$options, '__caseEight' => $links];
     }
 
+    /**
+     * @param string|null $path
+     * @param array<string, string> $roots
+     */
     private static function rebased(?string $path, array $roots): ?string
     {
         if ($path === null) {

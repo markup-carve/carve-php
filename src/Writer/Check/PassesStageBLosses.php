@@ -115,7 +115,7 @@ trait PassesStageBLosses
         $at = 0;
         foreach (array_filter($actual, self::isBacktickSpan(...)) as $read) {
             $match = $at;
-            while ($match < count($spans) && $spans[$match]->type !== $read->type) {
+            while (isset($spans[$match]) && $spans[$match]->type !== $read->type) {
                 $match++;
             }
             if ($match === count($spans)) {

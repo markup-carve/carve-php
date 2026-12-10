@@ -497,8 +497,10 @@ trait CompareRules4
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
      */
     private function mismatchedNode(Node $e, array $es, array $as, Cursor $at): bool
     {
@@ -512,8 +514,10 @@ trait CompareRules4
     /**
      * A node the writer reported lost is stepped over; a confirmed loss may still be followed by another node in the same parsed text.
      *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
      */
     private function mismatchedStageB(Node $e, array $es, array $as, Cursor $at): bool
     {

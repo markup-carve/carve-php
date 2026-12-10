@@ -62,7 +62,7 @@ final class Unheld
 
     /**
      * @param \MarkupCarve\Carve\Writer\Check\Node $parsed
-     * @param \MarkupCarve\Carve\Writer\Check\Node $stop
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $stop
      * @param string $source
      * @param array<string, mixed> $candidate
      * @param int $shift
@@ -73,12 +73,7 @@ final class Unheld
         if (!is_array($ranges)) {
             return;
         }
-        $first = preg_match('~^/children/(\d+)~', ($this->c->w->group[0] ?? null)?->path ?? '', $match) === 1 ? (int)$match[1] : 0;
-        $rebase = static fn (string $path): string => preg_replace_callback(
-            '~^/children/(\d+)~',
-            static fn (array $match): string => '/children/' . ((int)$match[1] - $first),
-            $path,
-        ) ?? $path;
+        $rebase = $this->groupRebase();
         $stageB = $this->c->stageB;
         $span = $stop === null ? null : ($ranges[$rebase($stop->path)] ?? null);
         if (!$stageB && (!is_array($span) || !is_int($span[1] ?? null))) {
@@ -88,18 +83,47 @@ final class Unheld
         $behind = $stageB ? 0 : $span[1] + $shift;
         $texts = $this->writtenTexts($this->c->w->group, $ranges, $rebase, $shift);
         $held = is_string($candidate['compactNodes'] ?? null) ? $candidate['compactNodes'] : '';
-        $types = [];
-        foreach (is_array($candidate['nodeTypes'] ?? null) ? $candidate['nodeTypes'] : [] as $id => $type) {
-            if (is_string($type) && is_int($id)) {
-                $types[$type] = $id;
-            }
-        }
+        $types = self::typeIds(is_array($candidate['nodeTypes'] ?? null) ? $candidate['nodeTypes'] : []);
         $pending = array_reverse($parsed->children());
         while (($node = array_pop($pending)) !== null) {
             if (!$this->reportNode($node, $texts, $held, $types, $shift, $source, $behind) || $stageB) {
                 array_push($pending, ...array_reverse($node->children()));
             }
         }
+    }
+
+    /**
+     * Maps a document path to the path of the group's own write, whose first block is `/children/0`.
+     *
+     * @return \Closure(string): string
+     */
+    private function groupRebase(): Closure
+    {
+        $path = ($this->c->w->group[0] ?? null)->path ?? '';
+        $first = preg_match('~^/children/(\d+)~', $path, $match) === 1 ? (int)$match[1] : 0;
+
+        return static fn (string $path): string => preg_replace_callback(
+            '~^/children/(\d+)~',
+            static fn (array $match): string => '/children/' . ((int)$match[1] - $first),
+            $path,
+        ) ?? $path;
+    }
+
+    /**
+     * @param array<mixed> $nodeTypes
+     *
+     * @return array<string, int> The id of each node type of the trace.
+     */
+    private static function typeIds(array $nodeTypes): array
+    {
+        $types = [];
+        foreach ($nodeTypes as $id => $type) {
+            if (is_string($type) && is_int($id)) {
+                $types[$type] = $id;
+            }
+        }
+
+        return $types;
     }
 
     /**
@@ -182,7 +206,7 @@ final class Unheld
 
     /**
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param array<string, mixed> $ranges
+     * @param array<mixed> $ranges
      * @param \Closure(string): string $rebase
      * @param int $shift
      *
@@ -218,7 +242,7 @@ final class Unheld
      * a node written into another (C2-W-112) leaves the texts behind it unmapped.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
-     * @param array<string, mixed> $ranges
+     * @param array<mixed> $ranges
      * @param \Closure(string): string $rebase
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>

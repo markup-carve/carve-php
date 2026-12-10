@@ -274,6 +274,9 @@ trait CompareRules7
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
+     * @param bool $rescueRound
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $parsed
+     * @param bool $stageB
      * @param string $source
      *
      * @throws \LogicException
@@ -292,10 +295,6 @@ trait CompareRules7
         $check->stageB = $stageB;
         $check->rescueRound = $rescueRound;
         $check->source = $source;
-        if ($stageB && $parsed === null) {
-            // The parse of the last comparison goes before the next one is read, so two long parses never stand together.
-            $w->parsed = null;
-        }
         $parsed ??= self::parseChunk($w, $source);
         $w->parsed = $parsed;
         if ($stageB && $w->roundState()->groupEqual($group, $parsed->children())) {
@@ -309,11 +308,6 @@ trait CompareRules7
         $check->compare()->compareBlocks($group, $parsed->children(), $document);
         $check->compare()->escapeOpeners($parsed, $first ? 1 : 2);
         StageBLines::placeOpenedLineEscapes($check);
-        if ($stageB) {
-            // The procedure keeps the result of each comparison but not its parse, which the writer's state holds.
-            $check->parsed = [];
-            $check->around = [];
-        }
         if (
             getenv('CARVE_COUNTER_CHECK') === '1' && $first && count($group) === 1
             && $group[0]->kind === NodeType::Paragraph && count($parsed->children()) === 1
