@@ -49,6 +49,16 @@ trait NodeReadWrite
     }
 
     /**
+     * The names `fieldValues()` reads, in its order.
+     *
+     * @return array<int, string>
+     */
+    public function nodeFieldNames(Node $node): array
+    {
+        return $this->nodeFields($node);
+    }
+
+    /**
      * The properties of a node class whose declared type admits a node or a list, in declaration order with `children`
      * last, as the decoded array form keys them.
      *
