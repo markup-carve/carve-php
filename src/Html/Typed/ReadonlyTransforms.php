@@ -30,7 +30,6 @@ use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Include\IncludeReplay;
-use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -142,8 +141,6 @@ final class ReadonlyTransforms
         } catch (TypedClaimFallback $fallback) {
             $this->claimReplay = $fallback->replay;
 
-            return null;
-        } catch (TypedIncludeFallback) {
             return null;
         }
 

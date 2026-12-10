@@ -106,20 +106,70 @@ final class TypedFindings
     }
 
     /**
+     * Takes over the findings of a section include's file (C2-N-025): a finding on a block the section leaves out keeps
+     * no path. `$whole` is the closed parse of the same file, which holds those blocks.
+     *
+     * @param self $inner
+     * @param self $whole
+     * @param \Closure(\MarkupCarve\Carve\Block\Frame): bool $selected
+     */
+    public function adoptSection(self $inner, self $whole, Closure $selected): void
+    {
+        $twins = $whole->notes;
+        foreach ($inner->notes as $note) {
+            if ($selected($note->frame)) {
+                $this->notes[] = $note;
+
+                continue;
+            }
+            $this->notes[] = $this->detached($note, $twins);
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Diagnostics\TypedFindingNote $note
+     * @param array<int, \MarkupCarve\Carve\Diagnostics\TypedFindingNote> $twins
+     *
+     * @throws \LogicException
+     */
+    private function detached(TypedFindingNote $note, array &$twins): TypedFindingNote
+    {
+        foreach ($twins as $at => $twin) {
+            if ($twin->code === $note->code && $twin->frame->start === $note->frame->start && $twin->from === $note->from) {
+                unset($twins[$at]);
+
+                return new TypedFindingNote(
+                    $twin->frame,
+                    $twin->code,
+                    $twin->from,
+                    $twin->message,
+                    $twin->range,
+                    $twin->origin ?? $note->origin,
+                    true,
+                );
+            }
+        }
+
+        throw new LogicException('A section file finding is absent from the closed parse of the file');
+    }
+
+    /**
+     * C2-N-053: a definition whose key the include scope already holds, in tree order.
+     */
+    public function repeatedDefinition(self $inner, Frame $frame): void
+    {
+        $note = $inner->duplicate($frame);
+        if ($note !== null) {
+            $this->includeDefinitions[] = $note;
+        }
+    }
+
+    /**
      * Counts the authored ids another parse holds in a source range with this document's.
      */
     public function adoptIds(TypedIdSpan $span): void
     {
         $this->idSpans[] = $span;
-    }
-
-    /**
-     * Whether this parse recorded a finding or a duplicate definition; a section include keeps such a file on the
-     * engine parse, which reports them for blocks the section leaves out too.
-     */
-    public function holdsFindings(): bool
-    {
-        return $this->notes !== [] || $this->deferredDefinitions !== [];
     }
 
     /**
@@ -451,28 +501,39 @@ final class TypedFindings
         if (!$topLevel) {
             return;
         }
+        $key = Utf8::repairIfNeeded($frame->value);
+        if (isset($this->definitions[$frame->kind][$key])) {
+            $note = $this->duplicate($frame);
+            if ($note !== null) {
+                $this->deferredDefinitions[] = $note;
+            }
+
+            return;
+        }
+        $this->definitions[$frame->kind][$key] = true;
+    }
+
+    private function duplicate(Frame $frame): ?TypedFindingNote
+    {
         $code = match ($frame->kind) {
             Frame::LINK_DEF => DiagnosticCode::DuplicateLinkReferenceDefinition,
             Frame::FOOTNOTE => DiagnosticCode::DuplicateFootnoteDefinition,
             Frame::ABBR_DEF => DiagnosticCode::DuplicateAbbreviationDefinition,
             default => null,
         };
-        if ($code === null) {
-            return;
-        }
-        $key = Utf8::repairIfNeeded($frame->value);
-        if (isset($this->definitions[$frame->kind][$key])) {
-            $this->deferredDefinitions[] = new TypedFindingNote(
-                $frame,
-                $code,
-                message: Message::fill($code->value, ['label' => $key]),
-                range: $frame->kind === Frame::FOOTNOTE ? $this->footnoteMarker($frame) : null,
-                origin: $this->origin,
-            );
 
-            return;
-        }
-        $this->definitions[$frame->kind][$key] = true;
+        return $code === null ? null : $this->duplicateNote($frame, $code, Utf8::repairIfNeeded($frame->value));
+    }
+
+    private function duplicateNote(Frame $frame, DiagnosticCode $code, string $key): TypedFindingNote
+    {
+        return new TypedFindingNote(
+            $frame,
+            $code,
+            message: Message::fill($code->value, ['label' => $key]),
+            range: $frame->kind === Frame::FOOTNOTE ? $this->footnoteMarker($frame) : null,
+            origin: $this->origin,
+        );
     }
 
     public function finishDefinitions(Document $root): void
@@ -525,7 +586,7 @@ final class TypedFindings
         }
         $targets = [];
         foreach ($this->notes as $note) {
-            if ($note->frame->handle instanceof Node) {
+            if (!$note->detached && $note->frame->handle instanceof Node) {
                 $targets[] = $note->frame->handle;
             }
         }
@@ -534,6 +595,11 @@ final class TypedFindings
         $out = [];
         foreach ($this->notes as $note) {
             $node = $note->frame->handle;
+            if ($note->detached && $node instanceof Node) {
+                $out[] = $this->diagnostic($note, $node, null);
+
+                continue;
+            }
             if (!$node instanceof Node || !isset($paths[$node])) {
                 throw new LogicException('Typed finding target is absent from the closed tree');
             }

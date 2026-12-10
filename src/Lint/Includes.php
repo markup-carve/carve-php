@@ -16,7 +16,6 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Include\Selection;
-use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
@@ -130,8 +129,6 @@ final class Includes
                 return $parse->parse($source, true);
             } catch (TypedClaimFallback $fallback) {
                 $replay = $fallback->replay;
-            } catch (TypedIncludeFallback) {
-                // The engine parse below reads it.
             }
         }
         ClaimReplay::$pending = $replay;

@@ -31,7 +31,6 @@ use MarkupCarve\Carve\Include\IncludeRegion;
 use MarkupCarve\Carve\Include\IncludeReplay;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Include\TypedDependencies;
-use MarkupCarve\Carve\Include\TypedIncludeFallback;
 use MarkupCarve\Carve\Json\AnnotationRanges;
 use MarkupCarve\Carve\Json\Envelope;
 use MarkupCarve\Carve\Json\MigrationResult;
@@ -132,8 +131,6 @@ final class Carve
                 return $parse->withLayout($source);
             } catch (TypedClaimFallback $fallback) {
                 $replay = $fallback->replay;
-            } catch (TypedIncludeFallback) {
-                // An include the typed parse does not read yet: the engine parse below reads it.
             }
         }
         ClaimReplay::$pending = $replay;
@@ -749,8 +746,6 @@ final class Carve
             } catch (TypedClaimFallback $fallback) {
                 // A claim the typed parse does not read yet: the engine parse below reads it, with the transform calls made.
                 $replay = $fallback->replay;
-            } catch (TypedIncludeFallback) {
-                // An include the typed parse does not read yet: the engine parse below reads it.
             }
         }
         ClaimReplay::$pending = $replay;
