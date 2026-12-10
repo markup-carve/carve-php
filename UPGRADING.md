@@ -32,7 +32,9 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
    `ClaimTransform`, exporters `NodeExporter` and document transforms `ViewTransform`, or are closures of the same
    shape; one that declares the 0.2.0 engine node no longer works, and neither does such a `codeBlockRenderer`
    (it receives the readonly `CodeBlock`). `DocumentTransform::$run` is now `$transform`. A
-   transform reads its claimed node with `Claim::typedNode()` and returns a readonly node or null. Register the
+   transform reads its claimed node with `Claim::typedNode()` and returns a readonly node or null.
+   `Claim::copyNode()` is gone, and the `Claim::$sourceName` and `$divSource` closures are the methods
+   `divName($div)` and `divSourceOf($div, $name)`. Register the
    standard extensions through their bundles; their render and transform methods are internal. The bundle
    parameters are typed for static analysis: `Navigation::externalLinks()` takes `internalHosts` as `array<string>`,
    `Citations::bundle()` a `bibliography` of decoded CSL-JSON items, and `Extension\Name::create()` options of
@@ -66,7 +68,8 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
    `MigrationResult` and `diffTree()` returns `PatchOperation` objects. Read fields as properties instead of array keys.
    A patch operation holds its value as a `PatchValue` (JSON text). `applyPatch()` and `ReversibleTreePatch` take
    only `PatchOperation` objects: read a stored patch with `PatchOperationReader::fromJson()`. `decodeTree()` and
-   `validateTree()` take the annotation sidecar as `(new AnnotationRangesReader())->fromJson($json)`.
+   `validateTree()` take the annotation sidecar as `(new AnnotationRangesReader())->fromJson($json)`;
+   `AnnotationRanges::check()` is gone.
    `tryRenderHtmlStreaming()` and `StreamOutcome` are gone: 0.2 has no streaming renderer, so call `render()` and
    pass the HTML on (markup-carve/carve#7842).
 10. **Layout record.** `parseWithLayout()->layout` gives a `Layout\Layout` (`nodes` of `LayoutNode`, `encoding`,
