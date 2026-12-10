@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\IncludeNode;
@@ -33,11 +34,12 @@ final class TypedUnexpandedSnippets
     private const CODE = 'snippet-unexpanded-transform';
 
     /**
-     * The definitions of the view the transforms were handed.
+     * The definitions among the blocks of the view the transforms were handed and of its expanded includes, read at
+     * the first definition a rewrite meets.
      *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition, true>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition, true>|null
      */
-    private WeakMap $authored;
+    private ?WeakMap $authored = null;
 
     /**
      * Their positions: a transform that edits a definition with `with...()` keeps its position, and its mark.
@@ -45,6 +47,8 @@ final class TypedUnexpandedSnippets
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Value\Position, true>
      */
     private WeakMap $positions;
+
+    private ?bool $included = null;
 
     /**
      * The losses of the last rewrite, in document order.
@@ -54,21 +58,31 @@ final class TypedUnexpandedSnippets
     public array $losses = [];
 
     /**
-     * The view the transforms were handed defines a snippet in an expanded include, whose copies resolve in the scopes
-     * around that file (C2-N-092).
+     * The definitions among the blocks of the rewritten view and of its expanded includes.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition, true>
      */
-    public bool $included = false;
+    private WeakMap $top;
 
-    public function __construct(Document $view)
+    private ?ChildListRewriter $rewriter = null;
+
+    public function __construct(private readonly Document $handed)
     {
-        $this->authored = new WeakMap();
         $this->positions = new WeakMap();
-        foreach ($this->topDefinitions($view, $this->included) as $definition) {
-            $this->authored[$definition] = true;
-            if ($definition->pos !== null) {
-                $this->positions[$definition->pos] = true;
-            }
+        $this->top = new WeakMap();
+    }
+
+    /**
+     * The handed view defines a snippet in an expanded include, whose copies resolve in the scopes around that file
+     * (C2-N-092).
+     */
+    public function included(): bool
+    {
+        if ($this->included === null) {
+            $this->authored();
         }
+
+        return $this->included === true;
     }
 
     /**
@@ -78,33 +92,105 @@ final class TypedUnexpandedSnippets
     public function rewrite(Document $view): Document
     {
         $this->losses = [];
-        $top = new WeakMap();
-        $included = false;
-        foreach ($this->topDefinitions($view, $included) as $definition) {
-            $top[$definition] = true;
+        $this->top = new WeakMap();
+        $this->markTop($view->children);
+        // Every list, the metadata and the fallbacks included, depth first as the engine pass walks them; the edit
+        // enters each node itself, so the rewriter enters none.
+        $this->rewriter = new ChildListRewriter($this->edit(...), enter: static fn (): bool => false);
+
+        return $this->rewriter->document($view);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $items
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function edit(array $items): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            if ($item instanceof SnippetUse) {
+                $spelled = $this->spelled($item);
+                $this->losses[] = $this->loss($spelled, $item->pos);
+                $out[] = $spelled;
+
+                continue;
+            }
+            if ($item instanceof SnippetDefinition) {
+                if (!isset($this->top[$item]) || !$this->isAuthored($item)) {
+                    $this->losses[] = $this->loss($item, $item->pos);
+                }
+                $out[] = $item;
+
+                continue;
+            }
+            if ($item instanceof IncludeNode) {
+                $this->markTop($item->children ?? []);
+            }
+            $out[] = $this->rewriter?->rewrite($item) ?? $item;
         }
 
-        return ViewRewrite::document($view, function (Node $node) use ($top): Node|false|null {
-            if ($node instanceof SnippetUse) {
-                $spelled = $this->spelled($node);
-                $this->losses[] = $this->loss($spelled, $node->pos);
+        return $out;
+    }
 
-                return $spelled;
+    /**
+     * @param array<object> $blocks
+     */
+    private function markTop(array $blocks): void
+    {
+        foreach ($blocks as $block) {
+            if ($block instanceof SnippetDefinition) {
+                $this->top[$block] = true;
             }
-            if (!$node instanceof SnippetDefinition) {
-                return null;
-            }
-            if (!isset($top[$node]) || !$this->isAuthored($node)) {
-                $this->losses[] = $this->loss($node, $node->pos);
-            }
-
-            return false;
-        }, true, false);
+        }
     }
 
     private function isAuthored(SnippetDefinition $definition): bool
     {
-        return isset($this->authored[$definition]) || ($definition->pos !== null && isset($this->positions[$definition->pos]));
+        $authored = $this->authored();
+
+        return isset($authored[$definition]) || ($definition->pos !== null && isset($this->positions[$definition->pos]));
+    }
+
+    /**
+     * @return \WeakMap<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition, true>
+     */
+    private function authored(): WeakMap
+    {
+        if ($this->authored !== null) {
+            return $this->authored;
+        }
+        $this->authored = new WeakMap();
+        $authored = $this->authored;
+        $this->included = false;
+        $this->collect($authored, $this->handed->children, false);
+        ViewRewrite::visit($this->handed, function (Node $node) use ($authored): void {
+            if ($node instanceof IncludeNode) {
+                $this->collect($authored, $node->children ?? [], true);
+            }
+        }, true);
+
+        return $authored;
+    }
+
+    /**
+     * @param \WeakMap<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition, true> $authored
+     * @param array<object> $blocks
+     * @param bool $included
+     */
+    private function collect(WeakMap $authored, array $blocks, bool $included): void
+    {
+        foreach ($blocks as $block) {
+            if (!$block instanceof SnippetDefinition) {
+                continue;
+            }
+            $authored[$block] = true;
+            if ($block->pos !== null) {
+                $this->positions[$block->pos] = true;
+            }
+            $this->included = $this->included || $included;
+        }
     }
 
     /**
@@ -120,34 +206,5 @@ final class TypedUnexpandedSnippets
     private function loss(Node $at, ?Position $pos): RenderLoss
     {
         return new RenderLoss(self::CODE, 'warning', Message::fill(self::CODE), $pos?->file, null, [], null, $at);
-    }
-
-    /**
-     * The definitions among the blocks of the document and of each expanded include.
-     *
-     * @param \MarkupCarve\Carve\Ast\Generated\Document $view
-     * @param bool $included Set when an expanded include holds one.
-     *
-     * @return array<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition>
-     */
-    private function topDefinitions(Document $view, bool &$included): array
-    {
-        $out = [];
-        $lists = [$view->children];
-        ViewRewrite::visit($view, static function (Node $node) use (&$lists): void {
-            if ($node instanceof IncludeNode && $node->children !== null) {
-                $lists[] = $node->children;
-            }
-        }, true);
-        foreach ($lists as $at => $list) {
-            foreach ($list as $node) {
-                if ($node instanceof SnippetDefinition) {
-                    $out[] = $node;
-                    $included = $included || $at > 0;
-                }
-            }
-        }
-
-        return $out;
     }
 }

@@ -86,6 +86,13 @@ final class ReadonlyTransforms
     private bool $usesExpanded = false;
 
     /**
+     * The final view holds a snippet node or metadata (C2-N-095), as the last authoredIds() walk of it found.
+     */
+    private bool $snippetNodes = false;
+
+    private bool $walkedSnippetNodes = false;
+
+    /**
      * The roundtrip carriers of the copies in the view the transforms were handed (C2-H-215).
      */
     private ?TypedCopyCarriers $carriers = null;
@@ -283,10 +290,15 @@ final class ReadonlyTransforms
         array $expansion = [],
     ): ?RenderResult {
         // A copy of a snippet an include defines resolves in the scopes around that file, which only the engine keeps.
-        if ($this->copies !== null && $this->unexpanded?->included === true) {
+        if ($this->copies !== null && $this->unexpanded?->included() === true) {
             return null;
         }
-        $final = $this->unexpanded?->rewrite($final) ?? $final;
+        $final = $this->snippetNodes ? $this->unexpanded?->rewrite($final) ?? $final : $final;
+        // A snippet node a transform put into a copy is reported as the engine locates a loss in a copy, which an
+        // edited copy no longer shows.
+        if ($this->copies !== null && ($this->unexpanded->losses ?? []) !== []) {
+            return null;
+        }
         try {
             $resolution = (new TypedViewResolver($this->opts))->resolve($final);
         } catch (UnsupportedNode) {
@@ -497,6 +509,7 @@ final class ReadonlyTransforms
         $entries = [];
         $beforeIds = null;
         $this->unexpanded = new TypedUnexpandedSnippets($view);
+        $this->snippetNodes = false;
         foreach ($transforms as $i => $transform) {
             try {
                 $changed = $this->run($i, $transform, $view);
@@ -505,6 +518,7 @@ final class ReadonlyTransforms
                 }
                 $beforeIds ??= $this->authoredIds($view);
                 $afterIds = $this->authoredIds($changed);
+                $snippetNodes = $this->walkedSnippetNodes;
                 foreach ($afterIds as $id => $count) {
                     if ($count > 1 && $count > ($beforeIds[$id] ?? 0)) {
                         throw new UnexpectedValueException('document transform duplicated an authored id');
@@ -514,6 +528,7 @@ final class ReadonlyTransforms
                 $view = $changed;
                 $changedView = true;
                 $beforeIds = $afterIds;
+                $this->snippetNodes = $snippetNodes;
             } catch (UnsupportedNode $refused) {
                 throw $refused;
             } catch (Throwable) {
@@ -594,12 +609,19 @@ final class ReadonlyTransforms
     private function authoredIds(Document $doc): array
     {
         $counts = [];
+        $this->walkedSnippetNodes = false;
         $pending = $doc->children;
         while ($pending !== []) {
             $node = array_pop($pending);
             // C2-N-090: a definition renders nothing, so its ids take no place; a use is written as its spelling.
             if ($node instanceof SnippetDefinition || $node instanceof SnippetUse) {
+                $this->walkedSnippetNodes = true;
+
                 continue;
+            }
+            // The metadata, which this walk does not enter, may hold a use too.
+            if (!$this->walkedSnippetNodes && property_exists($node, 'metadata') && $node->metadata !== null) {
+                $this->walkedSnippetNodes = true;
             }
             [$attrs, $children] = $this->viewChildrenOf($node, $this->opts->rendered !== []);
             if ($attrs instanceof Attributes && $attrs->id !== null) {
