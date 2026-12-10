@@ -8771,11 +8771,12 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Option\\ImportFormat $from = MarkupCarve\\Carve\\Option\\ImportFormat::Html, ?array $preserveHeadingIds = NULL, ?bool $math = NULL, ?bool $highlight = NULL, ?bool $fencedDivs = NULL, ?bool $attributes = NULL, ?bool $inlineFootnotes = NULL, ?bool $abbreviations = NULL)",
+            "__construct(MarkupCarve\\Carve\\Option\\ImportFormat $from = MarkupCarve\\Carve\\Option\\ImportFormat::Html, ?array $preserveHeadingIds = NULL, ?bool $math = NULL, ?bool $highlight = NULL, ?bool $fencedDivs = NULL, ?bool $attributes = NULL, ?bool $inlineFootnotes = NULL, ?bool $abbreviations = NULL, ?array $alignmentClasses = NULL)",
             "assertTypedOptions(bool $typed): void",
             "usesSimpleGfm(MarkupCarve\\Carve\\Options $options): bool"
         ],
         "properties": [
+            "readonly ?array $alignmentClasses",
             "readonly ?array $preserveHeadingIds",
             "readonly ?bool $abbreviations",
             "readonly ?bool $attributes",

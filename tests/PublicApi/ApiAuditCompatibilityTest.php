@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 
 final class ApiAuditCompatibilityTest extends TestCase
 {
-    public function testHtmlImportRefusesUnknownAndRetiredOptions(): void
+    public function testHtmlImportRefusesUnknownRetiredAndMalformedOptions(): void
     {
         foreach (['surprise', 'alignmentClasses', 'maxDiagnostics'] as $name) {
             foreach ([HtmlImporter::import(...)] as $import) {
@@ -27,7 +27,7 @@ final class ApiAuditCompatibilityTest extends TestCase
                         self::assertStringContainsString('maxLosses', $error->getMessage());
                     }
                     if ($name === 'alignmentClasses') {
-                        self::assertStringContainsString('transform imported alignment', $error->getMessage());
+                        self::assertStringContainsString('expected a map', $error->getMessage());
                     }
                 }
             }

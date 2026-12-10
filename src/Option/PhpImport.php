@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Option;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Import\HtmlAlignmentClasses;
 use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\OptionErrorReason;
 use MarkupCarve\Carve\Options;
@@ -27,6 +28,7 @@ final readonly class PhpImport
      * @param bool|null $attributes
      * @param bool|null $inlineFootnotes
      * @param bool|null $abbreviations
+     * @param array<string, string>|null $alignmentClasses HTML text-align value to one Carve class.
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      */
@@ -39,7 +41,15 @@ final readonly class PhpImport
         public ?bool $attributes = null,
         public ?bool $inlineFootnotes = null,
         public ?bool $abbreviations = null,
+        public ?array $alignmentClasses = null,
     ) {
+        if ($alignmentClasses !== null) {
+            if ($from !== ImportFormat::Html) {
+                throw new CarveOptionError('alignmentClasses', 'HTML only', OptionErrorReason::UnreadOption);
+            }
+            $input = ['alignmentClasses' => $alignmentClasses];
+            (new HtmlAlignmentClasses())->take($input);
+        }
         if ($preserveHeadingIds !== null) {
             PublishedHeadingIds::read($preserveHeadingIds);
             if ($from === ImportFormat::Html || $from === ImportFormat::Bbcode) {
