@@ -36,6 +36,7 @@ use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TypedDepth;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\RenderView;
@@ -80,6 +81,8 @@ final class ReadonlyRenderView
         $carriers = !$origins && $opts->roundtrip;
         $origin = TypedSources::origin($input);
         if ($origin === null) {
+            (new TypedDepth())->refuse($input);
+
             return $this->unparsed($input, $opts, $origins, $carriers);
         }
         if ($origin->headingIds === null) {
@@ -132,6 +135,7 @@ final class ReadonlyRenderView
         if ($this->tooLong($origin?->source, $opts)) {
             throw new CarveInputError($opts->profile, (int)Profile::maxLength($opts->profile));
         }
+        (new TypedDepth())->refuse($input);
 
         return $this->resolvedAgain($input, $opts, null);
     }

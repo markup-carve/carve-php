@@ -46,6 +46,7 @@ use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLoss;
 use MarkupCarve\Carve\Json\ParseOrigin;
+use MarkupCarve\Carve\Json\TypedDepth;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\ParseResult;
@@ -146,6 +147,8 @@ final class ReadonlyHtml
     ): ?RenderResult {
         $origin = TypedSources::origin($input);
         if ($origin === null) {
+            (new TypedDepth())->refuse($input);
+
             return $this->unparsed($input, $opts, $diagnostics, $entries, $suppressed, $transformsRun);
         }
         $this->refuseTooLong($origin->source, $opts);
