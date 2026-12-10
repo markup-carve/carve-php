@@ -156,6 +156,7 @@ final class ReadonlyHtml
         }
         $renderer = new TypedHtmlRenderer($opts, $transformsRun);
         $out = $renderer->renderLogged($input, $origin->includes, $diagnostics, $origin->ownLines, $origin->snippets);
+        $renderer->release();
         if ($out === null && !$origin->includes) {
             [$input, $out] = $this->fromCopies($input, $opts, $origin->source === null, $diagnostics, $transformsRun) ?? [$input, null];
         }
@@ -195,6 +196,7 @@ final class ReadonlyHtml
         }
         $renderer = new TypedHtmlRenderer($opts, $transformsRun);
         $out = $renderer->renderLogged($view, false, $reports, snippets: false, resolution: $resolution, copyCarriers: $copies->carriers);
+        $renderer->release();
         if ($out === null) {
             return null;
         }
@@ -243,6 +245,7 @@ final class ReadonlyHtml
             return null;
         }
         $out = $renderer->renderLogged($input, true, $diagnostics, resolution: $resolution);
+        $renderer->release();
         if ($out === null) {
             [$input, $out] = $this->fromCopies($input, $opts, true, $diagnostics, $transformsRun) ?? [$input, null];
         }
@@ -443,6 +446,7 @@ final class ReadonlyHtml
         $origin = TypedSources::origin($doc);
         $renderer = new TypedHtmlRenderer($opts, $transformsRun);
         $out = $renderer->renderLogged($doc, $origin->includes ?? true, true, $ownLines, $origin->snippets ?? true);
+        $renderer->release();
         if ($out === null) {
             [$doc, $out] = $this->fromCopies($doc, $opts, false, true, $transformsRun) ?? [$doc, null];
         }
@@ -503,10 +507,10 @@ final class ReadonlyHtml
         }
         $origin = TypedSources::origin($parsed->tree);
 
-        return [
-            $parsed,
-            $renderer->renderLogged($parsed->tree, $origin->includes ?? true, $lossless, $ownLines, $origin->snippets ?? true),
-        ];
+        $out = $renderer->renderLogged($parsed->tree, $origin->includes ?? true, $lossless, $ownLines, $origin->snippets ?? true);
+        $renderer->release();
+
+        return [$parsed, $out];
     }
 
     /**

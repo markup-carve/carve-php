@@ -285,6 +285,7 @@ final class ReadonlyTransforms
         $shifted = $this->opts->headingShift === 0 ? null : $view;
         $renderer = new TypedHtmlRenderer($this->opts, true, $shifted);
         $out = $renderer->renderLogged($final, true, true, $ownLines, false, $resolution, copyCarriers: $this->carriers);
+        $renderer->release();
         if ($out === null) {
             return null;
         }

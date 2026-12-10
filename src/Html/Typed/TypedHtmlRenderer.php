@@ -175,6 +175,17 @@ final class TypedHtmlRenderer
     }
 
     /**
+     * Drops the rendered tree. The renderer's helpers point back at it, so a renderer used once frees the tree only
+     * through the cycle collector unless its caller releases it.
+     */
+    public function release(): void
+    {
+        $this->inline->document = null;
+        $this->inline->snippets = null;
+        $this->inline->plain->useText = null;
+    }
+
+    /**
      * The HTML of `$doc` with the render losses it logged, or null when a node or an option needs the engine
      * renderer. With `$lossless` a loss the readonly nodes cannot place sends the render to the engine path.
      *
