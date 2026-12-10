@@ -8,13 +8,10 @@ use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TypedSources;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -53,11 +50,9 @@ final class ResolvedSlotViews7138Test extends TestCase
         [$options, $host] = Opts::render(['extensions' => ['carve.spoiler'], 'renderers' => ['carve.spoiler' => 'standard']]);
         $expected = '<p>A <span class="spoiler">s <a href="/url">k</a></span> word.</p>';
         foreach (self::inputs(self::SPOILER, ['carve.spoiler']) as $name => $input) {
-            $engineInput = is_string($input()) ? $input() : TypedSources::input($input());
-
             self::assertSame($expected, rtrim(Carve::render($input(), $options, $host)), $name);
             self::assertSame($expected, rtrim(Carve::renderWithDocumentTransforms($input(), [], $options, $host)->html), $name);
-            self::assertSame($expected, rtrim(Engine::render($engineInput, $options ?? [], $host)), $name);
+            self::assertSame($expected, rtrim(EngineOracleFixture::load('ResolvedSlotViews7138Test/spoiler')[$name]), $name);
         }
     }
 
@@ -71,7 +66,10 @@ final class ResolvedSlotViews7138Test extends TestCase
         [$options, $host] = Opts::render(['extensions' => ['carve.tabs'], 'renderers' => ['carve.tabs' => 'standard']]);
         $tree = Carve::parse($source, Opts::of(['extensions' => ['carve.tabs']]));
 
-        self::assertSame(self::engineView($tree, $options, $host), Carve::renderView($tree, $options, $host)->json());
+        self::assertSame(
+            EngineOracleFixture::load('ResolvedSlotViews7138Test/views')['shared fallback'],
+            Carve::renderView($tree, $options, $host)->json(),
+        );
     }
 
     /**
@@ -110,14 +108,18 @@ final class ResolvedSlotViews7138Test extends TestCase
         $views = [];
         $html = [];
         foreach (self::inputs($source, $extensions) as $name => $input) {
-            $engineInput = is_string($input()) ? $input() : TypedSources::input($input());
+            $key = $this->dataName() . '/' . $name;
             $view = Carve::renderView($input(), $options, $host)->json();
             $html[$name] = Carve::render($input(), $options, $host);
 
-            self::assertSame(self::engineView($input(), $options, $host), $view, $name);
+            self::assertSame(
+                EngineOracleFixture::load('ResolvedSlotViews7138Test/views')[$key],
+                $view,
+                $name,
+            );
             $seen = self::transformView($input(), $options, $host);
-            self::assertSame(self::engineTransformView($engineInput, $options, $host), $seen, $name);
-            self::assertSame(Engine::render($engineInput, $options ?? [], $host), $html[$name], $name);
+            self::assertSame(EngineOracleFixture::load('ResolvedSlotViews7138Test/transform-views')[$key], $seen, $name);
+            self::assertSame(EngineOracleFixture::load('ResolvedSlotViews7138Test/renders')[$key], $html[$name], $name);
             $views[$name] = (string)preg_replace('/,?"pos":\{[^{}]*\}/', '', $view);
         }
 
@@ -147,36 +149,10 @@ final class ResolvedSlotViews7138Test extends TestCase
      * @param \MarkupCarve\Carve\Generated\Options|null $options
      * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
      */
-    private static function engineView(Document|string $input, ?Options $options, ?PhpRender $host): string
-    {
-        $engineInput = is_string($input) ? $input : TypedSources::input($input);
-        $source = is_string($input) ? $input : TypedSources::origin($input)?->source;
-
-        return TreeEncoder::renderViewJson(Engine::renderView($engineInput, $options ?? [], $host), $source);
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
-     */
     private static function transformView(Document|string $input, ?Options $options, ?PhpRender $host): string
     {
         $seen = '';
         Carve::renderWithDocumentTransforms($input, [self::reader($seen)], $options, $host);
-
-        return $seen;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Node|string $input
-     * @param \MarkupCarve\Carve\Generated\Options|null $options
-     * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
-     */
-    private static function engineTransformView(Node|string $input, ?Options $options, ?PhpRender $host): string
-    {
-        $seen = '';
-        Engine::renderWithDocumentTransforms($input, [self::reader($seen)], $options ?? [], $host);
 
         return $seen;
     }
