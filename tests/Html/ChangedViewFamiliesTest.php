@@ -38,6 +38,11 @@ final class ChangedViewFamiliesTest extends TestCase
         return [
             'shift over a claimed extension' => [$tabbed, [...$tabs, 'headingShift' => 1], 'source'],
             'shift over a claimed extension, roundtrip' => [$tabbed, [...$tabs, 'headingShift' => 2, 'roundtrip' => true], 'source'],
+            'shift over a claimed extension with a snippet copy, roundtrip' => [
+                $tabbed . "\n{\$s}: *Hi*\n\n{{ \$s }}\n",
+                [...$tabs, 'headingShift' => 1, 'roundtrip' => true],
+                'source',
+            ],
             'shift over a registered extension' => [
                 $cite,
                 ['extensions' => ['carve.cite'], 'renderers' => ['carve.cite' => 'standard'], 'headingShift' => 1],

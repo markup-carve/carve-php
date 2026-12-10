@@ -355,7 +355,14 @@ final class ReadonlyRenderView
             return null;
         }, false);
 
-        return $extension ? (new RenderView($this->encoded($doc, $opts, null)))->tree() : $view;
+        if (!$extension) {
+            return $view;
+        }
+        $shifted = (new RenderView($this->encoded($doc, $opts, null)))->tree();
+        // C2-H-215: the decoded copies keep the roundtrip carriers of the nodes they copy.
+        $this->expansion?->carriers?->along($doc, $shifted);
+
+        return $shifted;
     }
 
     private function isExtension(object $node): bool
