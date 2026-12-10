@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Block\LineShapes;
 
 /**
  * C2-W-125 row five in the C2-W-088 Stage B candidate: closers and brackets that a reported construct or a bulk escape
@@ -234,5 +236,123 @@ trait CompareStageB
         }
 
         return false;
+    }
+
+    /**
+     * C2-W-088: a literal attribute line the parse consumed as attributes of the paragraph `a` is a reported block
+     * opener. Returns the number of leading children of `e` those lines span, which the comparison skips.
+     */
+    private function reportConsumedAttributeLine(Node $e, Node $a): int
+    {
+        if (
+            $e->kind !== NodeType::Paragraph || $a->kind !== NodeType::Paragraph
+            || $e->field('attrs') !== null || $a->field('attrs') === null
+        ) {
+            return 0;
+        }
+        $children = $e->children();
+        $first = $children[0] ?? null;
+        if (
+            $first?->kind !== NodeType::Text || ($children[1] ?? null)?->kind !== NodeType::SoftBreak
+            || !self::isAttributeLine($first->value ?? '')
+        ) {
+            return $this->escapeAttributeLines($e, $a);
+        }
+        $this->escapeLineStart($children, 0, $e);
+
+        return self::consumedAttributePrefix($children);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
+     */
+    private static function consumedAttributePrefix(array $children): int
+    {
+        $from = 2;
+        while (
+            ($children[$from] ?? null)?->kind === NodeType::Text && ($children[$from + 1] ?? null)?->kind === NodeType::SoftBreak
+            && self::isAttributeLine($children[$from]->value ?? '')
+        ) {
+            $from += 2;
+        }
+
+        return $from;
+    }
+
+    /**
+     * C2-W-088, C2-W-125: the bare parse read the leading lines of paragraph `e`, the first holding an inline node, as
+     * attribute lines of `a`. A line holding a node takes the row-one backslash on its line-start brace, which gives no
+     * kind; the first line of plain text reports its line kind `{`. Returns the number of children those lines span.
+     */
+    private function escapeAttributeLines(Node $e, Node $a): int
+    {
+        $lines = $this->c->stageB ? self::attributeLineCount($a) : 0;
+        if ($lines <= 0) {
+            return 0;
+        }
+        $children = $e->children();
+        $start = 0;
+        $kind = false;
+        $count = count($children);
+        for ($at = 0, $line = 0; $at < $count && $line < $lines; $at++) {
+            if (!$children[$at]->isBreak()) {
+                continue;
+            }
+            $first = $children[$start];
+            if ($first->kind !== NodeType::Text || !$this->isWrittenBraceLine($first, array_slice($children, $start, $at - $start))) {
+                return 0;
+            }
+            if ($at === $start + 1 && !$kind) {
+                $this->reportBraceLine($children, $start, $e);
+                $kind = true;
+            } else {
+                $this->escapeAt($first, 0);
+            }
+            $start = $at + 1;
+            $line++;
+        }
+
+        return $start;
+    }
+
+    /**
+     * The lines above the first inline of the parsed paragraph `a`, which its attribute lines fill.
+     */
+    private static function attributeLineCount(Node $a): int
+    {
+        $first = ($a->children()[0] ?? null)?->line;
+
+        return $first === null || $a->line === null ? 0 : $first - $a->line;
+    }
+
+    /**
+     * Whether the line `line`, led by the text `first`, is written as an attribute line.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $line
+     */
+    private function isWrittenBraceLine(Node $first, array $line): bool
+    {
+        $text = rtrim($this->c->w->spell->inlines($this->c->w, $line, $this->c->flags), " \t");
+
+        return str_starts_with($first->value ?? '', '{') && self::isAttributeLine($text);
+    }
+
+    /**
+     * The brace line at `nodes[from]` reports its line kind `{`.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     */
+    private function reportBraceLine(array $nodes, int $from, Node $owner): void
+    {
+        $this->escapeLineStart($nodes, $from, $owner);
+        $last = $this->c->escapes === [] ? null : $this->c->last();
+        if ($last !== null && $last->node === $nodes[$from]) {
+            Check::add($this->c->constructs, $last);
+        }
+    }
+
+    private static function isAttributeLine(string $text): bool
+    {
+        return LineShapes::attributeLine($text, 0, strlen($text), new Attrs());
     }
 }

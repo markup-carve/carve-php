@@ -80,7 +80,7 @@ final class DepthCapStack
 
             return;
         }
-        $opens = isset(Compare::CLOSING_MARKS[$node->type]) || $node->type === 'image';
+        $opens = isset(Compare::CLOSING_MARKS[$node->type]) || $node->kind === NodeType::Image;
         if ($opens) {
             $excess = count($this->open) - self::CAP + 1;
             foreach ($excess > 0 ? array_splice($this->open, -$excess) : [] as $escape) {

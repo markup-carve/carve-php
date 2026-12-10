@@ -243,6 +243,8 @@ final class TreeGroupState
             foreach ($node->slot('title') ?? [] as $title) {
                 BacktickKind::escape($this->w, [$title]);
             }
+            // A caption writes its inline content as a block writer does.
+            $this->escapeBacktickKinds($node->slot('caption') ?? []);
             if (isset(TreeGroupWriter::INLINE_LEAVES[$node->type])) {
                 BacktickKind::escape($this->w, $node->children());
             } else {

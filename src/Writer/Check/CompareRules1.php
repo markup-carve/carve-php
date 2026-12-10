@@ -377,11 +377,11 @@ trait CompareRules1
     public function escapeLineStart(array $nodes, int $from, Node $owner): void
     {
         $this->c->misaligned = true;
-        if ($this->escapeAttributeLinesAbove($nodes, $from, $owner)) {
+        if ($this->escapeLeadingLineMarkup($nodes, $from, $owner)) {
             return;
         }
         $first = $nodes[$from] ?? null;
-        if ($this->escapeLeadingOpener(self::leadingTexts($nodes, $from), $owner->kind === NodeType::Line)) {
+        if ($this->c->stageB && $first !== null && $this->escapeNestedLineStart($first)) {
             return;
         }
         $nodesCount = count($nodes);
@@ -396,6 +396,48 @@ trait CompareRules1
         } else {
             $this->c->losses[] = [$first ?? $owner, null];
         }
+    }
+
+    /**
+     * Escapes a block opener at the leading text or attribute lines of this tree line.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     */
+    private function escapeLeadingLineMarkup(array $nodes, int $from, Node $owner): bool
+    {
+        if ($this->escapeAttributeLinesAbove($nodes, $from, $owner)) {
+            return true;
+        }
+        if (!$this->escapeLeadingOpener(self::leadingTexts($nodes, $from), $owner->kind === NodeType::Line)) {
+            return false;
+        }
+        // C2-W-088: a line opener of the paragraph reports its line kind on every line. A line that starts inside an
+        // inline node takes its own escape; a later brace line is left to the brace repairs (CC-3339).
+        if ($this->c->stageB && $owner->kind === NodeType::Paragraph && $nodes === $owner->children() && $this->c->escapes !== []) {
+            $last = $this->c->last();
+            if ($from === 0 || (($last->node->value ?? '')[$last->at] ?? '') !== '{') {
+                Check::add($this->c->constructs, $last);
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * A block opener can start in the first text inside an inline node on the line.
+     */
+    private function escapeNestedLineStart(Node $root): bool
+    {
+        $node = $root;
+        while ($node->kind !== NodeType::Text) {
+            $first = $node->children()[0] ?? null;
+            if ($first === null) {
+                return false;
+            }
+            $node = $first;
+        }
+
+        return $this->escapeLeadingOpener([$node]);
     }
 
     /**

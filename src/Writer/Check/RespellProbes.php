@@ -381,7 +381,7 @@ trait RespellProbes
         return $charged === null ? null : [$trial, $probe, $charged];
     }
 
-    private static function isolatedProbeWriter(WriterState $w): WriterState
+    public static function isolatedProbeWriter(WriterState $w): WriterState
     {
         $isolated = clone $w;
         $isolated->shared = new Shared();

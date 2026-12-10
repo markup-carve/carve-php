@@ -459,9 +459,7 @@ trait CompareRules6
         if ($e->kind === NodeType::TableCell) {
             $this->c->flags |= Spell::IN_CELL;
         }
-        if ($e->kind === NodeType::Paragraph && $e->field('attrs') === null && $a->field('attrs') !== null) {
-            $this->escapeLineStart($e->children(), 0, $e);
-        }
+        $consumed = $this->reportConsumedAttributeLine($e, $a);
         if (!$this->escapeTaskBox($e, $a)) {
             $this->compareFields($e, $a);
         }
@@ -470,7 +468,7 @@ trait CompareRules6
         if (self::isInlineParent($e)) {
             $outerStop = $this->c->stopNode;
             $this->c->stopNode = null;
-            $this->compareInlines($e->children(), $a->children(), $e);
+            $this->compareInlines($consumed === 0 ? $e->children() : array_slice($e->children(), $consumed), $a->children(), $e);
             if (($this->c->stageB && isset(self::LEAF_BLOCKS[$e->type])) || ($this->c->stopNode !== null && $this->c->w->kindRounds)) {
                 $this->c->unheld()->report($a);
             }
@@ -492,7 +490,7 @@ trait CompareRules6
      * @param \MarkupCarve\Carve\Writer\Check\Node $block
      * @param int $offset
      * @param int $container
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, int>} $starts
+     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, array{int, int}>, firstDiv: int, lineBlockLines: array<int, true>} $starts
      */
     private static function readStart(Node $block, int $offset, int $container, array &$starts): void
     {
@@ -501,12 +499,20 @@ trait CompareRules6
         }
         $line = $block->line - $offset;
         if ($block->kind === NodeType::Paragraph) {
-            $starts['containers'][$line] = $container;
+            $starts['containers'][$line] = [$container, $block->column - 1];
             $starts['paragraphs'][$line * WriterState::PLACE_COLUMNS + $block->column - 1] = true;
 
             return;
         }
+        if ($block->kind === NodeType::Line) {
+            $starts['lineBlockLines'][$line] = true;
+
+            return;
+        }
         $starts['columns'][$line][$block->column - 1] = true;
+        if ($block->kind === NodeType::Div) {
+            $starts['firstDiv'] = min($starts['firstDiv'], $line);
+        }
     }
 
     /**
@@ -514,7 +520,7 @@ trait CompareRules6
      *
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
      * @param int $offset
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, int>} $starts
+     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, array{int, int}>, firstDiv: int, lineBlockLines: array<int, true>} $starts
      */
     private static function readStarts(Node $node, int $offset, array &$starts): void
     {

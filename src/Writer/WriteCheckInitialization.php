@@ -222,7 +222,6 @@ trait WriteCheckInitialization
         if ($parsedCaret !== null) {
             return $parsedCaret;
         }
-        $unsettledByKind = false;
         $firstBare = null;
         // The marked candidate of the bare form, which the first round of the repair below would write again.
         $markedBare = null;
@@ -256,8 +255,6 @@ trait WriteCheckInitialization
             $cellTicks,
             $wanted,
             $firstBare,
-            $markedBare,
-            $unsettledByKind,
         );
         if ($kind !== null) {
             return $kind;
@@ -271,7 +268,6 @@ trait WriteCheckInitialization
             $parsed,
             $risk,
             $undecided,
-            $unsettledByKind,
             $depthCapSeen,
         );
         if ($settled !== null) {
@@ -284,8 +280,9 @@ trait WriteCheckInitialization
         // punctuation in its strings takes no escape decision that could misread.
         // Without the source, a braced opener in the text of its span goes to the rounds as a parse's tree does, and any
         // other tree is read back (C2-W-002).
-        if ($unchecked && $this->readsBackUnread($tree, $parsed, $result, $options)) {
-            $procedure = $parsed === null && !$this->bareRepeats($tree, $localEscapes, $localOwn, $pairEscapes, $localSpelling, $pairsOnly)
+        // C2-W-088: a write of a parse goes through the Stage B passes, as every checked group does in carve-js.
+        if ($parsed === null && $unchecked && $this->readsBackUnread($tree, $parsed, $result, $options)) {
+            $procedure = !$this->bareRepeats($tree, $localEscapes, $localOwn, $pairEscapes, $localSpelling, $pairsOnly)
                 ? $this->suppliedProcedure($tree, $layout, $options, $result, $localEscapes, $localOwn, $pairEscapes) : null;
 
             return $procedure ?? $this->uncheckedPruned($result, $parsed, $tree, $layout, $options);

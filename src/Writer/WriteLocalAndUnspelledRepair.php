@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\Check\AffectedLeaves;
 use MarkupCarve\Carve\Writer\Check\Compare;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -115,7 +116,7 @@ trait WriteLocalAndUnspelledRepair
             unset($bareCompared, $bare);
         }
         $noteRound = $noteSource && $localDecided !== [];
-        if (!$needsKindRound && !$noteRound && $this->takesLocalForm($unchecked, $undecided, $localDecided)) {
+        if (($parsed === null || $localEscapes === []) && !$needsKindRound && !$noteRound && $this->takesLocalForm($unchecked, $undecided, $localDecided)) {
             $procedure = $parsed === null && $removed === []
                 ? $this->suppliedProcedure($tree, $layout, $options, $result, $localEscapes, $localOwn, $pairEscapes, $treePrint)
                 : null;
@@ -131,12 +132,11 @@ trait WriteLocalAndUnspelledRepair
                 return $this->withPrunedNoteCarets($result, $treePrint, $options, $parsed);
             }
         }
-        if ($undecided && !$needsKindRound && !$noteRound) {
-            // C2-W-088: a bracket the plan left bare stays bare where the form reads back; otherwise the plan takes
-            // its backslash there, and the rounds below go on from that form.
-            // The rounds read the bare form, which is this local form where the plan placed no escape.
+        if ($parsed === null && $undecided && !$needsKindRound && !$noteRound) {
+            // C2-W-088: a bracket the plan left bare stays bare where the form reads back; otherwise the rounds
+            // below go on from the bare form, which is this local form where the plan placed no escape.
             if ($pairsOnly || $this->readsBack($result->source, $treePrint, $options, ($localEscapes ?? []) === [])) {
-                $procedure = $parsed === null && $removed === []
+                $procedure = $removed === []
                     ? $this->suppliedProcedure($tree, $layout, $options, $result, $localEscapes ?? [], $localOwn, $pairEscapes, $treePrint)
                     : null;
 
@@ -484,7 +484,8 @@ trait WriteLocalAndUnspelledRepair
 
             return null;
         }
-        $lines = $authored === null ? null : $this->authoredGroupLines($w, $group, $first, $authored, $span);
+        $lines = $authored !== null && (new AffectedLeaves($w))->any($group)
+            ? $this->authoredGroupLines($w, $group, $first, $authored, $span) : null;
         if ($lines !== null) {
             $w->deferredRescue = null;
 

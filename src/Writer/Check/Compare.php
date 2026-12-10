@@ -22,6 +22,7 @@ final class Compare
     use CompareRules6;
     use CompareRules7;
     use CompareStageB;
+    use CompareResume;
 
     /**
      * @var string A leading word that keeps a lost node read alone inline (`readAlone`).
