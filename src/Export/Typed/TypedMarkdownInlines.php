@@ -44,6 +44,7 @@ use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
+use MarkupCarve\Carve\Export\SeparatedStarText;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 
 /**
@@ -54,6 +55,8 @@ use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
  */
 final class TypedMarkdownInlines
 {
+    use SeparatedStarText;
+
     /**
      * Above 0 while the children of an inline node are written.
      */
@@ -215,7 +218,7 @@ final class TypedMarkdownInlines
             return false;
         }
 
-        return MarkdownSyntax::separatedStarText($before->value, $after->value, $first->value, $last->value);
+        return $this->separatedStarText($before->value, $after->value, $first->value, $last->value);
     }
 
     /**

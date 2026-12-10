@@ -388,14 +388,6 @@ final class MarkdownSyntax
         return ($insidePunctuation & ~self::punctuationReaders($outside)) === 0;
     }
 
-    public static function separatedStarText(string $before, string $after, string $first, string $last): bool
-    {
-        return preg_match('/[\p{L}\p{N}]\s*$/uD', $before) === 1
-            && preg_match('/^\s*[\p{L}\p{N}]/u', $after) === 1
-            && preg_match('/^\s/u', $first) !== 1
-            && preg_match('/\s$/uD', $last) !== 1;
-    }
-
     /**
      * carve#7180: a bit per reader that counts the code point `$ch` as punctuation. CommonMark 0.31 (1) counts Unicode P
      * and S; cmark-gfm 0.29 (2, GitHub) only ASCII punctuation and P; micromark (4, the GFM importer) tests one UTF-16

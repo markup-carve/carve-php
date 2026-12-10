@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Export;
 
 use Closure;
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\HtmlRenderer;
@@ -26,6 +27,8 @@ use Throwable;
  */
 final class Markdown
 {
+    use SeparatedStarText;
+
     /**
      * The method that writes each node type.
      *
@@ -449,7 +452,7 @@ final class Markdown
     private function inlineAt(array $list, int $at): string
     {
         $node = $list[$at];
-        if ($this->open === [] || ($node->type !== 'emphasis' && $node->type !== 'strong')) {
+        if ($this->open === [] || ($node->type !== NodeType::Emphasis->value && $node->type !== NodeType::Strong->value)) {
             return $this->inline($node);
         }
         $previous = $this->starSeparated;
@@ -473,11 +476,14 @@ final class Markdown
         $children = $node->children ?? [];
         $first = $children[0] ?? null;
         $last = $children[count($children) - 1] ?? null;
-        if ($before?->type !== 'text' || $after?->type !== 'text' || $first?->type !== 'text' || $last?->type !== 'text') {
+        if (
+            $before?->type !== NodeType::Text->value || $after?->type !== NodeType::Text->value
+            || $first?->type !== NodeType::Text->value || $last?->type !== NodeType::Text->value
+        ) {
             return false;
         }
 
-        return MarkdownSyntax::separatedStarText(
+        return $this->separatedStarText(
             Exporter::str($before->f['value'] ?? ''),
             Exporter::str($after->f['value'] ?? ''),
             Exporter::str($first->f['value'] ?? ''),
