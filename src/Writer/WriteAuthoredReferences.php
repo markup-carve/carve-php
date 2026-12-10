@@ -124,6 +124,7 @@ trait WriteAuthoredReferences
 
             $written = $this->withAttributeValueLosses($written, $findings->losses, $findings->fallbackNodes);
             $written = $this->withUnreadLosses($written, $tree, $layout, $options);
+            $written = $this->withUnspelledTextLanguage($written, $tree);
             if (!$this->readsSupplied) {
                 $written = $this->withReferenceKeyLosses($written, $tree, $options);
             }

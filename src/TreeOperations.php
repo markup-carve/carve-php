@@ -588,6 +588,7 @@ trait TreeOperations
     ): array {
         $source = $tree instanceof Node ? self::sourceOf($tree) : null;
         $doc = $source !== null ? Extensions::copy($tree) : self::readTree($tree, self::readerExtensions($opts->extensions));
+        $opts->fragmentTargets?->captureNumbers($doc);
         if ($source !== null) {
             self::checkRenderInput($source, $opts);
         }
@@ -604,6 +605,7 @@ trait TreeOperations
                 SnippetExpander::expand($doc, $opts->roundtrip, false, $origins);
             }
             $facts = Resolver::resolve($doc, $source, $opts, true)->facts;
+            $opts->fragmentTargets?->restoreNumbers($doc);
         } finally {
             if ($gc) {
                 gc_enable();

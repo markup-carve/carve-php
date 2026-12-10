@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\DocumentData;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -314,6 +315,51 @@ trait WriteLossAudit
         // A tree the reader rejects reads back with the fields a parse fills, so its read-back proves no misread.
         return $w->losses === [] || !$this->readerAccepts($tree, $options) ? $written
             : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$w->losses]));
+    }
+
+    /**
+     * A text node that reads back with its value and structure intact, but without its language, has lost a field,
+     * even if the group repair first reported the whole node. This is the writer loss classification of C2-W-117.
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     */
+    private function withUnspelledTextLanguage(WriteResult $written, Node $tree): WriteResult
+    {
+        $candidates = [];
+        foreach ($written->diagnostics as $at => $entry) {
+            $node = $entry->code === 'structure-unspellable' && $entry->path !== null
+                ? $this->nodeAt($tree, $entry->path) : null;
+            if ($node instanceof Text && $node->lang !== null) {
+                $candidates[$at] = $node;
+            }
+        }
+        if ($candidates === []) {
+            return $written;
+        }
+        $read = $this->compare->unpositioned($written->source);
+        $diagnostics = $written->diagnostics;
+        foreach ($candidates as $at => $node) {
+            $entry = $diagnostics[$at];
+            $other = $this->nodeAt($read, (string)$entry->path);
+            if (
+                !$other instanceof Text || $other->lang !== null || $node->value !== $other->value
+                || $node->attrs != $other->attrs || $node->dir !== $other->dir || $node->id !== $other->id
+            ) {
+                continue;
+            }
+            $diagnostics[$at] = new Diagnostic(
+                'field-unspellable',
+                $entry->severity,
+                $entry->channel,
+                'Carve source cannot spell the lang field of a text node here',
+                $entry->path . '/lang',
+                $entry->range,
+                $entry->file,
+            );
+        }
+
+        return new WriteResult($written->source, $diagnostics);
     }
 
     /**
