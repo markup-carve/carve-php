@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\Ast\Generated\Code;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
@@ -456,6 +457,11 @@ final class Scanner
     private int $ordinaryUntil = -1;
 
     /**
+     * Closes plain code spans as they are read (`withCloser()`).
+     */
+    private ?InlineCloser $closer = null;
+
+    /**
      * @param \MarkupCarve\Carve\Inline\Content $c
      * @param \MarkupCarve\Carve\Inline\InlineContext $ctx
      * @param int $depth Inline depth at the start of the content (C2-I-118).
@@ -479,6 +485,18 @@ final class Scanner
         $this->hardBreaks = ($mode & self::HARD_BREAKS) !== 0;
         $this->caption = ($mode & self::CAPTION) !== 0;
         $this->cell = ($mode & self::CELL) !== 0;
+    }
+
+    /**
+     * A scanner of a typed parse that closes the nodes the finisher would close unchanged.
+     *
+     * @return $this
+     */
+    public function withCloser(?InlineCloser $closer)
+    {
+        $this->closer = $closer;
+
+        return $this;
     }
 
     /**
@@ -970,6 +988,10 @@ final class Scanner
                 return $this->emit([self::NODE, $node, $start, $raw[1], false, null]);
             }
         }
+        $closed = $kind === 'code' ? $this->closedCode($value, $start, $end) : null;
+        if ($closed !== null) {
+            return $this->emit([self::NODE, $closed, $start, $end, true, null]);
+        }
         if ($kind === 'code') {
             $node = $this->node(NodeType::Code, $start, $end);
         } elseif ($kind === 'literal') {
@@ -981,6 +1003,22 @@ final class Scanner
         $node->value = $value;
 
         return $this->emit([self::NODE, $node, $start, $end, true, null]);
+    }
+
+    /**
+     * A code span the finisher would close as it is, closed now: in a typed parse that closes nodes as it pairs them,
+     * with no attribute block glued to it and no abbreviation to look for around it.
+     */
+    private function closedCode(string $value, int $start, int $end): ?Code
+    {
+        if ($this->closer === null || $this->ctx->abbreviations !== [] || ($this->t[$end] ?? '') === '{') {
+            return null;
+        }
+        $base = $this->c->base;
+
+        return $base >= 0
+            ? $this->closer->code($value, $base + $start, $base + $end)
+            : $this->closer->code($value, $this->c->src($start), $this->c->src($end));
     }
 
     /**

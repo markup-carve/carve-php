@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Inline;
 
 use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
@@ -118,6 +119,15 @@ final class Finisher
                 continue;
             }
             $node = $item[1];
+            if ($node instanceof InlineContent) {
+                // Closed as it was read (`Scanner::withCloser()`): a code span, which `nodeItem()` reads so.
+                $this->visible = -1;
+                $prev = self::NODE_END;
+                $out[] = $node;
+                $k++;
+
+                continue;
+            }
             assert($node instanceof InlineBuilder);
             $prev = $this->nodeItem($item, $node, $prev, $items, $k + 1, $after);
             if ($item[5] instanceof TokenList) {

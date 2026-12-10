@@ -298,7 +298,7 @@ final class InlineRunner
 
             return [$closer === null ? $ctx->text($t, $start, $end) : $closer->text($t, $start, $end)];
         }
-        [$scanner, $items] = (new ImageNotePasses($content, $ctx, $depth, $mode))->scan();
+        [$scanner, $items] = (new ImageNotePasses($content, $ctx, $depth, $mode, $closer))->scan();
 
         return (new Finisher($scanner, $ctx, $closer))->build($items, -1, true);
     }
