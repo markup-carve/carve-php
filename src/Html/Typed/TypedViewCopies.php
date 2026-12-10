@@ -102,15 +102,17 @@ final class TypedViewCopies
 
             return $node === null ? $loss : $loss->locatedAt($node);
         }, $counted));
-        $rebuilt = $this->rebuilt;
-        $paths = ViewRewrite::document(
-            $doc,
-            static fn (Node $node): ?array => isset($rebuilt[$node]) ? [$rebuilt[$node]] : null,
-            true,
-            false,
-        );
+        $paths = ViewRewrite::document($doc, $this->authoredForm(...), true, false);
 
         return $losses->diagnostics($paths, $mapped, $source);
+    }
+
+    /**
+     * The authored form of a node of the view, for the paths of the losses; null for a node that has none.
+     */
+    private function authoredForm(Node $node): ?Node
+    {
+        return $this->rebuilt[$node] ?? null;
     }
 
     private function map(TypedMarkdownSnippets $expansion, Document $expanded, Document $view): void
