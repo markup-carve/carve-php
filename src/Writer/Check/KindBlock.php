@@ -21,4 +21,31 @@ final class KindBlock
      * @var array<int, int> The place of each text node in `leaves`, by node id.
      */
     public array $places = [];
+
+    /**
+     * @var array<int, array<int, array{int, int}>> Per text leaf, the run `[start, end)` of each hyphen by its offset.
+     */
+    private array $hyphenRuns = [];
+
+    /**
+     * The run `[start, end)` of the hyphen at `$at` in `$value`, the text of leaf `$index`. Each text measures its runs
+     * once, so a long run is not walked again for each of its hyphens.
+     *
+     * @return array{int, int}
+     */
+    public function hyphenRun(int $index, string $value, int $at): array
+    {
+        if (!isset($this->hyphenRuns[$index])) {
+            $runs = [];
+            for ($start = strpos($value, '-'); $start !== false; $start = strpos($value, '-', $end)) {
+                $end = $start + strspn($value, '-', $start);
+                for ($k = $start; $k < $end; $k++) {
+                    $runs[$k] = [$start, $end];
+                }
+            }
+            $this->hyphenRuns[$index] = $runs;
+        }
+
+        return $this->hyphenRuns[$index][$at] ?? [$at, $at + 1];
+    }
 }

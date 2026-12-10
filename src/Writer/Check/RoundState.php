@@ -253,13 +253,14 @@ final class RoundState
      */
     public function addEscapes(array $added): void
     {
+        $touched = [];
         foreach ($added as $escape) {
             $id = spl_object_id($escape->node);
             $this->w->escapes[$id][] = $escape->at;
             $this->w->escaped[$id] = $escape->node;
+            $touched[$id] = true;
         }
-        foreach ($added as $escape) {
-            $id = spl_object_id($escape->node);
+        foreach (array_keys($touched) as $id) {
             sort($this->w->escapes[$id]);
         }
     }

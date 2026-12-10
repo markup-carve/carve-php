@@ -84,8 +84,9 @@ final class Unheld
         $texts = $this->writtenTexts($this->c->w->group, $ranges, $rebase, $shift);
         $held = is_string($candidate['compactNodes'] ?? null) ? $candidate['compactNodes'] : '';
         $pending = array_reverse($parsed->children());
+        $offsets = [];
         while (($node = array_pop($pending)) !== null) {
-            if (!$this->reportNode($node, $texts, $held, $types, $shift, $source, $behind) || $stageB) {
+            if (!$this->reportNode($node, $texts, $held, $types, $shift, $source, $behind, $offsets) || $stageB) {
                 array_push($pending, ...array_reverse($node->children()));
             }
         }
@@ -146,6 +147,7 @@ final class Unheld
      * @param int $shift
      * @param int $behind
      * @param string $source
+     * @param array<int, array<int, int>> $offsets The value offset of each written byte, per text, filled on use.
      */
     private function reportNode(
         Node $node,
@@ -155,6 +157,7 @@ final class Unheld
         int $shift,
         string $source,
         int $behind,
+        array &$offsets,
     ): bool {
         $at = $node->start;
         if (
@@ -164,8 +167,8 @@ final class Unheld
             return false;
         }
         $shift = Compare::openerShift($node);
-        $opener = self::ownerOf($texts, $source, $at + $shift)
-            ?? ($shift > 0 ? self::ownerOf($texts, $source, $at) : null);
+        $opener = $this->ownerOf($texts, $source, $at + $shift, $offsets)
+            ?? ($shift > 0 ? $this->ownerOf($texts, $source, $at, $offsets) : null);
         if ($opener === null) {
             return false;
         }
@@ -295,10 +298,11 @@ final class Unheld
      * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int, int}> $texts
      * @param int $at
      * @param string $source
+     * @param array<int, array<int, int>> $offsets
      *
      * @return array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int}|null
      */
-    private static function ownerOf(array $texts, string $source, int $at): ?array
+    private function ownerOf(array $texts, string $source, int $at, array &$offsets): ?array
     {
         $low = 0;
         $high = count($texts);
@@ -314,19 +318,29 @@ final class Unheld
         if (!$text instanceof Node || $at >= $end) {
             return null;
         }
-        $value = $text->value ?? '';
+        // carve-js `valueOffset`: each text maps its written bytes once, so a long run is not walked per opener.
+        $offsets[$low - 1] ??= $this->valueOffsets($text->value ?? '', $source, $start, $end);
+        $valueAt = $offsets[$low - 1][$at] ?? null;
+
+        return $valueAt === null ? null : [$text, $owner, $valueAt];
+    }
+
+    /**
+     * The value offset of each byte in `[$start, $end)` of `$source` that spells a character of `$value`.
+     *
+     * @return array<int, int>
+     */
+    private function valueOffsets(string $value, string $source, int $start, int $end): array
+    {
+        $map = [];
         $length = strlen($value);
         for ($sourceAt = $start, $valueAt = 0; $sourceAt < $end && $valueAt < $length; $sourceAt++) {
-            if (($source[$sourceAt] ?? '') !== $value[$valueAt]) {
-                continue;
+            if (($source[$sourceAt] ?? '') === $value[$valueAt]) {
+                $map[$sourceAt] = $valueAt++;
             }
-            if ($sourceAt === $at) {
-                return [$text, $owner, $valueAt];
-            }
-            $valueAt++;
         }
 
-        return null;
+        return $map;
     }
 
     /**
