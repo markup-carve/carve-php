@@ -60,6 +60,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Html\Typed\TypedCopyCarriers;
 use MarkupCarve\Carve\Html\Typed\TypedViewOrigins;
 use MarkupCarve\Carve\Snippet\Expander;
 use MarkupCarve\Carve\Snippet\Syntax;
@@ -135,6 +136,13 @@ final class TypedMarkdownSnippets
      * C2-H-215: under roundtrip an inline copy that does not render as one element takes a span for its carriers.
      */
     public bool $roundtrip = false;
+
+    /**
+     * Under `roundtrip`, the carriers of the placed copies, numbered in the order the engine's expansion admits them.
+     */
+    public ?TypedCopyCarriers $carriers = null;
+
+    private int $admitted = 0;
 
     /**
      * Set for a render view, which marks each placed copy with the use it came from.
@@ -589,6 +597,9 @@ final class TypedMarkdownSnippets
             default => [new Span($copy->children, attrs: $copy->attrs)],
         };
         $this->origins?->place($placed, $copy === null ? $this->origins->originOf($use) : $copy->origin);
+        if ($copy !== null && $copy->number > 0 && count($placed) === 1) {
+            $this->hold($placed[0], $copy, $use, true);
+        }
         if ($copy === null) {
             $this->refusals[] = new TypedSnippetRefusal($this->refusal, $placed[0], $use, $this->authoredUse($use));
         }
@@ -609,6 +620,9 @@ final class TypedMarkdownSnippets
             ? new Paragraph([new Text(Syntax::spelling($use->name), pos: $use->pos)], pos: $use->pos)
             : new Paragraph($copy->children, attrs: $copy->attrs, pos: $use->pos);
         $this->origins?->place([$placed], $copy === null ? $this->origins->originOf($use) : $copy->origin);
+        if ($copy !== null && $copy->number > 0) {
+            $this->hold($placed, $copy, $use, false);
+        }
         if ($copy === null) {
             $this->refusals[] = new TypedSnippetRefusal($this->refusal, $placed, $use, $this->authoredUse($use));
         }
@@ -651,6 +665,7 @@ final class TypedMarkdownSnippets
 
             return null;
         }
+        $n = $this->roundtrip ? ++$this->admitted : 0;
         $id = spl_object_id($definition);
         $this->stack[$id] = true;
         $outer = $this->origins?->enter($use);
@@ -660,8 +675,20 @@ final class TypedMarkdownSnippets
             unset($this->stack[$id]);
             $origin = $this->origins?->leave($outer);
         }
+        if ($n > 0) {
+            ($this->carriers ??= new TypedCopyCarriers())->mark($children, $n);
+        }
 
-        return new TypedSnippetCopy($children, $attrs, $origin, $carrier);
+        return new TypedSnippetCopy($children, $attrs, $origin, $carrier, $n);
+    }
+
+    /**
+     * C2-H-215: the element a copy stands as carries the carriers of its use.
+     */
+    private function hold(InlineContent|Paragraph $holder, TypedSnippetCopy $copy, SnippetUse $use, bool $inline): void
+    {
+        $included = ($this->scopes[$use->name] ?? []) !== [];
+        ($this->carriers ??= new TypedCopyCarriers())->hold($holder, $copy->number, $inline, $use->name, $included);
     }
 
     /**

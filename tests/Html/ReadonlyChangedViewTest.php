@@ -49,6 +49,7 @@ final class ReadonlyChangedViewTest extends TestCase
     public static function changedViews(): array
     {
         $headings = "# Top\n\n###### Deep\n\nSee [Top][].\n";
+        $copies = "{\$s}: a [^n]\n\n{\$p}: *x*\n\n{{ \$s }} and [l {{ \$s }}](/u) {{ \$p }}\n\n{{ \$s }}\n\n[^n]: Note\n";
 
         return [
             'heading shift' => [$headings, new Options(headingShift: 1), 'source'],
@@ -66,6 +67,9 @@ final class ReadonlyChangedViewTest extends TestCase
             'unresolved include' => ["{{ part.crv }}\n\nText.\n", new Options(), 'source'],
             'unresolved include, parsed' => ["{{ part.crv @lines:\"1-2\" }}\n\nText.\n", new Options(), 'parsed'],
             'unresolved include, decoded' => ["{{ part.crv }}\n\nText.\n", new Options(), 'decoded'],
+            'copies with a note mark under roundtrip' => [$copies, new Options(roundtrip: true), 'source'],
+            'copies with a note mark under roundtrip, parsed' => [$copies, new Options(roundtrip: true), 'parsed'],
+            'copies with a note mark under roundtrip, decoded' => [$copies, new Options(roundtrip: true), 'decoded'],
             'parse with a captioned block under sourceLines' => [
                 "{.line-numbers data-line-start=42}\n```php\n\$a = 1;\n```\n^ The app.\n",
                 new Options(sourceLines: true),

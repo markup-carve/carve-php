@@ -35,6 +35,7 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Generated\Underline;
 use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
@@ -150,6 +151,11 @@ final class TypedInlineRenderer
 
     public ?TypedSnippets $snippets = null;
 
+    /**
+     * The roundtrip carriers of the copies an expanded view holds (C2-H-215), or null.
+     */
+    public ?TypedCopyCarriers $copyCarriers = null;
+
     public ?TypedHeadingIds $headingIds = null;
 
     public ?TypedExtensionRenderer $extensionRenderer = null;
@@ -231,14 +237,35 @@ final class TypedInlineRenderer
     public function other(InlineContent $node): string
     {
         if (!$this->log->tracking) {
-            return $this->otherContent($node);
+            $html = $this->otherContent($node);
+        } else {
+            $previous = $this->log->currentTyped;
+            $this->log->currentTyped = $node instanceof TypedNode ? $node : null;
+            $html = $this->otherContent($node);
+            $this->log->currentTyped = $previous;
         }
-        $previous = $this->log->currentTyped;
-        $this->log->currentTyped = $node instanceof TypedNode ? $node : null;
-        $html = $this->otherContent($node);
-        $this->log->currentTyped = $previous;
 
-        return $html;
+        return $this->copyCarriers === null ? $html : $this->withCarriers($node, $html);
+    }
+
+    /**
+     * C2-H-215: the element of a copy in an expanded view carries the carriers of its use.
+     */
+    private function withCarriers(InlineContent $node, string $html): string
+    {
+        if (!$node instanceof Node || $this->copyCarriers === null || $this->profile?->allowsInline($node) === false) {
+            return $html;
+        }
+
+        return $this->copyCarriers->on($node, $html);
+    }
+
+    /**
+     * The number of the innermost copy around a note mark or link under `roundtrip`, or null.
+     */
+    private function copyAround(Node $node): ?int
+    {
+        return $this->copyCarriers !== null ? $this->copyCarriers->copyOf($node) : $this->snippets?->currentCopy();
     }
 
     private function code(Code $node): string
@@ -398,7 +425,7 @@ final class TypedInlineRenderer
         $attributes = $this->linkAttributes($node, $href, $node->key === null ? null : $this->linkDefs[$node->key] ?? null);
         // An exception ends the render, and the next render starts from fresh state, so no finally restores these.
         $this->linkDepth++;
-        $this->linkCopy = $this->o->roundtrip ? $this->snippets?->currentCopy() : null;
+        $this->linkCopy = $this->o->roundtrip ? $this->copyAround($node) : null;
         $inner = $this->inlines($node->children, true);
         $this->linkDepth--;
         $this->linkCopy = null;
