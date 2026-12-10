@@ -13,8 +13,8 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\CarveTreeError;
-use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeErrorReason;
+use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Writer\CarveWriteError;
@@ -364,16 +364,10 @@ final class ProseMirrorToCarve
 
     /**
      * @param array<string, mixed> $tree
-     *
-     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
     private function read(array $tree): Document
     {
-        if (TreeDepth::exceeds($tree)) {
-            throw new CarveTreeError('', TreeErrorReason::TooDeep);
-        }
-
-        return TypedTree::consumeArray($tree);
+        return TreeReader::document(Kit::encode($tree));
     }
 
     /**
@@ -582,6 +576,8 @@ final class ProseMirrorToCarve
             if (!array_is_list($value)) {
                 if (is_string($value['type'] ?? null)) {
                     $node[$key] = $this->strip($value, $path . '/' . $key);
+                } else {
+                    $node[$key] = $this->withRoles($value, false);
                 }
 
                 continue;
@@ -589,6 +585,8 @@ final class ProseMirrorToCarve
             foreach ($value as $index => $item) {
                 if (is_array($item) && is_string($item['type'] ?? null)) {
                     $value[$index] = $this->strip($item, $path . '/' . $key . '/' . $index);
+                } elseif (is_array($item)) {
+                    $value[$index] = $this->withRoles($item, false);
                 }
             }
             $node[$key] = $value;
