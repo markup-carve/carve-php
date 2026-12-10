@@ -445,7 +445,9 @@ final class TypedDiffRenderer
                 return $this->markup->replaced($before, $after);
             }
             if (str_starts_with($after, '<figure') || str_starts_with($after, '<img')) {
-                return $this->captionDiff($after, $old, $next);
+                // A lone image has no text to mark inline, so a change to its inlines replaces the block.
+                return $this->sameNodes($left, $next->children)
+                    ? $this->captionDiff($after, $old, $next) : $this->markup->replaced($before, $after);
             }
 
             return $this->captionDiff($this->markup->replaceText($after, $this->inlineSteps($left, $next->children)), $old, $next);
@@ -460,6 +462,24 @@ final class TypedDiffRenderer
             $next instanceof DefinitionList && $old instanceof DefinitionList => $this->structures->definitions($old, $next, $after),
             default => $this->markup->replaced($before, $after),
         };
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $a
+     * @param list<\MarkupCarve\Carve\Ast\Node> $b
+     */
+    private function sameNodes(array $a, array $b): bool
+    {
+        if (count($a) !== count($b)) {
+            return false;
+        }
+        foreach ($a as $i => $node) {
+            if (!$this->keys->equal($node, $b[$i])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function nestsItsKind(Node $old, Node $next): bool

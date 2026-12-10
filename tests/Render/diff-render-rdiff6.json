@@ -1,0 +1,49 @@
+{
+  "description": "renderDiff shapes of carve-php #7102, #7105 to #7108 and markup-carve/carve#7995, expected as carve-js main writes them; tests/Render/DiffEnginePathTest.php runs them on the engine path too.",
+  "cases": [
+    {
+      "id": "RD6-01",
+      "summary": "a paired table whose link definition changes diffs its cells",
+      "ticket": "carve-php#7102",
+      "before": "| [x][a] | c |\n\n[a]: /x\n",
+      "after": "| [x][a] | d |\n\n[a]: /y\n",
+      "options": {},
+      "expected": {
+        "html": "<table>\n  <tbody>\n    <tr><td><del class=\"carve-diff\"><a href=\"/x\">x</a></del><ins class=\"carve-diff\"><a href=\"/y\">x</a></ins></td><td><del class=\"carve-diff\">c</del><ins class=\"carve-diff\">d</ins></td></tr>\n  </tbody>\n</table>"
+      }
+    },
+    {
+      "id": "RD6-02",
+      "summary": "a paired description list whose link definition changes diffs its term and description",
+      "ticket": "carve-php#7102",
+      "before": ":: [x][a]\n: c\n\n[a]: /x\n",
+      "after": ":: [x][a]\n: d\n\n[a]: /y\n",
+      "options": {},
+      "expected": {
+        "html": "<dl>\n  <dt><del class=\"carve-diff\"><a href=\"/x\">x</a></del><ins class=\"carve-diff\"><a href=\"/y\">x</a></ins></dt>\n  <dd><del class=\"carve-diff\">c</del><ins class=\"carve-diff\">d</ins></dd>\n</dl>"
+      }
+    },
+    {
+      "id": "RD6-03",
+      "summary": "a lone image whose alt text changes is replaced as a block",
+      "ticket": "carve-php#7108",
+      "before": "![a](u)\n",
+      "after": "![b](u)\n",
+      "options": {},
+      "expected": {
+        "html": "<del class=\"carve-diff\">\n  <img src=\"u\" alt=\"a\">\n</del>\n<ins class=\"carve-diff\">\n  <img src=\"u\" alt=\"b\">\n</ins>"
+      }
+    },
+    {
+      "id": "RD6-04",
+      "summary": "a lone image whose source changes is replaced as a block",
+      "ticket": "carve-php#7108",
+      "before": "![a](u)\n",
+      "after": "![a](v)\n",
+      "options": {},
+      "expected": {
+        "html": "<del class=\"carve-diff\">\n  <img src=\"u\" alt=\"a\">\n</del>\n<ins class=\"carve-diff\">\n  <img src=\"v\" alt=\"a\">\n</ins>"
+      }
+    }
+  ]
+}

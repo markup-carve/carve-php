@@ -691,7 +691,9 @@ final class DiffRenderer
             && isset($old['children'], $next['children'])
         ) {
             if (str_starts_with($after, '<figure') || str_starts_with($after, '<img')) {
-                return $this->captionDiff($after, $old, $next);
+                // A lone image has no text to mark inline, so a change to its inlines replaces the block.
+                return self::equal($old['children'], $next['children'])
+                    ? $this->captionDiff($after, $old, $next) : $this->markup->replaced($before, $after);
             }
 
             $body = $this->markup->replaceText($after, $this->inlineSteps($old['children'], $next['children']));
