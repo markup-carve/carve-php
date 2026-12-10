@@ -389,7 +389,7 @@ final class ProseMirrorToCarve
             } else {
                 $prepared = $child;
                 $this->reuseMappedDescendants($prepared);
-                $node = TypedTree::fromEncoded($prepared);
+                $node = TypedTree::fromEncoded(Kit::map($prepared));
             }
             if (is_string($path)) {
                 unset($this->mappedBlocks[$path]);

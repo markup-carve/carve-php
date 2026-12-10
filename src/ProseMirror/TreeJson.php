@@ -52,7 +52,7 @@ final class TreeJson
     public function node(Node|BlockContent|InlineContent $node): array
     {
         if (isset($this->converted[$node])) {
-            return $this->converted[$node];
+            return Kit::map($this->converted[$node]);
         }
         $out = Kit::map($this->normalized($this->input->fields($node)));
         $children = get_object_vars($node)['children'] ?? null;
@@ -65,7 +65,7 @@ final class TreeJson
         }
         TreeEncoder::sortKeys($out);
 
-        return $out;
+        return Kit::map($out);
     }
 
     /**
