@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\SnippetDefinition;
@@ -90,21 +91,44 @@ final class TypedSnippetTemplates
     }
 
     /**
-     * C2-I-098: an abbreviation in a definition is its term as text in the template, which holds no abbreviation
-     * definition; the reader applies the document's abbreviations again.
+     * C2-I-098: an abbreviation in a definition, at any depth, is its term as text in the template, which holds no
+     * abbreviation definition; the reader applies the document's abbreviations again.
      */
     private function plain(SnippetDefinition $def): SnippetDefinition
     {
-        $children = [];
-        $changed = false;
-        foreach ($def->children as $child) {
-            if ($child instanceof Abbreviation) {
-                $child = new Text($child->key);
-                $changed = true;
+        $plain = (new ChildListRewriter($this->plainList(...)))->rewrite($def);
+        assert($plain instanceof SnippetDefinition);
+
+        return $plain;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function plainList(array $nodes): array
+    {
+        $out = [];
+        foreach ($nodes as $node) {
+            if ($node instanceof Abbreviation) {
+                $node = new Text($node->key);
             }
-            $children[] = $child;
+            $last = $out === [] ? null : $out[count($out) - 1];
+            if ($last instanceof Text && $node instanceof Text && $this->bare($last) && $this->bare($node)) {
+                $out[count($out) - 1] = new Text($last->value . $node->value);
+
+                continue;
+            }
+            $out[] = $node;
         }
 
-        return $changed ? $def->withChildren($children) : $def;
+        return $out;
+    }
+
+    private function bare(Text $text): bool
+    {
+        return $text->attrs === null && $text->data === null && $text->pos === null && $text->segments === null
+            && $text->metadata === null && $text->dir === null && $text->lang === null;
     }
 }
