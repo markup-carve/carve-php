@@ -154,6 +154,7 @@ final class HtmlImporter
         }
         $maxNodes = self::nodeLimit($options);
         $maxDepth = self::depthLimit($options);
+        $alignmentClasses = (new HtmlAlignmentClasses())->take($options);
         self::validateImportOptions($options);
         $opts = Options::from(array_intersect_key(
             $options,
@@ -193,6 +194,7 @@ final class HtmlImporter
         $context->reportRanges = $reportRanges;
         $context->gfmAbbreviationWords = $gfmAbbreviationWords;
         $context->listTable = $opts->listTable;
+        $context->alignmentClasses = $alignmentClasses;
         $context->markdownEdges = $markdownEdges;
         $context->djotTerminalBreak = $djotTerminalBreak;
         $context->referenceTooltips = $referenceTooltips;
@@ -281,7 +283,7 @@ final class HtmlImporter
      * loss, kept or only counted past `maxLosses`, refuses and returns no tree or source (carve#7720).
      *
      * @param \MarkupCarve\Carve\Import\ImportResult $result
-     * @param array<string, mixed> $options
+     * @param array{strictLosses?: bool} $options
      *
      * @throws \MarkupCarve\Carve\CarveRenderError
      *
@@ -400,9 +402,6 @@ final class HtmlImporter
      */
     private static function validateImportOptions(array $options): void
     {
-        if (array_key_exists('alignmentClasses', $options)) {
-            throw new CarveOptionError('alignmentClasses', 'unavailable in 0.2; transform imported alignment in the host');
-        }
         if (array_key_exists('maxDiagnostics', $options)) {
             throw new CarveOptionError('maxDiagnostics', 'use maxLosses instead');
         }

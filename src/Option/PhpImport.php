@@ -27,6 +27,7 @@ final readonly class PhpImport
      * @param bool|null $attributes
      * @param bool|null $inlineFootnotes
      * @param bool|null $abbreviations
+     * @param array<string, string>|null $alignmentClasses HTML text-align value to one Carve class.
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      */
@@ -39,7 +40,21 @@ final readonly class PhpImport
         public ?bool $attributes = null,
         public ?bool $inlineFootnotes = null,
         public ?bool $abbreviations = null,
+        public ?array $alignmentClasses = null,
     ) {
+        if ($alignmentClasses !== null) {
+            if ($from !== ImportFormat::Html) {
+                throw new CarveOptionError('alignmentClasses', 'HTML only', OptionErrorReason::UnreadOption);
+            }
+            foreach ($alignmentClasses as $alignment => $class) {
+                if (
+                    !is_string($alignment) || !in_array(strtolower($alignment), ['left', 'center', 'right'], true)
+                    || !is_string($class) || preg_match('/^[A-Za-z_][A-Za-z0-9_-]*$/D', $class) !== 1
+                ) {
+                    throw new CarveOptionError('alignmentClasses', 'expected left, center or right mapped to one class name');
+                }
+            }
+        }
         if ($preserveHeadingIds !== null) {
             PublishedHeadingIds::read($preserveHeadingIds);
             if ($from === ImportFormat::Html || $from === ImportFormat::Bbcode) {

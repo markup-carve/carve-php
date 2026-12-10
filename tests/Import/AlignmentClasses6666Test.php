@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Option\ImportFormat;
+use MarkupCarve\Carve\Option\PhpImport;
+use MarkupCarve\Carve\OptionErrorReason;
+use MarkupCarve\Carve\Options;
+use PHPUnit\Framework\TestCase;
+
+final class AlignmentClasses6666Test extends TestCase
+{
+    public function testTheTypedHtmlOptionMapsStylesAcrossElementKinds(): void
+    {
+        $html = '<p class="existing text-center" style="color:red; TEXT-ALIGN: Center">one</p>'
+            . '<div style="text-align:right"><p>two <span style="text-align:left">three</span></p></div>';
+        $host = new PhpImport(alignmentClasses: ['center' => 'text-center', 'right' => 'text-right', 'left' => 'text-left']);
+        $source = Carve::importDocument($html, new Options(), $host)->source;
+
+        self::assertStringContainsString('{.existing .text-center}', $source);
+        self::assertStringNotContainsString('.text-center .text-center', $source);
+        self::assertStringContainsString('::: text-right', $source);
+        self::assertStringContainsString('[three]{.text-left}', $source);
+        self::assertStringNotContainsString('color:red', $source);
+    }
+
+    public function testMissingMappingLeavesTheDefaultImportAndTableAlignmentIntact(): void
+    {
+        $html = '<p style="text-align: center;">one</p><table><tr><td style="text-align: center;">two</td></tr></table>';
+        $default = Carve::importDocument($html)->source;
+        $mapped = Carve::importDocument($html, new Options(), new PhpImport(alignmentClasses: ['right' => 'text-right']))->source;
+
+        self::assertSame($default, $mapped);
+        self::assertStringNotContainsString('text-right', $mapped);
+    }
+
+    public function testUnknownAlignmentAndInvalidClassAreRefused(): void
+    {
+        foreach ([['justify' => 'text-justify'], ['center' => 'two classes'], ['left' => '']] as $map) {
+            try {
+                new PhpImport(alignmentClasses: $map);
+                self::fail('invalid alignment class mapping was accepted');
+            } catch (CarveOptionError $error) {
+                self::assertSame('alignmentClasses', $error->option);
+                self::assertSame(OptionErrorReason::InvalidValue, $error->reason);
+            }
+        }
+    }
+
+    public function testTheMappingBelongsToHtmlImportOnly(): void
+    {
+        $this->expectException(CarveOptionError::class);
+        new PhpImport(from: ImportFormat::Gfm, alignmentClasses: ['center' => 'text-center']);
+    }
+}

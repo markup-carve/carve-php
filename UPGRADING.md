@@ -12,6 +12,10 @@ The typed API preview used `Ast\Generated\*`, `Generated\Options` and `Generated
 These names move to `Ast\Node\*`, `Options` and `Option\*` in 0.2.1, with no aliases for the preview names.
 The former internal root `Options` class is now `EngineOptions`; hosts use the readonly public `Options`.
 
+HTML import restores the 0.1 `alignmentClasses` switch through the typed host companion:
+`Carve::importDocument($html, new Options(), new PhpImport(alignmentClasses: ['center' => 'text-center']))`.
+It maps recognized `text-align` declarations on non-table elements to the chosen class. Invalid alignment keys and class names throw `CarveOptionError` when `PhpImport` is constructed.
+
 ## What to change
 
 **ProseMirror bridge mappings.** Pass the mapping table directly to either constructor:
