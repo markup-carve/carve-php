@@ -114,13 +114,21 @@ final class Attrs
     public static function of(HtmlNode $node, ImportContext $context, array $omit = [], bool $alignStyle = false): array
     {
         $entries = [];
-        $styleAlign = $alignStyle ? self::alignOf($node->attr('style')) : null;
+        $alignmentClass = $node->isElement('td') || $node->isElement('th')
+            ? null : $context->alignmentClasses?->forStyle($node->attr('style'));
+        if ($alignmentClass !== null) {
+            $omit[] = 'style';
+        }
+        $styleTakesPrecedence = $alignStyle && ($alignmentClass !== null || self::alignOf($node->attr('style')) !== null);
         foreach ($node->attrs as $name => $value) {
             $name = (string)$name;
-            $entry = self::authoredEntry($node, $name, $value, $omit, $styleAlign, $alignStyle, $context);
+            $entry = self::authoredEntry($node, $name, $value, $omit, $styleTakesPrecedence, $alignStyle, $context);
             if ($entry !== null) {
                 $entries[] = $entry;
             }
+        }
+        if ($alignmentClass !== null && !in_array($alignmentClass, $node->classes(), true)) {
+            $entries[] = ['class', $alignmentClass];
         }
         $out = [];
         $lang = $node->attr('lang');
@@ -144,7 +152,7 @@ final class Attrs
      * @param string $name
      * @param string $value
      * @param array<string> $omit
-     * @param string|null $styleAlign
+     * @param bool $styleTakesPrecedence
      * @param bool $alignStyle
      * @param \MarkupCarve\Carve\Import\ImportContext $context
      *
@@ -155,14 +163,14 @@ final class Attrs
         string $name,
         string $value,
         array $omit,
-        ?string $styleAlign,
+        bool $styleTakesPrecedence,
         bool $alignStyle,
         ImportContext $context,
     ): ?array {
         if ($node->isElement('img') && $name === $context->djotImageAlt) {
             return ['alt', $value];
         }
-        if ($name === 'align' && $styleAlign !== null) {
+        if ($name === 'align' && $styleTakesPrecedence) {
             $context->report($node, 'import-attribute-dropped', 'Align attribute dropped: style takes precedence');
 
             return null;
@@ -218,7 +226,7 @@ final class Attrs
     /**
      * @param array<array{0: string, 1: string}> $entries
      *
-     * @return array<string, mixed>|null
+     * @return array{id?: string, classes?: list<string>, keyValues?: list<array{string, string}>}|null
      */
     public static function attrsOf(array $entries): ?array
     {

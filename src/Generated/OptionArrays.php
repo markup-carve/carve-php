@@ -55,7 +55,8 @@ final class OptionArrays
 
     /**
      * @return array{from: string, preserveHeadingIds?: list<string>, math?: bool,
-     *     highlight?: bool, fencedDivs?: bool, attributes?: bool, inlineFootnotes?: bool, abbreviations?: bool}
+     *     highlight?: bool, fencedDivs?: bool, attributes?: bool, inlineFootnotes?: bool, abbreviations?: bool,
+     *     alignmentClasses?: array<string, string>}
      */
     public function phpImport(PhpImport $import): array
     {
@@ -75,6 +76,9 @@ final class OptionArrays
             if ($value !== null) {
                 $out[$name] = $value;
             }
+        }
+        if ($import->alignmentClasses !== null) {
+            $out['alignmentClasses'] = $import->alignmentClasses;
         }
 
         return $out;
