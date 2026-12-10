@@ -29,6 +29,7 @@ final class DiffRendererTest extends TestCase
             'diff-render-7964.json',
             'diff-render-7965.json',
             'diff-render-7966.json',
+            'diff-render-rdiff6.json',
         ];
         foreach ($files as $file) {
             $source = file_get_contents(__DIR__ . '/' . $file);
