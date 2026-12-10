@@ -31,7 +31,10 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
    shape; one that declares the 0.2.0 engine node no longer works, and neither does such a `codeBlockRenderer`
    (it receives the readonly `CodeBlock`). `DocumentTransform::$run` is now `$transform`. A
    transform reads its claimed node with `Claim::typedNode()` and returns a readonly node or null. Register the
-   standard extensions through their bundles; their render and transform methods are internal.
+   standard extensions through their bundles; their render and transform methods are internal. The bundle
+   parameters are typed for static analysis: `Navigation::externalLinks()` takes `internalHosts` as `array<string>`,
+   `Citations::bundle()` a `bibliography` of decoded CSL-JSON items, and `Extension\Name::create()` options of
+   decoded configuration values, keyed by string.
 6. **Exporters and writers.** `export()` and `write()` take a `Document` and `?Options`; ANSI colors are a
    constructor switch, `new AnsiExporter(useColors: false)`. A host `OutputWriter` implements
    `write(Document $tree, ?Options $options = null): string`.
