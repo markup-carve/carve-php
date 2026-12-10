@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Generated\Document;
+use Closure;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Link;
@@ -134,31 +134,36 @@ final class TypedCopyCarriers
 
     /**
      * A transform's `with...()` copy of a copy's element keeps its position object, and with it the carriers, as the
-     * engine's node map keeps the layout of the node a copy shares its position with (C2-X-054).
+     * engine's node map keeps the layout of the node a copy shares its position with (C2-X-054). The closure takes each
+     * node of a changed view; null where no element has a position.
+     *
+     * @return (\Closure(object): void)|null
      */
-    public function follow(Document $view): void
+    public function follower(): ?Closure
     {
         /** @var \WeakMap<\MarkupCarve\Carve\Ast\Value\Position, array<class-string, string>> $held */
         $held = new WeakMap();
         foreach ($this->holders as $node => $carriers) {
-            $pos = $node instanceof Node ? $this->positionOf($node) : null;
+            $pos = $this->positionOf($node);
             if ($pos !== null) {
                 $held[$pos] = [$node::class => $carriers] + ($held[$pos] ?? []);
             }
         }
         if (count($held) === 0) {
-            return;
+            return null;
         }
-        foreach ((new NodeWalker($view))->walk() as $node) {
-            $pos = isset($this->holders[$node]) ? null : $this->positionOf($node);
+        $holders = $this->holders;
+
+        return function (object $node) use ($held, $holders): void {
+            $pos = isset($holders[$node]) ? null : $this->positionOf($node);
             $carriers = $pos === null ? null : $held[$pos][$node::class] ?? null;
             if ($carriers !== null) {
-                $this->holders[$node] = $carriers;
+                $holders[$node] = $carriers;
             }
-        }
+        };
     }
 
-    private function positionOf(Node $node): ?Position
+    private function positionOf(object $node): ?Position
     {
         $pos = property_exists($node, 'pos') ? $node->pos : null;
 

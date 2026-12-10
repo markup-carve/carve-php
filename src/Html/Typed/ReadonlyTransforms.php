@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
@@ -519,6 +520,7 @@ final class ReadonlyTransforms
         $beforeIds = null;
         $this->unexpanded = new TypedUnexpandedSnippets($view);
         $this->snippetNodes = false;
+        $follow = $carriers?->follower();
         foreach ($transforms as $i => $transform) {
             try {
                 $changed = $this->run($i, $transform, $view);
@@ -526,7 +528,7 @@ final class ReadonlyTransforms
                     continue;
                 }
                 $beforeIds ??= $this->authoredIds($view);
-                $afterIds = $this->authoredIds($changed);
+                $afterIds = $this->authoredIds($changed, $follow);
                 $snippetNodes = $this->walkedSnippetNodes;
                 foreach ($afterIds as $id => $count) {
                     if ($count > 1 && $count > ($beforeIds[$id] ?? 0)) {
@@ -534,7 +536,6 @@ final class ReadonlyTransforms
                     }
                 }
                 TreeReader::check(TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($changed)), $this->readerOptions());
-                $carriers?->follow($changed);
                 $view = $changed;
                 $changedView = true;
                 $beforeIds = $afterIds;
@@ -620,9 +621,12 @@ final class ReadonlyTransforms
     /**
      * How often each authored id occurs in the nodes the render walks.
      *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param (\Closure(object): void)|null $visit Takes each node of the walk.
+     *
      * @return array<string, int>
      */
-    private function authoredIds(Document $doc): array
+    private function authoredIds(Document $doc, ?Closure $visit = null): array
     {
         $counts = [];
         // Metadata, which this walk does not enter, may hold a use too.
@@ -630,6 +634,9 @@ final class ReadonlyTransforms
         $pending = $doc->children;
         while ($pending !== []) {
             $node = array_pop($pending);
+            if ($visit !== null) {
+                $visit($node);
+            }
             // C2-N-090: a definition renders nothing, so its ids take no place; a use is written as its spelling.
             if ($node instanceof SnippetDefinition || $node instanceof SnippetUse) {
                 $this->walkedSnippetNodes = true;
