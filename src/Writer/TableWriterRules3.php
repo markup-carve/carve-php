@@ -566,7 +566,7 @@ trait TableWriterRules3
             usort($lines, static fn (array $x, array $y): int => [$x[1], $x[0]] <=> [$y[1], $y[0]]);
             $fragments = [];
             $first = $blocks[0] ?? null;
-            $lone = ($first instanceof Node || is_array($first)) && count($this->w->read->childList($first)) === 1;
+            $lone = $first instanceof Node && count($this->w->read->childList($first)) === 1;
             foreach (explode("\n", $this->breaksInFragments($content, $terminalHardBreak, $lone)) as $k => $fragment) {
                 [$line, $col] = $k === 0 ? [0, 0] : ($lines[$k - 1] ?? [$k, 0]);
                 $fragments[$line][$col] = $fragment;
