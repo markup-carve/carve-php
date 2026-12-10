@@ -430,20 +430,6 @@ trait BlocksRules4
             $this->w->lose($path, 'snippet_definition', null);
         }
         $node = $read->without($node, 'attrs', 'lang', 'dir');
-        // C2-B-236: the value keeps the spaces behind the one space of the marker, which go on the marker line as written.
-        $spaced = $read->childList($node);
-        $first = $spaced[0] ?? null;
-        $value = $read->is($first, NodeType::Text) ? $read->value($first) : '';
-        $lead = strspn($value, " \t");
-        if ($first !== null && $lead > 0 && ($lead < strlen($value) || count($spaced) > 1)) {
-            $marker .= substr($value, 0, $lead);
-            if ($lead < strlen($value)) {
-                $spaced[0] = $read->withValue($first, substr($value, $lead));
-            } else {
-                array_shift($spaced);
-            }
-            $node = $read->withChildren($node, $spaced);
-        }
         $this->textLeaf($node, $path, $prefix, $marker, '');
     }
 

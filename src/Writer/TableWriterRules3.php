@@ -565,7 +565,9 @@ trait TableWriterRules3
             // C2-B-184: the fragments join column by column, so the content holds them by covered column, then line.
             usort($lines, static fn (array $x, array $y): int => [$x[1], $x[0]] <=> [$y[1], $y[0]]);
             $fragments = [];
-            foreach (explode("\n", $content) as $k => $fragment) {
+            $first = $blocks[0] ?? null;
+            $lone = ($first instanceof Node || is_array($first)) && count($this->w->read->childList($first)) === 1;
+            foreach (explode("\n", $this->breaksInFragments($content, $terminalHardBreak, $lone)) as $k => $fragment) {
                 [$line, $col] = $k === 0 ? [0, 0] : ($lines[$k - 1] ?? [$k, 0]);
                 $fragments[$line][$col] = $fragment;
             }
@@ -580,5 +582,25 @@ trait TableWriterRules3
         }
 
         return [[$content]];
+    }
+
+    /**
+     * C2-I-102: a hard break ends the line of its fragment, so the line break of the wrap behind it adds no line, and a
+     * hard break that ends the cell is its backslash before the closing pad (C2-W-067). A cell holding only a hard break
+     * has no first line to break from, so it is written joined.
+     *
+     * @param string $content
+     * @param bool $terminalHardBreak
+     * @param bool $lone Whether the hard break is the cell's only inline.
+     *
+     * @return string
+     */
+    private function breaksInFragments(string $content, bool $terminalHardBreak, bool $lone): string
+    {
+        if ($terminalHardBreak && str_ends_with($content, "\\\n")) {
+            $content = $lone ? '\\ ' : substr($content, 0, -1) . ' ';
+        }
+
+        return str_replace("\\\n\n", "\\\n", $content);
     }
 }

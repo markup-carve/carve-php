@@ -108,7 +108,8 @@ trait BlocksRules3
 
             return null;
         }
-        if ($mark !== '') {
+        // C2-B-236: a snippet value keeps the blanks behind the marker's one space.
+        if ($mark !== '' && !$read->is($node, NodeType::SnippetDefinition)) {
             $this->loseLeadingBlank($children, $path, $this->w);
         }
         $lines = count($this->w->lines);
