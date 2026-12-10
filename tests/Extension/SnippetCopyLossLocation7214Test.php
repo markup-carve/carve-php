@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Extension;
+
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Options;
+use PHPUnit\Framework\TestCase;
+
+final class SnippetCopyLossLocation7214Test extends TestCase
+{
+    public function testLossInEditedCopyNamesTheAuthoredReference(): void
+    {
+        $source = "{\$x}: a [^n]\n\n{{ \$x }}\n\n[^n]: Note\n";
+        $options = new Options(roundtrip: true, profile: RenderProfile::Comment);
+        $edit = new DocumentTransform('copy', static function (Document $view): Document {
+            $blocks = $view->children;
+            $copy = $blocks[1] ?? null;
+            self::assertInstanceOf(Paragraph::class, $copy);
+            $blocks[1] = $copy->withChildren($copy->children);
+
+            return $view->withChildren($blocks);
+        });
+
+        $readonly = (new ReadonlyTransforms())->of($source, [$edit], $options, null);
+        $engine = Engine::renderWithDocumentTransforms($source, [$edit], $options);
+
+        self::assertNotNull($readonly);
+        self::assertSame($engine->html, $readonly->html);
+        self::assertSame(self::losses($engine->diagnostics), self::losses($readonly->diagnostics));
+        self::assertSame(['/children/0/children/1', 8, 12], self::losses($readonly->diagnostics)[0]);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     *
+     * @return list<array{string|null, int|null, int|null}>
+     */
+    private static function losses(array $diagnostics): array
+    {
+        return array_map(static fn (Diagnostic $diagnostic): array => [
+            $diagnostic->path,
+            $diagnostic->range?->startOffset,
+            $diagnostic->range?->endOffset,
+        ], $diagnostics);
+    }
+}
