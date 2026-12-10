@@ -167,13 +167,13 @@ final class TypedViewCopies
             return $inside;
         }
         $walker = new NodeWalker($doc);
-        $pending = [[$this->view, $doc, false]];
+        $pending = [[$this->view, $doc]];
         while ($pending !== []) {
-            [$before, $after, $copy] = array_pop($pending);
+            [$before, $after] = array_pop($pending);
             if ($before::class !== $after::class) {
                 continue;
             }
-            $copy = $copy || ($this->authored[$before] ?? null) instanceof SnippetUse;
+            $copy = ($this->authored[$before] ?? null) instanceof SnippetUse;
             if ($copy) {
                 foreach ((new NodeWalker($after))->walk() as $descendant) {
                     $inside[spl_object_id($descendant)] = true;
@@ -187,7 +187,7 @@ final class TypedViewCopies
                 continue;
             }
             foreach ($oldChildren as $at => $child) {
-                $pending[] = [$child, $newChildren[$at], $copy];
+                $pending[] = [$child, $newChildren[$at]];
             }
         }
 
