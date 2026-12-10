@@ -89,7 +89,7 @@ final class TypedDocumentWriter
      * The link definitions of the written blocks (C2-B-085), whether one of them is a footnote, and the first
      * `footnotes` directive among them, which places the notes (C2-H-093).
      *
-     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $blocks
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $blocks
      *
      * @return array{0: bool, 1: \MarkupCarve\Carve\Ast\Node\Directive|null}
      */
