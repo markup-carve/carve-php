@@ -107,7 +107,7 @@ final class Navigation
      * @param string $target `''` removes it.
      * @param string $rel
      * @param bool $nofollow Adds `nofollow` to `rel`.
-     * @param array<mixed> $internalHosts Host names whose links stay as written, compared without case.
+     * @param array<string> $internalHosts Host names whose links stay as written, compared without case.
      *
      * @throws \MarkupCarve\Carve\CarveOptionError An internal host that is no string.
      *

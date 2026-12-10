@@ -26,6 +26,8 @@ use ReflectionUnionType;
  * The configuration names of the extensions a host can switch on, as the framework adapters accept them.
  *
  * Options use snake_case and bind by name to the factory's camelCase parameter: `css_class` is `$cssClass`.
+ *
+ * @phpstan-type OptionValue scalar|null|array<array-key, OptionValue>
  */
 enum Name: string
 {
@@ -117,7 +119,8 @@ enum Name: string
     /**
      * Builds the extensions this name stands for.
      *
-     * @param array<mixed, mixed> $options Configuration options without the `type` key.
+     * @param array<string, OptionValue> $options Configuration options without the `type` key, as a configuration
+     *   file decodes them.
      *
      * @return \MarkupCarve\Carve\Extension\Bundle
      */

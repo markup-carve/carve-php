@@ -22,6 +22,9 @@ use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 /**
  * `:cite[key]` (`carve.cite`, C2-X-058) resolved against the entries of a `bibliography` or `references`
  * directive and an optional CSL-JSON pool, with a generated list of the cited entries (`carve.references`).
+ *
+ * @phpstan-type CslValue scalar|null|array<array-key, CslValue>
+ * @phpstan-type CslItem array<string, CslValue>
  */
 final class Citations
 {
@@ -49,7 +52,8 @@ final class Citations
 
     /**
      * @param \MarkupCarve\Carve\Extension\CitationMode $mode
-     * @param array<mixed>|null $bibliography An external CSL-JSON pool (decoded). Keys resolve against the document's
+     * @param array<CslItem>|null $bibliography An external CSL-JSON pool, decoded: one item per entry, keyed by its
+     *   CSL-JSON field names (`id`, `author`, `issued`, `title`). Keys resolve against the document's
      *   entries first, then this pool. When it is given, even empty, each use gets an id and each listed entry
      *   back-links to its uses. The extension reads no file.
      *
