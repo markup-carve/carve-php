@@ -27,7 +27,6 @@ use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
 use MarkupCarve\Carve\Extension\ClaimScan;
 use MarkupCarve\Carve\Extension\SlotCopies;
-use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Extension\View\ViewRewrite;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
@@ -220,11 +219,7 @@ final class ReadonlyRenderView
         if (!$parse->takes($source) && !$parse->takesClaimed() || (new ClaimScan($opts->extensions))->setsQuotes()) {
             return null;
         }
-        try {
-            $tree = $parse->parse($source, true)->tree;
-        } catch (TypedClaimFallback) {
-            return null;
-        }
+        $tree = $parse->parse($source, true)->tree;
 
         if ($this->takes($opts)) {
             return $this->json($tree, $opts, $source, TypedSources::origin($tree)->snippets ?? true) ?? $this->unparsed($tree, $opts);

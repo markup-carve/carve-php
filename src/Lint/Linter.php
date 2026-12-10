@@ -24,9 +24,7 @@ use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\SlotCopies;
-use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\Platform;
 use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
@@ -154,20 +152,10 @@ final class Linter
             claimPositions: true,
             slotCopies: SlotCopies::Unresolved,
         );
-        $replay = null;
         if ($parse->takesLayout($source) || $parse->takesClaimed()) {
-            try {
-                return $parse->withLayout($source);
-            } catch (TypedClaimFallback $fallback) {
-                $replay = $fallback->replay;
-            }
+            return $parse->withLayout($source);
         }
-        ClaimReplay::$pending = $replay;
-        try {
-            $parsed = Engine::parseWithLayout($source, $parseOptions);
-        } finally {
-            ClaimReplay::$pending = null;
-        }
+        $parsed = Engine::parseWithLayout($source, $parseOptions);
         $typed = TypedSources::typed($parsed->tree, $source);
         $plusEvents = new PlusEventStore();
         $plusEvents->remember($typed, $plusEvents->of($parsed->tree));

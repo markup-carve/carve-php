@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Test\Extension;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\Renderers;
 use MarkupCarve\Carve\Generated\Option\StandardRenderer;
 use MarkupCarve\Carve\Generated\Options;
@@ -79,21 +78,16 @@ final class TypedClaimPassTest extends TestCase
     }
 
     /**
-     * A heading or a reference in a claimed body: the engine resolves it after the claims, through the fallback only.
+     * A heading or a reference in a claimed body: the engine resolves it after the claims, and so does the typed parse.
      */
     #[DataProvider('resolvedAfterClaims')]
-    public function testANodeResolvedAfterTheClaimsTakesTheEngineParse(string $source): void
+    public function testANodeResolvedAfterTheClaimsTakesTheTypedParse(string $source): void
     {
         $options = new Options(extensions: Opts::standard('carve.details'));
+        $engine = Carve::encodeTree(TypedSources::typed(Engine::parseWithDiagnostics($source, $options)->tree, $source));
+        $typed = (new TypedParse((new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])))->parse($source, true);
 
-        try {
-            (new TypedParse((new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])))->parse($source, true);
-            self::fail('The typed claim pass took a heading inside a claimed node');
-        } catch (TypedClaimFallback) {
-            self::assertSame(
-                Carve::encodeTree(TypedSources::typed(Engine::parseWithDiagnostics($source, $options)->tree, $source)),
-                Carve::encodeTree(Carve::parse($source, $options)),
-            );
-        }
+        self::assertSame($engine, Carve::encodeTree($typed->tree));
+        self::assertSame($engine, Carve::encodeTree(Carve::parse($source, $options)));
     }
 }

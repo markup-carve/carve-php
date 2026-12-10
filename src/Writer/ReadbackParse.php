@@ -7,10 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\SlotCopies;
-use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\LayoutResult;
@@ -34,21 +32,11 @@ final class ReadbackParse
     public function tree(string $source, bool $positions = false, ?ReadbackScope $scope = null): Document
     {
         $parse = $this->typed();
-        $replay = null;
         if ($parse->takes($source) || $parse->takesClaimed()) {
-            try {
-                return $parse->parse($source, $positions, scope: $scope)->tree;
-            } catch (TypedClaimFallback $fallback) {
-                $replay = $fallback->replay;
-            }
+            return $parse->parse($source, $positions, scope: $scope)->tree;
         }
         $options = ['extensions' => $this->extensions];
-        ClaimReplay::$pending = $replay;
-        try {
-            $parsed = $scope === null ? Engine::parse($source, $options, $positions) : Engine::parseInScope($source, $options, $scope);
-        } finally {
-            ClaimReplay::$pending = null;
-        }
+        $parsed = $scope === null ? Engine::parse($source, $options, $positions) : Engine::parseInScope($source, $options, $scope);
 
         return TypedTree::fromInternal($parsed, $positions || $scope !== null ? $source : null);
     }
@@ -59,20 +47,10 @@ final class ReadbackParse
     public function withLayout(string $source): LayoutResult
     {
         $parse = $this->typed();
-        $replay = null;
         if ($parse->takesLayout($source) || $parse->takesClaimed()) {
-            try {
-                return $parse->withLayout($source);
-            } catch (TypedClaimFallback $fallback) {
-                $replay = $fallback->replay;
-            }
+            return $parse->withLayout($source);
         }
-        ClaimReplay::$pending = $replay;
-        try {
-            $parsed = Engine::parseWithLayout($source, ['extensions' => $this->extensions]);
-        } finally {
-            ClaimReplay::$pending = null;
-        }
+        $parsed = Engine::parseWithLayout($source, ['extensions' => $this->extensions]);
 
         return new LayoutResult(
             TypedTree::fromInternal($parsed->tree, $source),

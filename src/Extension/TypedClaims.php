@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use LogicException;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
+use MarkupCarve\Carve\Ast\DistinctNodes;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
@@ -20,6 +23,7 @@ use MarkupCarve\Carve\Ast\Generated\CitationDefinition;
 use MarkupCarve\Carve\Ast\Generated\CitationGroup;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\Directive;
 use MarkupCarve\Carve\Ast\Generated\Div;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FigureGroup;
@@ -53,8 +57,7 @@ use WeakMap;
 
 /**
  * C2-X-005: the claim pass of the typed parse, as `Extensions` runs it on engine nodes. Each claimed core node is
- * replaced with the node its transform gives, outside in; a fallback is not claimed again (C2-X-016). A claim this
- * pass cannot match byte for byte throws `TypedClaimFallback` and the caller parses with the engine.
+ * replaced with the node its transform gives, outside in; a fallback is not claimed again (C2-X-016).
  *
  * @internal
  */
@@ -88,6 +91,8 @@ final class TypedClaims
 
     private bool $claimedInHeading = false;
 
+    private bool $resolveAgain = false;
+
     public readonly ClaimMoves $moves;
 
     /**
@@ -112,14 +117,40 @@ final class TypedClaims
     private ?Closure $enter = null;
 
     /**
+     * A definition names the extension slot that alone may hold its node (C2-X-002).
+     */
+    private bool $parented = false;
+
+    /**
+     * The extension slots each node is an item of, in the order the rewriter edits them.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, list<\MarkupCarve\Carve\Extension\ParentSlot>>
+     */
+    private WeakMap $slotItems;
+
+    /**
+     * The declared slot names of each extension, in the order the rewriter visits them.
+     *
+     * @var array<string, list<string>>
+     */
+    private array $slotOrder = [];
+
+    /**
+     * The extension nodes the transforms gave, which alone can hold one node object twice.
+     *
+     * @var list<\MarkupCarve\Carve\Ast\Generated\BlockExtension|\MarkupCarve\Carve\Ast\Generated\InlineExtension>
+     */
+    private array $given = [];
+
+    /**
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
      * @param \WeakMap<\MarkupCarve\Carve\Ast\Generated\Div, string> $sourceNames
      * @param array<string, true> $linkKeys The link keys of the source, for the spelling of a claimed body.
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      * @param \MarkupCarve\Carve\Extension\SlotCopies $slotCopies
      * @param bool $includes Whether the tree holds expanded includes.
-     *
-     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
+     * @param array<string, \MarkupCarve\Carve\Extension\NodeRenderer> $rendered The registered renderers by name and version:
+     *   resolution visits the slots of their extension nodes instead of the fallback (C2-X-032).
      */
     public function __construct(
         private readonly array $definitions,
@@ -128,20 +159,20 @@ final class TypedClaims
         private readonly ?array $quotes = null,
         private readonly SlotCopies $slotCopies = SlotCopies::Refused,
         private readonly bool $includes = false,
+        private readonly array $rendered = [],
     ) {
         $this->headed = new WeakMap();
         $this->moves = new ClaimMoves();
         $this->kept = new WeakMap();
+        $this->slotItems = new WeakMap();
         $types = ['div' => Div::class, 'fence' => CodeBlock::class, 'inline' => InlineExtension::class, 'leaf' => LeafExtension::class];
         foreach ($definitions as $definition) {
             $type = $types[$definition->matcher?->form->value ?? ''] ?? null;
             if ($type === null || $definition->transform === null) {
                 continue;
             }
-            if ($definition->parent !== null) {
-                throw new TypedClaimFallback();
-            }
             $this->claimants[$type][] = $definition;
+            $this->parented = $this->parented || $definition->parent !== null;
         }
     }
 
@@ -152,6 +183,24 @@ final class TypedClaims
     public function claimedInHeading(): bool
     {
         return $this->claimedInHeading;
+    }
+
+    /**
+     * Whether a transform's result holds one node object in two places, which the engine copies.
+     */
+    public function sharesNodes(): bool
+    {
+        return (new DistinctNodes())->shared($this->given);
+    }
+
+    /**
+     * C2-X-032: the engine resolves after the claims, so the claimed tree resolves again where resolving before them
+     * gives other results: a claim in a heading, a node a transform built that the resolve fills, or (refused slot
+     * copies) a caption or resolved node in a claimed node a host renderer reads.
+     */
+    public function resolvesAgain(): bool
+    {
+        return $this->claimedInHeading || $this->resolveAgain;
     }
 
     /**
@@ -170,22 +219,23 @@ final class TypedClaims
         return new ClaimReplay($this->calls);
     }
 
-    /**
-     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback With the transform calls made so far.
-     */
     public function apply(Document $doc): Document
     {
         if ($this->claimants === []) {
             return $doc;
         }
         $copied = $this->includes ? $this->copiedCaptions($doc) : null;
-        $this->enter = fn (Node $node): bool => !isset($this->kept[$node]) && ($copied === null || !isset($copied[$node]));
-        $rewriter = new ChildListRewriter($this->editList(...), [ChildSlot::Fallback, ChildSlot::Columns], enter: $this->enter);
-        try {
-            $out = $rewriter->document($doc);
-        } catch (TypedClaimFallback) {
-            throw new TypedClaimFallback(new ClaimReplay($this->calls));
+        $this->enter = function (Node $node) use ($copied): bool {
+            if ($this->parented && ($node instanceof BlockExtension || $node instanceof InlineExtension)) {
+                $this->noteSlotItems($node);
+            }
+
+            return !isset($this->kept[$node]) && ($copied === null || !isset($copied[$node]));
+        };
+        foreach ($doc->extensions ?? [] as $declared) {
+            $this->slotOrder[$declared->name] = $declared->slots;
         }
+        $out = $this->rewriter()->document($doc);
         if (!$this->claimed) {
             return $doc;
         }
@@ -247,13 +297,47 @@ final class TypedClaims
             if ($item instanceof Heading && isset($this->claimants[InlineExtension::class])) {
                 $this->markHeaded($item);
             }
-            $out[] = $this->replace($item);
+            $out[] = $this->replace($item, $slot === ChildSlot::Slots ? $this->slotOf($item) : null);
         }
 
         return $out;
     }
 
-    private function replace(Node $node): Node
+    private function rewriter(): ChildListRewriter
+    {
+        return new ChildListRewriter($this->editList(...), [ChildSlot::Fallback, ChildSlot::Columns], $this->slotOrder, $this->enter);
+    }
+
+    /**
+     * C2-X-002: the slot each item of an extension node's slots sits in, for a definition with a parent.
+     */
+    private function noteSlotItems(BlockExtension|InlineExtension $node): void
+    {
+        $items = $node->slots->items ?? [];
+        // The rewriter visits the declared slots first, then the others in stored order.
+        foreach (array_unique([...$this->slotOrder[$node->name] ?? [], ...array_keys($items)]) as $slot) {
+            $parent = new ParentSlot($node->name, (string)$slot);
+            foreach ($items[$slot] ?? [] as $item) {
+                $places = $this->slotItems[$item] ?? [];
+                $places[] = $parent;
+                $this->slotItems[$item] = $places;
+            }
+        }
+    }
+
+    private function slotOf(Node $item): ?ParentSlot
+    {
+        $places = $this->slotItems[$item] ?? null;
+        if ($places === null) {
+            return null;
+        }
+        $parent = array_shift($places);
+        $this->slotItems[$item] = $places;
+
+        return $parent;
+    }
+
+    private function replace(Node $node, ?ParentSlot $parent = null): Node
     {
         foreach ($this->claimants[$node::class] ?? [] as $definition) {
             $matcher = $definition->matcher;
@@ -275,10 +359,11 @@ final class TypedClaims
             if ($node instanceof InlineExtension && isset($this->headed[$node])) {
                 $this->claimedInHeading = true;
             }
-            if (!$this->conforms($transformed, $claim, $definition)) {
+            if (!$this->conforms($transformed, $claim, $definition) || !$this->placed($definition, $parent)) {
                 return $this->refuse($node, $definition->name);
             }
             $extension = $this->attach($this->valid($transformed, $claim, $definition, $unresolved), $source, $node, $claim);
+            $this->given[] = $extension;
             $unresolved->moveCopies($this->moves);
             $this->moves->claimed($node, $extension);
 
@@ -295,8 +380,7 @@ final class TypedClaims
     private function refuse(Node $node, string $name): Node
     {
         $this->kept[$node] = true;
-        $kept = (new ChildListRewriter($this->editList(...), [ChildSlot::Fallback, ChildSlot::Columns], enter: $this->enter))
-            ->rewrite($node);
+        $kept = $this->rewriter()->rewrite($node);
         $this->kept[$kept] = true;
         $this->refused[] = new RefusedClaim($kept, $name);
 
@@ -344,11 +428,20 @@ final class TypedClaims
     }
 
     /**
-     * C2-X-022: one extension node of the claimed role with the declared name and version, which
-     * holds no core inline extension. The engine resolves the fallback after the claims (C2-X-032) but leaves the
-     * copies in the slots unresolved: a slot copy a resolve numbers or keys follows `$slotCopies`.
-     *
-     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
+     * C2-X-015: a definition with a parent claims only an item of that extension slot.
+     */
+    private function placed(ExtensionDefinition $definition, ?ParentSlot $parent): bool
+    {
+        $own = $definition->parent;
+
+        return $own === null || $parent !== null && $own->name === $parent->name && $own->slot === $parent->slot;
+    }
+
+    /**
+     * C2-X-022: one extension node of the claimed role with the declared name and version, which holds no core inline
+     * extension. The engine resolves the view of the extension node after the claims (C2-X-032): a slot copy a resolve
+     * numbers or keys follows `$slotCopies`, and where the results of the parse's resolve would differ, the tree
+     * resolves again.
      */
     private function valid(
         BlockExtension|InlineExtension $extension,
@@ -358,19 +451,19 @@ final class TypedClaims
     ): BlockExtension|InlineExtension {
         $refused = $this->slotCopies === SlotCopies::Refused;
         if ($this->engineShaped($extension, $refused)) {
-            throw new TypedClaimFallback();
+            $this->resolveAgain = true;
         }
         $extension = ($this->lowering ??= new FallbackLowering($this->moves))->of($claimed->resolved($extension, $this->slotCopies));
-        if (!$refused) {
+        $this->resolveAgain = $this->resolveAgain || $claimed->built;
+        if ($this->resolveAgain) {
             return $extension;
         }
-        foreach ($extension->slots->items ?? [] as $slot) {
-            foreach ($slot as $item) {
-                foreach ((new NodeWalker($item))->walk() as $inside) {
-                    if ($this->resolvedAfter($inside)) {
-                        throw new TypedClaimFallback();
-                    }
-                }
+        if ($this->slotCopies === SlotCopies::Unresolved && isset($this->rendered[$extension->name . "\0" . $extension->version])) {
+            // The parse resolved the fallback; resolution visits the rendered view instead.
+            $this->resolveAgain = $this->holdsResolved([$extension]);
+        } elseif ($refused) {
+            foreach ($extension->slots->items ?? [] as $slot) {
+                $this->resolveAgain = $this->resolveAgain || $this->holdsResolved($slot);
             }
         }
 
@@ -388,6 +481,22 @@ final class TypedClaims
         foreach ((new NodeWalker($extension))->walk() as $inside) {
             if ($inside instanceof Caption) {
                 return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function holdsResolved(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            foreach ((new NodeWalker($node))->walk() as $inside) {
+                if ($this->resolvedAfter($inside)) {
+                    return true;
+                }
             }
         }
 
@@ -414,8 +523,12 @@ final class TypedClaims
      * @param \MarkupCarve\Carve\Ast\Node $claimed
      * @param \MarkupCarve\Carve\Extension\Claim $claim
      */
-    private function attach(BlockExtension|InlineExtension $node, array $source, Node $claimed, Claim $claim): Node
-    {
+    private function attach(
+        BlockExtension|InlineExtension $node,
+        array $source,
+        Node $claimed,
+        Claim $claim,
+    ): BlockExtension|InlineExtension {
         $attrs = $claim->form === ClaimForm::Div && $claimed instanceof Div ? $claim->divAttrs($claimed->attrs) : $this->attrsOf($claimed);
         $node = $attrs === null ? $node : $node->withAttrs($attrs);
 
@@ -456,7 +569,7 @@ final class TypedClaims
     /**
      * C2-X-024, C2-X-026: the source record of a claimed node.
      *
-     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
+     * @throws \LogicException
      *
      * @return array<string, string>
      */
@@ -489,18 +602,19 @@ final class TypedClaims
                     -1,
                 ),
             ],
-            default => throw new TypedClaimFallback(),
+            default => throw new LogicException('A ' . $form . ' claim of a ' . $node::class),
         };
     }
 
     /**
      * C2-X-024, C2-X-026: the source record of a div; a title other than plain text is recorded as the writer spells it.
+     * A transform may hand another node (`Claim::divSourceOf()`): its title and child blocks are read the same way.
      *
      * @return array<string, string>
      */
-    public function divSource(Div $div, string $name): array
+    public function divSource(Node $div, string $name): array
     {
-        $title = $div->title;
+        $title = $this->titleOf($div);
         $text = null;
         if ($title === []) {
             $text = '';
@@ -508,13 +622,49 @@ final class TypedClaims
             $first = $title[0];
             $text = count($title) === 1 && $first instanceof Text ? $first->value : '';
             if (!ExtensionSource::isPlainTitle($text)) {
-                [$spelled, $body] = ExtensionSource::divParts($this->written([new Div($div->children, title: $title)]));
+                $core = new Div($this->blocksOf($div), title: $title);
+                [$spelled, $body] = ExtensionSource::divParts($this->written([$core]));
 
-                return $this->described(['form' => 'div', 'name' => $name, 'body' => $body], $spelled, $div->groupLabel);
+                return $this->described(['form' => 'div', 'name' => $name, 'body' => $body], $spelled, $this->groupLabelOf($div));
             }
         }
+        $body = $div instanceof Div ? $this->written($div->children) : $this->writtenChildren($div);
 
-        return $this->described(['form' => 'div', 'name' => $name, 'body' => $this->written($div->children)], $text, $div->groupLabel);
+        return $this->described(['form' => 'div', 'name' => $name, 'body' => $body], $text, $this->groupLabelOf($div));
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    private function titleOf(Node $node): ?array
+    {
+        return match (true) {
+            $node instanceof Div, $node instanceof Admonition, $node instanceof Directive, $node instanceof CodeBlock => $node->title,
+            default => null,
+        };
+    }
+
+    private function groupLabelOf(Node $node): ?string
+    {
+        return $node instanceof Div || $node instanceof CodeBlock ? $node->groupLabel : null;
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    private function blocksOf(Node $node): array
+    {
+        return $node instanceof Div || $node instanceof Admonition || $node instanceof Directive ? $node->children : [];
+    }
+
+    /**
+     * The writer's spelling of the `children` of any node, as the engine writes them: inline children are refused.
+     */
+    private function writtenChildren(Node $node): string
+    {
+        $children = (new ReadonlyInput(positions: false))->subtree($node)['children'] ?? [];
+
+        return Writer::writeBlocks(is_array($children) ? $children : [], ['linkKeys' => $this->linkKeys]);
     }
 
     /**

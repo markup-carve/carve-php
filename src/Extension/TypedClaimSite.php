@@ -31,14 +31,10 @@ final readonly class TypedClaimSite implements ClaimSite
     }
 
     /**
-     * @throws \MarkupCarve\Carve\Extension\TypedClaimFallback
-     *
      * @return array<string, string>
      */
     public function divSource(Node $div, string $name): array
     {
-        $div = $this->claimed->original($div);
-
-        return $div instanceof Div ? $this->pass->divSource($div, $name) : throw new TypedClaimFallback();
+        return $this->pass->divSource($this->claimed->original($div), $name);
     }
 }

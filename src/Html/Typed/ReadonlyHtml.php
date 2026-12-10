@@ -39,7 +39,6 @@ use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Extension\ClaimLog;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\SlotCopies;
-use MarkupCarve\Carve\Extension\TypedClaimFallback;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
@@ -329,9 +328,6 @@ final class ReadonlyHtml
      * @param (\Closure(\MarkupCarve\Carve\Ast\Generated\Document): void)|null $assess Reads the parsed tree before it
      *   renders (C2-T-075).
      *
-     * @throws \MarkupCarve\Carve\CarveInputError
-     * @throws \MarkupCarve\Carve\CarveRenderError
-     *
      * @return \MarkupCarve\Carve\RenderResult|null Null for the engine path.
      */
     public function ofSource(
@@ -361,15 +357,9 @@ final class ReadonlyHtml
         // A profile other than `full` reports a loss for nearly every document, which would parse again with them.
         $positions = $opts->sourceLines || $opts->typedCodeBlockRenderer !== null
             || ($lossless && ($this->callsHost($opts) || $opts->profile !== RenderProfile::Full));
-        try {
-            [$parsed, $out] = $this->parsedAndRendered($parse, $renderer, $source, $positions, $lossless);
-            if ($out !== null && $out->losses !== [] && $lossless && !$positions) {
-                [$parsed, $out] = $this->parsedAndRendered($parse, $renderer, $source, true, true);
-            }
-        } catch (TypedClaimFallback $fallback) {
-            $this->claimReplay = $fallback->replay;
-
-            return null;
+        [$parsed, $out] = $this->parsedAndRendered($parse, $renderer, $source, $positions, $lossless);
+        if ($out !== null && $out->losses !== [] && $lossless && !$positions) {
+            [$parsed, $out] = $this->parsedAndRendered($parse, $renderer, $source, true, true);
         }
         $doc = $parsed->tree;
         if ($out === null) {

@@ -12,7 +12,8 @@ namespace MarkupCarve\Carve\Extension;
 enum SlotCopies
 {
     /**
-     * The claim takes the engine parse, which lowers what the typed pass cannot tell apart.
+     * The copies keep the resolve's results; a claimed node with a caption or with resolved nodes in its slots resolves
+     * the tree again, as a host renderer reads the view the engine resolves after the claims.
      */
     case Refused;
 
@@ -23,7 +24,8 @@ enum SlotCopies
     case Resolved;
 
     /**
-     * The copies keep the parse's state, as the engine's `parse()` leaves them; a caption is refused.
+     * The copies keep the parse's state, as the engine's `parse()` leaves them; an extension node with a registered
+     * renderer resolves its view, not its fallback.
      */
     case Unresolved;
 
