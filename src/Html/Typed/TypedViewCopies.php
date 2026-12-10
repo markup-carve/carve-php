@@ -97,14 +97,19 @@ final class TypedViewCopies
     public function located(TypedRenderLosses $losses, Document $doc, array $counted, ?string $source): array
     {
         $authored = $this->authored;
-        $mapped = array_values(array_map(static function (RenderLoss $loss) use ($authored): RenderLoss {
-            $node = $loss->at === null ? null : $authored[$loss->at] ?? null;
+        $rebuilt = $this->rebuilt;
+        $mapped = array_values(array_map(static function (RenderLoss $loss) use ($authored, $rebuilt): RenderLoss {
+            // The paths hold a rebuilt container as its authored form, so a loss on the container names that form.
+            $node = $loss->at === null ? null : $authored[$loss->at] ?? $rebuilt[$loss->at] ?? null;
 
             return $node === null ? $loss : $loss->locatedAt($node);
         }, $counted));
         $paths = ViewRewrite::document($doc, $this->authoredForm(...), true, false);
+        // Each rebuilt node stands as one authored node, so a node outside them keeps its path in the view; the
+        // containers above a rebuilt node are new objects in `$paths`.
+        $outside = static fn (Node $node): bool => isset($rebuilt[$node]);
 
-        return $losses->diagnostics($paths, $mapped, $source);
+        return $losses->diagnostics($doc, $mapped, $source, $paths, $outside);
     }
 
     /**

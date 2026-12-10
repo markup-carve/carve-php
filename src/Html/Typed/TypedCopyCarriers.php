@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Link;
@@ -11,6 +12,7 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\Position;
 use WeakMap;
 
 /**
@@ -128,6 +130,39 @@ final class TypedCopyCarriers
                 $stack[] = [$kid, $toKids[$at]];
             }
         }
+    }
+
+    /**
+     * A transform's `with...()` copy of a copy's element keeps its position object, and with it the carriers, as the
+     * engine's node map keeps the layout of the node a copy shares its position with (C2-X-054).
+     */
+    public function follow(Document $view): void
+    {
+        /** @var \WeakMap<\MarkupCarve\Carve\Ast\Value\Position, array<class-string, string>> $held */
+        $held = new WeakMap();
+        foreach ($this->holders as $node => $carriers) {
+            $pos = $node instanceof Node ? $this->positionOf($node) : null;
+            if ($pos !== null) {
+                $held[$pos] = [$node::class => $carriers] + ($held[$pos] ?? []);
+            }
+        }
+        if (count($held) === 0) {
+            return;
+        }
+        foreach ((new NodeWalker($view))->walk() as $node) {
+            $pos = isset($this->holders[$node]) ? null : $this->positionOf($node);
+            $carriers = $pos === null ? null : $held[$pos][$node::class] ?? null;
+            if ($carriers !== null) {
+                $this->holders[$node] = $carriers;
+            }
+        }
+    }
+
+    private function positionOf(Node $node): ?Position
+    {
+        $pos = property_exists($node, 'pos') ? $node->pos : null;
+
+        return $pos instanceof Position ? $pos : null;
     }
 
     public function isEmpty(): bool

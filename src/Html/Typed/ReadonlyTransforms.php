@@ -186,7 +186,7 @@ final class ReadonlyTransforms
         $views = new ReadonlyRenderView();
         $view = $views->ofResolvedParse($parsed->tree, $this->opts, $source);
         $this->usesExpanded = $this->holdsUses($parsed->tree);
-        $run = $view === null ? null : $this->applied($view, $all);
+        $run = $view === null ? null : $this->applied($view, $all, $views->expansion);
         if ($run === null) {
             return null;
         }
@@ -230,7 +230,7 @@ final class ReadonlyTransforms
                 $views->expansion?->carriers?->along($views->encoded, $view);
             }
         }
-        $run = $view === null ? null : $this->applied($view, $all);
+        $run = $view === null ? null : $this->applied($view, $all, $views->expansion);
         if ($run === null) {
             return null;
         }
@@ -257,10 +257,11 @@ final class ReadonlyTransforms
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $view
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $all
+     * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets|null $expansion The expansion of the view's copies.
      *
      * @return array{\MarkupCarve\Carve\Ast\Generated\Document|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>}|null
      */
-    private function applied(Document $view, array $all): ?array
+    private function applied(Document $view, array $all, ?TypedMarkdownSnippets $expansion): ?array
     {
         // C2-N-053: a scoped transform looks a key up in the file of its use (EXT-153). A snippet copy reads the scopes
         // around its definition's file, which only the engine path keeps when an include defines keys of its own.
@@ -269,7 +270,7 @@ final class ReadonlyTransforms
         }
         $this->replayed = $all;
         try {
-            return $this->apply($view, $all);
+            return $this->apply($view, $all, $this->usesExpanded ? $expansion?->carriers : null);
         } catch (UnsupportedNode) {
             return null;
         }
@@ -506,11 +507,12 @@ final class ReadonlyTransforms
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $view
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
+     * @param \MarkupCarve\Carve\Html\Typed\TypedCopyCarriers|null $carriers The carriers of the view's copies.
      *
      * @return array{\MarkupCarve\Carve\Ast\Generated\Document|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>}
      *   The final view, or null when no transform changed it, and the failures.
      */
-    private function apply(Document $view, array $transforms): array
+    private function apply(Document $view, array $transforms, ?TypedCopyCarriers $carriers): array
     {
         $changedView = false;
         $entries = [];
@@ -532,6 +534,7 @@ final class ReadonlyTransforms
                     }
                 }
                 TreeReader::check(TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($changed)), $this->readerOptions());
+                $carriers?->follow($changed);
                 $view = $changed;
                 $changedView = true;
                 $beforeIds = $afterIds;
