@@ -11,7 +11,7 @@ use MarkupCarve\Carve\Extension\View\TabNormalize;
 
 /**
  * The standard document transforms (C2-X-053): each returns a bundle with one transform and no
- * definitions; pass `$bundle->transforms()` to `Engine::renderWithDocumentTransforms()`.
+ * definitions; pass `$bundle->transforms()` to `Carve::renderWithDocumentTransforms()`.
  */
 final class Transforms
 {

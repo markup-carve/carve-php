@@ -3124,7 +3124,7 @@ Interface. A writer of one output target. It reads a tree and the typed options;
 
 ### `MarkupCarve\Carve\Output\WriterRegistry`
 
-Class. The output targets by name. `Engine::writers()` gives a registry with `html`, `carve` and the exports `markdown`, `plain` and `ansi`. A registry is a plain object: no state is shared between instances.
+Class. The output targets by name. `Carve::writers()` gives a registry with `html`, `carve` and the exports `markdown`, `plain` and `ansi`. A registry is a plain object: no state is shared between instances.
 
 - `register(OutputWriter $writer)`: Adds a writer; a target that is already registered is replaced. Only the export of a reserved target (`markdown`, `plain`, `ansi`) may take it.
 - `has(string $target): bool`
@@ -3467,7 +3467,7 @@ Interface. C2-X-053 to C2-X-055: a named host pass over the resolved render view
 
 ### `MarkupCarve\Carve\Extension\Bundle`
 
-Class. The registrations of one or more standard extensions: pass the bundle in the `extensions` option, and its transforms to `Engine::renderWithDocumentTransforms()` (C2-X-053).
+Class. The registrations of one or more standard extensions: pass the bundle in the `extensions` option, and its transforms to `Carve::renderWithDocumentTransforms()` (C2-X-053).
 
 - `static merge(Bundle ...$bundles): Bundle`: Merges bundles into one; two claims of one name fail at registration (C2-X-014).
 - `definitions(): array`
@@ -3555,7 +3555,7 @@ Class. Locale quote glyphs for smart typography (`carve.smartQuotes`); the `smar
 
 ### `MarkupCarve\Carve\Extension\Transforms`
 
-Class. The standard document transforms (C2-X-053): each returns a bundle with one transform and no definitions; pass `$bundle->transforms()` to `Engine::renderWithDocumentTransforms()`.
+Class. The standard document transforms (C2-X-053): each returns a bundle with one transform and no definitions; pass `$bundle->transforms()` to `Carve::renderWithDocumentTransforms()`.
 
 - `static defaultAttributes(array $defaults): Bundle`: Default attributes per node type, merged under the authored ones: `class` adds classes, `id` sets a missing id, any other key a missing pair.
 - `static tabNormalize(int $width = 2): Bundle`: Replaces each tab in code blocks and code spans with `$width` spaces.

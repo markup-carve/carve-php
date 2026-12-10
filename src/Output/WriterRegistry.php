@@ -12,7 +12,7 @@ use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Generated\Options;
 
 /**
- * The output targets by name. `Engine::writers()` gives a registry with `html`, `carve` and the exports `markdown`,
+ * The output targets by name. `Carve::writers()` gives a registry with `html`, `carve` and the exports `markdown`,
  * `plain` and `ansi`. A registry is a plain object: no state is shared between instances.
  */
 final class WriterRegistry
