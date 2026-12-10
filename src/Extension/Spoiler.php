@@ -61,7 +61,8 @@ final class Spoiler
             return null;
         }
 
-        return new InlineExtension([], 'carve.spoiler', '1', fallback: $claim->fallbackInlines());
+        // C2-X-064: the renderer writes `children`, so resolution visits the content on every path (C2-X-032).
+        return new InlineExtension($core->children, 'carve.spoiler', '1', fallback: $claim->fallbackInlines());
     }
 
     /**
@@ -76,7 +77,7 @@ final class Spoiler
         }
         $attrs = $host->attributes($node->withAttrs(NodeAttributes::with($node->attrs, $classes)));
 
-        return new Element('span', $attrs, [$host->inlines($node->fallback ?? [])]);
+        return new Element('span', $attrs, [$host->inlines($node->children)]);
     }
 
     private static function section(TypedNode $node, RenderHost $host): OutputNode

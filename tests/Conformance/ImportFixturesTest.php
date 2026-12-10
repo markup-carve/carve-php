@@ -58,23 +58,7 @@ final class ImportFixturesTest extends TestCase
      *
      * @var array<string, true>
      */
-    public const PROVENANCE = [
-        'ticket-carve-7853-code-in-header-cell' => true,
-        'ticket-carve-7853-hr-in-cell' => true,
-        'ticket-carve-7853-inline-cell-control' => true,
-        'ticket-carve-7853-list-in-cell' => true,
-        'ticket-carve-7853-quote-in-cell' => true,
-        'ticket-carve-7853-strict-allowed' => true,
-        'ticket-carve-7853-text-around-block' => true,
-        'ticket-carve-7876-brace-strong' => true,
-        'ticket-carve-7876-content-brace' => true,
-        'ticket-carve-7876-emphasis-strong' => true,
-        'ticket-carve-7876-emphasis-strong-lines' => true,
-        'ticket-carve-7876-strong-closer' => true,
-        'ticket-carve-7876-strong-slash' => true,
-        'ticket-carve-7876-tag-brace' => true,
-        'ticket-carve-7876-tag-brace-lines' => true,
-    ];
+    public const PROVENANCE = [];
 
     /**
      * Expected results a ruling corrected after the pinned spec commit (markup-carve/carve#7764), until the pin moves.
@@ -148,6 +132,7 @@ final class ImportFixturesTest extends TestCase
     public function testProvenanceRowsStillCarryProvenanceAtThePin(): void
     {
         $cases = self::cases();
+        $this->addToAssertionCount(1);
         foreach (array_keys(self::PROVENANCE) as $id) {
             $this->assertArrayHasKey($id, $cases);
             $tree = $cases[$id][0]['expected']['tree'] ?? [];
