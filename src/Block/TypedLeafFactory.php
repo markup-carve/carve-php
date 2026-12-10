@@ -59,13 +59,6 @@ use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Utf8;
 use WeakMap;
-use function count;
-use function in_array;
-use function is_array;
-use function is_bool;
-use function is_int;
-use function is_string;
-use function strlen;
 
 /**
  * Creates closed leaf nodes directly from block frames. The frame remains the mutable parse builder.

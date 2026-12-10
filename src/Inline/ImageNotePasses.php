@@ -21,21 +21,28 @@ final class ImageNotePasses
     }
 
     /**
+     * The scanner that read the content, with the items of its delimiter pass (C2-I-007).
+     *
      * @return array{\MarkupCarve\Carve\Inline\Scanner, array<int, array<mixed>>}
      */
     public function scan(): array
     {
-        $first = new Scanner($this->content, $this->ctx, $this->depth, $this->mode);
-        $tokens = $first->scan();
-        if ($first->noteUnclosed || ($first->capHit && $first->caretInNote)) {
-            $scanner = $this->readNotes($first, false);
-        } elseif ($first->percentInImage && $first->percentOutsideFormed()) {
-            $scanner = $this->readNotes($first, true);
-        } else {
-            return [$first, $tokens];
+        $scanner = new Scanner($this->content, $this->ctx, $this->depth, $this->mode);
+        $tokens = $scanner->scan();
+        if ($scanner->noteUnclosed || ($scanner->capHit && $scanner->caretInNote)) {
+            $scanner = $this->readNotes($scanner, false);
+            $tokens = $scanner->scan();
+        } elseif ($scanner->percentInImage && $scanner->percentOutsideFormed()) {
+            $scanner = $this->readNotes($scanner, true);
+            $tokens = $scanner->scan();
+        }
+        if (!$scanner->delims && !$scanner->images) {
+            // The delimiter pass would return the list as it is.
+            return [$scanner, $tokens];
         }
 
-        return [$scanner, $scanner->scan()];
+        // Handed over whole: `Delimiters::run()` frees each token as it reads it only while no list here holds it.
+        return [$scanner, Delimiters::run($scanner, array_splice($tokens, 0), $this->depth)];
     }
 
     /**
