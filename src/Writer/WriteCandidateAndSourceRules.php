@@ -462,7 +462,7 @@ trait WriteCandidateAndSourceRules
         if ($tree instanceof Document) {
             $this->rootLosses($tree, $w);
         }
-        $this->fieldLosses($children, '/children', $w);
+        (new FieldLossScan($w))->scan($children);
         $w->beginRepairDocument($children);
         (new Blocks($w))->blocks($children, '/children', '');
         $this->lineLosses($children, $w);
