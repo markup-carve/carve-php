@@ -35,6 +35,11 @@ final class TypedCopyView
     public ?TypedStandIns $standIns = null;
 
     /**
+     * Under `roundtrip`, the carriers of the copies of the last view (C2-H-215).
+     */
+    public ?TypedCopyCarriers $carriers = null;
+
+    /**
      * The expanded view of `$doc` when a definition holds a note mark, or null for any other document or a view the
      * readonly expansion does not give as the engine does. `$reportsLosses` refuses a view where a use was refused.
      */
@@ -46,6 +51,7 @@ final class TypedCopyView
         $this->standIns = null;
         $refs = new TypedMarkdownCopyRefs($doc, $opts);
         $expander = new TypedMarkdownSnippets($doc, $refs);
+        $expander->roundtrip = $opts->roundtrip;
         $refs->targets = new TypedMarkdownTargets($expander, $doc);
         $view = $expander->expand($doc);
         // A refused use is a finding the engine's pass reports, which this expansion does not.
@@ -67,6 +73,7 @@ final class TypedCopyView
         }
 
         $this->standIns = $expander->standIns();
+        $this->carriers = $expander->carriers;
 
         return $view;
     }

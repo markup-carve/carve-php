@@ -84,6 +84,11 @@ final class ReadonlyTransforms
     private ?TypedViewCopies $copies = null;
 
     /**
+     * The roundtrip carriers of the copies in the view the transforms were handed (C2-H-215).
+     */
+    private ?TypedCopyCarriers $carriers = null;
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
      * @param array<object> $transforms
      * @param \MarkupCarve\Carve\Generated\Options|null $options
@@ -201,6 +206,9 @@ final class ReadonlyTransforms
         if ($view === null) {
             $json = $views->of($doc, $options, $host, !$uses);
             $view = $json === null ? null : (new RenderView($json))->tree();
+            if ($view !== null && $views->encoded !== null) {
+                $views->expansion?->carriers?->along($views->encoded, $view);
+            }
         }
         $run = $view === null ? null : $this->applied($view, $all);
         if ($run === null) {
@@ -275,7 +283,8 @@ final class ReadonlyTransforms
             return null;
         }
         $shifted = $this->opts->headingShift === 0 ? null : $view;
-        $out = (new TypedHtmlRenderer($this->opts, true, $shifted))->renderLogged($final, true, true, $ownLines, false, $resolution);
+        $renderer = new TypedHtmlRenderer($this->opts, true, $shifted);
+        $out = $renderer->renderLogged($final, true, true, $ownLines, false, $resolution, copyCarriers: $this->carriers);
         if ($out === null) {
             return null;
         }
@@ -651,10 +660,10 @@ final class ReadonlyTransforms
      */
     private function expansionLosses(?TypedMarkdownSnippets $expansion, ?Document $expanded, Document $view, Document $tree): ?array
     {
-        // C2-H-215: the copies of a changed view carry no roundtrip carriers here.
-        if ($expansion === null || $expanded === null || $this->opts->roundtrip) {
+        if ($expansion === null || $expanded === null) {
             return null;
         }
+        $this->carriers = $expansion->carriers;
         $this->copies = new TypedViewCopies($tree);
 
         return $this->copies->losses($expansion, $expanded, $view);

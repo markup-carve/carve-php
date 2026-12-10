@@ -317,7 +317,7 @@ trait TypedInlineLeaves
             $structural[] = ['data-carve-footnote-label', $node->key];
         }
         // C2-H-215: a mark that moves out of the copy of a use behind a link outside it names that use.
-        $copy = $this->o->roundtrip && $this->linkDepth > 0 ? $this->snippets?->currentCopy() : null;
+        $copy = $this->o->roundtrip && $this->linkDepth > 0 ? $this->copyAround($node) : null;
         if ($copy !== null && $copy !== $this->linkCopy) {
             $structural[] = ['data-carve-snippet-mark', (string)$copy];
         }

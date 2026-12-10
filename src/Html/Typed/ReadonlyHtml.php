@@ -180,8 +180,7 @@ final class ReadonlyHtml
      */
     private function fromCopies(Document $doc, Options $opts, bool $treeCap, bool $lossless = false, bool $transformsRun = false): ?array
     {
-        // The expanded view writes no roundtrip snippet carriers (C2-H-215).
-        if ($opts->roundtrip || $treeCap && Expander::budgetFor(max(0, $doc->srcByteLength ?? 0)) !== Expander::budgetFor(0)) {
+        if ($treeCap && Expander::budgetFor(max(0, $doc->srcByteLength ?? 0)) !== Expander::budgetFor(0)) {
             return null;
         }
         $reports = $lossless || $opts->strictLosses;
@@ -196,7 +195,7 @@ final class ReadonlyHtml
             return null;
         }
         $renderer = new TypedHtmlRenderer($opts, $transformsRun);
-        $out = $renderer->renderLogged($view, false, $reports, snippets: false, resolution: $resolution);
+        $out = $renderer->renderLogged($view, false, $reports, snippets: false, resolution: $resolution, copyCarriers: $copies->carriers);
         if ($out === null) {
             return null;
         }

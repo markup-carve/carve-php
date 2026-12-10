@@ -72,9 +72,11 @@ final class ReadonlyRenderView
     public function of(Document $input, ?TypedOptions $options, ?PhpRender $host, bool $origins = true): ?string
     {
         $opts = $this->options($options, $host);
+        // C2-H-215: the view a transform gets carries the roundtrip carriers of its copies, the named view does not.
+        $carriers = !$origins && $opts->roundtrip;
         $origin = TypedSources::origin($input);
         if ($origin === null) {
-            return $this->unparsed($input, $opts, $origins);
+            return $this->unparsed($input, $opts, $origins, $carriers);
         }
         if ($origin->headingIds === null) {
             return null;
@@ -84,13 +86,14 @@ final class ReadonlyRenderView
         }
         if ($opts->headingIds === $origin->headingIds && $opts->symbols === [] && $origin->rendered === null && $this->takes($opts)) {
             // A tree is resolved again: its view has the stages of the resolution alone.
-            $json = $this->json($input->withStages(Resolver::DOCUMENT_STAGES), $opts, $origin->source, $origin->snippets, $origins);
+            $tree = $input->withStages(Resolver::DOCUMENT_STAGES);
+            $json = $this->json($tree, $opts, $origin->source, $origin->snippets, $origins, $carriers);
             if ($json !== null) {
                 return $json;
             }
         }
 
-        return $this->unparsed($input, $opts, $origins);
+        return $this->unparsed($input, $opts, $origins, $carriers);
     }
 
     /**
@@ -99,10 +102,10 @@ final class ReadonlyRenderView
      * behind it (`decodeTree()`, a host's tree), and of a parse the options resolve otherwise or whose copies take
      * results of their own. An expanded include, whose definitions resolve per file (C2-N-053), takes the engine path.
      */
-    private function unparsed(Document $doc, Options $opts, bool $named = true): ?string
+    private function unparsed(Document $doc, Options $opts, bool $named = true, bool $carriers = false): ?string
     {
         $origins = new TypedViewOrigins();
-        $resolved = $this->resolvedAgain($doc, $opts, $origins);
+        $resolved = $this->resolvedAgain($doc, $opts, $origins, $carriers);
 
         return $resolved === null ? null : $this->encoded($resolved, $opts, $named ? $origins : null);
     }
@@ -149,9 +152,11 @@ final class ReadonlyRenderView
             return null;
         }
         $resolved = $writer->document($doc);
-        if ($origins !== null) {
+        $carriers = $this->expansion?->carriers;
+        if ($origins !== null || $carriers !== null) {
             foreach ($writer->replaced($resolved, $doc) as $from => $to) {
-                $origins->carry($from, $to);
+                $origins?->carry($from, $to);
+                $carriers?->carry($from, $to);
             }
         }
 
@@ -320,9 +325,16 @@ final class ReadonlyRenderView
      * @param string|null $source
      * @param bool $snippets False when the parse saw no snippet definition or use.
      * @param bool $named Whether each copy names its origin.
+     * @param bool $carriers Whether each copy carries its roundtrip carriers (C2-H-215).
      */
-    private function json(Document $doc, Options $opts, ?string $source, bool $snippets, bool $named = true): ?string
-    {
+    private function json(
+        Document $doc,
+        Options $opts,
+        ?string $source,
+        bool $snippets,
+        bool $named = true,
+        bool $carriers = false,
+    ): ?string {
         // A use is spelled with `{{`: without a shift a tree with none is its own view.
         $snippets = $snippets && ($source === null || str_contains($source, '{{'));
         if ($opts->headingShift === 0 && !$snippets) {
@@ -332,7 +344,7 @@ final class ReadonlyRenderView
         }
         $origins = $snippets ? new TypedViewOrigins() : null;
         if ($origins !== null) {
-            $doc = $this->expanded($doc, $opts, $origins);
+            $doc = $this->expanded($doc, $opts, $origins, $carriers);
             if ($doc === null) {
                 return null;
             }

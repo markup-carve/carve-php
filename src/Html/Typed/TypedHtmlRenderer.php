@@ -185,6 +185,8 @@ final class TypedHtmlRenderer
      * @param bool $snippets False when the parse saw no snippet definition or use.
      * @param \MarkupCarve\Carve\Html\Typed\TypedResolution|null $resolution The results of a changed view.
      * @param \MarkupCarve\Carve\Ast\Generated\Document|null $targets The tree `$doc` is a fragment of.
+     * @param \MarkupCarve\Carve\Html\Typed\TypedCopyCarriers|null $copyCarriers The roundtrip carriers of the copies an
+     *   expanded view holds.
      */
     public function renderLogged(
         Document $doc,
@@ -194,6 +196,7 @@ final class TypedHtmlRenderer
         bool $snippets = true,
         ?TypedResolution $resolution = null,
         ?Document $targets = null,
+        ?TypedCopyCarriers $copyCarriers = null,
     ): ?TypedRendered {
         if (!$this->supports()) {
             return null;
@@ -209,6 +212,7 @@ final class TypedHtmlRenderer
         $this->inline->spans->oneScope = !$includes;
         $this->snippetDefinitions = $snippets;
         $this->inline->snippetNodes = $snippets;
+        $this->inline->copyCarriers = $this->o->roundtrip ? $copyCarriers : null;
         $this->lines = $this->o->sourceLines;
         $this->ownLines = $ownLines;
         $this->strict = $lossless || $this->o->strictLosses;
@@ -500,7 +504,14 @@ final class TypedHtmlRenderer
      */
     private function copyCarriers(Paragraph $node): string
     {
-        return $this->o->roundtrip && $this->inline->snippetNodes ? $this->inline->snippets?->paragraphCarriers($node) ?? '' : '';
+        if (!$this->o->roundtrip) {
+            return '';
+        }
+        if ($this->inline->copyCarriers !== null) {
+            return $this->inline->copyCarriers->of($node);
+        }
+
+        return $this->inline->snippetNodes ? $this->inline->snippets?->paragraphCarriers($node) ?? '' : '';
     }
 
     /**
