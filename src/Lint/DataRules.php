@@ -1415,6 +1415,24 @@ final class DataRules
         return $tree || $value instanceof Node ? $this->json->value($value) : $value;
     }
 
+    /**
+     * `lengthValue()` of `field()`. A list read from a node has the length of its AST JSON form, so it is counted
+     * without building that form.
+     */
+    protected function fieldLength(string $path, stdClass $record): int
+    {
+        $segments = $this->pathParts[$path] ??= explode('.', $path);
+        $source = $record->nodeSource ?? null;
+        if (count($segments) === 2 && $segments[0] === 'node' && $source instanceof Node) {
+            $list = $this->json->part($source, $segments[1]);
+            if (is_array($list)) {
+                return count($list);
+            }
+        }
+
+        return self::lengthValue($this->field($path, $record));
+    }
+
     private function loadField(stdClass $record, string $part, bool $nested): void
     {
         $this->blockScalar($record, $part);

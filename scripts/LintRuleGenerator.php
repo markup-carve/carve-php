@@ -333,7 +333,11 @@ PHPFILE;
     private function inlineScalarChild(string $op, mixed $arg, string $record): ?string
     {
         if ($op === 'len') {
-            return 'self::lengthValue(' . $this->child($arg, $record) . ')';
+            $field = is_array($arg) && array_keys($arg) === ['f'] && is_string($arg['f']) ? $this->fieldCode($arg['f'], $record) : '';
+
+            return str_starts_with($field, '$this->field(')
+                ? '$this->fieldLength(' . substr($field, strlen('$this->field('))
+                : 'self::lengthValue(' . $this->child($arg, $record) . ')';
         }
         if ($op === 'starts' || $op === 'contains') {
             $method = $op === 'starts' ? 'startsValue' : 'containsValue';

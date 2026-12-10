@@ -47,7 +47,7 @@ return function (): array {
 )), true)) === false) {
             return false;
         }
-        if (self::truthy(((self::lengthValue($this->field('node.children', $record))) === (1))) === false) {
+        if (self::truthy((($this->fieldLength('node.children', $record)) === (1))) === false) {
             return false;
         }
         if (self::truthy((($this->variable('next_index', $record)) === ($this->generatedRuleCache['block ordered-list-kind-split']['270526cd2170cfc2']($record)))) === false) {

@@ -170,7 +170,7 @@ final class SnippetTree
 
     public function hasId(Node $node): bool
     {
-        $attrs = property_exists($node, 'attrs') ? $node->attrs : null;
+        $attrs = $node->attrs ?? null;
 
         return $attrs instanceof Attributes && $attrs->id !== null;
     }
