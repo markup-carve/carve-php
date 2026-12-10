@@ -2146,7 +2146,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(array $children, string $astVersion, ?int $srcByteLength = NULL, ?array $extensions = NULL, ?array $stages = NULL, ?array $resources = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\DocumentData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\MetadataRoot $metadata = NULL, ?MarkupCarve\\Carve\\Ast\\Enum\\Dir $dir = NULL, ?string $lang = NULL, ?string $id = NULL)",
+            "__construct(array $children, string $astVersion = MarkupCarve\\Carve\\Ast\\AstVersion::CURRENT, ?int $srcByteLength = NULL, ?array $extensions = NULL, ?array $stages = NULL, ?array $resources = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\DocumentData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\MetadataRoot $metadata = NULL, ?MarkupCarve\\Carve\\Ast\\Enum\\Dir $dir = NULL, ?string $lang = NULL, ?string $id = NULL)",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
             "withAstVersion(string $astVersion): MarkupCarve\\Carve\\Ast\\Node\\Document",
             "withAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): MarkupCarve\\Carve\\Ast\\Node\\Document",
