@@ -20,8 +20,8 @@ use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\RegisteredTransforms;
 use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Json\TypedTreeCheck;
 use MarkupCarve\Carve\Options;
-use MarkupCarve\Carve\Writer\ReadonlyInput;
 
 /**
  * C2-T-074, C2-T-075: the table preservation report, alone or with the render of the same tree.
@@ -93,8 +93,7 @@ final class TablePreservation
     {
         // A tree of `parse()` is valid as parsed; any other tree is checked (C2-A-188).
         if (TypedSources::origin($tree) === null) {
-            $extensions = isset($this->renderOptions['extensions']) ? ['extensions' => $this->renderOptions['extensions']] : [];
-            Engine::validateTree((new ReadonlyInput(jsonObjects: true))->tree($tree), $extensions);
+            (new TypedTreeCheck($this->typed === null ? [] : $this->typed->extensions))->document($tree);
         }
         $dropped = in_array($this->settings->profile, [RenderProfile::Comment, RenderProfile::Minimal], true);
         $findings = new TableFindings($this->max);
