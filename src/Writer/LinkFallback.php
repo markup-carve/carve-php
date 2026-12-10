@@ -19,6 +19,13 @@ use MarkupCarve\Carve\Ast\NodeType;
  */
 final class LinkFallback
 {
+    /**
+     * The scan of each link's text by link path, so a nested link is read once and not again for every link around it.
+     *
+     * @var array<string, array{open: array<int, array{string, int}|int>, size: int, lone: array<int, array{string, int}>, loneCount: int}>
+     */
+    private array $linkScans = [];
+
     public function __construct(private NodeRead $read)
     {
     }
@@ -36,7 +43,9 @@ final class LinkFallback
     {
         $out = [];
         $links = [];
+        $this->linkScans = [];
         $this->walk($node, '', $out, $links);
+        $this->linkScans = [];
 
         return [$out, $links];
     }
@@ -50,8 +59,7 @@ final class LinkFallback
     private function walk(Node $node, string $path, array &$out, array &$links): void
     {
         if ($node instanceof Link) {
-            $scan = ['open' => [], 'size' => 0, 'lone' => [], 'loneCount' => 0];
-            $this->scan($this->written($node, $path), $scan);
+            $scan = $this->linkScan($node, $path);
             foreach ([...$scan['lone'], ...$scan['open']] as $place) {
                 if (is_array($place)) {
                     $out[$place[0]][$place[1]] = true;
@@ -76,8 +84,7 @@ final class LinkFallback
             if ($type === NodeType::Text) {
                 $this->scanText($at, $this->read->value($node), $scan);
             } elseif ($type === NodeType::Link) {
-                $inner = ['open' => [], 'size' => 0, 'lone' => [], 'loneCount' => 0];
-                $this->scan($this->written($node, $at), $inner);
+                $inner = $this->linkScan($node, $at);
                 $scan['loneCount'] += max(0, $inner['loneCount'] - $scan['size']);
                 self::pop($scan, $inner['loneCount']);
                 if ($inner['size'] > 0) {
@@ -93,6 +100,23 @@ final class LinkFallback
                 $this->scan($this->written($node, $at), $scan);
             }
         }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $link
+     * @param string $path
+     *
+     * @return array{open: array<int, array{string, int}|int>, size: int, lone: array<int, array{string, int}>, loneCount: int}
+     */
+    private function linkScan(Node $link, string $path): array
+    {
+        if (!isset($this->linkScans[$path])) {
+            $scan = ['open' => [], 'size' => 0, 'lone' => [], 'loneCount' => 0];
+            $this->scan($this->written($link, $path), $scan);
+            $this->linkScans[$path] = $scan;
+        }
+
+        return $this->linkScans[$path];
     }
 
     /**
