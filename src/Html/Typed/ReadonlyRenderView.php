@@ -38,6 +38,7 @@ use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\RenderView;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 
@@ -247,15 +248,15 @@ final class ReadonlyRenderView
         if ($opts->headingShift === 0 && !$snippets) {
             return $tree;
         }
-        if (!$this->takes($opts)) {
-            return null;
+        if (!$snippets) {
+            return $this->shiftedView($tree, $opts);
         }
-        $view = $snippets
+        $view = $this->takes($opts)
             ? $this->expanded($tree, $opts, new TypedViewOrigins(), $opts->roundtrip)
                 ?? $this->resolvedAgain($tree, $opts, new TypedViewOrigins(), $opts->roundtrip)
-            : $tree;
+            : $this->resolvedAgain($tree, $opts, new TypedViewOrigins(), $opts->roundtrip);
 
-        return $view === null || $opts->headingShift === 0 ? $view : $this->shiftedView($view, $opts->headingShift);
+        return $view === null || $opts->headingShift === 0 ? $view : $this->shiftedView($view, $opts);
     }
 
     /**
@@ -276,7 +277,7 @@ final class ReadonlyRenderView
         }
         $view = $this->resolvedAgain($copies, $opts, new TypedViewOrigins(), $opts->roundtrip);
 
-        return $view === null || $opts->headingShift === 0 ? $view : $this->shiftedView($view, $opts->headingShift);
+        return $view === null || $opts->headingShift === 0 ? $view : $this->shiftedView($view, $opts);
     }
 
     /**
@@ -338,10 +339,12 @@ final class ReadonlyRenderView
     }
 
     /**
-     * C2-H-208: the view with every heading one shift up, or null where a heading shift meets an extension's slots.
+     * C2-H-208: the view with every heading one shift up. Under an extension node the shift reaches the headings of the
+     * view the render walks (C2-X-032), which the encoded view's overlay applies.
      */
-    private function shiftedView(Document $doc, int $shift): ?Document
+    private function shiftedView(Document $doc, Options $opts): Document
     {
+        $shift = $opts->headingShift;
         $extension = false;
         $view = ViewRewrite::document($doc, function (Node $node) use ($shift, &$extension): ?Node {
             if ($node instanceof Heading) {
@@ -352,7 +355,7 @@ final class ReadonlyRenderView
             return null;
         }, false);
 
-        return $extension ? null : $view;
+        return $extension ? (new RenderView($this->encoded($doc, $opts, null)))->tree() : $view;
     }
 
     private function isExtension(object $node): bool
