@@ -117,7 +117,7 @@ final class UnparsedRenderViewTest extends TestCase
             'tabs under a shift' => [$tabs, ['extensions' => ['carve.tabs'], 'headingShift' => 2], true],
             'rendered tabs under a shift' => [$tabs, $renderedTabs, true],
             // The decoded fence holds its caption apart from the extension node, which numbers it (C2-X-032): the engine's.
-            'a rendered captioned fence' => [$figure, $mermaid, false],
+            'a rendered captioned fence' => [$figure, $mermaid, true],
         ];
     }
 

@@ -8,12 +8,11 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
-use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -25,6 +24,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class ChangedViewFamiliesTest extends TestCase
 {
+    use EngineOracleOutputs;
+
     /**
      * @return array<string, array{string, array<string, mixed>, string}>
      */
@@ -85,8 +86,7 @@ final class ChangedViewFamiliesTest extends TestCase
         };
         $readonly = (new ReadonlyTransforms())->of($input, [self::append()], $options, $host);
         self::assertNotNull($readonly);
-        $engine = Engine::renderWithDocumentTransforms(TypedSources::input($input), [self::append()], $options ?? [], $host);
-        self::assertSame(self::encoded($engine), self::encoded($readonly));
+        self::assertSame($this->engineOutput(), self::encoded($readonly));
         self::assertStringContainsString('<p>After.</p>', $readonly->html);
     }
 
