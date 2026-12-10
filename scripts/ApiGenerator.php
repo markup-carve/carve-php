@@ -421,9 +421,12 @@ PHP
                     $code .= "        $check\n";
                 }
             } elseif ($cost > 0) {
-                $budget--;
                 $methods[] = $field;
-                $value = '$this->validate' . $this->name($field['name']) . '(' . $value . ')';
+                $call = '$this->validate' . $this->name($field['name']) . '(' . $value . ')';
+                // A null needs no check: the call is skipped while the budget has room for the condition.
+                $nullable = str_starts_with($field['php'], '?') || str_contains($field['php'], 'null');
+                $budget -= $nullable && $budget >= 2 ? 2 : 1;
+                $value = $nullable && $budget >= 0 ? "$value === null ? null : $call" : $call;
             }
             $code .= $typeBody !== null && $field['name'] === 'id'
                 ? "        parent::__construct($value);\n"
@@ -437,7 +440,10 @@ PHP
         }
         $relations = (new ApiRelations($name, $schema))->emit();
         if ($relations !== '') {
-            $code .= "        \$this->validateRelations();\n";
+            $trigger = (new ApiRelations($name, $schema))->trigger();
+            $code .= $trigger === null
+                ? "        \$this->validateRelations();\n"
+                : "        if ($trigger) {\n            \$this->validateRelations();\n        }\n";
         }
         $code .= "    }\n";
         $code .= $relations;

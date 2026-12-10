@@ -270,7 +270,7 @@ final readonly class InlineExtension extends InlineNode implements Attributed
         }
         $this->props = $props;
         $this->slots = $slots;
-        $this->fallback = $this->validateFallback($fallback);
+        $this->fallback = $fallback === null ? null : $this->validateFallback($fallback);
         $this->payload = $this->validatePayload($payload);
         $this->resourceIds = $this->validateResourceIds($resourceIds);
         $this->attrs = $attrs;
