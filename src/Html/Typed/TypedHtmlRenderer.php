@@ -348,7 +348,6 @@ final class TypedHtmlRenderer
         if ($this->o->roundtrip && $this->strict) {
             $this->roundtripIncludes($doc);
         }
-        $this->inline->extensionRenderer?->admit($doc);
         $this->inline->snippets = new TypedSnippets($doc, $this, $this->inline, $this->strict);
         if ($this->snippetDefinitions) {
             $this->inline->snippets->reportRefused($this->log);

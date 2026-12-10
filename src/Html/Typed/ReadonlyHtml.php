@@ -151,8 +151,11 @@ final class ReadonlyHtml
         $this->refuseTooLong($origin->source, $opts);
         if (!$this->resolvedAlike($opts, $origin, $input)) {
             // A parse the options resolve otherwise is resolved again, as a tree without a parse is (C2-A-188).
+            // C2-H-062: the own lines of its captioned blocks stay those of the parse.
+            $ownLines = $opts->sourceLines ? $origin->ownLines?->along($input) : null;
+
             return $origin->headingIds === null ? null
-                : $this->unparsed($input, $opts, $diagnostics, $entries, $suppressed, $transformsRun, $origin->source);
+                : $this->unparsed($input, $opts, $diagnostics, $entries, $suppressed, $transformsRun, $origin->source, $ownLines);
         }
         $renderer = new TypedHtmlRenderer($opts, $transformsRun);
         $out = $renderer->renderLogged($input, $origin->includes, $diagnostics, $origin->ownLines, $origin->snippets);
@@ -222,6 +225,7 @@ final class ReadonlyHtml
      * @param int $suppressed
      * @param bool $transformsRun
      * @param string|null $source The source of a parse resolved again, for the ranges of its losses.
+     * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines The own lines of that parse's captioned blocks.
      */
     private function unparsed(
         Document $input,
@@ -231,6 +235,7 @@ final class ReadonlyHtml
         int $suppressed,
         bool $transformsRun,
         ?string $source = null,
+        ?OwnLines $ownLines = null,
     ): ?RenderResult {
         $renderer = new TypedHtmlRenderer($opts, $transformsRun);
         if (!$renderer->supports()) {
@@ -244,7 +249,7 @@ final class ReadonlyHtml
         } catch (UnsupportedNode) {
             return null;
         }
-        $out = $renderer->renderLogged($input, true, $diagnostics, resolution: $resolution);
+        $out = $renderer->renderLogged($input, true, $diagnostics, $ownLines, resolution: $resolution);
         $renderer->release();
         if ($out === null) {
             [$input, $out] = $this->fromCopies($input, $opts, true, $diagnostics, $transformsRun) ?? [$input, null];
