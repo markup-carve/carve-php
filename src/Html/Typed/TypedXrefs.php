@@ -230,7 +230,7 @@ final class TypedXrefs
     {
         foreach ($caption->children as $block) {
             $before = [];
-            foreach ($this->kids($block) as $inline) {
+            foreach ($this->inlinesOf($block) as $inline) {
                 if ($inline instanceof CaptionNumber) {
                     $number = $this->resolution->captionNumber($inline);
 
