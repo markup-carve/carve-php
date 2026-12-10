@@ -196,12 +196,13 @@ final class TypedDiffRenderer
      *
      * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent> $a
      * @param list<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent> $b
+     * @param bool $inner Blocks inside an item, description or quote: a heading there has no section wrapper.
      */
-    public function blockSteps(array $a, array $b): string
+    public function blockSteps(array $a, array $b, bool $inner = false): string
     {
         $out = [];
         foreach ($this->nodes->align($this->nodeList($a), $this->nodeList($b)) as $step) {
-            $html = $this->blockStep($step);
+            $html = $this->blockStep($step, $inner);
             if ($html !== '') {
                 $out[] = $html;
             }
@@ -408,22 +409,22 @@ final class TypedDiffRenderer
         return $this->markup->replaced($this->markup->inert($deleted), $after);
     }
 
-    private function blockStep(DiffStep $step): string
+    public function blockStep(DiffStep $step, bool $inner = false): string
     {
         if ($step->kind === DiffStepKind::Old) {
-            return $this->markup->mark(DiffStepKind::Old, $this->fragment($this->node($step->old), true), true);
+            return $this->markup->mark(DiffStepKind::Old, $this->fragment($this->node($step->old), true, inner: $inner), true);
         }
         if ($step->kind === DiffStepKind::New) {
-            return $this->markup->mark(DiffStepKind::New, $this->fragment($this->node($step->next)), true);
+            return $this->markup->mark(DiffStepKind::New, $this->fragment($this->node($step->next), inner: $inner), true);
         }
         $old = $this->node($step->old);
         $next = $this->node($step->next);
-        $before = $this->fragment($old, true);
-        $after = $this->fragment($next);
+        $before = $this->fragment($old, true, inner: $inner);
+        $after = $this->fragment($next, inner: $inner);
         if ($step->kind === DiffStepKind::Same && $this->markup->inert($before) === $this->markup->inert($after)) {
             return $after;
         }
-        $oldLive = $step->kind === DiffStepKind::Same ? $this->markup->inert($this->fragment($old, false, true)) : null;
+        $oldLive = $step->kind === DiffStepKind::Same ? $this->markup->inert($this->fragment($old, false, true, $inner)) : null;
         if ($oldLive === $this->markup->inert($after)) {
             return $after;
         }

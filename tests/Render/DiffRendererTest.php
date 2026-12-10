@@ -27,6 +27,7 @@ final class DiffRendererTest extends TestCase
             'diff-render-7046.json',
             'diff-render-7953.json',
             'diff-render-7964.json',
+            'diff-render-7965.json',
             'diff-render-7966.json',
         ];
         foreach ($files as $file) {
