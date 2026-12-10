@@ -31,7 +31,9 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
    arguments of `Options` (C2-M-114); `PhpImport` has no `maxDepth`.
 3. **Trees.** `parse()`, `decodeTree()`, `applyPatch()` and the result objects return a readonly `Document` from
    `MarkupCarve\Carve\Ast\Generated`. Read fields as properties (`$heading->level`, `$node->attrs?->id`), test kinds
-   with `instanceof` or `$node->type()`, and walk every slot with `NodeWalker`.
+   with `instanceof` or `$node->type()`, and walk every slot with `NodeWalker`. When constructing one by hand,
+   `new Document($blocks)` uses the engine's current AST version; an explicit second argument remains valid and
+   is checked.
 4. **Edits.** Nodes are readonly. Change a tree with `with...()` copies, rebuilding the path to the root.
 5. **Extensions.** Callbacks receive readonly nodes. Renderers implement `NodeRenderer`, matcher transforms
    `ClaimTransform`, exporters `NodeExporter` and document transforms `ViewTransform`, or are closures of the same

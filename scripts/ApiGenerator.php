@@ -558,7 +558,10 @@ PHP
             $info = $this->describe($shape, $owner . $this->name($name), $name);
             $optional = !in_array($name, $required, true);
             $php = $optional ? (str_contains($info['php'], '|') ? $info['php'] . '|null' : '?' . $info['php']) : $info['php'];
-            $arg = "$php \$$name" . ($optional ? ' = null' : '');
+            $default = $owner === 'Document' && $name === 'astVersion'
+                ? ' = \\MarkupCarve\\Carve\\Ast\\AstVersion::CURRENT'
+                : ($optional ? ' = null' : '');
+            $arg = "$php \$$name" . $default;
             $checks = $this->checks($name, $shape, $info, $optional);
             $fields[] = ['name' => $name, 'php' => $php, 'doc' => $info['doc'], 'arg' => $arg, 'checks' => $checks];
         }

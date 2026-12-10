@@ -10,6 +10,17 @@ Each example below runs in the test suite (`tests/PublicApi/DocsExamplesTest.php
 
 ## Render and parse
 
+A host can build a readonly document from blocks without supplying an AST version. The `Document` constructor
+defaults to the engine's current version and still validates a version supplied explicitly:
+
+```php
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Text;
+
+$document = new Document([new Paragraph([new Text('Hello')])]);
+```
+
 `render()` takes Carve source or a tree. Options are one array, validated against the option table of the
 specification; an unknown name or a bad value throws `CarveOptionError`.
 
