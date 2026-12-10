@@ -10,6 +10,11 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
 
 ## What to change
 
+**ProseMirror bridge mappings.** Pass the mapping table directly to either constructor:
+`new ProseMirrorRenderer($mapping)` and `new ProseMirrorToCarve($mapping)`. The 0.2.0 wrapper
+`['mapping' => $mapping]` is no longer accepted; an unknown top-level mapping key now throws
+`CarveOptionError` when the bridge is constructed. See [the bridge guide](docs/prosemirror.md#application-nodes).
+
 1. **Options.** Replace every option array with `new Options(...)` from `MarkupCarve\Carve\Generated`, using its
    enums (`RenderProfile`, `HeadingIds`, `RenderMode`, `Adapter`, `RuleState`, ...) and value objects (`Renderers`,
    `Includes`, `UrlPolicy`, `Social`). `Options::from()` is gone. Options take no strings, booleans or bare

@@ -79,6 +79,8 @@ editor added), and gives the `pointers` of [Editor positions for findings](#edit
 Pass `mapping` to give the application's own nodes and marks a Carve node. The same table goes to both directions:
 `new ProseMirrorToCarve($mapping)` and `new ProseMirrorRenderer($mapping)`, and to the
 Tiptap kit's `proseMirrorToTree(json, { mapping })` and `treeToProseMirror(tree, { mapping })` in the browser.
+The PHP constructors take the table itself, with only `nodes` and `marks` as top-level keys. The 0.2.0 wrapper
+`['mapping' => $mapping]` and misspelled keys throw `CarveOptionError` at construction; pass `$mapping` directly.
 
 A placeholder token (an inline atom) and a `textStyle` mark with a color, saved and loaded:
 
@@ -254,8 +256,9 @@ destinations of the last `render()`:
 
 ```php
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 
-$renderer = new ProseMirrorRenderer(['urlPolicy' => ['allow' => ['https']]]);
+$renderer = new ProseMirrorRenderer(urlPolicy: new UrlPolicy(allow: ['https']));
 $renderer->renderSource('[ok](https://a.example) [no](javascript:alert(1))');
 assert($renderer->blanked() === ['javascript:alert(1)']);
 ```
