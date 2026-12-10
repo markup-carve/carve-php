@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Extension\ClaimLog;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\DocumentTransform;
@@ -40,6 +41,7 @@ use MarkupCarve\Carve\RenderView;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use Throwable;
 use UnexpectedValueException;
+use WeakMap;
 
 /**
  * C2-X-053 to C2-X-055 on readonly nodes: the typed parse (or an unchanged `parse()` result) is the render view, each
@@ -69,6 +71,15 @@ final class ReadonlyTransforms
     private ?ClaimReplay $claimReplay = null;
 
     private ?IncludeReplay $includeReplay = null;
+
+    /**
+     * The snippet definitions at the top of the view the transforms were handed.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Generated\SnippetDefinition, true>|null
+     */
+    private ?WeakMap $authored = null;
+
+    private ?TypedViewCopies $copies = null;
 
     /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document|string $input
@@ -170,8 +181,9 @@ final class ReadonlyTransforms
             return $html->ofParsed($parsed, $source, $this->opts, $ownLines, $entries, $suppressed, true);
         }
 
-        // An expanded view carries the expansion's findings, which only the engine path reports on a changed view.
-        return $this->holdsUses($parsed->tree) ? null : $this->changed($final, $view, $entries, $suppressed, $source, $ownLines);
+        $expansion = $this->holdsUses($parsed->tree) ? $this->expansionLosses($views->expansion, $view, $view, $parsed->tree) : [];
+
+        return $expansion === null ? null : $this->changed($final, $view, $entries, $suppressed, $source, $ownLines, $expansion);
     }
 
     /**
@@ -189,8 +201,9 @@ final class ReadonlyTransforms
         // A tree the render resolves again gets the render view, whose copies name no origin in the view a transform
         // gets.
         $uses = $this->holdsUses($doc);
+        $views = new ReadonlyRenderView();
         if ($view === null) {
-            $json = (new ReadonlyRenderView())->of($doc, $options, $host, !$uses);
+            $json = $views->of($doc, $options, $host, !$uses);
             $view = $json === null ? null : (new RenderView($json))->tree();
         }
         $run = $view === null ? null : $this->applied($view, $all);
@@ -204,13 +217,13 @@ final class ReadonlyTransforms
         }
 
         $origin = TypedSources::origin($doc);
-        // The engine carries the expansion's losses and budget onto a changed view of copies. Under `sourceLines` a
-        // captioned block of a parse starts on its own line, which only the parse's own nodes keep.
-        if ($uses || ($this->opts->sourceLines && $origin !== null && $view !== $doc)) {
+        // Under `sourceLines` a captioned block of a parse starts on its own line, which only the parse's own nodes keep.
+        $expansion = $uses ? $this->expansionLosses($views->expansion, $views->encoded, $view, $doc) : [];
+        if ($expansion === null || ($this->opts->sourceLines && $origin !== null && $view !== $doc)) {
             return null;
         }
 
-        return $this->changed($final, $view, $entries, $suppressed, $origin?->source, $origin?->ownLines);
+        return $this->changed($final, $view, $entries, $suppressed, $origin?->source, $origin?->ownLines, $expansion);
     }
 
     /**
@@ -242,6 +255,7 @@ final class ReadonlyTransforms
      * @param int $suppressed
      * @param string|null $source
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines
+     * @param array<\MarkupCarve\Carve\Html\RenderLoss> $expansion The losses of the uses the view's expansion refused.
      */
     private function changed(
         Document $final,
@@ -250,6 +264,7 @@ final class ReadonlyTransforms
         int $suppressed,
         ?string $source,
         ?OwnLines $ownLines,
+        array $expansion = [],
     ): ?RenderResult {
         if ($this->opts->includeResolver !== null || $this->holdsRefusedKinds($final->children)) {
             return null;
@@ -261,8 +276,13 @@ final class ReadonlyTransforms
         }
         $shifted = $this->opts->headingShift === 0 ? null : $view;
         $out = (new TypedHtmlRenderer($this->opts, true, $shifted))->renderLogged($final, false, true, $ownLines, false, $resolution);
+        if ($out === null) {
+            return null;
+        }
+        // The expansion's losses come before the render's own (C2-N-093).
+        $out = $expansion === [] ? $out : new TypedRendered($out->html, array_values([...$expansion, ...$out->losses]), $out->authored);
 
-        return $out === null ? null : $this->result($final, $out, $entries, $suppressed, $source, $shifted);
+        return $this->result($final, $out, $entries, $suppressed, $source, $shifted);
     }
 
     /**
@@ -329,7 +349,9 @@ final class ReadonlyTransforms
     ): RenderResult {
         $losses = new TypedRenderLosses($this->opts);
         $counted = $losses->counted($out->losses);
-        $located = $losses->diagnostics($doc, $counted, $source);
+        $located = $this->copies === null
+            ? $losses->diagnostics($doc, $counted, $source)
+            : $this->copies->located($losses, $doc, $counted, $source);
         foreach ($counted as $i => $loss) {
             // The engine names the heading the shift raised in the view before the transforms.
             if ($shifted !== null && $loss->code === HeadingShift::CODE) {
@@ -445,6 +467,13 @@ final class ReadonlyTransforms
         $changedView = false;
         $entries = [];
         $beforeIds = null;
+        // The definitions of the view are the authored ones; the engine reports a definition a transform adds.
+        $this->authored = new WeakMap();
+        foreach ($view->children as $child) {
+            if ($child instanceof SnippetDefinition) {
+                $this->authored[$child] = true;
+            }
+        }
         foreach ($transforms as $i => $transform) {
             try {
                 $changed = $this->run($i, $transform, $view);
@@ -543,6 +572,10 @@ final class ReadonlyTransforms
             if ($this->resolvedAgain($node)) {
                 throw new UnsupportedNode();
             }
+            // C2-N-090: a definition renders nothing, so its ids take no place.
+            if ($node instanceof SnippetDefinition) {
+                continue;
+            }
             [$attrs, $children] = $this->viewChildrenOf($node, $this->opts->rendered !== []);
             if ($attrs instanceof Attributes && $attrs->id !== null) {
                 $counts[$attrs->id] = ($counts[$attrs->id] ?? 0) + 1;
@@ -560,8 +593,26 @@ final class ReadonlyTransforms
      */
     private function resolvedAgain(object $node): bool
     {
-        return $node instanceof SnippetUse || $node instanceof SnippetDefinition
+        return $node instanceof SnippetUse
+            || ($node instanceof SnippetDefinition && ($this->authored === null || !isset($this->authored[$node])))
             || ($node instanceof IncludeNode && $node->children !== null);
+    }
+
+    /**
+     * The losses of the uses the view's expansion refused, or null where the changed view takes the engine path. The
+     * losses of the render are then located as the engine locates those of a view of copies.
+     *
+     * @return array<\MarkupCarve\Carve\Html\RenderLoss>|null
+     */
+    private function expansionLosses(?TypedMarkdownSnippets $expansion, ?Document $expanded, Document $view, Document $tree): ?array
+    {
+        // C2-H-215: the copies of a changed view carry no roundtrip carriers here.
+        if ($expansion === null || $expanded === null || $this->opts->roundtrip) {
+            return null;
+        }
+        $this->copies = new TypedViewCopies($tree);
+
+        return $this->copies->losses($expansion, $expanded, $view);
     }
 
     /**
@@ -577,6 +628,9 @@ final class ReadonlyTransforms
                 $node = array_pop($pending);
                 if ($this->resolvedAgain($node)) {
                     return true;
+                }
+                if ($node instanceof SnippetDefinition) {
+                    continue;
                 }
                 array_push($pending, ...$this->viewChildrenOf($node, $this->opts->rendered !== [])[1]);
             }

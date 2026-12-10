@@ -382,6 +382,41 @@ final class ReadonlyTransformsTest extends TestCase
     }
 
     /**
+     * @return array<string, array{string}>
+     */
+    public static function snippetViews(): array
+    {
+        return [
+            'an unresolved inline use' => ['a {{ $missing }} b' . "\n"],
+            'an unresolved block use' => ['{$v}: X' . "\n\n" . '{{ $v }} and' . "\n\n" . '{{ $w }}' . "\n"],
+            'a cycle inside a copy' => ['{$a}: x {{ $a }}' . "\n\n" . '{{ $a }}' . "\n"],
+            'a loss beside a copy' => ['{$v}: *a* `b` c' . "\n\n" . 'x {{ $v }} [y](javascript:c)' . "\n"],
+            'a loss inside a copy' => ['{$v}: [y](javascript:c)' . "\n\n" . 'x {{ $v }} and {{ $v }}' . "\n"],
+        ];
+    }
+
+    /**
+     * C2-N-093: a changed view of snippet copies renders on readonly nodes; the uses the expansion refused are reported
+     * before the render's own losses, and a loss on a copy names the authored node, as on the engine path.
+     */
+    #[DataProvider('snippetViews')]
+    public function testAChangedViewOfSnippetCopiesCarriesTheExpansionLosses(string $source): void
+    {
+        $append = new DocumentTransform('append', static fn (Document $view): Document => $view->withChildren([
+            ...$view->children,
+            new Paragraph([new Text('After.')]),
+        ]));
+        foreach ([$source, Carve::parse($source), Carve::decodeTree(Carve::encodeTree(Carve::parse($source)))] as $input) {
+            $result = (new ReadonlyTransforms())->of($input, [$append], null, null);
+            $expected = Engine::renderWithDocumentTransforms(is_string($input) ? $input : TypedSources::input($input), [$append]);
+
+            self::assertNotNull($result);
+            self::assertSame($expected->html, $result->html);
+            self::assertSame(self::encoded($expected->diagnostics), self::encoded($result->diagnostics));
+        }
+    }
+
+    /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
      * @return array<string>

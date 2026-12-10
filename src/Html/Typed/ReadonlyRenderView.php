@@ -50,6 +50,16 @@ use MarkupCarve\Carve\Writer\ReadonlyInput;
 final class ReadonlyRenderView
 {
     /**
+     * The snippet expansion of the last view, or null when it expanded no use.
+     */
+    public ?TypedMarkdownSnippets $expansion = null;
+
+    /**
+     * The last view `of()` encoded, before its heading shift.
+     */
+    public ?Document $encoded = null;
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Generated\Document $input
      * @param \MarkupCarve\Carve\Generated\Options|null $options
      * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host
@@ -129,6 +139,7 @@ final class ReadonlyRenderView
                 $expander->roundtrip = $carriers;
                 $refs->targets = new TypedMarkdownTargets($expander, $doc);
                 $doc = $origins === null ? $expander->expand($doc) : $expander->expandWithOrigins($doc, $origins);
+                $this->expansion = $expander;
                 // A use the expansion refuses is a loss, which `strictLosses` refuses at a render (C2-H-130).
                 if ($origins === null && $opts->strictLosses && $expander->refused > 0) {
                     throw new CarveRenderError();
@@ -310,6 +321,8 @@ final class ReadonlyRenderView
         // A use is spelled with `{{`: without a shift a tree with none is its own view.
         $snippets = $snippets && ($source === null || str_contains($source, '{{'));
         if ($opts->headingShift === 0 && !$snippets) {
+            $this->encoded = $doc;
+
             return TreeEncoder::canonical((new ReadonlyInput(jsonObjects: true))->tree($doc));
         }
         $origins = $snippets ? new TypedViewOrigins() : null;
@@ -328,6 +341,7 @@ final class ReadonlyRenderView
      */
     private function encoded(Document $doc, Options $opts, ?TypedViewOrigins $origins): string
     {
+        $this->encoded = $doc;
         $overlay = new TypedViewOverlay($origins);
         if ($opts->headingShift !== 0) {
             $this->shift($doc, $opts, $overlay);
@@ -347,6 +361,7 @@ final class ReadonlyRenderView
         $expander->roundtrip = $carriers;
         $refs->targets = new TypedMarkdownTargets($expander, $doc);
         $expanded = $expander->expandWithOrigins($doc, $origins);
+        $this->expansion = $expander;
 
         return $expanded !== $doc && !$this->expandable($expander) ? null : $expanded;
     }

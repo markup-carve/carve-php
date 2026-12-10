@@ -123,6 +123,15 @@ final class TypedMarkdownSnippets
     public int $refused = 0;
 
     /**
+     * Each use the expansion wrote as its spelling, in the order the engine's expansion meets it.
+     *
+     * @var array<\MarkupCarve\Carve\Export\Typed\TypedSnippetRefusal>
+     */
+    public array $refusals = [];
+
+    private string $refusal = '';
+
+    /**
      * C2-H-215: under roundtrip an inline copy that does not render as one element takes a span for its carriers.
      */
     public bool $roundtrip = false;
@@ -164,6 +173,16 @@ final class TypedMarkdownSnippets
     public function withinHalfBudgets(): bool
     {
         return $this->total * 2 <= $this->limit && $this->left * 2 >= $this->budget;
+    }
+
+    /**
+     * The authored use a use in a copy stands for, or null for a use of the document itself.
+     */
+    private function authoredUse(SnippetUse $use): ?SnippetUse
+    {
+        $authored = $this->standIns->of($use);
+
+        return $this->stack === [] || !$authored instanceof SnippetUse ? null : $authored;
     }
 
     /**
@@ -570,6 +589,9 @@ final class TypedMarkdownSnippets
             default => [new Span($copy->children, attrs: $copy->attrs)],
         };
         $this->origins?->place($placed, $copy === null ? $this->origins->originOf($use) : $copy->origin);
+        if ($copy === null) {
+            $this->refusals[] = new TypedSnippetRefusal($this->refusal, $placed[0], $use, $this->authoredUse($use));
+        }
         if ($copy === null || $copy->attrs !== null || $copy->wrapped) {
             $this->standIns->set($placed[0], $this->standIns->of($use));
         }
@@ -587,6 +609,9 @@ final class TypedMarkdownSnippets
             ? new Paragraph([new Text(Syntax::spelling($use->name), pos: $use->pos)], pos: $use->pos)
             : new Paragraph($copy->children, attrs: $copy->attrs, pos: $use->pos);
         $this->origins?->place([$placed], $copy === null ? $this->origins->originOf($use) : $copy->origin);
+        if ($copy === null) {
+            $this->refusals[] = new TypedSnippetRefusal($this->refusal, $placed, $use, $this->authoredUse($use));
+        }
         $this->standIns->set($placed, $this->standIns->of($use));
 
         return $placed;
@@ -601,7 +626,8 @@ final class TypedMarkdownSnippets
     private function copy(SnippetUse $use): ?TypedSnippetCopy
     {
         $definition = $this->registry[$use->name] ?? null;
-        if ($definition === null || isset($this->stack[spl_object_id($definition)]) || count($this->stack) + 1 > $this->depth) {
+        $this->refusal = $this->refusalOf($definition);
+        if ($definition === null || $this->refusal !== '') {
             $this->refused++;
 
             return null;
@@ -621,6 +647,7 @@ final class TypedMarkdownSnippets
         $bytes = $this->copier->bytes + ($wraps ? strlen($wrapper) + $this->copier->attrsBytes($attrs) : 0);
         if (!$this->admits($count, $bytes)) {
             $this->refused++;
+            $this->refusal = 'snippet-budget';
 
             return null;
         }
@@ -635,6 +662,19 @@ final class TypedMarkdownSnippets
         }
 
         return new TypedSnippetCopy($children, $attrs, $origin, $carrier);
+    }
+
+    /**
+     * Expander::refusal(): the code of a use that is not expanded, or '' where it is.
+     */
+    private function refusalOf(?SnippetDefinition $definition): string
+    {
+        return match (true) {
+            $definition === null => 'snippet-unresolved',
+            isset($this->stack[spl_object_id($definition)]) => 'snippet-cycle',
+            count($this->stack) + 1 > $this->depth => 'snippet-depth',
+            default => '',
+        };
     }
 
     /**
