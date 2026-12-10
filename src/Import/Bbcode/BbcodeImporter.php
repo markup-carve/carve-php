@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Import\ImportInputReason;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Import\ReferenceForms;
 use MarkupCarve\Carve\Merge\JsonValue;
+use MarkupCarve\Carve\OptionErrorReason;
 use stdClass;
 
 /**
@@ -81,7 +82,7 @@ final class BbcodeImporter
     public function refuse(array $names): void
     {
         foreach (array_intersect_key(self::REFUSED, array_flip($names)) as $name => $reason) {
-            throw new CarveOptionError($name, '' . $reason);
+            throw new CarveOptionError($name, '' . $reason, OptionErrorReason::UnreadOption);
         }
     }
 

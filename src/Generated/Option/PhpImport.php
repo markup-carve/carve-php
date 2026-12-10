@@ -19,7 +19,6 @@ final readonly class PhpImport
     /** @param list<string>|null $preserveHeadingIds */
     public function __construct(
         public ImportFormat $from = ImportFormat::Html,
-        public ?int $maxDepth = null,
         public ?array $preserveHeadingIds = null,
         public ?bool $math = null,
         public ?bool $highlight = null,
@@ -28,12 +27,6 @@ final readonly class PhpImport
         public ?bool $inlineFootnotes = null,
         public ?bool $abbreviations = null,
     ) {
-        if ($maxDepth !== null && $maxDepth < 0) {
-            throw new CarveOptionError('maxDepth', 'not a count');
-        }
-        if ($maxDepth !== null && $from !== ImportFormat::Html) {
-            throw new CarveOptionError('maxDepth', 'HTML only', OptionErrorReason::UnreadOption);
-        }
         if ($preserveHeadingIds !== null) {
             PublishedHeadingIds::read($preserveHeadingIds);
             if ($from === ImportFormat::Html || $from === ImportFormat::Bbcode) {
@@ -57,13 +50,13 @@ final readonly class PhpImport
     /**
      * @internal Host-only switches passed to the importer boundary.
      *
-     * @return array{from: string, maxDepth?: int, preserveHeadingIds?: list<string>, math?: bool,
+     * @return array{from: string, preserveHeadingIds?: list<string>, math?: bool,
      *     highlight?: bool, fencedDivs?: bool, attributes?: bool, inlineFootnotes?: bool, abbreviations?: bool}
      */
     public function toArray(): array
     {
         $out = ['from' => $this->from->value];
-        foreach (['maxDepth', 'preserveHeadingIds', 'math', 'highlight', 'fencedDivs', 'attributes',
+        foreach (['preserveHeadingIds', 'math', 'highlight', 'fencedDivs', 'attributes',
             'inlineFootnotes', 'abbreviations'] as $name) {
             if ($this->{$name} !== null) {
                 $out[$name] = $this->{$name};

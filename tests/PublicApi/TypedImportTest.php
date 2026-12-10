@@ -34,12 +34,12 @@ final class TypedImportTest extends TestCase
         }
     }
 
-    public function testTypedDocumentImportUsesPhpCompanionForFormatAndDepth(): void
+    public function testTypedDocumentImportReadsDepthFromOptionsAndFormatFromTheCompanion(): void
     {
         $html = '<p>Hello <strong>there</strong>.</p>';
         self::assertEquals(
             Carve::importDocument($html, ...Opts::import(['from' => 'html', 'maxDepth' => 3])),
-            Carve::importDocument($html, new Options(), new PhpImport(maxDepth: 3)),
+            Carve::importDocument($html, new Options(maxDepth: 3)),
         );
 
         $markdown = '**Bold** text.';

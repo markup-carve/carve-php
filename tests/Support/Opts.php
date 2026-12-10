@@ -59,7 +59,7 @@ final class Opts
      * @var array
      */
     private const IMPORT_HOST = [
-        'from', 'maxDepth', 'preserveHeadingIds', 'math', 'highlight', 'fencedDivs',
+        'from', 'preserveHeadingIds', 'math', 'highlight', 'fencedDivs',
         'attributes', 'inlineFootnotes', 'abbreviations',
     ];
 
@@ -76,11 +76,13 @@ final class Opts
         if ($map === []) {
             return null;
         }
-        if (array_key_exists('maxNodes', $map) && (!is_int($map['maxNodes']) || $map['maxNodes'] < 0)) {
-            throw new CarveOptionError('maxNodes', 'not a count');
+        foreach (['maxNodes', 'maxDepth'] as $budget) {
+            if (array_key_exists($budget, $map) && (!is_int($map[$budget]) || $map[$budget] < 0)) {
+                throw new CarveOptionError($budget, 'not a count');
+            }
         }
         $map = self::expandProviders($map);
-        EngineOptions::from(array_diff_key(self::engineIncludes($map), ['maxNodes' => true]));
+        EngineOptions::from(array_diff_key(self::engineIncludes($map), ['maxNodes' => true, 'maxDepth' => true]));
         $map = self::typedExtensions($map);
         $args = [];
         foreach ($map as $name => $value) {
@@ -147,9 +149,6 @@ final class Opts
         $host = array_intersect_key($map, array_flip(self::IMPORT_HOST));
         if (array_key_exists('preserveHeadingIds', $host) && !is_array($host['preserveHeadingIds'])) {
             PublishedHeadingIds::read($host['preserveHeadingIds']);
-        }
-        if (array_key_exists('maxDepth', $host) && (!is_int($host['maxDepth']) || $host['maxDepth'] < 0)) {
-            throw new CarveOptionError('maxDepth', 'not a count');
         }
         foreach (['math', 'highlight', 'fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
             if (array_key_exists($name, $host) && !is_bool($host[$name])) {

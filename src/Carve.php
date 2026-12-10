@@ -317,8 +317,7 @@ final class Carve
 
     /**
      * C2-T-005 `importDocument`: the tree, the canonical source and the diagnostics of the input, read by the importer of
-     * the format the host companion names (HTML by default). HTML needs `ext-dom`; the companion also carries the
-     * PHP-only HTML switch `maxDepth`.
+     * the format the host companion names (HTML by default). HTML needs `ext-dom`.
      */
     public static function importDocument(string $input, ?TypedOptions $options = null, ?PhpImport $host = null): ImportResult
     {

@@ -171,8 +171,8 @@ $source = $result->source;
 $tree = $result->tree; // a readonly Document
 ```
 
-`PhpImport` also takes `maxDepth` (HTML only) and the Markdown dialect switches `math`, `highlight`, `fencedDivs`,
-`attributes`, `inlineFootnotes` and `abbreviations`.
+`PhpImport` also takes the Markdown dialect switches `math`, `highlight`, `fencedDivs`, `attributes`,
+`inlineFootnotes` and `abbreviations`. The HTML budgets `maxNodes` and `maxDepth` are `Options` (C2-M-114).
 
 ### 9. Export a tree
 
@@ -222,7 +222,8 @@ $document = Carve::decodeTree($json, new Options()); // a readonly Document
 | `['extensions' => ['carve.tabs']]` | `extensions: Tabs::extensions()`, a bundle such as `Details::bundle()`, or a catalog name such as `Name::Details`; a string is refused |
 | `['social' => [...]]` | `social: new Social(...)`; resolvers are `SocialResolver` objects or closures from `SocialRequest` to `?string`, `context` is a `JsonValue` |
 | `['xhtml' => true]`, `['stripAuthoredStyle' => true]` | `new PhpRender(xhtml: true, stripAuthoredStyle: true)`, the third argument of the render calls |
-| `['from' => 'gfm']`, `['maxDepth' => 64]` | `new PhpImport(from: ImportFormat::Gfm, maxDepth: 64)`, the third argument of `importHtml()` and `importDocument()` |
+| `['from' => 'gfm']` | `new PhpImport(from: ImportFormat::Gfm)`, the third argument of `importHtml()` and `importDocument()` |
+| `['maxNodes' => 5000]`, `['maxDepth' => 64]` | `new Options(maxNodes: 5000, maxDepth: 64)`; HTML only, another format refuses them with `unread-option` |
 | `['useColors' => false]` (ANSI export) | `new AnsiExporter(useColors: false)` |
 | `Options::from($array)` | removed; build `Options` directly. `Options::defaults()` gives the defaults |
 | a changed copy of an array | `$options->withProfile(...)`, `withHeadingShift(...)`, `withRawHtml(...)` |
