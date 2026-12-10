@@ -47,14 +47,15 @@ trait TableBuilderRows
             }
         }
         $attrs = new Attrs();
+        $allowEmpty = $align !== null || $valign !== null;
         if ($from === $k + 1) {
-            $next = AttributeParser::read($s, $k, $end, $attrs);
+            $next = AttributeParser::read($s, $k, $end, $attrs, $allowEmpty);
         } else {
             $synthetic = '{' . substr($s, $from, $end - $from);
-            $read = AttributeParser::read($synthetic, 0, strlen($synthetic), $attrs);
+            $read = AttributeParser::read($synthetic, 0, strlen($synthetic), $attrs, $allowEmpty);
             $next = $read < 0 ? -1 : $from + $read - 1;
         }
-        if ($next < 0 || ($align === null && $valign === null && AttributeParser::$lastEmpty)) {
+        if ($next < 0) {
             return $k;
         }
         if ($align !== null) {

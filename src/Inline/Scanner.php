@@ -1134,7 +1134,7 @@ final class Scanner
                 $this->attaches = true;
 
                 // C2-I-040: an empty block joins only the glued run of a span or inline extension; the finisher checks.
-                return $this->emit([self::ATTR, $attrs, $i, $end, AttributeParser::$lastEmpty]);
+                return $this->emit([self::ATTR, $attrs, $i, $end, strspn($t, ' ', $i + 1, $end - $i - 2) === $end - $i - 2]);
             }
         }
         if ($i + 1 >= $this->n) {
@@ -2092,7 +2092,7 @@ final class Scanner
                 while (($this->t[$end] ?? '') === '{') {
                     $attrs = new Attrs();
                     $after = AttributeParser::read($this->t, $end, $this->lineEnd($end), $attrs);
-                    if ($after <= $end || !AttributeParser::$lastEmpty) {
+                    if ($after <= $end || strspn($this->t, ' ', $end + 1, $after - $end - 2) !== $after - $end - 2) {
                         break;
                     }
                     $node->end = $this->c->src($after);

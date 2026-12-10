@@ -399,9 +399,9 @@ final class NodeRulesB
      */
     private static function attributeBlockEnd(string $source, int $at, int $end): int
     {
-        $after = AttributeParser::read($source, $at, $end, new Attrs());
+        $after = AttributeParser::read($source, $at, $end, new Attrs(), false);
 
-        return $after > 0 && !AttributeParser::$lastEmpty ? $after : -1;
+        return $after > 0 ? $after : -1;
     }
 
     /**

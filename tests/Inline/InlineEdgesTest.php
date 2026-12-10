@@ -146,7 +146,7 @@ final class InlineEdgesTest extends InlineTestCase
     {
         $this->assertSame(-1, AttributeParser::read('{.a .}', 0, 6, new Attrs()));
         $this->assertSame(-1, AttributeParser::read('{.a.b}', 0, 6, new Attrs()));
-        $this->assertSame(-1, AttributeParser::read('{.a', 0, 3, new Attrs()));
+        $this->assertSame(AttributeParser::RAN_OUT, AttributeParser::read('{.a', 0, 3, new Attrs()));
     }
 
     /**

@@ -352,8 +352,8 @@ trait LineShapesLeafLines
             return null;
         }
         $attrs = new Attrs();
-        $after = AttributeParser::read($s, $k, $end, $attrs);
-        if ($after !== $end || AttributeParser::$lastEmpty) {
+        $after = AttributeParser::read($s, $k, $end, $attrs, false);
+        if ($after !== $end) {
             return null;
         }
         $tail['attrs'] = $attrs;

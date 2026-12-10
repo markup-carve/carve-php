@@ -431,10 +431,7 @@ final class ReferenceAttrs
     private function read(string $value): ?DefinitionAttrs
     {
         $parts = new BlockAttrs();
-        if (!str_starts_with($value, '{') || AttributeParser::read($value, 0, strlen($value), $parts) !== strlen($value)) {
-            return null;
-        }
-        if (AttributeParser::$lastEmpty) {
+        if (!str_starts_with($value, '{') || AttributeParser::read($value, 0, strlen($value), $parts, false) !== strlen($value)) {
             return null;
         }
 
