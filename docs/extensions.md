@@ -22,7 +22,7 @@ use MarkupCarve\Carve\Generated\Options;
 
 $source = ":::: tabs\n::: tab \"First\"\nHello.\n:::\n::::\n";
 Carve::render($source, new Options(
-    extensions: Tabs::extensions(),
+    extensions: [Tabs::bundle()],
     renderers: new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')]),
 ));
 ```

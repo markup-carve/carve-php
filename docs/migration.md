@@ -219,7 +219,7 @@ $document = Carve::decodeTree($json, new Options()); // a readonly Document
 | `['renderers' => ['carve.toc' => 'standard']]` | `renderers: new Renderers(['carve.toc' => new StandardRenderer()])` |
 | `['includes' => ['resolver' => $r, 'depth' => 4]]` | `includes: new Includes($r, depth: 4)`; `$r` is an `IncludeResolver` or a closure from `IncludeRequest` to `IncludeResponse` |
 | `['urlPolicy' => ['deny' => ['javascript']]]` | `urlPolicy: new UrlPolicy(deny: ['javascript'])` |
-| `['extensions' => ['carve.tabs']]` | `extensions: Tabs::extensions()`, a bundle such as `Details::bundle()`, or a catalog name such as `Name::Details`; a string is refused |
+| `['extensions' => ['carve.tabs']]` | `extensions: [Tabs::bundle()]`, a bundle such as `Details::bundle()`, or a catalog name such as `Name::Details`; a string is refused |
 | `['social' => [...]]` | `social: new Social(...)`; resolvers are `SocialResolver` objects or closures from `SocialRequest` to `?string`, `context` is a `JsonValue` |
 | `['xhtml' => true]`, `['stripAuthoredStyle' => true]` | `new PhpRender(xhtml: true, stripAuthoredStyle: true)`, the third argument of the render calls |
 | `['from' => 'gfm']` | `new PhpImport(from: ImportFormat::Gfm)`, the third argument of `importHtml()` and `importDocument()` |

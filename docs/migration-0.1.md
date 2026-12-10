@@ -213,7 +213,7 @@ The 0.2 extension host is provisional (see the [guide](README.md#extensions-prov
 | `InlineFootnotesExtension` (`[note]{.fn}`) | core syntax: write `^[note]` (C2-I-089); it shares the numbering of labeled footnotes |
 | `InlineFootnotesToParenthesesTransform` | `Extension\Transforms::inlineFootnotesToParentheses()` |
 | `InlineExtension` nodes | inline extensions; a registered renderer writes them, else their fallback |
-| `TabsExtension` | `Extension\Tabs::extensions(true)` |
+| `TabsExtension` | `Extension\Tabs::bundle(TabsMode::Css)` |
 | `SvgSanitizer::sanitize($svg, $options)` | the same call: `Extension\SvgSanitizer::sanitize()` with `SvgSanitizeOptions` (adds `urlPolicy`); the img fence sanitizes on its own |
 | `PlusBulletExtension` | dropped: in 0.2 a line that starts with `+` is text unless it is a table continuation row (C2-B-059, C2-B-175). Write `-` or `*`; `carve lint --upgrade` reports each `+` bullet (`djot-plus-bullet`) and `carve fix --upgrade` rewrites it where `-` opens a list; a `+` line directly after paragraph text stays as it is |
 | `AdmonitionExtension(icons: ...)` | dropped: the core admonition renders `<aside class="admonition note">` (C2-H-154), so a stylesheet adds the icon, for example with `.admonition.note::before` |

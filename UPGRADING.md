@@ -1,6 +1,6 @@
 # Upgrading from carve-php 0.2.0 to the typed API
 
-The typed API is developed on the `typed-api` integration branch and needs PHP 8.2 or newer. Rendered HTML,
+The typed API is the public API of the release after 0.2.0 and needs PHP 8.2 or newer. Rendered HTML,
 written and formatted Carve source, diagnostic codes and option refusals stay the same as in 0.2.0. AST JSON moves
 to contract 3.0 (step 14).
 
@@ -22,7 +22,7 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
    `toLegacy()`: the option array they produced is internal. Read their public properties instead.
 2. **PHP-only switches.** Pass `xhtml` and `stripAuthoredStyle` as `new PhpRender(...)`, the third argument of the
    render calls. Pass the import format and the Markdown dialect switches as `new PhpImport(...)`, the third
-   argument of `importHtml()` and `importDocument()`. The HTML budgets `maxNodes` and `maxDepth` are named
+   argument of `importDocument()`, which also replaces `importHtml()`. The HTML budgets `maxNodes` and `maxDepth` are named
    arguments of `Options` (C2-M-114); `PhpImport` has no `maxDepth`.
 3. **Trees.** `parse()`, `decodeTree()`, `applyPatch()` and the result objects return a readonly `Document` from
    `MarkupCarve\Carve\Ast\Generated`. Read fields as properties (`$heading->level`, `$node->attrs?->id`), test kinds
@@ -97,7 +97,7 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
 15. **`carve import` exit status.** A `field-unspellable` or `structure-unspellable` loss no longer fails the file:
     `carve import` writes the nearest source, prints the loss on standard error and exits 0. Only a `writer-refused`
     loss still fails. A pipeline that must fail on any loss passes `--strict-losses` (C2-T-034). `importDocument()`
-    and `importHtml()` are unchanged.
+    is unchanged.
 16. **Enum fields.** Closed string fields of the tree are backed enums from `MarkupCarve\Carve\Ast\Enum`: `dir` is a
     `Dir`, table `align` a `TableAlign`, a comment `form` a `CommentForm`, a reference `refForm` a `RefForm`, and so
     on. Write `$node->dir === Dir::Rtl` instead of `$node->dir === 'rtl'`, or `$node->dir?->value` for the string, and
@@ -123,3 +123,11 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
 - `Carve::renderView()` returns the render view as a `RenderView`; `Carve::renderDiff()` renders the difference of
   two trees.
 - `Carve::parse(..., positions: false)` leaves every `pos` out of the tree.
+- `Carve::mergeTree()` merges three trees, and `carve merge` three files (C2-T-065). `Carve::createSourcePatch()`,
+  `applySourcePatch()` and `formatSourcePatch()` give version 2 source patches.
+- `Carve::createReversibleTreePatch()`, `applyReversibleTreePatch()` and `summarizeTreeChanges()` record and undo
+  tree edits.
+- `Carve::assessTablePreservation()` and `renderWithTablePreservation()` report the table fields a target output loses
+  (C2-T-074, C2-T-075).
+- `Carve::smartTypographyTree()` returns a copy of a tree with literal Unicode punctuation in its prose text
+  (C2-T-061).
