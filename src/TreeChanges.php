@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TreeReader;
+use MarkupCarve\Carve\Json\TypedTreeCheck;
 use MarkupCarve\Carve\Merge\MergeResult;
 use MarkupCarve\Carve\Merge\TreeMerge;
 use MarkupCarve\Carve\Preservation\TablePreservation;
@@ -100,6 +101,6 @@ final class TreeChanges
             (new OptionsConverter($options))->assertFor(['tree']);
         }
 
-        return Engine::readerOptions($options === null || $options->extensions === [] ? [] : ['extensions' => $options->extensions]);
+        return (new TypedTreeCheck($options === null ? [] : $options->extensions))->reader();
     }
 }
