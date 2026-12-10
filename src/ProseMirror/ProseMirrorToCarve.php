@@ -347,7 +347,7 @@ final class ProseMirrorToCarve
      */
     public function toTree(array|string $doc): Document
     {
-        return $this->read($this->savedTree($doc)['tree']);
+        return $this->directTree($doc)->tree;
     }
 
     /**
@@ -357,23 +357,64 @@ final class ProseMirrorToCarve
      */
     public function toTreeWithOrigins(array|string $doc): ProseMirrorTree
     {
-        $saved = $this->savedTree($doc);
-
-        return new ProseMirrorTree($this->read($saved['tree']), $saved['origins'], $saved['pointers']);
+        return $this->directTree($doc);
     }
 
     /**
-     * @param array<string, mixed> $tree
+     * Build one top-level block at a time so its encoded arrays leave memory before the next block.
      *
-     * @throws \MarkupCarve\Carve\Json\CarveTreeError
+     * @param array<string, mixed>|string $doc
      */
-    private function read(array $tree): Document
+    private function directTree(array|string $doc): ProseMirrorTree
     {
-        if (TreeDepth::exceeds($tree)) {
-            throw new CarveTreeError('', TreeErrorReason::TooDeep);
+        if (is_string($doc)) {
+            $doc = Kit::decode($doc);
         }
+        if (!is_array($doc) || ($doc['type'] ?? null) !== 'doc') {
+            throw new InvalidArgumentException('ProseMirrorToCarve expects a ProseMirror doc node');
+        }
+        $doc = Kit::map($doc);
+        $root = ['type' => 'document', 'astVersion' => AstVersion::CURRENT];
+        foreach (Kit::treeFields(Kit::carveOf($doc)) as $key => $value) {
+            $root[$key] = $value;
+        }
+        $this->pointers = ['' => ''];
+        $children = [];
+        $origins = [];
+        $content = $doc['content'] ?? null;
+        if (!is_array($content) || !array_is_list($content)) {
+            $content = [];
+        }
+        foreach ($content as $at => $raw) {
+            if (!is_array($raw)) {
+                continue;
+            }
+            $pm = Kit::map($raw);
+            if ($this->isPlaceholder($pm)) {
+                continue;
+            }
+            $node = $this->block($pm, '/content/' . $at);
+            if ($node === null) {
+                continue;
+            }
+            $index = count($children);
+            $node = $this->strip(Kit::map($this->withRoles($node, false)), '/children/' . $index);
+            if (TreeDepth::exceeds($node)) {
+                throw new CarveTreeError('/children/' . $index, TreeErrorReason::TooDeep);
+            }
+            try {
+                $children[] = TypedTree::consumeNode($node);
+            } catch (CarveTreeError $error) {
+                throw new CarveTreeError('/children/' . $index . $error->path, $error->reason, '', $error);
+            }
+            $loaded = Kit::carveOf($pm)['$index'] ?? null;
+            $origins[] = is_int($loaded) ? $loaded : null;
+        }
+        $root['children'] = $children;
+        $this->ignored = [];
+        $this->collectIgnored(Kit::map($doc), '');
 
-        return TypedTree::consumeArray($tree);
+        return new ProseMirrorTree(TypedTree::consumeArray($root), $origins, $this->pointers);
     }
 
     /**
@@ -530,7 +571,7 @@ final class ProseMirrorToCarve
         $this->mappedBlocks = [];
         $children = [];
         $origins = [];
-        foreach (self::content($doc) as $at => $pm) {
+        foreach ($this->content($doc) as $at => $pm) {
             if ($this->isPlaceholder($pm)) {
                 continue;
             }
