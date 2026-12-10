@@ -40,7 +40,7 @@ final class AlignmentClasses6666Test extends TestCase
 
     public function testUnknownAlignmentAndInvalidClassAreRefused(): void
     {
-        foreach ([['justify' => 'text-justify'], ['center' => 'two classes'], ['left' => '']] as $map) {
+        foreach ([['justify' => 'text-justify'], ['center' => 'two classes'], ['left' => ''], ['center' => "a\0b"]] as $map) {
             try {
                 new PhpImport(alignmentClasses: $map);
                 self::fail('invalid alignment class mapping was accepted');
@@ -104,5 +104,16 @@ final class AlignmentClasses6666Test extends TestCase
         self::assertStringContainsString('.text-right', $right);
         self::assertStringNotContainsString('.text-left', $unmapped);
         self::assertStringContainsString('text-align:justify!important', $unmapped);
+    }
+
+    public function testInvalidCssDeclarationDoesNotOverrideValidAlignment(): void
+    {
+        $source = Carve::importDocument(
+            '<p style="text-align:left; text-align:bogus">x</p>',
+            new Options(),
+            new PhpImport(alignmentClasses: ['left' => 'text-left']),
+        )->source;
+
+        self::assertSame("{.text-left}\nx\n", $source);
     }
 }

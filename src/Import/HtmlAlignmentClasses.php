@@ -14,6 +14,27 @@ use MarkupCarve\Carve\CarveOptionError;
 final class HtmlAlignmentClasses
 {
     /**
+     * Recognized CSS text-align values, including those the host has not mapped to a class.
+     *
+     * @var array<string, true>
+     */
+    private const CSS_VALUES = [
+        'left' => true,
+        'center' => true,
+        'right' => true,
+        'start' => true,
+        'end' => true,
+        'justify' => true,
+        'justify-all' => true,
+        'match-parent' => true,
+        'inherit' => true,
+        'initial' => true,
+        'unset' => true,
+        'revert' => true,
+        'revert-layer' => true,
+    ];
+
+    /**
      * The caller's class for each supported alignment value.
      *
      * @var array<string, string>
@@ -36,7 +57,7 @@ final class HtmlAlignmentClasses
         foreach ($classes as $alignment => $class) {
             if (
                 !is_string($alignment) || !in_array(strtolower($alignment), ['left', 'center', 'right'], true)
-                || !is_string($class) || preg_match('/^[^\s]+$/uD', $class) !== 1
+                || !is_string($class) || preg_match('/^[^\s\p{Cc}]+$/uD', $class) !== 1
             ) {
                 throw new CarveOptionError('alignmentClasses', 'expected left, center or right mapped to one class name');
             }
@@ -69,7 +90,14 @@ final class HtmlAlignmentClasses
             if ($priority) {
                 $value = preg_replace('/\s*!\s*important\s*$/iD', '', $value) ?? $value;
             }
-            $class = $this->classes[strtolower(trim($value))] ?? null;
+            $value = strtolower(trim($value));
+            if (
+                !isset(self::CSS_VALUES[$value]) && !str_starts_with($value, 'var(')
+                && !str_starts_with($value, 'env(') && !str_starts_with($value, '-')
+            ) {
+                continue;
+            }
+            $class = $this->classes[$value] ?? null;
             $important = $priority;
         }
 
