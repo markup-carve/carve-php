@@ -81,6 +81,11 @@ final class ReadonlyTransforms
     private ?TypedViewCopies $copies = null;
 
     /**
+     * The view the transforms get holds snippet copies.
+     */
+    private bool $usesExpanded = false;
+
+    /**
      * The roundtrip carriers of the copies in the view the transforms were handed (C2-H-215).
      */
     private ?TypedCopyCarriers $carriers = null;
@@ -167,6 +172,7 @@ final class ReadonlyTransforms
     {
         $views = new ReadonlyRenderView();
         $view = $views->ofResolvedParse($parsed->tree, $this->opts, $source);
+        $this->usesExpanded = $this->holdsUses($parsed->tree);
         $run = $view === null ? null : $this->applied($view, $all);
         if ($run === null) {
             return null;
@@ -179,7 +185,7 @@ final class ReadonlyTransforms
             return $html->ofParsed($parsed, $source, $this->opts, $ownLines, $entries, $suppressed, true);
         }
 
-        $expansion = $this->holdsUses($parsed->tree) ? $this->expansionLosses($views->expansion, $view, $view, $parsed->tree) : [];
+        $expansion = $this->usesExpanded ? $this->expansionLosses($views->expansion, $view, $view, $parsed->tree) : [];
 
         $ownLines = $this->ownLinesOf($ownLines, $view, $parsed->tree);
 
@@ -201,6 +207,7 @@ final class ReadonlyTransforms
         // A tree the render resolves again gets the render view, whose copies name no origin in the view a transform
         // gets.
         $uses = $this->holdsUses($doc);
+        $this->usesExpanded = $uses;
         $views = new ReadonlyRenderView();
         if ($view === null) {
             $json = $views->of($doc, $options, $host, !$uses);
@@ -241,8 +248,9 @@ final class ReadonlyTransforms
      */
     private function applied(Document $view, array $all): ?array
     {
-        // C2-N-053: a scoped transform looks a key up in the file of its use (EXT-153), which a scope of its own changes.
-        if ($this->scoped($all) && $this->holdsOwnScope($view)) {
+        // C2-N-053: a scoped transform looks a key up in the file of its use (EXT-153). A snippet copy reads the scopes
+        // around its definition's file, which only the engine path keeps when an include defines keys of its own.
+        if ($this->usesExpanded && $this->scoped($all) && $this->holdsOwnScope($view)) {
             return null;
         }
         $this->replayed = $all;
@@ -543,7 +551,8 @@ final class ReadonlyTransforms
             $result = match (true) {
                 $transform->transform instanceof ScopedViewTransform => $transform->transform->transformIn(
                     $view,
-                    null,
+                    // C2-N-053: a scoped transform looks a key up in the file of its use (EXT-153).
+                    new TypedIncludeScope($view),
                     new ViewTypography($this->opts->smartTypography, $this->opts->quotes),
                 ),
                 $transform->transform instanceof EngineViewTransform => $transform->transform->checked($view, $this->readerOptions()),
