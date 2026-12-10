@@ -33,6 +33,13 @@ final class EditorSession
     private array $ids = [];
 
     /**
+     * Session ID of each node of the current tree, in walk order.
+     *
+     * @var list<\MarkupCarve\Carve\Ast\EditorNodeId>
+     */
+    private array $identity = [];
+
+    /**
      * Node signature by path in the current tree.
      *
      * @var array<string, string>
@@ -40,8 +47,6 @@ final class EditorSession
     private array $signatures = [];
 
     private int $nextId = 0;
-
-    private readonly string $session;
 
     private readonly EditorParagraphReuse $reuse;
 
@@ -64,7 +69,6 @@ final class EditorSession
         }
         // Snapshots come from parses, so a node id can only come from the prior tree.
         $this->hostIds = $priorTree !== null && EditorHostIds::holds(EditorTreeMap::of($priorTree));
-        $this->session = bin2hex(random_bytes(16));
         $this->reuse = new EditorParagraphReuse($options);
         $this->current = $this->build($source, 0, null);
     }
@@ -87,11 +91,11 @@ final class EditorSession
             throw new EditorChangeError('Editor changes must be a list.');
         }
         $before = $this->current;
+        $oldIds = $this->ids;
         $source = $this->applied($before->source, $changes);
         $fast = count($changes) === 1 ? $this->reuse->reparse($before, $source, $changes[0]) : null;
         $next = $this->build($source, $before->revision + 1, $fast, $changes);
-        $oldIds = $before->identity->idsByPath();
-        $newIds = $next->identity->idsByPath();
+        $newIds = $this->ids;
         $changed = [];
         foreach (array_unique([...array_keys($oldIds), ...array_keys($newIds)]) as $path) {
             if (($oldIds[$path] ?? null) !== ($newIds[$path] ?? null)) {
@@ -185,7 +189,7 @@ final class EditorSession
                 $map,
                 $prior,
                 $revision === 0 ? EditorTreeMap::of($prior) : $this->map,
-                $revision === 0 ? $identity : $this->current->identity->nodes,
+                $revision === 0 ? $identity : $this->identity,
                 $identity,
                 $changes,
                 $this->options,
@@ -196,6 +200,7 @@ final class EditorSession
             }
         }
         $this->map = $map;
+        $this->identity = $identity;
 
         return new EditorSnapshot(
             $source,
@@ -203,7 +208,6 @@ final class EditorSession
             $tree,
             $fast->layout,
             $nodes,
-            new EditorIdentity($this->session, $identity),
             $fast->parsedBytes,
             $reused,
         );

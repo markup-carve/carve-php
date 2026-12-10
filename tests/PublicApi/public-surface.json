@@ -85,31 +85,6 @@
         "methods": [],
         "properties": []
     },
-    "MarkupCarve\\Carve\\Ast\\EditorIdentity": {
-        "kind": "class",
-        "modifiers": [
-            "final",
-            "readonly"
-        ],
-        "parent": null,
-        "interfaces": [
-            "JsonSerializable"
-        ],
-        "traits": [],
-        "backing": null,
-        "constants": [
-            "const VERSION = 1"
-        ],
-        "methods": [
-            "__construct(string $session, array $nodes)",
-            "idsByPath(): array",
-            "jsonSerialize(): array"
-        ],
-        "properties": [
-            "readonly array $nodes",
-            "readonly string $session"
-        ]
-    },
     "MarkupCarve\\Carve\\Ast\\EditorNode": {
         "kind": "class",
         "modifiers": [
@@ -133,28 +108,6 @@
             "readonly array $tokens",
             "readonly int $endByte",
             "readonly int $startByte",
-            "readonly string $path"
-        ]
-    },
-    "MarkupCarve\\Carve\\Ast\\EditorNodeId": {
-        "kind": "class",
-        "modifiers": [
-            "final",
-            "readonly"
-        ],
-        "parent": null,
-        "interfaces": [
-            "JsonSerializable"
-        ],
-        "traits": [],
-        "backing": null,
-        "constants": [],
-        "methods": [
-            "__construct(string $id, string $path)",
-            "jsonSerialize(): array"
-        ],
-        "properties": [
-            "readonly string $id",
             "readonly string $path"
         ]
     },
@@ -189,13 +142,12 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $source, int $revision, MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, MarkupCarve\\Carve\\Layout\\Layout $layout, array $nodes, MarkupCarve\\Carve\\Ast\\EditorIdentity $identity, int $parsedSourceBytes, bool $reusedPreviousTree, ?array $changedPaths = NULL)",
+            "__construct(string $source, int $revision, MarkupCarve\\Carve\\Ast\\Generated\\Document $tree, MarkupCarve\\Carve\\Layout\\Layout $layout, array $nodes, int $parsedSourceBytes, bool $reusedPreviousTree, ?array $changedPaths = NULL)",
             "jsonSerialize(): array",
             "withChangedPaths(array $changedPaths): MarkupCarve\\Carve\\Ast\\EditorSnapshot"
         ],
         "properties": [
             "readonly ?array $changedPaths",
-            "readonly MarkupCarve\\Carve\\Ast\\EditorIdentity $identity",
             "readonly MarkupCarve\\Carve\\Ast\\Generated\\Document $tree",
             "readonly MarkupCarve\\Carve\\Layout\\Layout $layout",
             "readonly array $nodes",

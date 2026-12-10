@@ -6,10 +6,12 @@ namespace MarkupCarve\Carve\Test;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\EditorChange;
+use MarkupCarve\Carve\Ast\EditorSnapshot;
 use MarkupCarve\Carve\Ast\EditorToken;
 use MarkupCarve\Carve\Ast\EditorTokenRole;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class EditorSessionTest extends TestCase
@@ -88,22 +90,41 @@ final class EditorSessionTest extends TestCase
 
     public function testUntouchedNodesKeepIdentityWhenMoved(): void
     {
-        $session = Carve::createEditorSession("first\n\nsecond\n");
-        $before = $session->snapshot()->identity->idsByPath();
-        $after = $session->update([new EditorChange(0, 0, "intro\n\n")]);
-        $ids = $after->identity->idsByPath();
-        self::assertSame($before['/children/1'], $ids['/children/2']);
-        self::assertSame($before[''], $ids['']);
+        $prior = self::tree("first\n\nsecond\n");
+        $prior['id'] = 'doc';
+        $prior['children'][1]['id'] = 'second';
+        $session = Carve::createEditorSession("first\n\nsecond\n", null, Opts::document($prior));
+        $after = self::ast($session->update([new EditorChange(0, 0, "intro\n\n")]));
+        self::assertSame('second', $after['children'][2]['id']);
+        self::assertSame('doc', $after['id']);
+        self::assertArrayNotHasKey('identity', json_decode((string)json_encode($session->snapshot()), true));
     }
 
     public function testDeletingAnIdenticalParagraphKeepsTheSurvivorsIdentity(): void
     {
-        $session = Carve::createEditorSession("same\n\nsame\n");
-        $before = $session->snapshot()->identity->idsByPath();
-        $after = $session->update([new EditorChange(0, 6, '')]);
-        $ids = $after->identity->idsByPath();
-        self::assertSame($before['/children/1'], $ids['/children/0']);
-        self::assertSame($before['/children/1/children/0'], $ids['/children/0/children/0']);
+        $prior = self::tree("same\n\nsame\n");
+        $prior['children'][1]['id'] = 'survivor';
+        $prior['children'][1]['children'][0]['id'] = 'survivor-text';
+        $session = Carve::createEditorSession("same\n\nsame\n", null, Opts::document($prior));
+        $after = self::ast($session->update([new EditorChange(0, 6, '')]));
+        self::assertSame('survivor', $after['children'][0]['id']);
+        self::assertSame('survivor-text', $after['children'][0]['children'][0]['id']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function tree(string $source): array
+    {
+        return json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function ast(EditorSnapshot $snapshot): array
+    {
+        return json_decode(Carve::encodeTree($snapshot->tree), true, 512, JSON_THROW_ON_ERROR);
     }
 
     public function testRepeatedPlainEditsStayFresh(): void
