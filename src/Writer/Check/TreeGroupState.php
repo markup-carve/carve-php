@@ -375,8 +375,10 @@ final class TreeGroupState
         $places = [];
         for ($at = 0, $length = strlen($compact); $at + 12 <= $length; $at += 12) {
             $entry = unpack('Nhigh/Nlow', substr($compact, $at, 8));
-            if (is_array($entry)) {
-                $places[] = ($entry['high'] << 32) | $entry['low'];
+            $high = $entry['high'] ?? null;
+            $low = $entry['low'] ?? null;
+            if (is_int($high) && is_int($low)) {
+                $places[] = ($high << 32) | $low;
             }
         }
         sort($places);
