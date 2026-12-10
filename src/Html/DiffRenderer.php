@@ -871,7 +871,11 @@ final class DiffRenderer
             $content = substr($content, 0, $at) . $control[0] . ' ' . substr($content, $at);
         }
 
-        return $this->markup->withInside($after, $this->markup->indent($content, 1));
+        // As render() lays out an item holding blocks: the lead where render puts it, the closing tag on its own line.
+        $content = $this->markup->indent($content, 1);
+        $content = preg_match('~^<li\b[^>]*>\n~', $after) ? "\n" . $content : ltrim($content, ' ');
+
+        return $this->markup->withInside($after, $content . "\n");
     }
 
     /**

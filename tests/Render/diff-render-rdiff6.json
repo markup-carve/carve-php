@@ -110,6 +110,39 @@
       "expected": {
         "html": "<blockquote>\n  <p>a</p>\n  <ins class=\"carve-diff\">\n    <h1 id=\"h\">h</h1>\n  </ins>\n</blockquote>"
       }
+    },
+    {
+      "id": "RD6-11",
+      "summary": "an item that gains a nested list closes its li on its own line",
+      "ticket": "carve-php#7105",
+      "before": "- a\n",
+      "after": "- a\n  - c\n",
+      "options": {},
+      "expected": {
+        "html": "<ul>\n  <li>a\n    <ins class=\"carve-diff\">\n      <ul>\n        <li>c</li>\n      </ul>\n    </ins>\n  </li>\n</ul>"
+      }
+    },
+    {
+      "id": "RD6-12",
+      "summary": "a paired item whose nested list changes closes its li on its own line",
+      "ticket": "carve-php#7105",
+      "before": "- a\n  - b\n",
+      "after": "- a\n  - c\n",
+      "options": {},
+      "expected": {
+        "html": "<ul>\n  <li>a\n    <ul>\n      <li><del class=\"carve-diff\">b</del><ins class=\"carve-diff\">c</ins></li>\n    </ul>\n  </li>\n</ul>"
+      }
+    },
+    {
+      "id": "RD6-13",
+      "summary": "a task item that gains a nested list keeps its checkbox and closes its li on its own line",
+      "ticket": "carve-php#7105",
+      "before": "- [ ] a\n",
+      "after": "- [ ] a\n  - c\n",
+      "options": {},
+      "expected": {
+        "html": "<ul class=\"task-list\">\n  <li class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" disabled aria-label=\"a\"> a\n    <ins class=\"carve-diff\">\n      <ul>\n        <li>c</li>\n      </ul>\n    </ins>\n  </li>\n</ul>"
+      }
     }
   ]
 }
