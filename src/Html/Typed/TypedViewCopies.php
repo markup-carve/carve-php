@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Message;
@@ -55,6 +56,8 @@ final class TypedViewCopies
      */
     private ?array $nodes = null;
 
+    private ?Document $view = null;
+
     public function __construct(private readonly Document $tree)
     {
         $this->authored = new WeakMap();
@@ -98,9 +101,15 @@ final class TypedViewCopies
     {
         $authored = $this->authored;
         $rebuilt = $this->rebuilt;
-        $mapped = array_values(array_map(static function (RenderLoss $loss) use ($authored, $rebuilt): RenderLoss {
+        $inCopy = $this->copiedNodes($doc);
+        $mapped = array_values(array_map(static function (RenderLoss $loss) use ($authored, $rebuilt, $inCopy): RenderLoss {
             // The paths hold a rebuilt container as its authored form, so a loss on the container names that form.
             $node = $loss->at === null ? null : $authored[$loss->at] ?? $rebuilt[$loss->at] ?? null;
+
+            // An edited node inside a copy stands for no authored node. The engine cannot give it a path or range.
+            if ($node === null && $loss->at !== null && isset($inCopy[$loss->at]) && $loss->at->pos === null) {
+                return $loss->locatedAt(new Text(''));
+            }
 
             return $node === null ? $loss : $loss->locatedAt($node);
         }, $counted));
@@ -122,6 +131,7 @@ final class TypedViewCopies
 
     private function map(TypedMarkdownSnippets $expansion, Document $expanded, Document $view): void
     {
+        $this->view = $view;
         $at = 0;
         foreach ((new NodeWalker($expanded))->walk() as $node) {
             $this->index[spl_object_id($node)] = $at++;
@@ -140,6 +150,42 @@ final class TypedViewCopies
             }
         }
         $this->pair($this->tree, $expanded, new NodeWalker($this->tree), new NodeWalker($expanded));
+    }
+
+    /**
+     * The nodes still inside a copy after a transform rewrote its containers. Pairing stops where the transform
+     * changed the shape, so unrelated inserted nodes never inherit an authored location.
+     *
+     * @return \WeakMap<\MarkupCarve\Carve\Ast\Node, true>
+     */
+    private function copiedNodes(Document $doc): WeakMap
+    {
+        $inside = new WeakMap();
+        if ($this->view === null) {
+            return $inside;
+        }
+        $walker = new NodeWalker($doc);
+        $pending = [[$this->view, $doc, false]];
+        while ($pending !== []) {
+            [$before, $after, $copy] = array_pop($pending);
+            if ($before::class !== $after::class) {
+                continue;
+            }
+            $copy = $copy || ($this->authored[$before] ?? null) instanceof SnippetUse;
+            if ($copy) {
+                $inside[$after] = true;
+            }
+            $oldChildren = $walker->children($before);
+            $newChildren = $walker->children($after);
+            if (count($oldChildren) !== count($newChildren)) {
+                continue;
+            }
+            foreach ($oldChildren as $at => $child) {
+                $pending[] = [$child, $newChildren[$at], $copy];
+            }
+        }
+
+        return $inside;
     }
 
     /**
