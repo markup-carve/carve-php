@@ -90,6 +90,11 @@ final class ReadonlyTransforms
      */
     private bool $snippetNodes = false;
 
+    /**
+     * The source of the render, for the positions of the nodes an engine-node transform builds with offsets.
+     */
+    private ?string $source = null;
+
     private bool $walkedSnippetNodes = false;
 
     /**
@@ -132,6 +137,7 @@ final class ReadonlyTransforms
      */
     private function ofSource(string $source, array $all): ?RenderResult
     {
+        $this->source = $source;
         $max = Profile::maxLength($this->opts->profile);
         if ($max !== null && strlen($source) > $max) {
             throw new CarveInputError($this->opts->profile, $max);
@@ -210,6 +216,7 @@ final class ReadonlyTransforms
      */
     private function ofTree(Document $doc, array $all, ?TypedOptions $options, ?PhpRender $host): ?RenderResult
     {
+        $this->source = TypedSources::origin($doc)?->source;
         $view = $this->unchanged($doc);
         // A tree the render resolves again gets the render view, whose copies name no origin in the view a transform
         // gets.
@@ -570,7 +577,8 @@ final class ReadonlyTransforms
                     new TypedIncludeScope($view),
                     new ViewTypography($this->opts->smartTypography, $this->opts->quotes),
                 ),
-                $transform->transform instanceof EngineViewTransform => $transform->transform->checked($view, $this->readerOptions()),
+                $transform->transform instanceof EngineViewTransform
+                    => $transform->transform->checked($view, $this->readerOptions(), $this->source),
                 default => $transform->transform->transform($view),
             };
         } catch (Throwable $thrown) {

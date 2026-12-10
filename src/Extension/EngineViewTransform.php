@@ -40,13 +40,16 @@ final readonly class EngineViewTransform implements ViewTransform
      * @param \MarkupCarve\Carve\Ast\Generated\Document $view
      * @param array{}|array{extensions: array<int|string, \MarkupCarve\Carve\Extension\ExtensionDefinition|string>} $readerOptions
      *   The options of `TreeReader::check()`.
+     * @param string|null $source The main source, which the offsets of a node the transform builds are read against.
      *
      * @throws \UnexpectedValueException
      */
-    public function checked(Document $view, array $readerOptions): Document
+    public function checked(Document $view, array $readerOptions, ?string $source = null): Document
     {
         $internal = TypedTree::toInternal($view);
-        $originals = $internal->children ?? [];
+        $marks = new AuthoredMarks();
+        $marks->mark($view, $internal);
+        $originals = array_values($internal->children ?? []);
         $before = Extensions::copy($internal);
         $changed = ($this->engine)($internal);
         if (Extensions::same($changed, $before)) {
@@ -56,13 +59,14 @@ final readonly class EngineViewTransform implements ViewTransform
         if (!ViewCheck::passes($changed, $readerOptions)) {
             TreeReader::checkTreeOf($changed, $readerOptions);
         }
-        $result = (new TypedNodeMap())->typed($changed);
+        $map = new TypedNodeMap($source === null ? [] : ['' => $source]);
+        $result = $map->typed($changed);
         if (!$result instanceof Document) {
             throw new UnexpectedValueException('document transform did not return a document');
         }
+        $result = $marks->restore($result, $map);
+        $kept = new KeptBlocks($originals, array_values($before->children ?? []), $view->children);
 
-        $kept = new KeptBlocks($originals, $before->children ?? [], $view->children);
-
-        return $result->withChildren($kept->in($changed->children ?? [], $result->children));
+        return $result->withChildren($kept->in(array_values($changed->children ?? []), $result->children));
     }
 }
