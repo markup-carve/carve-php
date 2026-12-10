@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Closure;
 use Djot\Parser\Utility\IndentationHelper;
 
 /**
@@ -17,45 +18,55 @@ final class DjotQuoteColumns
 {
     /**
      * @param array<string> $sourceLines The document lines.
+     * @param \Closure(string): bool $opensBlock Whether a line opens a block, which no quote takes as a lazy line.
      */
-    public function __construct(private array $sourceLines)
+    public function __construct(private array $sourceLines, private Closure $opensBlock)
     {
     }
 
     /**
-     * The quote's lines with each line's content moved to its source column, counted from the leftmost marker of the
-     * quote. Stops at the first blank line, which ends the quote.
+     * The lines the quote can reach, from the opener on, with each line's content moved to its source column counted
+     * from the leftmost marker. Null where no line moves. Only the quote's own lines are copied: a document holds
+     * many quotes.
      *
      * @param array<string> $lines
      * @param int $start The opener, whose `>` sits at column 0.
      * @param array<int, int>|null $lineMap
      *
-     * @return array<string>
+     * @return array<string>|null
      */
-    public function shift(array $lines, int $start, ?array $lineMap): array
+    public function shift(array $lines, int $start, ?array $lineMap): ?array
     {
-        $count = count($lines);
         $sourced = [];
         $leads = [];
+        $count = count($lines);
         for ($end = $start; $end < $count && !IndentationHelper::isBlankLine($lines[$end]); $end++) {
             $lead = strspn($lines[$end], " \t");
             if (preg_match('/\G>[ \t]/', $lines[$end], $marker, 0, $lead) === 1) {
                 $sourced[$end] = $this->markerColumn($lines, $end, $lineMap);
                 $leads[$end] = $end === $start ? 0 : $lead;
+            } elseif (!str_starts_with(ltrim($lines[$end], " \t"), '>') && ($this->opensBlock)($lines[$end])) {
+                break;
             }
         }
         if (!isset($leads[$start])) {
-            return $lines;
+            return null;
         }
         // Without every source column, each line's own lead stands for its offset from the opener.
         $columns = in_array(null, $sourced, true) ? $leads : $sourced;
         $left = min($columns);
+        $quote = array_slice($lines, $start, $end - $start);
+        $moved = false;
         $lazy = str_repeat(' ', $columns[$start] - $left);
-        for ($i = $start; $i < $end; $i++) {
-            $lines[$i] = isset($columns[$i]) ? $this->moved($lines[$i], $columns[$i] - $left) : $lazy . $lines[$i];
+        foreach ($quote as $at => $line) {
+            $shifted = isset($columns[$start + $at])
+                ? $this->moved($line, $columns[$start + $at] - $left)
+                : $lazy . $line;
+            $moved = $moved || $shifted !== $line;
+            $quote[$at] = $shifted;
         }
 
-        return $lines;
+        return $moved ? $quote : null;
     }
 
     /**

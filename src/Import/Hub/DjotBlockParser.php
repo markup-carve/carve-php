@@ -278,9 +278,16 @@ final class DjotBlockParser extends BlockParser
             return null;
         }
 
-        $view = (new DjotQuoteColumns($this->sourceLines))->shift($lines, $start, $lineMap);
+        $quote = (new DjotQuoteColumns($this->sourceLines, $this->opensBlock))->shift($lines, $start, $lineMap);
+        if ($quote === null) {
+            return parent::tryParseBlockQuote($parent, $lines, $start, $lineMap);
+        }
+        $map = [];
+        foreach (array_keys($quote) as $at) {
+            $map[] = $lineMap === null ? $start + $at : ($lineMap[$start + $at] ?? -1);
+        }
 
-        return parent::tryParseBlockQuote($parent, $view, $start, $lineMap);
+        return parent::tryParseBlockQuote($parent, $quote, 0, $map);
     }
 
     /**
