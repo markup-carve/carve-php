@@ -321,9 +321,7 @@ trait WriteLossAudit
      * A text node that reads back with its value and structure intact, but without its language, has lost a field,
      * even if the group repair first reported the whole node. This is the writer loss classification of C2-W-117.
      *
-     * @param \MarkupCarve\Carve\Writer\WriteResult $written
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param array<string, mixed> $options
+     * @param array<string, scalar|array<array-key, scalar|null>|null> $options
      */
     private function withUnspelledTextLanguage(WriteResult $written, Node $tree, array $options): WriteResult
     {
