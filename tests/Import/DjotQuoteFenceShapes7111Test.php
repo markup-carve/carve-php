@@ -62,6 +62,10 @@ final class DjotQuoteFenceShapes7111Test extends TestCase
                 "> - a\nb\n",
                 "> - a\n>   b\n",
             ],
+            'a fence opened on an indented opener left of a later marker gives that marker back' => [
+                "  > ```\n    > b\n> c\n",
+                "> ```\n> > b\n> c\n> ```\n",
+            ],
         ];
     }
 
