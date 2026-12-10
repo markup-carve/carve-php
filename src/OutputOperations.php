@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
+use MarkupCarve\Carve\Html\DiffFragmentTargets;
 use MarkupCarve\Carve\Html\DiffRenderer;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
@@ -332,11 +333,16 @@ trait OutputOperations
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input
      * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Generated\Option\PhpRender|null $host PHP-only render switches.
+     * @param \MarkupCarve\Carve\Html\DiffFragmentTargets|null $fragment The view a diff fragment `$input` is from.
      *
      * @return string
      */
-    public static function render(Node|array|string $input, TypedOptions|array $options = [], ?PhpRender $host = null): string
-    {
+    public static function render(
+        Node|array|string $input,
+        TypedOptions|array $options = [],
+        ?PhpRender $host = null,
+        ?DiffFragmentTargets $fragment = null,
+    ): string {
         if (is_string($input)) {
             return self::toHtml($input, $options, $host);
         }
@@ -344,6 +350,7 @@ trait OutputOperations
             ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
             : Options::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
+        $opts->fragmentTargets = $fragment;
 
         return PlainText::withTextTypography(
             $opts->smartTypography,

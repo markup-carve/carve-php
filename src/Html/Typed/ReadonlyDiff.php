@@ -43,13 +43,13 @@ final class ReadonlyDiff
         $old = new TypedHtmlRenderer($this->oldOptions($opts, $markup));
         try {
             // C2-H-219: the blocks are compared in the form the profile writes them (C2-H-165).
-            $before = (new DiffProfileBlocks($old))->of($before, false);
-            $after = (new DiffProfileBlocks($next))->of($after, true);
+            $oldForm = (new DiffProfileBlocks($old))->of($before, false);
+            $nextForm = (new DiffProfileBlocks($next))->of($after, true);
         } catch (UnsupportedNode) {
             return null;
         }
 
-        return (new TypedDiffRenderer($before, $after, $old, $next, $markup))->render();
+        return (new TypedDiffRenderer($oldForm, $nextForm, $old, $next, $markup, $before, $after))->render();
     }
 
     /**

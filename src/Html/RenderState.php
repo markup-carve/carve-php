@@ -554,6 +554,10 @@ final class RenderState
      */
     public function xrefText(string $id, string $display = ''): ?string
     {
+        $fragment = $this->o->fragmentTargets;
+        if ($fragment !== null) {
+            return $fragment->xrefText($id, $display, $this->o);
+        }
         $id = Resolver::nfc($id);
         $text = $this->xrefText[$id] ?? null;
         if ($text instanceof Node) {
