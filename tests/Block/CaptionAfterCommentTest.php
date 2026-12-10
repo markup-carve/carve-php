@@ -37,15 +37,15 @@ final class CaptionAfterCommentTest extends TestCase
     {
         $doc = Carve::parse($source);
 
-        $this->assertSame($types, array_map(static fn ($node): string => $node->type, $doc->children ?? []));
-        $this->assertArrayHasKey('caption', $doc->children[0]->f ?? []);
+        $this->assertSame($types, array_map(static fn ($node): string => $node->type()->value, $doc->children));
+        $this->assertTrue(property_exists($doc->children[0], 'caption') && $doc->children[0]->caption !== null);
     }
 
     public function testTheIncludeRendersAndFormatKeepsTheComment(): void
     {
         $source = "{{ v.py @code }}\n%% note\n^ Listing\n";
 
-        $this->assertSame("<p>{{ v.py @code }}</p>\n<p>Listing</p>", Carve::toHtml($source));
+        $this->assertSame("<p>{{ v.py @code }}</p>\n<p>Listing</p>", Carve::render($source));
         $this->assertSame("{{ v.py @code }}\n^ Listing\n\n%% note\n", Carve::format($source));
     }
 }

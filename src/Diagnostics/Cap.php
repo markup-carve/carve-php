@@ -33,7 +33,7 @@ final class Cap
 
                 continue;
             }
-            if ($losses && $d->channel === 'render-loss') {
+            if ($losses && $d->channel === Channel::RenderLoss) {
                 if (isset($o->allowLosses[$d->code])) {
                     continue;
                 }

@@ -17,31 +17,42 @@ final class LineEdits
     private array $edits = [];
 
     /**
-     * @param array<string> $old
-     * @param array<string> $new
+     * @var array<string>
      */
-    private function __construct(private readonly array $old, private readonly array $new)
-    {
+    private readonly array $old;
+
+    /**
+     * @var array<string>
+     */
+    private readonly array $new;
+
+    public function __construct(
+        private readonly string $before,
+        private readonly string $after,
+        private readonly Utf8Units $units = new Utf8Units(),
+    ) {
+        $this->old = $this->lines($before);
+        $this->new = $this->lines($after);
     }
 
     /**
      * @return array<\MarkupCarve\Carve\SourcePatch\SourceEdit>
      */
-    public static function between(string $before, string $after): array
+    public function edits(): array
     {
-        if ($before === $after) {
+        if ($this->before === $this->after) {
             return [];
         }
-        $plan = new self(self::lines($before), self::lines($after));
-        $plan->plan();
+        $this->edits = [];
+        $this->plan();
 
-        return $plan->edits;
+        return $this->edits;
     }
 
     /**
      * @return array<string> The lines with their line feeds, and a last line without one.
      */
-    private static function lines(string $text): array
+    private function lines(string $text): array
     {
         preg_match_all('/[^\n]*\n|[^\n]+\z/', $text, $matches);
 
@@ -50,8 +61,8 @@ final class LineEdits
 
     private function plan(): void
     {
-        $oldLocations = self::uniquePositions($this->old);
-        $newLocations = self::uniquePositions($this->new);
+        $oldLocations = $this->uniquePositions($this->old);
+        $newLocations = $this->uniquePositions($this->new);
         $offsets = [0];
         foreach ($this->old as $line) {
             $offsets[] = $offsets[count($offsets) - 1] + strlen($line);
@@ -75,7 +86,7 @@ final class LineEdits
      *
      * @return array<string, int> The index of each line that occurs once, and -1 for the others.
      */
-    private static function uniquePositions(array $lines): array
+    private function uniquePositions(array $lines): array
     {
         $found = [];
         foreach ($lines as $at => $line) {
@@ -88,7 +99,7 @@ final class LineEdits
     private function gap(int $oldStart, int $oldEnd, int $newStart, int $newEnd, int $startByte): void
     {
         if ($oldEnd - $oldStart !== $newEnd - $newStart) {
-            $this->add(Utf8Units::narrow(
+            $this->add($this->units->narrow(
                 implode('', array_slice($this->old, $oldStart, $oldEnd - $oldStart)),
                 implode('', array_slice($this->new, $newStart, $newEnd - $newStart)),
                 $startByte,
@@ -99,7 +110,7 @@ final class LineEdits
         $offset = $startByte;
         for ($at = 0; $at < $oldEnd - $oldStart; $at++) {
             $old = $this->old[$oldStart + $at];
-            $this->add(Utf8Units::narrow($old, $this->new[$newStart + $at], $offset));
+            $this->add($this->units->narrow($old, $this->new[$newStart + $at], $offset));
             $offset += strlen($old);
         }
     }

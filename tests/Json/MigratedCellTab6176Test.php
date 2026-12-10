@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Json;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\MigrationArrays;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -54,9 +56,9 @@ final class MigratedCellTab6176Test extends TestCase
         }
         $old = ['type' => 'document', 'children' => [['type' => 'table', 'rows' => [['type' => 'table_row', 'cells' => $cells]]]]];
 
-        $document = Carve::migrateTree($old)['document'];
+        $document = MigrationArrays::of(Opts::json($old))->document;
         self::assertIsArray($document);
-        $written = Carve::write($document);
+        $written = Carve::write(Opts::doc($document));
 
         self::assertSame($expected, $written);
         self::assertSame(

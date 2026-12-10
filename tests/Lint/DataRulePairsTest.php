@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -47,9 +48,9 @@ final class DataRulePairsTest extends TestCase
             $actual = [];
             // C2-W-156: the bare pair rows are migration notices, on here by id.
             $on = ['deprecated-bare-underline' => 'on', 'deprecated-bare-strike' => 'on', 'deprecated-bare-highlight' => 'on'];
-            foreach (Carve::lint($source, ['rules' => $on]) as $finding) {
+            foreach (Carve::lint($source, Opts::of(['rules' => $on])) as $finding) {
                 if (isset($pairs[$finding->code])) {
-                    $actual[] = [$finding->code, $finding->startOffset, $finding->endOffset, $finding->path];
+                    $actual[] = [$finding->code, $finding->range?->startOffset, $finding->range?->endOffset, $finding->path];
                 }
             }
             self::assertSame($expected, $actual);

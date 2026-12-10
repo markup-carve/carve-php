@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -40,8 +41,8 @@ final class CaretBracketFmtStableTest extends TestCase
         $this->assertSame([], $written->diagnostics);
         $this->assertSame($written->source, Carve::formatWithDiagnostics($written->source)->source);
         $this->assertTrue(TreeEquality::equal(
-            TreeEncoder::decodedForWriter(Carve::parse($source . "\n")),
-            TreeEncoder::decodedForWriter(Carve::parse($written->source)),
+            EngineOracleFixture::load('CaretBracketFmtStableTest/trees')[$source],
+            (new ReadonlyInput())->tree(Carve::parse($written->source, null, false)),
         ));
     }
 }

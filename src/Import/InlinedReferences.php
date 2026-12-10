@@ -233,7 +233,7 @@ final class InlinedReferences
     private static function withoutDestination(array $node, HtmlNode $element, ImportContext $context): ?array
     {
         if ($node['type'] === 'link') {
-            return isset($node['href']) ? null : InlineCarriers::spanOf(
+            return isset($node['href']) ? null : LinkCarriers::spanOf(
                 array_intersect_key($node, ['attrs' => true, 'lang' => true, 'dir' => true]),
                 J::nodes($node),
             );
@@ -243,7 +243,7 @@ final class InlinedReferences
         }
         // The first reading of the image reported its losses.
         $diagnostics = $context->diagnostics;
-        $fallback = InlineCarriers::deniedImage($element, isset($node['longDescription']), $context);
+        $fallback = LinkCarriers::deniedImage($element, isset($node['longDescription']), $context);
         $context->diagnostics = $diagnostics;
 
         return Breaks::withoutSources(Whitespace::withoutSources($fallback), $context);

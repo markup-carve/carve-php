@@ -43,7 +43,7 @@ abstract class RenderTestCase extends TestCase
      */
     protected static function doc(array ...$children): array
     {
-        return ['type' => 'document', 'astVersion' => '2.0', 'children' => $children];
+        return ['type' => 'document', 'astVersion' => '3.0', 'children' => $children];
     }
 
     /**

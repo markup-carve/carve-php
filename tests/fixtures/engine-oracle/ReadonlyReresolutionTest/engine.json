@@ -1,0 +1,57 @@
+{
+    "notes reversed": {
+        "html": "<p>A<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a> and B<a id=\"fnref2\" href=\"#fn2\" role=\"doc-noteref\"><sup>2</sup></a> and <a id=\"fnref3\" href=\"#fn3\" role=\"doc-noteref\"><sup>3</sup></a>.</p>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>First.<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference 1\">↩<sup>1</sup></a> <a href=\"#fnref1-2\" role=\"doc-backlink\" aria-label=\"Back to reference 2\">↩<sup>2</sup></a></p>\n    </li>\n    <li id=\"fn2\">\n      <p>Second<a id=\"fnref1-2\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a>.<a href=\"#fnref2\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n    <li id=\"fn3\">\n      <p>inline<a href=\"#fnref3\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>",
+        "diagnostics": [],
+        "suppressedDiagnostics": 0
+    },
+    "notes with a new first mark": {
+        "html": "<p>New<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a><a id=\"fnref2\" href=\"#fn2\" role=\"doc-noteref\"><sup>2</sup></a></p>\n<p>A<a id=\"fnref3\" href=\"#fn3\" role=\"doc-noteref\"><sup>3</sup></a> and B<a id=\"fnref1-2\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a> and <a id=\"fnref4\" href=\"#fn4\" role=\"doc-noteref\"><sup>4</sup></a>.</p>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>Second<a id=\"fnref3-2\" href=\"#fn3\" role=\"doc-noteref\"><sup>3</sup></a>.<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference 1\">↩<sup>1</sup></a> <a href=\"#fnref1-2\" role=\"doc-backlink\" aria-label=\"Back to reference 2\">↩<sup>2</sup></a></p>\n    </li>\n    <li id=\"fn2\">\n      <p>in<a href=\"#fnref2\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n    <li id=\"fn3\">\n      <p>First.<a href=\"#fnref3\" role=\"doc-backlink\" aria-label=\"Back to reference 1\">↩<sup>1</sup></a> <a href=\"#fnref3-2\" role=\"doc-backlink\" aria-label=\"Back to reference 2\">↩<sup>2</sup></a></p>\n    </li>\n    <li id=\"fn4\">\n      <p>inline<a href=\"#fnref4\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>",
+        "diagnostics": [],
+        "suppressedDiagnostics": 0
+    },
+    "note definition dropped": {
+        "html": "<p>A[^a] and B<a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a> and <a id=\"fnref2\" href=\"#fn2\" role=\"doc-noteref\"><sup>2</sup></a>.</p>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>Second[^a].<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n    <li id=\"fn2\">\n      <p>inline<a href=\"#fnref2\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>",
+        "diagnostics": [],
+        "suppressedDiagnostics": 0
+    },
+    "caption numbers after a dropped figure": {
+        "html": "<figure id=\"p2\">\n  <img src=\"b.png\" alt=\"b\">\n  <figcaption>Figure 1: two</figcaption>\n</figure>\n<p>See <a href=\"#p2\">Figure 1</a>.</p>",
+        "diagnostics": [],
+        "suppressedDiagnostics": 0
+    },
+    "a new numbered figure and its cross-reference": {
+        "html": "<figure id=\"p0\">\n  <img src=\"n.png\" alt=\"n\">\n  <figcaption>Figure 1: new</figcaption>\n</figure>\n<p><a href=\"#p0\">Figure 1</a></p>\n<p><span class=\"math display\" role=\"math\">\\[x\\]</span> <span class=\"equation-number\">Eq. 1</span></p>\n<figure id=\"p1\">\n  <img src=\"a.png\" alt=\"a\">\n  <figcaption>Figure 2: one</figcaption>\n</figure>\n<figure id=\"p2\">\n  <img src=\"b.png\" alt=\"b\">\n  <figcaption>Figure 3: two</figcaption>\n</figure>\n<p>See <a href=\"#p2\">Figure 3</a>.</p>",
+        "diagnostics": [],
+        "suppressedDiagnostics": 0
+    },
+    "link definition dropped and a heading link": {
+        "html": "<section id=\"Target\">\n  <h1>Target</h1>\n  <p>[x][] and <a href=\"#Target\">Target</a>.</p>\n</section>",
+        "diagnostics": [],
+        "suppressedDiagnostics": 0
+    },
+    "link definition added": {
+        "html": "<p><a href=\"/new\" title=\"New\">x</a> here.</p>\n<p><a href=\"/new\" title=\"New\">again</a></p>",
+        "diagnostics": [],
+        "suppressedDiagnostics": 0
+    },
+    "abbreviation definition replaced": {
+        "html": "<p><abbr title=\"New\">HTML</abbr> here.</p>\n<p><abbr title=\"New\">HTML</abbr></p>",
+        "diagnostics": [],
+        "suppressedDiagnostics": 0
+    },
+    "heading ids and their cross-references": {
+        "html": "<section id=\"A\">\n  <h1>A</h1>\n</section>\n<section id=\"A-2\">\n  <h1>A</h1>\n  <p>See <a href=\"#A\">A</a>.</p>\n</section>",
+        "diagnostics": [],
+        "suppressedDiagnostics": 0
+    },
+    "a caption number in a heading of the caption": {
+        "html": "<figure id=\"f\">\n  <img src=\"a.png\" alt=\"a\">\n  <figcaption>\n    <h1 id=\"Figure\">Figure 1</h1>\n  </figcaption>\n</figure>\n<p><a href=\"#f\">Figure 1</a></p>\n<p>Text.</p>",
+        "diagnostics": [],
+        "suppressedDiagnostics": 0
+    },
+    "block image reference reversed": {
+        "html": "<img src=\"/i.png\" alt=\"a\">",
+        "diagnostics": [],
+        "suppressedDiagnostics": 0
+    }
+}

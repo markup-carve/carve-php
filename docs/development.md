@@ -21,3 +21,22 @@ run; other finds (fmt changes the HTML, fmt is not idempotent, a refusal) are li
 `composer fuzz -- replay SEED KIND INDEX` prints one input, `minimize SEED KIND INDEX SIGNATURE` shrinks it.
 
 The conformance data in `spec/` is a copy of the specification at the commit named in `spec/PINNED`.
+
+## Type ratchet
+
+`php scripts/check-type-ratchet.php` counts type debt in `src/` and fails unless the counts equal
+`tests/PublicApi/type-ratchet-baseline.json`. After removing debt, lower the baseline with `--write-baseline`; it refuses
+to write a count that rose. In CI neither that file nor `tests/PublicApi/phpstan-max-baseline.neon` may rise against the
+base branch.
+
+| Counter                | Counts                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| `mixed`                | `mixed` in types and docblocks                                                             |
+| `undocumented_array`   | an `array` type with no element type in its docblock                                       |
+| `static_methods`       | static methods                                                                             |
+| `static_properties`    | static properties and `static` variables                                                   |
+| `kind_compares`        | a string compared with a node kind (`->type`, `['kind']`, `$type`, match and switch arms)  |
+| `files_over_800_lines` | source files longer than 800 lines                                                         |
+
+`source` counts all of `src/`, `public` only the classes `tests/PublicApi/PublicSurface.php` lists. A new public static
+method needs an entry with its reason in `tests/PublicApi/type-ratchet-allowances.json`.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -85,15 +86,15 @@ final class ProfileSilentNodeReportTest extends TestCase
     #[DataProvider('cases')]
     public function testSilentNodesAreReported(string $input, string $profile, string $html, array $reports): void
     {
-        $result = Carve::renderWithDiagnostics($input, ['profile' => $profile]);
+        $result = Carve::renderWithDiagnostics($input, ...Opts::render(['profile' => $profile]));
 
         self::assertSame($html, $result->html);
         $got = [];
         foreach ($result->diagnostics as $diagnostic) {
             self::assertSame('profile-construct-degraded', $diagnostic->code);
-            $before = substr($input, 0, $diagnostic->startOffset);
+            $before = substr($input, 0, $diagnostic->range?->startOffset);
             $line = substr_count($before, "\n") + 1;
-            $column = $diagnostic->startOffset - (int)strrpos("\n" . $before, "\n") + 1;
+            $column = $diagnostic->range?->startOffset - (int)strrpos("\n" . $before, "\n") + 1;
             $got[] = $line . ':' . $column . ' '
                 . substr($diagnostic->message, (int)strrpos($diagnostic->message, ' ') + 1, -1);
         }
@@ -102,9 +103,12 @@ final class ProfileSilentNodeReportTest extends TestCase
 
     public function testMaxLossesKeepsTheFirstLossInSourceOrder(): void
     {
-        $result = Carve::renderWithDiagnostics("> # H\n>\n> %%%\n> x\n> %%%\n", ['profile' => 'comment', 'maxLosses' => 1]);
+        $result = Carve::renderWithDiagnostics(
+            "> # H\n>\n> %%%\n> x\n> %%%\n",
+            ...Opts::render(['profile' => 'comment', 'maxLosses' => 1]),
+        );
 
         self::assertCount(1, $result->diagnostics);
-        self::assertSame(2, $result->diagnostics[0]->startOffset);
+        self::assertSame(2, $result->diagnostics[0]->range?->startOffset);
     }
 }

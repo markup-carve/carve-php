@@ -35,7 +35,7 @@ final class DerivedTextBudgetTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'srcByteLength' => 1000000000,
             'stages' => ['referenceResolution', 'tableAlignment'],
             'children' => [

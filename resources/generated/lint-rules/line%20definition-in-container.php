@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['363820d98681036b'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['363820d98681036b'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['6ef9536b81c3aae6'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['6ef9536b81c3aae6'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -40,7 +40,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['168de91302c9e4bd'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['168de91302c9e4bd'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -55,7 +55,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['ad60fbe565ab7bf7'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['ad60fbe565ab7bf7'] = function (stdClass $record) : mixed {
         $list = $this->field('ancestors', $record);
         if (!is_array($list)) {
             return false;
@@ -81,7 +81,7 @@ return function (): array {
 
         return false;
     };
-    $functions['dfb5b77ba135270a'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['dfb5b77ba135270a'] = function (stdClass $record) : mixed {
         if (self::truthy(in_array($record->leaf ?? null, self::set(array (
   0 => 'definition_term',
   1 => 'line',
@@ -89,16 +89,16 @@ return function (): array {
 )), true)) === false) {
             return false;
         }
-        if (self::truthy((self::truthy($functions['363820d98681036b']($record)) && self::truthy((self::truthy((self::truthy($this->field('lazy', $record)) && self::truthy(self::containsValue($this->field('ancestors', $record), 'block_quote')))) || self::truthy($functions['6ef9536b81c3aae6']($record)))))) === false) {
+        if (self::truthy((self::truthy($this->generatedRuleCache['line definition-in-container']['363820d98681036b']($record)) && self::truthy((self::truthy((self::truthy($this->field('lazy', $record)) && self::truthy(self::containsValue($this->field('ancestors', $record), 'block_quote')))) || self::truthy($this->generatedRuleCache['line definition-in-container']['6ef9536b81c3aae6']($record)))))) === false) {
             return false;
         }
         if (self::truthy((!self::truthy(self::containsValue($this->field('ancestors', $record), 'footnote')))) === false) {
             return false;
         }
-        if (self::truthy((!self::truthy((self::truthy((($record->leaf ?? null) === ('definition_term'))) && self::truthy((!self::truthy($record->leaf_first ?? null))) && self::truthy((!self::truthy($functions['168de91302c9e4bd']($record)))))))) === false) {
+        if (self::truthy((!self::truthy((self::truthy((($record->leaf ?? null) === ('definition_term'))) && self::truthy((!self::truthy($record->leaf_first ?? null))) && self::truthy((!self::truthy($this->generatedRuleCache['line definition-in-container']['168de91302c9e4bd']($record)))))))) === false) {
             return false;
         }
-        if (self::truthy((self::truthy($functions['168de91302c9e4bd']($record)) || self::truthy($functions['ad60fbe565ab7bf7']($record)))) === false) {
+        if (self::truthy((self::truthy($this->generatedRuleCache['line definition-in-container']['168de91302c9e4bd']($record)) || self::truthy($this->generatedRuleCache['line definition-in-container']['ad60fbe565ab7bf7']($record)))) === false) {
             return false;
         }
         return true;

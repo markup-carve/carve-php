@@ -38,7 +38,7 @@ final class PassMemo
     /**
      * @var int The trials of one pass that are kept for a test; a pass with more runs again.
      */
-    private const MAX_WHOLE_TESTS = 8;
+    public const MAX_WHOLE_TESTS = 8;
 
     /**
      * @var list<\MarkupCarve\Carve\Writer\Check\PassRecord> The passes this group repair ran.
@@ -57,8 +57,8 @@ final class PassMemo
     {
         $start = PassState::take($w);
         foreach ($this->records as $record) {
-            if ($record->step === $step && $this->matches($w, $record, $start) && self::fits($w, $record)) {
-                self::replay($w, $record, $start);
+            if ($record->step === $step && $this->matches($w, $record, $start) && $w->passMemoState()->fits($record)) {
+                $w->passMemoState()->replay($record, $start);
 
                 return;
             }
@@ -96,173 +96,6 @@ final class PassMemo
                 self::mergeTrace($outer, $trace);
             }
             $w->pass = $outer;
-        }
-    }
-
-    /**
-     * C2-W-125: a pass without `wholeTrials` stands in for one with it where each trial it read the switch for gives
-     * no tree and leaves the writer as `isAsked` puts it back: the pass with the switch then runs the same rounds.
-     */
-    private static function wholeStandsIn(WriterState $w, PassRecord $record): bool
-    {
-        if (!$w->wholeTrials || $record->wholeTrials) {
-            return false;
-        }
-        if (!$record->wholeTaken) {
-            $record->whole = self::runWholeTests($w, $record->trace->wholeTests);
-            $record->wholeTaken = true;
-        }
-
-        return $record->whole !== null;
-    }
-
-    /**
-     * Keeps a trial a pass without `wholeTrials` read the switch for, with the writer as it stands.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param \Closure(): bool $gives
-     */
-    public static function noteWholeTest(WriterState $w, Closure $gives): void
-    {
-        $pass = $w->pass;
-        if ($pass === null || $pass->wholeTests === null) {
-            return;
-        }
-        if (count($pass->wholeTests) >= self::MAX_WHOLE_TESTS) {
-            $pass->wholeTests = null;
-
-            return;
-        }
-        $pass->wholeTests[] = new WholeTest(PassState::take($w), $w->linkPlaced, [$w->shared->parses, $w->shared->chars], $gives);
-    }
-
-    /**
-     * Runs `givesTree` for each kept trial from the writer as it stood there, on a parse cache and trace of its own,
-     * and puts the writer back. The parses it made, or null where a trial gives the tree or changes the writer.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\WholeTest>|null $tests
-     *
-     * @return list<array{string, bool, bool}>|null
-     */
-    private static function runWholeTests(WriterState $w, ?array $tests): ?array
-    {
-        if ($tests === null) {
-            return null;
-        }
-        if ($tests === []) {
-            return [];
-        }
-        $current = PassState::take($w);
-        $linkPlaced = $w->linkPlaced;
-        $cache = $w->shared->parseCache;
-        $pass = $w->pass;
-        $work = [$w->shared->parses, $w->shared->chars];
-        $charges = [];
-        try {
-            foreach ($tests as $test) {
-                $test->state->restore($w);
-                $w->linkPlaced = $test->linkPlaced;
-                [$w->shared->parses, $w->shared->chars] = $test->work;
-                $w->shared->parseCache = new ParseCache($cache->kept);
-                $w->pass = new PassTrace();
-                $idle = !($test->gives)() && !$w->exhausted()
-                    && self::sameBesideTrial($test->state, PassState::take($w)) && self::same($test->linkPlaced, $w->linkPlaced);
-                if (!$idle) {
-                    return null;
-                }
-                array_push($charges, ...$w->pass->charges);
-            }
-
-            return $charges;
-        } finally {
-            $current->restore($w);
-            $w->linkPlaced = $linkPlaced;
-            [$w->shared->parses, $w->shared->chars] = $work;
-            $w->shared->parseCache = $cache;
-            $w->pass = $pass;
-        }
-    }
-
-    /**
-     * Puts the writer where the recorded pass left it, with what the pass added and charged.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param \MarkupCarve\Carve\Writer\Check\PassRecord $known
-     * @param \MarkupCarve\Carve\Writer\Check\PassState $start
-     */
-    private static function replay(WriterState $w, PassRecord $known, PassState $start): void
-    {
-        $whole = self::wholeStandsIn($w, $known);
-        $known->end->restore($w);
-        // The members the start holds beyond the record's are members the pass never found absent (`bracedFits`).
-        $w->bracedAnyway += $start->bracedAnyway;
-        if ($w->pass !== null) {
-            $w->pass->braced += $known->trace->braced;
-        }
-        foreach ($known->placed as $id => $offsets) {
-            foreach ($offsets as $at) {
-                $w->linkPlaced[$id][$at] = true;
-            }
-        }
-        foreach ($known->trace->logged as $trials) {
-            self::logTrials($w, $trials);
-        }
-        $w->trialsRetested = $known->retested;
-        // The parses the pass would make again are charged as `parseChunk` charges them; a kept tree makes none.
-        foreach ($known->trace->charges as [$source, $parsed, $cacheable]) {
-            self::chargeParse($w, $source, $parsed, $cacheable);
-        }
-        if ($whole) {
-            foreach ($known->whole ?? [] as [$source, $parsed, $cacheable]) {
-                self::chargeParse($w, $source, $parsed, $cacheable);
-            }
-        }
-        $w->shared->parses += $known->trace->skipped[0];
-        $w->shared->chars += $known->trace->skipped[1];
-    }
-
-    /**
-     * C2-W-133: what `parseChunk` charges for `source` where a replayed pass of the repair stands for the parse. `parsed`
-     * is whether that parse made a tree the cache could keep; the tree is parsed again only where the cache keeps it, so a
-     * long chain of rounds does not hold a tree per round.
-     */
-    public static function chargeParse(WriterState $w, string $source, bool $parsed, bool $cacheable): void
-    {
-        $cache = $w->shared->parseCache;
-        $known = $cacheable && array_key_exists($source, $cache->trees);
-        if ($known && $cache->trees[$source] !== null) {
-            return;
-        }
-        if (!$known) {
-            $w->shared->parses++;
-            $w->shared->chars += strlen($source);
-        }
-        if ($cacheable && $parsed) {
-            $cache->remember($source, static fn (): Node => Compare::sourceTree($w, $source), $known);
-        }
-    }
-
-    /**
-     * Records a parse that a pass of the repair makes, for a pass that stands in for it; the index of the charge.
-     */
-    public static function noteCharge(WriterState $w, string $source, bool $cacheable): ?int
-    {
-        if ($w->pass === null) {
-            return null;
-        }
-        $w->pass->charges[] = [$source, false, $cacheable];
-
-        return count($w->pass->charges) - 1;
-    }
-
-    /**
-     * A short tree that `parseChunk` keeps is kept for the pass that stands in for this one too.
-     */
-    public static function keepCharged(WriterState $w, ?int $charge, bool $cacheable): void
-    {
-        if ($charge !== null && $cacheable && $w->pass !== null && isset($w->pass->charges[$charge])) {
-            $w->pass->charges[$charge][1] = true;
         }
     }
 
@@ -310,11 +143,11 @@ final class PassMemo
         ) {
             return false;
         }
-        if ($record->trace->checks !== [] && !self::closedAtChecks($w, $record)) {
+        if ($record->trace->checks !== [] && !$w->passMemoState()->closedAtChecks($record)) {
             return false;
         }
 
-        return self::sameStart($record, $start) && (!$whole || self::wholeStandsIn($w, $record));
+        return self::sameStart($record, $start) && (!$whole || $w->passMemoState()->wholeStandsIn($record));
     }
 
     /**
@@ -372,65 +205,13 @@ final class PassMemo
     }
 
     /**
-     * A log that is none, retested or past its cap stays closed to a retest whatever is logged after. Whether the log
-     * of `w` would be closed at each check of the recorded pass: it grows by the trials the pass logged before it.
-     */
-    private static function closedAtChecks(WriterState $w, PassRecord $record): bool
-    {
-        $saved = $w->trialLog;
-        if ($saved === null || $w->trialsRetested) {
-            return true;
-        }
-        try {
-            $logged = 0;
-            foreach ($record->trace->checks as $check) {
-                for (; $logged < $check; $logged++) {
-                    self::logInto($w, $record->trace->logged[$logged]);
-                }
-                if (count($w->trialLog ?? []) <= Round::MAX_RETESTED_TRIALS) {
-                    return false;
-                }
-            }
-
-            return true;
-        } finally {
-            $w->trialLog = $saved;
-        }
-    }
-
-    /**
-     * Notes a check that found the trial log closed to a retest.
-     */
-    public static function noteLogClosed(WriterState $w): void
-    {
-        if ($w->pass !== null) {
-            $w->pass->checks[] = count($w->pass->logged);
-        }
-    }
-
-    /**
-     * Whether the recorded work fits what the limit of the repair leaves, so the rounds would not have stopped early.
-     */
-    private static function fits(WriterState $w, PassRecord $record): bool
-    {
-        $whole = 0;
-        if (self::wholeStandsIn($w, $record)) {
-            foreach ($record->whole ?? [] as [$source]) {
-                $whole += strlen($source);
-            }
-        }
-
-        return $record->budget === PHP_INT_MAX || $w->shared->chars + $record->chars + $whole <= $record->budget;
-    }
-
-    /**
      * Whether two snapshots hold the same state beside the fields `isAsked` puts back after its trials, which
      * `givesTree` may leave changed (`escapes`, `escaped`, `lines`, `starts`).
      *
      * @param \MarkupCarve\Carve\Writer\Check\PassState $a
      * @param \MarkupCarve\Carve\Writer\Check\PassState $b
      */
-    private static function sameBesideTrial(PassState $a, PassState $b): bool
+    public static function sameBesideTrial(PassState $a, PassState $b): bool
     {
         $fields = $b->fields();
         foreach ($a->fields() as $at => $value) {
@@ -440,72 +221,6 @@ final class PassMemo
         }
 
         return true;
-    }
-
-    /**
-     * The trials a pass hands to `logTrials`, in its order: a replayed pass logs them into the log of the pass it
-     * stands for.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $trials
-     */
-    private static function noteLogged(WriterState $w, array $trials): void
-    {
-        if ($w->pass !== null) {
-            $w->pass->logged[] = $trials;
-        }
-    }
-
-    /**
-     * Notes that the pass read one of its switches (`READ_*`).
-     */
-    public static function noteRead(WriterState $w, int $read): void
-    {
-        if ($w->pass !== null) {
-            $w->pass->reads |= $read;
-        }
-    }
-
-    /**
-     * Records each trial and escape a `wholeTrials` pass asks for once, in the order the rounds asked for it.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $trials
-     */
-    public static function logTrials(WriterState $w, array $trials): void
-    {
-        self::noteLogged($w, $trials);
-        self::logInto($w, $trials);
-    }
-
-    /**
-     * Adds the trials to the log of a `wholeTrials` pass, each once, up to its cap.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $trials
-     */
-    private static function logInto(WriterState $w, array $trials): void
-    {
-        if ($w->trialLog === null) {
-            return;
-        }
-        foreach ($trials as $trial) {
-            // Past the cap the pass is not retested, so the log stops growing and stays short.
-            if (count($w->trialLog) > Round::MAX_RETESTED_TRIALS) {
-                return;
-            }
-            $known = false;
-            foreach ($w->trialLog as $entry) {
-                if ($entry->node === $trial->node && $entry->at === $trial->at) {
-                    $known = true;
-
-                    break;
-                }
-            }
-            if (!$known) {
-                $w->trialLog[] = $trial;
-            }
-        }
     }
 
     /**

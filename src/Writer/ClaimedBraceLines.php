@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 
@@ -12,61 +14,65 @@ use MarkupCarve\Carve\Block\LineShapes;
  * block below, the first of them holding an inline node. That line takes the row-one backslash, which gives no kind;
  * the first line of plain text among them reports its line kind `{`.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class ClaimedBraceLines
 {
     /**
-     * @param array<int, true> $attached The start of each block the read gave attributes.
+     * @var array<int, true> The start of each block the read gave attributes.
+     */
+    private array $attached = [];
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param array<string, true> $attached The keys of the read nodes that hold attributes, `type\0start`.
      * @param array<string, array{int, int}> $ranges The candidate range of each text, by path.
      * @param array<string, array<int, true>> $openers
      */
-    private function __construct(
-        private readonly array $attached,
+    public function __construct(
+        private readonly NodeRead $read,
+        array $attached,
         private readonly array $ranges,
         private array &$openers,
     ) {
-    }
-
-    /**
-     * @param array<string, mixed> $expected
-     * @param array<string, true> $attached The keys of the read nodes that hold attributes, `type\0start`.
-     * @param array<string, array{int, int}> $ranges
-     * @param array<string, array<int, true>> $openers
-     */
-    public static function report(array $expected, array $attached, array $ranges, array &$openers): void
-    {
-        if ($attached === [] || $ranges === []) {
-            return;
-        }
-        $starts = [];
         foreach ($attached as $key => $_) {
-            $starts[(int)substr($key, (int)strpos($key, "\0") + 1)] = true;
+            $this->attached[(int)substr($key, (int)strpos($key, "\0") + 1)] = true;
         }
-        (new self($starts, $ranges, $openers))->visit($expected, '');
     }
 
     /**
-     * @param array<mixed> $node
+     * Reports the line-start braces of each paragraph of `expected` whose claimed brace lines the read took.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $expected
+     */
+    public function report(Node $expected): void
+    {
+        if ($this->attached !== [] && $this->ranges !== []) {
+            $this->visit($expected, '');
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      */
-    private function visit(array $node, string $path): void
+    private function visit(Node $node, string $path): void
     {
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
-        if (($node['type'] ?? '') === 'paragraph') {
+        $children = $this->read->childList($node);
+        if ($this->read->is($node, NodeType::Paragraph)) {
             $this->paragraph($children, $path);
 
             return;
         }
         foreach ($children as $i => $child) {
-            if (is_array($child)) {
-                $this->visit($child, $path . '/children/' . $i);
-            }
+            $this->visit($child, $path . '/children/' . $i);
         }
     }
 
     /**
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      */
     private function paragraph(array $children, string $path): void
@@ -75,7 +81,7 @@ final class ClaimedBraceLines
         if ($start === null || !isset($this->attached[$start])) {
             return;
         }
-        $lines = self::lines($children);
+        $lines = $this->lines($children);
         if ($lines === [] || $lines[0][1]) {
             return;
         }
@@ -91,18 +97,17 @@ final class ClaimedBraceLines
     /**
      * The line kind `{`: the brace that starts each line of the leaf.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      */
     private function lineBraces(array $children, string $path): void
     {
         $start = true;
         foreach ($children as $i => $child) {
-            $type = is_array($child) ? ($child['type'] ?? '') : '';
-            if ($start && $type === 'text' && is_string($child['value'] ?? null) && str_starts_with($child['value'], '{')) {
+            if ($start && $this->read->is($child, NodeType::Text) && str_starts_with($this->read->value($child), '{')) {
                 $this->openers[$path . '/children/' . $i][0] = true;
             }
-            $start = $type === 'soft_break' || $type === 'hard_break';
+            $start = $this->isBreak($child);
         }
     }
 
@@ -110,19 +115,18 @@ final class ClaimedBraceLines
      * The leading lines of `children` whose bare form is a whole attribute block: the index of each line's first node
      * and whether that node is the whole line. Empty where no line below takes them (CC-3339).
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      *
      * @return array<int, array{int, bool}>
      */
-    private static function lines(array $children): array
+    private function lines(array $children): array
     {
         $lines = [];
         $start = 0;
         $line = '';
         foreach ($children as $i => $child) {
-            $type = is_array($child) ? ($child['type'] ?? '') : '';
-            if ($type !== 'soft_break' && $type !== 'hard_break') {
-                $bare = is_array($child) ? self::bare($child) : null;
+            if (!$this->isBreak($child)) {
+                $bare = $this->bare($child);
                 if ($bare === null) {
                     return $lines;
                 }
@@ -130,46 +134,49 @@ final class ClaimedBraceLines
 
                 continue;
             }
-            $first = $children[$start] ?? null;
-            if (!is_array($first) || !self::attributeLine($first, $line)) {
+            if (!$this->attributeLine($children[$start], $line)) {
                 return $lines;
             }
             $lines[] = [$start, $i === $start + 1];
             $start = $i + 1;
             $line = '';
         }
-
         $last = $children[$start] ?? null;
 
-        return is_array($last) && !self::attributeLine($last, $line) ? $lines : [];
+        return $last !== null && !$this->attributeLine($last, $line) ? $lines : [];
     }
 
     /**
-     * @param array<mixed> $first
+     * @param \MarkupCarve\Carve\Ast\Node $first
      * @param string $line
      */
-    private static function attributeLine(array $first, string $line): bool
+    private function attributeLine(Node $first, string $line): bool
     {
         $text = rtrim($line, " \t");
 
-        return ($first['type'] ?? '') === 'text' && str_starts_with($text, '{')
+        return $this->read->is($first, NodeType::Text) && str_starts_with($text, '{')
             && LineShapes::attributeLine($text, 0, strlen($text), new Attrs());
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     */
+    private function isBreak(Node $node): bool
+    {
+        return $this->read->isAny($node, [NodeType::SoftBreak, NodeType::HardBreak]);
     }
 
     /**
      * The bare spelling of an inline that can stand in an attribute block, or null.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private static function bare(array $node): ?string
+    private function bare(Node $node): ?string
     {
-        $type = $node['type'] ?? '';
-        $value = match ($type) {
-            'text' => $node['value'] ?? null,
-            'tag' => is_string($node['name'] ?? null) ? '#' . $node['name'] : null,
+        return match ($this->read->kind($node)) {
+            NodeType::Text => $this->read->value($node),
+            NodeType::Tag => '#' . $this->read->name($node),
             default => null,
         };
-
-        return is_string($value) ? $value : null;
     }
 }

@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Strike;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node;
+
 /**
  * The node rules of carve-js `lint/structure.ts`, first half.
  *
@@ -25,19 +33,19 @@ final class NodeRulesA
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Lint\Context $c
      *
      * @return void
      */
-    public static function substitutionArrow(array $node, string $path, Context $c): void
+    public static function substitutionArrow(Node $node, string $path, Context $c): void
     {
-        if (($node['type'] ?? null) !== 'strike') {
+        if (!$node instanceof Strike) {
             return;
         }
         foreach (Support::kids($node) as $child) {
-            if (($child['type'] ?? null) !== 'text') {
+            if (!$child instanceof Text) {
                 continue;
             }
             $raw = Support::raw($child, $c);
@@ -58,15 +66,15 @@ final class NodeRulesA
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Lint\Context $c
      *
      * @return void
      */
-    public static function bidiControl(array $node, string $path, Context $c): void
+    public static function bidiControl(Node $node, string $path, Context $c): void
     {
-        if (!in_array($node['type'] ?? null, ['text', 'code', 'code_block', 'math'], true)) {
+        if (!($node instanceof Text || $node instanceof Code || $node instanceof CodeBlock || $node instanceof Math)) {
             return;
         }
         if (str_contains($path, '/title/')) {
@@ -77,13 +85,13 @@ final class NodeRulesA
             return;
         }
         $text = substr($c->source, $range[0], $range[1] - $range[0]);
-        if ($node['type'] === 'code_block' && !isset($c->options['payload'])) {
+        if ($node instanceof CodeBlock && !isset($c->options['payload'])) {
             $feed = strpos($text, "\n");
             if ($feed === false) {
                 return;
             }
             $range[0] += $feed + 1;
-            $text = substr($text, $feed + 1, strlen(Support::str($node, 'value') ?? ''));
+            $text = substr($text, $feed + 1, strlen($node->value));
         }
         if (preg_match_all('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $text, $matches, PREG_OFFSET_CAPTURE) < 1) {
             return;
@@ -139,15 +147,15 @@ final class NodeRulesA
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Lint\Context $c
      *
      * @return void
      */
-    public static function collectFragment(array $node, string $path, Context $c): void
+    public static function collectFragment(Node $node, string $path, Context $c): void
     {
-        if (($node['type'] ?? null) === 'link' && str_starts_with(Support::str($node, 'href') ?? '', '#')) {
+        if ($node instanceof Link && str_starts_with($node->href ?? '', '#')) {
             $c->fragmentLinks[] = [$node, $path];
         }
     }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -23,7 +23,7 @@ final class PipeTableHeadCountTest extends TestCase
         $data = json_decode(
             (string)file_get_contents(__DIR__ . '/../../spec/conformance/clause-cases.json'),
             true,
-            512,
+            4096,
             JSON_THROW_ON_ERROR,
         );
         $ids = ['CC-2070', 'CC-2242', 'CC-2249', 'CC-2468', 'CC-2469', 'CC-2470', 'CC-2471', 'CC-2472', 'CC-2473', 'CC-2474'];
@@ -71,7 +71,10 @@ final class PipeTableHeadCountTest extends TestCase
         $result = Carve::formatWithDiagnostics($source);
 
         self::assertSame([], $result->diagnostics);
-        self::assertSame(self::shape(Carve::parse($source)), self::shape(Carve::parse($result->source)));
+        self::assertSame(
+            EngineOracleFixture::load('PipeTableHeadCountTest/shapes')[$source],
+            self::shape(Carve::encodeTree(Carve::parse($result->source))),
+        );
     }
 
     public function testHeadRowOfSpanMarksNeedsNoCount(): void
@@ -99,7 +102,7 @@ final class PipeTableHeadCountTest extends TestCase
     {
         $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 4096, JSON_THROW_ON_ERROR);
         $tree['children'][0]['attrs'] = ['keyValues' => [[$key, 'x']]];
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode($tree, JSON_THROW_ON_ERROR)));
 
         self::assertSame($expected, $result->source);
         self::assertSame(['field-unspellable'], array_map(static fn ($entry): string => $entry->code, $result->diagnostics));
@@ -108,7 +111,7 @@ final class PipeTableHeadCountTest extends TestCase
     /**
      * @return mixed
      */
-    private static function shape(Node $tree): mixed
+    private static function shape(string $json): mixed
     {
         $strip = static function (mixed $value) use (&$strip): mixed {
             if (!is_array($value)) {
@@ -119,6 +122,6 @@ final class PipeTableHeadCountTest extends TestCase
             return array_map($strip, $value);
         };
 
-        return $strip(json_decode(Carve::encodeTree($tree), true, 4096, JSON_THROW_ON_ERROR));
+        return $strip(json_decode($json, true, 4096, JSON_THROW_ON_ERROR));
     }
 }

@@ -32,7 +32,7 @@ final class OwnMarkBesideKindTest extends TestCase
 
         self::assertSame(
             "![xx](i)\n^ {*\\`a \\*a**} b\\`\n\n\\^ {*\\`a \\*a**} b\\`\n",
-            Carve::importHtml($html)->source,
+            Carve::importDocument($html)->source,
         );
     }
 }

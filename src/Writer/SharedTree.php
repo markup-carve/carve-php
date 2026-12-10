@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * Shares equal decoded AST subtrees while the formatter owns the tree. The writer may still vary one copy through
  * PHP's copy-on-write arrays without changing the others.
@@ -13,12 +15,22 @@ namespace MarkupCarve\Carve\Writer;
 final class SharedTree
 {
     /**
-     * @param array<mixed> $tree
+     * @param-out array<string, mixed> $tree
+     *
+     * @param array<string, mixed> $tree
      */
     public static function deduplicate(array &$tree): void
     {
         $seen = [];
-        self::visit($tree, $seen);
+        $deduplicated = $tree;
+        self::visit($deduplicated, $seen);
+        $root = [];
+        foreach ($deduplicated as $name => $value) {
+            if (is_string($name)) {
+                $root[$name] = $value;
+            }
+        }
+        $tree = $root;
     }
 
     /**
@@ -30,16 +42,18 @@ final class SharedTree
         $parts = [];
         foreach (array_keys($node) as $name) {
             $field = &$node[$name];
-            if (is_array($field) && is_string($field['type'] ?? null)) {
+            if ($field instanceof NodeType) {
+                $parts[] = [$name, 'kind', $field->value];
+            } elseif (is_array($field) && ($field['type'] ?? null) instanceof NodeType) {
                 $parts[] = [$name, 'node', self::visit($field, $seen)];
             } elseif (
                 is_array($field) && array_is_list($field) && is_array($field[0] ?? null)
-                && is_string($field[0]['type'] ?? null)
+                && ($field[0]['type'] ?? null) instanceof NodeType
             ) {
                 $children = [];
                 foreach (array_keys($field) as $at) {
                     $child = &$field[$at];
-                    $children[] = is_array($child) && is_string($child['type'] ?? null)
+                    $children[] = is_array($child) && ($child['type'] ?? null) instanceof NodeType
                         ? self::visit($child, $seen)
                         : serialize($child);
                     unset($child);

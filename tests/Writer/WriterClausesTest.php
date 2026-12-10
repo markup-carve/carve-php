@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\Test\Support\Held;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\WriterGate;
 use MarkupCarve\Carve\Writer\CarveWriteError;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -92,7 +94,7 @@ final class WriterClausesTest extends TestCase
             'C2-W-006 a list marker stays lazy in a top-level paragraph' => ["a `x\n- y` b\n", "a `x\n- y` b\n"],
         ];
 
-        return array_filter($cases, static fn (string $id): bool => !Held::has('writer-clauses/' . $id), ARRAY_FILTER_USE_KEY);
+        return $cases;
     }
 
     /**
@@ -104,8 +106,10 @@ final class WriterClausesTest extends TestCase
     #[DataProvider('formatCases')]
     public function testFormat(string $input, string $expected): void
     {
-        $this->assertSame($expected, Carve::format($input));
-        $this->assertNull(WriterGate::check($input));
+        Held::run('writer-clauses/' . $this->dataName(), function () use ($input, $expected): void {
+            $this->assertSame($expected, Carve::format($input));
+            $this->assertNull(WriterGate::check($input));
+        });
     }
 
     /**
@@ -174,7 +178,7 @@ final class WriterClausesTest extends TestCase
             ];
             $result = Writer::writeBlocksWithDiagnostics([$paragraph]);
             $this->assertSame([], $result->codes(), $after);
-            $read = TreeEncoder::decodedForWriter(Carve::parse($result->source));
+            $read = (new ReadonlyInput())->tree(Carve::parse($result->source, null, false));
             $this->assertSame([$paragraph], $read['children'], $after);
         }
     }
@@ -206,7 +210,7 @@ final class WriterClausesTest extends TestCase
         ];
         $result = Writer::writeBlocksWithDiagnostics([$paragraph]);
         $this->assertSame([], $result->codes());
-        $read = TreeEncoder::decodedForWriter(Carve::parse($result->source));
+        $read = (new ReadonlyInput())->tree(Carve::parse($result->source, null, false));
         $this->assertSame([$paragraph], $read['children']);
     }
 
@@ -223,7 +227,7 @@ final class WriterClausesTest extends TestCase
         ];
         $result = Writer::writeBlocksWithDiagnostics([$paragraph]);
         $this->assertSame([], $result->codes());
-        $read = TreeEncoder::decodedForWriter(Carve::parse($result->source));
+        $read = (new ReadonlyInput())->tree(Carve::parse($result->source, null, false));
         $this->assertEquals([$paragraph], $read['children']);
     }
 
@@ -251,10 +255,10 @@ final class WriterClausesTest extends TestCase
                 ['type' => 'text', 'value' => ' b'],
             ],
         ];
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$paragraph]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$paragraph]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame([], $result->codes());
-        $read = TreeEncoder::decodedForWriter(Carve::parse($result->source));
+        $read = (new ReadonlyInput())->tree(Carve::parse($result->source, null, false));
         $this->assertSame($tree['children'], $read['children']);
         $this->assertSame($result->source, Carve::format($result->source));
     }
@@ -290,7 +294,7 @@ final class WriterClausesTest extends TestCase
     #[DataProvider('importedLosses')]
     public function testImportedTreeLossIsReported(string $html, array $codes): void
     {
-        $this->assertSame($codes, Carve::importHtml($html)->codes());
+        $this->assertSame($codes, Carve::importDocument($html)->codes());
     }
 
     public function testC2A093SpanCountsFromMarksAreSpelled(): void
@@ -320,7 +324,7 @@ final class WriterClausesTest extends TestCase
     {
         // C2-W-134
         $this->expectException(CarveWriteError::class);
-        Carve::write(self::doc([
+        Carve::write(Opts::document(self::doc([
             [
 
                 'type' => 'paragraph',
@@ -329,7 +333,7 @@ final class WriterClausesTest extends TestCase
                     ['type' => 'code', 'value' => 'b'],
                 ],
             ],
-        ]));
+        ])));
     }
 
     public function testExtensionWithoutSourceFormWritesFallback(): void
@@ -355,12 +359,12 @@ final class WriterClausesTest extends TestCase
     public function testSidecarNumbersOverrideBareDot(): void
     {
         $tree = WriterGate::tree("1. a\n2. b\n");
-        $layout = ['nodes' => [['path' => '/children/0', 'bare' => false]]];
+        $layout = (new LayoutDecoder())->layout(['nodes' => [['path' => '/children/0', 'bare' => false]]]);
 
         // C2-L-030, C2-L-031, C2-W-127
-        $this->assertSame(". a\n. b\n", Carve::write($tree));
-        $this->assertSame("1. a\n2. b\n", Carve::write($tree, $layout));
-        $this->assertSame(". a\n. b\n", Carve::write($tree, $layout, ['normalize' => true]));
+        $this->assertSame(". a\n. b\n", Carve::write(Opts::doc($tree)));
+        $this->assertSame("1. a\n2. b\n", Carve::write(Opts::doc($tree), null, $layout));
+        $this->assertSame(". a\n. b\n", Carve::write(Opts::doc($tree), Opts::of(['normalize' => true]), $layout));
     }
 
     /**
@@ -370,6 +374,6 @@ final class WriterClausesTest extends TestCase
      */
     private static function doc(array $children): array
     {
-        return ['type' => 'document', 'astVersion' => '2.0', 'children' => $children];
+        return ['type' => 'document', 'astVersion' => '3.0', 'children' => $children];
     }
 }

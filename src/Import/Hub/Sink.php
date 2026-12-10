@@ -71,11 +71,18 @@ final class Sink
     public ?array $definitions = null;
 
     /**
-     * @param string $input The input whose text no placeholder may spell (carve#7764).
+     * The opt-in Markdown spellings of this import, with their memos.
      */
-    public function __construct(string $input = '')
+    public readonly MarkdownDialect $dialect;
+
+    /**
+     * @param string $input The input whose text no placeholder may spell (carve#7764).
+     * @param \MarkupCarve\Carve\Import\Hub\MarkdownDialect|null $dialect The outer document's, for nested content.
+     */
+    public function __construct(string $input = '', ?MarkdownDialect $dialect = null)
     {
         $this->raw = new RawPlaceholders($input);
+        $this->dialect = $dialect ?? new MarkdownDialect();
     }
 
     public static function escape(string $value): string

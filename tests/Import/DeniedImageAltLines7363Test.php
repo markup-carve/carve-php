@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -66,7 +67,7 @@ final class DeniedImageAltLines7363Test extends TestCase
     #[DataProvider('shapes')]
     public function testDeniedImageAltLines(string $html, string $source, array $codes): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         $this->assertSame($source, $result->source);
         $this->assertSame($codes, $result->codes());
@@ -74,7 +75,7 @@ final class DeniedImageAltLines7363Test extends TestCase
 
     public function testDjotSpanKeepsItsEdgeWhitespaceAsIn01(): void
     {
-        $this->assertSame("[ a ]{.c} b\n", Carve::importDocument("[ a ]{.c} b\n", ['from' => 'djot'])->source);
+        $this->assertSame("[ a ]{.c} b\n", Carve::importDocument("[ a ]{.c} b\n", ...Opts::import(['from' => 'djot']))->source);
     }
 
     public function testFallbackReadsAsTheSameTextAcrossVariants(): void
@@ -94,8 +95,8 @@ final class DeniedImageAltLines7363Test extends TestCase
             $shift = str_repeat('z', intdiv($index, 320) % 4);
             $content = "$shift$lead$nested<img src=\"javascript:x\" alt=\"$alt\">$endNested$tail";
             $text = "$shift$lead$nested" . htmlspecialchars($alt, ENT_NOQUOTES) . "$endNested$tail";
-            $image = Carve::importHtml("$open$content$close");
-            $plain = Carve::importHtml("$open$text$close");
+            $image = Carve::importDocument("$open$content$close");
+            $plain = Carve::importDocument("$open$text$close");
             $this->assertSame($plain->source, $image->source, "$index: $content");
             $this->assertNotContains('field-unspellable', $image->codes(), "$index: $content");
             $this->assertNotContains('structure-unspellable', $image->codes(), "$index: $content");

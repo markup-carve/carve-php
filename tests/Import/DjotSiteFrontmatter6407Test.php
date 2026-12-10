@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Test\Support\ImportTree;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -15,7 +17,7 @@ final class DjotSiteFrontmatter6407Test extends TestCase
 {
     public function testKeepsTheEnvelopeAsFrontmatter(): void
     {
-        $result = Carve::importDocument("---\nkey: value\n---\n\nBody.", ['from' => 'djot']);
+        $result = Carve::importDocument("---\nkey: value\n---\n\nBody.", ...Opts::import(['from' => 'djot']));
 
         self::assertSame("---\nkey: value\n---\n\nBody.\n", $result->source);
         self::assertSame('frontmatter', self::types($result)[0]);
@@ -46,7 +48,7 @@ final class DjotSiteFrontmatter6407Test extends TestCase
     #[DataProvider('envelopes')]
     public function testReadsEachEnvelopeShape(string $input): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame('frontmatter', self::types($result)[0]);
         self::assertSame('<p>Body</p>', Carve::render($result->source));
@@ -54,8 +56,8 @@ final class DjotSiteFrontmatter6407Test extends TestCase
 
     public function testKeepsBreaksAroundAnEmptyOrPlainBody(): void
     {
-        $empty = Carve::importDocument("---\n\n---\nBody", ['from' => 'djot']);
-        $plain = Carve::importDocument("---\nnot yaml\n---\nBody", ['from' => 'djot']);
+        $empty = Carve::importDocument("---\n\n---\nBody", ...Opts::import(['from' => 'djot']));
+        $plain = Carve::importDocument("---\nnot yaml\n---\nBody", ...Opts::import(['from' => 'djot']));
 
         self::assertSame(['thematic_break', 'thematic_break', 'paragraph'], self::types($empty));
         self::assertNotSame('frontmatter', self::types($plain)[0]);
@@ -63,7 +65,7 @@ final class DjotSiteFrontmatter6407Test extends TestCase
 
     public function testReportsADroppedAttributeOnItsSourceLine(): void
     {
-        $result = Carve::importDocument("---\ntitle: page\n---\n{.c}\n[^n]: note\n\nx[^n]", ['from' => 'djot']);
+        $result = Carve::importDocument("---\ntitle: page\n---\n{.c}\n[^n]: note\n\nx[^n]", ...Opts::import(['from' => 'djot']));
 
         self::assertStringStartsWith("---\ntitle: page\n---\n\n[^n]: note\n", $result->source);
         self::assertSame(
@@ -77,7 +79,7 @@ final class DjotSiteFrontmatter6407Test extends TestCase
      */
     private static function types(ImportResult $result): array
     {
-        $children = $result->document['children'] ?? null;
+        $children = ImportTree::array($result)['children'] ?? null;
         self::assertIsArray($children);
 
         return array_map(

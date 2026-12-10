@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Include;
 
 use Closure;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 
 final class FileResolver
 {
@@ -28,30 +28,40 @@ final class FileResolver
         $read = self::closure($root, $allowAbsolute);
 
         return new class ($read) implements IncludeResolver {
-            public function __construct(private Closure $read)
-            {
-            }
+            private ResolverBridge $bridge;
 
             /**
-             * @param array<string, mixed> $request
-             *
-             * @return array{text: string, id: string}|array{error: string, id?: string}
+             * @param \Closure(array<string, string|int|array<string, string|int|bool|array<int, string>>>): array<string, string> $read
              */
-            public function resolve(array $request): array
+            public function __construct(private Closure $read)
             {
-                return ($this->read)($request);
+                $this->bridge = new ResolverBridge();
+            }
+
+            public function resolve(IncludeRequest $request): IncludeResponse
+            {
+                $answer = ($this->read)($this->bridge->requestArray($request));
+
+                return $this->bridge->response($answer);
             }
         };
     }
 
+    /**
+     * The same resolver in the array form the engine's array options read.
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError For a relative or unavailable root.
+     *
+     * @return \Closure(array<string, string|int|array<string, string|int|bool|array<int, string>>>): array<string, string>
+     */
     public static function closure(string $root, bool $allowAbsolute = true): Closure
     {
         if (!str_starts_with($root, '/')) {
-            throw new OptionError('option includes: root must be absolute');
+            throw new CarveOptionError('includes', 'root must be absolute');
         }
         $canonicalRoot = realpath($root);
         if ($canonicalRoot === false || !is_dir($canonicalRoot)) {
-            throw new OptionError('option includes: root is unavailable');
+            throw new CarveOptionError('includes', 'root is unavailable');
         }
 
         return static function (array $request) use ($canonicalRoot, $allowAbsolute): array {

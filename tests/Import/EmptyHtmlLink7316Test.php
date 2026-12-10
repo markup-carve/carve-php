@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -37,7 +39,7 @@ final class EmptyHtmlLink7316Test extends TestCase
     #[DataProvider('shapes')]
     public function testEmptyLinkImport(string $html, string $source, array $codes): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         $this->assertSame($source, $result->source);
         $this->assertSame($codes, $result->codes());
@@ -45,9 +47,9 @@ final class EmptyHtmlLink7316Test extends TestCase
 
     public function testTreeHoldsTheEmptyLink(): void
     {
-        $result = Carve::importHtml('<p>a <a href="/u"></a> b</p>');
+        $result = Carve::importDocument('<p>a <a href="/u"></a> b</p>');
 
-        $this->assertSame([
+        $this->assertSame(Corpus::sorted([
             [
                 'type' => 'paragraph',
                 'children' => [
@@ -56,6 +58,6 @@ final class EmptyHtmlLink7316Test extends TestCase
                     ['type' => 'text', 'value' => ' b'],
                 ],
             ],
-        ], $result->document['children']);
+        ]), Corpus::sorted(ImportTree::array($result)['children']));
     }
 }

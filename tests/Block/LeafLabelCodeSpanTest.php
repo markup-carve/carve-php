@@ -152,7 +152,7 @@ final class LeafLabelCodeSpanTest extends TestCase
      */
     private static function blocks(string $source): array
     {
-        $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($tree);
         self::assertIsArray($tree['children']);
 

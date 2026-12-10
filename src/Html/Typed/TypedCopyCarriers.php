@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Html\Typed;
+
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeWalker;
+use WeakMap;
+
+/**
+ * C2-H-215: the roundtrip carriers of the copies an expanded view holds, as the engine's expansion pass leaves them on
+ * the nodes it places: the carriers of each copy's element, and the number of the innermost copy around each copied
+ * note mark and link.
+ *
+ * @internal
+ */
+final class TypedCopyCarriers
+{
+    /**
+     * @var \WeakMap<object, string>
+     */
+    private WeakMap $holders;
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, int>
+     */
+    private WeakMap $marks;
+
+    private TypedSnippetCarriers $element;
+
+    public function __construct()
+    {
+        $this->holders = new WeakMap();
+        $this->marks = new WeakMap();
+        $this->element = new TypedSnippetCarriers([]);
+    }
+
+    /**
+     * The element of copy `$n` of `$name` carries its carriers.
+     */
+    public function hold(InlineContent|Paragraph $holder, int $n, bool $inline, string $name, bool $included): void
+    {
+        $this->holders[$holder] = ' data-carve-snippet="' . $n . ':' . ($inline ? 'inline' : 'block') . ':$' . $name . '"'
+            . ($included ? ' data-carve-snippet-scope="include"' : '');
+    }
+
+    /**
+     * Gives the note marks and links of copy `$n` its number; those of a copy inside it keep their own.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $copy
+     * @param int $n
+     */
+    public function mark(array $copy, int $n): void
+    {
+        foreach ($copy as $node) {
+            if (!$node instanceof Node) {
+                continue;
+            }
+            foreach ((new NodeWalker($node))->walk() as $inside) {
+                if ($inside instanceof FootnoteRef || $inside instanceof InlineFootnote || $inside instanceof Link) {
+                    $this->marks[$inside] ??= $n;
+                }
+            }
+        }
+    }
+
+    /**
+     * The HTML of `$node` with the carriers of the copy whose element it is, if any.
+     */
+    public function on(Node $node, string $html): string
+    {
+        $carriers = $this->holders[$node] ?? null;
+
+        return $carriers === null ? $html : $this->element->onElement($html, $carriers, $node instanceof Link);
+    }
+
+    /**
+     * The carrier attributes of a copy's element, or ''.
+     */
+    public function of(Node $node): string
+    {
+        return $this->holders[$node] ?? '';
+    }
+
+    /**
+     * The number of the innermost copy around a note mark or link, or null.
+     */
+    public function copyOf(Node $node): ?int
+    {
+        return $this->marks[$node] ?? null;
+    }
+
+    /**
+     * A view resolved again replaces nodes; each keeps what its original carried.
+     */
+    public function carry(Node $from, Node $to): void
+    {
+        if (isset($this->holders[$from])) {
+            $this->holders[$to] = $this->holders[$from];
+        }
+        if (isset($this->marks[$from])) {
+            $this->marks[$to] = $this->marks[$from];
+        }
+    }
+
+    /**
+     * The same view read again (from its JSON): each node keeps what the node at its place carried.
+     */
+    public function along(Node $from, Node $to): void
+    {
+        $walker = new NodeWalker($from);
+        $stack = [[$from, $to]];
+        while ($stack !== []) {
+            [$f, $t] = array_pop($stack);
+            $this->carry($f, $t);
+            $fromKids = $walker->children($f);
+            $toKids = $walker->children($t);
+            if (count($fromKids) !== count($toKids)) {
+                continue;
+            }
+            foreach ($fromKids as $at => $kid) {
+                $stack[] = [$kid, $toKids[$at]];
+            }
+        }
+    }
+
+    public function isEmpty(): bool
+    {
+        return count($this->holders) === 0;
+    }
+}

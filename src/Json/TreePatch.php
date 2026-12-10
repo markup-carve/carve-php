@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use Closure;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Merge\JsonValue;
 use stdClass;
 
 /**
@@ -14,6 +14,7 @@ use stdClass;
  *
  * Values are JSON values as `json_decode()` without `$associative` gives them: an object is a `stdClass`.
  *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  * @internal
  */
 final class TreePatch
@@ -32,85 +33,71 @@ final class TreePatch
      * @param string $a The encoded tree before.
      * @param string $b The encoded tree after.
      *
-     * @return array<array<string, mixed>> The operations that turn `$a` into `$b`.
+     * @return array<array<string, Json>> The operations that turn `$a` into `$b`.
      */
     public static function diff(string $a, string $b): array
     {
         $out = [];
-        self::diffValue(self::decode($a), self::decode($b), '', $out);
+        foreach (self::operations($a, $b) as $operation) {
+            $out[] = $operation->toArray();
+        }
 
         return $out;
     }
 
     /**
-     * @param string $json The encoded tree.
-     * @param mixed $patch A list of operations.
-     * @param string|null $fingerprint The fingerprint of `$json` the patch was made against.
-     * @param \Closure(string): \MarkupCarve\Carve\Node $read The tree reader.
+     * `diff()` as operation objects.
      *
-     * @throws \MarkupCarve\Carve\Json\PatchError
+     * @param string $a The encoded tree before.
+     * @param string $b The encoded tree after.
      *
-     * @return \MarkupCarve\Carve\Node
+     * @return array<\MarkupCarve\Carve\Json\PatchOperation>
      */
-    public static function apply(string $json, mixed $patch, ?string $fingerprint, Closure $read): Node
+    public static function operations(string $a, string $b): array
     {
-        if (!is_array($patch) || !array_is_list($patch)) {
-            throw new PatchError('', 'the patch is not a list of operations');
+        $out = [];
+        $json = new JsonValue();
+        self::diffValue($json, new PatchEntryReader(), $json->decode($a), $json->decode($b), '', $out);
+
+        return $out;
+    }
+
+    /**
+     * @template TTree of object
+     *
+     * @param string $json The encoded tree.
+     * @param array<\MarkupCarve\Carve\Json\PatchOperation> $patch
+     * @param string|null $fingerprint The fingerprint of `$json` the patch was made against.
+     * @param \Closure(string): TTree $read The tree reader.
+     *
+     * @throws \MarkupCarve\Carve\Json\CarvePatchError
+     *
+     * @return TTree
+     */
+    public static function apply(string $json, array $patch, ?string $fingerprint, Closure $read): object
+    {
+        if (!array_is_list($patch)) {
+            throw new CarvePatchError('', PatchErrorReason::InvalidPatch, 'the patch is not a list of operations');
         }
         if ($fingerprint !== null) {
             $actual = self::fingerprint($json);
             if ($actual !== $fingerprint) {
-                throw new PatchError('', 'the tree has the fingerprint ' . $actual . ', not ' . $fingerprint);
+                throw new CarvePatchError(
+                    '',
+                    PatchErrorReason::StaleTree,
+                    'the tree has the fingerprint ' . $actual . ', not ' . $fingerprint,
+                );
             }
         }
-        $root = self::decode($json);
+        $root = (new JsonValue())->decode($json);
         foreach ($patch as $index => $operation) {
-            $root = self::operation($root, $operation, $index);
+            $root = self::operation($root, $operation, '/' . $index);
         }
         try {
             return $read((string)json_encode($root, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-        } catch (TreeError $e) {
-            throw new PatchError($e->pointer, 'the result is no tree: ' . $e->reason);
+        } catch (CarveTreeError $e) {
+            throw new CarvePatchError($e->path, PatchErrorReason::ResultInvalid, 'the result is no tree: ' . $e->getMessage());
         }
-    }
-
-    /**
-     * The field that makes one serialized operation invalid, checked before any replay: `op`, `path`, `value`,
-     * `from`, or null.
-     *
-     * @param mixed $operation
-     *
-     * @return string|null
-     */
-    public static function malformedField(mixed $operation): ?string
-    {
-        if ($operation instanceof stdClass) {
-            $operation = get_object_vars($operation);
-        }
-        if (!is_array($operation) || ($operation !== [] && array_is_list($operation))) {
-            return 'op';
-        }
-        if (!self::isPointer($operation['path'] ?? null)) {
-            return 'path';
-        }
-
-        return match ($operation['op'] ?? null) {
-            'add', 'replace', 'test' => array_key_exists('value', $operation) && json_encode($operation['value']) !== false
-                && self::jsonValue($operation['value'])[0] ? null : 'value',
-            'remove' => null,
-            'move', 'copy' => self::isPointer($operation['from'] ?? null) ? null : 'from',
-            default => 'op',
-        };
-    }
-
-    private static function isPointer(mixed $pointer): bool
-    {
-        return is_string($pointer) && ($pointer === '' || $pointer[0] === '/') && preg_match('/~(?![01])/', $pointer) !== 1;
-    }
-
-    private static function decode(string $json): mixed
-    {
-        return json_decode($json, false, 100000, JSON_THROW_ON_ERROR);
     }
 
     private static function escape(string $key): string
@@ -160,42 +147,50 @@ final class TreePatch
     }
 
     /**
-     * @param mixed $a
-     * @param mixed $b
+     * @param \MarkupCarve\Carve\Merge\JsonValue $json
+     * @param \MarkupCarve\Carve\Json\PatchEntryReader $entries
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $a
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $b
      * @param string $path
-     * @param array<array<string, mixed>> $out
+     * @param array<\MarkupCarve\Carve\Json\PatchOperation> $out
      *
      * @return void
      */
-    private static function diffValue(mixed $a, mixed $b, string $path, array &$out): void
-    {
+    private static function diffValue(
+        JsonValue $json,
+        PatchEntryReader $entries,
+        stdClass|array|string|float|int|bool|null $a,
+        stdClass|array|string|float|int|bool|null $b,
+        string $path,
+        array &$out,
+    ): void {
         if (self::same($a, $b)) {
             return;
         }
         if (is_array($a) && is_array($b)) {
-            self::diffList($a, $b, $path, $out);
+            self::diffList($json, $entries, $a, $b, $path, $out);
 
             return;
         }
         // Two nodes of one type are patched field by field; anything else is replaced whole.
         if (!$a instanceof stdClass || !$b instanceof stdClass || ($a->type ?? null) !== ($b->type ?? null)) {
-            $out[] = ['op' => 'replace', 'path' => $path, 'value' => $b];
+            $out[] = new PatchOperation(PatchOp::Replace, $path, $entries->value($b));
 
             return;
         }
-        $left = get_object_vars($a);
-        $right = get_object_vars($b);
+        $left = $json->members($a);
+        $right = $json->members($b);
         foreach (array_keys($left) as $key) {
             if (!array_key_exists($key, $right)) {
-                $out[] = ['op' => 'remove', 'path' => $path . '/' . self::escape((string)$key)];
+                $out[] = new PatchOperation(PatchOp::Remove, $path . '/' . self::escape((string)$key));
             }
         }
         foreach ($right as $key => $value) {
             $at = $path . '/' . self::escape((string)$key);
             if (!array_key_exists($key, $left)) {
-                $out[] = ['op' => 'add', 'path' => $at, 'value' => $value];
+                $out[] = new PatchOperation(PatchOp::Add, $at, $entries->value($value));
             } else {
-                self::diffValue($left[$key], $value, $at, $out);
+                self::diffValue($json, $entries, $left[$key], $value, $at, $out);
             }
         }
     }
@@ -203,14 +198,16 @@ final class TreePatch
     /**
      * Equal heads and tails stay; the middle is patched pairwise, then the rest is removed or added.
      *
-     * @param array<mixed> $a
-     * @param array<mixed> $b
+     * @param \MarkupCarve\Carve\Merge\JsonValue $json
+     * @param \MarkupCarve\Carve\Json\PatchEntryReader $entries
+     * @param array<array-key, Json> $a
+     * @param array<array-key, Json> $b
      * @param string $path
-     * @param array<array<string, mixed>> $out
+     * @param array<\MarkupCarve\Carve\Json\PatchOperation> $out
      *
      * @return void
      */
-    private static function diffList(array $a, array $b, string $path, array &$out): void
+    private static function diffList(JsonValue $json, PatchEntryReader $entries, array $a, array $b, string $path, array &$out): void
     {
         $na = count($a);
         $nb = count($b);
@@ -226,35 +223,23 @@ final class TreePatch
         $right = $nb - $head - $tail;
         $pairs = min($left, $right);
         for ($at = 0; $at < $pairs; $at++) {
-            self::diffValue($a[$head + $at], $b[$head + $at], $path . '/' . ($head + $at), $out);
+            self::diffValue($json, $entries, $a[$head + $at], $b[$head + $at], $path . '/' . ($head + $at), $out);
         }
         for ($at = $pairs; $at < $left; $at++) {
-            $out[] = ['op' => 'remove', 'path' => $path . '/' . ($head + $pairs)];
+            $out[] = new PatchOperation(PatchOp::Remove, $path . '/' . ($head + $pairs));
         }
         for ($at = $pairs; $at < $right; $at++) {
-            $out[] = ['op' => 'add', 'path' => $path . '/' . ($head + $at), 'value' => $b[$head + $at]];
+            $out[] = new PatchOperation(PatchOp::Add, $path . '/' . ($head + $at), $entries->value($b[$head + $at]));
         }
     }
 
     /**
-     * @param mixed $pointer
-     * @param string $at
-     *
-     * @throws \MarkupCarve\Carve\Json\PatchError
-     *
-     * @return array<string>
+     * @return array<string> The reference tokens of a pointer `PatchOperation` has checked.
      */
-    private static function pointer(mixed $pointer, string $at): array
+    private static function pointer(string $pointer): array
     {
-        if (!is_string($pointer) || ($pointer !== '' && $pointer[0] !== '/')) {
-            throw new PatchError($at, 'not a JSON pointer');
-        }
         if ($pointer === '') {
             return [];
-        }
-        // RFC 6901: `~` escapes only `0` and `1`.
-        if (preg_match('/~(?![01])/', $pointer) === 1) {
-            throw new PatchError($at, 'not a JSON pointer');
         }
 
         return array_map(
@@ -264,91 +249,28 @@ final class TreePatch
     }
 
     /**
-     * The JSON value of a patch value, or null when it is none.
-     *
-     * @return array{0: bool, 1: mixed}
-     */
-    private static function jsonValue(mixed $value): array
-    {
-        if ($value === null || is_bool($value) || is_int($value) || is_string($value)) {
-            return [true, $value];
-        }
-        if (is_float($value)) {
-            return [is_finite($value), $value];
-        }
-        if ($value instanceof stdClass) {
-            $value = get_object_vars($value);
-            $object = true;
-        } elseif (is_array($value)) {
-            $object = !array_is_list($value);
-        } else {
-            return [false, null];
-        }
-        $items = [];
-        foreach ($value as $key => $item) {
-            [$ok, $converted] = self::jsonValue($item);
-            if (!$ok) {
-                return [false, null];
-            }
-            $items[$key] = $converted;
-        }
-
-        return [true, $object ? (object)$items : array_values($items)];
-    }
-
-    /**
      * @param mixed $root
-     * @param mixed $operation
-     * @param int $index
+     * @param \MarkupCarve\Carve\Json\PatchOperation $operation
+     * @param string $at
      *
-     * @throws \MarkupCarve\Carve\Json\PatchError
+     * @throws \MarkupCarve\Carve\Json\CarvePatchError
      *
      * @return mixed
      */
-    private static function operation(mixed $root, mixed $operation, int $index): mixed
+    private static function operation(mixed $root, PatchOperation $operation, string $at): mixed
     {
-        $at = '/' . $index;
-        if ($operation instanceof stdClass) {
-            $operation = get_object_vars($operation);
-        }
-        if (!is_array($operation) || ($operation !== [] && array_is_list($operation))) {
-            throw new PatchError($at, 'not an operation');
-        }
-        $op = $operation['op'] ?? null;
-        $path = self::pointer($operation['path'] ?? null, $at . '/path');
-        $value = in_array($op, ['add', 'replace', 'test'], true) ? self::operand($operation, $at) : null;
+        $path = self::pointer($operation->path);
+        $value = $operation->value === null ? null : (new PatchEntryReader())->decoded($operation->value);
 
-        return match ($op) {
-            'add' => self::insert($root, $path, $value, $at . '/path', false),
-            'replace' => self::insert($root, $path, $value, $at . '/path', true),
-            'remove' => self::remove($root, $path, $at . '/path'),
-            'test' => self::same(self::walk($root, $path, $at . '/path'), $value)
+        return match ($operation->op) {
+            PatchOp::Add => self::insert($root, $path, $value, $at . '/path', false),
+            PatchOp::Replace => self::insert($root, $path, $value, $at . '/path', true),
+            PatchOp::Remove => self::remove($root, $path, $at . '/path'),
+            PatchOp::Test => self::same(self::walk($root, $path, $at . '/path'), $value)
                 ? $root
-                : throw new PatchError($at . '/value', 'the test failed'),
-            'move', 'copy' => self::transfer($root, $op, self::pointer($operation['from'] ?? null, $at . '/from'), $path, $at),
-            default => throw new PatchError($at . '/op', 'unknown operation ' . json_encode($op)),
+                : throw new CarvePatchError($at . '/value', PatchErrorReason::TestFailed, 'the test failed'),
+            PatchOp::Move, PatchOp::Copy => self::transfer($root, $operation->op, self::pointer((string)$operation->from), $path, $at),
         };
-    }
-
-    /**
-     * @param array<mixed> $operation
-     * @param string $at
-     *
-     * @throws \MarkupCarve\Carve\Json\PatchError
-     *
-     * @return mixed The `value` of an operation that needs one.
-     */
-    private static function operand(array $operation, string $at): mixed
-    {
-        if (!array_key_exists('value', $operation)) {
-            throw new PatchError($at . '/value', 'missing');
-        }
-        [$ok, $value] = self::jsonValue($operation['value']);
-        if (!$ok) {
-            throw new PatchError($at . '/value', 'not a JSON value');
-        }
-
-        return $value;
     }
 
     /**
@@ -357,7 +279,7 @@ final class TreePatch
      * @param string $at
      * @param bool $adding
      *
-     * @throws \MarkupCarve\Carve\Json\PatchError
+     * @throws \MarkupCarve\Carve\Json\CarvePatchError
      *
      * @return string|int The index or member name.
      */
@@ -368,20 +290,20 @@ final class TreePatch
                 return count($container);
             }
             if (preg_match('/^(0|[1-9][0-9]*)$/', $key) !== 1) {
-                throw new PatchError($at, $key . ' is no index');
+                throw new CarvePatchError($at, PatchErrorReason::MissingMember, $key . ' is no index');
             }
             $index = (int)$key;
             if ($index > count($container) || (!$adding && $index === count($container))) {
-                throw new PatchError($at, 'index ' . $key . ' is out of range');
+                throw new CarvePatchError($at, PatchErrorReason::MissingMember, 'index ' . $key . ' is out of range');
             }
 
             return $index;
         }
         if (!$container instanceof stdClass) {
-            throw new PatchError($at, 'the target has no members');
+            throw new CarvePatchError($at, PatchErrorReason::MissingMember, 'the target has no members');
         }
         if (!$adding && !property_exists($container, $key)) {
-            throw new PatchError($at, 'no member ' . $key);
+            throw new CarvePatchError($at, PatchErrorReason::MissingMember, 'no member ' . $key);
         }
 
         return $key;
@@ -443,14 +365,14 @@ final class TreePatch
      * @param array<string> $parts
      * @param string $at
      *
-     * @throws \MarkupCarve\Carve\Json\PatchError
+     * @throws \MarkupCarve\Carve\Json\CarvePatchError
      *
      * @return mixed
      */
     private static function remove(mixed $root, array $parts, string $at): mixed
     {
         if ($parts === []) {
-            throw new PatchError($at, 'the root cannot be removed');
+            throw new CarvePatchError($at, PatchErrorReason::InvalidOperation, 'the root cannot be removed');
         }
         $last = array_pop($parts);
         $parent = self::walk($root, $parts, $at);
@@ -493,19 +415,19 @@ final class TreePatch
 
     /**
      * @param mixed $root
-     * @param string $op
+     * @param \MarkupCarve\Carve\Json\PatchOp $op
      * @param array<string> $from
      * @param array<string> $path
      * @param string $at
      *
-     * @throws \MarkupCarve\Carve\Json\PatchError
+     * @throws \MarkupCarve\Carve\Json\CarvePatchError
      *
      * @return mixed
      */
-    private static function transfer(mixed $root, string $op, array $from, array $path, string $at): mixed
+    private static function transfer(mixed $root, PatchOp $op, array $from, array $path, string $at): mixed
     {
-        $moved = self::decode((string)json_encode(self::walk($root, $from, $at . '/from')));
-        if ($op === 'move') {
+        $moved = (new JsonValue())->decode((string)json_encode(self::walk($root, $from, $at . '/from')));
+        if ($op === PatchOp::Move) {
             // RFC 6902, section 4.4: a move to its own location changes nothing.
             if ($path === $from) {
                 self::walk($root, $from, $at . '/from');
@@ -513,7 +435,7 @@ final class TreePatch
                 return $root;
             }
             if (count($path) > count($from) && array_slice($path, 0, count($from)) === $from) {
-                throw new PatchError($at . '/path', 'a value cannot move into itself');
+                throw new CarvePatchError($at . '/path', PatchErrorReason::InvalidOperation, 'a value cannot move into itself');
             }
             $root = self::remove($root, $from, $at . '/from');
         }

@@ -8,7 +8,7 @@ use MarkupCarve\Carve\Node;
 
 /**
  * C2-A-173, C2-N-093: the snippet expansion rewrites the render's tree in place, but a finding points into the authored
- * tree. Every node the expansion placed names the authored node a finding on it is located at (`Node::$standsFor`), and
+ * tree. Every node the expansion placed names the authored node a finding on it is located at (`STANDS_FOR`), and
  * a node placed in a list names the use it replaced, so a path walk gives one index per use and skips what was placed.
  *
  * @internal
@@ -21,6 +21,13 @@ final class Placement
      * @var string
      */
     public const PLACED = 'snippetsPlaced';
+
+    /**
+     * Layout key of a node the expansion placed: the authored node a finding on it is located at.
+     *
+     * @var string
+     */
+    public const STANDS_FOR = 'snippetStandsFor';
 
     /**
      * Layout key of a node placed in a list: the use it stands in place of.
@@ -36,9 +43,11 @@ final class Placement
      *
      * @return \MarkupCarve\Carve\Node
      */
-    public static function standIn(Node $node): Node
+    public function standIn(Node $node): Node
     {
-        return $node->standsFor ?? $node;
+        $authored = $node->layout[self::STANDS_FOR] ?? null;
+
+        return $authored instanceof Node ? $authored : $node;
     }
 
     /**
@@ -50,7 +59,7 @@ final class Placement
      *
      * @return void
      */
-    public static function replace(Node $doc, array $nodes, Node $use): void
+    public function replace(Node $doc, array $nodes, Node $use): void
     {
         $replaced = $use->layout[self::REPLACES] ?? $use;
         $doc->layout[self::PLACED] = true;
@@ -67,43 +76,13 @@ final class Placement
      *
      * @return void
      */
-    public static function remap(Node $copy, array $copies): void
+    public function remap(Node $copy, array $copies): void
     {
-        if ($copy->standsFor !== null) {
-            $copy->standsFor = $copies[spl_object_id($copy->standsFor)] ?? $copy->standsFor;
+        foreach ([self::STANDS_FOR, self::REPLACES] as $key) {
+            $linked = $copy->layout[$key] ?? null;
+            if ($linked instanceof Node && isset($copies[spl_object_id($linked)])) {
+                $copy->layout[$key] = $copies[spl_object_id($linked)];
+            }
         }
-        $use = $copy->layout[self::REPLACES] ?? null;
-        if ($use instanceof Node && isset($copies[spl_object_id($use)])) {
-            $copy->layout[self::REPLACES] = $copies[spl_object_id($use)];
-        }
-    }
-
-    /**
-     * Whether `$node` carries a placement link.
-     *
-     * @param \MarkupCarve\Carve\Node $node
-     *
-     * @return bool
-     */
-    public static function isLinked(Node $node): bool
-    {
-        return $node->standsFor !== null || isset($node->layout[self::REPLACES]);
-    }
-
-    /**
-     * The fields of `get_object_vars($node)` without the placement links, which a copy never shares with its original.
-     *
-     * @param array<string, mixed> $vars
-     *
-     * @return array<string, mixed>
-     */
-    public static function withoutLinks(array $vars): array
-    {
-        unset($vars['standsFor']);
-        if (is_array($vars['layout'] ?? null)) {
-            unset($vars['layout'][self::REPLACES]);
-        }
-
-        return $vars;
     }
 }

@@ -304,6 +304,7 @@
       ],
       "kind": "switch",
       "default": false,
+      "short": "-h",
       "clauses": [
         "C2-T-007"
       ]
@@ -655,6 +656,7 @@
       "option": "strictLosses",
       "clauses": [
         "C2-T-026",
+        "C2-T-034",
         "C2-H-130",
         "C2-M-082"
       ]
@@ -711,6 +713,7 @@
       ],
       "kind": "switch",
       "default": false,
+      "short": "-V",
       "clauses": [
         "C2-T-007"
       ]
@@ -742,6 +745,176 @@
         "C2-T-016",
         "C2-T-030",
         "C2-T-050"
+      ]
+    }
+  ],
+  "engine_commands": [
+    {
+      "name": "call",
+      "engines": [
+        "carve-rs"
+      ],
+      "clauses": [
+        "C2-T-003"
+      ]
+    },
+    {
+      "name": "region",
+      "engines": [
+        "carve-rs"
+      ],
+      "clauses": [
+        "C2-T-003"
+      ]
+    }
+  ],
+  "engine_flags": [
+    {
+      "name": "abbreviations",
+      "commands": [
+        "import"
+      ],
+      "kind": "switch",
+      "engines": [
+        "carve-php"
+      ],
+      "clauses": [
+        "C2-T-003"
+      ]
+    },
+    {
+      "name": "color",
+      "commands": [
+        "render"
+      ],
+      "kind": "switch",
+      "engines": [
+        "carve-js",
+        "carve-php",
+        "carve-rs"
+      ],
+      "clauses": [
+        "C2-T-003"
+      ]
+    },
+    {
+      "name": "directory",
+      "commands": [
+        "import"
+      ],
+      "kind": "path",
+      "engines": [
+        "carve-js",
+        "carve-php",
+        "carve-rs"
+      ],
+      "clauses": [
+        "C2-T-003",
+        "C2-M-100"
+      ]
+    },
+    {
+      "name": "highlight",
+      "commands": [
+        "import"
+      ],
+      "kind": "switch",
+      "engines": [
+        "carve-js",
+        "carve-php"
+      ],
+      "clauses": [
+        "C2-T-003"
+      ]
+    },
+    {
+      "name": "math",
+      "commands": [
+        "import"
+      ],
+      "kind": "switch",
+      "engines": [
+        "carve-js",
+        "carve-php",
+        "carve-rs"
+      ],
+      "clauses": [
+        "C2-T-003"
+      ]
+    },
+    {
+      "name": "quote-locale",
+      "commands": [
+        "render"
+      ],
+      "kind": "string",
+      "engines": [
+        "carve-rs"
+      ],
+      "clauses": [
+        "C2-T-003",
+        "C2-X-075"
+      ]
+    },
+    {
+      "name": "strip-authored-style",
+      "commands": [
+        "render"
+      ],
+      "kind": "switch",
+      "engines": [
+        "carve-php"
+      ],
+      "clauses": [
+        "C2-T-003"
+      ]
+    },
+    {
+      "name": "superscript",
+      "commands": [
+        "import"
+      ],
+      "kind": "switch",
+      "engines": [
+        "carve-js"
+      ],
+      "clauses": [
+        "C2-T-003"
+      ]
+    },
+    {
+      "name": "to",
+      "commands": [
+        "render"
+      ],
+      "kind": "enum",
+      "values": [
+        "html",
+        "markdown",
+        "plain",
+        "ansi"
+      ],
+      "engines": [
+        "carve-js",
+        "carve-php",
+        "carve-rs"
+      ],
+      "clauses": [
+        "C2-T-003"
+      ]
+    },
+    {
+      "name": "xhtml",
+      "commands": [
+        "render"
+      ],
+      "kind": "switch",
+      "short": "-x",
+      "engines": [
+        "carve-php"
+      ],
+      "clauses": [
+        "C2-T-003"
       ]
     }
   ],
@@ -870,8 +1043,10 @@
         "CarveWriteError"
       ],
       "clauses": [
+        "C2-W-133",
         "C2-W-134",
         "C2-T-030",
+        "C2-T-034",
         "C2-T-065"
       ]
     }
@@ -1167,7 +1342,8 @@
       "always": false,
       "library": true,
       "clauses": [
-        "C2-M-081"
+        "C2-M-081",
+        "C2-W-104"
       ]
     },
     {

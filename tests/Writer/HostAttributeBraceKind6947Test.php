@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -40,14 +40,14 @@ final class HostAttributeBraceKind6947Test extends TestCase
         $written = Carve::format($source . "\n");
         self::assertSame($expected . "\n", $written);
         self::assertSame($written, Carve::format($written));
-        $tree = TreeEncoder::decodedForWriter(Carve::parse($source . "\n"));
-        self::assertTrue(TreeEquality::equal($tree, TreeEncoder::decodedForWriter(Carve::parse($written))));
+        $tree = WriterTree::of(Carve::parse($source . "\n", null, false));
+        self::assertTrue(TreeEquality::equal($tree, WriterTree::of(Carve::parse($written, null, false))));
     }
 
     #[DataProvider('sources')]
     public function testTreeWrite(string $source, string $expected): void
     {
-        $tree = TreeEncoder::decodedForWriter(Carve::parse($source . "\n"));
+        $tree = WriterTree::of(Carve::parse($source . "\n", null, false));
         self::assertSame($expected . "\n", Writer::writeWithDiagnostics($tree)->source);
     }
 }

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -38,11 +40,11 @@ final class ImageAltReadBackTest extends TestCase
     public function testATreeImageReadsBack(): void
     {
         $image = ['type' => 'image', 'src' => 'u', 'alt' => 'a [^n][a](b]) b'];
-        $tree = ['type' => 'doc', 'children' => [['type' => 'paragraph', 'role' => 'image', 'children' => [$image]]]];
+        $tree = ['type' => 'document', 'children' => [['type' => 'paragraph', 'role' => 'image', 'children' => [$image]]]];
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(WriterTree::document($tree));
         $this->assertSame([], $result->diagnostics);
-        $read = json_decode(Carve::toJson($result->source), true)['children'][0]['children'];
+        $read = json_decode(Carve::encodeTree(Carve::parse($result->source)), true)['children'][0]['children'];
         $this->assertSame([['image', 'a [^n][a](b]) b']], array_map(static fn (array $n): array => [$n['type'], $n['alt'] ?? null], $read));
     }
 
@@ -52,16 +54,17 @@ final class ImageAltReadBackTest extends TestCase
         $tree = json_decode(Carve::encodeTree($parsed->tree), true);
         $tree['children'][0]['children'][0]['alt'] = 'updated';
 
-        $this->assertSame("![updated][k]\n\n[k]: /u\n", Carve::write($tree, $parsed->layout));
+        $this->assertSame("![updated][k]\n\n[k]: /u\n", Carve::write(WriterTree::document($tree), null, $parsed->layout));
     }
 
-    public function testADecorativeReferenceImageReportsTheLoss(): void
+    public function testADecorativeReferenceImageWithAltIsRefused(): void
     {
         $parsed = Carve::parseWithLayout("![x][k]\n\n[k]: /u\n");
         $tree = json_decode(Carve::encodeTree($parsed->tree), true);
         $tree['children'][0]['children'][0]['decorative'] = true;
 
-        $result = Carve::writeWithDiagnostics($tree, $parsed->layout);
-        $this->assertSame(['field-unspellable'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        // An image with `alt` is not decorative; the writer refuses a tree no readonly node holds (carve-php#6658).
+        $this->expectException(CarveTreeError::class);
+        Carve::writeWithDiagnostics(WriterTree::document($tree), null, $parsed->layout);
     }
 }

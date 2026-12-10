@@ -43,12 +43,12 @@ final class LineBlockCommentContainerExitTest extends TestCase
     #[DataProvider('cases')]
     public function testTheLineAfterTheSpan(string $source, string $expected): void
     {
-        self::assertSame($expected, trim(Carve::toHtml($source)));
+        self::assertSame($expected, trim(Carve::render($source)));
     }
 
     public function testLazyCommentLineIsBodyText(): void
     {
-        $json = Carve::toJson("> ::: |\n> x\n> %%%\n%% c\n");
+        $json = Carve::encodeTree(Carve::parse("> ::: |\n> x\n> %%%\n%% c\n"));
 
         self::assertStringContainsString('"type":"comment","value":"%% c"', $json);
     }

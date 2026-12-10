@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\AttributeParser;
+use MarkupCarve\Carve\Attrs as BlockAttrs;
+use MarkupCarve\Carve\Merge\JsonValue;
+use UnexpectedValueException;
+
 /**
  * C2-H-224, C2-H-225: the attributes a link definition merged into a reference, which a render with `roundtrip` names in
  * `data-carve-ref-attrs` so the import can give them back to the definition.
@@ -11,6 +16,8 @@ namespace MarkupCarve\Carve\Import;
  * Tree nodes are arrays that get copied, so a node that left definition attributes out of its own carries the index of
  * that record in a temporary field; `restoreUnheld` removes the field before the tree is read.
  *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class ReferenceAttrs
@@ -51,11 +58,17 @@ final class ReferenceAttrs
      * @param string|null $key
      * @param array<string> $omit The structural names `Attrs::of` leaves out.
      *
-     * @return array{0: array<string, mixed>, 1: int|null} The fields `attrs`, `lang` and `dir`, and the record.
+     * @return array{0: array<string, Json>, 1: int|null} The fields `attrs`, `lang` and `dir`, and the record.
      */
     public function split(HtmlNode $node, ?string $key, array $omit): array
     {
-        $mapped = Attrs::of($node, $this->context, $omit);
+        $mapped = [];
+        $json = new JsonValue();
+        foreach (Attrs::of($node, $this->context, $omit) as $name => $field) {
+            if ($json->isJson($field)) {
+                $mapped[$name] = $field;
+            }
+        }
         if ($key === null) {
             $this->reportStray($node);
 
@@ -70,7 +83,7 @@ final class ReferenceAttrs
         $id = count($this->given);
         $this->given[$id] = [$key, $read];
 
-        return [self::ownAttrs($mapped, $first === false ? $read : $first), $id];
+        return [$this->ownAttrs($mapped, $first === false ? $read : $first), $id];
     }
 
     /**
@@ -84,69 +97,97 @@ final class ReferenceAttrs
     }
 
     /**
-     * Records on `node` what its definition gave it.
+     * The field that records on a node what its definition gave it, to add after its other fields.
      *
-     * @param array<string, mixed> $node
      * @param int|null $given
      *
-     * @return array<string, mixed>
+     * @return array<string, int>
      */
-    public static function tag(array $node, ?int $given): array
+    public function tag(?int $given): array
     {
-        if ($given !== null) {
-            $node[self::FIELD] = $given;
-        }
-
-        return $node;
+        return $given === null ? [] : [self::FIELD => $given];
     }
 
     /**
-     * C2-H-191: the rebuilt definition takes the attributes and the language its first element named.
+     * C2-H-191: the fields the rebuilt definition takes, the attributes and the language its first element named.
      *
-     * @param array<string, mixed> $definition
      * @param string $key
      *
-     * @return array<string, mixed>
+     * @return array{attrs?: array{id?: string, classes?: array<string>, keyValues?: array<array{0: string, 1: string}>}, lang?: string}
      */
-    public function definition(array $definition, string $key): array
+    public function definition(string $key): array
     {
         $read = $this->first[$key] ?? false;
         if ($read === false) {
-            return $definition;
+            return [];
         }
+        $fields = [];
         $attrs = $read->treeAttrs();
         if ($attrs !== null) {
-            $definition['attrs'] = $attrs;
+            $fields['attrs'] = $attrs;
         }
         if ($read->lang !== null) {
-            $definition['lang'] = $read->lang;
+            $fields['lang'] = $read->lang;
         }
 
-        return $definition;
+        return $fields;
     }
 
     /**
      * C2-H-225: where no definition of a key is rebuilt (C2-H-198, or no element of the key has a destination), the
      * attributes its carrier named stay on each reference, as without the carrier. Removes every record field.
      *
-     * @param array<array<string, mixed>> $blocks
-     * @param array<string, true> $kept The keys of the rebuilt definitions.
+     * @param array<array<string, DecodedValue>> $blocks
+     * @param array<array<string, DecodedValue>> $definitions The rebuilt definitions.
      *
-     * @return array<array<string, mixed>>
+     * @throws \UnexpectedValueException
+     *
+     * @return array<array<string, DecodedValue>>
      */
-    public function restoreUnheld(array $blocks, array $kept): array
+    public function restoreUnheld(array $blocks, array $definitions): array
     {
         if ($this->given === []) {
             return $blocks;
         }
+        $kept = [];
+        foreach ($definitions as $definition) {
+            $kept[J::str($definition, 'key')] = true;
+        }
         $values = $blocks;
         $this->restore($values, $kept);
+        $restored = [];
+        foreach ($values as $value) {
+            if (!is_array($value)) {
+                throw new UnexpectedValueException('A reference form changed a block into a scalar');
+            }
+            $restored[] = $this->fields($value);
+        }
 
-        return ReferenceForms::checkedBlocks($values);
+        return $restored;
     }
 
     /**
-     * @param array<mixed> $values
+     * @param array<array-key, DecodedValue> $value
+     *
+     * @throws \UnexpectedValueException
+     *
+     * @return array<string, DecodedValue>
+     */
+    private function fields(array $value): array
+    {
+        $fields = [];
+        foreach ($value as $key => $field) {
+            if (!is_string($key)) {
+                throw new UnexpectedValueException('A reference form changed a block field key');
+            }
+            $fields[$key] = $field;
+        }
+
+        return $fields;
+    }
+
+    /**
+     * @param array<array-key, DecodedValue> $values
      * @param array<string, true> $kept
      */
     private function restore(array &$values, array $kept): void
@@ -160,7 +201,7 @@ final class ReferenceAttrs
                 unset($value[self::FIELD]);
                 [$key, $read] = $this->given[$id];
                 if (!isset($kept[$key])) {
-                    $value = self::withDefinition($value, $read);
+                    $value = $this->withDefinition($this->fields($value), $read);
                 }
             }
             $this->restore($value, $kept);
@@ -171,14 +212,14 @@ final class ReferenceAttrs
     /**
      * Removes the record fields from a copy of the tree that another reader takes.
      *
-     * @param array<mixed> $values
+     * @param array<array-key, DecodedValue> $values
      */
-    public static function strip(array &$values): void
+    public function strip(array &$values): void
     {
         foreach ($values as &$value) {
             if (is_array($value)) {
                 unset($value[self::FIELD]);
-                self::strip($value);
+                $this->strip($value);
             }
         }
         unset($value);
@@ -195,19 +236,19 @@ final class ReferenceAttrs
      *
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
      * @param string $key
-     * @param array<string, mixed> $mapped
+     * @param array<string, Json> $mapped
      */
     private function named(HtmlNode $node, string $key, array $mapped): ?DefinitionAttrs
     {
         $value = $node->attr(self::CARRIER);
         $accepted = null;
         if ($value !== null) {
-            $read = DefinitionAttrs::read($value);
+            $read = $this->read($value);
             $reason = $this->fault($key, $read, $mapped);
             if ($reason !== null) {
                 $this->context->ignoredCarrier($node, self::CARRIER, $reason);
             } elseif ($read !== null) {
-                $accepted = $read->withHeldKeys(self::keyValues(J::attrs($mapped)));
+                $accepted = $read->withHeldKeys(J::pairs(J::attrs($mapped)));
             }
         }
         if (!array_key_exists($key, $this->first)) {
@@ -220,14 +261,14 @@ final class ReferenceAttrs
     /**
      * @param string $key
      * @param \MarkupCarve\Carve\Import\DefinitionAttrs|null $read
-     * @param array<string, mixed> $mapped
+     * @param array<string, Json> $mapped
      */
     private function fault(string $key, ?DefinitionAttrs $read, array $mapped): ?string
     {
         if ($read === null) {
             return 'the value is no attribute block';
         }
-        if (!self::holdsMerge($mapped, $read)) {
+        if (!$this->holdsMerge($mapped, $read)) {
             return 'the element does not hold the attributes of the definition';
         }
         $first = $this->first[$key] ?? null;
@@ -241,10 +282,10 @@ final class ReferenceAttrs
     /**
      * C2-H-186: the element holds what the merge of C2-H-141 gives it with these definition attributes.
      *
-     * @param array<string, mixed> $mapped
+     * @param array<string, Json> $mapped
      * @param \MarkupCarve\Carve\Import\DefinitionAttrs $read
      */
-    private static function holdsMerge(array $mapped, DefinitionAttrs $read): bool
+    private function holdsMerge(array $mapped, DefinitionAttrs $read): bool
     {
         $attrs = J::attrs($mapped);
         $classes = J::classes($attrs);
@@ -264,12 +305,12 @@ final class ReferenceAttrs
      * C2-H-225: the attributes the reference keeps, those the merge needs beside the definition's: the definition classes
      * leave the front, and an id, a language and each key equal to the definition's leave too.
      *
-     * @param array<string, mixed> $mapped
+     * @param array<string, Json> $mapped
      * @param \MarkupCarve\Carve\Import\DefinitionAttrs $read
      *
-     * @return array<string, mixed>
+     * @return array<string, Json>
      */
-    private static function ownAttrs(array $mapped, DefinitionAttrs $read): array
+    private function ownAttrs(array $mapped, DefinitionAttrs $read): array
     {
         if ($read->lang !== null && ($mapped['lang'] ?? null) === $read->lang) {
             unset($mapped['lang']);
@@ -277,7 +318,7 @@ final class ReferenceAttrs
         if (!isset($mapped['attrs'])) {
             return $mapped;
         }
-        $element = J::attrs($mapped);
+        $element = $this->attrs($mapped);
         $own = [];
         if (isset($element['id']) && $element['id'] !== $read->id) {
             $own['id'] = $element['id'];
@@ -286,10 +327,12 @@ final class ReferenceAttrs
         if ($classes !== []) {
             $own['classes'] = $classes;
         }
-        $keyValues = array_values(array_filter(
-            self::keyValues($element),
-            static fn (array $pair): bool => !self::givesKey($read->keyValues, $pair),
-        ));
+        $keyValues = [];
+        foreach (J::pairs($element) as $pair) {
+            if (!$this->givesKey($read->keyValues, $pair)) {
+                $keyValues[] = $pair;
+            }
+        }
         if ($keyValues !== []) {
             $own['keyValues'] = $keyValues;
         }
@@ -305,7 +348,7 @@ final class ReferenceAttrs
      * @param array<array{0: string, 1: string}> $given
      * @param array{0: string, 1: string} $pair
      */
-    private static function givesKey(array $given, array $pair): bool
+    private function givesKey(array $given, array $pair): bool
     {
         foreach ($given as [$key, $value]) {
             if (strtolower($key) === strtolower($pair[0]) && $value === $pair[1]) {
@@ -319,23 +362,26 @@ final class ReferenceAttrs
     /**
      * C2-H-141: the attributes the element held, the definition's first; a class both give is written once (C2-H-009).
      *
-     * @param array<string, mixed> $node
+     * @param array<string, DecodedValue> $node
      * @param \MarkupCarve\Carve\Import\DefinitionAttrs $read
      *
-     * @return array<string, mixed>
+     * @return array<string, DecodedValue>
      */
-    private static function withDefinition(array $node, DefinitionAttrs $read): array
+    private function withDefinition(array $node, DefinitionAttrs $read): array
     {
         $own = J::attrs($node);
-        $ownKeys = self::keyValues($own);
+        $ownKeys = J::pairs($own);
         $names = [];
         foreach ($ownKeys as [$name]) {
             $names[strtolower($name)] = true;
         }
-        $keyValues = [
-            ...array_filter($read->keyValues, static fn (array $pair): bool => !isset($names[strtolower($pair[0])])),
-            ...$ownKeys,
-        ];
+        $keyValues = [];
+        foreach ($read->keyValues as $pair) {
+            if (!isset($names[strtolower($pair[0])])) {
+                $keyValues[] = $pair;
+            }
+        }
+        array_push($keyValues, ...$ownKeys);
         $classes = array_values(array_unique([...$read->classes, ...J::classes($own)]));
         $id = $own['id'] ?? $read->id;
         $attrs = [];
@@ -346,7 +392,7 @@ final class ReferenceAttrs
             $attrs['classes'] = $classes;
         }
         if ($keyValues !== []) {
-            $attrs['keyValues'] = array_values($keyValues);
+            $attrs['keyValues'] = $keyValues;
         }
         unset($node['attrs']);
         if ($attrs !== []) {
@@ -360,19 +406,35 @@ final class ReferenceAttrs
     }
 
     /**
-     * @param array<string, mixed> $attrs
+     * The `attrs` object of a node.
      *
-     * @return array<array{0: string, 1: string}>
+     * @param array<string, Json> $node
+     *
+     * @return array<string, Json>
      */
-    private static function keyValues(array $attrs): array
+    private function attrs(array $node): array
     {
-        $pairs = [];
-        foreach (is_array($attrs['keyValues'] ?? null) ? $attrs['keyValues'] : [] as $pair) {
-            if (is_array($pair) && is_string($pair[0] ?? null) && is_string($pair[1] ?? null)) {
-                $pairs[] = [$pair[0], $pair[1]];
+        $value = $node['attrs'] ?? [];
+        $attrs = [];
+        foreach (is_array($value) ? $value : [] as $name => $field) {
+            if (is_string($name)) {
+                $attrs[$name] = $field;
             }
         }
 
-        return $pairs;
+        return $attrs;
+    }
+
+    /**
+     * C2-I-028: the value read as one whole attribute block with at least one part, or null.
+     */
+    private function read(string $value): ?DefinitionAttrs
+    {
+        $parts = new BlockAttrs();
+        if (!str_starts_with($value, '{') || AttributeParser::read($value, 0, strlen($value), $parts, false) !== strlen($value)) {
+            return null;
+        }
+
+        return new DefinitionAttrs($value, $parts->id, $parts->classes, $parts->pairs, $parts->lang);
     }
 }

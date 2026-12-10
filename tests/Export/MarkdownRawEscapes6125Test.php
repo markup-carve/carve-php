@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class MarkdownRawEscapes6125Test extends TestCase
@@ -25,8 +26,8 @@ final class MarkdownRawEscapes6125Test extends TestCase
         ];
         foreach ($cases as [$source, $expected]) {
             self::assertSame($expected, self::markdown($source), $source);
-            $readback = Carve::importDocument($expected, ['from' => 'gfm'])->source;
-            self::assertSame(Carve::render($source), Carve::render($readback), $source);
+            $readback = Carve::importDocument($expected, ...Opts::import(['from' => 'gfm']))->source;
+            self::assertSame(Carve::render($source), Carve::render(Opts::doc($readback)), $source);
         }
     }
 
@@ -75,7 +76,7 @@ final class MarkdownRawEscapes6125Test extends TestCase
         self::assertSame('a \\\\_x b\\_' . "\n", $markdown);
         self::assertSame(
             Carve::render($source),
-            Carve::render(Carve::importDocument($markdown, ['from' => 'gfm'])->source),
+            Carve::render(Carve::importDocument($markdown, ...Opts::import(['from' => 'gfm']))->source),
         );
     }
 

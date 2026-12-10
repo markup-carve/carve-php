@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -50,7 +51,7 @@ final class KindRescue7872Test extends TestCase
     #[DataProvider('provideTrees')]
     public function testTreeWritesWithoutLoss(array $block, string $expected): void
     {
-        $result = Carve::writeWithDiagnostics(['type' => 'document', 'astVersion' => '3.0', 'children' => [$block]]);
+        $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '3.0', 'children' => [$block]]));
 
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($expected, $result->source);
@@ -76,7 +77,7 @@ final class KindRescue7872Test extends TestCase
     #[DataProvider('provideHtml')]
     public function testHtmlImportWritesWithoutLoss(string $html, string $expected): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         $this->assertSame([], $result->codes());
         $this->assertSame($expected, $result->source);

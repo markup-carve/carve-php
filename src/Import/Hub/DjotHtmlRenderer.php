@@ -16,7 +16,9 @@ use Djot\Node\Inline\RawInline;
 use Djot\Node\Inline\Superscript;
 use Djot\Node\Node;
 use Djot\Renderer\HtmlRenderer;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\ReferenceKeys;
 
@@ -47,11 +49,9 @@ final class DjotHtmlRenderer extends HtmlRenderer
             if (!isset($first[$folded])) {
                 $first[$folded] = $name;
                 $out[$name] = $value;
-            } elseif (str_starts_with($folded, 'data-carve-')) {
-                // Import carriers added after authored attributes must keep their generated value.
+            } elseif (str_starts_with($folded, 'data-carve-') && $name === $folded) {
+                // Generated carriers use the canonical name and win over authored case variants.
                 $out[$first[$folded]] = $value;
-            } elseif ($folded === 'id' && $value === '') {
-                $out[$first[$folded]] = '';
             } elseif ($folded === 'class') {
                 $out[$first[$folded]] = trim($out[$first[$folded]] . ' ' . $value);
             }
@@ -75,6 +75,11 @@ final class DjotHtmlRenderer extends HtmlRenderer
      * @var array<string, bool>
      */
     private array $emptyFlowCache = [];
+
+    /**
+     * A dropped textless block that opens a comment range its own block does not close.
+     */
+    private ?string $openRange = null;
 
     private ?DjotBlockParser $parser = null;
 
@@ -164,24 +169,34 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
     private function emptyFlowBlock(string $html): bool
     {
-        if (preg_match('/^<(?:p|h[1-6])(?:\s[^>]*)?>/i', $html) !== 1 || strip_tags(rtrim($html, "\n")) !== '') {
+        $open = $this->openRange;
+        $this->openRange = null;
+        if (preg_match('/^<(?:p|h[1-6])(?:\s[^>]*)?>/i', $html) !== 1) {
+            return false;
+        }
+        $text = strip_tags(rtrim($html, "\n"));
+        $void = preg_match('/<(?:img|br|hr|input|svg|math)\b/i', $html) === 1;
+        // Whitespace alone is checked by the importer below, unless a void element holds the block.
+        if ($text !== '' && ($void || trim($text) !== '')) {
             return false;
         }
         // Attribute-free, textless HTML without a void element has no block the reader can retain.
-        if (!str_contains($html, '=') && preg_match('/<(?:img|br|hr|input|svg|math)\b/i', $html) !== 1) {
+        if ($text === '' && !$void && !str_contains($html, '=')) {
             return true;
         }
-        // An attributed inline span or a linked anchor keeps a paragraph even when it carries no text.
-        if (preg_match('/<(?:span|a)\b[^>]*\s[^>]*=/', $html) === 1 && !str_contains($html, 'data-carve-')) {
-            return false;
-        }
 
-        if (isset($this->emptyFlowCache[$html])) {
-            return $this->emptyFlowCache[$html];
+        // A range end is read with the dropped block that opened its range, as the importer pairs them.
+        $read = $open !== null && str_contains($html, 'comment-end') ? $open . $html : $html;
+        if (isset($this->emptyFlowCache[$read])) {
+            $dropped = $this->emptyFlowCache[$read];
+        } else {
+            $dropped = HtmlImporter::import($read)->tree->children === [];
+            if (count($this->emptyFlowCache) < 64) {
+                $this->emptyFlowCache[$read] = $dropped;
+            }
         }
-        $dropped = HtmlImporter::import($html)->tree->children === [];
-        if (count($this->emptyFlowCache) < 64) {
-            $this->emptyFlowCache[$html] = $dropped;
+        if ($dropped && str_contains($html, 'comment-start')) {
+            $this->openRange = $html;
         }
 
         return $dropped;
@@ -195,10 +210,8 @@ final class DjotHtmlRenderer extends HtmlRenderer
         $tag = 'h' . $node->getLevel();
         $body = $this->renderChildren($node);
         if ($body === '' && $node->getParent() instanceof Document) {
-            $this->reportLoss('An empty Djot heading has no Carve spelling.');
-
-            // The heading is dropped. Its attributes cannot also be an HTML-import loss.
-            return '<' . $tag . '></' . $tag . ">\n";
+            // As in djot.js output, the empty heading opens a section, so the tree keeps it and the writer reports it.
+            return '<section><' . $tag . $this->renderAttributesExcluding($node, []) . '></' . $tag . "></section>\n";
         }
         $content = $body . '</' . $tag . '>';
         if (!$node->getParent() instanceof Document) {
@@ -344,7 +357,13 @@ final class DjotHtmlRenderer extends HtmlRenderer
     private function reportLoss(string $message): void
     {
         if ($this->sink !== null) {
-            $this->sink->losses[] = new Diagnostic('structure-unspellable', 'warning', 'render-loss', $message, foreignType: 'djot');
+            $this->sink->losses[] = new Diagnostic(
+                'structure-unspellable',
+                Severity::Warning,
+                Channel::RenderLoss,
+                $message,
+                foreignType: 'djot',
+            );
         }
     }
 

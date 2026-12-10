@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Extension\ImgFence;
 use MarkupCarve\Carve\Extension\MathBlock;
 use MarkupCarve\Carve\Extension\Spoiler;
+use MarkupCarve\Carve\Extension\TabsMode;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class StandardNameSelectionTest extends TestCase
@@ -27,17 +29,17 @@ final class StandardNameSelectionTest extends TestCase
         ];
         foreach ($cases as [$name, $source, $bundle]) {
             foreach (['interactive', 'static'] as $mode) {
-                $expected = Carve::render($source, ['extensions' => [$bundle], 'mode' => $mode]);
-                self::assertSame($expected, Carve::render($source, [
+                $expected = Carve::render($source, ...Opts::render(['extensions' => [$bundle], 'mode' => $mode]));
+                self::assertSame($expected, Carve::render($source, ...Opts::render([
                     'extensions' => [$name],
                     'renderers' => [$name => 'standard'],
                     'mode' => $mode,
-                ]), $name . ' in ' . $mode . ' mode');
+                ])), $name . ' in ' . $mode . ' mode');
             }
         }
         self::assertSame("<details>\n  <summary>More</summary>\n  <p>Body.</p>\n</details>", Carve::render(
             "::: details \"More\"\nBody.\n:::\n",
-            ['extensions' => ['carve.details'], 'renderers' => ['carve.details' => 'standard']],
+            ...Opts::render(['extensions' => ['carve.details'], 'renderers' => ['carve.details' => 'standard']]),
         ));
     }
 
@@ -48,7 +50,7 @@ final class StandardNameSelectionTest extends TestCase
         foreach (['carve.spoiler', 'carve.spoilerBlock'] as $name) {
             self::assertSame(
                 "<p>A secret word.</p>\n<p><strong>Hint</strong></p>\n<p>Hidden body.</p>",
-                Carve::render($source, ['extensions' => [$name]]),
+                Carve::render($source, ...Opts::render(['extensions' => [$name]])),
                 $name,
             );
         }
@@ -57,11 +59,11 @@ final class StandardNameSelectionTest extends TestCase
     public function testCodeGroupNamedRendererAcceptsItsAriaMode(): void
     {
         $source = "::: code-group\n```js [A]\na\n```\n:::\n";
-        $expected = Carve::render($source, ['extensions' => [CodeGroup::bundle('aria')]]);
-        self::assertSame($expected, Carve::render($source, [
+        $expected = Carve::render($source, ...Opts::render(['extensions' => [CodeGroup::bundle(TabsMode::Aria)]]));
+        self::assertSame($expected, Carve::render($source, ...Opts::render([
             'extensions' => ['carve.codeGroup'],
             'renderers' => ['carve.codeGroup' => ['standard' => ['mode' => 'aria']]],
-        ]));
+        ])));
     }
 
     public function testImageFenceBundleIncludesBothNamedRenderers(): void
@@ -74,13 +76,13 @@ final class StandardNameSelectionTest extends TestCase
         foreach (['img', 'image'] as $language) {
             $source = "```$language\n<svg><rect width=\"1\" height=\"1\"/></svg>\n```\n";
             foreach (['interactive', 'static'] as $mode) {
-                $byBundle = Carve::render($source, ['extensions' => [$bundle], 'mode' => $mode]);
+                $byBundle = Carve::render($source, ...Opts::render(['extensions' => [$bundle], 'mode' => $mode]));
                 self::assertStringStartsWith('<img src="data:image/svg+xml,', $byBundle);
-                self::assertSame($byBundle, Carve::render($source, [
+                self::assertSame($byBundle, Carve::render($source, ...Opts::render([
                     'extensions' => ['carve.imgFence.' . $language],
                     'renderers' => ['carve.imgFence.' . $language => 'standard'],
                     'mode' => $mode,
-                ]));
+                ])));
             }
         }
     }

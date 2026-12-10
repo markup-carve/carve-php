@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -90,14 +91,13 @@ final class UnclosedNoteDepthCapTest extends TestCase
     {
         $source = str_repeat("\\[^[\\`[`[[^]\\[]][]\\[\n", 199);
         $paragraph = Carve::parse($source)->children[0] ?? null;
-        $this->assertNotNull($paragraph);
+        $this->assertInstanceOf(Paragraph::class, $paragraph);
         $children = $paragraph->children;
-        $this->assertNotNull($children);
 
         $this->assertCount(394, $children);
-        $this->assertSame('link', $children[392]->type);
-        $this->assertSame(4122, $children[392]->start);
-        $this->assertSame('text', $children[393]->type);
+        $this->assertSame('link', $children[392]->type()->value);
+        $this->assertSame(4122, $children[392]->pos?->startOffset);
+        $this->assertSame('text', $children[393]->type()->value);
     }
 
     public function testNoteRefusedAtTheCapLeavesRoomForALaterLink(): void
@@ -113,12 +113,11 @@ final class UnclosedNoteDepthCapTest extends TestCase
         $source = '^[a ' . str_repeat('{*', 197) . '^[b ' . str_repeat('*}', 197)
             . str_repeat('{*', 197) . '[a](u)';
         $paragraph = Carve::parse($source)->children[0] ?? null;
-        $this->assertNotNull($paragraph);
+        $this->assertInstanceOf(Paragraph::class, $paragraph);
         $children = $paragraph->children;
-        $this->assertNotNull($children);
 
-        $this->assertSame('inline_footnote', $children[1]->type);
-        $this->assertSame(398, $children[1]->start);
+        $this->assertSame('inline_footnote', $children[1]->type()->value);
+        $this->assertSame(398, $children[1]->pos?->startOffset);
     }
 
     /**

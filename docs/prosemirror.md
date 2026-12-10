@@ -69,14 +69,15 @@ assert($written->source === "== Title\n\n*bold*\n" && $written->diagnostics === 
 `convertWithDiagnostics()` takes the same input and options and returns a `WriteResult` with the nearest source and
 writer diagnostics instead of throwing on a writer loss. Its `source` and `diagnostics` fields are shown above.
 
-`toTree()` returns the tree as decoded AST JSON, and
-`toTreeWithOrigins()` also says, for each top-level block, which loaded block it came from (`null` for a block the
+`toTree()` returns the tree as a `Document`. It throws `CarveTreeError` when a host `mapping` gives a tree the reader
+refuses; `convert()` still writes such a tree with what it cannot spell reported. `toTreeWithOrigins()` returns a
+`ProseMirrorTree` that also says, for each top-level block, which loaded block it came from (`null` for a block the
 editor added), and gives the `pointers` of [Editor positions for findings](#editor-positions-for-findings).
 
 ## Application nodes
 
 Pass `mapping` to give the application's own nodes and marks a Carve node. The same table goes to both directions:
-`new ProseMirrorToCarve(['mapping' => $mapping])` and `new ProseMirrorRenderer(['mapping' => $mapping])`, and to the
+`new ProseMirrorToCarve($mapping)` and `new ProseMirrorRenderer($mapping)`, and to the
 Tiptap kit's `proseMirrorToTree(json, { mapping })` and `treeToProseMirror(tree, { mapping })` in the browser.
 
 A placeholder token (an inline atom) and a `textStyle` mark with a color, saved and loaded:
@@ -96,10 +97,10 @@ $doc = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [
     ['type' => 'text', 'text' => 'red', 'marks' => [['type' => 'textStyle', 'attrs' => ['color' => '#f00']]]],
 ]]]];
 
-$source = (new ProseMirrorToCarve(['mapping' => $mapping]))->convert($doc);
+$source = (new ProseMirrorToCarve($mapping))->convert($doc);
 assert($source === "Dear []{.placeholder name=first}, [red]{.text-style color=#f00}\n");
 
-$loaded = (new ProseMirrorRenderer(['mapping' => $mapping]))->renderSource($source);
+$loaded = (new ProseMirrorRenderer($mapping))->renderSource($source);
 assert($loaded['content'][0]['content'] === $doc['content'][0]['content']);
 ```
 
@@ -199,7 +200,7 @@ assert($bridge->pointerFor($finding->path) === '/content/1');
 
 A tree node with no ProseMirror node of its own (a span mark cell, a table section, the content of a `carveBlock`)
 gets the pointer of its nearest ancestor that has one. An inline container made from a mark points at that mark on
-the first text it covers (`/content/0/content/3/marks/0`). `toTreeWithOrigins()['pointers']` has the whole map, tree
+the first text it covers (`/content/0/content/3/marks/0`). `toTreeWithOrigins()->pointers` has the whole map, tree
 path => pointer; the kit returns the same map from `proseMirrorToTreeWithOrigins()` and resolves a path with
 `proseMirrorPointer(pointers, path)`.
 
@@ -242,8 +243,7 @@ assert($bridge->ignoredAttributes() === [
 ]);
 ```
 
-The decoded tree of `toTree()` goes to `Carve::render()` and to the Markdown, plain text and ANSI exporters as it
-is, with no `Carve::decodeTree()` in between.
+The `Document` of `toTree()` goes to `Carve::render()` and to the Markdown, plain text and ANSI exporters as it is.
 
 ## Destinations the editor would resolve
 
@@ -273,4 +273,4 @@ the 0.1 bridge tests.
 ## Moving from the 0.1 bridge
 
 The class names are the same; the schema and the calls changed. See the ProseMirror section of
-[the migration guide](migration.md).
+[the 0.1 migration guide](migration-0.1.md).

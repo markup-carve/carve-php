@@ -12,11 +12,6 @@ use ReflectionMethod;
 final class PublicSurfaceTest extends TestCase
 {
     /**
-     * @var array<string, true>
-     */
-    private const PINNED_LAG = [];
-
-    /**
      * The calls of `Carve`; a change here is an API change and needs a migration note.
      */
     public function testTheEntryCallsArePinned(): void
@@ -30,15 +25,13 @@ final class PublicSurfaceTest extends TestCase
             'diffTree', 'encodeEnvelope',
             'encodeTree', 'format',
             'formatSourcePatch', 'formatWithDiagnostics',
-            'headingId', 'importDocument', 'importHtml', 'includeDependencies', 'lint', 'mergeTree', 'migrateTree', 'parse',
+            'headingId', 'importDocument', 'includeDependencies', 'includeRegion', 'lint', 'mergeTree', 'migrateTree', 'parse',
             'parseWithDiagnostics',
             'parseWithLayout', 'plainText', 'positionOf', 'prepareLint', 'render', 'renderDiff', 'renderView', 'renderWithDiagnostics',
             'renderWithDocumentTransforms', 'renderWithTablePreservation',
-            'safeCodeFence', 'selectIncludeRegion', 'smartTypographyTree', 'sourceFingerprint', 'summarizeTreeChanges',
-            'supportsIncrementalParagraphReuse',
-            'tableGrid', 'toHtml',
-            'toJson',
-            'treeFingerprint', 'validateLayout',
+            'safeCodeFence', 'smartTypographyTree', 'sourceFingerprint', 'summarizeTreeChanges',
+            'tableGrid',
+            'treeFingerprint',
             'validateTree', 'version', 'write', 'writeTo', 'writeWithDiagnostics', 'writers',
         ], $names);
     }
@@ -50,11 +43,6 @@ final class PublicSurfaceTest extends TestCase
         $missing = [];
         foreach ($cli['library'] ?? [] as $call) {
             $name = is_array($call) ? ($call['name'] ?? null) : null;
-            if (is_string($name) && isset(self::PINNED_LAG[$name])) {
-                $this->assertFalse(method_exists(Carve::class, $name), $name . ' now exists: remove its pin lag');
-
-                continue;
-            }
             if (is_string($name) && $name !== 'createStreamingSession' && !method_exists(Carve::class, $name)) {
                 $missing[] = $name;
             }
@@ -66,7 +54,8 @@ final class PublicSurfaceTest extends TestCase
     {
         $leaks = array_values(array_filter(
             PublicSurface::referencedClasses(),
-            static fn (string $name): bool => !isset(PublicSurface::CLASSES[$name]) && !in_array($name, ['Closure', 'WeakMap'], true),
+            static fn (string $name): bool => !isset(PublicSurface::CLASSES[$name])
+                && !in_array($name, ['Closure', 'Generator', 'WeakMap'], true),
         ));
         $this->assertSame([], $leaks);
     }

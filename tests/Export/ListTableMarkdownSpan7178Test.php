@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Extension\ListTable;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -22,7 +23,7 @@ final class ListTableMarkdownSpan7178Test extends TestCase
 
     public function testReportsEachFlattenedMarkAtItsListItem(): void
     {
-        $tree = Carve::parse(self::SOURCE, ['extensions' => [ListTable::bundle()]]);
+        $tree = Carve::parse(self::SOURCE, Opts::of(['extensions' => [ListTable::bundle()]]));
         $result = (new MarkdownExporter())->export($tree);
 
         self::assertSame("|  |  |\n| --- | --- |\n| a | b |\n|  |  |\n", $result->output);
@@ -41,9 +42,9 @@ final class ListTableMarkdownSpan7178Test extends TestCase
 
     public function testStrictLossesCountsSuppressedSpanMarks(): void
     {
-        $tree = Carve::parse(self::SOURCE, ['extensions' => [ListTable::bundle()]]);
+        $tree = Carve::parse(self::SOURCE, Opts::of(['extensions' => [ListTable::bundle()]]));
         try {
-            (new MarkdownExporter())->export($tree, ['strictLosses' => true, 'maxLosses' => 1]);
+            (new MarkdownExporter())->export($tree, Opts::of(['strictLosses' => true, 'maxLosses' => 1]));
             self::fail('strictLosses accepted flattened span marks');
         } catch (CarveExportError $error) {
             self::assertSame(['table-header-row-demoted'], array_map(static fn ($d): string => $d->code, $error->diagnostics));

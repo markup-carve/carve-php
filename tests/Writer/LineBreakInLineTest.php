@@ -23,6 +23,7 @@ final class LineBreakInLineTest extends TestCase
         $b = ['type' => 'text', 'value' => 'b'];
         $soft = ['type' => 'soft_break'];
         $hard = ['type' => 'hard_break'];
+        $pos = ['startLine' => 1, 'endLine' => 1, 'startColumn' => 2, 'endColumn' => 3, 'startOffset' => 1, 'endOffset' => 2];
         $at = static fn (string $tail): string => "structure-unspellable /children/0/children/0/children/$tail";
 
         return [
@@ -36,7 +37,7 @@ final class LineBreakInLineTest extends TestCase
             'a hard break that ends the line' => [[$a, $hard], "::: |\na\\\n:::\n", []],
             'a hard break before spaces only' => [[$a, $hard, ['type' => 'text', 'value' => '  ']], "::: |\na\\\n:::\n", []],
             'a hard break before positioned spaces' => [
-                [$a, $hard, ['type' => 'text', 'value' => ' ', 'pos' => ['startOffset' => 1, 'endOffset' => 2]]],
+                [$a, $hard, ['type' => 'text', 'value' => ' ', 'pos' => $pos]],
                 "::: |\na\\\n:::\n",
                 [],
             ],
@@ -55,7 +56,7 @@ final class LineBreakInLineTest extends TestCase
     public function testABreakThatSplitsTheLineIsReported(array $children, string $source, array $losses): void
     {
         $line = ['type' => 'line', 'children' => $children];
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'line_block', 'children' => [$line]]]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'line_block', 'children' => [$line]]]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
         $this->assertSame($losses, array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics));

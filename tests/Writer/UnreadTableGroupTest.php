@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -15,7 +16,7 @@ final class UnreadTableGroupTest extends TestCase
     public function testAFootOnlyTableLedByHeaderCellsIsSpelled(): void
     {
         // carve#6664: an empty `body-rows` with a footer count of all the rows leaves no head (C2-B-187, C2-W-136).
-        $result = Carve::importHtml('<table><tfoot><tr><th>F</th></tr></tfoot></table>');
+        $result = Carve::importDocument('<table><tfoot><tr><th>F</th></tr></tfoot></table>');
         self::assertSame("{footer-rows=1 body-rows}\n|= F |\n", $result->source);
         self::assertSame([], $result->diagnostics);
     }
@@ -29,9 +30,9 @@ final class UnreadTableGroupTest extends TestCase
                 ['type' => 'cell_paragraph', 'children' => [['type' => 'text', 'value' => 'H']]],
             ],
         ];
-        $result = Carve::writeWithDiagnostics([
+        $result = Carve::writeWithDiagnostics(Opts::doc([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'table',
@@ -41,7 +42,7 @@ final class UnreadTableGroupTest extends TestCase
                     ],
                 ],
             ],
-        ]);
+        ]));
         // carve#6663: `header-rows` spells a head that holds data cells (C2-B-186, C2-W-066).
         self::assertSame("{header-rows=1}\n| H |\n", $result->source);
         self::assertSame([], $result->diagnostics);
@@ -57,10 +58,10 @@ final class UnreadTableGroupTest extends TestCase
                 ['type' => 'cell_paragraph', 'children' => [['type' => 'text', 'value' => 'x']]],
             ],
         ];
-        $result = Carve::writeWithDiagnostics([
+        $result = Carve::writeWithDiagnostics(Opts::doc([
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'table',
@@ -71,7 +72,7 @@ final class UnreadTableGroupTest extends TestCase
                     ],
                 ],
             ],
-        ]);
+        ]));
         self::assertSame("| x |\n", $result->source);
         $losses = array_map(static fn ($entry): array => [$entry->code, $entry->path], $result->diagnostics);
         self::assertSame([['structure-unspellable', '/children/0/children/0']], $losses);
@@ -80,7 +81,7 @@ final class UnreadTableGroupTest extends TestCase
     public function testARowWithNoCellIsReportedOnce(): void
     {
         $html = '<table><thead><tr><th>H</th></tr><tr></tr></thead><tbody><tr><td>a</td></tr></tbody></table>';
-        $codes = array_map(static fn ($entry): string => $entry->code, Carve::importHtml($html)->diagnostics);
+        $codes = array_map(static fn ($entry): string => $entry->code, Carve::importDocument($html)->diagnostics);
         self::assertSame(['structure-unspellable'], $codes);
     }
 }

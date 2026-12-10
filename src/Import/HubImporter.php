@@ -6,9 +6,10 @@ namespace MarkupCarve\Carve\Import;
 
 use Error;
 use Exception;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Import\Hub\AlertQuotes;
-use MarkupCarve\Carve\Import\Hub\DjotCommentSpaces;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Generated\Option\Adapter;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\Hub\DjotHtml;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviationResolution;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviations;
@@ -21,9 +22,8 @@ use MarkupCarve\Carve\Import\Hub\MarkdownDialect;
 use MarkupCarve\Carve\Import\Hub\MarkdownHtml;
 use MarkupCarve\Carve\Import\Hub\NoteKeys;
 use MarkupCarve\Carve\Import\Hub\NoteParagraphs;
-use MarkupCarve\Carve\Import\Hub\RawPlaceholders;
 use MarkupCarve\Carve\Import\Hub\Sink;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\OptionErrorReason;
 
 /**
  * Markdown, GFM and Djot import through the HTML hub (ruling of 17 November): a library renders HTML and the HTML
@@ -33,21 +33,19 @@ use MarkupCarve\Carve\OptionError;
  */
 final class HubImporter
 {
-    /**
-     * @var array<string>
-     */
-    public const FORMATS = ['markdown', 'gfm', 'djot'];
+    use HubImporterBodies;
 
     /**
-     * The optional Composer package each format renders HTML with.
+     * The optional Composer package and class each format renders HTML with.
      *
-     * @var array<string, array{0: string, 1: string}>
+     * @var array{0: string, 1: string}
      */
-    private const LIBRARIES = [
-        'markdown' => ['league/commonmark', 'League\\CommonMark\\Environment\\Environment'],
-        'gfm' => ['league/commonmark', 'League\\CommonMark\\Environment\\Environment'],
-        'djot' => ['php-collective/djot', 'Djot\\DjotConverter'],
-    ];
+    private const COMMONMARK = ['league/commonmark', 'League\\CommonMark\\Environment\\Environment'];
+
+    /**
+     * @var array{0: string, 1: string}
+     */
+    private const DJOT = ['php-collective/djot', 'Djot\\DjotConverter'];
 
     /**
      * @var array<string, string>
@@ -68,7 +66,7 @@ final class HubImporter
 
     /**
      * @param string $input
-     * @param string $format `markdown`, `gfm` or `djot`.
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format Markdown, GFM or Djot.
      * @param array<string, mixed> $options `strictLosses` (C2-M-082), `allowLosses` and `maxLosses` (C2-H-204, C2-H-205).
      * @param bool $checksTree Internal: as `HtmlImporter::import()`.
      * @param bool $math Enable dollar math for Markdown/GFM.
@@ -79,14 +77,14 @@ final class HubImporter
      * @param bool $attributes
      * @param bool $fencedDivs
      *
-     * @throws \MarkupCarve\Carve\OptionError An editor adapter other than `generic` (C2-M-102).
+     * @throws \MarkupCarve\Carve\CarveOptionError An editor adapter other than `generic` (C2-M-102).
      * @throws \MarkupCarve\Carve\Import\ImportInputError
      *
      * @return \MarkupCarve\Carve\Import\ImportResult
      */
     public static function import(
         string $input,
-        string $format,
+        ImportFormat $format,
         array $options = [],
         bool $checksTree = true,
         bool $math = false,
@@ -98,15 +96,15 @@ final class HubImporter
         ?bool $abbreviations = null,
     ): ImportResult {
         // C2-M-102: an editor adapter reads HTML only.
-        if (($options['adapter'] ?? 'generic') !== 'generic') {
-            throw new OptionError('option adapter: HTML only');
+        if (($options['adapter'] ?? Adapter::Generic->value) !== Adapter::Generic->value) {
+            throw new CarveOptionError('adapter', 'HTML only', OptionErrorReason::UnreadOption);
         }
         if (($options['listTable'] ?? false) === true) {
-            throw new OptionError('option listTable: HTML only');
+            throw new CarveOptionError('listTable', 'HTML only', OptionErrorReason::UnreadOption);
         }
         self::requireLibrary($format);
         // The Djot library breaks lines at LF and CRLF only; a lone CR becomes LF as in 0.1, keeping every offset.
-        if ($format === 'djot' && str_contains($input, "\r")) {
+        if ($format === ImportFormat::Djot && str_contains($input, "\r")) {
             $input = (string)preg_replace('/\r(?!\n)/', "\n", $input);
         }
         $sink = new Sink($input);
@@ -114,108 +112,131 @@ final class HubImporter
         $assessments = [];
         $carrierState = ['fields' => [], 'hasRaw' => true, 'lists' => []];
         try {
-            $html = $format === 'djot'
+            $html = $format === ImportFormat::Djot
                 ? DjotHtml::html($input, $sink)
                 : MarkdownHtml::html(
                     $input,
-                    $format === 'gfm',
+                    $format === ImportFormat::Gfm,
                     $sink,
                     $math,
                     $highlight,
                     $fencedDivs,
                     $attributes,
                     $inlineFootnotes,
-                    $abbreviations ?? $format === 'gfm',
+                    $abbreviations ?? $format === ImportFormat::Gfm,
                 );
         } catch (Exception|Error $e) {
-            throw new ImportInputError($format . ': ' . $e->getMessage(), 0, $e);
+            throw self::refused($format, $e);
         }
-        if ($format === 'gfm' && ($abbreviations ?? true)) {
+        if ($format === ImportFormat::Gfm && ($abbreviations ?? true)) {
             $html = GfmAbbreviations::tags($html);
         }
-        $hasAbbreviations = ($abbreviations ?? $format === 'gfm') && str_contains($html, 'data-carve-abbreviations');
+        $hasAbbreviations = ($abbreviations ?? $format === ImportFormat::Gfm) && str_contains($html, 'data-carve-abbreviations');
         // The library trees are cyclic; left to the collector they tax whatever the host runs next.
         gc_collect_cycles();
         $options = ['rawHtml' => true] + array_intersect_key($options, array_flip(['strictLosses', 'allowLosses', 'maxLosses']));
 
-        return HtmlImporter::import(
-            $html,
-            $options,
-            prepare: static function (HtmlNode $root) use ($format, $fencedDivs, $attributes, $sink, $input, &$carrierState): void {
-                $carrierState = self::prepareRoot($root, $format, $fencedDivs, $attributes, $sink, $input);
-            },
-            finish: static function (array $children) use (
-                $sink,
-                $format,
-                $math,
-                $hasAbbreviations,
-                $headingIds,
-                $input,
-                &$fixups,
-                &$carrierState,
-                $inlineFootnotes,
-                $attributes,
-            ): array {
-                $finished = self::finishChildren(
-                    $children,
+        try {
+            return HtmlImporter::import(
+                $html,
+                $options,
+                prepare: static function (HtmlNode $root) use ($format, $fencedDivs, $attributes, $sink, $input, &$carrierState): void {
+                    $carrierState = self::prepareRoot($root, $format, $fencedDivs, $attributes, $sink, $input);
+                },
+                finish: static function (array $children) use (
                     $sink,
                     $format,
                     $math,
                     $hasAbbreviations,
                     $headingIds,
                     $input,
-                    $fixups,
-                    GfmAdmonitionCarriers::consumedAll($carrierState),
-                );
-                GfmAdmonitionCarriers::restoreFields($finished, $carrierState['fields']);
-                GfmDefinitionCarriers::restoreAttrs($finished, $carrierState['lists']);
+                    &$fixups,
+                    &$carrierState,
+                    $inlineFootnotes,
+                    $attributes,
+                ): array {
+                    $finished = self::finishChildren(
+                        $children,
+                        $sink,
+                        $format,
+                        $math,
+                        $hasAbbreviations,
+                        $headingIds,
+                        $input,
+                        $fixups,
+                        GfmAdmonitionCarriers::consumedAll($carrierState),
+                    );
+                    GfmAdmonitionCarriers::restoreFields($finished, $carrierState['fields']);
+                    GfmDefinitionCarriers::restoreAttrs($finished, $carrierState['lists']);
 
-                return NoteKeys::respell($inlineFootnotes || $attributes ? MarkdownDialect::restoreNotes($finished) : $finished);
-            },
-            report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink, $format): array {
-                return array_merge($assessments, $fixups, $sink->losses, self::withoutHtmlRanges($diagnostics, $format));
-            },
-            checksTree: $checksTree,
-            gfmAbbreviationWords: $hasAbbreviations,
-            markdownEdges: $format !== 'djot',
-            djotTerminalBreak: $format === 'djot',
-            commentEmptyTerms: true,
-            djotImageAlt: $sink->djotAltCarrier,
-            sourceForms: true,
-            sourceText: $input,
-            assess: $sink->assessments === [] ? null : static function (
-                string $document,
-                array $diagnostics,
-            ) use (
-                &$fixups,
-                &$assessments,
-                $sink,
-                $format,
-            ): void {
-                $assessments = GfmAssessmentFinish::finish(
-                    $sink->assessments,
-                    array_merge(self::withoutHtmlRanges($diagnostics, $format), $fixups),
-                    $document,
-                );
-            },
-        );
+                    return NoteKeys::respell($inlineFootnotes || $attributes ? MarkdownDialect::restoreNotes($finished) : $finished);
+                },
+                report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink, $format): array {
+                    return array_merge($assessments, $fixups, $sink->losses, self::withoutHtmlRanges($diagnostics, $format));
+                },
+                checksTree: $checksTree,
+                gfmAbbreviationWords: $hasAbbreviations,
+                markdownEdges: $format !== ImportFormat::Djot,
+                djotTerminalBreak: $format === ImportFormat::Djot,
+                commentEmptyTerms: true,
+                djotImageAlt: $sink->djotAltCarrier,
+                sourceForms: true,
+                sourceText: $input,
+                referenceTooltips: $format !== ImportFormat::Djot,
+                assess: $sink->assessments === [] ? null : static function (
+                    Document $document,
+                    string $json,
+                    array $diagnostics,
+                ) use (
+                    &$fixups,
+                    &$assessments,
+                    $sink,
+                    $format,
+                ): void {
+                    $assessments = (new GfmAssessmentFinish())->finish(
+                        $sink->assessments,
+                        array_merge(self::withoutHtmlRanges($diagnostics, $format), $fixups),
+                        $document,
+                        $json,
+                    );
+                },
+            );
+        } catch (ImportInputError $e) {
+            throw $e->withFrom($format);
+        }
+    }
+
+    /**
+     * A library failure as the refusal of this import; an importer's own refusal keeps its reason.
+     */
+    private static function refused(ImportFormat $format, Exception|Error $e): ImportInputError
+    {
+        if ($e instanceof ImportInputError) {
+            return $e->withFrom($format);
+        }
+
+        return new ImportInputError($format, ImportInputReason::InvalidInput, $format->value . ': ' . $e->getMessage(), $e);
     }
 
     /**
      * The hub's own steps on the parsed HTML, before the HTML importer reads it.
      *
      * @param \MarkupCarve\Carve\Import\HtmlNode $root
-     * @param string $format
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
      * @param bool $fencedDivs
      * @param bool $attributes
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
      * @param string $input
      *
-     * @return array{fields: array<string, array<string, mixed>>, hasRaw: bool, lists: array<string, array<string, mixed>>}
+     * @return array{
+     *     fields: array<string, \MarkupCarve\Carve\Ast\Generated\Admonition>,
+     *     hasRaw: bool,
+     *     lists: array<string, \MarkupCarve\Carve\Ast\Value\Attributes>
+     * }
      */
     private static function prepareRoot(
         HtmlNode $root,
-        string $format,
+        ImportFormat $format,
         bool $fencedDivs,
         bool $attributes,
         Sink $sink,
@@ -229,9 +250,9 @@ final class HubImporter
         $carrierState = GfmAdmonitionCarriers::prepare($root, $sink->raw, $format, $input) + ['lists' => $lists];
         self::markTightLists($root);
         if ($fencedDivs || $attributes) {
-            MarkdownDialect::prepare($root, $sink->markdownBody, $fencedDivs, $attributes);
+            $sink->dialect->prepare($root, $sink->markdownBody, $fencedDivs, $attributes);
         }
-        if ($format === 'gfm') {
+        if ($format === ImportFormat::Gfm) {
             self::looseTaskBoxes($root);
             self::githubAlerts($root);
         }
@@ -244,7 +265,7 @@ final class HubImporter
      *
      * @param array<mixed> $children
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
-     * @param string $format
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
      * @param bool $math
      * @param bool $hasAbbreviations
      * @param array<string>|null $headingIds
@@ -257,7 +278,7 @@ final class HubImporter
     private static function finishChildren(
         array $children,
         Sink $sink,
-        string $format,
+        ImportFormat $format,
         bool $math,
         bool $hasAbbreviations,
         ?array $headingIds,
@@ -268,30 +289,30 @@ final class HubImporter
         $lead = $sink->frontmatterFormat === null ? []
             : [['type' => 'frontmatter', 'format' => $sink->frontmatterFormat, 'value' => $sink->frontmatter]];
         $children = self::fillBodies($children, $format, $sink, $math);
-        if ($format === 'djot' && $sink->djotNotePositions !== []) {
+        if ($format === ImportFormat::Djot && $sink->djotNotePositions !== []) {
             $children = self::placeDjotNotes($children, $sink->djotNotePositions);
         }
-        $comments = $format === 'gfm' && !$carriersOnly && str_contains($input, '<!--');
+        $comments = $format === ImportFormat::Gfm && !$carriersOnly && str_contains($input, '<!--');
         $children = array_merge(
             $lead,
             $carriersOnly || ($sink->raw->isEmpty() && !$comments)
-                ? $children : self::restoreRaw($children, $sink->raw, $format === 'gfm'),
+                ? $children : self::restoreRaw($children, $sink->raw, $format === ImportFormat::Gfm),
         );
         if ($comments) {
-            $children = GfmComments::attachToLists(GfmComments::splitLines($children));
+            $children = (new GfmComments())->attachToLists((new GfmComments())->splitLines($children));
         }
-        if ($format === 'gfm') {
+        if ($format === ImportFormat::Gfm) {
             if ($sink->noteLabels !== []) {
                 // carve#7172: each note and reference takes its definition's label as written, not the lower-cased id.
                 NoteKeys::rename($children, $sink->noteLabels);
             }
             $children = GfmReferences::restore($children, $sink);
             $children = HeadingFragmentFixup::apply($children, $fixups);
-        } elseif ($format === 'markdown') {
+        } elseif ($format === ImportFormat::Markdown) {
             $children = GfmReferences::restore($children, $sink);
         }
         if ($headingIds !== null) {
-            $children = PublishedHeadingIds::apply($children, $headingIds);
+            $children = PublishedHeadingIds::apply($children, $headingIds, $format);
         }
 
         return $hasAbbreviations ? GfmAbbreviationResolution::resolve($children) : $children;
@@ -397,17 +418,25 @@ final class HubImporter
     }
 
     /**
-     * @param string $format `markdown`, `gfm` or `djot`.
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError When the library of the format is not installed.
      *
      * @return void
      */
-    public static function requireLibrary(string $format): void
+    public static function requireLibrary(ImportFormat $format): void
     {
-        [$package, $class] = self::LIBRARIES[$format] ?? ['', ''];
+        [$package, $class] = match ($format) {
+            ImportFormat::Markdown, ImportFormat::Gfm => self::COMMONMARK,
+            ImportFormat::Djot => self::DJOT,
+            ImportFormat::Html, ImportFormat::Bbcode => ['', ''],
+        };
         if ($class !== '' && !class_exists($class)) {
-            throw new ImportInputError($format . ' import requires the ' . $package . ' package: composer require ' . $package);
+            throw new ImportInputError(
+                $format,
+                ImportInputReason::InvalidInput,
+                $format->value . ' import requires the ' . $package . ' package: composer require ' . $package,
+            );
         }
     }
 
@@ -483,326 +512,5 @@ final class HubImporter
                 break;
             }
         }
-    }
-
-    /**
-     * A GitHub alert, a top-level quote that `AlertQuotes` marked and whose first line is `[!KIND]` alone, is the
-     * admonition the 0.1 importer made of it (C2-A-066).
-     */
-    private static function githubAlerts(HtmlNode $root): void
-    {
-        $pending = [$root];
-        while ($pending !== []) {
-            $node = array_pop($pending);
-            foreach ($node->children as $child) {
-                if ($child->isElement()) {
-                    $pending[] = $child;
-                }
-            }
-            if (!$node->isElement('blockquote')) {
-                continue;
-            }
-            $marked = isset($node->attrs[AlertQuotes::MARK]);
-            unset($node->attrs[AlertQuotes::MARK]);
-            $alert = $marked && $node->attrs === [] ? self::alertMarker($node) : null;
-            if ($alert === null) {
-                continue;
-            }
-            [$first, $lead, $marker, $kind] = $alert;
-            $lead->name = substr($lead->name, strlen($marker));
-            if ($lead->name === '') {
-                array_shift($first->children);
-            }
-            $blank = true;
-            foreach ($first->children as $child) {
-                $blank = $blank && $child->isText() && trim($child->name) === '';
-            }
-            if ($blank) {
-                $node->children = array_values(array_filter($node->children, static fn (HtmlNode $c): bool => $c !== $first));
-            }
-            $node->name = 'aside';
-            $node->attrs['class'] = 'admonition ' . $kind;
-        }
-    }
-
-    /**
-     * The quote's first paragraph, the text that leads it with the marker, the marker and the alert kind.
-     *
-     * @return array{0: \MarkupCarve\Carve\Import\HtmlNode, 1: \MarkupCarve\Carve\Import\HtmlNode, 2: string, 3: string}|null
-     */
-    private static function alertMarker(HtmlNode $quote): ?array
-    {
-        $first = null;
-        foreach ($quote->children as $child) {
-            if (!($child->isText() && trim($child->name) === '')) {
-                $first = $child;
-
-                break;
-            }
-        }
-        $lead = $first !== null && $first->isElement('p') ? ($first->children[0] ?? null) : null;
-        if ($first === null || $lead === null || !$lead->isText() || preg_match('/^\[!([A-Z]+)\][ \t]*(?:\n|$)/', $lead->name, $m) !== 1) {
-            return null;
-        }
-        $kind = self::ALERT_KINDS[$m[1]] ?? null;
-
-        return $kind === null ? null : [$first, $lead, $m[0], $kind];
-    }
-
-    /**
-     * carve-js#5935: math glued to a code span has no spelling, so the import keeps 0.1's braced comment between them.
-     *
-     * @param array<mixed> $nodes
-     *
-     * @return array<mixed>
-     */
-    private static function separateMathFromCode(array $nodes): array
-    {
-        $result = [];
-        $previous = null;
-        foreach ($nodes as $node) {
-            if (is_array($node) && is_array($node['children'] ?? null)) {
-                $node['children'] = self::separateMathFromCode($node['children']);
-            }
-            if (is_array($node) && ($node['type'] ?? null) === 'code' && ($previous['type'] ?? null) === 'math') {
-                $result[] = ['type' => 'comment', 'form' => 'braced', 'value' => ''];
-            }
-            $result[] = $node;
-            $previous = is_array($node) ? $node : null;
-        }
-
-        return $result;
-    }
-
-    /**
-     * @param array<mixed> $children
-     * @param string $format
-     * @param \MarkupCarve\Carve\Import\Hub\Sink $sink
-     * @param bool $math
-     *
-     * @return array<mixed>
-     */
-    private static function fillBodies(array $children, string $format, Sink $sink, bool $math): array
-    {
-        $children = self::commentEmptyBodies($children, $format === 'djot' ? self::DJOT_EMPTY_BODIES : self::EMPTY_BODIES);
-        if ($math) {
-            $children = self::separateMathFromCode($children);
-        }
-
-        return $sink->djotSpaceMarker === null ? $children : DjotCommentSpaces::restore($children, $sink->djotSpaceMarker);
-    }
-
-    /**
-     * C2-A-186, C2-W-057: a parsed item or description is never empty; its empty spelling is a marker plus a comment.
-     * An item the library left empty (`-`, or one whose only content was dropped) takes that comment.
-     *
-     * @param array<mixed> $nodes
-     * @param array<string> $types
-     *
-     * @return array<mixed>
-     */
-    public static function commentEmptyBodies(array $nodes, array $types = self::EMPTY_BODIES): array
-    {
-        foreach ($nodes as $i => $node) {
-            if (!is_array($node) || !is_array($node['children'] ?? null)) {
-                continue;
-            }
-            if ($node['children'] === [] && in_array($node['type'] ?? null, $types, true)) {
-                $node['children'] = [['type' => 'comment', 'form' => 'line', 'value' => '']];
-            } else {
-                $node['children'] = self::commentEmptyBodies($node['children'], $types);
-            }
-            $nodes[$i] = $node;
-        }
-
-        return $nodes;
-    }
-
-    /**
-     * C2-M-065: each placeholder comment back to the raw block it stands for, with its format. A raw block after text
-     * in a tight list item reaches the tree as inline raw content, and stays inline.
-     *
-     * @param array<mixed> $nodes
-     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
-     * @param bool $gfm carve#7096: a GFM comment block becomes a Carve comment.
-     *
-     * @return array<mixed>
-     */
-    private static function restoreRaw(array $nodes, RawPlaceholders $raw, bool $gfm = false): array
-    {
-        foreach ($nodes as $i => $node) {
-            if (!is_array($node)) {
-                continue;
-            }
-            $value = $node['value'] ?? null;
-            $type = $node['type'] ?? null;
-            $kept = null;
-            if (($type === 'raw_block' || $type === 'raw_inline') && is_string($value)) {
-                $kept = $raw->fromComment($value, $type === 'raw_block');
-            }
-            $comment = $gfm ? GfmComments::native($node, $kept) : null;
-            if ($comment !== null) {
-                $nodes[$i] = $comment;
-
-                continue;
-            }
-            if ($kept !== null) {
-                $text = str_ends_with($kept['value'], "\n") ? substr($kept['value'], 0, -1) : $kept['value'];
-                $node['format'] = $kept['format'];
-                $node['value'] = $type === 'raw_block' ? $text . "\n" : $text;
-            }
-            if (isset($node['children']) && is_array($node['children'])) {
-                $node = self::restoredChildren($node, $node['children'], $raw, $gfm);
-            }
-            $nodes[$i] = $node;
-        }
-
-        return $nodes;
-    }
-
-    /**
-     * @param array<mixed> $node
-     * @param array<mixed> $children
-     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
-     * @param bool $gfm
-     *
-     * @return array<mixed>
-     */
-    private static function restoredChildren(array $node, array $children, RawPlaceholders $raw, bool $gfm): array
-    {
-        $type = $node['type'] ?? null;
-        $children = $type === 'list_item' ? self::splitBlockPlaceholders($children, $raw, $gfm) : $children;
-        $children = self::restoreRaw($children, $raw, $gfm);
-        $first = $children[array_key_first($children) ?? 0] ?? null;
-        if ($gfm && $type === 'paragraph' && count($children) === 1 && is_array($first) && ($first['type'] ?? null) === 'comment') {
-            return ['form' => 'line'] + $first;
-        }
-        $node['children'] = $children;
-
-        return $node;
-    }
-
-    /**
-     * carve#7129: a tight list item renders its paragraph without `<p>`, so an HTML block that interrupts it
-     * (CommonMark 4.6) reaches the tree inside the paragraph. Its placeholder splits the paragraph again, as 0.1 wrote it.
-     *
-     * @param array<mixed> $children
-     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
-     * @param bool $gfm A GFM line comment stays in the paragraph (carve#7096).
-     *
-     * @return array<mixed>
-     */
-    private static function splitBlockPlaceholders(array $children, RawPlaceholders $raw, bool $gfm = false): array
-    {
-        $result = [];
-        foreach ($children as $child) {
-            $inlines = is_array($child) && ($child['type'] ?? null) === 'paragraph' ? $child['children'] ?? null : null;
-            $splits = is_array($inlines)
-                && array_filter($inlines, static fn ($inline): bool => self::blockPlaceholder($inline, $raw) !== null);
-            if (!$splits) {
-                $result[] = $child;
-
-                continue;
-            }
-            $run = [];
-            $inlines = array_values($inlines);
-            foreach ($inlines as $at => $inline) {
-                $placeholder = self::blockPlaceholder($inline, $raw);
-                $lineComment = $placeholder !== null && $gfm && self::lineComment($placeholder, $raw);
-                if ($placeholder === null || $lineComment) {
-                    $run[] = $inline;
-                    // A line comment runs to the end of its line; the 0.1 importer wrote the next line below it.
-                    $next = $inlines[$at + 1] ?? null;
-                    if ($lineComment && is_array($next) && !in_array($next['type'] ?? null, ['soft_break', 'hard_break'], true)) {
-                        $run[] = ['type' => 'soft_break'];
-                    }
-
-                    continue;
-                }
-                $result = self::flushRun($result, $child, $run);
-                $run = [];
-                $result[] = ['type' => 'raw_block', 'format' => 'html', 'value' => $placeholder];
-            }
-            $result = self::flushRun($result, $child, $run);
-        }
-
-        return $result;
-    }
-
-    /**
-     * @param string $placeholder
-     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
-     */
-    private static function lineComment(string $placeholder, RawPlaceholders $raw): bool
-    {
-        $kept = $raw->fromComment($placeholder, true);
-
-        return (GfmComments::native(['type' => 'raw_block'], $kept)['form'] ?? null) === 'line';
-    }
-
-    /**
-     * The block placeholder an inline raw node holds, with its line ending.
-     *
-     * @param mixed $node
-     * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
-     *
-     * @return string|null
-     */
-    private static function blockPlaceholder(mixed $node, RawPlaceholders $raw): ?string
-    {
-        if (!is_array($node) || ($node['type'] ?? null) !== 'raw_inline' || !is_string($node['value'] ?? null)) {
-            return null;
-        }
-        $value = $node['value'] . "\n";
-
-        return $raw->fromComment($value, true) !== null ? $value : null;
-    }
-
-    /**
-     * @param array<mixed> $result
-     * @param array<mixed> $paragraph
-     * @param array<mixed> $run
-     *
-     * @return array<mixed>
-     */
-    private static function flushRun(array $result, array $paragraph, array $run): array
-    {
-        $isBreak = static fn ($node): bool => is_array($node) && in_array($node['type'] ?? null, ['soft_break', 'hard_break'], true);
-        while ($run !== [] && $isBreak($run[0])) {
-            array_shift($run);
-        }
-        while ($run !== [] && $isBreak(end($run))) {
-            array_pop($run);
-        }
-        if ($run !== []) {
-            $result[] = ['children' => $run] + $paragraph;
-        }
-
-        return $result;
-    }
-
-    /**
-     * The libraries' own line breaks are no whitespace of the input, and the findings name no range of the
-     * intermediate HTML.
-     *
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
-     * @param string $format
-     *
-     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
-     */
-    public static function withoutHtmlRanges(array $diagnostics, string $format): array
-    {
-        // Djot itself reads a line break in an attribute value as a space.
-        $authored = $format !== 'djot';
-        $out = [];
-        foreach ($diagnostics as $d) {
-            if ($d->code === 'import-whitespace-normalized' && !($authored && str_starts_with($d->message, Attrs::VALUE_REPORT))) {
-                continue;
-            }
-            $out[] = $d->startOffset < 0 || !str_starts_with($d->code, 'import-') ? $d
-                : new Diagnostic($d->code, $d->severity, $d->channel, $d->message, $d->path, -1, -1, $d->file, $d->foreignType);
-        }
-
-        return $out;
     }
 }

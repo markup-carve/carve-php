@@ -28,24 +28,25 @@ final class ImageNotePasses
         $first = new Scanner($this->content, $this->ctx, $this->depth, $this->mode);
         $tokens = $first->scan();
         if ($first->noteUnclosed || ($first->capHit && $first->caretInNote)) {
-            return $this->readNotes($first, false);
-        }
-        if (!$first->percentInImage || !$first->percentOutsideFormed()) {
+            $scanner = $this->readNotes($first, false);
+        } elseif ($first->percentInImage && $first->percentOutsideFormed()) {
+            $scanner = $this->readNotes($first, true);
+        } else {
             return [$first, $tokens];
         }
 
-        return $this->readNotes($first, true);
+        return [$scanner, $scanner->scan()];
     }
 
     /**
-     * Settles the notes and the images behind `$first`, the first scan.
+     * Settles the notes and the images behind `$first`, the first scan; returns the scanner that reads by them.
      *
      * @param \MarkupCarve\Carve\Inline\Scanner $first
      * @param bool $percentInImage Whether a `%%` the first scan read as alt source stands outside every image it formed.
      *
-     * @return array{\MarkupCarve\Carve\Inline\Scanner, array<int, array<mixed>>}
+     * @return \MarkupCarve\Carve\Inline\Scanner
      */
-    private function readNotes(Scanner $first, bool $percentInImage): array
+    private function readNotes(Scanner $first, bool $percentInImage): Scanner
     {
         // Behind the first `^[` left open the scan read every caret pair as ordinary, so it holds the note-reading
         // close of each `^[` there; one scan with every caret pair open adds where each would close.
@@ -55,10 +56,8 @@ final class ImageNotePasses
             ->run();
         if (!$passes->settled) {
             // The passes did not settle within their bound: the last one's reading stands.
-            $scanner = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $passes->lastImages))
+            return (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $passes->lastImages))
                 ->withCandidates($passes->lastCandidates, $passes->lastTextNotes);
-
-            return [$scanner, $scanner->scan()];
         }
         $images = $passes->images;
         if ($images !== null) {
@@ -69,7 +68,8 @@ final class ImageNotePasses
             $open->scan();
         }
         $capped = $first->capHit;
-        $scanner = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $images))->withNotePlan(
+
+        return (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $images))->withNotePlan(
             // Past the cap the passes settled which notes close; the capped closes would add others.
             $capped ? [] : $first->caretCloses,
             $open->caretCloses,
@@ -77,7 +77,5 @@ final class ImageNotePasses
             $capped ? $passes->textNotes : $passes->closedTextNotes(),
             $passes->candidates,
         );
-
-        return [$scanner, $scanner->scan()];
     }
 }

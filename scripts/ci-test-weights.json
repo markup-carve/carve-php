@@ -52,6 +52,7 @@
   "tests/Import/LeadingThematicBreakTest.php": 8.691,
   "tests/Import/LineBlockHardBreakImportTest.php": 9.986,
   "tests/Import/LineBlockVerseImportTest.php": 10.27,
+  "tests/Import/ListOwnership6866Test.php": 0,
   "tests/Import/LongParagraphImportMemoryTest.php": 46.664,
   "tests/Import/MarkdownDialectFlags7193Test.php": 1.115,
   "tests/Import/RoundTripTest.php": 6.018,

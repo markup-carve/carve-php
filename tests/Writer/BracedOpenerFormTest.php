@@ -34,7 +34,7 @@ final class BracedOpenerFormTest extends TestCase
         $result = Carve::formatWithDiagnostics($source . "\n");
         self::assertSame($expected . "\n", $result->source);
         self::assertSame([], $result->diagnostics);
-        self::assertSame(Carve::toHtml($source . "\n"), Carve::toHtml($expected . "\n"));
+        self::assertSame(Carve::render($source . "\n"), Carve::render($expected . "\n"));
     }
 
     /**
@@ -57,6 +57,6 @@ final class BracedOpenerFormTest extends TestCase
         $result = Carve::formatWithDiagnostics($source . "\n");
         self::assertTrue(str_starts_with($result->source, $prefix), $result->source);
         self::assertSame([], $result->diagnostics);
-        self::assertSame(Carve::toHtml($source . "\n"), Carve::toHtml($result->source));
+        self::assertSame(Carve::render($source . "\n"), Carve::render($result->source));
     }
 }

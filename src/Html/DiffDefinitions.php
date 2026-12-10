@@ -60,7 +60,7 @@ final class DiffDefinitions
     /**
      * @phpstan-param DiffNode $doc
      *
-     * @param array<mixed> $doc
+     * @param array<string, array|string|int|float|bool|null> $doc
      */
     public function __construct(array $doc)
     {
@@ -76,7 +76,7 @@ final class DiffDefinitions
             } else {
                 $this->keyless[$at] = true;
             }
-            $this->inner[$at] = self::keys($child);
+            $this->inner[$at] = $this->keys($child);
         }
     }
 
@@ -96,7 +96,7 @@ final class DiffDefinitions
      *
      * @phpstan-param DiffNode $node
      *
-     * @param array<mixed> $node
+     * @param array<string, array|string|int|float|bool|null> $node
      *
      * @return list<DiffNode>
      */
@@ -107,7 +107,7 @@ final class DiffDefinitions
         }
         $picked = $this->keyless;
         $seen = [];
-        $queue = array_keys(self::keys($node));
+        $queue = array_keys($this->keys($node));
         while ($queue !== []) {
             $key = (string)array_pop($queue);
             if (isset($seen[$key])) {
@@ -134,14 +134,16 @@ final class DiffDefinitions
      * Every string `key` or `name` field in a subtree (a snippet definition is found by its name); a superset of
      * the references is harmless.
      *
-     * @param array<mixed> $tree
+     * @phpstan-param DiffNode $tree
+     *
+     * @param array<string, array|string|int|float|bool|null> $tree
      *
      * @return array<string, true>
      */
-    private static function keys(array $tree): array
+    private function keys(array $tree): array
     {
         $keys = [];
-        array_walk_recursive($tree, static function (mixed $value, string|int $field) use (&$keys): void {
+        array_walk_recursive($tree, static function (string|int|float|bool|null $value, string|int $field) use (&$keys): void {
             if (($field === 'key' || $field === 'name') && is_string($value)) {
                 $keys[$value] = true;
             }

@@ -11,7 +11,7 @@ final class ImageAltTest extends TestCase
 {
     public function testC2I074AltUnescapesOnlyAsciiPunctuation(): void
     {
-        self::assertSame('<p>x <img src="/i.png" alt="5 * 3 [draft]"></p>', Carve::toHtml('x ![5 \* 3 \[draft\]](/i.png)'));
-        self::assertSame('<p>x <img src="/i.png" alt="a\\q"></p>', Carve::toHtml('x ![a\q](/i.png)'));
+        self::assertSame('<p>x <img src="/i.png" alt="5 * 3 [draft]"></p>', Carve::render('x ![5 \* 3 \[draft\]](/i.png)'));
+        self::assertSame('<p>x <img src="/i.png" alt="a\\q"></p>', Carve::render('x ![a\q](/i.png)'));
     }
 }

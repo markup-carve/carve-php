@@ -11,7 +11,7 @@ final class HtmlRuby6344Test extends TestCase
 {
     public function testEmphasisBeforeRubyUsesItsWrittenBaseAsTheRightNeighbor(): void
     {
-        $result = Carve::importHtml('<p><em>e</em><ruby>a<rt>b</rt></ruby></p>');
+        $result = Carve::importDocument('<p><em>e</em><ruby>a<rt>b</rt></ruby></p>');
 
         self::assertSame("{/e/}a(b)\n", $result->source);
         self::assertSame(['structure-unspellable'], array_map(static fn ($diagnostic): string => $diagnostic->code, $result->diagnostics));
@@ -20,7 +20,7 @@ final class HtmlRuby6344Test extends TestCase
 
     public function testPairInsideRubySharesItsMarkBoundaryWithThePrecedingPair(): void
     {
-        $result = Carve::importHtml('<p><em>e</em><ruby><em>a</em><rt>b</rt></ruby></p>');
+        $result = Carve::importDocument('<p><em>e</em><ruby><em>a</em><rt>b</rt></ruby></p>');
 
         self::assertSame("{/e/}{/a/}(b)\n", $result->source);
         self::assertSame(['structure-unspellable'], array_map(static fn ($diagnostic): string => $diagnostic->code, $result->diagnostics));

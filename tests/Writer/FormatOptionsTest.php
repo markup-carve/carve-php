@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class FormatOptionsTest extends TestCase
@@ -14,9 +15,9 @@ final class FormatOptionsTest extends TestCase
     {
         foreach (['format', 'formatWithDiagnostics'] as $call) {
             try {
-                Carve::$call("a\n", ['profile' => 'full']);
+                Carve::$call("a\n", Opts::of(['profile' => 'full']));
                 $this->fail("{$call} accepted a render option");
-            } catch (OptionError $error) {
+            } catch (CarveOptionError $error) {
                 $this->assertStringContainsString('profile', $error->getMessage());
             }
         }
@@ -24,6 +25,6 @@ final class FormatOptionsTest extends TestCase
 
     public function testFormatStillReadsItsOwnOptions(): void
     {
-        $this->assertSame("a\n", Carve::format("a\n", ['alignTables' => false, 'normalize' => false]));
+        $this->assertSame("a\n", Carve::format("a\n", Opts::of(['alignTables' => false, 'normalize' => false])));
     }
 }

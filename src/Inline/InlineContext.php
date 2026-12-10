@@ -4,15 +4,25 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 
 /**
  * What the inline pass knows from the block pass (C2-I-001, C2-I-125): the keys of the link
  * definitions, the footnote labels and the abbreviation definitions of the whole document.
  *
+ * Without a closer it makes the plain texts and line breaks of a content as builders.
+ *
  * @internal
+ * @implements \MarkupCarve\Carve\Inline\InlineLeaves<\MarkupCarve\Carve\Inline\InlineBuilder>
  */
-final class InlineContext
+final class InlineContext implements InlineLeaves
 {
     /**
      * Folded link definition keys (C2-I-079).
@@ -41,6 +51,78 @@ final class InlineContext
     public bool $snippetUse = false;
 
     /**
+     * Whether the inline pass read an abbreviation (C2-I-098).
+     */
+    public bool $abbreviation = false;
+
+    /**
+     * One blank node per kind for this parse. The inline pass clones them, which costs less than a constructor call
+     * that derives the kind each node carries.
+     *
+     * @var array<string, \MarkupCarve\Carve\Inline\InlineBuilder>
+     */
+    public array $blanks = [];
+
+    /**
+     * The blank text node, cloned on the hottest path without a lookup.
+     */
+    public readonly InlineBuilder $textBlank;
+
+    public function __construct()
+    {
+        $this->textBlank = new InlineBuilder(NodeType::Text, 'text');
+    }
+
+    public function node(NodeType $kind, int $start, int $end): InlineBuilder
+    {
+        $node = clone ($this->blanks[$kind->value] ??= new InlineBuilder($kind, $kind->value));
+        $node->start = $start;
+        $node->end = $end;
+
+        return $node;
+    }
+
+    /**
+     * The text of a one-span content that is a single run of plain text, starting at `$start`; null for any other
+     * content, and always without abbreviations, which expand inside plain words.
+     */
+    public function plainRun(string $s, int $start, int $end): ?string
+    {
+        if ($this->abbreviations !== []) {
+            return null;
+        }
+        $length = max(0, $end - $start);
+        if (strcspn($s, Scanner::SPECIALS, $start, $length) !== $length) {
+            return null;
+        }
+        $value = substr($s, $start, $length);
+        $last = $value === '' ? ' ' : $value[-1];
+        if ($last === ' ' || $last === "\t") {
+            $value = Content::trimEnd($value);
+        }
+        if ($value === '' || strcspn($value, Tables::SMART_TRIGGERS) === strlen($value) || !Finisher::replaces($value)) {
+            return $value;
+        }
+
+        return null;
+    }
+
+    public function lineBreak(bool $hard, int $start, int $end): InlineBuilder
+    {
+        return $this->node($hard ? NodeType::HardBreak : NodeType::SoftBreak, $start, $end);
+    }
+
+    public function text(string $value, int $start, int $end): InlineBuilder
+    {
+        $node = clone $this->textBlank;
+        $node->value = $value;
+        $node->start = $start;
+        $node->end = $end;
+
+        return $node;
+    }
+
+    /**
      * Collects the definitions of the whole document before the inline pass (C2-B-088, C2-I-125).
      *
      * @param \MarkupCarve\Carve\Node $doc
@@ -62,6 +144,27 @@ final class InlineContext
                 if ($child->lines === null || $child->children !== null) {
                     $stack[] = $child;
                 }
+            }
+        }
+
+        return $ctx;
+    }
+
+    /**
+     * Read definitions from closed readonly blocks before inline pairing begins.
+     *
+     * @internal
+     */
+    public static function collectTyped(Document $doc): self
+    {
+        $ctx = new self();
+        foreach ((new NodeWalker($doc))->walk() as $node) {
+            if ($node instanceof LinkReferenceDefinition) {
+                $ctx->linkKeys[Chars::fold($node->key)] = true;
+            } elseif ($node instanceof Footnote) {
+                $ctx->footnoteKeys[Chars::fold($node->key)] = true;
+            } elseif ($node instanceof AbbreviationDef) {
+                $ctx->abbreviations[Chars::fold($node->key)] ??= $node->expansion;
             }
         }
 
@@ -108,11 +211,11 @@ final class InlineContext
      */
     private function define(Node $node, string $key): void
     {
-        if ($node->type === 'link_reference_definition') {
+        if ($node->kind === NodeType::LinkReferenceDefinition) {
             $this->linkKeys[$key] = true;
-        } elseif ($node->type === 'footnote') {
+        } elseif ($node->kind === NodeType::Footnote) {
             $this->footnoteKeys[$key] = true;
-        } elseif ($node->type === 'abbreviation_def') {
+        } elseif ($node->kind === NodeType::AbbreviationDef) {
             $expansion = $node->f['expansion'] ?? '';
             // C2-B-084: the first definition of a term counts.
             if (!isset($this->abbreviations[$key])) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -36,7 +37,7 @@ final class KindEscapeTest extends TestCase
     public function testFormat(string $source, string $canonical): void
     {
         self::assertSame($canonical, Carve::format($source));
-        self::assertSame(Carve::toHtml($source), Carve::toHtml($canonical));
+        self::assertSame(Carve::render($source), Carve::render($canonical));
     }
 
     public function testABracedOpenerSplitOverTextNodesIsEscapedToo(): void
@@ -45,15 +46,15 @@ final class KindEscapeTest extends TestCase
         $tree = static fn (array ...$texts): array => [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'paragraph', 'children' => $texts],
             ],
         ];
 
         self::assertSame(
-            Carve::write($tree($text('{^a^} {^b'))),
-            Carve::write($tree($text('{^a^} '), $text('{'), $text('^b'))),
+            Carve::write(Opts::doc($tree($text('{^a^} {^b')))),
+            Carve::write(Opts::doc($tree($text('{^a^} '), $text('{'), $text('^b')))),
         );
     }
 
@@ -61,6 +62,6 @@ final class KindEscapeTest extends TestCase
     {
         $source = "x [{*/x/[a]](u)\\[:\n\n[a]: /u\n";
 
-        self::assertSame(Carve::toHtml($source), Carve::toHtml(Carve::format($source)));
+        self::assertSame(Carve::render($source), Carve::render(Carve::format($source)));
     }
 }

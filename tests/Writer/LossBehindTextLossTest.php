@@ -13,7 +13,7 @@ final class LossBehindTextLossTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',
@@ -37,13 +37,13 @@ final class LossBehindTextLossTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',
                     'children' => [
                         ['type' => 'text', 'value' => ' w'],
-                        ['type' => 'text', 'value' => 'a *b*', 'dir' => 'rtl', 'metadata' => ['note' => 'later']],
+                        ['type' => 'text', 'value' => 'a *b*', 'dir' => 'rtl', 'metadata' => ['date' => 'later']],
                     ],
                 ],
             ],

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -42,11 +43,11 @@ final class ImageDecorativeLossTest extends TestCase
         $image = ['type' => 'image', 'src' => 'x.png', 'decorative' => true];
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'list',
-                    'style' => '-',
+                    'marker' => ['kind' => 'bullet', 'char' => '-'],
                     'spacing' => 'tight',
                     'children' => [
                         [
@@ -66,20 +67,20 @@ final class ImageDecorativeLossTest extends TestCase
                 ],
             ],
         ];
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
         $this->assertSame(["- a /![](x.png)/\n", []], [$result->source, $result->diagnostics]);
     }
 
     /**
      * @param array<string, mixed> $fields
      *
-     * @return array<string, mixed>
+     * @return \MarkupCarve\Carve\Ast\Generated\Document
      */
-    private static function tree(array $fields): array
+    private static function tree(array $fields): Document
     {
-        return [
+        return Carve::decodeTree(json_encode([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',
@@ -87,6 +88,6 @@ final class ImageDecorativeLossTest extends TestCase
                     'children' => [['type' => 'image', 'src' => 'x.png'] + $fields],
                 ],
             ],
-        ];
+        ], JSON_THROW_ON_ERROR));
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -32,6 +33,6 @@ final class GfmTableNoteCallsTest extends TestCase
     #[DataProvider('callProvider')]
     public function testCallsResolve(string $markdown, string $expected): void
     {
-        $this->assertSame($expected, Carve::importDocument($markdown, ['from' => 'gfm'])->source);
+        $this->assertSame($expected, Carve::importDocument($markdown, ...Opts::import(['from' => 'gfm']))->source);
     }
 }

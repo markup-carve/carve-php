@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\HtmlParser;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -36,15 +37,15 @@ final class InlineSlotBlockBoundary7460Test extends TestCase
     public function testWriterSeparatesNestedBlocks(string $html, string $text): void
     {
         $figure = '<figure><img src=i alt=x><figcaption>' . $html . '</figcaption></figure>';
-        self::assertSame("![x](i)\n^ " . $text . "\n", Carve::importHtml($figure)->source);
+        self::assertSame("![x](i)\n^ " . $text . "\n", Carve::importDocument($figure)->source);
         $cell = '<table><tr><td>' . $html . '</td></tr></table>';
-        self::assertSame('| ' . $text . " |\n", Carve::importHtml($cell)->source);
+        self::assertSame('| ' . $text . " |\n", Carve::importDocument($cell)->source);
     }
 
     public function testTableCaption(): void
     {
         $html = '<table><caption>Legend<ul><li>A one</li><li>B two</li></ul></caption><tr><td>x</td></tr></table>';
-        self::assertSame("| x |\n^ Legend A one B two\n", Carve::importHtml($html)->source);
+        self::assertSame("| x |\n^ Legend A one B two\n", Carve::importDocument($html)->source);
     }
 
     public function testBracedCommentBetweenBlocksStays(): void
@@ -60,8 +61,8 @@ final class InlineSlotBlockBoundary7460Test extends TestCase
             'children' => [['type' => 'image', 'src' => 'i', 'alt' => 'x']],
             'caption' => ['type' => 'caption', 'children' => [$quote]],
         ];
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$image]];
-        self::assertSame("![x](i)\n^ A {% k %} B\n", Carve::writeWithDiagnostics($tree)->source);
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$image]];
+        self::assertSame("![x](i)\n^ A {% k %} B\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
     }
 
     /**
@@ -83,7 +84,7 @@ final class InlineSlotBlockBoundary7460Test extends TestCase
     #[DataProvider('folded')]
     public function testImporterSeparatesFoldedBlocks(string $html, string $source): void
     {
-        self::assertSame($source, Carve::importHtml($html)->source);
+        self::assertSame($source, Carve::importDocument($html)->source);
     }
 
     /**
@@ -105,6 +106,6 @@ final class InlineSlotBlockBoundary7460Test extends TestCase
         if (!HtmlParser::html5()) {
             self::markTestSkipped('The libxml parser closes a heading before a paragraph or a table');
         }
-        self::assertSame($source, Carve::importHtml($html)->source);
+        self::assertSame($source, Carve::importDocument($html)->source);
     }
 }

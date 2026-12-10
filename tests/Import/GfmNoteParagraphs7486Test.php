@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -71,6 +72,6 @@ final class GfmNoteParagraphs7486Test extends TestCase
     #[DataProvider('noteProvider')]
     public function testImport(string $input, string $expected): void
     {
-        $this->assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source);
     }
 }

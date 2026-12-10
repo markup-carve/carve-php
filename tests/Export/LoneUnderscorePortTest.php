@@ -23,7 +23,7 @@ final class LoneUnderscorePortTest extends TestCase
     {
         $tree = Carve::decodeTree((string)json_encode([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
 

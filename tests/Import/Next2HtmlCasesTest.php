@@ -6,13 +6,14 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\TestCase;
 
 final class Next2HtmlCasesTest extends TestCase
 {
     public function testUniformVerticalAlignmentIsWrittenFromItsColumn(): void
     {
-        $result = Carve::importHtml('<table><tr><td style="vertical-align: top;">x</td></tr></table>');
+        $result = Carve::importDocument('<table><tr><td style="vertical-align: top;">x</td></tr></table>');
         self::assertSame("{valigns=top}\n| x |\n", $result->source);
     }
 
@@ -35,11 +36,11 @@ final class Next2HtmlCasesTest extends TestCase
                 continue;
             }
             $seen[] = $case['id'];
-            $result = Carve::importHtml($case['html']);
+            $result = Carve::importDocument($case['html']);
             self::assertSame($case['expected']['carve'], $result->source, $case['id'] . ' source');
             self::assertSame(
                 Corpus::sorted($case['expected']['children']),
-                Corpus::sorted($result->document['children']),
+                Corpus::sorted(ImportTree::array($result)['children']),
                 $case['id'] . ' tree',
             );
             foreach ($case['expected']['diagnostics'] ?? [] as $code) {

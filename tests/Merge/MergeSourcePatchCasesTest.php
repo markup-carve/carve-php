@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Merge;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Merge\MergeStatus;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\SourcePatch\CarveSourcePatchError;
 use MarkupCarve\Carve\SourcePatch\SourceEdit;
 use MarkupCarve\Carve\SourcePatch\SourcePatch;
-use MarkupCarve\Carve\SourcePatch\SourcePatchError;
 use MarkupCarve\Carve\SourcePatch\SourcePatchStatus;
 use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -40,7 +41,14 @@ final class MergeSourcePatchCasesTest extends TestCase
         return $out;
     }
 
-    private static function same(Node $a, Node $b): bool
+    private static function snapshot(string $source): SourceSnapshot
+    {
+        $parsed = Carve::parseWithLayout($source);
+
+        return new SourceSnapshot($source, $parsed->tree, $parsed->layout);
+    }
+
+    private static function same(Document $a, Document $b): bool
     {
         return TreeEquality::equal(json_decode(Carve::encodeTree($a), true), json_decode(Carve::encodeTree($b), true));
     }
@@ -91,7 +99,7 @@ final class MergeSourcePatchCasesTest extends TestCase
     {
         $source = $case['source'];
         $target = Carve::parse($case['targetSource']);
-        $result = Carve::createSourcePatch(SourceSnapshot::fromLayout($source, Carve::parseWithLayout($source)), $target);
+        $result = Carve::createSourcePatch(self::snapshot($source), $target);
         $this->assertSame(SourcePatchStatus::Ready, $result->status);
         $this->assertNotNull($result->patch);
         $this->assertCount($case['expectedEditCount'], $result->patch->edits);
@@ -106,12 +114,10 @@ final class MergeSourcePatchCasesTest extends TestCase
         $source = "a\n\nb\n";
         $parsed = Carve::parseWithLayout($source);
         $json = json_decode(Carve::encodeTree($parsed->tree));
-        $json->extensions = [(object)['name' => 'carve.identity', 'version' => '1', 'required' => false, 'slots' => []]];
-        $json->children[1]->data = (object)['carve.identity' => (object)['id' => 'p-1']];
+        $json->children[1]->id = 'p-1';
         $tree = Carve::decodeTree((string)json_encode($json));
         $target = json_decode(Carve::encodeTree(Carve::parse("A\n\nb\n")));
-        $target->extensions = $json->extensions;
-        $target->children[1]->data = $json->children[1]->data;
+        $target->children[1]->id = $json->children[1]->id;
         $removePositions = static function (mixed $value) use (&$removePositions): mixed {
             if (is_array($value)) {
                 return array_map($removePositions, $value);
@@ -164,7 +170,7 @@ final class MergeSourcePatchCasesTest extends TestCase
             try {
                 Carve::applySourcePatch($input, $patch);
                 $this->fail('expected refusal');
-            } catch (SourcePatchError $e) {
+            } catch (CarveSourcePatchError $e) {
                 $this->assertSame($case['expectedError']['path'], $e->path);
             }
 
@@ -189,13 +195,13 @@ final class MergeSourcePatchCasesTest extends TestCase
     public function testFormatSourcePatch(array $case): void
     {
         $options = $case['options'] ?? [];
-        $result = Carve::formatSourcePatch($case['source'], $options);
+        $result = Carve::formatSourcePatch($case['source'], Opts::of($options));
         $this->assertSame(SourcePatchStatus::Ready, $result->status);
         $this->assertNotNull($result->patch);
         if (isset($case['expectedEditCount'])) {
             $this->assertCount($case['expectedEditCount'], $result->patch->edits);
         }
-        $expected = $case['expectedSource'] ?? Carve::format($case['source'], $options);
+        $expected = $case['expectedSource'] ?? Carve::format($case['source'], Opts::of($options));
         $this->assertSame($expected, Carve::applySourcePatch($case['source'], $result->patch));
     }
 

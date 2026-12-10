@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
-use DateTime;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\PatchError;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Json\CarvePatchError;
+use MarkupCarve\Carve\Json\PatchErrorReason;
+use MarkupCarve\Carve\Json\PatchOp;
+use MarkupCarve\Carve\Json\PatchOperation;
+use MarkupCarve\Carve\Json\PatchValue;
 use MarkupCarve\Carve\Json\TreePatch;
+use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class RuledCallsTest extends TestCase
@@ -28,7 +34,7 @@ final class RuledCallsTest extends TestCase
         $count = count($trees);
         for ($at = 1; $at < $count; $at++) {
             [$a, $b] = [$trees[$at - 1], $trees[$at]];
-            $patched = Carve::applyPatch($a, Carve::diffTree($a, $b), ['fingerprint' => Carve::treeFingerprint($a)]);
+            $patched = Carve::applyPatch($a, Carve::diffTree($a, $b), ...Opts::patch(['fingerprint' => Carve::treeFingerprint($a)]));
             self::assertSame([], Carve::diffTree($patched, $b));
         }
     }
@@ -36,8 +42,8 @@ final class RuledCallsTest extends TestCase
     public function testEqualTreesGiveTheEmptyPatchAndPointersOtherwise(): void
     {
         self::assertSame([], Carve::diffTree(Carve::parse('a'), Carve::parse('a')));
-        self::assertSame(
-            [['op' => 'replace', 'path' => '/children/0/children/0/value', 'value' => 'a c']],
+        self::assertEquals(
+            [new PatchOperation(PatchOp::Replace, '/children/0/children/0/value', new PatchValue(json_encode('a c')))],
             Carve::diffTree(self::bare('a b'), self::bare('a c')),
         );
     }
@@ -53,25 +59,25 @@ final class RuledCallsTest extends TestCase
         $read = static function (string $json) use (&$seen): Node {
             $seen = $json;
 
-            return Carve::parse('a');
+            return TreeReader::read(Carve::encodeTree(Carve::parse('a')));
         };
-        TreePatch::apply('{"a~b/c":1}', [['op' => 'replace', 'path' => '/a~0b~1c', 'value' => 2]], null, $read);
+        TreePatch::apply('{"a~b/c":1}', Opts::operations([['op' => 'replace', 'path' => '/a~0b~1c', 'value' => 2]]), null, $read);
         self::assertSame('{"a~b/c":2}', $seen);
     }
 
     public function testRefusesATreeWhoseFingerprintDiffers(): void
     {
-        $this->expectException(PatchError::class);
-        Carve::applyPatch(Carve::parse('a'), [], ['fingerprint' => Carve::treeFingerprint(Carve::parse('b'))]);
+        $this->expectException(CarvePatchError::class);
+        Carve::applyPatch(Carve::parse('a'), [], ...Opts::patch(['fingerprint' => Carve::treeFingerprint(Carve::parse('b'))]));
     }
 
     public function testRefusesAResultThatDoesNotDecodeNamingItsPath(): void
     {
         try {
-            Carve::applyPatch(self::bare('a'), [['op' => 'replace', 'path' => '/children/0/type', 'value' => 'nope']]);
+            Carve::applyPatch(self::bare('a'), Opts::operations([['op' => 'replace', 'path' => '/children/0/type', 'value' => 'nope']]));
             self::fail('accepted');
-        } catch (PatchError $e) {
-            self::assertSame('/children/0', $e->pointer);
+        } catch (CarvePatchError $e) {
+            self::assertSame('/children/0', $e->path);
         }
     }
 
@@ -89,10 +95,10 @@ final class RuledCallsTest extends TestCase
         ];
         foreach ($cases as [$patch, $pointer]) {
             try {
-                Carve::applyPatch($tree, $patch);
+                Carve::applyPatch($tree, Opts::operations($patch));
                 self::fail('accepted');
-            } catch (PatchError $e) {
-                self::assertSame($pointer, $e->pointer);
+            } catch (CarvePatchError $e) {
+                self::assertSame($pointer, $e->path);
             }
         }
         self::assertSame($before, Carve::encodeTree($tree));
@@ -102,40 +108,46 @@ final class RuledCallsTest extends TestCase
     {
         $tree = self::bare('a');
         $reversed = array_reverse((array)json_decode(Carve::encodeTree($tree), true), true);
-        $tested = Carve::applyPatch($tree, [['op' => 'test', 'path' => '', 'value' => $reversed]]);
+        $tested = Carve::applyPatch($tree, Opts::operations([['op' => 'test', 'path' => '', 'value' => $reversed]]));
         self::assertSame(Carve::encodeTree($tree), Carve::encodeTree($tested));
-        foreach ([NAN, INF, new DateTime('@0'), static fn () => 1] as $value) {
+        $values = [
+            static fn (): PatchValue => new PatchValue('NaN'),
+            static fn (): PatchValue => new PatchValue('1e999x'),
+            static fn (): PatchValue => new PatchValue('{'),
+        ];
+        foreach ($values as $value) {
             try {
-                Carve::applyPatch($tree, [['op' => 'add', 'path' => '/children/-', 'value' => $value]]);
+                $value();
                 self::fail('accepted');
-            } catch (PatchError $e) {
-                self::assertSame('/0/value', $e->pointer);
+            } catch (CarvePatchError $e) {
+                self::assertSame(PatchErrorReason::InvalidOperation, $e->reason);
+                self::assertStringEndsWith(': not a JSON value', $e->getMessage());
             }
         }
         try {
-            Carve::applyPatch($tree, [['op' => 'add', 'path' => '/children/-']]);
+            Carve::applyPatch($tree, Opts::operations([['op' => 'add', 'path' => '/children/-']]));
             self::fail('accepted');
-        } catch (PatchError $e) {
-            self::assertSame('/0/value', $e->pointer);
+        } catch (CarvePatchError $e) {
+            self::assertSame('/0/value', $e->path);
         }
     }
 
     public function testAppliesMoveAndCopy(): void
     {
         $tree = self::bare("a\n\nb\n");
-        $moved = Carve::applyPatch($tree, [['op' => 'move', 'from' => '/children/0', 'path' => '/children/1']]);
+        $moved = Carve::applyPatch($tree, Opts::operations([['op' => 'move', 'from' => '/children/0', 'path' => '/children/1']]));
         self::assertSame(
-            json_encode(json_decode(TreeEncoder::json(self::bare("b\n\na\n"), null), true)['children']),
-            json_encode(json_decode(TreeEncoder::json($moved, null), true)['children']),
+            json_encode(json_decode(Carve::encodeTree(self::bare("b\n\na\n")), true)['children']),
+            json_encode(json_decode(Carve::encodeTree($moved), true)['children']),
         );
         foreach (['', '/children/0'] as $same) {
-            $unchanged = Carve::applyPatch($tree, [['op' => 'move', 'from' => $same, 'path' => $same]]);
+            $unchanged = Carve::applyPatch($tree, Opts::operations([['op' => 'move', 'from' => $same, 'path' => $same]]));
             self::assertSame(Carve::encodeTree($tree), Carve::encodeTree($unchanged));
         }
-        $copied = Carve::applyPatch($tree, [['op' => 'copy', 'from' => '/children/0', 'path' => '/children/-']]);
+        $copied = Carve::applyPatch($tree, Opts::operations([['op' => 'copy', 'from' => '/children/0', 'path' => '/children/-']]));
         self::assertCount(3, $copied->children ?? []);
-        $this->expectException(PatchError::class);
-        Carve::applyPatch($tree, [['op' => 'move', 'from' => '/children', 'path' => '/children/0']]);
+        $this->expectException(CarvePatchError::class);
+        Carve::applyPatch($tree, Opts::operations([['op' => 'move', 'from' => '/children', 'path' => '/children/0']]));
     }
 
     public function testFingerprintsAreSha256OfTheBytes(): void
@@ -150,9 +162,9 @@ final class RuledCallsTest extends TestCase
         $pinned = explode(' ', trim((string)file_get_contents(dirname(__DIR__, 2) . '/spec/PINNED')));
         self::assertSame(['version' => '0.2', 'commit' => $pinned[1]], Carve::SPEC_VERSION);
         self::assertMatchesRegularExpression('/^[0-9a-f]{40}$/', Carve::SPEC_VERSION['commit']);
-        self::assertContains('paragraph', Carve::NODE_TYPES['block']);
-        self::assertContains('text', Carve::NODE_TYPES['inline']);
-        self::assertNotContains('text', Carve::NODE_TYPES['block']);
+        self::assertContains(NodeType::Paragraph, Carve::NODE_TYPES['block']);
+        self::assertContains(NodeType::Text, Carve::NODE_TYPES['inline']);
+        self::assertNotContains(NodeType::Text, Carve::NODE_TYPES['block']);
         $version = Carve::version();
         self::assertTrue($version === null || $version !== '');
     }
@@ -161,31 +173,31 @@ final class RuledCallsTest extends TestCase
     {
         foreach (['keep-case', 'lower', 'ascii', 'ascii-lower', 'ascii-strict', 'ascii-strict-lower'] as $mode) {
             foreach (['Hello World', 'Ünïcode Straße', '2 Ways', '-', 'a/b: c?', 'Héllo Wörld'] as $text) {
-                $html = Carve::toHtml('= ' . $text . "\n", ['headingIds' => $mode]);
-                $id = Carve::headingId($text, ['headingIds' => $mode]);
+                $html = Carve::render('= ' . $text . "\n", ...Opts::render(['headingIds' => $mode]));
+                $id = Carve::headingId($text, ...Opts::headingId(['headingIds' => $mode]));
                 self::assertStringContainsString('id="' . $id . '"', $html, $mode . ' ' . $text);
             }
         }
-        self::assertSame('hello-world', Carve::headingId('Héllo Wörld', ['headingIds' => 'ascii-lower']));
+        self::assertSame('hello-world', Carve::headingId('Héllo Wörld', ...Opts::headingId(['headingIds' => 'ascii-lower'])));
     }
 
     public function testHeadingIdAddsNoSuffixAndIsNullUnderOff(): void
     {
         self::assertSame('A', Carve::headingId('A'));
-        self::assertStringContainsString('id="A-2"', Carve::toHtml("= A\n\n= A\n"));
-        self::assertNull(Carve::headingId('A', ['headingIds' => 'off']));
-        $this->expectException(OptionError::class);
-        Carve::headingId('A', ['headingIds' => 'upper']);
+        self::assertStringContainsString('id="A-2"', Carve::render("= A\n\n= A\n"));
+        self::assertNull(Carve::headingId('A', ...Opts::headingId(['headingIds' => 'off'])));
+        $this->expectException(CarveOptionError::class);
+        Carve::headingId('A', ...Opts::headingId(['headingIds' => 'upper']));
     }
 
     public function testHeadingIdTakesNoOtherOption(): void
     {
-        $this->expectException(OptionError::class);
-        Carve::headingId('A', ['softBreak' => 'br']);
+        $this->expectException(CarveOptionError::class);
+        Carve::headingId('A', ...Opts::headingId(['softBreak' => 'br']));
     }
 
-    private static function bare(string $source): Node
+    private static function bare(string $source): Document
     {
-        return Carve::decodeTree(TreeEncoder::json(Carve::parse($source), null));
+        return Carve::parse($source, null, false);
     }
 }

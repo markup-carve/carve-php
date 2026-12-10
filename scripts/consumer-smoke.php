@@ -4,13 +4,20 @@ declare(strict_types=1);
 
 // Run by consumer-smoke.sh inside a scratch project: one call of every public entry of Carve.
 
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveEngine;
 use MarkupCarve\Carve\CarveException;
 use MarkupCarve\Carve\Extension\Tabs;
+use MarkupCarve\Carve\Extension\TabsMode;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
+use MarkupCarve\Carve\Generated\Option\Includes;
+use MarkupCarve\Carve\Generated\Option\PhpImport;
+use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Include\FileResolver;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Output\OutputWriter;
 
 require __DIR__ . '/vendor/autoload.php';
@@ -27,50 +34,52 @@ function check(bool $ok, string $what): void
 $dir = sys_get_temp_dir() . '/carve-smoke-' . getmypid();
 @mkdir($dir);
 file_put_contents($dir . '/part.crv', "Part.\n");
-$includes = ['includes' => FileResolver::forRoot($dir)];
+$includes = new Options(includes: new Includes(FileResolver::forRoot($dir)->resolve(...)));
 
 $tree = Carve::parse("# T\n\n{{ part.crv }}\n", $includes);
-check($tree->type === 'document', 'parse');
+check($tree->type()->value === 'document', 'parse');
 check(Carve::parseWithDiagnostics("{#a}\nx\n\n{#a}\ny\n")->codes() === ['duplicate-id'], 'parseWithDiagnostics');
 $layout = Carve::parseWithLayout("- a\n");
-check(is_array(Carve::validateLayout((string)json_encode($layout->layout))), 'parseWithLayout, validateLayout');
+check(Carve::write($layout->tree, null, (string)json_encode($layout->layout)) === "- a\n", 'parseWithLayout, write with the sidecar');
 check(str_contains(Carve::render($tree), '<p>Part.</p>'), 'render tree');
 check(Carve::render("a\n") === '<p>a</p>', 'render source');
-check(Carve::toHtml("a\n") === '<p>a</p>', 'toHtml');
 check(Carve::renderWithDiagnostics('{{ x.crv }}')->codes() === ['include-no-resolver', 'include-unresolved'], 'renderWithDiagnostics');
-check(json_decode(Carve::toJson("a\n"), true, 512, JSON_THROW_ON_ERROR)['type'] === 'document', 'toJson');
+check(json_decode(Carve::encodeTree(Carve::parse("a\n")), true, 512, JSON_THROW_ON_ERROR)['type'] === 'document', 'encodeTree');
 check(Carve::lint("{#a}\nx\n\n{#a}\ny\n")[0]->code === 'duplicate-id', 'lint');
-check(Carve::includeDependencies($tree)[0]['read'] === true, 'includeDependencies');
+check(Carve::includeDependencies($tree)[0]->read === true, 'includeDependencies');
 check(Carve::format("a  \nb\n") === "a\nb\n", 'format');
 check(Carve::formatWithDiagnostics("a\n")->diagnostics === [], 'formatWithDiagnostics');
 check(Carve::write(Carve::parse("x\n")) === "x\n", 'write');
 check(Carve::writeWithDiagnostics(Carve::parse("x\n"))->source === "x\n", 'writeWithDiagnostics');
 check(Carve::importDocument('<p>Hi</p>')->source === "Hi\n", 'importDocument');
-check(Carve::importHtml('<p>Hi</p>')->source === "Hi\n", 'importHtml');
 // The consumer installs no suggested importer library.
 foreach (['markdown' => 'league/commonmark', 'gfm' => 'league/commonmark', 'djot' => 'php-collective/djot'] as $from => $package) {
     try {
-        Carve::importDocument("# Hi\n", ['from' => $from]);
+        Carve::importDocument("# Hi\n", null, new PhpImport(ImportFormat::from($from)));
         check(false, "importDocument from $from without $package");
     } catch (ImportInputError $e) {
         check(str_contains($e->getMessage(), "composer require $package"), "importDocument from $from without $package");
     }
 }
 $decoded = Carve::decodeTree(Carve::encodeEnvelope(Carve::parse("a\n")));
-check(Carve::encodeTree($decoded) === Carve::encodeTree(Carve::decodeTree(Carve::encodeTree($decoded))), 'encodeTree, encodeEnvelope, decodeTree');
+check(
+    Carve::encodeTree($decoded) === Carve::encodeTree(Carve::decodeTree(Carve::encodeTree($decoded))),
+    'encodeTree, encodeEnvelope, decodeTree',
+);
 Carve::validateTree($decoded);
 check(true, 'validateTree');
-$typed = Carve::smartTypographyTree(Carve::decodeTree('{"type":"document","astVersion":"2.0","children":[{"type":"paragraph",'
-    . '"children":[{"type":"text","value":"\\"a\\" -- b..."}]}]}'), ['locale' => 'de']);
+$typed = (new CarveEngine())->smartTypographyTree(Carve::decodeTree('{"type":"document","astVersion":"3.0","children":[{"type":"paragraph",'
+    . '"children":[{"type":"text","value":"\\"a\\" -- b..."}]}]}'), 'de');
 check(Carve::write($typed) === "„a“ – b…\n", 'smartTypographyTree');
-check(Carve::positionOf("\u{e4}\nb", 3) === ['line' => 2, 'column' => 1], 'positionOf');
+$position = Carve::positionOf("\u{e4}\nb", 3);
+check($position->line === 2 && $position->column === 1, 'positionOf');
 $before = Carve::parse("a b\n");
 $patch = Carve::diffTree($before, Carve::parse("a c\n"));
-$after = Carve::applyPatch($before, $patch, ['fingerprint' => Carve::treeFingerprint($before)]);
+$after = Carve::applyPatch($before, $patch, Carve::treeFingerprint($before));
 check(Carve::diffTree($after, Carve::parse("a c\n")) === [], 'diffTree, applyPatch, treeFingerprint');
 check(str_starts_with(Carve::sourceFingerprint('abc'), 'sha256:ba7816bf'), 'sourceFingerprint');
 check(Carve::headingId('A b') === 'A-b', 'headingId');
-check(Carve::SPEC_VERSION['version'] === '0.2' && in_array('text', Carve::NODE_TYPES['inline'], true), 'SPEC_VERSION, NODE_TYPES');
+check(Carve::SPEC_VERSION['version'] === '0.2' && in_array(NodeType::Text, Carve::NODE_TYPES['inline'], true), 'SPEC_VERSION, NODE_TYPES');
 check(Carve::version() !== '', 'version');
 $registry = Carve::writers()->register(new class implements OutputWriter {
     public function target(): string
@@ -78,16 +87,22 @@ $registry = Carve::writers()->register(new class implements OutputWriter {
         return 'stub';
     }
 
-    public function write(Node $tree, array $options = []): string
+    public function write(Document $tree, ?Options $options = null): string
     {
-        return $tree->type;
+        return $tree->type()->value;
     }
 });
-check(Carve::writeTo('stub', $decoded, [], $registry) === 'document', 'writers, writeTo');
-check(str_contains(Carve::render(":::: tabs\n::: tab \"A\"\nx\n:::\n::::\n", ['extensions' => Tabs::extensions(true)]), 'type="radio"'), 'extensions');
+check(Carve::writeTo('stub', $decoded, null, $registry) === 'document', 'writers, writeTo');
+check(str_contains(
+    Carve::render(
+        ":::: tabs\n::: tab \"A\"\nx\n:::\n::::\n",
+        new Options(extensions: [Tabs::bundle(TabsMode::Css)]),
+    ),
+    'type="radio"',
+), 'extensions');
 try {
-    Carve::render('a', ['nope' => 1]);
+    Carve::render('a', new Options(headingShift: -1));
     check(false, 'option error');
 } catch (CarveException $e) {
-    check($e instanceof OptionError, 'option error');
+    check($e instanceof CarveOptionError, 'option error');
 }

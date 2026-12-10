@@ -29,7 +29,7 @@ final class CellShortcutKeyTest extends TestCase
     #[DataProvider('cells')]
     public function testShortcutKey(string $source, string $cell): void
     {
-        $this->assertStringContainsString($cell, Carve::toHtml($source));
+        $this->assertStringContainsString($cell, Carve::render($source));
     }
 
     /**
@@ -58,6 +58,6 @@ final class CellShortcutKeyTest extends TestCase
 
     public function testOutsideACellTheKeyKeepsTheBackslash(): void
     {
-        $this->assertSame('<p><a href="/u">r|s</a></p>', Carve::toHtml("[r\\|s]\n\n[r\\|s]: /u\n"));
+        $this->assertSame('<p><a href="/u">r|s</a></p>', Carve::render("[r\\|s]\n\n[r\\|s]: /u\n"));
     }
 }

@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Test\Snippet;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -23,8 +25,9 @@ final class SnippetFindingPathsTest extends TestCase
     private static function located(string $source, array $options = []): array
     {
         $out = [];
-        foreach (Carve::renderWithDiagnostics($source, $options)->diagnostics as $entry) {
-            $range = $entry->startOffset < 0 ? null : substr($source, $entry->startOffset, $entry->endOffset - $entry->startOffset);
+        foreach (Carve::renderWithDiagnostics($source, ...Opts::render($options))->diagnostics as $entry) {
+            $at = $entry->range;
+            $range = $at === null ? null : substr($source, $at->startOffset, $at->endOffset - $at->startOffset);
             $out[] = [$entry->code, $entry->path, $range];
         }
 
@@ -67,7 +70,7 @@ final class SnippetFindingPathsTest extends TestCase
     {
         $tree = Carve::decodeTree((string)json_encode([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
 
@@ -93,8 +96,11 @@ final class SnippetFindingPathsTest extends TestCase
                 : ['error' => 'not_found'],
         ];
         $source = "hello javascript:a\n\n{{ c.crv }}\n\n{{ \$v }} javascript:a\n";
-        $diagnostics = Carve::renderWithDiagnostics($source, ['includes' => $includes])->diagnostics;
-        $found = array_map(static fn ($entry): array => [$entry->path, $entry->file, $entry->startOffset, $entry->endOffset], $diagnostics);
+        $diagnostics = Carve::renderWithDiagnostics($source, ...Opts::render(['includes' => $includes]))->diagnostics;
+        $found = array_map(
+            static fn ($entry): array => [$entry->path, $entry->file, $entry->range?->startOffset, $entry->range?->endOffset],
+            $diagnostics,
+        );
         self::assertSame([
             ['/children/1/children/1/children/0/href', 'c.crv', 25, 42],
             ['/children/1/children/0/children/0/href', 'c.crv', 6, 23],
@@ -103,13 +109,13 @@ final class SnippetFindingPathsTest extends TestCase
 
     public function testFindingInACopyKeepsItsPathThroughAChangedTransformView(): void
     {
-        $append = new DocumentTransform('append', static function (Node $view): Node {
+        $append = new DocumentTransform('append', new EngineViewTransform(static function (Node $view): Node {
             $text = new Node('text');
             $text->f['value'] = 'z';
             $view->children[] = new Node('paragraph', [$text]);
 
             return $view;
-        });
+        }));
         $source = "{\$v}: [x](javascript:a)\n\nb {{ \$v }} [y](javascript:b)\n";
         $paths = array_map(
             static fn ($entry): ?string => $entry->path,
@@ -120,12 +126,12 @@ final class SnippetFindingPathsTest extends TestCase
 
     public function testFindingAfterACopyKeepsItsIndexWhenATransformReturnsANewRoot(): void
     {
-        $rebuild = new DocumentTransform('rebuild', static function (Node $view): Node {
+        $rebuild = new DocumentTransform('rebuild', new EngineViewTransform(static function (Node $view): Node {
             $root = new Node('document', $view->children);
             $root->f = $view->f;
 
             return $root;
-        });
+        }));
         $source = "{\$v}: *a* `b` c\n\nx {{ \$v }} [y](javascript:c)\n";
         $paths = array_map(
             static fn ($entry): ?string => $entry->path,
@@ -142,7 +148,7 @@ final class SnippetFindingPathsTest extends TestCase
             "{\$w}: {{ \$w }} []{data-carve-raw=l}\n{\$v}: {{ \$w }} {{ \$w }}\n\n| {{ \$v }} | [y](javascript:b) |\n",
         ];
         foreach ($sources as $source) {
-            $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
             $diagnostics = Carve::renderWithDiagnostics($source)->diagnostics;
             self::assertNotSame([], $diagnostics, $source);
             foreach ($diagnostics as $entry) {

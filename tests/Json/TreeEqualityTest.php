@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Json;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -62,7 +62,7 @@ final class TreeEqualityTest extends TestCase
      */
     private static function tree(string $source): array
     {
-        return TreeEncoder::decodedForWriter(Carve::parse($source));
+        return WriterTree::of(Carve::parse($source, null, false));
     }
 
     private static function reversed(mixed $value): mixed

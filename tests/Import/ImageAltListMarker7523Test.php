@@ -26,7 +26,7 @@ final class ImageAltListMarker7523Test extends TestCase
     #[DataProvider('markerCases')]
     public function testContinuedAltLineEscapesListMarker(string $html, string $expected): void
     {
-        $result = Carve::importHtml(str_replace('\\n', "\n", $html));
+        $result = Carve::importDocument(str_replace('\\n', "\n", $html));
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->diagnostics);
     }

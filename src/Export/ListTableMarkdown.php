@@ -56,7 +56,7 @@ final class ListTableMarkdown
 
         return self::gridTable(
             PlainText::nodes($slots['rows'] ?? [])[0] ?? null,
-            $node->f['attrs'] ?? null,
+            $node->attrs(),
             PlainText::nodes($slots['caption'] ?? []),
         );
     }
@@ -71,7 +71,7 @@ final class ListTableMarkdown
      */
     public static function divAsTable(Node $node): ?Node
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $children = $node->children ?? [];
         if (!$attrs instanceof Attrs || ($attrs->classes[0] ?? null) !== 'list-table' || count($children) !== 1) {
             return null;
@@ -83,12 +83,12 @@ final class ListTableMarkdown
 
     /**
      * @param \MarkupCarve\Carve\Node|null $outer
-     * @param mixed $attrs
+     * @param \MarkupCarve\Carve\Attrs|null $attrs
      * @param array<\MarkupCarve\Carve\Node> $title
      *
      * @return \MarkupCarve\Carve\Node|null
      */
-    private static function gridTable(?Node $outer, mixed $attrs, array $title): ?Node
+    private static function gridTable(?Node $outer, ?Attrs $attrs, array $title): ?Node
     {
         $grid = self::rowsOf($outer, $attrs);
         if ($grid === null) {
@@ -147,11 +147,11 @@ final class ListTableMarkdown
 
     /**
      * @param \MarkupCarve\Carve\Node|null $outer
-     * @param mixed $attrs
+     * @param \MarkupCarve\Carve\Attrs|null $attrs
      *
      * @return array{0: array<\MarkupCarve\Carve\Node>, 1: int}|null
      */
-    private static function rowsOf(?Node $outer, mixed $attrs): ?array
+    private static function rowsOf(?Node $outer, ?Attrs $attrs): ?array
     {
         if ($outer?->type !== 'list' || ($outer->children ?? []) === []) {
             return null;
@@ -166,10 +166,10 @@ final class ListTableMarkdown
                 return null;
             }
             $width = max($width, count($entries));
-            $rowHead = $index < $headRows || Exporter::attrValue($entries[0][0]->f['attrs'] ?? null, 'header-row') !== null;
+            $rowHead = $index < $headRows || Exporter::attrValue($entries[0][0]->attrs(), 'header-row') !== null;
             $cells = [];
             foreach ($entries as $column => [$item, $blocks]) {
-                $header = $rowHead || $column < $headCols || Exporter::attrValue($item->f['attrs'] ?? null, 'header') !== null;
+                $header = $rowHead || $column < $headCols || Exporter::attrValue($item->attrs(), 'header') !== null;
                 $cells[] = self::cell($item, $blocks, $header);
             }
             $rows[] = new Node('table_row', $cells);
@@ -178,7 +178,7 @@ final class ListTableMarkdown
         return [$rows, $width];
     }
 
-    private static function count(mixed $attrs, string $key): int
+    private static function count(?Attrs $attrs, string $key): int
     {
         $written = Exporter::attrValue($attrs, $key);
 

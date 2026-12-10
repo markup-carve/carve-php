@@ -10,14 +10,14 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['6ea26c85629ee36d'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['6ea26c85629ee36d'] = function (stdClass $record) : mixed {
         return self::truthy(in_array($this->field('item.parent.type', $record), self::set(array (
   0 => 'table_body',
   1 => 'table_foot',
   2 => 'table_head',
 )), true)) ? $this->field('item.ancestor_ids.1', $record) : '';
     };
-    $functions['abd2be539c227a5a'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['abd2be539c227a5a'] = function (stdClass $record) : mixed {
         $a = $this->field('item.parent.type', $record);
         $b = array (
   0 => 'table_body',
@@ -26,10 +26,10 @@ return function (): array {
 );
         return in_array($a, self::set($b), true);
     };
-    $functions['1ce69998680fe2c5'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['1ce69998680fe2c5'] = function (stdClass $record) : mixed {
         return $this->field('item.ancestor_ids.1', $record);
     };
-    $functions['80f2d6b4e53857cc'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['80f2d6b4e53857cc'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -76,7 +76,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.1', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['88f63b792d566299'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['88f63b792d566299'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -123,18 +123,18 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('ancestor_ids.1', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['738f71331416003e'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['738f71331416003e'] = function (stdClass $record) : mixed {
         return self::truthy(self::compareValue('gt', $this->field('item.line.number', $record), $this->simpleRelatedField($record, 'line', 'number'))) ? $this->field('item.ancestor_ids.0', $record) : false;
     };
-    $functions['64a7094758ed3c72'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['64a7094758ed3c72'] = function (stdClass $record) : mixed {
         $a = $this->field('item.line.number', $record);
         $b = $this->simpleRelatedField($record, 'line', 'number');
         return $a !== null && $b !== null && $a > $b;
     };
-    $functions['bf71ac3a0fd78c5c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['bf71ac3a0fd78c5c'] = function (stdClass $record) : mixed {
         return $this->field('item.ancestor_ids.0', $record);
     };
-    $functions['227f4bf0594eb253'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['227f4bf0594eb253'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -179,7 +179,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $itemRecord->identity ?? null;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['c9126cbbc9547162'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c9126cbbc9547162'] = function (stdClass $record) : mixed {
         if (self::truthy((!self::truthy($this->field('node.pos', $record) !== null))) === false) {
             return false;
         }
@@ -188,7 +188,7 @@ return function (): array {
         }
         return true;
     };
-    $functions['b8564256cab83063'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['b8564256cab83063'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -233,7 +233,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $itemRecord->identity ?? null;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['55ca925c4db761f1'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['55ca925c4db761f1'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -278,7 +278,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $itemRecord->identity ?? null;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['d65838eb8ca2ecda'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['d65838eb8ca2ecda'] = function (stdClass $record) : mixed {
         return $this->valueIndexOf(array (
   'index_of' => 
   array (
@@ -327,21 +327,21 @@ return function (): array {
   ),
 ), $record);
     };
-    $functions['45b5f6bdc5cd4a13'] = function (stdClass $record) use (&$functions): mixed {
-        $a = $functions['b8564256cab83063']($record);
-        $b = $functions['d65838eb8ca2ecda']($record);
+    $functions['45b5f6bdc5cd4a13'] = function (stdClass $record) : mixed {
+        $a = $this->generatedRuleCache['block table-row-cell-count']['b8564256cab83063']($record);
+        $b = $this->generatedRuleCache['block table-row-cell-count']['d65838eb8ca2ecda']($record);
         if ((is_float($a) && is_nan($a)) || (is_float($b) && is_nan($b))) {
             return NAN;
         }
         $sum = 0;
-        $sum += self::integer($functions['b8564256cab83063']($record));
-        $sum += self::integer($functions['d65838eb8ca2ecda']($record));
+        $sum += self::integer($this->generatedRuleCache['block table-row-cell-count']['b8564256cab83063']($record));
+        $sum += self::integer($this->generatedRuleCache['block table-row-cell-count']['d65838eb8ca2ecda']($record));
         return $sum;
     };
-    $functions['13af0cbd5130fa68'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['13af0cbd5130fa68'] = function (stdClass $record) : mixed {
         return $record->end ?? null;
     };
-    $functions['a9ed8f8b04ff1d46'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['a9ed8f8b04ff1d46'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->simpleRelatedField($record, 'last_line', 'body');
         if (!is_string($a)) {
@@ -356,26 +356,26 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['8d106fb3131e7acf'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['8d106fb3131e7acf'] = function (stdClass $record) : mixed {
         if (self::truthy((!self::truthy($this->field('node.pos', $record) !== null))) === false) {
             return false;
         }
-        if (self::truthy($functions['a9ed8f8b04ff1d46']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['block table-row-cell-count']['a9ed8f8b04ff1d46']($record)) === false) {
             return false;
         }
         return true;
     };
-    $functions['7e5acf18c59b655a'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['7e5acf18c59b655a'] = function (stdClass $record) : mixed {
         return $this->groups['plus'][0] ?? null;
     };
-    $functions['c0272f3f7e6e1328'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c0272f3f7e6e1328'] = function (stdClass $record) : mixed {
         return $record->start ?? null;
     };
-    $functions['b8f5a6417501cfb7'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['b8f5a6417501cfb7'] = function (stdClass $record) : mixed {
         $value = $this->field('node.children', $record);
         return is_string($value) ? strlen($value) : (is_array($value) ? count($value) : 0);
     };
-    $functions['c07cb9dd68f00ab9'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c07cb9dd68f00ab9'] = function (stdClass $record) : mixed {
         return self::truthy((($this->variable('head_start', $record)) !== ($record->start ?? null))) ? self::lengthValue($this->variable('head_cells', $record)) : $this->variable('first_formed', $record);
     };
 

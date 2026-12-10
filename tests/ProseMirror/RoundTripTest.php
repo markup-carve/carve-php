@@ -83,7 +83,7 @@ final class RoundTripTest extends TestCase
                 }
             });
             $json = $renderer->renderJson($tree);
-            $back = json_decode((string)json_encode($converter->toTree($json)), true);
+            $back = json_decode((string)json_encode($converter->savedTree($json)['tree']), true);
             if (!TreeEquality::equal($expected, $back)) {
                 $failures[] = $id . ': tree';
 

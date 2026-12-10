@@ -76,7 +76,7 @@ final class BacktickKindRoundsTest extends TestCase
 
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->diagnostics);
-        $read = json_decode(Carve::toJson($source), true);
+        $read = json_decode(Carve::encodeTree(Carve::parse($source)), true);
         $this->assertIsArray($read);
         $this->assertSame(self::strip($tree), self::strip($read['children']));
     }

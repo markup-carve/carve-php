@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Json;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\MigrationArrays;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -38,16 +41,104 @@ final class TreeMigrationTest extends TestCase
         if (!is_array($expected)) {
             self::fail('migration case has no expectation');
         }
-        $result = Carve::migrateTree($tree, $options);
-        $document = $result['document'];
+        $result = MigrationArrays::of(Opts::json($tree), ...Opts::migrate($options));
+        $document = $result->document;
         $expectedTree = $expected['tree'] ?? null;
         if (is_array($document) && is_array($expectedTree) && !isset($expectedTree['srcByteLength'])) {
             unset($document['srcByteLength']);
         }
         self::assertSame(self::sorted($expected['tree']), self::sorted($document));
         if (isset($expected['diagnosticsComplete'])) {
-            self::assertSame($expected['diagnostics'], $result['diagnostics']);
+            self::assertSame($expected['diagnostics'], array_map(self::diagnostic(...), $result->diagnostics));
         }
+    }
+
+    public function testIdentityMovesUnderAMetadataFieldNamedData(): void
+    {
+        $text = ['type' => 'text', 'value' => 'Field', 'data' => ['carve.identity' => ['id' => 't-1']]];
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '2.0',
+            'extensions' => [['name' => 'carve.identity', 'version' => '1', 'required' => false, 'slots' => []]],
+            'metadata' => ['fields' => ['data' => ['kind' => 'inlines', 'value' => [$text]]]],
+            'children' => [],
+        ];
+        $result = MigrationArrays::of(Opts::json($tree));
+        self::assertSame([], $result->diagnostics);
+        self::assertSame(
+            ['type' => 'text', 'value' => 'Field', 'id' => 't-1'],
+            self::at($result->document, ['metadata', 'fields', 'data', 'value', 0]),
+        );
+        self::assertArrayNotHasKey('extensions', $result->document);
+    }
+
+    public function testCurrentMinorEnvelopeKeepsItsVersion(): void
+    {
+        $document = ['type' => 'document', 'astVersion' => '3.1', 'children' => [], 'id' => 'root'];
+        $result = MigrationArrays::of(Opts::json(['astVersion' => '3.1', 'document' => $document]));
+        self::assertSame($document, $result->document);
+        self::assertSame([], $result->diagnostics);
+        self::assertSame('3.1', self::at($result->envelope ?? [], ['astVersion']));
+        self::assertSame('root', Carve::decodeTree((string)json_encode($result->envelope))->id);
+    }
+
+    public function testCurrentEnvelopeKeepsEnvelopeOnlyExtensionDeclarations(): void
+    {
+        $extension = ['name' => 'org.example.x', 'version' => '1', 'required' => false, 'slots' => []];
+        $document = [
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [],
+            'data' => ['org.example.x' => ['value' => 'kept']],
+        ];
+        $input = ['astVersion' => '3.0', 'extensions' => [$extension], 'document' => $document];
+        $result = MigrationArrays::of(Opts::json($input));
+        self::assertSame($document, $result->document);
+        self::assertSame($extension, self::at($result->envelope ?? [], ['extensions', 0]));
+        self::assertSame($document, self::at($result->envelope ?? [], ['document']));
+    }
+
+    public function testContractTwoMinorVersionMigratesIdentity(): void
+    {
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '2.1',
+            'extensions' => [['name' => 'carve.identity', 'version' => '1', 'required' => false, 'slots' => []]],
+            'children' => [
+                [
+                    'type' => 'paragraph',
+                    'data' => ['carve.identity' => ['id' => 'p-1']],
+                    'children' => [['type' => 'text', 'value' => 'Text']],
+                ],
+            ],
+        ];
+        $result = MigrationArrays::of(Opts::json($tree));
+        self::assertSame('3.0', $result->document['astVersion']);
+        self::assertSame('p-1', self::at($result->document, ['children', 0, 'id']));
+        self::assertSame([], $result->diagnostics);
+    }
+
+    public function testCurrentTreeKeepsEmptyMetadataFieldMapObject(): void
+    {
+        $json = '{"type":"document","astVersion":"3.0","children":[],"metadata":{"fields":{}}}';
+        $result = MigrationArrays::of($json);
+        self::assertSame('{}', (string)json_encode($result->document['metadata']['fields']));
+    }
+
+    public function testContractTwoMinorKeepsLinkXrefNamespace(): void
+    {
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '2.1',
+            'children' => [
+                [
+                    'type' => 'paragraph',
+                    'children' => [['type' => 'xref', 'namespace' => 'link', 'key' => 'a']],
+                ],
+            ],
+        ];
+        $result = MigrationArrays::of(Opts::json($tree));
+        self::assertSame('link', self::at($result->document, ['children', 0, 'children', 0, 'namespace']));
     }
 
     public function testEnvelopeAndSpellingLayout(): void
@@ -66,16 +157,16 @@ final class TreeMigrationTest extends TestCase
                 ],
             ],
         ];
-        $result = Carve::migrateTree($input);
-        self::assertSame('2.0', self::at($result, ['envelope', 'astVersion']));
-        self::assertSame($result['document'], self::at($result, ['envelope', 'document']));
-        self::assertSame($input['vocabulary'], self::at($result, ['envelope', 'vocabulary']));
+        $result = MigrationArrays::of(Opts::json($input));
+        self::assertSame('3.0', self::at($result->envelope ?? [], ['astVersion']));
+        self::assertSame($result->document, self::at($result->envelope ?? [], ['document']));
+        self::assertSame($input['vocabulary'], self::at($result->envelope ?? [], ['vocabulary']));
         self::assertSame([
             'path' => '/children/0',
             'startByte' => 0,
             'endByte' => 0,
             'fenced' => true,
-        ], self::at($result, ['layout', 'nodes', 0]));
+        ], self::at($result->layout, ['nodes', 0]));
     }
 
     public function testLegacyTableGroupsAndPreservesWrapFact(): void
@@ -101,10 +192,10 @@ final class TreeMigrationTest extends TestCase
                 ],
             ],
         ];
-        $result = Carve::migrateTree($tree);
-        self::assertSame('table_body', self::at($result, ['document', 'children', 0, 'children', 0, 'type']));
-        self::assertSame('a b', self::at($result, [
-            'document', 'children', 0, 'children', 0, 'children', 0, 'children', 0, 'children',
+        $result = MigrationArrays::of(Opts::json($tree));
+        self::assertSame('table_body', self::at($result->document, ['children', 0, 'children', 0, 'type']));
+        self::assertSame('a b', self::at($result->document, [
+            'children', 0, 'children', 0, 'children', 0, 'children', 0, 'children',
             0, 'children', 0, 'value',
         ]));
         self::assertSame([
@@ -113,7 +204,7 @@ final class TreeMigrationTest extends TestCase
                 'path' => '/children/0/children/0/children/0/children/0/children/0/children/0',
                 'offset' => 2,
             ],
-        ], self::at($result, ['layout', 'nodes', 1, 'wraps']));
+        ], self::at($result->layout, ['nodes', 1, 'wraps']));
     }
 
     public function testExplicitHeadBodyAndFootGroupsSurviveMigration(): void
@@ -142,7 +233,7 @@ final class TreeMigrationTest extends TestCase
                 ],
             ],
         ];
-        $groups = Carve::migrateTree($tree)['document']['children'][0]['children'];
+        $groups = MigrationArrays::of(Opts::json($tree))->document['children'][0]['children'];
         self::assertSame(['table_head', 'table_body', 'table_body', 'table_foot'], array_column($groups, 'type'));
         self::assertSame(1, $groups[1]['rowHeadColumns']);
         self::assertCount(1, $groups[3]['children']);
@@ -159,9 +250,9 @@ final class TreeMigrationTest extends TestCase
                 ],
             ],
         ];
-        $result = Carve::migrateTree($tree, ['source' => "original\n"]);
-        self::assertSame('', $result['layout']['source']);
-        self::assertSame([], $result['layout']['nodes']);
+        $result = MigrationArrays::of(Opts::json($tree), ...Opts::migrate(['source' => "original\n"]));
+        self::assertSame('', $result->layout['source']);
+        self::assertSame([], $result->layout['nodes']);
     }
 
     public function testCurrentLineBlockAndCommentFormsArePreserved(): void
@@ -176,10 +267,24 @@ final class TreeMigrationTest extends TestCase
                 ['type' => 'comment', 'form' => 'braced', 'value' => 'braced'],
             ],
         ];
-        $children = Carve::migrateTree($tree)['document']['children'];
+        $children = MigrationArrays::of(Opts::json($tree))->document['children'];
         self::assertSame($line, $children[0]['children'][0]);
         self::assertSame('block', $children[1]['form']);
         self::assertSame('braced', $children[2]['form']);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function diagnostic(Diagnostic $d): array
+    {
+        return [
+            'code' => $d->code,
+            'severity' => $d->severity->value,
+            'channel' => $d->channel->value,
+            'path' => (string)$d->path,
+            'message' => $d->message,
+        ];
     }
 
     /**

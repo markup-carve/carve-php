@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -13,8 +14,8 @@ final class GfmTableEscapedPipeNote7255Test extends TestCase
 {
     public function testResolvesAnEscapedPipeFootnoteDefinitionInATableCell(): void
     {
-        $result = Carve::importDocument("| [^a\\|b] |\n|---|\n\n[^a\\|b]: Note.\n", ['from' => 'gfm']);
-        $html = Carve::toHtml($result->source);
+        $result = Carve::importDocument("| [^a\\|b] |\n|---|\n\n[^a\\|b]: Note.\n", ...Opts::import(['from' => 'gfm']));
+        $html = Carve::render($result->source);
 
         self::assertSame("|= [^a\\|b] |\n\n[^a\\|b]: Note.\n", $result->source);
         self::assertSame(1, substr_count($html, 'role="doc-noteref"'));
@@ -25,7 +26,7 @@ final class GfmTableEscapedPipeNote7255Test extends TestCase
     {
         for ($at = 0; $at < 1000; $at++) {
             $key = "a{$at}\\|b";
-            $result = Carve::importDocument("| T[^{$key}] |\n|---|\n\n[^{$key}]: Note.\n", ['from' => 'gfm']);
+            $result = Carve::importDocument("| T[^{$key}] |\n|---|\n\n[^{$key}]: Note.\n", ...Opts::import(['from' => 'gfm']));
             self::assertSame("|= T[^{$key}] |\n\n[^{$key}]: Note.\n", $result->source);
         }
     }
@@ -46,18 +47,18 @@ final class GfmTableEscapedPipeNote7255Test extends TestCase
     #[DataProvider('containers')]
     public function testResolvesTheEscapedDefinitionInEveryContainer(string $source): void
     {
-        $result = Carve::importDocument($source, ['from' => 'gfm']);
+        $result = Carve::importDocument($source, ...Opts::import(['from' => 'gfm']));
 
         self::assertStringContainsString('[^a\\|b]', $result->source);
         self::assertStringNotContainsString('\\[^a', $result->source);
-        self::assertStringContainsString('role="doc-noteref"', Carve::toHtml($result->source));
+        self::assertStringContainsString('role="doc-noteref"', Carve::render($result->source));
         self::assertStringEndsWith("[^a\\|b]: Note.\n", $result->source);
     }
 
     public function testAParagraphCallKeepsItsUnescapedPipeLiteral(): void
     {
-        $result = Carve::importDocument("[^a|b]\n\n[^a\\|b]: Note.\n", ['from' => 'gfm']);
+        $result = Carve::importDocument("[^a|b]\n\n[^a\\|b]: Note.\n", ...Opts::import(['from' => 'gfm']));
 
-        self::assertStringNotContainsString('role="doc-noteref"', Carve::toHtml($result->source));
+        self::assertStringNotContainsString('role="doc-noteref"', Carve::render($result->source));
     }
 }

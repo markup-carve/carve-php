@@ -15,7 +15,7 @@ final class TableParsePathTest extends TestCase
      */
     public function testColumnAlignmentReadsEveryHeadRow(): void
     {
-        $tree = json_decode(Carve::toJson("|= a |={>} b |\n|={<} c |= d |\n| 1 | 2 |\n| 3 | 4 |\n"), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("|= a |={>} b |\n|={<} c |= d |\n| 1 | 2 |\n| 3 | 4 |\n")), true);
         $columns = $tree['children'][0]['columns'];
         self::assertSame(['left', 'right'], array_column($columns, 'resolvedAlign'));
     }
@@ -25,9 +25,9 @@ final class TableParsePathTest extends TestCase
      */
     public function testCellsSeeLaterDefinitions(): void
     {
-        self::assertStringContainsString('<td><a href="/u">x</a></td>', Carve::toHtml("| [x][d] |\n\n[d]: /u\n"));
-        self::assertStringContainsString('<td>[x][d]</td>', Carve::toHtml("| [x][d] |\n"));
-        self::assertStringContainsString('role="doc-noteref"', Carve::toHtml("| [^n] |\n\n[^n]: note\n"));
+        self::assertStringContainsString('<td><a href="/u">x</a></td>', Carve::render("| [x][d] |\n\n[d]: /u\n"));
+        self::assertStringContainsString('<td>[x][d]</td>', Carve::render("| [x][d] |\n"));
+        self::assertStringContainsString('role="doc-noteref"', Carve::render("| [^n] |\n\n[^n]: note\n"));
     }
 
     /**
@@ -35,7 +35,7 @@ final class TableParsePathTest extends TestCase
      */
     public function testJoinedCellRecordsItsWraps(): void
     {
-        $layout = Carve::parseWithLayout("| a | b |\n+ c | d |\n| e | f |\n")->layout;
+        $layout = Carve::parseWithLayout("| a | b |\n+ c | d |\n| e | f |\n")->layout->toArray();
         $wraps = array_values(array_filter(array_map(static fn (array $n): ?array => $n['wraps'] ?? null, $layout['nodes'])));
         self::assertCount(2, $wraps);
         self::assertSame([['line' => 1, 'offset' => 2]], array_map(
@@ -63,7 +63,7 @@ final class TableParsePathTest extends TestCase
     #[DataProvider('spannedCellFragmentProvider')]
     public function testSpannedCellJoinsFragmentsColumnByColumn(string $source, string $cell): void
     {
-        self::assertStringContainsString($cell, Carve::toHtml($source));
+        self::assertStringContainsString($cell, Carve::render($source));
     }
 
     /**
@@ -72,7 +72,7 @@ final class TableParsePathTest extends TestCase
     public function testSpannedCellRangeEndsAtItsLastSourceFragment(): void
     {
         $source = "| a | < |\n+ b | c |\n+ d | |\n";
-        $layout = Carve::parseWithLayout($source)->layout;
+        $layout = Carve::parseWithLayout($source)->layout->toArray();
         $cells = array_values(array_filter($layout['nodes'], static fn (array $n): bool => isset($n['wraps'])));
         self::assertCount(1, $cells);
         self::assertSame(strpos($source, 'd') + 2, $cells[0]['endByte']);

@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['04b02a78adebe5e8'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['04b02a78adebe5e8'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {

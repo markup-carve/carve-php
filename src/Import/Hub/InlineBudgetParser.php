@@ -12,8 +12,10 @@ use League\CommonMark\Parser\Block\BlockStartParserInterface;
 use League\CommonMark\Parser\Block\ParagraphParser;
 use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\MarkdownParserStateInterface;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Import\ImportInputError;
+use MarkupCarve\Carve\Import\ImportInputReason;
 
 /**
  * Refuses an inline block with more candidate positions than MAX_CANDIDATES. league/commonmark keeps an entry for every
@@ -78,7 +80,11 @@ final class InlineBudgetParser implements BlockStartParserInterface
         // At max_nesting_level league asks no block start about a line, so this parser would miss it. A list start adds
         // two levels at once; a chain that deep is past the tree depth anyway (C2-A-171).
         if ($parserState->getLastMatchedBlockParser()->getBlock()->getDepth() >= $this->maxNesting - 2) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+            throw new ImportInputError(
+                $this->format(),
+                ImportInputReason::TooDeep,
+                'The input exceeds the nesting limits of a tree (C2-A-171)',
+            );
         }
         // A container start on this line asks again further along it; the first count already covered the rest.
         $line = $cursor->getLine();
@@ -134,7 +140,7 @@ final class InlineBudgetParser implements BlockStartParserInterface
             }
         }
         if ($this->total > self::MAX_CANDIDATES) {
-            self::refuse();
+            $this->refuse();
         }
 
         if ($quoteAtLimit) {
@@ -150,7 +156,11 @@ final class InlineBudgetParser implements BlockStartParserInterface
         // CommonMark closes and reopens that paragraph, as the ordinary per-paragraph budget cannot see the sum.
         $this->deepQuoteCandidates += $this->candidates($cursor->getRemainder());
         if ($this->deepQuoteCandidates > self::MAX_CANDIDATES) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+            throw new ImportInputError(
+                $this->format(),
+                ImportInputReason::TooDeep,
+                'The input exceeds the nesting limits of a tree (C2-A-171)',
+            );
         }
         $this->chains?->record($cursor->getRemainder());
 
@@ -165,7 +175,7 @@ final class InlineBudgetParser implements BlockStartParserInterface
     public function checkLine(string $line): void
     {
         if (strlen($line) * $this->regexCount() > self::MAX_CANDIDATES && $this->candidates($line) > self::MAX_CANDIDATES) {
-            self::refuse();
+            $this->refuse();
         }
     }
 
@@ -186,9 +196,14 @@ final class InlineBudgetParser implements BlockStartParserInterface
         return null;
     }
 
-    private static function refuse(): never
+    private function format(): ImportFormat
     {
-        throw new ImportInputError(sprintf(
+        return $this->gfm ? ImportFormat::Gfm : ImportFormat::Markdown;
+    }
+
+    private function refuse(): never
+    {
+        throw new ImportInputError($this->format(), ImportInputReason::InvalidInput, sprintf(
             'an inline block holds more than %d inline candidate positions (the Markdown import limit)',
             self::MAX_CANDIDATES,
         ));

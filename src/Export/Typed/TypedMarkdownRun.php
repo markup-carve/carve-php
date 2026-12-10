@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Export\Typed;
+
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Export\ExportText;
+use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
+
+/**
+ * The state one readonly Markdown export shares between its block and inline writers (Exporter's for the engine path).
+ *
+ * @internal
+ */
+final class TypedMarkdownRun
+{
+    /**
+     * Exporter::nested(): blocks and inline lists nest this deep at most.
+     */
+    public int $depth = 0;
+
+    public int $linkDepth = 0;
+
+    /**
+     * Whether any text could open a GFM autolink, so a document without one skips the line views.
+     */
+    public bool $autolinkCandidates = false;
+
+    /**
+     * The definitions of inline footnotes by the `spl_object_id` of their node.
+     *
+     * @var array<int, array{key: string, definition: string}>
+     */
+    public array $inlineNotes = [];
+
+    /**
+     * The footnote keys of definitions and references, which an inline footnote's number skips.
+     *
+     * @var array<int|string, true>
+     */
+    public array $reservedNoteKeys = [];
+
+    public readonly TypedMarkdownNodes $nodes;
+
+    public readonly TypedExportLosses $losses;
+
+    private int $nextInlineNote = 1;
+
+    private int $derivedLeft = ExportText::DERIVED_TEXT_BYTES;
+
+    private bool $derivedReported = false;
+
+    public function __construct()
+    {
+        $this->nodes = new TypedMarkdownNodes();
+        $this->losses = new TypedExportLosses();
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    public function enter(): void
+    {
+        if ($this->depth >= ExportText::MAX_DEPTH) {
+            throw new UnsupportedNode();
+        }
+        $this->depth++;
+    }
+
+    /**
+     * Exporter::drawDerived(): takes `$text` from the budget of derived text. Past the budget the caller writes the plain
+     * form, and the first such occurrence is reported.
+     */
+    public function derive(Node $node, string $text): bool
+    {
+        $cost = strlen($text);
+        if ($cost <= $this->derivedLeft) {
+            $this->derivedLeft -= $cost;
+
+            return true;
+        }
+        if (!$this->derivedReported) {
+            $this->derivedReported = true;
+            $this->losses->record($node, 'derived-text-budget', 'Wrote an abbreviation or a cross-reference in its plain form: '
+                . 'the derived text of this render reached its budget of ' . ExportText::DERIVED_TEXT_BYTES . ' bytes');
+        }
+
+        return false;
+    }
+
+    public function nextInlineNoteKey(): string
+    {
+        while (isset($this->reservedNoteKeys[$this->nextInlineNote])) {
+            $this->nextInlineNote++;
+        }
+        $key = (string)$this->nextInlineNote++;
+        $this->reservedNoteKeys[$key] = true;
+
+        return $key;
+    }
+}

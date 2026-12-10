@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use WeakMap;
 
 /**
  * What the renderer needs to know before it writes a byte (C2-H-102 to C2-H-110), read from a
@@ -23,6 +24,66 @@ use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
  */
 final class RenderState
 {
+    /**
+     * Indentation strings in this render.
+     *
+     * @var array<int, string>
+     */
+    private array $pads = [];
+
+    /**
+     * C2-X-048: the next generated id `<prefix>-<n>` whose ids with each of `$suffixes` no id in use takes.
+     *
+     * @param string $prefix
+     * @param array<string> $suffixes
+     *
+     * @return string
+     */
+    public function nextSuffixedId(string $prefix, array $suffixes): string
+    {
+        do {
+            $id = $prefix . '-' . ++$this->extensionIds;
+            $taken = false;
+            foreach ($suffixes as $suffix) {
+                $taken = $taken || isset($this->taken[$id . $suffix]);
+            }
+        } while ($taken);
+        // C2-X-044: the id and each written id are in use from now on, as carve-js `useId` records them.
+        $this->taken[$id] = true;
+        foreach ($suffixes as $suffix) {
+            $this->taken[$id . $suffix] = true;
+        }
+
+        return $id;
+    }
+
+    /**
+     * Paragraphs silenced by a profile in this render.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Node, true>
+     */
+    public WeakMap $silenced;
+
+    public ?SourceLineState $sourceLines = null;
+
+    public bool $notesPlaced = false;
+
+    private int $extensionIds = 0;
+
+    public function pad(int $depth): string
+    {
+        return $this->pads[$depth] ??= str_repeat('  ', $depth);
+    }
+
+    public function nextExtensionId(string $prefix, bool $reserve = true): string
+    {
+        do {
+            $id = $prefix . '-' . ++$this->extensionIds;
+        } while ($reserve && !$this->reserveExtensionId($id));
+
+        return $id;
+    }
+
     public int $derivedRemaining;
 
     public int $derivedBudget;
@@ -193,9 +254,19 @@ final class RenderState
      * @param \MarkupCarve\Carve\Options $o
      * @param \MarkupCarve\Carve\Html\Profile|null $profile
      * @param \MarkupCarve\Carve\Resolve\Facts|null $facts The lists of the resolve of this tree, in place of a walk.
+     * @param string|null $source The source used for optional line annotations.
      */
-    public function __construct(private Node $doc, private Options $o, private ?Profile $profile = null, ?Facts $facts = null)
-    {
+    public function __construct(
+        private Node $doc,
+        private Options $o,
+        private ?Profile $profile = null,
+        ?Facts $facts = null,
+        ?string $source = null,
+    ) {
+        $this->silenced = new WeakMap();
+        if ($o->sourceLines) {
+            $this->sourceLines = new SourceLineState($doc, $source);
+        }
         $length = $doc->f['srcByteLength'] ?? 0;
         $length = is_int($length) ? max(0, $length) : 0;
         $jsonLength = $doc->layout['jsonByteLength'] ?? null;
@@ -671,7 +742,7 @@ final class RenderState
             }
             $this->noteIds[$number] ??= $this->unique('fn' . $number);
             $k = count($this->backlinks[$number] ?? []) + 1;
-            $attrs = $node->f['attrs'] ?? null;
+            $attrs = $node->attrs();
             $id = $attrs instanceof Attrs && $attrs->id !== null
                 ? $attrs->id : $this->unique('fnref' . $number . ($k > 1 ? '-' . $k : ''));
             $this->refIds[spl_object_id($node)] = $id;
@@ -730,7 +801,7 @@ final class RenderState
      */
     public static function namedByAuthor(Node $node): bool
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
 
         return $attrs instanceof Attrs && ($attrs->get('aria-label') !== null || $attrs->get('aria-labelledby') !== null);
     }

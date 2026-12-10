@@ -5,31 +5,45 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\TreeErrorReason;
+use MarkupCarve\Carve\Json\TreeReader;
+use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Writer\CarveWriteError;
+use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
+use TypeError;
+use ValueError;
 
 /**
  * Carve from ProseMirror JSON in the schema of the carve-grammars Tiptap kit (`tiptap/tree.js`).
  *
- * `toTree()` builds the 0.2 tree, `convert()` writes it with `Carve::write()`. A ProseMirror node or mark with no
+ * `toTree()` builds the 0.2 tree, `convert()` writes its readonly nodes with `Carve::write()`. A ProseMirror node or mark with no
  * Carve node in the kit or the `mapping` option is an error, not a skip.
  */
 final class ProseMirrorToCarve
 {
-    /**
-     * @var array<string, array{0: string, 1: array<string>}>|null
-     */
-    private static ?array $textblocks = null;
+    use ProseMirrorToCarveBlocks;
+    use ProseMirrorToCarveTablesAndMarks;
 
     /**
      * @var array<string, array{0: string, 1: array<string>}>|null
      */
-    private static ?array $containers = null;
+    private ?array $textblocks = null;
 
     /**
      * @var array<string, array{0: string, 1: array<string>}>|null
      */
-    private static ?array $marks = null;
+    private ?array $containers = null;
+
+    /**
+     * @var array<string, array{0: string, 1: array<string>}>|null
+     */
+    private ?array $marks = null;
 
     /**
      * The attributes each node and mark reads; any other attribute with a value is reported as ignored.
@@ -86,13 +100,6 @@ final class ProseMirrorToCarve
     ];
 
     /**
-     * The tree node `@name` or `#name` parses to, by that source; null when it does not parse to one such node.
-     *
-     * @var array<string, array<string, mixed>|null>
-     */
-    private static array $spelled = [];
-
-    /**
      * Values the kit's own extensions give every node or mark of a type, which carry nothing to lose.
      *
      * @var array<string, array<string, string>>
@@ -117,12 +124,15 @@ final class ProseMirrorToCarve
      */
     private array $pointers = [];
 
+    private NamedAtoms $named;
+
     /**
-     * @param array<string, mixed> $options `mapping`: the host's own ProseMirror nodes and marks (docs/prosemirror.md).
+     * @param array<string, mixed>|null $mapping The host's own ProseMirror nodes and marks (docs/prosemirror.md).
      */
-    public function __construct(array $options = [])
+    public function __construct(?array $mapping = null)
     {
-        $this->mapping = Kit::mapping($options['mapping'] ?? null);
+        $this->mapping = Kit::mapping($mapping);
+        $this->named = new NamedAtoms();
     }
 
     /**
@@ -209,22 +219,75 @@ final class ProseMirrorToCarve
      * The canonical Carve source of a ProseMirror document.
      *
      * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
-     * @param array<string, mixed> $options Passed to `Carve::write()`.
+     * @param \MarkupCarve\Carve\Generated\Options|null $options Passed to `Carve::write()`.
+     *
+     * @throws \MarkupCarve\Carve\Writer\CarveWriteError
      */
-    public function convert(array|string $doc, array $options = []): string
+    public function convert(array|string $doc, ?TypedOptions $options = null): string
     {
-        return Carve::write(self::withRoles($this->toTree($doc)), null, $options);
+        $tree = Kit::map($this->withRoles($this->savedTree($doc)['tree']));
+        $document = $this->readonly($tree);
+        if ($document !== null) {
+            return Carve::write($document, $options);
+        }
+        $written = $this->unholdable($tree, $options);
+        $refused = Writer::refusing($written->diagnostics);
+        if ($refused !== []) {
+            throw new CarveWriteError($refused);
+        }
+
+        return $written->source;
     }
 
     /**
      * The nearest Carve source and writer losses of the same tree used by `convert()`.
      *
      * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
-     * @param array<string, mixed> $options Passed to `Carve::writeWithDiagnostics()`.
+     * @param \MarkupCarve\Carve\Generated\Options|null $options Passed to `Carve::writeWithDiagnostics()`.
      */
-    public function convertWithDiagnostics(array|string $doc, array $options = []): WriteResult
+    public function convertWithDiagnostics(array|string $doc, ?TypedOptions $options = null): WriteResult
     {
-        return Carve::writeWithDiagnostics(self::withRoles($this->toTree($doc)), null, $options);
+        $tree = Kit::map($this->withRoles($this->savedTree($doc)['tree']));
+        $document = $this->readonly($tree);
+
+        return $document !== null ? Carve::writeWithDiagnostics($document, $options) : $this->unholdable($tree, $options);
+    }
+
+    /**
+     * The write of a tree with nodes no readonly node can hold: those are reported as `structure-unspellable`, the
+     * rest is written.
+     *
+     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Generated\Options|null $options
+     *
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError Where no node of the tree can be taken out to make it holdable.
+     */
+    private function unholdable(array $tree, ?TypedOptions $options): WriteResult
+    {
+        $nodes = new UnholdableNodes();
+        $document = $this->readonly($nodes->strip($tree));
+        if ($document === null) {
+            throw new CarveTreeError('', TreeErrorReason::InvalidValue);
+        }
+
+        return $nodes->report(Carve::writeWithDiagnostics($document, $options));
+    }
+
+    /**
+     * The readonly document of the tree, or null for a tree no readonly node can hold. A host `toTree` result can be
+     * one; `unholdable()` then reports what no node holds (structure-unspellable).
+     *
+     * @param array<string, mixed> $tree
+     */
+    private function readonly(array $tree): ?Document
+    {
+        try {
+            $document = TypedTree::fromEncoded($tree);
+        } catch (CarveTreeError|TypeError|InvalidArgumentException|ValueError) {
+            return null;
+        }
+
+        return $document instanceof Document ? $document : null;
     }
 
     /**
@@ -236,35 +299,56 @@ final class ProseMirrorToCarve
      *
      * @return array<mixed>
      */
-    private static function withRoles(array $node, bool $add = true): array
+    private function withRoles(array $node, bool $add = true): array
     {
         foreach ($node as $key => $value) {
             if (is_array($value)) {
-                $node[$key] = self::withRoles($value, $add);
+                $node[$key] = $this->withRoles($value, $add);
             }
         }
         if (($node['type'] ?? null) !== 'paragraph' || (!$add && !array_key_exists('role', $node))) {
             return $node;
         }
 
-        return self::withRole($node);
+        return $this->withRole($node);
     }
 
     /**
-     * The Carve 0.2 `document` tree of a ProseMirror document, as decoded AST JSON.
+     * The Carve 0.2 tree of a ProseMirror document.
      *
-     * @param array<string, mixed>|string $doc
-     *
-     * @return array<string, mixed>
+     * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
      */
-    public function toTree(array|string $doc): array
+    public function toTree(array|string $doc): Document
     {
-        return $this->toTreeWithOrigins($doc)['tree'];
+        return $this->read($this->savedTree($doc)['tree']);
     }
 
     /**
-     * The tree; for each top-level block the index of the loaded block it came from (null for a block the editor
-     * added); and by tree path, the JSON pointer of the ProseMirror node or mark each tree node came from.
+     * The tree with where its nodes came from.
+     *
+     * @param array<string, mixed>|string $doc The editor's `getJSON()`, decoded or as JSON.
+     */
+    public function toTreeWithOrigins(array|string $doc): ProseMirrorTree
+    {
+        $saved = $this->savedTree($doc);
+
+        return new ProseMirrorTree($this->read($saved['tree']), $saved['origins'], $saved['pointers']);
+    }
+
+    /**
+     * @param array<string, mixed> $tree
+     */
+    private function read(array $tree): Document
+    {
+        return TreeReader::document(Kit::encode($tree));
+    }
+
+    /**
+     * The tree as the kit saves it (`tiptap/tree.js`), in its key order, with the origins and pointers of
+     * `toTreeWithOrigins()`.
+     *
+     * @internal For `convert()` and the kit wire tests: the tree as decoded AST JSON, which a host mapping can make one
+     *   no reader takes.
      *
      * @param array<string, mixed>|string $doc
      *
@@ -272,7 +356,7 @@ final class ProseMirrorToCarve
      *
      * @return array{tree: array<string, mixed>, origins: array<int|null>, pointers: array<string, string>}
      */
-    public function toTreeWithOrigins(array|string $doc): array
+    public function savedTree(array|string $doc): array
     {
         if (is_string($doc)) {
             $doc = Kit::decode($doc);
@@ -283,7 +367,7 @@ final class ProseMirrorToCarve
         $children = [];
         $origins = [];
         foreach (self::content($doc) as $at => $pm) {
-            if (self::isPlaceholder($pm)) {
+            if ($this->isPlaceholder($pm)) {
                 continue;
             }
             $node = $this->block($pm, '/content/' . $at);
@@ -294,14 +378,14 @@ final class ProseMirrorToCarve
             $index = Kit::carveOf($pm)['$index'] ?? null;
             $origins[] = is_int($index) ? $index : null;
         }
-        $tree = ['type' => 'document', 'astVersion' => '2.0'];
+        $tree = ['type' => 'document', 'astVersion' => AstVersion::CURRENT];
         foreach (Kit::treeFields(Kit::carveOf($doc)) as $key => $value) {
             $tree[$key] = $value;
         }
         $tree['children'] = $children;
         $tree['$pointer'] = '';
         // A loaded role stays in `carve` after an edit; the content decides it. A paragraph without one stays as the kit saves it.
-        $tree = self::withRoles($tree, false);
+        $tree = $this->withRoles($tree, false);
         $this->pointers = [];
         $tree = $this->strip($tree, '');
         $this->ignored = [];
@@ -341,1313 +425,6 @@ final class ProseMirrorToCarve
                 }
             }
             $node[$key] = $value;
-        }
-
-        return $node;
-    }
-
-    /**
-     * @param array<string, mixed> $node
-     * @param string $pointer
-     *
-     * @return array<string, mixed>
-     */
-    private static function tag(array $node, string $pointer): array
-    {
-        if (!array_key_exists('$pointer', $node)) {
-            $node['$pointer'] = $pointer;
-        }
-
-        return $node;
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     * @param string $path
-     */
-    private function collectIgnored(array $pm, string $path): void
-    {
-        $type = Kit::str($pm['type'] ?? null);
-        $attrs = Kit::map($pm['attrs'] ?? null);
-        $read = $this->reads($type, $attrs, $path);
-        foreach ($attrs as $attribute => $value) {
-            if ($attribute === 'carve' || $value === null || in_array($attribute, $read, true)) {
-                continue;
-            }
-            if ((self::STOCK[$type][$attribute] ?? null) === $value) {
-                continue;
-            }
-            $this->ignored[] = ['path' => $path, 'type' => $type, 'attribute' => $attribute, 'value' => $value];
-        }
-        // A `^` below a cell of more than one column joins nothing (C2-B-172), so such a cell keeps only its columns.
-        if (
-            in_array($type, ['tableCell', 'tableHeader'], true)
-            && Kit::spanCount($attrs['colspan'] ?? null) > 1 && Kit::spanCount($attrs['rowspan'] ?? null) > 1
-        ) {
-            $this->ignored[] = ['path' => $path, 'type' => $type, 'attribute' => 'rowspan', 'value' => $attrs['rowspan']];
-        }
-        foreach (Kit::nodes($pm['marks'] ?? null) as $index => $mark) {
-            $this->collectIgnored($mark, $path . '/marks/' . $index);
-        }
-        foreach (self::content($pm) as $index => $child) {
-            $this->collectIgnored($child, $path . '/content/' . $index);
-        }
-    }
-
-    /**
-     * The attributes a node or mark reads: a declared mapping its own, a callback all of them.
-     *
-     * @param string $type
-     * @param array<string, mixed> $attrs
-     * @param string $path
-     *
-     * @return array<string>
-     */
-    private function reads(string $type, array $attrs, string $path): array
-    {
-        $host = $this->mapping[preg_match('~/marks/\d+$~', $path) === 1 ? 'marks' : 'nodes'][$type] ?? null;
-        if ($host !== null) {
-            return $host->attributes ?? array_map('strval', array_keys($attrs));
-        }
-        $read = self::READ[$type] ?? [];
-
-        return isset(self::NAMED[$type]) ? [...$read, ...self::carried($attrs, ...self::NAMED[$type])] : $read;
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     *
-     * @return array<array<string, mixed>>
-     */
-    private static function content(array $pm): array
-    {
-        return Kit::nodes($pm['content'] ?? null);
-    }
-
-    /**
-     * An empty paragraph with nothing carried is editor state (a placeholder, a fresh line), not content.
-     *
-     * @param array<string, mixed> $pm
-     */
-    private static function isPlaceholder(array $pm): bool
-    {
-        if (($pm['type'] ?? null) !== 'paragraph' || self::content($pm) !== []) {
-            return false;
-        }
-
-        return array_diff(array_keys(Kit::carveOf($pm)), ['$index']) === [];
-    }
-
-    /**
-     * `$content` is the content of the node at `$base`, from index `$offset` on.
-     *
-     * @param array<array<string, mixed>> $content
-     * @param string $base
-     * @param int $offset
-     *
-     * @return array<array<string, mixed>>
-     */
-    private function blocks(array $content, string $base, int $offset = 0): array
-    {
-        $out = [];
-        foreach (array_values($content) as $index => $pm) {
-            if (self::isPlaceholder($pm)) {
-                continue;
-            }
-            $node = $this->block($pm, $base . '/content/' . ($index + $offset));
-            if ($node !== null) {
-                $out[] = $node;
-            }
-        }
-
-        return $out;
-    }
-
-    /**
-     * @param array<string, mixed> $node
-     * @param array<string, mixed> $fields
-     *
-     * @return array<string, mixed>
-     */
-    private static function with(array $node, array $fields): array
-    {
-        foreach ($fields as $key => $value) {
-            $node[$key] = $value;
-        }
-
-        return $node;
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     * @param string $pointer
-     *
-     * @return array<string, mixed>|null
-     */
-    private function block(array $pm, string $pointer): ?array
-    {
-        $host = $this->mapping['nodes'][Kit::str($pm['type'] ?? null)] ?? null;
-        $node = $host !== null ? $this->saveMapped($pm, $host, 'block', $pointer) : $this->blockOf($pm, $pointer);
-
-        return $node === null ? null : self::tag($node, $pointer);
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     * @param string $pointer
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return array<string, mixed>|null
-     */
-    private function blockOf(array $pm, string $pointer): ?array
-    {
-        $type = Kit::str($pm['type'] ?? null);
-        $carve = Kit::carveOf($pm);
-        if (isset(self::textblocks()[$type])) {
-            return $this->textblock($pm, $pointer);
-        }
-        if (isset(self::containers()[$type])) {
-            return $this->container($pm, $pointer);
-        }
-        $code = array_search($type, Kit::CODE_BLOCKS, true);
-        if ($code !== false) {
-            return self::with(['type' => $code], Kit::treeFields($carve)) + ['value' => self::textOf($pm)];
-        }
-
-        return match ($type) {
-            'carveCaptioned' => $this->captioned($pm, $pointer),
-            'carveBlock' => Kit::map(Kit::clean(array_diff_key($carve, ['$index' => true]))),
-            'codeBlock' => $this->codeBlock($pm),
-            'horizontalRule' => self::with(['type' => 'thematic_break'], Kit::treeFields($carve)),
-            'bulletList', 'orderedList', 'taskList' => $this->listNode($pm, $pointer),
-            'carveDefinitionList' => $this->mixed($pm, 'definition_list', $pointer),
-            'carveLineBlock' => $this->mixed($pm, 'line_block', $pointer),
-            'table' => $this->table($pm, $pointer),
-            // A block image, as Tiptap's Image extension makes by default, is an image paragraph (C2-A-136, C2-H-020).
-            'image' => ['type' => 'paragraph', 'role' => 'image', 'children' => [self::tag(self::image($pm), $pointer)]],
-            default => throw new InvalidArgumentException(
-                sprintf('ProseMirrorToCarve: no Carve node for the ProseMirror node "%s"', $type),
-            ),
-        };
-    }
-
-    /**
-     * The tree node of a host node.
-     *
-     * @param array<string, mixed> $pm
-     * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
-     * @param string $position `block` or `inline`
-     * @param string $pointer
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return array<string, mixed>
-     */
-    private function saveMapped(array $pm, MappingEntry $entry, string $position, string $pointer): array
-    {
-        $type = Kit::str($pm['type'] ?? null);
-        $content = self::content($pm);
-        if ($entry->as === null) {
-            $toTree = $entry->toTree;
-            if ($toTree === null) {
-                throw new InvalidArgumentException(
-                    sprintf('ProseMirrorToCarve: the mapping of the ProseMirror node "%s" has no toTree', $type),
-                );
-            }
-
-            return Kit::map($toTree($pm, [
-                'position' => $position,
-                'blocks' => fn (mixed $content): array => $this->blocks(Kit::nodes($content), $pointer),
-                'inlines' => fn (mixed $content): array => $this->inlines(Kit::nodes($content), $pointer),
-            ]));
-        }
-        $want = $position === 'block' ? 'div' : 'span';
-        if ($entry->as !== $want) {
-            throw new InvalidArgumentException(sprintf(
-                'ProseMirrorToCarve: the ProseMirror node "%s" is mapped to a %s and cannot stand as %s',
-                $type,
-                $entry->as,
-                $position === 'block' ? 'a block' : 'an inline',
-            ));
-        }
-        if (!$entry->content && $content !== []) {
-            throw new InvalidArgumentException(
-                sprintf('ProseMirrorToCarve: the ProseMirror node "%s" has content; map it with content: true', $type),
-            );
-        }
-
-        return [
-            'type' => $want,
-            'attrs' => Kit::mappedAttrs($entry, Kit::map($pm['attrs'] ?? null)),
-            'children' => $position === 'block' ? $this->blocks($content, $pointer) : $this->inlines($content, $pointer),
-        ];
-    }
-
-    /**
-     * @return array<string, array{0: string, 1: array<string>}>
-     */
-    private static function textblocks(): array
-    {
-        return self::$textblocks ??= Kit::inverse(Kit::TEXTBLOCKS);
-    }
-
-    /**
-     * @return array<string, array{0: string, 1: array<string>}>
-     */
-    private static function containers(): array
-    {
-        return self::$containers ??= Kit::inverse(Kit::CONTAINERS);
-    }
-
-    /**
-     * Definition lists and line blocks: their children are their own node types and comments.
-     *
-     * @param array<string, mixed> $pm
-     * @param string $type
-     * @param string $pointer
-     *
-     * @return array<string, mixed>
-     */
-    private function mixed(array $pm, string $type, string $pointer): array
-    {
-        $node = self::with(['type' => $type], Kit::treeFields(Kit::carveOf($pm)));
-
-        return $node + ['children' => $this->blocks(self::content($pm), $pointer)];
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     * @param string $pointer
-     *
-     * @return array<string, mixed>|null
-     */
-    private function captioned(array $pm, string $pointer): ?array
-    {
-        $content = self::content($pm);
-        $node = isset($content[0]) ? $this->block($content[0], $pointer . '/content/0') : null;
-        $caption = $content[1] ?? null;
-        // An empty caption the editor made (to fill the wrapper) is no caption.
-        $empty = $caption === null || (Kit::carveOf($caption)['$empty'] ?? null) !== true && !self::filled($caption);
-        if ($node !== null && $caption !== null && !$empty) {
-            $node['caption'] = $this->block($caption, $pointer . '/content/1');
-        }
-
-        return $node;
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     *
-     * @return array<string, mixed>
-     */
-    private function codeBlock(array $pm): array
-    {
-        $carve = Kit::carveOf($pm);
-        $node = self::with(['type' => 'code_block'], Kit::treeFields($carve));
-        $text = self::textOf($pm);
-        $node['value'] = $text . ((($carve['$newline'] ?? null) === false || str_ends_with($text, "\n")) ? '' : "\n");
-        $language = Kit::map($pm['attrs'] ?? null)['language'] ?? null;
-        if (is_string($language) && $language !== '') {
-            $node['syntax'] = $language;
-        }
-
-        return $node;
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     */
-    private static function textOf(array $pm): string
-    {
-        $text = '';
-        foreach (self::content($pm) as $child) {
-            $text .= Kit::str($child['text'] ?? null);
-        }
-
-        return $text;
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     * @param string $pointer
-     *
-     * @return array<string, mixed>
-     */
-    private function textblock(array $pm, string $pointer): array
-    {
-        [$tree, $owned] = self::textblocks()[Kit::str($pm['type'] ?? null)];
-        $carve = Kit::carveOf($pm);
-        $node = self::with(['type' => $carve['$type'] ?? $tree], Kit::treeFields($carve));
-        $attrs = Kit::map($pm['attrs'] ?? null);
-        foreach ($owned as $key) {
-            if (isset($attrs[$key])) {
-                $node[$key] = $attrs[$key];
-            }
-        }
-        $node['children'] = $this->inlines(self::content($pm), $pointer);
-
-        return $node;
-    }
-
-    /**
-     * A paragraph that holds one image or one display math, and no other node but blank text, reads as an image or
-     * math paragraph. The editor edits the content, so the role follows it.
-     *
-     * @param array<mixed> $node
-     *
-     * @return array<mixed>
-     */
-    private static function withRole(array $node): array
-    {
-        unset($node['role']);
-        $kept = [];
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
-            $type = is_array($child) ? ($child['type'] ?? '') : '';
-            $value = is_array($child) ? ($child['value'] ?? null) : null;
-            $blank = $type === 'text' && is_string($value) && trim($value, " \t") === '';
-            if (!$blank) {
-                $kept[] = $child;
-            }
-        }
-        $only = self::roleTarget($kept);
-        $type = $only['type'] ?? null;
-        if ($type === 'image' || ($type === 'math' && ($only['display'] ?? false) === true)) {
-            // The role paragraph's source cannot hold the blank text beside its one image or math.
-            $node = ['type' => 'paragraph', 'role' => $type] + $node;
-            $node['children'] = $kept;
-        }
-
-        return $node;
-    }
-
-    /**
-     * A role target may be followed only by transparent comment lines.
-     *
-     * @param array<mixed> $children
-     *
-     * @return array<mixed>
-     */
-    private static function roleTarget(array $children): array
-    {
-        $first = is_array($children[0] ?? null) ? $children[0] : [];
-        $break = false;
-        foreach (array_slice($children, 1) as $follower) {
-            $type = is_array($follower) ? ($follower['type'] ?? null) : null;
-            if ($type === 'soft_break' && !$break) {
-                $break = true;
-            } elseif ($type === 'comment' && $break) {
-                $break = false;
-            } else {
-                return [];
-            }
-        }
-
-        return $break ? [] : $first;
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     * @param string $pointer
-     *
-     * @return array<string, mixed>
-     */
-    private function container(array $pm, string $pointer): array
-    {
-        [$tree, $owned] = self::containers()[Kit::str($pm['type'] ?? null)];
-        $node = self::with(['type' => $tree], Kit::treeFields(Kit::carveOf($pm)));
-        $attrs = Kit::map($pm['attrs'] ?? null);
-        foreach ($owned as $key) {
-            if (isset($attrs[$key])) {
-                $node[$key] = $attrs[$key];
-            }
-        }
-        $content = self::content($pm);
-        $offset = 0;
-        if (($content[0]['type'] ?? null) === 'carveTitle') {
-            $title = $this->inlines(self::content($content[0]), $pointer . '/content/0');
-            if ($title !== []) {
-                $node['title'] = $title;
-            }
-            $content = array_slice($content, 1);
-            $offset = 1;
-        }
-        $node['children'] = $this->blocks($content, $pointer, $offset);
-
-        return $node;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function defaultMarker(string $type): array
-    {
-        return $type === 'orderedList' ? ['kind' => 'ordered', 'style' => '1', 'delimiter' => '.'] : ['kind' => 'bullet', 'char' => '-'];
-    }
-
-    private static function taskChecked(mixed $task): bool
-    {
-        $mark = is_array($task) ? ($task['mark'] ?? null) : null;
-
-        return $mark === 'x' || $mark === 'X';
-    }
-
-    /**
-     * Whether `$pm` holds anything but placeholders.
-     *
-     * @param array<string, mixed> $pm
-     */
-    private static function filled(array $pm): bool
-    {
-        return array_filter(self::content($pm), static fn (array $c): bool => !self::isPlaceholder($c)) !== [];
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     * @param string $pointer
-     *
-     * @return array<string, mixed>|null
-     */
-    private function listNode(array $pm, string $pointer): ?array
-    {
-        $fields = Kit::treeFields(Kit::carveOf($pm));
-        // An item with nothing in it is what Enter or a toggle leaves behind, unless it was loaded empty.
-        $items = array_filter(
-            self::content($pm),
-            static fn (array $item): bool => (Kit::carveOf($item)['$empty'] ?? null) === true || self::filled($item),
-        );
-        if ($items === []) {
-            return null;
-        }
-        $node = self::with(['type' => 'list', 'spacing' => 'tight'], $fields);
-        $node['marker'] = self::marker($pm, $fields['marker'] ?? null);
-        $children = [];
-        foreach ($items as $at => $item) {
-            $children[] = self::tag($this->listItem($item, $pointer . '/content/' . $at), $pointer . '/content/' . $at);
-        }
-        $node['children'] = $children;
-
-        return $node;
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     * @param mixed $marker
-     *
-     * @return array<string, mixed>
-     */
-    private static function marker(array $pm, mixed $marker): array
-    {
-        $type = Kit::str($pm['type'] ?? null);
-        $wanted = match ($type) {
-            'orderedList' => 'ordered',
-            'bulletList' => 'bullet',
-            default => null,
-        };
-        $marker = Kit::map($marker);
-        if ($marker === [] || ($wanted !== null && ($marker['kind'] ?? null) !== $wanted)) {
-            $marker = self::defaultMarker($type);
-        }
-        $start = Kit::map($pm['attrs'] ?? null)['start'] ?? null;
-        if ($type === 'orderedList' && is_int($start) && $start !== ($marker['start'] ?? 1)) {
-            $marker['start'] = $start;
-        }
-
-        return $marker;
-    }
-
-    /**
-     * @param array<string, mixed> $item
-     * @param string $pointer
-     *
-     * @return array<string, mixed>
-     */
-    private function listItem(array $item, string $pointer): array
-    {
-        $itemFields = Kit::treeFields(Kit::carveOf($item));
-        $child = self::with(['type' => 'list_item'], $itemFields);
-        if (($item['type'] ?? null) === 'taskItem') {
-            $checked = (Kit::map($item['attrs'] ?? null)['checked'] ?? null) === true;
-            if (!array_key_exists('task', $itemFields) || self::taskChecked($itemFields['task']) !== $checked) {
-                $child['task'] = ['mark' => $checked ? 'x' : ' '];
-            }
-        }
-        $child['children'] = $this->blocks(self::content($item), $pointer);
-
-        return $child;
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     * @param string $pointer
-     *
-     * @return array<string, mixed>
-     */
-    private function table(array $pm, string $pointer): array
-    {
-        $carve = Kit::carveOf($pm);
-        $sections = Kit::nodes($carve['$sections'] ?? null);
-        if ($sections === []) {
-            $sections = [['type' => 'table_body']];
-        }
-        $pmRows = [];
-        foreach (self::content($pm) as $at => $row) {
-            $kept = array_filter(
-                self::content($row),
-                static fn (array $cell): bool => (Kit::carveOf($cell)['$pad'] ?? null) !== true || self::filled($cell),
-            );
-            $pmRows[] = [
-                'carve' => Kit::carveOf($row),
-                'cells' => array_values($kept),
-                'pointer' => $pointer . '/content/' . $at,
-                'cellPointers' => array_map(
-                    static fn (int $index): string => $pointer . '/content/' . $at . '/content/' . $index,
-                    array_keys($kept),
-                ),
-            ];
-        }
-        $lead = self::leadingHead($sections, $pmRows);
-        $shift = 0;
-        if ($lead > 0) {
-            $shift = max(self::find($sections, static fn (array $s, int $i): bool => !array_key_exists('$node', $s)), 0);
-            array_splice($sections, $shift, 0, [['type' => 'table_head']]);
-        }
-        // A body row added after a head that has no body behind it needs one; loaded rows keep their sections.
-        $head = self::find($sections, static fn (array $s, int $i): bool => ($s['type'] ?? null) === 'table_head');
-        $added = -1;
-        if ($head >= 0 && self::bodyAfter($sections, $head) < 0) {
-            array_splice($sections, $head + 1, 0, [['type' => 'table_body']]);
-            $added = $head + 1;
-        }
-        $placed = self::place($pmRows, $sections, $lead, $lead > 0 ? $shift : -1, $added, $head);
-        $rowsOf = array_fill(0, count($sections), []);
-        $width = $this->spanRows($placed, ($carve['$bareSpans'] ?? null) === true, $rowsOf);
-        $node = self::with(['type' => 'table'], Kit::treeFields($carve));
-        $node['children'] = self::sections($sections, $rowsOf);
-        $columns = is_array($node['columns'] ?? null) ? array_slice(array_values($node['columns']), 0, $width) : [];
-        $node['columns'] = array_pad($columns, $width, ['type' => 'table_column']);
-
-        return $node;
-    }
-
-    /**
-     * C2-B-178: in a table without a head, the number of leading rows of header cells, which are the head. A row loaded
-     * so from a body stays there.
-     *
-     * @param array<array<string, mixed>> $sections
-     * @param array<array{
-     *     carve: array<string, mixed>,
-     *     cells: array<array<string, mixed>>,
-     *     pointer: string,
-     *     cellPointers: array<string>,
-     * }> $rows
-     */
-    private static function leadingHead(array $sections, array $rows): int
-    {
-        if (self::find($sections, static fn (array $s, int $i): bool => ($s['type'] ?? null) === 'table_head') >= 0) {
-            return 0;
-        }
-        $lead = 0;
-        foreach ($rows as $row) {
-            if (($row['carve']['$th'] ?? null) === true || !self::headerRow($row['cells'])) {
-                break;
-            }
-            $lead++;
-        }
-
-        return $lead;
-    }
-
-    /**
-     * The rows with the section each goes to: a loaded row its own, a new row that of the row before it.
-     *
-     * @param array<array{
-     *     carve: array<string, mixed>,
-     *     cells: array<array<string, mixed>>,
-     *     pointer: string,
-     *     cellPointers: array<string>,
-     * }> $rows
-     * @param array<array<string, mixed>> $sections
-     * @param int $lead The rows that go to the head at `$head`.
-     * @param int $shift Where that head was inserted, or -1.
-     * @param int $added Where a body was inserted, or -1.
-     * @param int $head
-     *
-     * @return array<array{
-     *     carve: array<string, mixed>,
-     *     cells: array<array<string, mixed>>,
-     *     pointer: string,
-     *     cellPointers: array<string>,
-     *     section: int,
-     * }>
-     */
-    private static function place(array $rows, array $sections, int $lead, int $shift, int $added, int $head): array
-    {
-        $current = self::find($sections, static fn (array $s, int $i): bool => ($s['type'] ?? null) === 'table_body');
-        if ($current < 0) {
-            $current = self::find($sections, static fn (array $s, int $i): bool => !array_key_exists('$node', $s));
-        }
-        $placed = [];
-        foreach ($rows as $index => $row) {
-            $from = $row['carve']['$section'] ?? null;
-            if (is_int($from)) {
-                $from = $shift >= 0 && $from >= $shift ? $from + 1 : $from;
-                $from = $added >= 0 && $from >= $added ? $from + 1 : $from;
-            }
-            if ($index < $lead) {
-                $current = $head;
-            } elseif (is_int($from) && isset($sections[$from])) {
-                $current = $from;
-            } elseif (($sections[$current]['type'] ?? null) === 'table_head' && !self::headerRow($row['cells'])) {
-                $current = self::bodyAfter($sections, $current);
-            }
-            $placed[] = $row + ['section' => $current];
-        }
-
-        return $placed;
-    }
-
-    /**
-     * @param array<array<string, mixed>> $cells
-     */
-    private static function headerRow(array $cells): bool
-    {
-        return $cells !== [] && array_filter($cells, static fn (array $c): bool => ($c['type'] ?? null) !== 'tableHeader') === [];
-    }
-
-    /**
-     * Steps `$column` past the columns a row span from above covers, with a `^` mark cell for each.
-     *
-     * @param array<int, int> $below
-     * @param int $column
-     * @param array<array<string, mixed>> $cells
-     * @param bool $bare
-     */
-    private static function covered(array $below, int &$column, array &$cells, bool $bare): void
-    {
-        while (($below[$column] ?? 0) > 0) {
-            if (!$bare) {
-                $cells[] = ['type' => 'table_cell', 'header' => false, 'span' => 'rowspan', 'children' => []];
-            }
-            $column++;
-        }
-    }
-
-    /**
-     * Saves the rows into `$rowsOf`; returns the width of the widest row. A span becomes the cell's counts and the
-     * mark cells it covers (C2-B-172 to C2-B-174): a row span stops at the end of its group, and a cell that spans both
-     * ways keeps its columns, since a `^` below a cell of more than one column joins nothing.
-     *
-     * @param array<array{
-     *     carve: array<string, mixed>,
-     *     cells: array<array<string, mixed>>,
-     *     pointer: string,
-     *     cellPointers: array<string>,
-     *     section: int,
-     * }> $placed
-     * @param bool $bare
-     * @param array<int, array<array<string, mixed>>> $rowsOf
-     */
-    private function spanRows(array $placed, bool $bare, array &$rowsOf): int
-    {
-        $below = [];
-        $width = 0;
-        $count = count($placed);
-        foreach ($placed as $index => $row) {
-            if ($index > 0 && $placed[$index - 1]['section'] !== $row['section']) {
-                $below = [];
-            }
-            $left = 0;
-            while ($index + $left < $count && $placed[$index + $left]['section'] === $row['section']) {
-                $left++;
-            }
-            $cells = [];
-            $column = 0;
-            foreach ($row['cells'] as $at => $pmCell) {
-                self::covered($below, $column, $cells, $bare);
-                $cell = $this->cell($pmCell, $row['cellPointers'][$at]);
-                $attrs = Kit::map($pmCell['attrs'] ?? null);
-                $colspan = Kit::spanCount($attrs['colspan'] ?? null);
-                $rowspan = min(Kit::spanCount($attrs['rowspan'] ?? null), $left);
-                if ($colspan > 1 && $rowspan > 1 && !$bare) {
-                    $rowspan = 1;
-                }
-                if ($colspan > 1) {
-                    $cell['colspan'] = $colspan;
-                }
-                if ($rowspan > 1) {
-                    $cell['rowspan'] = $rowspan;
-                }
-                $cells[] = $cell;
-                for ($offset = 1; $offset < $colspan && !$bare; $offset++) {
-                    $cells[] = ['type' => 'table_cell', 'header' => false, 'span' => 'colspan', 'children' => []];
-                }
-                for ($offset = 0; $offset < $colspan && $rowspan > 1; $offset++) {
-                    $below[$column + $offset] = $rowspan;
-                }
-                $column += $colspan;
-            }
-            self::covered($below, $column, $cells, $bare);
-            $width = max($width, $column);
-            $below = array_map(static fn (int $n): int => max(0, $n - 1), $below);
-            foreach (Kit::nodes($row['carve']['$before'] ?? null) as $comment) {
-                $rowsOf[$row['section']][] = $comment;
-            }
-            $tableRow = self::with(['type' => 'table_row'], Kit::treeFields($row['carve']));
-            $rowsOf[$row['section']][] = $tableRow + ['children' => $cells, '$pointer' => $row['pointer']];
-        }
-
-        return $width;
-    }
-
-    /**
-     * @param array<array<string, mixed>> $sections
-     * @param array<int, array<array<string, mixed>>> $rowsOf
-     *
-     * @return array<array<string, mixed>>
-     */
-    private static function sections(array $sections, array $rowsOf): array
-    {
-        $children = [];
-        foreach ($sections as $index => $section) {
-            if (array_key_exists('$node', $section)) {
-                $children[] = Kit::map($section['$node']);
-
-                continue;
-            }
-            $rows = $rowsOf[$index];
-            $hasRow = array_filter($rows, static fn (array $r): bool => ($r['type'] ?? null) === 'table_row') !== [];
-            if (!$hasRow && ($section['$empty'] ?? null) !== true) {
-                continue;
-            }
-            foreach (Kit::nodes($section['$after'] ?? null) as $comment) {
-                $rows[] = $comment;
-            }
-            $sectionNode = Kit::treeFields($section);
-            $sectionNode['type'] = $section['type'] ?? 'table_body';
-            $sectionNode['children'] = $rows;
-            $children[] = $sectionNode;
-        }
-
-        return $children;
-    }
-
-    /**
-     * The index of the first body section after `$index`, or -1.
-     *
-     * @param array<array<string, mixed>> $sections
-     * @param int $index
-     */
-    private static function bodyAfter(array $sections, int $index): int
-    {
-        return self::find($sections, static fn (array $s, int $i): bool => $i > $index && ($s['type'] ?? null) === 'table_body');
-    }
-
-    /**
-     * The index of the first entry `$test` accepts, or -1.
-     *
-     * @param array<array<string, mixed>> $list
-     * @param callable(array<string, mixed>, int): bool $test
-     */
-    private static function find(array $list, callable $test): int
-    {
-        foreach ($list as $index => $entry) {
-            if ($test($entry, $index)) {
-                return $index;
-            }
-        }
-
-        return -1;
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     * @param string $pointer
-     *
-     * @return array<string, mixed>
-     */
-    private function cell(array $pm, string $pointer): array
-    {
-        $content = self::cellContent(self::content($pm));
-        $single = count(array_filter($content, static fn (array $c): bool => !self::isPlaceholder($c))) === 1;
-        $children = [];
-        foreach ($content as $at => $child) {
-            if (self::isPlaceholder($child)) {
-                continue;
-            }
-            $node = isset($child['$run'])
-                ? self::tag(['type' => 'paragraph', 'children' => $this->inlines(self::content($child), $pointer, $at)], $pointer)
-                : $this->block($child, $pointer . '/content/' . $at);
-            if ($node === null) {
-                continue;
-            }
-            $inline = in_array($child['type'] ?? null, ['paragraph', 'image'], true);
-            if ($inline && !array_key_exists('$type', Kit::carveOf($child)) && $single) {
-                $node['type'] = 'cell_paragraph';
-                unset($node['role']);
-            }
-            $children[] = $node;
-        }
-        // A cell the editor created empty still needs content; an empty cell reads as one empty cell paragraph.
-        if ($children === [] && (Kit::carveOf($pm)['$empty'] ?? null) !== true) {
-            $children[] = ['type' => 'cell_paragraph', 'children' => []];
-        }
-        $fields = array_diff_key(Kit::treeFields(Kit::carveOf($pm)), ['colspan' => true, 'rowspan' => true]);
-        $node = self::with(['type' => 'table_cell'], $fields);
-        $node['header'] = ($pm['type'] ?? null) === 'tableHeader';
-        $node['children'] = $children;
-        $node['$pointer'] = $pointer;
-
-        return $node;
-    }
-
-    /**
-     * The cell's children by content index. A run of inline nodes the 0.1 editor kept directly in a cell is one
-     * paragraph marked `$run`, at the index of its first node.
-     *
-     * @param array<array<string, mixed>> $content
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    private static function cellContent(array $content): array
-    {
-        $out = [];
-        $first = null;
-        $run = [];
-        foreach ($content as $at => $child) {
-            $type = $child['type'] ?? null;
-            if (is_string($type) && isset(self::INLINE_LEAVES[$type])) {
-                $first ??= $at;
-                $run[] = $child;
-
-                continue;
-            }
-            if ($first !== null) {
-                $out[$first] = ['type' => 'paragraph', '$run' => true, 'content' => $run];
-                [$first, $run] = [null, []];
-            }
-            $out[$at] = $child;
-        }
-        if ($first !== null) {
-            $out[$first] = ['type' => 'paragraph', '$run' => true, 'content' => $run];
-        }
-
-        return $out;
-    }
-
-    /**
-     * A mark's identity: the loaded node it came from, or for a mark the editor added, its type and attributes.
-     *
-     * @param array<string, mixed> $mark
-     */
-    private static function markKey(array $mark): string
-    {
-        $id = Kit::carveOf($mark)['$id'] ?? null;
-        if ($id !== null) {
-            return '#' . (is_scalar($id) ? (string)$id : Kit::encode(['id' => $id]));
-        }
-
-        return Kit::str($mark['type'] ?? null) . ':' . Kit::encode(Kit::map($mark['attrs'] ?? null));
-    }
-
-    /**
-     * Rebuilds the nested inline containers from the marks of each leaf: a longer run opens outside a shorter one.
-     *
-     * @param array<array<string, mixed>> $content
-     * @param string $base
-     * @param int $offset The index of `$content[0]` in the content of the node at `$base`.
-     *
-     * @return array<array<string, mixed>>
-     */
-    private function inlines(array $content, string $base, int $offset = 0): array
-    {
-        $leaves = $this->leaves($content, $base, $offset);
-        $runs = array_fill(0, count($leaves), []);
-        for ($index = count($leaves) - 1; $index >= 0; $index--) {
-            foreach ($leaves[$index]['keys'] as $key) {
-                $runs[$index][$key] = 1 + ($runs[$index + 1][$key] ?? 0);
-            }
-        }
-        // The nodes in order of creation; a container's children are the ids under it in $kids, -1 is the root.
-        $nodes = [];
-        $kids = [-1 => []];
-        $stack = [];
-        foreach ($leaves as $index => $leaf) {
-            $keep = 0;
-            $open = count($stack);
-            while ($keep < $open && in_array($stack[$keep]['key'], $leaf['keys'], true)) {
-                $keep++;
-            }
-            $stack = array_slice($stack, 0, $keep);
-            foreach (self::fresh($leaf, array_column($stack, 'key'), $runs[$index]) as $entry) {
-                $id = count($nodes);
-                $nodes[] = self::tag($this->markNode($entry['mark']), $leaf['markPointers'][$entry['order']]);
-                $kids[$stack === [] ? -1 : $stack[count($stack) - 1]['id']][] = $id;
-                $kids[$id] = [];
-                $stack[] = ['key' => $entry['key'], 'id' => $id];
-            }
-            $id = count($nodes);
-            $host = $this->mapping['nodes'][Kit::str($leaf['pm']['type'] ?? null)] ?? null;
-            $node = $host !== null ? $this->saveMapped($leaf['pm'], $host, 'inline', $leaf['pointer']) : $this->leaf($leaf['pm']);
-            $nodes[] = self::tag($node, $leaf['pointer']);
-            $kids[$stack === [] ? -1 : $stack[count($stack) - 1]['id']][] = $id;
-        }
-
-        return self::assemble($nodes, $kids, -1);
-    }
-
-    /**
-     * Each inline node with its pointer and the marks that wrap it.
-     *
-     * @param array<array<string, mixed>> $content
-     * @param string $base
-     * @param int $offset
-     *
-     * @return array<array{
-     *     pm: array<string, mixed>,
-     *     pointer: string,
-     *     marks: array<array<string, mixed>>,
-     *     markPointers: array<string>,
-     *     keys: array<string>,
-     * }>
-     */
-    private function leaves(array $content, string $base, int $offset): array
-    {
-        $leaves = [];
-        foreach (array_values($content) as $at => $pm) {
-            $pointer = $base . '/content/' . ($at + $offset);
-            $type = $pm['type'] ?? null;
-            if (is_string($type) && isset(self::NAMED[$type]) && $this->isNameless($pm)) {
-                continue;
-            }
-            $kept = array_filter(
-                Kit::nodes($pm['marks'] ?? null),
-                static fn (array $mark): bool => ($mark['type'] ?? null) !== 'code',
-            );
-            $marks = array_values($kept);
-            $leaves[] = [
-                'pm' => $pm,
-                'pointer' => $pointer,
-                'marks' => $marks,
-                'markPointers' => array_map(static fn (int $index): string => $pointer . '/marks/' . $index, array_keys($kept)),
-                'keys' => array_map(self::markKey(...), $marks),
-            ];
-        }
-
-        return $leaves;
-    }
-
-    /**
-     * The marks of `$leaf` not open yet, in the order they open: the longest run first, then the loaded depth.
-     *
-     * @param array{
-     *     pm: array<string, mixed>,
-     *     pointer: string,
-     *     marks: array<array<string, mixed>>,
-     *     markPointers: array<string>,
-     *     keys: array<string>,
-     * } $leaf
-     * @param array<string> $opened
-     * @param array<string, int> $run
-     *
-     * @return array<array{mark: array<string, mixed>, order: int, key: string}>
-     */
-    private static function fresh(array $leaf, array $opened, array $run): array
-    {
-        $fresh = [];
-        foreach ($leaf['marks'] as $order => $mark) {
-            $key = $leaf['keys'][$order];
-            if (!in_array($key, $opened, true)) {
-                $fresh[] = ['mark' => $mark, 'order' => $order, 'key' => $key];
-            }
-        }
-        $depth = static function (array $entry): float {
-            $depth = Kit::carveOf($entry['mark'])['$depth'] ?? null;
-
-            return is_int($depth) || is_float($depth) ? (float)$depth : INF;
-        };
-        usort($fresh, static fn (array $a, array $b): int => [$run[$b['key']], $depth($a), $a['order']]
-            <=> [$run[$a['key']], $depth($b), $b['order']]);
-
-        return $fresh;
-    }
-
-    /**
-     * @param array<int, array<string, mixed>> $nodes
-     * @param array<int, array<int>> $kids
-     * @param int $parent
-     *
-     * @return array<array<string, mixed>>
-     */
-    private static function assemble(array $nodes, array $kids, int $parent): array
-    {
-        $out = [];
-        foreach ($kids[$parent] as $id) {
-            $node = $nodes[$id];
-            if (isset($kids[$id])) {
-                $node['children'] = self::assemble($nodes, $kids, $id);
-            }
-            $out[] = $node;
-        }
-
-        return $out;
-    }
-
-    /**
-     * @param array<string, mixed> $mark
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return array<string, mixed>
-     */
-    private function markNode(array $mark): array
-    {
-        self::$marks ??= Kit::inverse(Kit::MARKS);
-        $type = Kit::str($mark['type'] ?? null);
-        $host = $this->mapping['marks'][$type] ?? null;
-        if ($host !== null) {
-            return $this->saveMappedMark($mark, $host);
-        }
-        $spec = self::$marks[$type] ?? null;
-        if ($spec === null) {
-            throw new InvalidArgumentException(sprintf('ProseMirrorToCarve: no Carve node for the ProseMirror mark "%s"', $type));
-        }
-        [$tree, $owned] = $spec;
-        $node = self::with(['type' => $tree], Kit::treeFields(Kit::carveOf($mark)));
-        $attrs = Kit::map($mark['attrs'] ?? null);
-        foreach ($owned as $key) {
-            if (isset($attrs[$key])) {
-                $node[$key] = $attrs[$key];
-            }
-        }
-        $node['children'] = [];
-
-        return $node;
-    }
-
-    /**
-     * @param array<string, mixed> $mark
-     * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return array<string, mixed>
-     */
-    private function saveMappedMark(array $mark, MappingEntry $entry): array
-    {
-        if ($entry->as !== null) {
-            return ['type' => 'span', 'attrs' => Kit::mappedAttrs($entry, Kit::map($mark['attrs'] ?? null)), 'children' => []];
-        }
-        $toTree = $entry->toTree;
-        if ($toTree === null) {
-            throw new InvalidArgumentException(sprintf(
-                'ProseMirrorToCarve: the mapping of the ProseMirror mark "%s" has no toTree',
-                Kit::str($mark['type'] ?? null),
-            ));
-        }
-
-        return array_merge(Kit::map($toTree($mark)), ['children' => []]);
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return array<string, mixed>
-     */
-    private function leaf(array $pm): array
-    {
-        $carve = Kit::carveOf($pm);
-        $attrs = Kit::map($pm['attrs'] ?? null);
-        $type = Kit::str($pm['type'] ?? null);
-
-        return match ($type) {
-            'text' => self::text($pm),
-            'hardBreak' => self::with(['type' => 'hard_break'], Kit::treeFields($carve)),
-            'carveSoftBreak' => self::with(['type' => 'soft_break'], Kit::treeFields($carve)),
-            'image' => self::image($pm),
-            'carveMath' => self::with(['type' => 'math'], Kit::treeFields($carve))
-                + ['display' => ($attrs['display'] ?? null) === true, 'value' => Kit::str($attrs['value'] ?? null)],
-            'carveFootnoteRef' => self::with(['type' => 'footnote_ref'], Kit::treeFields($carve))
-                + ['key' => Kit::str($attrs['key'] ?? null), 'namespace' => 'footnote'],
-            'carveInline' => Kit::map(Kit::clean($carve)),
-            default => self::legacyLeaf($pm, $type, $attrs) ?? throw new InvalidArgumentException(
-                sprintf('ProseMirrorToCarve: no Carve node for the ProseMirror inline "%s"', $type),
-            ),
-        };
-    }
-
-    /**
-     * The inline nodes the 0.1 bridge read that the 0.2 kit does not write; null for any other name.
-     *
-     * @param array<string, mixed> $pm
-     * @param string $type
-     * @param array<string, mixed> $attrs
-     *
-     * @return array<string, mixed>|null
-     */
-    private static function legacyLeaf(array $pm, string $type, array $attrs): ?array
-    {
-        if (isset(self::NAMED[$type])) {
-            return self::named($attrs, ...self::NAMED[$type]);
-        }
-
-        return match ($type) {
-            'carveLiteral' => ['type' => 'literal_inline', 'value' => self::legacyText($pm, $attrs)],
-            'carveCommentInline' => [
-                'type' => 'comment',
-                'form' => ($attrs['delimited'] ?? null) === true ? 'braced' : 'line',
-                'value' => self::legacyText($pm, $attrs),
-            ],
-            default => null,
-        };
-    }
-
-    /**
-     * A named atom with neither an id nor a label has nothing to write (0.1 left it out too).
-     *
-     * @param array<string, mixed> $pm
-     */
-    private function isNameless(array $pm): bool
-    {
-        $type = Kit::str($pm['type'] ?? null);
-        if (isset($this->mapping['nodes'][$type])) {
-            return false;
-        }
-        $attrs = Kit::map($pm['attrs'] ?? null);
-        $sigil = self::NAMED[$type][0];
-
-        return self::nameOf($attrs['id'] ?? null, $sigil) === '' && self::nameOf($attrs['label'] ?? null, $sigil) === '';
-    }
-
-    /**
-     * A stock or 0.1 mention or tag: named by `id`, else `label`. A name the grammar does not read back as one such
-     * node is written as text with its sigil, as the 0.1 bridge did.
-     *
-     * @param array<string, mixed> $attrs
-     * @param string $sigil
-     * @param string $type
-     * @param string $field
-     *
-     * @return array<string, mixed>
-     */
-    private static function named(array $attrs, string $sigil, string $type, string $field): array
-    {
-        $id = self::nameOf($attrs['id'] ?? null, $sigil);
-        $label = self::nameOf($attrs['label'] ?? null, $sigil);
-
-        return self::lookup($sigil, $type, $field, $id !== '' ? $id : $label)
-            ?? ['type' => 'text', 'value' => $sigil . ($label !== '' ? $label : $id)];
-    }
-
-    /**
-     * The name attributes `named()` writes: the label when there is no id; both when they are equal; else the id when
-     * it spells the node and the label when the node falls back to the label as text.
-     *
-     * @param array<string, mixed> $attrs
-     * @param string $sigil
-     * @param string $type
-     * @param string $field
-     *
-     * @return array<string>
-     */
-    private static function carried(array $attrs, string $sigil, string $type, string $field): array
-    {
-        $id = self::nameOf($attrs['id'] ?? null, $sigil);
-        $label = self::nameOf($attrs['label'] ?? null, $sigil);
-        if ($id === '' || $label === $id) {
-            return $id === '' ? ['label'] : ['id', 'label'];
-        }
-
-        return $label === '' || self::lookup($sigil, $type, $field, $id) !== null ? ['id'] : ['label'];
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private static function lookup(string $sigil, string $type, string $field, string $name): ?array
-    {
-        if (!array_key_exists($sigil . $name, self::$spelled)) {
-            self::$spelled[$sigil . $name] = self::spelled($sigil . $name, $type, $field, $name);
-        }
-
-        return self::$spelled[$sigil . $name];
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private static function spelled(string $source, string $type, string $field, string $name): ?array
-    {
-        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
-        $blocks = is_array($tree) ? Kit::nodes($tree['children'] ?? null) : [];
-        $inlines = count($blocks) === 1 && ($blocks[0]['type'] ?? null) === 'paragraph' ? Kit::nodes($blocks[0]['children'] ?? null) : [];
-        $node = count($inlines) === 1 ? $inlines[0] : null;
-        if ($node === null || ($node['type'] ?? null) !== $type || ($node[$field] ?? null) !== $name) {
-            return null;
-        }
-        unset($node['pos']);
-
-        return $node;
-    }
-
-    /**
-     * A name attribute as a string without its leading sigil; '' for anything else.
-     */
-    private static function nameOf(mixed $value, string $sigil): string
-    {
-        if (!is_string($value)) {
-            return '';
-        }
-
-        return $sigil !== '' && str_starts_with($value, $sigil) ? substr($value, strlen($sigil)) : $value;
-    }
-
-    /**
-     * The text of a 0.1 literal or inline comment: its child text, or the legacy `content` attribute.
-     *
-     * @param array<string, mixed> $pm
-     * @param array<string, mixed> $attrs
-     */
-    private static function legacyText(array $pm, array $attrs): string
-    {
-        return self::content($pm) !== [] ? self::textOf($pm) : Kit::str($attrs['content'] ?? null);
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     *
-     * @return array<string, mixed>
-     */
-    private static function text(array $pm): array
-    {
-        foreach (Kit::nodes($pm['marks'] ?? null) as $mark) {
-            if (($mark['type'] ?? null) === 'code') {
-                return self::with(['type' => 'code'], Kit::treeFields(Kit::carveOf($mark))) + ['value' => Kit::str($pm['text'] ?? null)];
-            }
-        }
-
-        return ['type' => 'text', 'value' => Kit::str($pm['text'] ?? null)];
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     *
-     * @return array<string, mixed>
-     */
-    private static function image(array $pm): array
-    {
-        $attrs = Kit::map($pm['attrs'] ?? null);
-        $node = self::with(['type' => 'image'], Kit::treeFields(Kit::carveOf($pm)));
-        foreach (['src' => 'src', 'alt' => 'alt', 'title' => 'tooltip'] as $attr => $key) {
-            if (is_string($attrs[$attr] ?? null)) {
-                $node[$key] = $attrs[$attr];
-            }
-        }
-        // An editor image with no alt text is what `![](src)` parses to; the schema wants `alt` unless decorative.
-        if (!isset($node['alt']) && ($node['decorative'] ?? null) !== true) {
-            $node['alt'] = '';
         }
 
         return $node;

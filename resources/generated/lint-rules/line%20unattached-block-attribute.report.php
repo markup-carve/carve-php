@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['d6b601e9836988d6'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['d6b601e9836988d6'] = function (stdClass $record) : mixed {
         if (self::truthy($this->field('leaf_next.blank', $record)) === false) {
             return false;
         }
@@ -19,10 +19,10 @@ return function (): array {
         }
         return true;
     };
-    $functions['102d5790f14b8546'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['102d5790f14b8546'] = function (stdClass $record) : mixed {
         return $record->body_start ?? null;
     };
-    $functions['1bb43a8acc2c8790'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['1bb43a8acc2c8790'] = function (stdClass $record) : mixed {
         return $record->body_end ?? null;
     };
 

@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\Test\Support\Held;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\WriterGate;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -48,7 +51,7 @@ final class WriteExamplesTest extends TestCase
     {
         $file = json_decode((string)file_get_contents(__DIR__ . '/../../spec/conformance/examples.json'), true, 512, JSON_THROW_ON_ERROR);
         foreach (is_array($file) ? $file['examples'] : [] as $example) {
-            if ($example['kind'] === 'write' && !Held::has($example['id'])) {
+            if ($example['kind'] === 'write') {
                 yield $example['id'] => [$example['id'], $example['options'] ?? [], $example['input'], $example['expected']['carve']];
             }
         }
@@ -65,10 +68,13 @@ final class WriteExamplesTest extends TestCase
     #[DataProvider('examples')]
     public function testWrite(string $id, array $options, string $input, string $expected): void
     {
-        $tree = WriterGate::tree($input);
-        $result = Writer::writeWithDiagnostics($tree, self::LAYOUTS[$id] ?? null, $options);
+        Held::run($id, function () use ($id, $options, $input, $expected): void {
+            $tree = WriterGate::tree($input);
+            $result = Writer::writeWithDiagnostics($tree, WriterTree::layout(self::LAYOUTS[$id] ?? null), $options);
 
-        $this->assertSame($expected, $result->source);
-        $this->assertSame($expected, Carve::format($expected, $options, self::LAYOUTS[$id] ?? null));
+            $this->assertSame($expected, $result->source);
+            $layout = isset(self::LAYOUTS[$id]) ? (new LayoutDecoder())->layout(self::LAYOUTS[$id]) : null;
+            $this->assertSame($expected, Carve::format($expected, Opts::of($options), $layout));
+        });
     }
 }

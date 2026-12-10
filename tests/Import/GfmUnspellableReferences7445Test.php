@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -46,12 +47,12 @@ final class GfmUnspellableReferences7445Test extends TestCase
     #[DataProvider('reservedLabelProvider')]
     public function testWritesAReferenceToAReservedLabelInline(string $input, string $expected): void
     {
-        $this->assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source);
     }
 
     public function testReadsACommonMarkLabelWithoutASpaceTheSameWay(): void
     {
-        $source = Carve::importDocument("[^a] [t][^a]\n\n[^a]: /u\n", ['from' => 'markdown'])->source;
+        $source = Carve::importDocument("[^a] [t][^a]\n\n[^a]: /u\n", ...Opts::import(['from' => 'markdown']))->source;
 
         $this->assertSame("[\\^a](/u) [t](/u)\n", $source);
     }
@@ -68,7 +69,7 @@ final class GfmUnspellableReferences7445Test extends TestCase
     public function testWritesAReferenceWithAnEscapeInFull(string $text): void
     {
         foreach (['', '[]'] as $tail) {
-            $source = Carve::importDocument("See [{$text}]{$tail}.\n\n[{$text}]: /u\n", ['from' => 'gfm'])->source;
+            $source = Carve::importDocument("See [{$text}]{$tail}.\n\n[{$text}]: /u\n", ...Opts::import(['from' => 'gfm']))->source;
 
             $this->assertStringContainsString("][{$text}]", $source);
             $this->assertStringContainsString('<a href="/u">', Carve::render($source));
@@ -92,13 +93,13 @@ final class GfmUnspellableReferences7445Test extends TestCase
     #[DataProvider('keptFormProvider')]
     public function testKeepsAFormThatReadsBack(string $input): void
     {
-        $this->assertSame($input, Carve::importDocument($input, ['from' => 'gfm'])->source);
+        $this->assertSame($input, Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source);
     }
 
     public function testKeepsTextThatTheWriterEscapesOutsideALabel(): void
     {
         $input = "[~x~][]\n\n[~x~]: /u\n";
 
-        $this->assertSame($input, Carve::importDocument($input, ['from' => 'markdown'])->source);
+        $this->assertSame($input, Carve::importDocument($input, ...Opts::import(['from' => 'markdown']))->source);
     }
 }

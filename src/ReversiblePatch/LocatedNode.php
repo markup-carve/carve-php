@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ReversiblePatch;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use stdClass;
 
 /**
@@ -13,7 +14,7 @@ use stdClass;
  */
 final readonly class LocatedNode
 {
-    public function __construct(public string $path, public stdClass $value, public string $key, public string $type)
+    public function __construct(public string $path, public stdClass $value, public string $key, public NodeType $type)
     {
     }
 

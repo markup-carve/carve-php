@@ -6,8 +6,10 @@ namespace MarkupCarve\Carve\Extension;
 
 use DOMDocument;
 use DOMElement;
-use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
 use RuntimeException;
 
 /**
@@ -19,7 +21,7 @@ final class ImgFence
     {
         return new Bundle(array_map(
             static fn (string $language): ExtensionDefinition => self::definition($language)
-                ->withRenderer(self::render(...))->withBuildTimeRenderer(self::render(...)),
+                ->withRenderer(new ClosureRenderer(self::render(...)))->withBuildTimeRenderer(new ClosureRenderer(self::render(...))),
             ['img', 'image'],
         ));
     }
@@ -85,54 +87,51 @@ final class ImgFence
         return new ExtensionDefinition(
             'carve.imgFence.' . $language,
             '1',
-            matcher: ['form' => 'fence', 'name' => $language],
-            transform: self::transform(...),
+            matcher: new Matcher(ClaimForm::Fence, $language),
+            transform: new ClosureTransform(self::transform(...)),
         );
     }
 
-    public static function transform(Claim $claim): ?Node
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
+    public static function transform(Claim $claim): ?TypedNode
     {
-        $source = $claim->node->f['value'] ?? null;
-        if (!is_string($source)) {
-            return null;
-        }
-        $node = new Node('block_extension', []);
-        $node->f['name'] = 'carve.imgFence.' . $claim->name;
-        $node->f['version'] = '1';
-        $node->f['props'] = ['language' => $claim->name];
-        $node->f['payload'] = [['format' => 'image/svg+xml', 'value' => $source]];
-        $node->f['fallback'] = [FencedRender::bareFallback($claim->node)];
-
-        return $node;
+        return (new FenceExtension('carve.imgFence.' . $claim->name, 'image/svg+xml'))->of($claim);
     }
 
-    public static function render(Node $node, RenderHost $host): string
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     *
+     * @throws \RuntimeException
+     */
+    public static function render(TypedNode $node, RenderHost $host): Element
     {
-        $items = $node->f['payload'] ?? [];
-        $first = is_array($items) ? ($items[0] ?? null) : null;
-        $payload = is_array($first) ? ($first['value'] ?? null) : null;
+        $first = $node instanceof BlockExtension ? $node->payload[0] ?? null : null;
+        $payload = $first === null ? null : json_decode($first->value->json, false, 512, JSON_THROW_ON_ERROR);
         $svg = is_string($payload) ? self::sanitize($payload) : null;
-        if ($svg === null) {
+        if (!$node instanceof BlockExtension || $svg === null) {
             throw new RuntimeException('the SVG is not a single well-formed safe image');
         }
 
         // C2-X-059, C2-H-010, C2-H-013: the authored `alt` is the alt; `src` and `alt` replace authored keys.
         $alt = '';
-        $authored = $node->f['attrs'] ?? null;
-        $attrs = $authored instanceof Attrs ? clone $authored : new Attrs();
-        $attrs->pairs = array_values(array_filter($attrs->pairs, static function (array $pair) use (&$alt): bool {
+        $kept = [];
+        foreach ($node->attrs->keyValues ?? [] as $pair) {
             $key = strtolower($pair[0]);
             if ($key === 'alt') {
                 $alt = $pair[1];
+            } elseif ($key !== 'src') {
+                $kept[] = $pair;
             }
+        }
+        $copy = $node->withAttrs(AuthorAttrs::withPairs($node->attrs, $kept));
 
-            return $key !== 'alt' && $key !== 'src';
-        }));
-        $copy = clone $node;
-        $copy->f['attrs'] = $attrs;
-
-        return '<img src="data:image/svg+xml,' . rawurlencode($svg) . '" alt="' . RenderHost::escapeAttribute($alt) . '"'
-            . $host->attributes($copy, element: 'img') . '>';
+        return new Element('img', [
+            new Attribute('src', 'data:image/svg+xml,' . rawurlencode($svg)),
+            new Attribute('alt', $alt),
+            ...$host->attributes($copy, AttributeMode::Block),
+        ]);
     }
 
     /**

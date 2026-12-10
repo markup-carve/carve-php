@@ -4,16 +4,25 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
  * Internal engine type.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class PlanSmart
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_SOFT_BREAK_HARD_BREAK = [NodeType::SoftBreak, NodeType::HardBreak];
+
     /**
      * @var string
      */
@@ -26,9 +35,23 @@ final class PlanSmart
      */
     private const AFTER_NODE = 0x110000;
 
-    private static function code(PlanLeaf $leaf, int $at): int
+    /**
+     * @var string
+     */
+    private const EN_DASH = 'en_dash';
+
+    /**
+     * @var string
+     */
+    private const EM_DASH = 'em_dash';
+
+    public function __construct(private readonly PlanLeaf $leaf)
     {
-        return $leaf->codes[$at] ?? -1;
+    }
+
+    private function code(int $at): int
+    {
+        return $this->leaf->codes[$at] ?? -1;
     }
 
     private static function quoteOpens(int $previous): bool
@@ -47,41 +70,40 @@ final class PlanSmart
         return $text === null || $text === '' ? null : Chars::before($text, strlen($text));
     }
 
-    private static function bracedComment(PlanLeaf $leaf, int $at): bool
+    private function bracedComment(int $at): bool
     {
-        return ($leaf->kinds[$at] ?? null) === PlanLeaf::ATOM && ($leaf->ownerTypes[$at] ?? '') === 'comment'
-            && ($leaf->ownerForms[$at] ?? '') === 'braced';
+        return ($this->leaf->kinds[$at] ?? null) === PlanLeaf::ATOM && $this->leaf->commentIs($at, PlanLeaf::BRACED_COMMENT);
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
      */
-    private static function smartGlyph(array $node): string
+    private static function smartGlyph(NodeRead $read, ?Node $node): string
     {
-        if (is_string($node['glyph'] ?? null)) {
-            return $node['glyph'];
+        $glyph = $read->glyph($node);
+        if ($glyph !== null) {
+            return $glyph;
         }
-        $kind = $node['kind'] ?? '';
-        if (is_string($kind)) {
-            if (isset(Tables::SMART_GLYPHS[$kind])) {
-                return Tables::SMART_GLYPHS[$kind];
-            }
-            foreach (Tables::SMART_RUNS as [$name, $glyph]) {
-                if ($name === $kind) {
-                    return $glyph;
-                }
+        $kind = $read->smartKind($node);
+        if (isset(Tables::SMART_GLYPHS[$kind])) {
+            return Tables::SMART_GLYPHS[$kind];
+        }
+        foreach (Tables::SMART_RUNS as [$name, $run]) {
+            if ($name === $kind) {
+                return $run;
             }
         }
 
-        return is_string($node['source'] ?? null) ? $node['source'] : '';
+        return $read->source($node) ?? '';
     }
 
-    private static function previousOfNode(PlanLeaf $leaf, int $at): ?int
+    private function previousOfNode(int $at): ?int
     {
-        $node = $leaf->nodeAt($at);
-        $kind = $leaf->kinds[$at];
-        if ($kind === PlanLeaf::ATOM && ($node['type'] ?? '') === 'smart_punctuation') {
-            return self::lastCodePoint(self::smartGlyph($node));
+        $type = $this->leaf->ownerType($at);
+        $kind = $this->leaf->kinds[$at];
+        if ($kind === PlanLeaf::ATOM && $type === NodeType::SmartPunctuation) {
+            return self::lastCodePoint(self::smartGlyph($this->leaf->read, $this->leaf->nodeAt($at)));
         }
         if ($kind === PlanLeaf::OPEN) {
             return -1;
@@ -89,55 +111,55 @@ final class PlanSmart
         if ($kind === PlanLeaf::CLOSE) {
             return self::AFTER_NODE;
         }
-        if ($kind !== PlanLeaf::ATOM || $node === null || ($node['type'] ?? '') === 'comment') {
+        if ($kind !== PlanLeaf::ATOM || ($this->leaf->owners[$at] ?? null) === null || $type === NodeType::Comment) {
             return null;
         }
-        if (($node['type'] ?? '') === 'non_breaking_space') {
+        if ($type === NodeType::NonBreakingSpace) {
             return 0xA0;
         }
 
-        return in_array($node['type'] ?? '', ['soft_break', 'hard_break'], true) ? 10 : self::AFTER_NODE;
+        return in_array($type, self::KINDS_SOFT_BREAK_HARD_BREAK, true) ? 10 : self::AFTER_NODE;
     }
 
-    private static function previousOf(PlanLeaf $leaf, int $from): ?int
+    private function previousOf(int $from): ?int
     {
         $at = $from;
-        while ($at >= 0 && self::bracedComment($leaf, $at)) {
+        while ($at >= 0 && $this->bracedComment($at)) {
             $at--;
         }
         if ($at < 0) {
             return -1;
         }
-        if ($leaf->kinds[$at] !== PlanLeaf::TEXT) {
-            return self::previousOfNode($leaf, $at);
+        if ($this->leaf->kinds[$at] !== PlanLeaf::TEXT) {
+            return $this->previousOfNode($at);
         }
-        $code = $leaf->codes[$at];
+        $code = $this->leaf->codes[$at];
         if (!self::surrogate($code)) {
             return $code;
         }
-        $high = self::code($leaf, $at - 1);
-        if ($code < 0xDC00 || $high < 0xD800 || $high >= 0xDC00 || ($leaf->kinds[$at - 1] ?? null) !== PlanLeaf::TEXT) {
+        $high = $this->code($at - 1);
+        if ($code < 0xDC00 || $high < 0xD800 || $high >= 0xDC00 || ($this->leaf->kinds[$at - 1] ?? null) !== PlanLeaf::TEXT) {
             return null;
         }
 
         return ($high - 0xD800) * 0x400 + $code - 0xDC00 + 0x10000;
     }
 
-    private static function nextOf(PlanLeaf $leaf, int $from): ?int
+    private function nextOf(int $from): ?int
     {
         $at = $from;
-        $count = count($leaf->codes);
-        while ($at < $count && self::bracedComment($leaf, $at)) {
+        $count = count($this->leaf->codes);
+        while ($at < $count && $this->bracedComment($at)) {
             $at++;
         }
         if ($at >= $count) {
             return -1;
         }
-        $code = $leaf->codes[$at];
+        $code = $this->leaf->codes[$at];
         if (!self::surrogate($code)) {
             return $code;
         }
-        $low = self::code($leaf, $at + 1);
+        $low = $this->code($at + 1);
         if ($code >= 0xDC00 || $low < 0xDC00 || $low >= 0xE000) {
             return null;
         }
@@ -161,14 +183,14 @@ final class PlanSmart
      * C2-I-105: the kind a single quote reads back as. A node behind it is no neighbor, so a word character it writes
      * makes no apostrophe; a digit written by a node is left to the repair.
      */
-    private static function singleKind(PlanLeaf $leaf, int $end, int $previous, int $next): ?string
+    private function singleKind(int $end, int $previous, int $next): ?string
     {
         $at = $end;
-        $count = count($leaf->codes);
-        while ($at < $count && self::bracedComment($leaf, $at)) {
+        $count = count($this->leaf->codes);
+        while ($at < $count && $this->bracedComment($at)) {
             $at++;
         }
-        $byNode = $at < count($leaf->kinds) && $leaf->kinds[$at] !== PlanLeaf::TEXT;
+        $byNode = $at < count($this->leaf->kinds) && $this->leaf->kinds[$at] !== PlanLeaf::TEXT;
         if ($byNode && $next >= 48 && $next <= 57) {
             return null;
         }
@@ -191,64 +213,62 @@ final class PlanSmart
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      * @param int $at
      * @param int $end
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    private static function readsBack(PlanLeaf $leaf, int $at, int $end, array $node): bool
+    private function readsBack(int $at, int $end, Node $node): bool
     {
-        if (($node['type'] ?? '') !== 'smart_punctuation') {
+        $read = $this->leaf->read;
+        if (!$read->is($node, NodeType::SmartPunctuation)) {
             return false;
         }
-        $previous = self::previousOf($leaf, $at - 1);
-        $next = self::nextOf($leaf, $end);
+        $previous = $this->previousOf($at - 1);
+        $next = $this->nextOf($end);
         if ($previous === null || $next === null) {
             return false;
         }
-        $source = $node['source'] ?? '';
+        $source = $read->source($node) ?? '';
         if ($source === '"') {
-            return (self::quoteOpens($previous) ? 'left_double_quote' : 'right_double_quote') === ($node['kind'] ?? '');
+            return (self::quoteOpens($previous) ? 'left_double_quote' : 'right_double_quote') === $read->smartKind($node);
         }
         if ($source === "'") {
-            return self::singleKind($leaf, $end, $previous, $next) === ($node['kind'] ?? '');
+            return $this->singleKind($end, $previous, $next) === $read->smartKind($node);
         }
 
         return !self::runCharacter($previous) && !self::runCharacter($next);
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      * @param int $at
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    public static function checkSmart(PlanLeaf $leaf, int $at, array $node): void
+    public function checkSmart(int $at, Node $node): void
     {
         $end = $at;
-        $count = count($leaf->codes);
+        $count = count($this->leaf->codes);
         while (
-            $end < $count && $leaf->kinds[$end] === PlanLeaf::ATOM
-            && $leaf->owners[$end] === $leaf->owners[$at]
+            $end < $count && $this->leaf->kinds[$end] === PlanLeaf::ATOM
+            && $this->leaf->owners[$end] === $this->leaf->owners[$at]
         ) {
             $end++;
         }
-        if (self::readsBack($leaf, $at, $end, $node)) {
+        if ($this->readsBack($at, $end, $node)) {
             return;
         }
-        if ($at > 0 && self::dashUnit($leaf, $at) && self::dashUnit($leaf, $at - 1)) {
+        if ($at > 0 && $this->dashUnit($at) && $this->dashUnit($at - 1)) {
             return;
         }
-        if (!self::dashRunReadsBack($leaf, $at, $end)) {
-            $leaf->undecide('smart punctuation');
+        if (!$this->dashRunReadsBack($at, $end)) {
+            $this->leaf->undecide('smart punctuation');
         }
     }
 
-    private static function dashUnit(PlanLeaf $leaf, int $at): bool
+    private function dashUnit(int $at): bool
     {
-        $node = $leaf->nodeAt($at);
-
-        return ($leaf->kinds[$at] ?? null) === PlanLeaf::ATOM && self::code($leaf, $at) === 45
-            && ($node['type'] ?? '') === 'smart_punctuation' && in_array($node['kind'] ?? '', ['en_dash', 'em_dash'], true);
+        return ($this->leaf->kinds[$at] ?? null) === PlanLeaf::ATOM && $this->code($at) === 45
+            && $this->leaf->ownerIs($at, NodeType::SmartPunctuation)
+            && in_array($this->leaf->read->smartKind($this->leaf->nodeAt($at)), [self::EN_DASH, self::EM_DASH], true);
     }
 
     /**
@@ -259,40 +279,39 @@ final class PlanSmart
         $kinds = [];
         $rest = $length;
         while ($rest % 3 !== 0 && $rest % 2 !== 0) {
-            $kinds[] = 'em_dash';
+            $kinds[] = self::EM_DASH;
             $rest -= 3;
         }
-        $kind = $rest % 3 === 0 ? 'em_dash' : 'en_dash';
-        for ($count = intdiv($rest, $kind === 'em_dash' ? 3 : 2); $count > 0; $count--) {
+        $kind = $rest % 3 === 0 ? self::EM_DASH : self::EN_DASH;
+        for ($count = intdiv($rest, $kind === self::EM_DASH ? 3 : 2); $count > 0; $count--) {
             $kinds[] = $kind;
         }
 
         return $kinds;
     }
 
-    private static function dashRunReadsBack(PlanLeaf $leaf, int $at, int $end): bool
+    private function dashRunReadsBack(int $at, int $end): bool
     {
-        if (!self::dashUnit($leaf, $at)) {
+        if (!$this->dashUnit($at)) {
             return false;
         }
         $stop = $end;
-        $count = count($leaf->codes);
-        while ($stop < $count && self::dashUnit($leaf, $stop)) {
+        $count = count($this->leaf->codes);
+        while ($stop < $count && $this->dashUnit($stop)) {
             $stop++;
         }
-        $previous = self::previousOf($leaf, $at - 1);
-        $next = self::nextOf($leaf, $stop);
+        $previous = $this->previousOf($at - 1);
+        $next = $this->nextOf($stop);
         if ($previous === null || $next === null || self::runCharacter($previous) || self::runCharacter($next)) {
             return false;
         }
         $kinds = [];
         for ($unit = $at; $unit < $stop; $unit++) {
-            $node = $leaf->nodeAt($unit);
             if (
-                ($leaf->owners[$unit - 1] ?? null) !== $leaf->owners[$unit]
-                && ($node['type'] ?? '') === 'smart_punctuation'
+                ($this->leaf->owners[$unit - 1] ?? null) !== $this->leaf->owners[$unit]
+                && $this->leaf->ownerIs($unit, NodeType::SmartPunctuation)
             ) {
-                $kinds[] = $node['kind'] ?? '';
+                $kinds[] = $this->leaf->read->smartKind($this->leaf->nodeAt($unit));
             }
         }
         $expected = self::dashKinds($stop - $at);

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Lint\Context;
 use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Lint\NodeRulesA;
 use MarkupCarve\Carve\Test\Support\Held;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -718,7 +720,7 @@ final class NodeRulesATest extends TestCase
             ],
         ];
 
-        return array_filter($cases, static fn (string $id): bool => !Held::has('node-rules-a/' . $id), ARRAY_FILTER_USE_KEY);
+        return $cases;
     }
 
     /**
@@ -732,15 +734,17 @@ final class NodeRulesATest extends TestCase
     #[DataProvider('rules')]
     public function testRule(string $trigger, string $near, array $options, array $expected): void
     {
-        if ($expected === []) {
-            $this->assertSame([], self::findings($trigger, $options, 'references-placement-in-container'));
+        Held::run('node-rules-a/' . $this->dataName(), function () use ($trigger, $near, $options, $expected): void {
+            if ($expected === []) {
+                $this->assertSame([], self::findings($trigger, $options, 'references-placement-in-container'));
 
-            return;
-        }
-        $found = self::findings($trigger, $options, $expected[0]);
-        $this->assertNotSame([], $found);
-        $this->assertSame($expected, $found[0]);
-        $this->assertSame([], self::findings($near, $options, $expected[0]));
+                return;
+            }
+            $found = self::findings($trigger, $options, $expected[0]);
+            $this->assertNotSame([], $found);
+            $this->assertSame($expected, $found[0]);
+            $this->assertSame([], self::findings($near, $options, $expected[0]));
+        });
     }
 
     /**
@@ -749,9 +753,9 @@ final class NodeRulesATest extends TestCase
     public function testCollectFragment(): void
     {
         $c = new Context('[x](#no)', [], Linter::catalog());
-        $link = ['type' => 'link', 'href' => '#no'];
+        $link = new Link([], '#no');
         NodeRulesA::collectFragment($link, '/children/0/children/0', $c);
-        NodeRulesA::collectFragment(['type' => 'link', 'href' => '/u'], '/children/0/children/1', $c);
+        NodeRulesA::collectFragment(new Link([], '/u'), '/children/0/children/1', $c);
         $this->assertSame([[$link, '/children/0/children/0']], $c->fragmentLinks);
     }
 
@@ -765,13 +769,13 @@ final class NodeRulesATest extends TestCase
     private static function findings(string $source, array $options, string $code): array
     {
         $out = [];
-        foreach (Carve::lint($source, $options) as $diagnostic) {
+        foreach (Carve::lint($source, Opts::of($options)) as $diagnostic) {
             if ($diagnostic->code === $code) {
                 $out[] = [
                     $diagnostic->code,
                     (string)$diagnostic->path,
-                    $diagnostic->startOffset,
-                    $diagnostic->endOffset,
+                    $diagnostic->range?->startOffset,
+                    $diagnostic->range?->endOffset,
                     $diagnostic->message,
                 ];
             }

@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class DerivedTextBudgetExportTest extends TestCase
@@ -33,7 +34,7 @@ final class DerivedTextBudgetExportTest extends TestCase
 
             $exporters = ['markdown' => new MarkdownExporter(), 'plain' => new PlainTextExporter(), 'ansi' => new AnsiExporter()];
             foreach ($exporters as $target => $exporter) {
-                $result = $exporter->export($tree);
+                $result = $exporter->export(Opts::document($tree));
                 $output = $target === 'ansi' ? (string)preg_replace('/\e\[[0-9;]*m/', '', $result->output) : $result->output;
                 $suffix = $suffixes[$target === 'markdown' ? 'markdown' : 'text'];
                 self::assertSame($suffix, substr($output, -strlen($suffix)), $id . ' ' . $target);

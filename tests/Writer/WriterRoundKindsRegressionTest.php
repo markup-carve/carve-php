@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -51,8 +51,8 @@ final class WriterRoundKindsRegressionTest extends TestCase
         self::assertSame($expected . "\n", $written->source);
         self::assertSame([], $written->diagnostics);
         self::assertTrue(TreeEquality::equal(
-            TreeEncoder::decodedForWriter(Carve::parse($source)),
-            TreeEncoder::decodedForWriter(Carve::parse($written->source)),
+            WriterTree::of(Carve::parse($source, null, false)),
+            WriterTree::of(Carve::parse($written->source, null, false)),
         ));
     }
 }

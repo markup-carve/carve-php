@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test;
 
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -32,7 +33,7 @@ final class Fuzz5WriterRenderImportTest extends TestCase
     {
         $source = "{{ v @cols:\"a\\,b\" }}\n";
         self::assertSame($source, Carve::write(Carve::parse($source)));
-        self::assertSame(['a,b'], Carve::parse($source)->children[0]->f['options']['cols']);
+        self::assertSame(['a,b'], $this->include(Carve::parse($source)->children[0])->options?->cols);
     }
 
     public function testContinuationCellThatStartsWithPunctuationStaysOnItsLine(): void
@@ -58,5 +59,12 @@ final class Fuzz5WriterRenderImportTest extends TestCase
         self::assertSame($expected, Carve::write(Carve::parse($source)));
         self::assertSame($expected, Carve::formatWithDiagnostics($source)->source);
         self::assertSame(['unclosed-container-fence'], Carve::formatWithDiagnostics($source)->codes());
+    }
+
+    private function include(mixed $node): IncludeNode
+    {
+        self::assertInstanceOf(IncludeNode::class, $node);
+
+        return $node;
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 // carve-php#6270: djot.js 00eb258 keeps brackets as text before an attribute block that does not complete
@@ -33,11 +34,11 @@ final class DjotSpanBeforeIncompleteAttributeTest extends TestCase
         $this->assertSame("| [x]{title=“a | b” |\n", $source);
         $this->assertStringContainsString('<tr><td>[x]{title=“a</td><td>b”</td></tr>', Carve::render($source));
         $escaped = self::fromDjot("| [x]{title=\"a\\|b\"} |\n");
-        $this->assertStringContainsString('<tr><td><span title="a|b">x</span></td></tr>', Carve::render($escaped));
+        $this->assertStringContainsString('<tr><td><span title="a|b">x</span></td></tr>', Carve::render(Opts::doc($escaped)));
     }
 
     private static function fromDjot(string $input): string
     {
-        return Carve::importDocument($input, ['from' => 'djot'])->source;
+        return Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source;
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class MarkdownGfmEscapes7216Test extends TestCase
@@ -16,8 +17,8 @@ final class MarkdownGfmEscapes7216Test extends TestCase
 
     private static function checkReadback(string $source): void
     {
-        $readback = Carve::importDocument(self::markdown($source), ['from' => 'gfm'])->source;
-        self::assertSame(Carve::render($source), Carve::render($readback), $source);
+        $readback = Carve::importDocument(self::markdown($source), ...Opts::import(['from' => 'gfm']))->source;
+        self::assertSame(Carve::render($source), Carve::render(Opts::doc($readback)), $source);
     }
 
     public function testReportedExamples(): void

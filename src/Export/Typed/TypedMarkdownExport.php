@@ -1,0 +1,415 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Export\Typed;
+
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Generated\Admonition;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Generated\DefinitionTerm;
+use MarkupCarve\Carve\Ast\Generated\Directive;
+use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\LeafExtension;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Generated\ListNode;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Diagnostics\Message;
+use MarkupCarve\Carve\Export\BlockRun;
+use MarkupCarve\Carve\Export\ExportResult;
+use MarkupCarve\Carve\Export\ExportText;
+use MarkupCarve\Carve\Export\MarkdownSyntax;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Html\HeadingShift;
+use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
+use MarkupCarve\Carve\Json\ParseOrigin;
+use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Options;
+
+/**
+ * The Markdown export of a readonly document, the output and the losses of Markdown for the kinds it covers. It
+ * returns null for a document with a kind it does not write, and the caller exports it on the engine path.
+ *
+ * @internal
+ */
+final class TypedMarkdownExport
+{
+    use TypedMarkdownBlocks;
+
+    private TypedMarkdownRun $run;
+
+    private TypedMarkdownLeaves $leaves;
+
+    private TypedMarkdownInlines $inline;
+
+    private TypedMarkdownTables $tables;
+
+    private TypedMarkdownListTable $listTables;
+
+    private TypedExporters $exporters;
+
+    private TypedMarkdownFlattened $flattened;
+
+    private TypedMarkdownCarriers $carriers;
+
+    private ?TypedExportProfile $profile = null;
+
+    /**
+     * The document the export reads: the caller's, or its copy with the snippet uses expanded.
+     */
+    private Document $doc;
+
+    private TypedMarkdownListMarks $marks;
+
+    public function __construct(private Options $o)
+    {
+        $this->marks = new TypedMarkdownListMarks();
+    }
+
+    /**
+     * The export and its losses, or null for the engine path. Without the parse `$doc` came from, the export resolves
+     * the tree again.
+     */
+    public function export(Document $doc, ?ParseOrigin $origin): ?ExportResult
+    {
+        try {
+            $view = $origin === null ? new TypedResolvedView($doc, $this->o, TypedSources::resolvedHeadingIds($doc)) : null;
+            $output = $view === null ? $this->write($doc, $origin) : $this->write($view->document, null, $view->standIns);
+        } catch (UnsupportedNode) {
+            return null;
+        }
+
+        return $output === null ? null : $this->run->losses->finish($this->doc, $output, $this->o, $doc);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param \MarkupCarve\Carve\Json\ParseOrigin|null $origin
+     * @param \MarkupCarve\Carve\Export\Typed\TypedStandIns|null $standIns Set where `$doc` has its uses expanded.
+     */
+    private function write(Document $doc, ?ParseOrigin $origin, ?TypedStandIns $standIns = null): ?string
+    {
+        $expanded = $standIns !== null;
+        $this->start($doc, $standIns);
+        $scan = new TypedMarkdownScan($this->run, $this->leaves);
+        $scan->stopAtSnippetUse = !$expanded;
+        $scan->document($doc, $this->o->headingShift);
+        if (!$expanded && $scan->snippetUses) {
+            // C2-N-091: the export reads the tree its snippet uses expanded in.
+            $refs = new TypedMarkdownCopyRefs($doc, $this->o);
+            $snippets = new TypedMarkdownSnippets($doc, $refs);
+            $refs->targets = new TypedMarkdownTargets($snippets, $doc);
+            $view = $snippets->expand($doc);
+            if ($snippets->headingCopies) {
+                // The headings take new ids, and every reference to them resolves again (ExportHeadingIds).
+                $resolved = new TypedResolvedView($doc, $this->o, $origin?->headingIds);
+
+                return $this->write($resolved->document, null, $resolved->standIns);
+            }
+
+            return $this->write($view, $origin, $snippets->standIns());
+        }
+        if ($expanded || $this->run->nodes->extensions) {
+            $refs = new TypedMarkdownCopyRefs($doc, $this->o);
+            $this->leaves->targets = new TypedMarkdownTargets(new TypedMarkdownSnippets($doc, $refs), $doc);
+        }
+        $this->profile($doc);
+        if ($scan->aboveSix !== null) {
+            $this->run->losses->record(
+                $scan->aboveSix,
+                HeadingShift::CODE,
+                Message::fill(HeadingShift::CODE, ['shift' => $this->o->headingShift]),
+            );
+        }
+        $slugs = new TypedMarkdownSlugs($this->leaves, $this->run->nodes);
+        $slugs->collect($doc->children);
+        if ($scan->headingInNote) {
+            $slugs->notes($doc);
+        }
+        $written = $this->blocks($doc->children) . $this->footnoteSection($doc, $scan);
+        $body = rtrim((string)preg_replace('/^\n+/', '', $written));
+        $head = $this->frontmatter($doc);
+        if ($body === '') {
+            return $head === '' ? '' : rtrim($head) . "\n";
+        }
+
+        return ExportText::stripBidi($head . $body . "\n");
+    }
+
+    private function start(Document $doc, ?TypedStandIns $standIns): void
+    {
+        $this->doc = $doc;
+        $this->run = new TypedMarkdownRun();
+        if ($standIns !== null) {
+            $this->run->losses->standIns($standIns);
+        }
+        $this->leaves = new TypedMarkdownLeaves($this->o, $this->run, $doc);
+        $this->exporters = new TypedExporters($this->o, 'markdown');
+        $this->inline = new TypedMarkdownInlines($this->run, $this->leaves, $this->exporters);
+        $this->carriers = new TypedMarkdownCarriers($this->o->roundtrip);
+        $this->flattened = new TypedMarkdownFlattened($this, $this->inline, $this->run, $this->carriers);
+        $this->listTables = new TypedMarkdownListTable($this->run->losses);
+        $this->tables = new TypedMarkdownTables($this, $this->inline, $this->flattened, $this->run, $this->listTables);
+    }
+
+    /**
+     * The profile of the export, unless it is `full`, which admits everything.
+     */
+    private function profile(Document $doc): void
+    {
+        if ($this->o->profile === RenderProfile::Full) {
+            return;
+        }
+        $this->profile = new TypedExportProfile($this->o->profile, $this->o, $doc, $this->leaves, $this->run->nodes, $this->run->losses);
+        $this->inline->profile = $this->profile;
+        $this->leaves->links = $this->profile->allowsType(NodeType::Link->value);
+    }
+
+    /**
+     * The profile's output for a block it does not admit or that is silent, or null for a block the export writes.
+     */
+    private function profiled(BlockContent $node): ?string
+    {
+        $degraded = $this->profile !== null && $node instanceof Node ? $this->profile->block($node) : null;
+        if ($degraded === null) {
+            return null;
+        }
+        $paragraphs = [];
+        foreach ($degraded as $lines) {
+            $paragraphs[] = implode("\\\n", array_map(
+                static fn (string $line): string => MarkdownSyntax::paragraphText(MarkdownSyntax::escapeText($line)),
+                $lines,
+            ));
+        }
+
+        return $paragraphs === [] ? '' : implode("\n\n", $paragraphs) . "\n\n";
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $list
+     */
+    public function blocks(array $list): string
+    {
+        $run = new BlockRun();
+        $this->writeBlocks($run, $list);
+
+        return $run->out;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Export\BlockRun $run
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $list
+     */
+    private function writeBlocks(BlockRun $run, array $list): void
+    {
+        $this->run->enter();
+        foreach ($list as $node) {
+            $this->writeBlock($run, $node);
+        }
+        $this->run->depth--;
+    }
+
+    /**
+     * Markdown::writeBlock(): a list after a list with the same marker takes the other one; a flattened container
+     * writes its blocks into the run of its siblings.
+     */
+    private function writeBlock(BlockRun $run, BlockContent $node): void
+    {
+        $flat = $node instanceof ListNode || $node instanceof Admonition || $node instanceof Directive || $node instanceof Div
+            || $node instanceof DefinitionList || $node instanceof IncludeNode
+            || ($this->run->nodes->extensions && $node instanceof BlockExtension);
+        $degraded = $flat ? $this->profiled($node) : null;
+        if ($degraded !== null) {
+            $this->writeText($run, $degraded);
+
+            return;
+        }
+        if ($node instanceof ListNode) {
+            $mark = $this->marks->of($node);
+            $used = $run->previous === $mark ? $this->marks->alternate($mark) : $mark;
+            $this->attributesLoss($node, $node->attrs);
+            $run->out .= $this->list($node, $used);
+            $run->previous = $used;
+
+            return;
+        }
+        if (!$this->writeFlat($run, $node)) {
+            $this->writeText($run, $this->block($node));
+        }
+    }
+
+    /**
+     * The containers Markdown has no form for; a div records a loss, and an unexpanded include writes its source line.
+     */
+    private function writeFlat(BlockRun $run, BlockContent $node): bool
+    {
+        if ($node instanceof Admonition || $node instanceof Directive || $node instanceof Div) {
+            $this->container($run, $node);
+
+            return true;
+        }
+        if ($this->run->nodes->extensions && $node instanceof BlockExtension) {
+            $this->blockExtension($run, $node);
+
+            return true;
+        }
+        if ($node instanceof DefinitionList) {
+            $this->attributesLoss($node, $node->attrs);
+            $this->definitionList($run, $node);
+
+            return true;
+        }
+        if ($node instanceof IncludeNode) {
+            if ($node->children === null) {
+                $this->writeText($run, $this->flattened->unexpandedInclude($node));
+            } else {
+                $this->include($run, $node->children);
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Markdown::writeFlat() for a titled container: its title lines and blocks in the run of its siblings, between the
+     * carrier comments of `roundtrip`. A div records a loss; one named `list-table` is written as the table it stands
+     * for, on the engine path.
+     */
+    private function container(BlockRun $run, Admonition|Directive|Div $node): void
+    {
+        $table = $node instanceof Div ? $this->listTables->divTable($node) : null;
+        if ($table !== null) {
+            $label = $node->groupLabel === null ? '' : MarkdownSyntax::strongLine(MarkdownSyntax::escapeText($node->groupLabel));
+            $this->writeText($run, $label . $this->tables->table($table));
+
+            return;
+        }
+        $markers = $this->carriers->markers($node);
+        $admonition = $markers !== null && $node instanceof Admonition;
+        if (!$admonition) {
+            $this->attributesLoss($node, $node instanceof Div ? null : $node->attrs);
+        }
+        if ($markers !== null) {
+            $run->out .= $markers[0];
+            $this->carriers->depth++;
+        }
+        $this->carriers->admonitionDepth += $admonition ? 1 : 0;
+        try {
+            if ($node instanceof Div) {
+                $this->run->losses->record($node, 'markdown-container-flattened', 'Flattened a container in Markdown');
+            }
+            $this->writeText($run, $this->titleLines($node->title, $node->groupLabel));
+            $this->writeBlocks($run, $node->children);
+        } finally {
+            $this->carriers->depth -= $markers !== null ? 1 : 0;
+            $this->carriers->admonitionDepth -= $admonition ? 1 : 0;
+        }
+        if ($markers !== null) {
+            $run->out .= $markers[1];
+            $run->previous = null;
+        }
+    }
+
+    /**
+     * Markdown::flatExtensionFallback(): with no exporter registered, a block extension writes its fallback, or its
+     * children, in the run of its siblings. The list-table extension is written as a table, on the engine path.
+     */
+    private function blockExtension(BlockRun $run, BlockExtension $node): void
+    {
+        if ($this->exporters->has($node)) {
+            $this->writeText($run, $this->exporters->output($node, function () use ($node): string {
+                $fallback = new BlockRun();
+                $this->extensionFallback($fallback, $node);
+
+                return $fallback->out;
+            }));
+
+            return;
+        }
+        $this->extensionFallback($run, $node);
+    }
+
+    private function extensionFallback(BlockRun $run, BlockExtension $node): void
+    {
+        $table = $this->listTables->extensionTable($node);
+        if ($table !== null) {
+            $props = $node->props === null ? null : json_decode($node->props->json, true);
+            $label = is_array($props) && is_string($props['label'] ?? null)
+                ? MarkdownSyntax::strongLine(MarkdownSyntax::escapeText($props['label'])) : '';
+            $this->writeText($run, $label . $this->tables->table($table));
+
+            return;
+        }
+        $this->writeBlocks($run, $node->fallback !== [] ? $node->fallback : $node->children);
+    }
+
+    /**
+     * C2-A-222: a leaf extension with no handler is its label, as an inline extension is its content.
+     */
+    private function leafExtension(LeafExtension $node): string
+    {
+        $text = MarkdownSyntax::paragraphText($this->inline->inlines($node->children));
+
+        return $text === '' ? '' : $text . "\n\n";
+    }
+
+    /**
+     * An expanded include: its references take the definitions of the included file.
+     *
+     * @param \MarkupCarve\Carve\Export\BlockRun $run
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $children
+     */
+    private function include(BlockRun $run, array $children): void
+    {
+        $outer = $this->leaves->linkDefs;
+        $outerAbbreviations = $this->leaves->abbreviationDefs;
+        $links = [];
+        $abbreviations = [];
+        foreach ($children as $child) {
+            if ($child instanceof LinkReferenceDefinition) {
+                $links[$child->key] ??= $child;
+            } elseif ($child instanceof AbbreviationDef) {
+                $abbreviations[$child->key] ??= $child;
+            }
+        }
+        // Resolver::definition(): the include's own definitions, then those of the files around it.
+        $this->leaves->linkDefs = $links + $outer;
+        $this->leaves->abbreviationDefs = $abbreviations + $outerAbbreviations;
+        $this->leaves->includeDepth++;
+        try {
+            $this->writeBlocks($run, $children);
+        } finally {
+            $this->leaves->includeDepth--;
+            $this->leaves->linkDefs = $outer;
+            $this->leaves->abbreviationDefs = $outerAbbreviations;
+        }
+    }
+
+    private function writeText(BlockRun $run, string $written): void
+    {
+        if ($written === '') {
+            return;
+        }
+        $run->out .= $written;
+        $run->previous = null;
+    }
+
+    private function definitionList(BlockRun $run, DefinitionList $node): void
+    {
+        foreach ($node->children as $child) {
+            if ($child instanceof DefinitionTerm) {
+                $this->writeText($run, MarkdownSyntax::strongLine($this->inline->inlines($child->children)));
+            } elseif ($child instanceof DefinitionDescription) {
+                $this->writeBlocks($run, $child->children);
+            }
+        }
+    }
+}

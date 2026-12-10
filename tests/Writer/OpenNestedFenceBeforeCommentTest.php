@@ -38,7 +38,7 @@ final class OpenNestedFenceBeforeCommentTest extends TestCase
         self::assertSame($expected, Carve::format($input));
         self::assertSame([], array_values(array_filter(
             $formatted->diagnostics,
-            static fn ($diagnostic): bool => $diagnostic->channel === 'writer-loss',
+            static fn ($diagnostic): bool => $diagnostic->channel->value === 'writer-loss',
         )));
     }
 }

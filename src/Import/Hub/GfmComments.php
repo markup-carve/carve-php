@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Import\Hub;
 /**
  * carve#7096: a GFM HTML comment block imports as a Carve comment, as the 0.1 importer wrote it, so it stays invisible.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class GfmComments
@@ -19,12 +21,12 @@ final class GfmComments
     /**
      * The comment a raw block holds alone, or a block placeholder in a tight item's paragraph; null for any other node.
      *
-     * @param array<mixed> $node
+     * @param array<DecodedValue> $node
      * @param array{format: string, value: string}|null $kept The raw block the node's placeholder stands for.
      *
      * @return array{type: string, form: string, value: string}|null
      */
-    public static function native(array $node, ?array $kept): ?array
+    public function native(array $node, ?array $kept): ?array
     {
         $type = $node['type'] ?? null;
         if ($type !== 'raw_block' && ($type !== 'raw_inline' || $kept === null)) {
@@ -45,12 +47,12 @@ final class GfmComments
      * A comment after a soft break occupies its own line in the native tree; one that interrupts a tight item's
      * paragraph stays in it. A run of line comments that opens a paragraph of an item leaves it (C2-B-138, C2-W-002).
      *
-     * @param array<mixed> $nodes
+     * @param array<DecodedValue> $nodes
      * @param bool $inItem
      *
-     * @return array<mixed>
+     * @return array<DecodedValue>
      */
-    public static function splitLines(array $nodes, bool $inItem = false): array
+    public function splitLines(array $nodes, bool $inItem = false): array
     {
         $out = [];
         foreach ($nodes as $node) {
@@ -60,15 +62,15 @@ final class GfmComments
                 continue;
             }
             if (is_array($node['children'] ?? null)) {
-                $node['children'] = self::splitLines($node['children'], ($node['type'] ?? null) === 'list_item');
+                $node['children'] = $this->splitLines($node['children'], ($node['type'] ?? null) === 'list_item');
             }
-            $leading = $inItem ? self::leadingComment($node) : null;
+            $leading = $inItem ? $this->leadingComment($node) : null;
             if ($leading !== null) {
                 array_push($out, ...$leading);
 
                 continue;
             }
-            $split = $inItem ? null : self::trailingComment($node);
+            $split = $inItem ? null : $this->trailingComment($node);
             if ($split === null) {
                 $out[] = $node;
 
@@ -85,20 +87,20 @@ final class GfmComments
     /**
      * A comment following a list belongs to its last item, also within a quote or a list item.
      *
-     * @param array<mixed> $nodes
+     * @param array<DecodedValue> $nodes
      *
-     * @return array<mixed>
+     * @return array<DecodedValue>
      */
-    public static function attachToLists(array $nodes): array
+    public function attachToLists(array $nodes): array
     {
         $out = [];
         $list = null;
         foreach ($nodes as $node) {
             if (is_array($node) && is_array($node['children'] ?? null)) {
-                $node['children'] = self::attachToLists($node['children']);
+                $node['children'] = $this->attachToLists($node['children']);
             }
             if ($list !== null && is_array($node) && ($node['type'] ?? null) === 'comment') {
-                $attached = self::intoLastItem($list, $node);
+                $attached = $this->intoLastItem($list, $node);
                 if ($attached !== null) {
                     $list = $attached;
 
@@ -123,12 +125,12 @@ final class GfmComments
     /**
      * C2-B-138: a line comment below an item that ends with a list is read into the last item of that list.
      *
-     * @param array<mixed> $list
-     * @param array<mixed> $comment
+     * @param array<DecodedValue> $list
+     * @param array<DecodedValue> $comment
      *
-     * @return array<mixed>|null
+     * @return array<DecodedValue>|null
      */
-    private static function intoLastItem(array $list, array $comment): ?array
+    private function intoLastItem(array $list, array $comment): ?array
     {
         $items = $list['children'] ?? null;
         $last = is_array($items) ? array_key_last($items) : null;
@@ -139,7 +141,7 @@ final class GfmComments
         $end = array_key_last($children);
         $inner = $end === null ? null : $children[$end];
         $attached = ($comment['form'] ?? null) === 'line' && is_array($inner) && ($inner['type'] ?? null) === 'list'
-            ? self::intoLastItem($inner, $comment)
+            ? $this->intoLastItem($inner, $comment)
             : null;
         if ($attached === null) {
             $children[] = $comment;
@@ -155,18 +157,18 @@ final class GfmComments
     /**
      * A paragraph's opening line comments and the paragraph without them, or the comments alone when nothing follows.
      *
-     * @param array<mixed> $node
+     * @param array<DecodedValue> $node
      *
-     * @return array<array<mixed>>|null
+     * @return array<array<DecodedValue>>|null
      */
-    private static function leadingComment(array $node): ?array
+    private function leadingComment(array $node): ?array
     {
         if (($node['type'] ?? null) !== 'paragraph' || !is_array($node['children'] ?? null)) {
             return null;
         }
         $children = array_values($node['children']);
         $comments = [];
-        while (self::leadsWithLineComment($children) && is_array($children[0])) {
+        while ($this->leadsWithLineComment($children) && is_array($children[0])) {
             $comments[] = $children[0];
             $children = array_slice($children, 2);
         }
@@ -185,9 +187,9 @@ final class GfmComments
     /**
      * Whether inline nodes open with a line comment that a soft break or the end of the paragraph follows.
      *
-     * @param array<mixed> $children
+     * @param array<DecodedValue> $children
      */
-    private static function leadsWithLineComment(array $children): bool
+    private function leadsWithLineComment(array $children): bool
     {
         $comment = $children[0] ?? null;
         $break = $children[1] ?? null;
@@ -199,11 +201,11 @@ final class GfmComments
     /**
      * The children of a paragraph without its trailing soft break and comment, and that comment.
      *
-     * @param array<mixed> $node
+     * @param array<DecodedValue> $node
      *
-     * @return array{array<mixed>, array<mixed>}|null
+     * @return array{array<DecodedValue>, array<DecodedValue>}|null
      */
-    private static function trailingComment(array $node): ?array
+    private function trailingComment(array $node): ?array
     {
         if (($node['type'] ?? null) !== 'paragraph' || !is_array($node['children'] ?? null)) {
             return null;

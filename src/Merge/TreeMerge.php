@@ -5,48 +5,59 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Merge;
 
 use Closure;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use stdClass;
 
 /**
  * C2-T-063: combine two semantic revisions of a common 2.0 tree, without changing the inputs.
  *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  * @internal
  */
 final class TreeMerge
 {
+    private readonly JsonValue $json;
+
+    private readonly SemanticTree $semantic;
+
+    public function __construct()
+    {
+        $this->json = new JsonValue();
+        $this->semantic = new SemanticTree($this->json);
+    }
+
     /**
      * @param string $base The encoded base tree.
      * @param string $ours
      * @param string $theirs
-     * @param \Closure(string): \MarkupCarve\Carve\Node $read The tree reader for the merged JSON.
+     * @param \Closure(string): \MarkupCarve\Carve\Ast\Generated\Document $read The tree reader for the merged JSON.
      *
-     * @throws \MarkupCarve\Carve\Merge\MergeError
+     * @throws \MarkupCarve\Carve\Merge\CarveMergeError
      */
-    public static function merge(string $base, string $ours, string $theirs, Closure $read): MergeResult
+    public function merge(string $base, string $ours, string $theirs, Closure $read): MergeResult
     {
-        $planner = new MergePlanner();
-        $merged = $planner->mergeValue(self::semantic($base), self::semantic($ours), self::semantic($theirs), '');
+        $planner = new MergePlanner($this->json, $this->semantic);
+        $merged = $planner->mergeValue($this->semantic($base), $this->semantic($ours), $this->semantic($theirs), '');
         if ($planner->conflicts !== []) {
-            return MergeResult::conflicted($planner->conflicts);
+            return new MergeResult(null, $planner->conflicts);
         }
         if ($merged === Absent::Value) {
-            throw new MergeError('the merged root was removed');
+            throw new CarveMergeError('the merged root was removed');
         }
         try {
             $tree = $read((string)json_encode($merged, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
-        } catch (TreeError $e) {
-            return MergeResult::conflicted([new MergeConflict($e->pointer, ConflictReason::ResultInvalid)]);
+        } catch (CarveTreeError $e) {
+            return new MergeResult(null, [new MergeConflict($e->path, ConflictReason::ResultInvalid)]);
         }
 
-        return MergeResult::merged($tree);
+        return new MergeResult($tree);
     }
 
     /**
-     * @return \stdClass|array<mixed>|string|float|int|bool|null
+     * @return \stdClass|array<array-key, Json>|string|float|int|bool|null
      */
-    private static function semantic(string $json): stdClass|array|string|float|int|bool|null
+    private function semantic(string $json): stdClass|array|string|float|int|bool|null
     {
-        return SemanticTree::of(JsonValue::item(json_decode($json, false, 100000, JSON_THROW_ON_ERROR)), true);
+        return $this->semantic->of($this->json->decode($json), true);
     }
 }

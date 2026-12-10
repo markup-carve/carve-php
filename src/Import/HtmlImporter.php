@@ -5,24 +5,32 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use Closure;
-use JsonException;
+use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Diagnostics\Cap;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Generated\Option\Adapter;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
 use MarkupCarve\Carve\Json\TreeDepth;
-use MarkupCarve\Carve\Json\TreeError;
-use MarkupCarve\Carve\Json\TreeReader;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
-use MarkupCarve\Carve\RenderError;
-use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Writer\HeapPages;
+use MarkupCarve\Carve\Writer\Kinds;
 use MarkupCarve\Carve\Writer\Writer;
 use WeakMap;
 
 /**
  * The HTML importer of import-html.md: HTML in, a 0.2 tree, its canonical source and a diagnostics record out (C2-M-001).
+ *
+ * @phpstan-type Assess \Closure(\MarkupCarve\Carve\Ast\Generated\Document, string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): void
  *
  * @internal
  */
@@ -36,9 +44,14 @@ final class HtmlImporter
     private const FREED = 4 * 1024 * 1024;
 
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Import\ImportResult, bool>|null
+     * @var string
      */
-    private static ?WeakMap $refusals = null;
+    private const TOO_DEEP = 'The input exceeds the nesting limits of a tree (C2-A-171)';
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Import\ImportResult, \MarkupCarve\Carve\Import\LossFlags>|null
+     */
+    private static ?WeakMap $losses = null;
 
     /**
      * The input bytes up to which the writer reads a titled import back. A larger import keeps the local write: a parse
@@ -95,21 +108,22 @@ final class HtmlImporter
      * @param \Closure(array<array<string, mixed>>): array<array<string, mixed>>|null $finish The hub's changes to the imported children.
      * @param \Closure(array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): array<\MarkupCarve\Carve\Diagnostics\Diagnostic>|null $report
      *   The hub's changes to the final diagnostics.
-     * @param bool $checksTree Internal: false leaves the tree check to the first read of `tree` (carve-php#5965). The
+     * @param bool $checksTree Internal: false leaves the read of `tree` to its first use (carve-php#5965). The
      *   command line writes only the source.
      * @param bool $gfmAbbreviationWords Internal: the GFM hub checks whole-word edges before resolving authored tags.
      * @param bool $markdownEdges The Markdown and GFM hub: a block's edges keep U+000C (carve#7076).
      * @param bool $djotTerminalBreak The Djot hub keeps a hard break at a block's end.
-     * @param \Closure(string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): void|null $assess Internal: the GFM hub
-     *   reads the encoded document and its diagnostics (carve#7059).
+     * @param Assess|null $assess
+     *   Internal: the GFM hub reads the document, its encoded text and its diagnostics (carve#7059).
      * @param bool $commentEmptyTerms Internal: a source format through the hub keeps an empty term (carve#7156).
      * @param string|null $djotImageAlt Internal: the Djot hub's carrier for an authored image alt attribute.
      * @param bool $sourceForms Internal: the hub's reference forms are authored in its source format.
      * @param string|null $sourceText Internal: the hub's source text, whose length gives the copy budget (C2-M-119).
+     * @param bool $referenceTooltips Internal: the Markdown and GFM hub resolves a reference use's title as its tooltip.
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError C2-M-006, or without `ext-dom`.
-     * @throws \MarkupCarve\Carve\OptionError ! An option the importer reads has a value it refuses.
-     * @throws \MarkupCarve\Carve\Json\TreeError ! A tree the reader refuses for another reason: an engine defect.
+     * @throws \MarkupCarve\Carve\CarveOptionError ! An option the importer reads has a value it refuses.
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError ! A tree the reader refuses for another reason: an engine defect.
      *
      * @return \MarkupCarve\Carve\Import\ImportResult
      */
@@ -129,9 +143,14 @@ final class HtmlImporter
         ?string $djotImageAlt = null,
         bool $sourceForms = false,
         ?string $sourceText = null,
+        bool $referenceTooltips = false,
     ): ImportResult {
         if (!HtmlParser::available()) {
-            throw new ImportInputError('HTML import requires the PHP DOM extension (ext-dom)');
+            throw new ImportInputError(
+                ImportFormat::Html,
+                ImportInputReason::InvalidInput,
+                'HTML import requires the PHP DOM extension (ext-dom)',
+            );
         }
         $maxNodes = self::nodeLimit($options);
         $maxDepth = self::depthLimit($options);
@@ -148,7 +167,7 @@ final class HtmlImporter
                 'maxLosses' => true,
             ],
         ));
-        $direct = $opts->adapter === 'generic' && $prepare === null && $finish === null;
+        $direct = $opts->adapter === Adapter::Generic && $prepare === null && $finish === null;
         // The caller's budgets run first, so a caller limit throws `ImportLimitError` even past the engine depth guard (0.1).
         $budgeted = $maxNodes !== null || $maxDepth !== null;
         $deepPrefix = $direct && self::exceedsPlainBlockPrefix($html);
@@ -160,11 +179,11 @@ final class HtmlImporter
         $root = HtmlParser::parse($parsed, $legacyParser);
         $nodeBudget = HtmlNodeBudget::check($root, $maxNodes, $maxDepth);
         if ($deepPrefix || ($direct && self::exceedsForeignBlockDepth($root))) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+            throw new ImportInputError(ImportFormat::Html, ImportInputReason::TooDeep, self::TOO_DEEP);
         }
         $reportRanges = SourceLocations::assign($html, $root);
         // The generic adapter has no pass, and the common import does not load the editor adapters.
-        if ($opts->adapter !== 'generic') {
+        if ($opts->adapter !== Adapter::Generic) {
             Adapters::apply($root, $opts->adapter);
         }
         if ($prepare !== null) {
@@ -176,6 +195,7 @@ final class HtmlImporter
         $context->listTable = $opts->listTable;
         $context->markdownEdges = $markdownEdges;
         $context->djotTerminalBreak = $djotTerminalBreak;
+        $context->referenceTooltips = $referenceTooltips;
         $context->commentEmptyTerms = $commentEmptyTerms;
         $context->djotImageAlt = $djotImageAlt;
         $context->nodeBudget = $nodeBudget;
@@ -193,9 +213,8 @@ final class HtmlImporter
         $context->footnotes = Breaks::withoutSources(FigureGroups::repair($context->footnotes, $context), $context);
         $definitions = self::rebuilt($context, $children);
         $definitions = InlinedReferences::bracketKeys($children, $definitions, $context);
-        $kept = array_fill_keys(array_map(static fn (array $d): string => J::str($d, 'key'), $definitions), true);
-        $children = $context->referenceAttrs->restoreUnheld($children, $kept);
-        $context->footnotes = $context->referenceAttrs->restoreUnheld($context->footnotes, $kept);
+        $children = $context->referenceAttrs->restoreUnheld($children, $definitions);
+        $context->footnotes = $context->referenceAttrs->restoreUnheld($context->footnotes, $definitions);
         $children = array_merge($children, $definitions, $context->footnotes);
         ReferenceForms::spell($children, $context, $sourceForms);
         if ($finish !== null) {
@@ -210,7 +229,7 @@ final class HtmlImporter
         $context->joinedValues = [];
         gc_collect_cycles();
         HeapPages::release(self::FREED);
-        $document = ['type' => 'document', 'astVersion' => '2.0', 'children' => $children];
+        $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children];
         if ($context->rootLang !== null) {
             $document['lang'] = $context->rootLang;
         }
@@ -218,34 +237,32 @@ final class HtmlImporter
             $document['dir'] = $context->rootDir;
         }
         if (TreeDepth::exceeds($document)) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+            throw new ImportInputError(ImportFormat::Html, ImportInputReason::TooDeep, self::TOO_DEEP);
         }
         $diagnostics = $context->diagnostics;
         // C2-M-074: the writer's loss entries follow the importer's.
-        $written = Writer::writeWithDiagnostics($document, readsSupplied: self::readsBack($html, $document, $context));
-        $source = $written->source;
-        $losses = new ImportLossDedupe($written->diagnostics);
-        $losses->append(self::abbreviationLosses($document, $context->abbreviations));
-        $losses->append((new CaptionRoles($context->captionRole))->take($document));
-        $losses->append((new AutolinkLosses($context->autolink))->find($document));
-        $diagnostics = array_merge($diagnostics, $losses->all());
-        unset($written);
-        // The array and the Node tree are never held together: the tree is read from the JSON text alone.
-        $json = self::encode($document);
-        self::assess($assess, $json, $diagnostics);
-        unset($document, $children);
-        $tree = null;
-        if ($checksTree) {
-            // Return the pages the arrays held, so the tree's nodes can take them.
-            HeapPages::release(self::FREED);
-            $tree = self::readJson($json);
-        }
+        $readsSupplied = self::readsBack($html, $document, $context);
+        // The loss scans read node kinds as cases; converted in place, the long tree is not copied.
+        unset($children);
+        (new Kinds())->convert($document);
+        // The command line writes only the source: its result reads the tree from the text on first read.
+        $write = new ImportWrite($context, $readsSupplied, $assess !== null || !$checksTree, $finish !== null);
+        unset($context, $sourceForms, $definitions, $html);
+        $write->write($document);
+        $json = $write->json;
+        $source = $write->source;
+        $typed = $write->tree;
+        $tree = $checksTree ? $typed : $json;
+        $diagnostics = array_merge($diagnostics, $write->losses);
+        unset($write);
+        self::assess($assess, $typed, $json, $diagnostics);
+        unset($typed);
         if ($report !== null) {
             $diagnostics = $report($diagnostics);
         }
         $unallowed = array_values(array_filter(
             $diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === 'render-loss' && !isset($opts->allowLosses[$d->code]),
+            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss && !isset($opts->allowLosses[$d->code]),
         ));
         $hasRefusingLoss = Writer::refusing($unallowed) !== [];
         $hasUnallowedLoss = $unallowed !== [];
@@ -254,9 +271,9 @@ final class HtmlImporter
             $diagnostics = array_map(self::strict(...), $diagnostics);
         }
 
-        $result = new ImportResult($tree, [], $diagnostics, $source, $suppressed, $json, $hasRefusingLoss, $hasUnallowedLoss);
+        $result = new ImportResult($tree, $diagnostics, $source, $suppressed);
 
-        return self::withRefusal($result, self::sourceRefusals($unallowed) !== []);
+        return self::withLosses($result, new LossFlags(self::sourceRefusals($unallowed) !== [], $hasRefusingLoss, $hasUnallowedLoss));
     }
 
     /**
@@ -266,40 +283,41 @@ final class HtmlImporter
      * @param \MarkupCarve\Carve\Import\ImportResult $result
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\RenderError
+     * @throws \MarkupCarve\Carve\CarveRenderError
      *
      * @return \MarkupCarve\Carve\Import\ImportResult
      */
     public static function refuseStrictLosses(ImportResult $result, array $options): ImportResult
     {
-        if (($options['strictLosses'] ?? false) !== true || !$result->hasUnallowedLoss) {
+        if (($options['strictLosses'] ?? false) !== true || !self::lossFlags($result)->unallowed) {
             return $result;
         }
 
-        throw new RenderError(array_values(array_filter(
+        throw new CarveRenderError(array_values(array_filter(
             $result->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === 'render-loss',
+            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
         )));
     }
 
-    private static function withRefusal(ImportResult $result, bool $refuses): ImportResult
+    private static function withLosses(ImportResult $result, LossFlags $flags): ImportResult
     {
-        self::$refusals ??= new WeakMap();
-        self::$refusals[$result] = $refuses;
+        self::$losses ??= new WeakMap();
+        self::$losses[$result] = $flags;
 
         return $result;
     }
 
     /**
-     * Whether a loss refuses the source-only command line (C2-T-034), including one past the loss cap.
+     * What the losses of an import refuse, including those past the loss cap; none for a result no importer built.
      */
-    public static function refusesSource(ImportResult $result): bool
+    public static function lossFlags(ImportResult $result): LossFlags
     {
-        return self::$refusals[$result] ?? false;
+        return self::$losses[$result] ?? new LossFlags();
     }
 
     /**
-     * C2-T-034: the writer losses without the `lang` and `dir` of the document node, which never refuse an import.
+     * C2-T-034: only a `writer-refused` loss, a block group the writer stopped (C2-W-133), refuses an import; every
+     * other writer loss keeps the nearest source.
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
@@ -308,8 +326,9 @@ final class HtmlImporter
     public static function sourceRefusals(array $diagnostics): array
     {
         return array_values(array_filter(
-            Writer::refusing($diagnostics),
-            static fn (Diagnostic $d): bool => $d->code !== 'field-unspellable' || !in_array($d->path, ['/lang', '/dir'], true),
+            $diagnostics,
+            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss
+                && $d->code === DiagnosticCode::WriterRefused->value,
         ));
     }
 
@@ -345,47 +364,47 @@ final class HtmlImporter
      */
     private static function strict(Diagnostic $d): Diagnostic
     {
-        if ($d->channel === 'import-assessment') {
+        if ($d->channel === Channel::ImportAssessment) {
             return $d;
         }
 
         return new Diagnostic(
             $d->code,
-            'error',
+            Severity::Error,
             $d->channel,
             $d->message,
             $d->path,
-            $d->startOffset,
-            $d->endOffset,
+            $d->range,
             $d->file,
             $d->foreignType,
         );
     }
 
     /**
-     * @param \Closure(string, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>): void|null $assess
+     * @param Assess|null $assess
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param string $json
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      */
-    private static function assess(?Closure $assess, string $json, array $diagnostics): void
+    private static function assess(?Closure $assess, Document $tree, string $json, array $diagnostics): void
     {
         if ($assess !== null) {
-            $assess($json, $diagnostics);
+            $assess($tree, $json, $diagnostics);
         }
     }
 
     /**
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private static function validateImportOptions(array $options): void
     {
         if (array_key_exists('alignmentClasses', $options)) {
-            throw new OptionError('option alignmentClasses: unavailable in 0.2; transform imported alignment in the host');
+            throw new CarveOptionError('alignmentClasses', 'unavailable in 0.2; transform imported alignment in the host');
         }
         if (array_key_exists('maxDiagnostics', $options)) {
-            throw new OptionError('option maxDiagnostics: use maxLosses instead');
+            throw new CarveOptionError('maxDiagnostics', 'use maxLosses instead');
         }
         Options::from($options);
     }
@@ -395,7 +414,7 @@ final class HtmlImporter
      *
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private static function nodeLimit(array &$options): ?int
     {
@@ -404,7 +423,7 @@ final class HtmlImporter
         }
         $limit = $options['maxNodes'];
         if (!is_int($limit) || $limit < 0) {
-            throw new OptionError('option maxNodes: not a count');
+            throw new CarveOptionError('maxNodes', 'not a count');
         }
         unset($options['maxNodes']);
 
@@ -415,19 +434,19 @@ final class HtmlImporter
      * A prefix deeper than the tree allows, without parsing it: one caller budget at or below that depth is exceeded
      * whatever follows the prefix. With both budgets set, the walk decides which one the input exceeds first.
      *
-     * @throws \MarkupCarve\Carve\Import\ImportInputError
      * @throws \MarkupCarve\Carve\Import\ImportLimitError
+     * @throws \MarkupCarve\Carve\Import\ImportInputError
      */
     private static function refuseDeepPrefix(bool $budgeted, ?int $maxNodes, ?int $maxDepth): void
     {
         if (!$budgeted) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
+            throw new ImportInputError(ImportFormat::Html, ImportInputReason::TooDeep, self::TOO_DEEP);
         }
         if ($maxNodes === null && $maxDepth !== null && $maxDepth <= Tables::BLOCK_DEPTH) {
-            throw new ImportLimitError('depth');
+            throw new ImportLimitError(ImportFormat::Html, ImportLimitOption::MaxDepth, $maxDepth);
         }
         if ($maxDepth === null && $maxNodes !== null && $maxNodes <= Tables::BLOCK_DEPTH) {
-            throw new ImportLimitError();
+            throw new ImportLimitError(ImportFormat::Html, ImportLimitOption::MaxNodes, $maxNodes);
         }
     }
 
@@ -436,7 +455,7 @@ final class HtmlImporter
      *
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private static function depthLimit(array &$options): ?int
     {
@@ -445,7 +464,7 @@ final class HtmlImporter
         }
         $limit = $options['maxDepth'];
         if (!is_int($limit) || $limit < 0) {
-            throw new OptionError('option maxDepth: not a count');
+            throw new CarveOptionError('maxDepth', 'not a count');
         }
         unset($options['maxDepth']);
 
@@ -540,59 +559,6 @@ final class HtmlImporter
         }
 
         return false;
-    }
-
-    /**
-     * C2-M-001, C2-M-006: the tree passes the reader; one deeper than its limits is refused.
-     *
-     * @param array<string, mixed> $document
-     *
-     * @throws \MarkupCarve\Carve\Import\ImportInputError
-     *
-     * @return \MarkupCarve\Carve\Node
-     */
-    private static function read(array $document): Node
-    {
-        if (TreeDepth::exceeds($document)) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
-        }
-
-        return self::readJson(self::encode($document));
-    }
-
-    /**
-     * @param array<string, mixed> $document
-     *
-     * @throws \MarkupCarve\Carve\Import\ImportInputError
-     */
-    private static function encode(array $document): string
-    {
-        $json = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE, 100000);
-        if ($json === false) {
-            throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
-        }
-
-        return $json;
-    }
-
-    /**
-     * @throws \MarkupCarve\Carve\Import\ImportInputError
-     * @throws \MarkupCarve\Carve\Json\TreeError
-     */
-    private static function readJson(string $json): Node
-    {
-        try {
-            return TreeReader::read($json);
-        } catch (TreeError $e) {
-            if (
-                $e->reason === 'depth'
-                || ($e->pointer === '' && $e->getPrevious() instanceof JsonException)
-            ) {
-                throw new ImportInputError('The input exceeds the nesting limits of a tree (C2-A-171)');
-            }
-
-            throw $e;
-        }
     }
 
     private static function rootLanguage(HtmlNode $root, ImportContext $context): void
@@ -732,18 +698,6 @@ final class HtmlImporter
     }
 
     /**
-     * @param array<string, mixed> $document
-     * @param array<string, array<string, mixed>> $abbreviations
-     *
-     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
-     */
-    private static function abbreviationLosses(array $document, array $abbreviations): array
-    {
-        // Checked here so a document that cannot need the class does not compile it.
-        return $abbreviations === [] ? [] : AbbreviationLosses::find($document, $abbreviations);
-    }
-
-    /**
      * The elements that never reach the tree as elements, with their content: their attributes give no entry (C2-M-066).
      */
     private static function silent(HtmlNode $node): bool
@@ -762,6 +716,8 @@ final class HtmlImporter
      * @param \MarkupCarve\Carve\Import\ImportContext $context
      * @param array<array<string, mixed>> $children
      *
+     * @throws \MarkupCarve\Carve\Import\ImportInputError
+     *
      * @return array<array<string, mixed>>
      */
     private static function rebuilt(ImportContext $context, array &$children): array
@@ -776,20 +732,21 @@ final class HtmlImporter
             ReferenceForms::strip($probe);
         }
         if ($context->referenceAttrs->recorded()) {
-            ReferenceAttrs::strip($probe);
+            $context->referenceAttrs->strip($probe);
         }
-        $probe = self::read(['type' => 'document', 'astVersion' => '2.0', 'children' => $probe]);
-        Resolver::resolve($probe, null, Options::from([]));
+        $probe = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $probe];
+        // C2-M-001, C2-M-006: the tree passes the reader; one deeper than its limits is refused.
+        if (TreeDepth::exceeds($probe)) {
+            throw new ImportInputError(ImportFormat::Html, ImportInputReason::TooDeep, self::TOO_DEEP);
+        }
+        $read = new ImportWrite($context, false);
+        $probe = $read->readJson($read->encode($probe));
+        $resolution = (new TypedViewResolver(Options::from([]), wholeTree: true))->resolve($probe);
         $found = [];
-        $pending = [$probe];
-        while ($pending !== []) {
-            $node = array_pop($pending);
-            $key = $node->f['key'] ?? null;
-            if ($node->type === 'link' && is_string($key) && isset($context->anchorKeys[$key]) && !array_key_exists($key, $found)) {
-                $found[$key] = $node->f['href'] ?? null;
-            }
-            foreach (array_reverse(self::slots($node)) as $child) {
-                $pending[] = $child;
+        foreach ((new NodeWalker($probe))->walk() as $node) {
+            $key = $node instanceof Link ? $node->key : null;
+            if ($key !== null && isset($context->anchorKeys[$key]) && !array_key_exists($key, $found)) {
+                $found[$key] = $resolution->destination($node);
             }
         }
 
@@ -797,28 +754,5 @@ final class HtmlImporter
             || ($found[J::str($d, 'key')] ?? null) !== $d['href']));
 
         return Destinations::spellAnchors($children, $kept, $context);
-    }
-
-    /**
-     * The child nodes of every slot of a node, in document order.
-     *
-     * @return array<\MarkupCarve\Carve\Node>
-     */
-    private static function slots(Node $node): array
-    {
-        $out = $node->children ?? [];
-        foreach ($node->f as $value) {
-            if ($value instanceof Node) {
-                $out[] = $value;
-            } elseif (is_array($value)) {
-                foreach ($value as $item) {
-                    if ($item instanceof Node) {
-                        $out[] = $item;
-                    }
-                }
-            }
-        }
-
-        return $out;
     }
 }

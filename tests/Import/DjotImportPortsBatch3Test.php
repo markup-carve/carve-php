@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -33,7 +34,7 @@ final class DjotImportPortsBatch3Test extends TestCase
     #[DataProvider('braceRuns')]
     public function testARefusedBraceRunStaysText(string $djot, string $carve, string $html): void
     {
-        $source = Carve::importDocument($djot, ['from' => 'djot'])->source;
+        $source = Carve::importDocument($djot, ...Opts::import(['from' => 'djot']))->source;
         $this->assertSame($carve, $source);
         $this->assertSame($html, Carve::render($source));
     }
@@ -43,7 +44,10 @@ final class DjotImportPortsBatch3Test extends TestCase
      */
     public function testALinksOwnClassReplacesTheDefinitionClass(): void
     {
-        $source = Carve::importDocument("{.base title=\"a|b\"}\n[r]: /u\n\n| [x][r] | [x][r]{.own} |\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument(
+            "{.base title=\"a|b\"}\n[r]: /u\n\n| [x][r] | [x][r]{.own} |\n",
+            ...Opts::import(['from' => 'djot']),
+        )->source;
         $this->assertSame("| [x](/u \"a\\|b\"){.base} | [x](/u \"a\\|b\"){.own} |\n", $source);
         $this->assertSame(
             "<table>\n  <tbody>\n    <tr><td><a href=\"/u\" title=\"a|b\" class=\"base\">x</a></td>"
@@ -57,7 +61,10 @@ final class DjotImportPortsBatch3Test extends TestCase
      */
     public function testReferenceAttributesYieldToTheLinksOwnKeys(): void
     {
-        $source = Carve::importDocument("{title=foo .old}\n[ref]: /url\n\n[ref][]{title=bar .new}\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument(
+            "{title=foo .old}\n[ref]: /url\n\n[ref][]{title=bar .new}\n",
+            ...Opts::import(['from' => 'djot']),
+        )->source;
         $this->assertSame('<p><a href="/url" title="bar" class="new">ref</a></p>', Carve::render($source));
     }
 
@@ -75,7 +82,10 @@ final class DjotImportPortsBatch3Test extends TestCase
     #[DataProvider('imageDepths')]
     public function testNestedImageLabelsKeepTheirAltText(int $depth): void
     {
-        $source = Carve::importDocument(str_repeat('![', $depth) . 'x' . str_repeat('](u)', $depth), ['from' => 'djot'])->source;
+        $source = Carve::importDocument(
+            str_repeat('![', $depth) . 'x' . str_repeat('](u)', $depth),
+            ...Opts::import(['from' => 'djot']),
+        )->source;
         $this->assertSame("![x](u)\n", $source);
         $this->assertSame('<img src="u" alt="x">', Carve::render($source));
     }
@@ -85,7 +95,7 @@ final class DjotImportPortsBatch3Test extends TestCase
      */
     public function testAFootnoteReferenceAfterAnExclamationMarkStaysANote(): void
     {
-        $source = Carve::importDocument("![^a][]\n\n[^a]: note\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("![^a][]\n\n[^a]: note\n", ...Opts::import(['from' => 'djot']))->source;
         $this->assertSame("\\![^a][]\n\n[^a]: note\n", $source);
         $this->assertStringStartsWith(
             '<p>!<a id="fnref1" href="#fn1" role="doc-noteref"><sup>1</sup></a>[]</p>',
@@ -98,7 +108,7 @@ final class DjotImportPortsBatch3Test extends TestCase
      */
     public function testAnEscapedReferenceLabelMatchesItsDefinition(): void
     {
-        $source = Carve::importDocument("[a[b|c]: /u\n\n| [x][a\\[b\\|c] |\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("[a[b|c]: /u\n\n| [x][a\\[b\\|c] |\n", ...Opts::import(['from' => 'djot']))->source;
         $this->assertSame("| [x](/u) |\n", $source);
         $this->assertSame(
             "<table>\n  <tbody>\n    <tr><td><a href=\"/u\">x</a></td></tr>\n  </tbody>\n</table>",
@@ -128,7 +138,7 @@ final class DjotImportPortsBatch3Test extends TestCase
     #[DataProvider('invisibleLeads')]
     public function testAnInvisibleLeadKeepsTheItemsClass(string $djot, string $item): void
     {
-        $html = Carve::render(Carve::importDocument($djot, ['from' => 'djot'])->source);
+        $html = Carve::render(Carve::importDocument($djot, ...Opts::import(['from' => 'djot']))->source);
         $this->assertStringContainsString($item, $html);
         $body = (string)preg_replace('~<section role="doc-endnotes".*~s', '', $html);
         $this->assertSame(1, substr_count($body, '<ul>') + substr_count($body, '<ol>'));
@@ -136,7 +146,7 @@ final class DjotImportPortsBatch3Test extends TestCase
 
     public function testTheTicketsListImportsWithTheClass(): void
     {
-        $source = Carve::importDocument("- a\n\n- b\n\n- [^n]: {.c}\n  foo\n", ['from' => 'djot'])->source;
+        $source = Carve::importDocument("- a\n\n- b\n\n- [^n]: {.c}\n  foo\n", ...Opts::import(['from' => 'djot']))->source;
         // carve-php#6347: the unreferenced note definition is now kept, as carve-js writes it; carve#7402 drops the
         // `{.c}` at the note end.
         $this->assertSame("- a\n\n- b\n\n- foo\n\n[^n]: %%\n", $source);
@@ -144,7 +154,10 @@ final class DjotImportPortsBatch3Test extends TestCase
 
     public function testACodeSpanPastTheDepthGuardKeepsItsBrackets(): void
     {
-        $source = Carve::importDocument(str_repeat('![', 101) . '`[x](u)`' . str_repeat('](u)', 101), ['from' => 'djot'])->source;
+        $source = Carve::importDocument(
+            str_repeat('![', 101) . '`[x](u)`' . str_repeat('](u)', 101),
+            ...Opts::import(['from' => 'djot']),
+        )->source;
         $this->assertSame("![[x](u)](u)\n", $source);
     }
 }

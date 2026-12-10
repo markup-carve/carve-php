@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Test;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Include\FileResolver;
+use MarkupCarve\Carve\Test\Support\ImportTree;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class Candidate17PortsTest extends TestCase
@@ -14,7 +16,7 @@ final class Candidate17PortsTest extends TestCase
     public function testListTableMergesAuthoredStyleAndAlignment(): void
     {
         $source = "::: list-table\n- -{style=\"color: red;\" align=right} a\n:::";
-        $html = Carve::render($source, ['extensions' => [ListTable::bundle()]]);
+        $html = Carve::render($source, ...Opts::render(['extensions' => [ListTable::bundle()]]));
 
         self::assertStringContainsString('<td style="color: red; text-align: right;">a</td>', $html);
         self::assertSame(1, substr_count($html, ' style='));
@@ -23,10 +25,10 @@ final class Candidate17PortsTest extends TestCase
     public function testHtmlImportReadsLabelsForGeneratedAdmonitionName(): void
     {
         $html = '<aside class="admonition note" aria-label="Hinweis"><p>Text.</p></aside>';
-        $document = Carve::importHtml($html, ['labels' => ['admonitionNote' => 'Hinweis']])->document;
+        $document = ImportTree::array(Carve::importDocument($html, Opts::of(['labels' => ['admonitionNote' => 'Hinweis']])));
 
         self::assertArrayNotHasKey('attrs', $document['children'][0]);
-        $different = Carve::importHtml($html, ['labels' => ['admonitionNote' => 'Note']])->document;
+        $different = ImportTree::array(Carve::importDocument($html, Opts::of(['labels' => ['admonitionNote' => 'Note']])));
         self::assertSame([['aria-label', 'Hinweis']], $different['children'][0]['attrs']['keyValues']);
     }
 

@@ -14,54 +14,57 @@ use MarkupCarve\Carve\Generated\Tables;
 final class AttributeParser
 {
     /**
-     * Set by the last successful read: true when the block held no part (C2-I-040).
+     * A read that failed.
+     *
+     * @var int
      */
-    public static bool $lastEmpty = false;
+    public const FAILED = -1;
 
     /**
-     * Set by the last failed read: true when it failed only because the input ended, so a longer input could still
-     * hold a block.
+     * A read that failed only because the input ended, so a longer input could still hold a block.
+     *
+     * @var int
      */
-    public static bool $ranOut = false;
+    public const RAN_OUT = -2;
 
     /**
-     * Reads a block whose `{` stands at `$pos`. Returns the offset after `}` or -1.
+     * Reads a block whose `{` stands at `$pos`. Returns the offset after `}`, `FAILED` or `RAN_OUT`.
      *
      * @param string $s
      * @param int $pos
      * @param int $limit Exclusive end of the line.
      * @param \MarkupCarve\Carve\Attrs $into
+     * @param bool $allowEmpty False fails a block that holds no part (C2-I-040).
      *
      * @return int
      */
-    public static function read(string $s, int $pos, int $limit, Attrs $into): int
+    public static function read(string $s, int $pos, int $limit, Attrs $into, bool $allowEmpty = true): int
     {
         $i = $pos + 1;
         $parts = 0;
         $staged = new Attrs();
-        self::$ranOut = false;
         while (true) {
             $i += strspn($s, ' ', $i, max(0, $limit - $i));
             if ($i >= $limit) {
-                self::$ranOut = true;
-
-                return -1;
+                return self::RAN_OUT;
             }
             $c = $s[$i];
             if ($c === '}') {
                 break;
             }
             if ($parts > 0 && $s[$i - 1] !== ' ') {
-                return -1;
+                return self::FAILED;
             }
             $next = self::part($s, $i, $limit, $staged);
             if ($next < 0) {
-                return -1;
+                return $next;
             }
             $i = $next;
             $parts++;
         }
-        self::$lastEmpty = $parts === 0;
+        if ($parts === 0 && !$allowEmpty) {
+            return self::FAILED;
+        }
         $into->merge($staged);
 
         return $i + 1;
@@ -81,9 +84,7 @@ final class AttributeParser
         if ($c === '#' || $c === '.') {
             $n = strspn($s, Tables::ATTR_NAME_CHARS, $i + 1, $limit - $i - 1);
             if ($n === 0) {
-                self::$ranOut = $i + 1 >= $limit;
-
-                return -1;
+                return $i + 1 >= $limit ? self::RAN_OUT : self::FAILED;
             }
             $name = substr($s, $i + 1, $n);
             if ($c === '#') {
@@ -99,7 +100,7 @@ final class AttributeParser
             return self::language($s, $i + 1, $limit, $a);
         }
         if (strspn($c, Tables::ATTR_KEY_FIRST) === 0) {
-            return -1;
+            return self::FAILED;
         }
         $n = 1 + strspn($s, Tables::ATTR_KEY_REST, $i + 1, $limit - $i - 1);
         $key = substr($s, $i, $n);
@@ -108,7 +109,7 @@ final class AttributeParser
             $value = '';
             $j = self::value($s, $j + 1, $limit, $value);
             if ($j < 0) {
-                return -1;
+                return $j;
             }
             self::key($a, $key, $value);
             if (strtolower($key) === 'id') {
@@ -119,9 +120,7 @@ final class AttributeParser
         }
         // C2-I-031: a bare key does not start with `_`.
         if ($c === '_') {
-            self::$ranOut = $j >= $limit;
-
-            return -1;
+            return $j >= $limit ? self::RAN_OUT : self::FAILED;
         }
         self::key($a, $key, '');
 
@@ -145,9 +144,7 @@ final class AttributeParser
             $n = strspn($s, Tables::ATTR_LANGUAGE_TAG_CHARS, $i, $limit - $i);
             if ($n === 0) {
                 if ($i !== $start) {
-                    self::$ranOut = $i >= $limit;
-
-                    return -1;
+                    return $i >= $limit ? self::RAN_OUT : self::FAILED;
                 }
 
                 break;
@@ -177,9 +174,7 @@ final class AttributeParser
     private static function value(string $s, int $i, int $limit, string &$value): int
     {
         if ($i >= $limit) {
-            self::$ranOut = true;
-
-            return -1;
+            return self::RAN_OUT;
         }
         $q = $s[$i];
         if ($q === '"' || $q === "'") {
@@ -187,7 +182,7 @@ final class AttributeParser
         }
         $n = strcspn($s, Tables::ATTR_UNQUOTED_VALUE_EXCLUDED, $i, $limit - $i);
         if ($n === 0) {
-            return -1;
+            return self::FAILED;
         }
         $value = substr($s, $i, $n);
 
@@ -195,7 +190,8 @@ final class AttributeParser
     }
 
     /**
-     * C2-I-033: a backslash before ASCII punctuation is dropped, before anything else it stays.
+     * C2-I-033: a backslash before ASCII punctuation is dropped, before anything else it stays. Returns the offset
+     * after the closing quote, or `RAN_OUT` when the input ends inside the value.
      *
      * @param string $s
      * @param int $i
@@ -214,9 +210,7 @@ final class AttributeParser
             $out .= substr($s, $i, $n);
             $i += $n;
             if ($i >= $limit) {
-                self::$ranOut = true;
-
-                return -1;
+                return self::RAN_OUT;
             }
             if ($s[$i] === $q) {
                 $value = $out;
@@ -232,9 +226,8 @@ final class AttributeParser
             $out .= '\\';
             $i++;
         }
-        self::$ranOut = true;
 
-        return -1;
+        return self::RAN_OUT;
     }
 
     /**
@@ -266,7 +259,7 @@ final class AttributeParser
     }
 
     /**
-     * Reads a glued run of blocks at `$pos`. Returns the end offset or -1 when the first fails.
+     * Reads a glued run of blocks at `$pos`. Returns the end offset, or the result of the first read when it fails.
      *
      * @param string $s
      * @param int $pos
@@ -278,12 +271,12 @@ final class AttributeParser
      */
     public static function readRun(string $s, int $pos, int $limit, Attrs $into, bool $allowEmpty = false): int
     {
-        $end = -1;
+        $end = self::FAILED;
         while ($pos < $limit && $s[$pos] === '{') {
             $probe = new Attrs();
-            $next = self::read($s, $pos, $limit, $probe);
-            if ($next < 0 || (self::$lastEmpty && !$allowEmpty)) {
-                break;
+            $next = self::read($s, $pos, $limit, $probe, $allowEmpty);
+            if ($next < 0) {
+                return $end === self::FAILED ? $next : $end;
             }
             $into->merge($probe);
             $end = $next;

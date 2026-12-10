@@ -31,12 +31,12 @@ final class UnclosedNoteRunTest extends TestCase
     #[DataProvider('runs')]
     public function testRunStaysText(string $input, string $html): void
     {
-        $this->assertSame($html, Carve::toHtml($input));
+        $this->assertSame($html, Carve::render($input));
     }
 
     public function testLaterBracketStillClosesANote(): void
     {
-        $html = Carve::toHtml('^[^[a]');
+        $html = Carve::render('^[^[a]');
         $this->assertStringStartsWith('<p>^[<a id="fnref1" href="#fn1" role="doc-noteref"><sup>1</sup></a></p>', $html);
     }
 }

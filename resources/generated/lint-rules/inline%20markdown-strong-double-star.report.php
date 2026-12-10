@@ -10,10 +10,10 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['f47f84805dad6fe6'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['f47f84805dad6fe6'] = function (stdClass $record) : mixed {
         return $this->field('text', $record);
     };
-    $functions['082e8641fddaf640'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['082e8641fddaf640'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['backslashes'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['open'][0] ?? null) - self::integer($record->start ?? null)), true);
         if (!is_string($a)) {
@@ -62,7 +62,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['aa728693b07ea9c1'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['aa728693b07ea9c1'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['inner'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['inner'][1] ?? null) - self::integer($record->start ?? null)), true);
         if (!is_string($a)) {
@@ -112,7 +112,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['372181f8a3cc740b'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['372181f8a3cc740b'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['inner'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['inner'][1] ?? null) - self::integer($record->start ?? null)), true);
         if (!is_string($a)) {
@@ -162,14 +162,14 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['9d13acd946f70539'] = function (stdClass $record) use (&$functions): mixed {
-        if (self::truthy((!self::truthy($functions['082e8641fddaf640']($record)))) === false) {
+    $functions['9d13acd946f70539'] = function (stdClass $record) : mixed {
+        if (self::truthy((!self::truthy($this->generatedRuleCache['inline markdown-strong-double-star']['082e8641fddaf640']($record)))) === false) {
             return false;
         }
-        if (self::truthy((!self::truthy($functions['aa728693b07ea9c1']($record)))) === false) {
+        if (self::truthy((!self::truthy($this->generatedRuleCache['inline markdown-strong-double-star']['aa728693b07ea9c1']($record)))) === false) {
             return false;
         }
-        if (self::truthy((!self::truthy($functions['372181f8a3cc740b']($record)))) === false) {
+        if (self::truthy((!self::truthy($this->generatedRuleCache['inline markdown-strong-double-star']['372181f8a3cc740b']($record)))) === false) {
             return false;
         }
         if (self::truthy((!self::truthy(self::containsValue(self::sliceValue($this->field('text', $record), (self::integer($this->groups['inner'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['inner'][1] ?? null) - self::integer($record->start ?? null)), true), '*')))) === false) {
@@ -177,10 +177,10 @@ return function (): array {
         }
         return true;
     };
-    $functions['85f51e72376b1304'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['85f51e72376b1304'] = function (stdClass $record) : mixed {
         return $this->groups['open'][0] ?? null;
     };
-    $functions['6aa75df738977dad'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['6aa75df738977dad'] = function (stdClass $record) : mixed {
         return $this->groups['close'][1] ?? null;
     };
 

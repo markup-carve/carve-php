@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\TestCase;
 
 final class HashKindLongLeafTest extends TestCase
@@ -20,8 +20,8 @@ final class HashKindLongLeafTest extends TestCase
         self::assertSame($expected, $written);
         self::assertSame($written, Carve::format($written));
         self::assertTrue(TreeEquality::equal(
-            TreeEncoder::decodedForWriter(Carve::parse($source)),
-            TreeEncoder::decodedForWriter(Carve::parse($written)),
+            (new ReadonlyInput())->tree(Carve::parse($source, null, false)),
+            (new ReadonlyInput())->tree(Carve::parse($written, null, false)),
         ));
     }
 }

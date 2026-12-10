@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\LayoutDecoder;
+use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -60,8 +62,9 @@ final class LintControlLinesTest extends TestCase
     {
         $c = self::CONTROL;
         $tree = Carve::parse("x\n\n$c\n\n## See [a]()\n");
-        $layout = ['nodes' => [], 'source' => 'eA==', 'encoding' => 'base64'];
-        self::assertSame("x\n\n$c\n== See [a]()\n", Carve::write($tree, $layout));
+        // `x` and 0xFF: base64 holds only bytes that are not well-formed UTF-8 (C2-L-056, CC-3417).
+        $layout = (new LayoutDecoder())->layout(['nodes' => [], 'source' => 'eP8=', 'encoding' => 'base64']);
+        self::assertSame("x\n\n$c\n== See [a]()\n", Carve::write(Opts::doc($tree), null, $layout));
     }
 
     public function testASuppliedTreeHasTheCommentDirectlyAboveTheNextBlock(): void
@@ -99,8 +102,8 @@ final class LintControlLinesTest extends TestCase
                         $source = $wrap($before . self::CONTROL . "\n" . $blank . $target) . "\n";
                         $formatted = Carve::format($source);
                         self::assertTrue(TreeEquality::equal(
-                            TreeEncoder::decoded(Carve::parse($formatted)),
-                            TreeEncoder::decoded(Carve::parse($source)),
+                            (new ReadonlyInput())->tree(Carve::parse($formatted, null, false)),
+                            (new ReadonlyInput())->tree(Carve::parse($source, null, false)),
                         ), $source);
                         self::assertSame($formatted, Carve::format($formatted), $source);
                         self::assertSame(self::findings($source), self::findings($formatted), $source);
@@ -121,7 +124,7 @@ final class LintControlLinesTest extends TestCase
     {
         $found = [];
         foreach (Carve::lint($source) as $entry) {
-            if ($entry->channel !== 'parse') {
+            if ($entry->channel->value !== 'parse') {
                 $found[$entry->code] = ($found[$entry->code] ?? 0) + 1;
             }
         }

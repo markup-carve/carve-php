@@ -39,6 +39,9 @@ final class CaretLinksBehindCloserTest extends TestCase
         self::assertSame([], $result->diagnostics);
         self::assertSame($expected, $result->source);
         self::assertSame($expected, Carve::format($expected));
-        self::assertTrue(TreeEquality::equal(json_decode(Carve::toJson($source), true), json_decode(Carve::toJson($expected), true)));
+        self::assertTrue(TreeEquality::equal(
+            json_decode(Carve::encodeTree(Carve::parse($source)), true),
+            json_decode(Carve::encodeTree(Carve::parse($expected)), true),
+        ));
     }
 }

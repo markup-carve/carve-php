@@ -6,8 +6,11 @@ namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -26,9 +29,9 @@ final class IdExtensionsTest extends TestCase
             'catalog name not marked ids' => [['carve.colorSwatch'], true],
             'definitions of a row marked ids' => [Standard::definitions('carve.glossary') ?? [], false],
             'a row registered alone that another row also brings' => [Standard::definitions('carve.term') ?? [], true],
-            'host extension' => [[new ExtensionDefinition('org.example.x', '1', matcher: ['form' => 'inline', 'name' => 'x'])], false],
+            'host extension' => [[new ExtensionDefinition('org.example.x', '1', matcher: new Matcher(ClaimForm::Inline, 'x'))], false],
             'host extension under a catalog name' => [
-                [new ExtensionDefinition('carve.wiki.foo', '1', matcher: ['form' => 'inline', 'name' => 'foo'])],
+                [new ExtensionDefinition('carve.wiki.foo', '1', matcher: new Matcher(ClaimForm::Inline, 'foo'))],
                 false,
             ],
         ];
@@ -43,7 +46,7 @@ final class IdExtensionsTest extends TestCase
     {
         $codes = array_map(
             static fn (Diagnostic $d): string => $d->code,
-            Carve::lint("[x](#missing)\n", ['extensions' => $extensions]),
+            Carve::lint("[x](#missing)\n", Opts::of(['extensions' => $extensions])),
         );
 
         $this->assertSame($reported, in_array('broken-fragment-link', $codes, true));

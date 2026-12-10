@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Layout\Layout;
+use UnitEnum;
 
 /**
  * C2-W-144: the blank lines below a next-line control comment are left out where the tree reads back the same and no
@@ -40,18 +42,23 @@ final class ControlLines
      */
     private const BUDGET = 16;
 
+    private NodeRead $read;
+
+    private function __construct(private readonly ReadbackParse $parse)
+    {
+        $this->read = new NodeRead();
+    }
+
     /**
      * The source of a layout record; none where it holds the bytes of a base64 input (C2-L-056).
      *
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      *
      * @return string|null
      */
-    public static function source(?array $layout): ?string
+    public static function source(?Layout $layout): ?string
     {
-        $source = $layout['source'] ?? null;
-
-        return ($layout['encoding'] ?? null) !== 'base64' && is_string($source) ? $source : null;
+        return $layout?->text();
     }
 
     /**
@@ -69,54 +76,65 @@ final class ControlLines
         if (!str_contains($written, 'carve-lint-disable-next-line')) {
             return $written;
         }
+
+        return (new self(new ReadbackParse($extensions)))->keep($written, $original);
+    }
+
+    /**
+     * @param string $written
+     * @param string|null $original
+     *
+     * @return string
+     */
+    private function keep(string $written, ?string $original): string
+    {
         $live = [];
-        $tree = self::parsed($written, $extensions);
+        $tree = $this->parsed($written);
         if ($original === null) {
-            $live = array_fill(0, count(self::controls($tree)), true);
+            $live = array_fill(0, count($this->controls($tree)), true);
         } else {
             $authored = explode("\n", $original);
-            foreach (self::controls(self::parsed($original, $extensions)) as $comment) {
-                $live[] = self::suppressesBelow($comment, $authored);
+            foreach ($this->controls($this->parsed($original)) as $comment) {
+                $live[] = $this->suppressesBelow($comment, $authored);
             }
         }
 
-        return self::restoreBlanks(self::dropBlanks($written, $tree, $live, $extensions), $tree, $live, $extensions);
+        return $this->restoreBlanks($this->dropBlanks($written, $tree, $live), $tree, $live);
     }
 
     /**
      * Leaves out the blank lines below each control comment of `$live` that suppressed a line of the source.
      *
      * @param string $written
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<int, bool> $live
-     * @param array<mixed> $extensions
      *
      * @return string
      */
-    private static function dropBlanks(string $written, array $tree, array $live, array $extensions): string
+    private function dropBlanks(string $written, Document $tree, array $live): string
     {
         $lines = explode("\n", $written);
         $below = [];
-        foreach (self::controls($tree) as $index => $comment) {
-            $end = self::endLine($comment);
+        foreach ($this->controls($tree) as $index => $comment) {
+            $end = $this->read->endLine($comment);
             if (($live[$index] ?? false) && is_int($end)) {
                 $below[$end] = true;
             }
         }
         $spans = array_values(array_filter(
-            self::blanksBelowControls($lines),
+            $this->blanksBelowControls($lines),
             static fn (array $span): bool => isset($below[$span[0]]),
         ));
         if ($spans === []) {
             return $written;
         }
         $budget = self::BUDGET * strlen($written);
-        $holds = static function (string $candidate) use (&$budget, $tree, $live, $extensions): bool {
+        $holds = function (string $candidate) use (&$budget, $tree, $live): bool {
             $budget -= strlen($candidate);
 
-            return self::sameControls($candidate, $tree, $live, $extensions);
+            return $this->sameControls($candidate, $tree, $live);
         };
-        $all = self::without($lines, $spans);
+        $all = $this->without($lines, $spans);
         if ($holds($all)) {
             return $all;
         }
@@ -125,34 +143,33 @@ final class ControlLines
             if ($budget <= 0) {
                 break;
             }
-            if ($holds(self::without($lines, [...$taken, $span]))) {
+            if ($holds($this->without($lines, [...$taken, $span]))) {
                 $taken[] = $span;
             }
         }
 
-        return self::without($lines, $taken);
+        return $this->without($lines, $taken);
     }
 
     /**
      * Puts a blank line below each control comment that suppressed nothing in the source and would now.
      *
      * @param string $written
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<int, bool> $live
-     * @param array<mixed> $extensions
      *
      * @return string
      */
-    private static function restoreBlanks(string $written, array $tree, array $live, array $extensions): string
+    private function restoreBlanks(string $written, Document $tree, array $live): string
     {
         if (!in_array(false, $live, true)) {
             return $written;
         }
         $lines = explode("\n", $written);
         $at = [];
-        foreach (self::controls(self::parsed($written, $extensions)) as $index => $comment) {
-            $end = self::endLine($comment);
-            if (($live[$index] ?? true) === false && is_int($end) && self::suppressesBelow($comment, $lines)) {
+        foreach ($this->controls($this->parsed($written)) as $index => $comment) {
+            $end = $this->read->endLine($comment);
+            if (($live[$index] ?? true) === false && is_int($end) && $this->suppressesBelow($comment, $lines)) {
                 $at[$end] = true;
             }
         }
@@ -170,32 +187,38 @@ final class ControlLines
         }
         $candidate = implode("\n", $out);
 
-        return self::sameControls($candidate, $tree, $live, $extensions) ? $candidate : $written;
+        return $this->sameControls($candidate, $tree, $live) ? $candidate : $written;
     }
 
     /**
      * Whether `$candidate` reads back as `$tree` and gives no control comment a line it did not suppress.
      *
      * @param string $candidate
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $tree
      * @param array<int, bool> $live
-     * @param array<mixed> $extensions
      *
      * @return bool
      */
-    private static function sameControls(string $candidate, array $tree, array $live, array $extensions): bool
+    private function sameControls(string $candidate, Document $tree, array $live): bool
     {
-        $parsed = self::parsed($candidate, $extensions);
-        if (!TreeEquality::equal($parsed['children'] ?? [], $tree['children'] ?? [])) {
+        $parsed = $this->parsed($candidate);
+        $actual = $this->read->childList($tree);
+        $expected = $this->read->childList($parsed);
+        if (count($actual) !== count($expected)) {
             return false;
         }
+        foreach ($actual as $at => $block) {
+            if (!$this->read->equal($block, $expected[$at])) {
+                return false;
+            }
+        }
         $lines = explode("\n", $candidate);
-        $controls = self::controls($parsed);
+        $controls = $this->controls($parsed);
         if (count($controls) !== count($live)) {
             return false;
         }
         foreach ($controls as $index => $comment) {
-            if (!($live[$index] ?? false) && self::suppressesBelow($comment, $lines)) {
+            if (!($live[$index] ?? false) && $this->suppressesBelow($comment, $lines)) {
                 return false;
             }
         }
@@ -210,7 +233,7 @@ final class ControlLines
      *
      * @return array<int, array{int, int}>
      */
-    private static function blanksBelowControls(array $lines): array
+    private function blanksBelowControls(array $lines): array
     {
         $spans = [];
         $count = count($lines);
@@ -237,7 +260,7 @@ final class ControlLines
      *
      * @return string
      */
-    private static function without(array $lines, array $spans): string
+    private function without(array $lines, array $spans): string
     {
         $dropped = [];
         foreach ($spans as [$from, $to]) {
@@ -256,46 +279,54 @@ final class ControlLines
     }
 
     /**
-     * The decoded tree of `$source`, with positions.
-     *
-     * @param string $source
-     * @param array<mixed> $extensions
-     *
-     * @return array<string, mixed>
+     * The read-back of `$source`, with positions.
      */
-    private static function parsed(string $source, array $extensions): array
+    private function parsed(string $source): Document
     {
-        $options = $extensions === [] ? [] : ['extensions' => $extensions];
-
-        return TreeEncoder::decodedWithPositions(Carve::parse($source, $options), $source);
+        return $this->parse->tree($source, true);
     }
 
     /**
-     * The next-line control comments of a tree, in a fixed order of its nodes.
+     * The next-line control comments of a tree, in the order of the decoded tree's sorted keys.
      *
-     * @param mixed $node
-     * @param array<int, array<string, mixed>> $found
+     * @param object $node
+     * @param list<\MarkupCarve\Carve\Ast\Generated\Comment> $found
      *
-     * @return array<int, array<string, mixed>>
+     * @return list<\MarkupCarve\Carve\Ast\Generated\Comment>
      */
-    private static function controls(mixed $node, array $found = []): array
+    private function controls(object $node, array $found = []): array
     {
-        if (!is_array($node)) {
-            return $found;
-        }
         if (
-            ($node['type'] ?? null) === 'comment' && ($node['form'] ?? null) === 'line' && is_string($node['value'] ?? null)
-            && preg_match(self::CONTROL_VALUE, $node['value']) === 1
+            $node instanceof Comment && $node->form === CommentForm::Line
+            && preg_match(self::CONTROL_VALUE, $node->value) === 1
         ) {
             $found[] = $node;
         }
-        $keys = array_keys($node);
-        if (!array_is_list($node)) {
-            sort($keys, SORT_STRING);
+        $fields = get_object_vars($node);
+        ksort($fields, SORT_STRING);
+        unset($fields['pos']);
+
+        return $this->controlsIn($fields, $found);
+    }
+
+    /**
+     * `controls()` of each node or value in a field, a list or a map (an extension's named slots hold lists).
+     *
+     * @param array<array-key, mixed> $values
+     * @param list<\MarkupCarve\Carve\Ast\Generated\Comment> $found
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Generated\Comment>
+     */
+    private function controlsIn(array $values, array $found): array
+    {
+        if (!array_is_list($values)) {
+            ksort($values, SORT_STRING);
         }
-        foreach ($keys as $key) {
-            if ($key !== 'pos') {
-                $found = self::controls($node[$key], $found);
+        foreach ($values as $value) {
+            if (is_array($value)) {
+                $found = $this->controlsIn($value, $found);
+            } elseif (is_object($value) && !$value instanceof UnitEnum) {
+                $found = $this->controls($value, $found);
             }
         }
 
@@ -303,29 +334,16 @@ final class ControlLines
     }
 
     /**
-     * @param array<string, mixed> $comment
-     *
-     * @return int|null
-     */
-    private static function endLine(array $comment): ?int
-    {
-        $pos = $comment['pos'] ?? null;
-        $end = is_array($pos) ? ($pos['endLine'] ?? null) : null;
-
-        return is_int($end) ? $end : null;
-    }
-
-    /**
      * Whether the line below `$comment` holds content, so that the comment suppresses findings on it.
      *
-     * @param array<string, mixed> $comment
+     * @param \MarkupCarve\Carve\Ast\Generated\Comment $comment
      * @param array<int, string> $lines
      *
      * @return bool
      */
-    private static function suppressesBelow(array $comment, array $lines): bool
+    private function suppressesBelow(Comment $comment, array $lines): bool
     {
-        $end = self::endLine($comment);
+        $end = $this->read->endLine($comment);
         if (!is_int($end)) {
             return true;
         }

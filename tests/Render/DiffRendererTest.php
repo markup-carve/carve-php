@@ -6,6 +6,11 @@ namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Details;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -22,7 +27,9 @@ final class DiffRendererTest extends TestCase
             'diff-render-7046.json',
             'diff-render-7953.json',
             'diff-render-7964.json',
+            'diff-render-7965.json',
             'diff-render-7966.json',
+            'diff-render-rdiff6.json',
         ];
         foreach ($files as $file) {
             $source = file_get_contents(__DIR__ . '/' . $file);
@@ -44,16 +51,13 @@ final class DiffRendererTest extends TestCase
     #[DataProvider('stagedCases')]
     public function testStagedCase(string $before, string $after, array $options, string $html): void
     {
-        self::assertSame($html, Carve::renderDiff(Carve::parse($before), Carve::parse($after), $options));
+        self::assertSame($html, Carve::renderDiff(Carve::parse($before), Carve::parse($after), Opts::of($options)));
     }
 
     public function testSiblingStructures(): void
     {
         $pairs = [
-            [
-                "- a\n  - old\n", "- a\n  - new\n",
-                '<li><del class="carve-diff">old</del><ins class="carve-diff">new</ins></li>', '<li>a',
-            ],
+            ["- a\n  - old\n", "- a\n  - new\n", '<li><del class="carve-diff">old</del>', '<ins class="carve-diff">new</ins></li>'],
             ["|= H |\n| a |\n", "|= H |\n", '<td><del class="carve-diff">a</del></td>', '<tbody>'],
             [
                 ":: Term\n: Definition old\n", ":: Term\n: Definition new\n",
@@ -81,7 +85,7 @@ final class DiffRendererTest extends TestCase
         $html = Carve::renderDiff(
             Carve::parse("```\nold\n```\n"),
             Carve::parse(''),
-            ['codeBlockRenderer' => static fn (): string => '<b>host</b>'],
+            Opts::of(['codeBlockRenderer' => static fn (): string => '<b>host</b>']),
         );
         self::assertStringContainsString('&lt;b&gt;host&lt;/b&gt;', $html);
         self::assertStringNotContainsString('<b>host</b>', $html);
@@ -92,17 +96,17 @@ final class DiffRendererTest extends TestCase
         $parseOptions = ['extensions' => [Details::bundle()]];
         $options = $parseOptions + [
             'renderers' => [
-                'carve.details' => static function ($node, $host): string {
-                    $id = ($host->nextId)('box');
+                'carve.details' => static function ($node, $host): OutputNode {
+                    $id = $host->nextId('box');
 
-                    return '<a id="' . $id . '" href="#' . $id . '">box</a>';
+                    return new Element('a', [new Attribute('id', $id), new Attribute('href', '#' . $id)], [new Text('box')]);
                 },
             ],
         ];
         $html = Carve::renderDiff(
-            Carve::parse('', $parseOptions),
-            Carve::parse("::: details\nx\n:::\n\n::: details\ny\n:::\n", $parseOptions),
-            $options,
+            Carve::parse('', Opts::of($parseOptions)),
+            Carve::parse("::: details\nx\n:::\n\n::: details\ny\n:::\n", Opts::of($parseOptions)),
+            Opts::of($options),
         );
         self::assertSame(1, substr_count($html, 'id="box-1" href="#box-1"'));
         self::assertSame(1, substr_count($html, 'id="box-2" href="#box-2"'));
@@ -121,10 +125,86 @@ final class DiffRendererTest extends TestCase
         $html = Carve::renderDiff(
             Carve::parse("```\ncode\n```\n\nOld.\n"),
             Carve::parse("```\ncode\n```\n\nNew.\n"),
-            $options,
+            Opts::of($options),
         );
         self::assertSame(1, substr_count($html, '<b>highlight</b>'));
         self::assertStringNotContainsString('&lt;b&gt;highlight&lt;/b&gt;', $html);
+    }
+
+    /**
+     * C2-H-219, C2-H-222: a fragment keeps the resolution of its whole tree, as `render(after)` writes it.
+     */
+    public function testFragmentsKeepTheResolutionOfTheirTree(): void
+    {
+        $notes = "One[^a] and two[^b].\n\nOld text[^b] here.\n\n[^a]: Note A.\n\n[^b]: Note B.\n";
+        $html = Carve::renderDiff(Carve::parse($notes), Carve::parse(str_replace('Old', 'New', $notes)));
+        self::assertStringContainsString(
+            ' text<a id="fnref2-2" href="#fn2" role="doc-noteref"><sup>2</sup></a> here.',
+            $html,
+        );
+
+        $figure = "{#sun}\n![Sun](sun.png)\n^ Figure #: Sun\n";
+        $html = Carve::renderDiff(Carve::parse($figure), Carve::parse($figure . "\n{#moon}\n![Moon](moon.png)\n^ Figure #: Moon\n"));
+        self::assertStringContainsString('<figcaption>Figure 2: Moon</figcaption>', $html);
+
+        $link = "# Café\n\nOld [Café][]\n";
+        $html = Carve::renderDiff(Carve::parse($link), Carve::parse(str_replace('Old', 'New', $link)));
+        self::assertStringContainsString('<ins class="carve-diff">New</ins> <a href="#Café">Café</a>', $html);
+    }
+
+    /**
+     * C2-H-219, C2-H-096: a cross-reference in a changed block names a target outside that block by its text, the
+     * old tree's target for a deleted block.
+     */
+    public function testCrossReferenceInChangedBlockWritesTargetText(): void
+    {
+        $html = Carve::renderDiff(Carve::parse("> q\n"), Carve::parse("{#e1}\n$$`E=mc^2`\n^ Equation #: Mass\n\nSee </#e1>.\n"));
+        self::assertSame(<<<'HTML'
+            <del class="carve-diff">
+              <blockquote><p>q</p></blockquote>
+            </del>
+            <ins class="carve-diff">
+              <figure id="e1">
+                <p><span class="math display" role="math">\[E=mc^2\]</span></p>
+                <figcaption>Equation 1: Mass</figcaption>
+              </figure>
+            </ins>
+            <ins class="carve-diff">
+              <p>See <a href="#e1">Equation 1</a>.</p>
+            </ins>
+            HTML, $html);
+
+        $tables = "{#t0}\n| a |\n^ Table #: First\n\n{#t1}\n| b |\n^ Table #: Second\n";
+        $html = Carve::renderDiff(Carve::parse($tables . "\nSee </#t1>.\n"), Carve::parse($tables));
+        self::assertStringContainsString("<del class=\"carve-diff\">\n  <p>See <a href=\"#t1\">Table 2</a>.</p>\n</del>", $html);
+
+        $heading = "# Title Here\n\n";
+        $html = Carve::renderDiff(Carve::parse($heading . "See </#Title-Here>.\n"), Carve::parse($heading . "Look at </#Title-Here>.\n"));
+        self::assertStringContainsString(
+            '<ins class="carve-diff">Look</ins> <ins class="carve-diff">at </ins><a href="#Title-Here">Title Here</a>.',
+            $html,
+        );
+    }
+
+    /**
+     * C2-H-219: a code block keeps its content when the diff indents it into a section or a quote.
+     */
+    public function testIndentedCodeBlockKeepsItsContent(): void
+    {
+        $code = "```\nx\n  y\n```\n";
+        $html = Carve::renderDiff(Carve::parse("# H\n\nold\n\n" . $code), Carve::parse("# H\n\nnew\n\n" . $code));
+        self::assertSame(<<<'HTML'
+            <section id="H">
+              <h1>H</h1>
+              <p><del class="carve-diff">old</del><ins class="carve-diff">new</ins></p>
+              <pre><code>x
+              y
+            </code></pre>
+            </section>
+            HTML, $html);
+
+        $html = Carve::renderDiff(Carve::parse("> ```\n> x\n> ```\n> a\n"), Carve::parse("> ```\n> x\n> ```\n> b\n"));
+        self::assertStringContainsString("<blockquote>\n  <pre><code>x\n</code></pre>\n", $html);
     }
 
     public function testDeletedFootnoteEscapesHostHtml(): void
@@ -133,7 +213,7 @@ final class DiffRendererTest extends TestCase
         $html = Carve::renderDiff(
             Carve::parse("A[^x]\n\n[^x]: Note\n    ```\n    old\n    ```\n"),
             Carve::parse("A[^x]\n\n[^x]: Safe\n"),
-            $options,
+            Opts::of($options),
         );
         self::assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $html);
         self::assertStringNotContainsString('<img src=x onerror=alert(1)>', $html);

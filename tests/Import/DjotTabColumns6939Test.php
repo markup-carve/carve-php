@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -24,6 +25,10 @@ final class DjotTabColumns6939Test extends TestCase
             'tab before the nested marker' => [
                 "- a\n\n\t- b\n\n  c\n",
                 "- a\n  - b\n\n    c\n",
+            ],
+            'tab at the list column after a blank' => [
+                " - li\n- n\n\n\tx\n",
+                "- li\n- n\n\nx\n",
             ],
             'nested list in a quote' => [
                 "> - a\n>\n> \t- b\n>\n> \t\tc\n",
@@ -59,6 +64,6 @@ final class DjotTabColumns6939Test extends TestCase
     #[DataProvider('cases')]
     public function testImport(string $input, string $expected): void
     {
-        self::assertSame($expected, Carve::importDocument($input, ['from' => 'djot'])->source);
+        self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
 }

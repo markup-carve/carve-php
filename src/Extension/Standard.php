@@ -4,12 +4,19 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use Closure;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Extension\View\CodeCalloutsTransform;
+use MarkupCarve\Carve\Extension\View\GlossaryTransform;
+use MarkupCarve\Carve\Extension\View\IndexTransform;
+use MarkupCarve\Carve\Generated\Option\RenderMode;
+use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 
 /**
  * The named standard matchers in the 0.2 extension catalog.
+ *
+ * @internal
  */
 final class Standard
 {
@@ -96,7 +103,7 @@ final class Standard
      */
     private static function tabsDefinitions(string $name): array
     {
-        return Tabs::extensions();
+        return Tabs::bundle()->definitions();
     }
 
     /**
@@ -104,7 +111,7 @@ final class Standard
      */
     private static function tabDefinitions(string $name): array
     {
-        return [Tabs::extensions()[0]];
+        return [Tabs::bundle()->definitions()[0]];
     }
 
     /**
@@ -116,8 +123,8 @@ final class Standard
             new ExtensionDefinition(
                 'carve.wiki',
                 '1',
-                matcher: ['form' => 'inline', 'name' => 'wiki'],
-                transform: self::inline(...),
+                matcher: new Matcher(ClaimForm::Inline, 'wiki'),
+                transform: new ClosureTransform(self::inline(...)),
             ),
         ];
     }
@@ -209,7 +216,12 @@ final class Standard
     {
         return [
             Glossary::termDefinition()->withoutRenderers(),
-            new ExtensionDefinition(Glossary::GLOSSARY, '1', ['body'], documentTransform: Glossary::transform(...)),
+            new ExtensionDefinition(
+                Glossary::GLOSSARY,
+                '1',
+                ['body'],
+                documentTransform: new GlossaryTransform(),
+            ),
         ];
     }
 
@@ -232,7 +244,7 @@ final class Standard
                 IndexTerms::INDEX,
                 '1',
                 ['body'],
-                documentTransform: static fn (Node $view): Node => IndexTerms::transform($view, 'Back to'),
+                documentTransform: new IndexTransform('Back to'),
             ),
         ];
     }
@@ -244,7 +256,7 @@ final class Standard
     {
         return [
             ...CodeCallouts::bundle()->withoutRenderers()->definitions(),
-            new ExtensionDefinition($name, '1', documentTransform: CodeCallouts::transform(...)),
+            new ExtensionDefinition($name, '1', documentTransform: new CodeCalloutsTransform()),
         ];
     }
 
@@ -254,7 +266,7 @@ final class Standard
     private static function tabNormalizeDefinitions(string $name): array
     {
         return [
-            new ExtensionDefinition($name, '1', documentTransform: Transforms::tabNormalize()->transforms()[0]->run),
+            new ExtensionDefinition($name, '1', documentTransform: Transforms::tabNormalize()->transforms()[0]->transform),
         ];
     }
 
@@ -263,7 +275,7 @@ final class Standard
      */
     private static function autolinkDefinitions(string $name): array
     {
-        return [Navigation::autolink()];
+        return Navigation::autolink()->definitions();
     }
 
     /**
@@ -271,7 +283,7 @@ final class Standard
      */
     private static function externalLinksDefinitions(string $name): array
     {
-        return [Navigation::externalLinks()];
+        return Navigation::externalLinks()->definitions();
     }
 
     /**
@@ -279,7 +291,7 @@ final class Standard
      */
     private static function headingNumbersDefinitions(string $name): array
     {
-        return [Navigation::headingNumbers()];
+        return Navigation::headingNumbers()->definitions();
     }
 
     /**
@@ -287,7 +299,7 @@ final class Standard
      */
     private static function headingPermalinksDefinitions(string $name): array
     {
-        return [Navigation::headingPermalinks()];
+        return Navigation::headingPermalinks()->definitions();
     }
 
     /**
@@ -295,7 +307,7 @@ final class Standard
      */
     private static function headingReferenceDefinitions(string $name): array
     {
-        return [Navigation::headingReference()];
+        return Navigation::headingReference()->definitions();
     }
 
     /**
@@ -319,7 +331,7 @@ final class Standard
      */
     private static function tocDefinitions(string $name): array
     {
-        return [Navigation::tableOfContents()];
+        return Navigation::tableOfContents()->definitions();
     }
 
     /**
@@ -327,7 +339,7 @@ final class Standard
      */
     private static function tocPlacementDefinitions(string $name): array
     {
-        return [Navigation::tocPlacement()];
+        return Navigation::tocPlacement()->definitions();
     }
 
     /**
@@ -346,19 +358,15 @@ final class Standard
         return null;
     }
 
-    public static function renderer(string $name, string $mode, string $tabsMode = 'css'): ?Closure
+    public static function renderer(string $name, RenderMode $mode, string $tabsMode = 'css'): ?NodeRenderer
     {
-        $direct = match ($name) {
-            'carve.tabs' => $mode === 'static' ? Tabs::renderStatic(...)
-                : ($tabsMode === 'aria' ? Tabs::renderAria(...) : Tabs::render(...)),
-            default => null,
-        };
-        if ($direct !== null) {
-            return $direct;
+        if ($name === 'carve.tabs') {
+            return new TabsRenderer($mode === RenderMode::Static ? TabsView::Static
+                : ($tabsMode === TabsMode::Aria->value ? TabsView::Aria : TabsView::Css));
         }
         foreach (self::rendererBundle($name, $tabsMode)?->definitions() ?? [] as $definition) {
             if ($definition->name === $name) {
-                return $mode === 'static' ? $definition->buildTimeRenderer : $definition->renderer;
+                return $mode === RenderMode::Static ? $definition->buildTimeRenderer : $definition->renderer;
             }
         }
 
@@ -385,11 +393,11 @@ final class Standard
      */
     public static function rendered(string $name): bool
     {
-        if (self::renderer($name, 'interactive') !== null) {
+        if (self::renderer($name, RenderMode::Interactive) !== null) {
             return true;
         }
         foreach (self::definitions($name) ?? [] as $definition) {
-            if (self::renderer($definition->name, 'interactive') !== null) {
+            if (self::renderer($definition->name, RenderMode::Interactive) !== null) {
                 return true;
             }
         }
@@ -411,7 +419,7 @@ final class Standard
 
     private static function codeGroupBundle(string $mode): Bundle
     {
-        return CodeGroup::bundle($mode);
+        return CodeGroup::bundle(TabsMode::tryFrom($mode) ?? TabsMode::Css);
     }
 
     private static function detailsBundle(string $mode): Bundle
@@ -474,18 +482,22 @@ final class Standard
     /**
      * C2-X-057: the plain text of the parsed content is the inline fallback.
      */
-    public static function inline(Claim $claim): Node
+    public static function inline(Claim $claim): ?InlineExtension
     {
-        $node = new Node('inline_extension', []);
-        $node->f['name'] = 'carve.' . $claim->name;
-        $node->f['version'] = '1';
-        $text = new Node('text');
-        $plain = PlainText::of($claim->node->children ?? []);
+        $core = $claim->typedNode();
+        if (!$core instanceof InlineExtension) {
+            return null;
+        }
+        $plain = (new TypedPlainText(false, $claim->quotes))->of($core->children);
         $bar = $claim->name === 'wiki' ? strpos($plain, '|') : false;
-        $node->f['props'] = ['target' => $bar === false ? $plain : substr($plain, 0, $bar)];
-        $text->f['value'] = $bar === false ? $plain : substr($plain, $bar + 1);
-        $node->f['fallback'] = [$text];
+        $target = $bar === false ? $plain : substr($plain, 0, $bar);
 
-        return $node;
+        return new InlineExtension(
+            children: [],
+            name: 'carve.' . $claim->name,
+            version: '1',
+            props: new JsonValue(json_encode(['target' => $target], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)),
+            fallback: [new Text($bar === false ? $plain : substr($plain, $bar + 1))],
+        );
     }
 }

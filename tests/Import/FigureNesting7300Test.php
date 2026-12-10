@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -95,7 +97,7 @@ final class FigureNesting7300Test extends TestCase
     {
         $html = '<figure><figure><figure><p>a</p><figcaption>b</figcaption></figure><p>c</p></figure>'
             . '<figure><p>d</p><figcaption>e</figcaption></figure><figcaption>f</figcaption></figure>';
-        $offsets = array_map(static fn ($d): int => $d->startOffset, Carve::importHtml($html)->diagnostics);
+        $offsets = array_map(static fn ($d): int => $d->range?->startOffset, Carve::importDocument($html)->diagnostics);
         self::assertSame([8, 16, 84], $offsets);
     }
 
@@ -115,10 +117,13 @@ final class FigureNesting7300Test extends TestCase
     {
         $html = '<figure class="carve-figure-group"><figure id="n" class="carve-figure-group k" lang="de">' . self::panel('a.png')
             . '<figcaption>in</figcaption></figure><p>p</p><figcaption>out</figcaption></figure>';
-        $group = self::at(Carve::importHtml($html)->document, 'children', 0);
+        $group = self::at(ImportTree::array(Carve::importDocument($html)), 'children', 0);
         self::assertSame('figure_group', self::at($group, 'type'));
         self::assertSame('div', self::at($group, 'children', 0, 'type'));
-        self::assertSame(['id' => 'n', 'classes' => ['figure', 'k']], self::at($group, 'children', 0, 'attrs'));
+        self::assertSame(
+            Corpus::sorted(['id' => 'n', 'classes' => ['figure', 'k']]),
+            Corpus::sorted(self::at($group, 'children', 0, 'attrs')),
+        );
         self::assertSame('de', self::at($group, 'children', 0, 'lang'));
         self::assertSame('paragraph', self::at($group, 'children', 1, 'type'));
     }
@@ -173,7 +178,7 @@ final class FigureNesting7300Test extends TestCase
      */
     private static function imported(string $html): array
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         return [$result->source, array_map(static fn ($d): string => $d->code, $result->diagnostics)];
     }

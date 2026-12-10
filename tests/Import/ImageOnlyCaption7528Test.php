@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -42,14 +43,14 @@ final class ImageOnlyCaption7528Test extends TestCase
     #[DataProvider('captions')]
     public function testDirectCaptionParagraphReadsBackWithoutRole(string $html, string $source): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame($source, $result->source);
         self::assertSame([], $result->codes());
         $readback = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($readback);
         self::assertSame(
             Corpus::sorted(Corpus::withoutPositions($readback['children'])),
-            Corpus::sorted(Corpus::withoutPositions($result->document['children'])),
+            Corpus::sorted(Corpus::withoutPositions(ImportTree::array($result)['children'])),
         );
     }
 
@@ -58,7 +59,7 @@ final class ImageOnlyCaption7528Test extends TestCase
         $html = '<figure><img src="outer" alt="o"><figcaption>'
             . '<figure><img src="inner" alt="i"><figcaption>inner cap</figcaption></figure>'
             . '</figcaption></figure>';
-        $tree = Carve::importHtml($html)->document;
+        $tree = ImportTree::array(Carve::importDocument($html));
         $outerChildren = $tree['children'];
         self::assertIsArray($outerChildren);
         $outer = $outerChildren[0];

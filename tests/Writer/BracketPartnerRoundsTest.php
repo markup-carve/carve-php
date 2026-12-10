@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\RepairPlanner;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -34,15 +34,18 @@ final class BracketPartnerRoundsTest extends TestCase
     public function testTheKindRoundsSettleInBoundedReads(int $count): void
     {
         $input = self::shape($count);
-        $parsed = Carve::parseWithLayout($input);
-        $tree = TreeEncoder::decodedForWriter($parsed->tree);
+        $parsed = Carve::parseWithLayout($input, null, false);
+        $tree = $parsed->tree;
         $planner = new RepairPlanner($tree, $parsed->layout);
 
         $source = $planner->repair();
 
         self::assertNotNull($source);
         self::assertLessThanOrEqual(8 * strlen($input), $planner->charactersRead());
-        self::assertTrue(TreeEquality::equal($tree, TreeEncoder::decodedForWriter(Carve::parse($source))));
+        self::assertTrue(TreeEquality::equal(
+            (new ReadonlyInput())->tree($parsed->tree),
+            (new ReadonlyInput())->tree(Carve::parse($source, null, false)),
+        ));
         self::assertSame($source, Writer::format($source));
     }
 

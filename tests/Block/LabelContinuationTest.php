@@ -53,6 +53,6 @@ final class LabelContinuationTest extends TestCase
     #[DataProvider('cases')]
     public function testLabelContinuation(string $input, string $html): void
     {
-        $this->assertSame($html, Carve::toHtml($input));
+        $this->assertSame($html, Carve::render($input));
     }
 }

@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['54943869224cf1fc'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['54943869224cf1fc'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->simpleRelatedField($record, 'line', 'body');
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['065e96403dfcd088'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['065e96403dfcd088'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('last_line.text', $record);
         if (!is_string($a)) {
@@ -40,11 +40,11 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['c95b8ed5b523e1e2'] = function (stdClass $record) use (&$functions): mixed {
-        if (self::truthy((self::truthy((($this->simpleRelatedField($record, 'last_line', 'number')) === ($this->simpleRelatedField($record, 'line', 'number')))) && self::truthy($functions['54943869224cf1fc']($record)))) === true) {
+    $functions['c95b8ed5b523e1e2'] = function (stdClass $record) : mixed {
+        if (self::truthy((self::truthy((($this->simpleRelatedField($record, 'last_line', 'number')) === ($this->simpleRelatedField($record, 'line', 'number')))) && self::truthy($this->generatedRuleCache['block heading-closing-hashes']['54943869224cf1fc']($record)))) === true) {
             return true;
         }
-        if (self::truthy((self::truthy(self::compareValue('gt', $this->simpleRelatedField($record, 'last_line', 'number'), $this->simpleRelatedField($record, 'line', 'number'))) && self::truthy($functions['065e96403dfcd088']($record)))) === true) {
+        if (self::truthy((self::truthy(self::compareValue('gt', $this->simpleRelatedField($record, 'last_line', 'number'), $this->simpleRelatedField($record, 'line', 'number'))) && self::truthy($this->generatedRuleCache['block heading-closing-hashes']['065e96403dfcd088']($record)))) === true) {
             return true;
         }
         return false;

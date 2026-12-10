@@ -20,7 +20,7 @@ final class HtmlLineBlockLineFeed7411Test extends TestCase
     {
         $html = self::OPEN . "<p>z\n</p></div>";
 
-        self::assertSame("::: |\nz\n:::\n", Carve::importHtml($html)->source);
+        self::assertSame("::: |\nz\n:::\n", Carve::importDocument($html)->source);
         self::assertSame([['import-whitespace-normalized', '#text', 52, 54]], self::entries($html));
     }
 
@@ -35,14 +35,14 @@ final class HtmlLineBlockLineFeed7411Test extends TestCase
     {
         $html = self::OPEN . "<p>z\ny</p></div>";
 
-        self::assertSame("::: |\nz\ny\n:::\n", Carve::importHtml($html)->source);
+        self::assertSame("::: |\nz\ny\n:::\n", Carve::importDocument($html)->source);
         self::assertSame([], self::entries($html));
     }
 
     public function testLineFeedsAroundBreaksReadAsInParagraph(): void
     {
-        self::assertSame("::: |\na\nb\n:::\n", Carve::importHtml(self::OPEN . "<p>a\n<br>b</p></div>")->source);
-        self::assertSame("::: |\nz\nb\n:::\n", Carve::importHtml(self::OPEN . "<p>\n  z<br>\n  b\n</p></div>")->source);
+        self::assertSame("::: |\na\nb\n:::\n", Carve::importDocument(self::OPEN . "<p>a\n<br>b</p></div>")->source);
+        self::assertSame("::: |\nz\nb\n:::\n", Carve::importDocument(self::OPEN . "<p>\n  z<br>\n  b\n</p></div>")->source);
         // A render writes `<br>` and a line feed, which stays unreported (CC-2168, CC-2171).
         self::assertSame([], self::entries(self::OPEN . "<p>a<br>\n<br>\nb</p></div>"));
     }
@@ -76,8 +76,8 @@ final class HtmlLineBlockLineFeed7411Test extends TestCase
     private static function entries(string $html): array
     {
         return array_map(
-            static fn ($entry): array => [$entry->code, $entry->foreignType, $entry->startOffset, $entry->endOffset],
-            Carve::importHtml($html)->diagnostics,
+            static fn ($entry): array => [$entry->code, $entry->foreignType, $entry->range?->startOffset, $entry->range?->endOffset],
+            Carve::importDocument($html)->diagnostics,
         );
     }
 }

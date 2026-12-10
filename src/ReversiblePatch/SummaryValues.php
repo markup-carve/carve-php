@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ReversiblePatch;
 
 use MarkupCarve\Carve\Merge\Absent;
+use MarkupCarve\Carve\Merge\JsonValue;
 use stdClass;
 
 /**
  * Pure functions over decoded JSON values for the tree change summary. Text is compared in UTF-16 code units and keys
  * in UTF-16 order, as carve-js compares its strings, so the engines pair and order records alike.
  *
- * @phpstan-type Json \stdClass|array<mixed>|string|float|int|bool|null
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  *
  * @internal
  */
@@ -29,63 +30,67 @@ final class SummaryValues
 
     private const FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
 
+    private readonly JsonValue $json;
+
+    public function __construct()
+    {
+        $this->json = new JsonValue();
+    }
+
     /**
-     * @phpstan-param Json $value
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $value
      */
-    public static function signature(stdClass|array|string|float|int|bool|null $value): string
+    public function signature(stdClass|array|string|float|int|bool|null $value): string
     {
         return (string)json_encode($value, self::FLAGS);
     }
 
-    public static function pointer(string $key): string
+    public function pointer(string $key): string
     {
         return str_replace(['~', '/'], ['~0', '~1'], $key);
     }
 
-    public static function unescape(string $part): string
+    public function unescape(string $part): string
     {
         return str_replace(['~1', '~0'], ['/', '~'], $part);
     }
 
     /**
-     * Narrows a member of a decoded value to a JSON value.
+     * The member at `$key`, or null when the record has none.
      *
-     * @phpstan-return Json
+     * @return \stdClass|array<array-key, Json>|string|float|int|bool|null
      */
-    public static function item(mixed $value): stdClass|array|string|float|int|bool|null
+    public function get(stdClass $record, string $key): stdClass|array|string|float|int|bool|null
     {
-        return is_array($value) || $value instanceof stdClass || is_scalar($value) ? $value : null;
+        $value = $this->json->member($record, $key);
+
+        return $value instanceof Absent ? null : $value;
     }
 
     /**
-     * @phpstan-return Json|\MarkupCarve\Carve\Merge\Absent
+     * @return \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null
      */
-    public static function member(stdClass $record, string $key): Absent|stdClass|array|string|float|int|bool|null
+    public function member(stdClass $record, string $key): Absent|stdClass|array|string|float|int|bool|null
     {
-        return property_exists($record, $key) ? self::item($record->{$key}) : Absent::Value;
+        return $this->json->member($record, $key);
     }
 
     /**
-     * @return array<string, Json>
+     * @return array<array-key, Json>
      */
-    public static function members(stdClass $record): array
+    public function members(stdClass $record): array
     {
-        $out = [];
-        foreach (get_object_vars($record) as $key => $value) {
-            $out[(string)$key] = self::item($value);
-        }
-
-        return $out;
+        return $this->json->members($record);
     }
 
     /**
      * Member names in JavaScript property order: array-index names ascending, then the rest as given.
      *
-     * @param array<array-key, mixed> $members
+     * @param array<array-key, Json> $members
      *
      * @return array<int, string>
      */
-    public static function keyOrder(array $members): array
+    public function keyOrder(array $members): array
     {
         $indexes = [];
         $names = [];
@@ -105,14 +110,14 @@ final class SummaryValues
     /**
      * The text of the `text` nodes under a value, as UTF-16BE bytes.
      *
-     * @phpstan-param Json $value
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $value
      */
-    public static function textContent(stdClass|array|string|float|int|bool|null $value): string
+    public function textContent(stdClass|array|string|float|int|bool|null $value): string
     {
         if (is_array($value)) {
             $text = '';
             foreach ($value as $item) {
-                $text .= self::textContent(self::item($item));
+                $text .= $this->textContent($item);
             }
 
             return $text;
@@ -121,23 +126,23 @@ final class SummaryValues
             return '';
         }
         if (($value->type ?? null) === 'text' && is_string($value->value ?? null)) {
-            return self::utf16($value->value);
+            return $this->utf16($value->value);
         }
 
-        return self::textContent(self::item($value->children ?? null));
+        return $this->textContent($this->get($value, 'children'));
     }
 
     /**
      * The value with every scalar replaced by its JavaScript `typeof` name and no geometry members.
      *
-     * @phpstan-param Json $value
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $value
      *
-     * @return \stdClass|array<mixed>|string
+     * @return \stdClass|array<int, Json>|string
      */
-    public static function structure(stdClass|array|string|float|int|bool|null $value): stdClass|array|string
+    public function structure(stdClass|array|string|float|int|bool|null $value): stdClass|array|string
     {
         if (is_array($value)) {
-            return array_map(static fn ($item) => self::structure(self::item($item)), array_values($value));
+            return array_map(fn ($item) => $this->structure($item), array_values($value));
         }
         if (!$value instanceof stdClass) {
             return match (true) {
@@ -148,9 +153,9 @@ final class SummaryValues
             };
         }
         $out = [];
-        foreach (self::members($value) as $key => $child) {
+        foreach ($this->members($value) as $key => $child) {
             if (!isset(self::GEOMETRY[$key])) {
-                $out[$key] = $key === 'type' ? $child : self::structure($child);
+                $out[$key] = $key === 'type' ? $child : $this->structure($child);
             }
         }
 
@@ -160,7 +165,7 @@ final class SummaryValues
     /**
      * Shared head and tail length in UTF-16 code units, plus one when the shapes agree; 0 across node types.
      */
-    public static function likeness(Sibling $before, Sibling $after): int
+    public function likeness(Sibling $before, Sibling $after): int
     {
         if ($before->type === null || $before->type !== $after->type) {
             return 0;
@@ -187,19 +192,21 @@ final class SummaryValues
     /**
      * Document order of two pointers in the later tree: list indexes numerically, member names in UTF-16 order.
      *
-     * @phpstan-param Json $later
+     * @param string $left
+     * @param string $right
+     * @param \stdClass|array<array-key, Json>|string|float|int|bool|null $later
      */
-    public static function pathOrder(string $left, string $right, stdClass|array|string|float|int|bool|null $later): int
+    public function pathOrder(string $left, string $right, stdClass|array|string|float|int|bool|null $later): int
     {
         $a = explode('/', $left);
         $b = explode('/', $right);
         $parent = $later;
         $shared = min(count($a), count($b));
         for ($index = 1; $index < $shared; $index++) {
-            $rawX = self::unescape($a[$index]);
-            $rawY = self::unescape($b[$index]);
+            $rawX = $this->unescape($a[$index]);
+            $rawY = $this->unescape($b[$index]);
             if ($a[$index] === $b[$index]) {
-                $parent = self::child($parent, $rawX);
+                $parent = $this->child($parent, $rawX);
 
                 continue;
             }
@@ -207,29 +214,30 @@ final class SummaryValues
                 return (int)$a[$index] <=> (int)$b[$index];
             }
 
-            return strcmp(self::utf16($rawX), self::utf16($rawY)) < 0 ? -1 : 1;
+            return strcmp($this->utf16($rawX), $this->utf16($rawY)) < 0 ? -1 : 1;
         }
 
         return count($a) <=> count($b);
     }
 
     /**
-     * @phpstan-param Json|\MarkupCarve\Carve\Merge\Absent $parent
+     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $parent
+     * @param string $key
      *
-     * @phpstan-return Json|\MarkupCarve\Carve\Merge\Absent
+     * @return \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null
      */
-    private static function child(
+    private function child(
         Absent|stdClass|array|string|float|int|bool|null $parent,
         string $key,
     ): Absent|stdClass|array|string|float|int|bool|null {
         if (is_array($parent)) {
-            return array_key_exists((int)$key, $parent) && ctype_digit($key) ? self::item($parent[(int)$key]) : Absent::Value;
+            return array_key_exists((int)$key, $parent) && ctype_digit($key) ? $parent[(int)$key] : Absent::Value;
         }
 
-        return $parent instanceof stdClass ? self::member($parent, $key) : Absent::Value;
+        return $parent instanceof stdClass ? $this->member($parent, $key) : Absent::Value;
     }
 
-    private static function utf16(string $text): string
+    private function utf16(string $text): string
     {
         return (string)mb_convert_encoding($text, 'UTF-16BE', 'UTF-8');
     }

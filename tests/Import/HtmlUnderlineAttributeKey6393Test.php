@@ -33,7 +33,7 @@ final class HtmlUnderlineAttributeKey6393Test extends TestCase
     #[DataProvider('cases')]
     public function testEscape(string $html, string $expected): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->diagnostics);
     }

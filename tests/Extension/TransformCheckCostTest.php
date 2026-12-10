@@ -6,14 +6,16 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\Navigation;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\SchemaValidator;
 use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -31,10 +33,10 @@ final class TransformCheckCostTest extends TestCase
 
     public function testUnchangedViewRendersAsWithoutTransform(): void
     {
-        $noop = new ExtensionDefinition('x.noop', '1', documentTransform: static fn (Node $view): Node => $view);
-        $again = new ExtensionDefinition('x.again', '1', documentTransform: static fn (Node $view): Node => $view);
-        $plain = Carve::renderWithDocumentTransforms(self::DOC, []);
-        $result = Carve::renderWithDocumentTransforms(self::DOC, [], ['extensions' => [$noop, $again]]);
+        $noop = new ExtensionDefinition('x.noop', '1', documentTransform: new EngineViewTransform(static fn (Node $view): Node => $view));
+        $again = new ExtensionDefinition('x.again', '1', documentTransform: new EngineViewTransform(static fn (Node $view): Node => $view));
+        $plain = Carve::renderWithDocumentTransforms(Opts::doc(self::DOC), []);
+        $result = Carve::renderWithDocumentTransforms(Opts::doc(self::DOC), [], ...Opts::render(['extensions' => [$noop, $again]]));
 
         self::assertSame($plain->html, $result->html);
         self::assertSame([], array_values(array_filter(
@@ -45,16 +47,19 @@ final class TransformCheckCostTest extends TestCase
 
     public function testUnchangedTransformAfterAChangeKeepsTheChange(): void
     {
-        $noop = new ExtensionDefinition('x.noop', '1', documentTransform: static fn (Node $view): Node => $view);
-        $numbered = Carve::render(self::DOC, ['extensions' => [Navigation::headingNumbers()]]);
+        $noop = new ExtensionDefinition('x.noop', '1', documentTransform: new EngineViewTransform(static fn (Node $view): Node => $view));
+        $numbered = Carve::render(Opts::doc(self::DOC), ...Opts::render(['extensions' => [Navigation::headingNumbers()]]));
 
-        self::assertSame($numbered, Carve::render(self::DOC, ['extensions' => [Navigation::headingNumbers(), $noop]]));
+        self::assertSame(
+            $numbered,
+            Carve::render(Opts::doc(self::DOC), ...Opts::render(['extensions' => [Navigation::headingNumbers(), $noop]])),
+        );
         self::assertStringContainsString('<span class="section-number">1</span>', $numbered);
     }
 
     public function testEqualButChangedValueCountsAsChanged(): void
     {
-        $doc = Carve::parse(self::DOC);
+        $doc = TreeReader::read(Carve::encodeTree(Carve::parse(self::DOC)));
         $copy = Extensions::copy($doc);
         self::assertTrue(Extensions::same($copy, $doc));
 
@@ -121,7 +126,7 @@ final class TransformCheckCostTest extends TestCase
     #[DataProvider('views')]
     public function testCheckTreeOfAgreesWithTheJsonCheck(Closure $edit): void
     {
-        $view = Extensions::copy(Carve::parse(self::DOC));
+        $view = Extensions::copy(TreeReader::read(Carve::encodeTree(Carve::parse(self::DOC))));
         $edit($view);
 
         self::assertSame(self::outcome(static fn () => TreeReader::check(TreeEncoder::json($view, null))), self::outcome(
@@ -163,8 +168,8 @@ final class TransformCheckCostTest extends TestCase
             $check();
 
             return 'ok';
-        } catch (TreeError $e) {
-            return 'TreeError ' . $e->getMessage();
+        } catch (CarveTreeError $e) {
+            return 'CarveTreeError ' . $e->getMessage();
         } catch (Throwable $e) {
             return $e::class;
         }

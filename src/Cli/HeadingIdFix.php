@@ -4,25 +4,90 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\Enum\XrefNamespace;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\IncludeNode;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Generated\RawBlock;
+use MarkupCarve\Carve\Ast\Generated\RawInline;
+use MarkupCarve\Carve\Ast\Generated\SnippetUse;
+use MarkupCarve\Carve\Ast\Generated\Xref;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Extension\Extensions;
-use MarkupCarve\Carve\Lint\Snippets;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Options;
-use MarkupCarve\Carve\Resolve\PlainText;
-use MarkupCarve\Carve\Resolve\Resolver;
-use MarkupCarve\Carve\Resolve\Slug;
-use MarkupCarve\Carve\Snippet\Expander;
 
 /**
- * Internal engine type.
+ * The `snippet-in-heading-id` fix: pins the id a heading had with its snippet value and moves the references to it.
  *
  * @internal
  */
 final class HeadingIdFix
 {
+    /**
+     * The inlines whose content is not heading text, so a snippet use inside them does not name the heading.
+     *
+     * @var array<string, true>
+     */
+    private const NO_HEADING_TEXT = [
+        NodeType::FootnoteRef->value => true,
+        NodeType::InlineFootnote->value => true,
+        NodeType::Xref->value => true,
+        NodeType::Symbol->value => true,
+        NodeType::RawInline->value => true,
+        NodeType::CriticComment->value => true,
+        NodeType::Comment->value => true,
+        NodeType::CitationGroup->value => true,
+    ];
+
+    /**
+     * The generated id of each heading of the render view, by its start offset.
+     *
+     * @var array<int, string>
+     */
+    private array $generated = [];
+
+    /**
+     * Every id the render view holds or a raw block names.
+     *
+     * @var array<string, true>
+     */
+    private array $taken = [];
+
+    /**
+     * The stems of generated ids that carry a counter suffix.
+     *
+     * @var array<string, true>
+     */
+    private array $stems = [];
+
+    /**
+     * The nodes that reference a heading id, by that id.
+     *
+     * @var array<string, list<\MarkupCarve\Carve\Ast\Node>>
+     */
+    private array $refs = [];
+
+    /**
+     * The words of raw blocks and spans, decoded as fragments.
+     *
+     * @var array<string, true>
+     */
+    private array $raw = [];
+
+    private function __construct(private string $source, private HeadingIds $mode)
+    {
+    }
+
     /**
      * @param string $source
      * @param array<string, mixed>|null $settings
@@ -32,30 +97,30 @@ final class HeadingIdFix
     public static function plans(string $source, ?array $settings): array
     {
         $requestedMode = $settings['headingIds'] ?? null;
-        $mode = is_string($requestedMode) ? $requestedMode : 'keep-case';
-        if ($mode === 'off') {
+        $mode = Options::from(['headingIds' => is_string($requestedMode) ? $requestedMode : HeadingIds::KeepCase->value])->headingIds;
+        if ($mode === HeadingIds::Off) {
             return [];
         }
-        $parseOptions = ['headingIds' => $mode] + array_intersect_key($settings ?? [], ['extensions' => true]);
-        $authored = Carve::parseWithLayout($source, $parseOptions)->tree;
-        $all = self::nodes($authored);
+        $options = (new CliOptions(
+            ['headingIds' => $mode->value] + array_intersect_key($settings ?? [], ['extensions' => true]),
+            CliOptions::RENDER,
+        ))->options;
+        $authored = self::nodes(Carve::parseWithLayout($source, $options)->tree);
         // The headings of an included file take ids too, and this pass does not read them.
-        foreach ($all as $node) {
-            if ($node->type === 'include' || self::hidesFragment($node)) {
+        foreach ($authored as $node) {
+            if ($node instanceof IncludeNode || self::hidesFragment($node)) {
                 return [];
             }
         }
-        $rendered = Extensions::copy($authored);
-        Expander::expand($rendered, false);
-        Resolver::resolve($rendered, $source, Options::from(['headingIds' => $mode]));
-        [$generated, $taken, $stems] = self::idFacts(self::nodes($rendered));
-        [$refs, $raw] = self::referenceFacts($all);
-        if ($settings === null && array_diff(array_keys($refs), array_keys($taken)) !== []) {
+        $fix = new self($source, $mode);
+        $fix->idFacts(self::nodes(Carve::renderView($source, $options)->tree()));
+        $fix->referenceFacts($authored);
+        if ($settings === null && array_diff(array_keys($fix->refs), array_keys($fix->taken)) !== []) {
             return [];
         }
         $plans = [];
-        foreach ($all as $node) {
-            $plan = self::headingPlan($source, $node, $mode, $generated, $taken, $stems, $refs, $raw);
+        foreach ($authored as $node) {
+            $plan = $node instanceof Heading ? $fix->headingPlan($node) : null;
             if ($plan !== null) {
                 $plans[$plan[0]] = $plan[1];
             }
@@ -64,162 +129,163 @@ final class HeadingIdFix
         return $plans;
     }
 
+    /**
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private static function nodes(Document $root): array
+    {
+        return iterator_to_array((new NodeWalker($root))->walk(), false);
+    }
+
     private static function hidesFragment(Node $node): bool
     {
-        $value = $node->f['value'] ?? null;
+        return ($node instanceof RawBlock || $node instanceof RawInline)
+            && preg_match('/=\s*["\']?\s*&|#[^\s"\'<>]*&/', $node->value) === 1;
+    }
 
-        return ($node->type === 'raw_block' || $node->type === 'raw_inline') && is_string($value)
-            && preg_match('/=\s*["\']?\s*&|#[^\s"\'<>]*&/', $value) === 1;
+    private static function position(Node $node): ?Position
+    {
+        $pos = property_exists($node, 'pos') ? $node->pos : null;
+
+        return $pos instanceof Position ? $pos : null;
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Node> $nodes
-     *
-     * @return array{array<int, string>, array<string, true>, array<string, true>}
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
      */
-    private static function idFacts(array $nodes): array
+    private function idFacts(array $nodes): void
     {
-        $generated = [];
-        $taken = [];
-        $stems = [];
         foreach ($nodes as $node) {
-            $attrs = $node->f['attrs'] ?? null;
-            $id = $attrs instanceof Attrs ? $attrs->id : null;
-            if (is_string($id)) {
-                $taken[$id] = true;
+            $id = $node instanceof Attributed ? $node->attributes()?->id : null;
+            if ($id !== null) {
+                $this->taken[$id] = true;
             }
-            if ($node->type === 'raw_block' || $node->type === 'raw_inline') {
-                $value = $node->f['value'] ?? null;
-                preg_match_all('/(?<![\w-])id\s*=\s*["\']?([^\s"\'<>]+)/i', is_string($value) ? $value : '', $matches);
-                $taken += array_fill_keys($matches[1], true);
+            if ($node instanceof RawBlock || $node instanceof RawInline) {
+                preg_match_all('/(?<![\w-])id\s*=\s*["\']?([^\s"\'<>]+)/i', $node->value, $matches);
+                $this->taken += array_fill_keys($matches[1], true);
             }
-            $id = $node->f['generatedId'] ?? null;
-            if ($node->type !== 'heading' || !is_string($id)) {
+            $start = self::position($node)?->startOffset;
+            if (!$node instanceof Heading || $node->generatedId === null || $start === null) {
                 continue;
             }
-            $generated[$node->start] = $id;
-            $taken[$id] = true;
-            $base = self::stem($id);
+            $this->generated[$start] = $node->generatedId;
+            $this->taken[$node->generatedId] = true;
+            $base = $this->stem($node->generatedId);
             if ($base !== null) {
-                $stems[$base] = true;
+                $this->stems[$base] = true;
             }
         }
-
-        return [$generated, $taken, $stems];
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Node> $nodes
-     *
-     * @return array{array<string, list<\MarkupCarve\Carve\Node>>, array<string, true>}
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
      */
-    private static function referenceFacts(array $nodes): array
+    private function referenceFacts(array $nodes): void
     {
-        $refs = [];
-        $raw = [];
         foreach ($nodes as $node) {
-            $id = self::referenceId($node);
+            $id = $this->referenceId($node);
             if ($id !== null) {
-                $refs[$id][] = $node;
+                $this->refs[$id][] = $node;
             }
-            if ($node->type === 'raw_block' || $node->type === 'raw_inline') {
-                $value = $node->f['value'] ?? null;
-                preg_match_all('~[^\s"\'`<>=#()[\]{},;:&./?!\\\\]+~', is_string($value) ? $value : '', $matches);
+            if ($node instanceof RawBlock || $node instanceof RawInline) {
+                preg_match_all('~[^\s"\'`<>=#()[\]{},;:&./?!\\\\]+~', $node->value, $matches);
                 foreach ($matches[0] as $word) {
-                    $raw[self::decoded($word)] = true;
+                    $this->raw[$this->decoded($word)] = true;
                 }
             }
         }
-
-        return [$refs, $raw];
     }
 
     /**
-     * @param string $source
-     * @param \MarkupCarve\Carve\Node $node
-     * @param string $mode
-     * @param array<int, string> $generated
-     * @param array<string, true> $taken
-     * @param array<string, true> $stems
-     * @param array<string, list<\MarkupCarve\Carve\Node>> $refs
-     * @param array<string, true> $raw
-     *
      * @return array{int, list<array{int, int, string}>}|null
      */
-    private static function headingPlan(
-        string $source,
-        Node $node,
-        string $mode,
-        array $generated,
-        array &$taken,
-        array $stems,
-        array $refs,
-        array $raw,
-    ): ?array {
-        if ($node->type !== 'heading' || Snippets::hasId($node)) {
+    private function headingPlan(Heading $node): ?array
+    {
+        $use = $node->attrs?->id === null ? $this->firstSnippetUse($node) : null;
+        $useStart = $use === null ? null : self::position($use)?->startOffset;
+        $start = self::position($node)?->startOffset;
+        $old = $start === null ? null : $this->generated[$start] ?? null;
+        if ($useStart === null || $old === null || isset($this->raw[$old])) {
             return null;
         }
-        $use = Snippets::firstHeadingSnippetUse($node);
-        $old = $generated[$node->start] ?? null;
-        if ($use === null || $old === null || isset($raw[$old])) {
-            return null;
-        }
-        $plain = trim(PlainText::of($node->children ?? []));
-        $base = self::stem($old);
-        if (preg_match('/[\p{L}\p{N}]/u', $plain) !== 1 || isset($stems[$old]) || $base !== null && isset($taken[$base])) {
-            return null;
-        }
-        $id = Slug::of($plain, $mode);
-        $block = self::idBlock($id);
-        if ($block === null || isset($taken[$id]) && $id !== $old) {
-            return null;
-        }
-        $line = self::insertion($source, $node, $block);
-        if ($line === null) {
+        $id = $this->pinnedId($node, $old);
+        $line = $id === null ? null : $this->insertion($node, $id);
+        if ($id === null || $line === null) {
             return null;
         }
         $edits = [$line];
-        foreach ($refs[$old] ?? [] as $ref) {
-            if ($ref->type === 'link' && isset($ref->f['refForm'])) {
+        foreach ($this->refs[$old] ?? [] as $ref) {
+            if ($ref instanceof Link && $ref->refForm !== null) {
                 continue;
             }
-            $edit = self::referenceEdit($source, $ref, $old, $id);
+            $edit = $this->referenceEdit($ref, $old, $id);
             if ($edit === null) {
                 return null;
             }
             $edits[] = $edit;
         }
-        $taken[$id] = true;
+        $this->taken[$id] = true;
 
-        return [$use->start, $edits];
+        return [$useStart, $edits];
     }
 
     /**
-     * @return list<\MarkupCarve\Carve\Node>
+     * The id the heading's text without its snippet values gives, when no other id or reference stands in its way.
      */
-    private static function nodes(Node $root): array
+    private function pinnedId(Heading $node, string $old): ?string
     {
-        $found = [];
-        $pending = [$root];
-        while ($pending !== []) {
-            $node = array_pop($pending);
-            $found[] = $node;
-            Expander::eachList($node, static function (array &$children) use (&$pending): void {
-                for ($i = count($children) - 1; $i >= 0; $i--) {
-                    $pending[] = $children[$i];
-                }
-            });
+        $plain = trim(Carve::plainText(self::nodeList($node->children)));
+        $base = $this->stem($old);
+        if (preg_match('/[\p{L}\p{N}]/u', $plain) !== 1 || isset($this->stems[$old]) || $base !== null && isset($this->taken[$base])) {
+            return null;
         }
+        $id = (string)Carve::headingId($plain, $this->mode);
 
-        return $found;
+        return isset($this->taken[$id]) && $id !== $old ? null : $id;
     }
 
-    private static function stem(string $id): ?string
+    /**
+     * @param array<mixed> $children
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private static function nodeList(array $children): array
+    {
+        return array_values(array_filter($children, static fn ($child): bool => $child instanceof Node));
+    }
+
+    /**
+     * The snippet use that comes first in the heading's own text.
+     */
+    private function firstSnippetUse(Heading $heading): ?SnippetUse
+    {
+        $first = null;
+        $firstStart = null;
+        $pending = self::nodeList($heading->children);
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            if (isset(self::NO_HEADING_TEXT[$node->type()->value]) || ($node instanceof InlineExtension && $node->name === 'index')) {
+                continue;
+            }
+            $start = self::position($node)?->startOffset;
+            if ($node instanceof SnippetUse && $start !== null && ($firstStart === null || $start < $firstStart)) {
+                $first = $node;
+                $firstStart = $start;
+            }
+            if (property_exists($node, 'children') && is_array($node->children)) {
+                array_push($pending, ...self::nodeList($node->children));
+            }
+        }
+
+        return $first;
+    }
+
+    private function stem(string $id): ?string
     {
         return preg_match('/^(.+)-\d+$/', $id, $match) === 1 ? $match[1] : null;
     }
 
-    private static function decoded(string $fragment): string
+    private function decoded(string $fragment): string
     {
         if (preg_match('/%(?![0-9A-Fa-f]{2})/', $fragment) === 1) {
             return $fragment;
@@ -229,22 +295,17 @@ final class HeadingIdFix
         return mb_check_encoding($decoded, 'UTF-8') ? $decoded : $fragment;
     }
 
-    private static function referenceId(Node $node): ?string
+    private function referenceId(Node $node): ?string
     {
-        if ($node->type === 'xref') {
-            $key = $node->f['key'] ?? null;
-
-            return ($node->f['namespace'] ?? null) === 'heading' && is_string($key) ? $key : null;
+        if ($node instanceof Xref) {
+            return $node->namespace === XrefNamespace::Heading ? $node->key : null;
         }
-        if ($node->type !== 'link' && $node->type !== 'link_reference_definition') {
-            return null;
-        }
-        $href = $node->f['href'] ?? null;
+        $href = $node instanceof Link || $node instanceof LinkReferenceDefinition ? $node->href : null;
 
-        return is_string($href) && str_starts_with($href, '#') ? self::decoded(explode(':~:', substr($href, 1))[0]) : null;
+        return is_string($href) && str_starts_with($href, '#') ? $this->decoded(explode(':~:', substr($href, 1))[0]) : null;
     }
 
-    private static function idBlock(string $id): ?string
+    private function idBlock(string $id): ?string
     {
         foreach (['{#' . $id . '}', '{id="' . $id . '"}'] as $block) {
             if (AttributeParser::read($block, 0, strlen($block), new Attrs()) === strlen($block)) {
@@ -258,19 +319,23 @@ final class HeadingIdFix
     /**
      * @return array{int, int, string}|null
      */
-    private static function insertion(string $source, Node $heading, string $block): ?array
+    private function insertion(Heading $heading, string $id): ?array
     {
+        $block = $this->idBlock($id);
+        if ($block === null) {
+            return null;
+        }
         $first = null;
-        foreach ($heading->children ?? [] as $child) {
-            if ($child->start >= 0) {
-                $first = $child->start;
-
+        foreach (self::nodeList($heading->children) as $child) {
+            $first = self::position($child)?->startOffset;
+            if ($first !== null) {
                 break;
             }
         }
         if ($first === null) {
             return null;
         }
+        $source = $this->source;
         $lineStart = $first === 0 ? false : strrpos($source, "\n", $first - strlen($source) - 1);
         $lineStart = $lineStart === false ? 0 : $lineStart + 1;
         $before = substr($source, $lineStart, $first - $lineStart);
@@ -287,7 +352,7 @@ final class HeadingIdFix
     /**
      * The literal fragment at the destination of a reference definition, after its label.
      */
-    private static function definitionFragment(string $part, string $old): int|false
+    private function definitionFragment(string $part, string $old): int|false
     {
         if (preg_match('/\]:[ \t]*<?/', $part, $match, PREG_OFFSET_CAPTURE) !== 1) {
             return false;
@@ -303,26 +368,28 @@ final class HeadingIdFix
     /**
      * @return array{int, int, string}|null
      */
-    private static function referenceEdit(string $source, Node $node, string $oldId, string $id): ?array
+    private function referenceEdit(Node $node, string $oldId, string $id): ?array
     {
-        if ($node->start < 0) {
+        $pos = self::position($node);
+        if ($pos === null) {
             return null;
         }
         $old = '#' . $oldId;
-        $part = substr($source, $node->start, $node->end - $node->start);
-        $needle = match ($node->type) {
-            'xref' => '</' . $old . '>',
-            'link' => '](' . $old,
+        $part = substr($this->source, $pos->startOffset, $pos->endOffset - $pos->startOffset);
+        $definition = $node instanceof LinkReferenceDefinition;
+        $needle = match (true) {
+            $node instanceof Xref => '</' . $old . '>',
+            $node instanceof Link => '](' . $old,
             default => $old,
         };
-        $index = $node->type === 'link_reference_definition' ? self::definitionFragment($part, $old) : strpos($part, $needle);
+        $index = $definition ? $this->definitionFragment($part, $old) : strpos($part, $needle);
         if ($index === false || strpos($part, $needle, $index + strlen($needle)) !== false) {
             return null;
         }
-        if ($node->type === 'link' && !in_array($part[$index + strlen($needle)] ?? '', [')', ' ', "\t"], true)) {
+        if ($node instanceof Link && !in_array($part[$index + strlen($needle)] ?? '', [')', ' ', "\t"], true)) {
             return null;
         }
-        $at = $node->start + $index + ($node->type === 'link_reference_definition' ? 0 : 2);
+        $at = $pos->startOffset + $index + ($definition ? 0 : 2);
 
         return [$at, $at + strlen($old), '#' . $id];
     }

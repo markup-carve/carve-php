@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -46,13 +47,13 @@ final class SnippetDefinitionEscape7847Test extends TestCase
     public function testDefinitionTextTakesTheParagraphEscape(array $children, string $expected): void
     {
         $definition = ['type' => 'snippet_definition', 'name' => 'v', 'children' => $children];
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$definition]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$definition]];
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($expected, $result->source);
-        $read = json_decode(Carve::toJson($result->source), true);
+        $read = json_decode(Carve::encodeTree(Carve::parse($result->source)), true);
         $this->assertIsArray($read);
         $blocks = $read['children'] ?? null;
         $this->assertIsArray($blocks);

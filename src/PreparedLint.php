@@ -4,23 +4,30 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Generated\Options;
+
+/**
+ * A resolved parse and its source-layout facts for lint callers that also inspect the document (C2-T-005
+ * `prepareLint`). Pass it to `Carve::lint()`.
+ */
 final class PreparedLint
 {
     /**
-     * @param \MarkupCarve\Carve\Node $document
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
-     * @param string $source
-     * @param int $suppressedDiagnostics
-     * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\LayoutResult $layout
+     * @internal Built by `Carve::prepareLint()`.
      */
     public function __construct(
-        public readonly Node $document,
-        public readonly array $diagnostics,
-        public readonly int $suppressedDiagnostics,
+        public readonly LayoutResult $parsed,
         public readonly string $source,
-        public readonly array $options,
-        public readonly LayoutResult $layout,
+        public readonly Options $options,
     ) {
+    }
+
+    /**
+     * The tree of the prepared parse, with positions.
+     */
+    public function document(): Document
+    {
+        return $this->parsed->tree;
     }
 }

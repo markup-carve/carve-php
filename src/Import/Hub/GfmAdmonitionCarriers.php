@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use MarkupCarve\Carve\Ast\Generated\Admonition;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HtmlNode;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use Throwable;
 
 /**
@@ -22,7 +24,7 @@ final class GfmAdmonitionCarriers
     private const SLOT = 'data-carve-gfm-carrier';
 
     /**
-     * @param array{fields: array<string, array<string, mixed>>, hasRaw: bool} $state
+     * @param array{fields: array<string, \MarkupCarve\Carve\Ast\Generated\Admonition>, hasRaw: bool} $state
      */
     public static function consumedAll(array $state): bool
     {
@@ -33,13 +35,13 @@ final class GfmAdmonitionCarriers
      * @param \MarkupCarve\Carve\Import\HtmlNode $root
      * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param string $input
-     * @param string $format
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
      *
-     * @return array{fields: array<string, array<string, mixed>>, hasRaw: bool}
+     * @return array{fields: array<string, \MarkupCarve\Carve\Ast\Generated\Admonition>, hasRaw: bool}
      */
-    public static function prepare(HtmlNode $root, RawPlaceholders $raw, string $format, string $input): array
+    public static function prepare(HtmlNode $root, RawPlaceholders $raw, ImportFormat $format, string $input): array
     {
-        if ($format !== 'gfm' || !str_contains($input, '<!-- carve:')) {
+        if ($format !== ImportFormat::Gfm || !str_contains($input, '<!-- carve:')) {
             return ['fields' => [], 'hasRaw' => true];
         }
         $token = 'CARVECARRIER';
@@ -69,9 +71,9 @@ final class GfmAdmonitionCarriers
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param \MarkupCarve\Carve\Import\HtmlNode $host
      * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
-     * @param array<string, array<string, mixed>> $fields
+     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Admonition> $fields
      * @param string $token
-     * @param array<string, array<string, mixed>|null> $parsed
+     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Admonition|null> $parsed
      */
     private static function pairSiblings(
         array &$nodes,
@@ -130,9 +132,9 @@ final class GfmAdmonitionCarriers
     /**
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
      * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
-     * @param array<string, array<string, mixed>|null> $parsed
+     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Admonition|null> $parsed
      *
-     * @return array<int, array{element: \MarkupCarve\Carve\Import\HtmlNode, fields: array<string, mixed>}>
+     * @return array<int, array{element: \MarkupCarve\Carve\Import\HtmlNode, fields: \MarkupCarve\Carve\Ast\Generated\Admonition}>
      */
     private static function pairable(array $nodes, RawPlaceholders $raw, array &$parsed): array
     {
@@ -152,13 +154,9 @@ final class GfmAdmonitionCarriers
                 if ($top !== false && $found['width'] <= $top['width']) {
                     return [];
                 }
-                $kind = $fields['kind'] ?? null;
-                if (!is_string($kind)) {
-                    continue;
-                }
                 $open[] = $found;
                 $elements[spl_object_id($node)] = [
-                    'element' => new HtmlNode(HtmlNode::ELEMENT, 'aside', ['class' => 'admonition ' . $kind]),
+                    'element' => new HtmlNode(HtmlNode::ELEMENT, 'aside', ['class' => 'admonition ' . $fields->kind->value]),
                     'fields' => $fields,
                 ];
 
@@ -220,11 +218,9 @@ final class GfmAdmonitionCarriers
     /**
      * @param array{payload: string, width: int, closer: bool} $marker
      * @param array<string> $preludes
-     * @param array<string, array<string, mixed>|null> $cache
-     *
-     * @return array<string, mixed>|null
+     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Admonition|null> $cache
      */
-    private static function parsedFields(array $marker, array $preludes, array &$cache): ?array
+    private static function parsedFields(array $marker, array $preludes, array &$cache): ?Admonition
     {
         $source = ($preludes === [] ? '' : implode("\n", $preludes) . "\n")
             . $marker['payload'] . "\n%%\n" . str_repeat(':', $marker['width']) . "\n";
@@ -232,34 +228,20 @@ final class GfmAdmonitionCarriers
             return $cache[$source];
         }
         try {
-            $tree = (new TreeEncoder())->encode(Carve::parse($source), null);
+            $blocks = Carve::parse($source, positions: false)->children;
         } catch (Throwable) {
             return $cache[$source] = null;
         }
-        $blocks = $tree['children'] ?? null;
-        if (!is_array($blocks) || count($blocks) !== 1 || !is_array($blocks[0] ?? null)) {
-            return $cache[$source] = null;
-        }
-        if (($blocks[0]['type'] ?? null) !== 'admonition') {
-            return $cache[$source] = null;
-        }
-        $fields = [];
-        foreach ($blocks[0] as $key => $value) {
-            if (!is_string($key)) {
-                return $cache[$source] = null;
-            }
-            $fields[$key] = $value;
-        }
 
-        return $cache[$source] = $fields;
+        return $cache[$source] = count($blocks) === 1 && $blocks[0] instanceof Admonition ? $blocks[0] : null;
     }
 
     /**
-     * @param array{element: \MarkupCarve\Carve\Import\HtmlNode, fields: array<string, mixed>} $template
+     * @param array{element: \MarkupCarve\Carve\Import\HtmlNode, fields: \MarkupCarve\Carve\Ast\Generated\Admonition} $template
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $siblings
      * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param array{payload: string, width: int, closer: bool} $marker
-     * @param array<string, array<string, mixed>|null> $parsed
+     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Admonition|null> $parsed
      */
     private static function applyPreludes(array &$template, array &$siblings, RawPlaceholders $raw, array $marker, array &$parsed): void
     {
@@ -283,7 +265,7 @@ final class GfmAdmonitionCarriers
             return;
         }
         $fields = self::parsedFields($marker, $preludes, $parsed);
-        if ($fields === null || !isset($fields['attrs'])) {
+        if ($fields?->attrs === null) {
             return;
         }
         $template['fields'] = $fields;
@@ -292,7 +274,7 @@ final class GfmAdmonitionCarriers
 
     /**
      * @param array<mixed> $nodes
-     * @param array<string, array<string, mixed>> $fields
+     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Admonition> $fields
      */
     public static function restoreFields(array &$nodes, array $fields): void
     {
@@ -315,7 +297,7 @@ final class GfmAdmonitionCarriers
 
     /**
      * @param array<string, mixed> $node
-     * @param array<string, array<string, mixed>> $fields
+     * @param array<string, \MarkupCarve\Carve\Ast\Generated\Admonition> $fields
      */
     private static function restoreNode(array &$node, array $fields): void
     {
@@ -334,24 +316,25 @@ final class GfmAdmonitionCarriers
             return;
         }
         self::dropFallbacks($node, $saved);
-        $node['kind'] = $saved['kind'];
-        foreach (['title', 'groupLabel', 'attrs'] as $field) {
-            if (!isset($saved[$field])) {
+        $node['kind'] = $saved->kind->value;
+        $input = new ReadonlyInput(positions: false);
+        foreach (['title' => $saved->title, 'groupLabel' => $saved->groupLabel, 'attrs' => $saved->attrs] as $field => $value) {
+            if ($value === null) {
                 unset($node[$field]);
 
                 continue;
             }
-            $node[$field] = $field === 'title' ? self::withoutPositions($saved[$field]) : $saved[$field];
+            $node[$field] = $input->value($value);
         }
     }
 
     /**
      * @param array<string, mixed> $node
-     * @param array<string, mixed> $saved
+     * @param \MarkupCarve\Carve\Ast\Generated\Admonition $saved
      */
-    private static function dropFallbacks(array &$node, array $saved): void
+    private static function dropFallbacks(array &$node, Admonition $saved): void
     {
-        $remaining = (int)isset($saved['title']) + (int)isset($saved['groupLabel']);
+        $remaining = (int)($saved->title !== null) + (int)($saved->groupLabel !== null);
         $children = $node['children'] ?? null;
         if (!is_array($children)) {
             return;
@@ -379,19 +362,5 @@ final class GfmAdmonitionCarriers
             $node['children'] = $children;
             $remaining--;
         }
-    }
-
-    private static function withoutPositions(mixed $value): mixed
-    {
-        if (!is_array($value)) {
-            return $value;
-        }
-        unset($value['pos']);
-        foreach ($value as &$child) {
-            $child = self::withoutPositions($child);
-        }
-        unset($child);
-
-        return $value;
     }
 }

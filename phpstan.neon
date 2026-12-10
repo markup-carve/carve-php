@@ -11,3 +11,6 @@ parameters:
 				- unset.readOnlyProperty
 				- property.readOnlyAssignNotInConstructor
 			path: src/Import/ImportResult.php
+
+rules:
+	- MarkupCarve\Carve\Test\PHPStan\NodeFieldReadRule

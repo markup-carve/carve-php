@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -33,7 +34,7 @@ final class GeneratedCarrierReservedNameTest extends TestCase
     #[DataProvider('options')]
     public function testAuthoredSourceLevelIsReportedAsDropped(array $options, string $heading): void
     {
-        $result = Carve::renderWithDiagnostics("{data-carve-source-level=3}\n= A\n", $options);
+        $result = Carve::renderWithDiagnostics("{data-carve-source-level=3}\n= A\n", ...Opts::render($options));
 
         $this->assertStringContainsString($heading, $result->html);
         $this->assertSame(['carrier-attribute-dropped'], $result->codes());
@@ -62,7 +63,7 @@ final class GeneratedCarrierReservedNameTest extends TestCase
     #[DataProvider('inlineCarriers')]
     public function testAuthoredNameOfAGeneratedCarrierIsReportedAsDropped(string $source, string $carrier): void
     {
-        $result = Carve::renderWithDiagnostics($source, ['roundtrip' => true]);
+        $result = Carve::renderWithDiagnostics($source, ...Opts::render(['roundtrip' => true]));
 
         $this->assertStringContainsString($carrier, $result->html);
         $this->assertSame(['carrier-attribute-dropped'], $result->codes());

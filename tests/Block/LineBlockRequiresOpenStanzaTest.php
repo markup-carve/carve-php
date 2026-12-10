@@ -24,14 +24,14 @@ final class LineBlockRequiresOpenStanzaTest extends TestCase
     #[DataProvider('containers')]
     public function testUnownedLineNeedsAnOpenStanza(string $source, string $expected): void
     {
-        $this->assertSame($expected, Carve::toHtml($source));
+        $this->assertSame($expected, Carve::render($source));
     }
 
     public function testStanzaWithOneLineStillTakesLazyContinuation(): void
     {
         $this->assertSame(
             "<blockquote>\n  <div class=\"line-block\">\n    <p>x<br>\na</p>\n  </div>\n</blockquote>",
-            Carve::toHtml("> ::: |\n> x\na\n"),
+            Carve::render("> ::: |\n> x\na\n"),
         );
     }
 
@@ -44,11 +44,11 @@ final class LineBlockRequiresOpenStanzaTest extends TestCase
         $this->assertSame(
             "<ul>\n  <li>\n    <ul>\n      <li>\n        <div class=\"line-block\">\n          <p>a<br>\nz</p>\n"
             . "        </div>\n      </li>\n    </ul>\n  </li>\n</ul>",
-            Carve::toHtml("- - ::: |\n    a\n    %%%\n%%%%\nz\n"),
+            Carve::render("- - ::: |\n    a\n    %%%\n%%%%\nz\n"),
         );
         $this->assertSame(
             "<ul>\n  <li>\n    <div class=\"line-block\">\n      <p>a<br>\nb</p>\n    </div>\n  </li>\n</ul>",
-            Carve::toHtml("- ::: |\n  a\n  %%%\n%%%\n  b\n"),
+            Carve::render("- ::: |\n  a\n  %%%\n%%%\n  b\n"),
         );
     }
 
@@ -79,7 +79,7 @@ final class LineBlockRequiresOpenStanzaTest extends TestCase
     #[DataProvider('commentRows')]
     public function testCommentBlockInALineBlock(string $source, string $expected): void
     {
-        $this->assertSame($expected, Carve::toHtml($source));
+        $this->assertSame($expected, Carve::render($source));
     }
 
     /**
@@ -104,6 +104,6 @@ final class LineBlockRequiresOpenStanzaTest extends TestCase
     #[DataProvider('spaceOnlyLines')]
     public function testALineOfSpacesClosesTheStanza(string $source, string $expected): void
     {
-        $this->assertSame($expected, Carve::toHtml($source));
+        $this->assertSame($expected, Carve::render($source));
     }
 }

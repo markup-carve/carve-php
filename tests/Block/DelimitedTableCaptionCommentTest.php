@@ -34,11 +34,11 @@ final class DelimitedTableCaptionCommentTest extends TestCase
     #[DataProvider('sources')]
     public function testTheCommentIsASiblingOfADelimitedTable(string $source, array $types): void
     {
-        $doc = Carve::parse($source);
+        $doc = self::tree($source);
 
-        $this->assertSame($types, array_map(static fn ($node): string => $node->type, $doc->children ?? []));
-        $this->assertArrayHasKey('caption', $doc->children[0]->f ?? []);
-        $tableChildren = array_map(static fn ($node): string => $node->type, $doc->children[0]->children ?? []);
+        $this->assertSame($types, array_column($doc['children'], 'type'));
+        $this->assertArrayHasKey('caption', $doc['children'][0]);
+        $tableChildren = array_column($doc['children'][0]['children'] ?? [], 'type');
         $this->assertSame(count($types) === 1, in_array('comment', $tableChildren, true));
     }
 
@@ -51,10 +51,17 @@ final class DelimitedTableCaptionCommentTest extends TestCase
 
     public function testTheCommentInsideAQuoteStaysInTheQuote(): void
     {
-        $doc = Carve::parse("> {table}\n> ```csv\n> A\n> ```\n> %% n\n> ^ Cap\n");
-        $quote = $doc->children[0] ?? null;
+        $quote = self::tree("> {table}\n> ```csv\n> A\n> ```\n> %% n\n> ^ Cap\n")['children'][0] ?? null;
 
         $this->assertNotNull($quote);
-        $this->assertSame(['table', 'comment'], array_map(static fn ($node): string => $node->type, $quote->children ?? []));
+        $this->assertSame(['table', 'comment'], array_column($quote['children'], 'type'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function tree(string $source): array
+    {
+        return json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
     }
 }

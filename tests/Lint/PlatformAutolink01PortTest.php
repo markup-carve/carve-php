@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -160,7 +161,7 @@ final class PlatformAutolink01PortTest extends TestCase
     {
         $codes = static function (array $rules): array {
             $out = [];
-            foreach (Carve::lint("`@a` and `#1`\n", ['platforms' => ['github'], 'rules' => $rules]) as $diagnostic) {
+            foreach (Carve::lint("`@a` and `#1`\n", Opts::of(['platforms' => ['github'], 'rules' => $rules])) as $diagnostic) {
                 $out[] = $diagnostic->code;
             }
 
@@ -182,18 +183,18 @@ final class PlatformAutolink01PortTest extends TestCase
             $starts[] = $at + 1;
         }
         $out = [];
-        foreach (Carve::lint($source, ['platforms' => ['github']]) as $diagnostic) {
+        foreach (Carve::lint($source, Opts::of(['platforms' => ['github']])) as $diagnostic) {
             if (!str_starts_with($diagnostic->code, 'platform-')) {
                 continue;
             }
-            $start = $diagnostic->startOffset;
+            $start = $diagnostic->range?->startOffset;
             $line = 0;
             foreach ($starts as $index => $offset) {
                 if ($offset <= $start) {
                     $line = $index;
                 }
             }
-            $text = substr($source, $start, $diagnostic->endOffset - $start);
+            $text = substr($source, $start, $diagnostic->range?->endOffset - $start);
             $out[] = [$diagnostic->code, $line + 1, $start - $starts[$line] + 1, $text];
         }
 

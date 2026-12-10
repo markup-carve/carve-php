@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -30,8 +30,8 @@ final class VerbatimReferenceRoundsTest extends TestCase
         $result = Writer::formatWithDiagnostics($source);
 
         $this->assertSame([], $result->diagnostics);
-        $tree = TreeEncoder::decodedForWriter(Carve::parse($source));
-        $read = TreeEncoder::decodedForWriter(Carve::parse($result->source));
+        $tree = WriterTree::of(Carve::parse($source, null, false));
+        $read = WriterTree::of(Carve::parse($result->source, null, false));
         $this->assertTrue(TreeEquality::equal($tree, $read));
     }
 
@@ -50,8 +50,8 @@ final class VerbatimReferenceRoundsTest extends TestCase
 
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($expected, $result->source);
-        $tree = TreeEncoder::decodedForWriter(Carve::parse($source));
-        $read = TreeEncoder::decodedForWriter(Carve::parse($result->source));
+        $tree = WriterTree::of(Carve::parse($source, null, false));
+        $read = WriterTree::of(Carve::parse($result->source, null, false));
         $this->assertTrue(TreeEquality::equal($tree, $read));
         $this->assertSame($result->source, Carve::format($result->source));
     }
@@ -87,8 +87,8 @@ final class VerbatimReferenceRoundsTest extends TestCase
         $result = Writer::formatWithDiagnostics($source);
 
         $this->assertSame([], $result->diagnostics);
-        $tree = TreeEncoder::decodedForWriter(Carve::parse($source));
-        $read = TreeEncoder::decodedForWriter(Carve::parse($result->source));
+        $tree = WriterTree::of(Carve::parse($source, null, false));
+        $read = WriterTree::of(Carve::parse($result->source, null, false));
         $this->assertTrue(TreeEquality::equal($tree, $read));
     }
 
@@ -182,7 +182,7 @@ final class VerbatimReferenceRoundsTest extends TestCase
      */
     public function testNoAuthoredBlockWithoutASidecar(): void
     {
-        $tree = TreeEncoder::decodedForWriter(Carve::parse(str_repeat("[a *[a][]*[x]: /u\n", 122)));
+        $tree = WriterTree::of(Carve::parse(str_repeat("[a *[a][]*[x]: /u\n", 122), null, false));
 
         $result = Writer::writeWithDiagnostics($tree);
 

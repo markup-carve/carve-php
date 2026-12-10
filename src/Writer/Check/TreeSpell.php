@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use LogicException;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\Context;
-use MarkupCarve\Carve\Writer\GroupWrite;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\RepairTrace;
 use MarkupCarve\Carve\Writer\State;
@@ -16,6 +17,7 @@ use MarkupCarve\Carve\Writer\Text;
  * writer state keyed by the paths the nodes take in that list. `IN_CELL`, `IN_BRACKET`, `IN_EMPHASIS` and `IN_STRONG`
  * set the matching context; the note flag has no context of its own in the PHP writer, which reads it from the tree.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class TreeSpell implements Spell
@@ -47,7 +49,7 @@ final class TreeSpell implements Spell
      */
     public function inlines(WriterState $w, array $nodes, int $flags): string
     {
-        return self::write($w, $nodes, $flags, -1);
+        return $this->write($w, $nodes, $flags, -1);
     }
 
     /**
@@ -56,13 +58,13 @@ final class TreeSpell implements Spell
      */
     public function inline(WriterState $w, Node $node, int $flags): string
     {
-        return self::write($w, [$node], $flags, 0);
+        return $this->write($w, [$node], $flags, 0);
     }
 
     public function inlineForResync(WriterState $w, Node $node, int $flags): string
     {
         if (
-            $node->type === 'code' && $node->children() === []
+            $node->kind === NodeType::Code && $node->children() === []
             && (($flags & self::IN_CELL) === 0 || !str_contains($node->value ?? '', "\n"))
             && array_diff(array_keys($node->fieldMap()), ['type', 'value', 'pos']) === []
         ) {
@@ -75,14 +77,14 @@ final class TreeSpell implements Spell
         $before = [
             $w->escapes, $w->forms, $w->glued, $w->bracedAnyway, $w->lost, $w->lostKeys,
             $w->raws, $w->linkPlaced, $w->caseEightLinks, $w->lossLog, $w->sawLink, $w->pass?->braced,
-            Text::writeState(),
+            $w->text->writeState(),
         ];
-        $source = self::write($w, [$node], $flags, 0);
+        $source = $this->write($w, [$node], $flags, 0);
         if (
             strlen($source) <= self::INLINE_MEMO_BYTES && $before === [
                 $w->escapes, $w->forms, $w->glued, $w->bracedAnyway, $w->lost, $w->lostKeys,
                 $w->raws, $w->linkPlaced, $w->caseEightLinks, $w->lossLog, $w->sawLink, $w->pass?->braced,
-                Text::writeState(),
+                $w->text->writeState(),
             ]
         ) {
             $sourceLength = strlen($source);
@@ -111,11 +113,11 @@ final class TreeSpell implements Spell
 
     public function plainTextLength(WriterState $w, Node $node, int $flags): ?int
     {
-        if (Text::$recorded !== null || Text::$captionTexts !== null) {
+        if ($w->text->recorded !== null || $w->text->captionTexts !== null) {
             return null;
         }
         $id = spl_object_id($node);
-        $plain = $w->shared->plainTexts[$node] ??= $node->type === 'text'
+        $plain = $w->shared->plainTexts[$node] ??= $node->kind === NodeType::Text
             && $node->children() === []
             && array_diff(array_keys($node->fieldMap()), ['type', 'value', 'pos']) === [];
         $value = $node->value ?? '';
@@ -176,7 +178,7 @@ final class TreeSpell implements Spell
         }
 
         return hash('xxh3', serialize([
-            $id, $flags, $w->linkFallback, $w->sawLink, $w->pass !== null, $local, Text::writeState(),
+            $id, $flags, $w->linkFallback, $w->sawLink, $w->pass !== null, $local, $w->text->writeState(),
         ]));
     }
 
@@ -186,12 +188,12 @@ final class TreeSpell implements Spell
      * @param int $next
      * @param int $flags
      */
-    private static function write(WriterState $w, array $nodes, int $flags, int $next): string
+    private function write(WriterState $w, array $nodes, int $flags, int $next): string
     {
         if ($nodes === []) {
             return '';
         }
-        TreeGroupWriter::loseWritten($w, $nodes);
+        $w->treeGroupState()->loseWritten($nodes);
         $paths = self::textPaths($w->shared, $nodes);
         $escapes = [];
         foreach ($paths as $id => $locations) {
@@ -202,19 +204,9 @@ final class TreeSpell implements Spell
                 }
             }
         }
-        $list = [];
-        $open = [];
-        foreach ([self::IN_EMPHASIS => 'emphasis', self::IN_STRONG => 'strong'] as $flag => $type) {
-            if (($flags & $flag) !== 0) {
-                $open[$type] = true;
-            }
-        }
-        foreach ($nodes as $node) {
-            $array = $node->toArray();
-            TreeGroupWriter::markForms($w, $node, $array, $open, true);
-            $list[] = $array;
-        }
-        $state = new State([], false, false);
+        [$list, $forms] = $this->writtenInput($w, $nodes, $flags);
+        $state = new State([], false, false, $w->text, $w->compare);
+        $state->checkForms = $forms;
         $state->repairTrace = new RepairTrace($escapes, false);
         $c = new Context();
         $c->counts = Inline::counts($list);
@@ -234,18 +226,49 @@ final class TreeSpell implements Spell
                 $c->markTexts[self::LIST . '/' . $at] = true;
             }
         }
-        $outer = GroupWrite::startSpelled();
+        $outer = $w->text->group->startSpelled();
         try {
             $out = (new Inline($state))->content($list, self::LIST, $c, $next);
         } finally {
-            $glued = GroupWrite::takeSpelled($outer);
+            $glued = $w->text->group->takeSpelled($outer);
         }
         // carve-js `gluedPart` braces a pair glued to its neighbors in every write, a probe's and a spelling's too.
         if ($glued !== []) {
-            TreeGroupWriter::glue($w, $nodes, $glued, self::LIST);
+            $w->treeGroupState()->glue($nodes, $glued, self::LIST);
         }
 
         return $out;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param int $flags
+     *
+     * @throws \LogicException For a node that is no read-back view.
+     *
+     * @return array{array<int, \MarkupCarve\Carve\Ast\Node>, array<string, bool>}
+     */
+    private function writtenInput(WriterState $w, array $nodes, int $flags): array
+    {
+        $list = [];
+        $forms = [];
+        $open = [];
+        foreach ([self::IN_EMPHASIS => 'emphasis', self::IN_STRONG => 'strong'] as $flag => $type) {
+            if (($flags & $flag) !== 0) {
+                $open[$type] = true;
+            }
+        }
+        foreach ($nodes as $at => $node) {
+            $child = $node->readonly();
+            if ($child === null) {
+                throw new LogicException('A written node has no readonly node: ' . $node->path);
+            }
+            $list[] = $child;
+            $w->treeGroupState()->markReadonlyForms($node, self::LIST . '/' . $at, $open, $forms);
+        }
+
+        return [$list, $forms];
     }
 
     /**
@@ -366,7 +389,7 @@ final class TreeSpell implements Spell
     private static function softBreakBelow(Node $node): bool
     {
         foreach ($node->children() as $child) {
-            if ($child->type === 'soft_break' || self::softBreakBelow($child)) {
+            if ($child->kind === NodeType::SoftBreak || self::softBreakBelow($child)) {
                 return true;
             }
         }
@@ -433,7 +456,7 @@ final class TreeSpell implements Spell
      */
     private static function collectPaths(Node $node, string $path, array &$paths): void
     {
-        if ($node->type === 'text') {
+        if ($node->kind === NodeType::Text) {
             $paths[spl_object_id($node)][] = $path;
         }
         foreach ($node->slotLists() as $name => $list) {

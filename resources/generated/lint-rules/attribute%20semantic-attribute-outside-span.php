@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['6a23e85c8ecbe081'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['6a23e85c8ecbe081'] = function (stdClass $record) : mixed {
         if (self::truthy((($this->simpleRelatedField($record, 'owner', 'type')) !== ('span'))) === false) {
             return false;
         }

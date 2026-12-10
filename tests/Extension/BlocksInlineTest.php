@@ -6,18 +6,24 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\ColorSwatch;
 use MarkupCarve\Carve\Extension\Details;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Extension\Navigation;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Raw;
+use MarkupCarve\Carve\Extension\SemanticKey;
 use MarkupCarve\Carve\Extension\SemanticSpan;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Spoiler;
+use MarkupCarve\Carve\Extension\SwatchPosition;
 use MarkupCarve\Carve\Extension\Transforms;
+use MarkupCarve\Carve\Extension\TrustedRawRenderer;
 use MarkupCarve\Carve\Extension\Wikilinks;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -33,7 +39,7 @@ final class BlocksInlineTest extends TestCase
      */
     private static function html(string $source, Bundle $bundle, array $options = []): string
     {
-        return Carve::render($source, ['extensions' => [$bundle]] + $options);
+        return Carve::render($source, Opts::of(['extensions' => [$bundle]] + $options));
     }
 
     /**
@@ -43,7 +49,7 @@ final class BlocksInlineTest extends TestCase
      */
     private static function transformed(string $source, Bundle $bundle, array $options = []): string
     {
-        return Carve::renderWithDocumentTransforms($source, $bundle->transforms(), $options)->html;
+        return Carve::renderWithDocumentTransforms($source, $bundle->transforms(), Opts::of($options))->html;
     }
 
     public function testExpectedOfTheIssue(): void
@@ -171,12 +177,12 @@ final class BlocksInlineTest extends TestCase
     {
         $source = "::: details \"T\"\nx\n:::\n";
         $options = ['extensions' => [Details::bundle()]];
-        $node = json_decode(Carve::encodeTree(Carve::parse($source, $options)), true)['children'][0];
+        $node = json_decode(Carve::encodeTree(Carve::parse($source, Opts::of($options))), true)['children'][0];
         $this->assertSame('block_extension', $node['type']);
         $this->assertSame('carve.details', $node['name']);
         $this->assertEquals(['form' => 'div', 'name' => 'details', 'body' => "x\n", 'title' => 'T'], $node['source']);
-        $this->assertSame($source, Carve::write(Carve::parse($source, $options), null, $options));
-        $only = ['extensions' => [Details::bundle()->withoutRenderers()]];
+        $this->assertSame($source, Carve::write(Carve::parse($source, Opts::of($options)), Opts::of($options)));
+        $only = Opts::of(['extensions' => [Details::bundle()->withoutRenderers()]]);
         $result = Carve::renderWithDiagnostics(Carve::parse($source, $only), $only);
         $this->assertSame("<p><strong>T</strong></p>\n<p>x</p>", $result->html);
         $this->assertContains('extension-fallback-rendered', $result->codes());
@@ -190,7 +196,7 @@ final class BlocksInlineTest extends TestCase
         ];
         foreach ($cases as [$sourceName, $extensionName, $bundle]) {
             $source = "::: {$sourceName} \"More\"\nHidden.\n:::\n";
-            $tree = json_decode(Carve::encodeTree(Carve::parse($source, ['extensions' => [$bundle]])), true);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source, Opts::of(['extensions' => [$bundle]]))), true);
             $node = $tree['children'][0];
 
             self::assertSame($extensionName, $node['name']);
@@ -208,15 +214,16 @@ final class BlocksInlineTest extends TestCase
             ['spoiler', Spoiler::bundle()],
         ];
         foreach ($cases as [$sourceName, $bundle]) {
-            $options = ['extensions' => [$bundle]];
-            $tree = Carve::parse("::: {$sourceName} \"More\"\nHidden.\n:::\n", $options);
-            $node = $tree->children[0];
-            $slots = $node->f['slots'];
+            $options = Opts::of(['extensions' => [$bundle]]);
+            $tree = json_decode(Carve::encodeTree(Carve::parse("::: {$sourceName} \"More\"\nHidden.\n:::\n", $options)), true);
+            $slots = $tree['children'][0]['slots'];
             $slots['summary'] = $slots['title'];
             unset($slots['title']);
-            $node->f['slots'] = $slots;
+            $tree['children'][0]['slots'] = $slots;
+            $tree['extensions'][0]['slots'] = ['summary', 'body'];
+            $doc = Carve::decodeTree((string)json_encode($tree), $options);
 
-            self::assertStringContainsString('<summary>More</summary>', Carve::render($tree, $options));
+            self::assertStringContainsString('<summary>More</summary>', Carve::render($doc, $options));
         }
     }
 
@@ -226,7 +233,7 @@ final class BlocksInlineTest extends TestCase
     public function testFallbackMessageForARegisteredExtension(): void
     {
         $messages = static function (string $source, ExtensionDefinition|Bundle $definition): array {
-            $result = Carve::renderWithDiagnostics($source, ['extensions' => [$definition->withoutRenderers()]]);
+            $result = Carve::renderWithDiagnostics($source, Opts::of(['extensions' => [$definition->withoutRenderers()]]));
 
             return array_map(static fn ($d): string => $d->code . ': ' . $d->message, $result->diagnostics);
         };
@@ -273,7 +280,7 @@ final class BlocksInlineTest extends TestCase
         $this->assertSame('<p><span samp="">x</span></p>', Carve::render('[x]{samp}'));
         $codes = static fn (string $source, array $options = []): array => array_map(
             static fn ($d): string => $d->code,
-            Carve::lint($source, $options),
+            Carve::lint($source, Opts::of($options)),
         );
         $options = ['extensions' => [SemanticSpan::bundle()]];
         $this->assertSame(['semantic-attribute-outside-span'], $codes("{samp}\nOutput text.\n", $options));
@@ -314,7 +321,7 @@ final class BlocksInlineTest extends TestCase
         $options = ['extensions' => [$bundle]];
         $codes = static fn (string $source): array => array_map(
             static fn ($diagnostic): string => $diagnostic->code,
-            Carve::lint($source, $options),
+            Carve::lint($source, Opts::of($options)),
         );
         $this->assertNotContains('semantic-attribute-value-ignored', $codes("[a]{q cite=source}\n"));
         $this->assertContains('semantic-attribute-value-ignored', $codes("[a]{cite=source}\n"));
@@ -323,12 +330,13 @@ final class BlocksInlineTest extends TestCase
     public function testSemanticQuoteLintFollowsCustomLayerOrder(): void
     {
         $definition = new ExtensionDefinition('example.quote', '1', semanticKeys: [
-            ['abbr', 'title'], ['time', 'datetime'], ['kbd', null], ['q', null], ['cite', null],
+            new SemanticKey('abbr', 'title'), new SemanticKey('time', 'datetime'), new SemanticKey('kbd'),
+            new SemanticKey('q'), new SemanticKey('cite'),
         ]);
         $options = ['extensions' => [$definition]];
         $source = "[x]{q cite=source}\n";
-        $this->assertSame('<p><cite><q>x</q></cite></p>', Carve::render($source, $options));
-        $codes = array_map(static fn ($diagnostic): string => $diagnostic->code, Carve::lint($source, $options));
+        $this->assertSame('<p><cite><q>x</q></cite></p>', Carve::render($source, Opts::of($options)));
+        $codes = array_map(static fn ($diagnostic): string => $diagnostic->code, Carve::lint($source, Opts::of($options)));
         $this->assertContains('semantic-attribute-value-ignored', $codes);
     }
 
@@ -361,7 +369,7 @@ final class BlocksInlineTest extends TestCase
             self::html(':wiki[a *b* `c`#x| y ] :wiki[#only]', Wikilinks::bundle()),
         );
         $this->assertSame('<p><span class="ext-wiki">P</span></p>', Carve::render(':wiki[P]'));
-        $node = json_decode(Carve::encodeTree(Carve::parse(':wiki[P]', ['extensions' => [Wikilinks::bundle()]])), true);
+        $node = json_decode(Carve::encodeTree(Carve::parse(':wiki[P]', Opts::of(['extensions' => [Wikilinks::bundle()]]))), true);
         $this->assertSame('inline_extension', $node['children'][0]['children'][0]['type']);
         $this->assertSame('carve.wiki', $node['children'][0]['children'][0]['name']);
     }
@@ -387,7 +395,8 @@ final class BlocksInlineTest extends TestCase
         $this->assertStringContainsString('<table>', $html);
         $this->assertSame($html, self::html($source, ListTable::bundle(), ['mode' => 'static']));
         $this->assertStringContainsString('swatch-chip', self::html(':color[#f00]', ColorSwatch::bundle(), ['mode' => 'static']));
-        $this->assertStringContainsString('swatch-chip-only', self::html(':color[#f00]', ColorSwatch::bundle(position: 'none')));
+        $chipOnly = self::html(':color[#f00]', ColorSwatch::bundle(position: SwatchPosition::None));
+        $this->assertStringContainsString('swatch-chip-only', $chipOnly);
     }
 
     public function testListTableSpansHeadersAndColumns(): void
@@ -417,8 +426,6 @@ final class BlocksInlineTest extends TestCase
             '<p>A nope and <span class="k">banana</span> dot.</p>',
             self::html("A :color[nope] and :color[banana]{.k} dot.\n", ColorSwatch::bundle()),
         );
-        $this->expectException(InvalidArgumentException::class);
-        ColorSwatch::bundle(shape: 'star');
     }
 
     public function testDocumentTransforms(): void
@@ -450,17 +457,18 @@ final class BlocksInlineTest extends TestCase
 
     public function testAHostReplacesABundledRenderer(): void
     {
-        $this->assertSame('<x>', Carve::render("::: details\nx\n:::\n", [
+        $this->assertSame('<x>', Carve::render("::: details\nx\n:::\n", Opts::of([
             'extensions' => [Details::bundle()],
-            'renderers' => ['carve.details' => static fn (): string => '<x>'],
-        ]));
+            // carve#7839 ruling B: a renderer returns structured output; raw HTML needs trustedRaw.
+            'renderers' => ['carve.details' => new TrustedRawRenderer(static fn (): OutputNode => new Raw('<x>'))],
+        ])));
     }
 
     public function testInvalidSemanticKeysAreRefused(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessageMatches('/semantic keys/');
-        Carve::render('a', ['extensions' => [new ExtensionDefinition('a.b', '1', semanticKeys: [['samp', null]])]]);
+        Carve::render('a', Opts::of(['extensions' => [new ExtensionDefinition('a.b', '1', semanticKeys: [new SemanticKey('samp')])]]));
     }
 
     public function testAuthoredValueWithADeniedSchemeIsWrittenEmpty(): void

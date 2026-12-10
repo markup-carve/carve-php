@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class LintIncludePathsTest extends TestCase
@@ -16,7 +17,7 @@ final class LintIncludePathsTest extends TestCase
 
         self::assertCount(1, $found);
         self::assertSame('/children/0/children/1', $found[0]->path);
-        self::assertSame([18, 23], [$found[0]->startOffset, $found[0]->endOffset]);
+        self::assertSame([18, 23], [$found[0]->range?->startOffset, $found[0]->range?->endOffset]);
     }
 
     public function testSectionFindingKeepsItsDepthUnderTheInclude(): void
@@ -63,7 +64,10 @@ final class LintIncludePathsTest extends TestCase
         $resolver = static fn (array $request): ?array => isset($files[$request['path']])
             ? ['text' => $files[$request['path']], 'id' => $request['path']]
             : null;
-        $found = array_filter(Carve::lint($source, ['includes' => $resolver]), static fn (Diagnostic $d): bool => $d->code === $code);
+        $found = array_filter(
+            Carve::lint($source, Opts::of(['includes' => $resolver])),
+            static fn (Diagnostic $d): bool => $d->code === $code,
+        );
 
         return array_values($found);
     }

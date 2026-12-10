@@ -5,15 +5,19 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Preservation;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\MarkdownExporter;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
-use MarkupCarve\Carve\Json\TreeError;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Preservation\CarvePreservationError;
 use MarkupCarve\Carve\Preservation\TableField;
 use MarkupCarve\Carve\Preservation\TableFinding;
+use MarkupCarve\Carve\Preservation\TablePreservationOptions;
 use MarkupCarve\Carve\Preservation\TableTarget;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -58,7 +62,7 @@ final class TablePreservationTest extends TestCase
     public function testReportMatchesCarveJs(string $kind, string $input, string $target, array $options, int $total, array $expected): void
     {
         $tree = $kind === 'source' ? Carve::parse($input) : Carve::decodeTree($input);
-        $report = Carve::assessTablePreservation($tree, $target, $options);
+        $report = Carve::assessTablePreservation($tree, Opts::tableTarget($target), ...Opts::preservation($options));
         $found = array_map(static fn (TableFinding $f): array => [$f->path, $f->field->value, $f->reason->value], $report->diagnostics);
         $this->assertSame($expected, $found);
         $this->assertSame($total, $report->totalDiagnostics);
@@ -72,7 +76,7 @@ final class TablePreservationTest extends TestCase
     public function testNoTableForEveryTarget(): void
     {
         foreach (TableTarget::cases() as $target) {
-            $report = Carve::assessTablePreservation(Carve::parse("a\n"), $target);
+            $report = Carve::assessTablePreservation(Carve::parse("a\n"), Opts::tableTarget($target));
             $data = $report->toArray();
             $this->assertSame(0, $report->totalDiagnostics);
             $this->assertFalse($data['complete']);
@@ -90,7 +94,12 @@ final class TablePreservationTest extends TestCase
     public function testStrictRefusesWithTheReport(): void
     {
         try {
-            Carve::renderWithTablePreservation(self::CAPTIONED, 'plain', ['strictPreservation' => true, 'maxDiagnostics' => 0]);
+            Carve::renderWithTablePreservation(
+                self::CAPTIONED,
+                TableTarget::Plain,
+                null,
+                new TablePreservationOptions(maxDiagnostics: 0, strictPreservation: true),
+            );
             $this->fail('no CarvePreservationError');
         } catch (CarvePreservationError $error) {
             $this->assertSame(4, $error->report->totalDiagnostics);
@@ -102,7 +111,12 @@ final class TablePreservationTest extends TestCase
 
     public function testStrictPassesWithoutFindings(): void
     {
-        $report = Carve::assessTablePreservation(Carve::parse("|= H |\n| x |\n"), 'html', ['strictPreservation' => true]);
+        $report = Carve::assessTablePreservation(
+            Carve::parse("|= H |\n| x |\n"),
+            TableTarget::Html,
+            null,
+            new TablePreservationOptions(strictPreservation: true),
+        );
         $this->assertSame(0, $report->totalDiagnostics);
     }
 
@@ -133,9 +147,9 @@ final class TablePreservationTest extends TestCase
     #[DataProvider('refusedOptions')]
     public function testOptionErrorsComeFirst(TableTarget|string $target, array $options): void
     {
-        $broken = new Node('document', [new Node('table')]);
-        $this->expectException(OptionError::class);
-        Carve::assessTablePreservation($broken, $target, $options);
+        $tree = Carve::parse("| a |\n");
+        $this->expectException(CarveOptionError::class);
+        Carve::assessTablePreservation($tree, Opts::tableTarget($target), ...Opts::preservation($options));
     }
 
     /**
@@ -144,7 +158,7 @@ final class TablePreservationTest extends TestCase
     public static function refusedTrees(): array
     {
         $cell = '{"type":"table_cell","header":false,"children":[{"type":"cell_paragraph","children":[{"type":"text","value":"a"}]}]%s}';
-        $table = '{"type":"document","astVersion":"2.0","children":[{"type":"table","columns":[{"type":"table_column"}],'
+        $table = '{"type":"document","astVersion":"3.0","children":[{"type":"table","columns":[{"type":"table_column"}],'
             . '"children":[{"type":"table_body","children":[%s]}]}]}';
         $row = static fn (string $extra): string => '{"type":"table_row","children":[' . sprintf($cell, $extra) . ']}';
 
@@ -163,19 +177,18 @@ final class TablePreservationTest extends TestCase
     {
         try {
             Carve::decodeTree($json);
-            $this->fail('no TreeError');
-        } catch (TreeError $error) {
-            $this->assertSame($pointerEnd, substr($error->pointer, -strlen($pointerEnd)));
+            $this->fail('no CarveTreeError');
+        } catch (CarveTreeError $error) {
+            $this->assertSame($pointerEnd, substr($error->path, -strlen($pointerEnd)));
         }
     }
 
     public function testCountContradictingItsMarkIsRefused(): void
     {
-        $tree = Carve::parse("| a | < |\n| b | c |\n");
-        $cell = self::first(self::first(self::first(self::first($tree))));
-        $cell->f['colspan'] = 3;
-        $this->expectException(TreeError::class);
-        Carve::assessTablePreservation($tree, 'html');
+        $json = json_decode(Carve::encodeTree(Carve::parse("| a | < |\n| b | c |\n")), true, 512, JSON_THROW_ON_ERROR);
+        $json['children'][0]['children'][0]['children'][0]['children'][0]['colspan'] = 3;
+        $this->expectException(CarveTreeError::class);
+        Carve::decodeTree(json_encode($json, JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -185,8 +198,13 @@ final class TablePreservationTest extends TestCase
     {
         $source = "{.t onclick=x}\n|= H |\n| [x](javascript:y) |\n^ Caption\n";
         foreach ([$source, Carve::parse($source)] as $input) {
-            $output = Carve::renderWithTablePreservation($input, 'html', ['sourceLines' => true, 'maxDiagnostics' => 5]);
-            $plain = Carve::renderWithDiagnostics($input, ['sourceLines' => true]);
+            $output = Carve::renderWithTablePreservation(
+                $input,
+                TableTarget::Html,
+                new Options(sourceLines: true),
+                new TablePreservationOptions(maxDiagnostics: 5),
+            );
+            $plain = Carve::renderWithDiagnostics($input, ...Opts::render(['sourceLines' => true]));
             $this->assertSame($plain->html, $output->output);
             $this->assertEquals($plain->diagnostics, $output->diagnostics);
             $this->assertSame(1, $output->preservation->totalDiagnostics);
@@ -199,7 +217,12 @@ final class TablePreservationTest extends TestCase
         $output = Carve::renderWithTablePreservation($tree, TableTarget::Markdown);
         $this->assertSame((new MarkdownExporter())->export($tree)->output, $output->output);
         $this->assertSame(3, $output->preservation->totalDiagnostics);
-        $ansi = Carve::renderWithTablePreservation(self::CAPTIONED, 'ansi', ['useColors' => false]);
+        $ansi = Carve::renderWithTablePreservation(
+            self::CAPTIONED,
+            TableTarget::Ansi,
+            null,
+            new TablePreservationOptions(useColors: false),
+        );
         $this->assertStringNotContainsString("\e[", $ansi->output);
         $this->assertSame(4, $ansi->preservation->totalDiagnostics);
     }
@@ -212,14 +235,16 @@ final class TablePreservationTest extends TestCase
         $resolver = new class implements IncludeResolver {
             public int $calls = 0;
 
-            public function resolve(array $request): array
+            public function resolve(IncludeRequest $request): IncludeResponse
             {
                 $this->calls++;
 
-                return ['text' => $this->calls === 1 ? "{onclick=x}\n| a |\n" : "plain\n", 'id' => 'mem:x'];
+                return new IncludeResponse($this->calls === 1 ? "{onclick=x}\n| a |\n" : "plain\n", 'mem:x');
             }
         };
-        $output = Carve::renderWithTablePreservation('{{ x.crv }}', 'html', ['includes' => $resolver]);
+        $output = Carve::renderWithTablePreservation('{{ x.crv }}', TableTarget::Html, ...Opts::preservation(
+            ['includes' => $resolver],
+        ));
         $this->assertSame(1, $resolver->calls);
         $this->assertStringContainsString('<table>', $output->output);
         $this->assertSame(1, $output->preservation->totalDiagnostics);
@@ -228,8 +253,12 @@ final class TablePreservationTest extends TestCase
     public function testStrippedAuthoredStyleIsReported(): void
     {
         $tree = Carve::parse("{style=\"color:red\"}\n| a |\n");
-        $this->assertSame(0, Carve::assessTablePreservation($tree, 'html')->totalDiagnostics);
-        $report = Carve::assessTablePreservation($tree, 'html', ['stripAuthoredStyle' => true]);
+        $this->assertSame(0, Carve::assessTablePreservation($tree, TableTarget::Html)->totalDiagnostics);
+        $report = Carve::assessTablePreservation(
+            $tree,
+            TableTarget::Html,
+            ...Opts::preservation(['stripAuthoredStyle' => true]),
+        );
         $this->assertSame('/children/0/attrs/keyValues/0', $report->diagnostics[0]->path ?? null);
     }
 
@@ -237,15 +266,7 @@ final class TablePreservationTest extends TestCase
     {
         $tree = Carve::parse(self::CAPTIONED);
         $before = Carve::encodeTree($tree);
-        Carve::renderWithTablePreservation($tree, 'plain');
+        Carve::renderWithTablePreservation($tree, TableTarget::Plain);
         $this->assertSame($before, Carve::encodeTree($tree));
-    }
-
-    private static function first(Node $node): Node
-    {
-        $child = $node->children[0] ?? null;
-        self::assertInstanceOf(Node::class, $child);
-
-        return $child;
     }
 }

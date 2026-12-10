@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\Fragment;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text;
 
 /**
- * Provisional. `:spoiler[text]` (`carve.spoiler`) and `::: spoiler "Title"` (`carve.spoilerBlock`): hidden by the host
+ * `:spoiler[text]` (`carve.spoiler`) and `::: spoiler "Title"` (`carve.spoilerBlock`): hidden by the host
  * stylesheet or a disclosure, revealed in static mode.
  */
 final class Spoiler
@@ -19,23 +24,25 @@ final class Spoiler
         $inline = new ExtensionDefinition(
             'carve.spoiler',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'spoiler'],
-            transform: self::transform(...),
-            renderer: static fn (Node $node, RenderHost $host): string => self::span($node, $host, ['spoiler']),
+            matcher: new Matcher(ClaimForm::Inline, 'spoiler'),
+            transform: new ClosureTransform(self::transform(...)),
+            renderer: new ClosureRenderer(
+                static fn (TypedNode $node, RenderHost $host): OutputNode => self::span($node, $host, ['spoiler']),
+            ),
             // Hiding means nothing offline, so static output is revealed.
-            buildTimeRenderer: static fn (Node $node, RenderHost $host): string => self::span(
+            buildTimeRenderer: new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): OutputNode => self::span(
                 $node,
                 $host,
                 ['spoiler', 'spoiler-revealed'],
-            ),
+            )),
         );
         $block = Details::definition(
             'carve.spoilerBlock',
             'spoiler',
-            static fn (Node $node, RenderHost $host): string => Details::disclosure(
+            static fn (TypedNode $node, RenderHost $host): OutputNode => Details::disclosure(
                 $node,
                 $host,
-                $host->label('spoiler', 'Spoiler'),
+                $host->labels['spoiler'] ?? 'Spoiler',
                 'spoiler',
             ),
             self::section(...),
@@ -44,51 +51,50 @@ final class Spoiler
         return new Bundle([$inline, $block]);
     }
 
-    public static function transform(Claim $claim): ?Node
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
+    public static function transform(Claim $claim): ?InlineExtension
     {
-        if ($claim->form !== 'inline') {
+        $core = $claim->typedNode();
+        if ($claim->form !== ClaimForm::Inline || !$core instanceof InlineExtension) {
             return null;
         }
-        $children = $claim->node->children ?? [];
-        $node = new Node('inline_extension', []);
-        $node->f['name'] = 'carve.spoiler';
-        $node->f['version'] = '1';
-        $node->f['fallback'] = array_map(Extensions::copy(...), $children);
 
-        return $node;
+        // C2-X-064: the renderer writes `children`, so resolution visits the content on every path (C2-X-032).
+        return new InlineExtension($core->children, 'carve.spoiler', '1', fallback: $claim->fallbackInlines());
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param \MarkupCarve\Carve\Extension\RenderHost $host
      * @param array<string> $classes
      */
-    private static function span(Node $node, RenderHost $host, array $classes): string
+    private static function span(TypedNode $node, RenderHost $host, array $classes): OutputNode
     {
-        $attrs = $node->f['attrs'] ?? null;
-        $attrs = $attrs instanceof Attrs ? clone $attrs : new Attrs();
-        $attrs->classes = [...$classes, ...$attrs->classes];
-        $fallback = PlainText::nodes($node->f['fallback'] ?? []);
+        if (!$node instanceof InlineExtension) {
+            return new Fragment();
+        }
+        $attrs = $host->attributes($node->withAttrs(NodeAttributes::with($node->attrs, $classes)));
 
-        return '<span' . AuthorAttrs::write($attrs, $host) . '>' . ($host->inlines)($fallback) . '</span>';
+        return new Element('span', $attrs, [$host->inlines($node->children)]);
     }
 
-    private static function section(Node $node, RenderHost $host): string
+    private static function section(TypedNode $node, RenderHost $host): OutputNode
     {
-        $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
-        $summary = PlainText::nodes($slots['title'] ?? $slots['summary'] ?? []);
-        $title = $summary === [] ? '' : trim(($host->inlines)($summary));
-        $title = $title === '' ? RenderHost::escapeText($host->label('spoiler', 'Spoiler')) : $title;
-        $heading = '<h3 class="spoiler-title">' . $title . '</h3>';
-        $base = clone $node;
-        $attrs = $node->f['attrs'] ?? null;
-        $base->f['attrs'] = AuthorAttrs::withClass($attrs instanceof Attrs ? $attrs : null, 'spoiler-revealed');
+        if (!$node instanceof BlockExtension) {
+            return new Fragment();
+        }
+        $slots = $node->slots->items ?? [];
+        $summary = TitleInlines::trimmed($slots['title'] ?? $slots['summary'] ?? []);
+        $title = $summary === [] ? new Text($host->labels['spoiler'] ?? 'Spoiler') : $host->inlines($summary);
+        $heading = new Element('h3', [new Attribute('class', 'spoiler-title')], [$title]);
+        $attrs = AuthorAttrs::withClass($node->attrs, 'spoiler-revealed');
 
         return Details::container(
-            '<section' . Details::attrs($base, $host, 'spoiler') . '>',
+            new Element('section', Details::attrs($node, $attrs, $host, 'spoiler')),
             $heading,
-            PlainText::nodes($slots['body'] ?? []),
-            '</section>',
+            $slots['body'] ?? [],
             $host,
         );
     }

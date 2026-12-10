@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Inline;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -30,7 +31,7 @@ final class SigilWordEdgeTest extends TestCase
     #[DataProvider('renders')]
     public function testRender(string $source, string $html): void
     {
-        self::assertSame($html, Carve::toHtml($source));
+        self::assertSame($html, Carve::render($source));
     }
 
     public function testWriterEscapesTheNameCharacterThatWouldEndTheForm(): void
@@ -38,7 +39,7 @@ final class SigilWordEdgeTest extends TestCase
         $tree = [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
 
@@ -50,7 +51,7 @@ final class SigilWordEdgeTest extends TestCase
                 ],
             ],
         ];
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         self::assertSame("#a\\_é\n", $result->source);
         self::assertSame([], $result->diagnostics);

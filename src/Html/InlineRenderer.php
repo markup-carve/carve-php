@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Html;
 
 use Closure;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Option\SoftBreak;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
@@ -13,7 +15,6 @@ use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use Throwable;
-use UnexpectedValueException;
 
 /**
  * Inline nodes to HTML (C2-H-072 to C2-H-101).
@@ -39,8 +40,6 @@ final class InlineRenderer
      *
      * @var array<string, string>
      */
-    private const SOFT_BREAKS = ['newline' => "\n", 'space' => ' ', 'br' => "<br>\n"];
-
     /**
      * The writer of each inline type, called with the node, its attributes, its language and the depth.
      *
@@ -96,6 +95,8 @@ final class InlineRenderer
 
     private bool $verseLead = false;
 
+    private ?VerseText $verseText = null;
+
     public ?Profile $profile = null;
 
     /**
@@ -103,14 +104,15 @@ final class InlineRenderer
      * @param \MarkupCarve\Carve\Html\RenderState $state
      * @param \MarkupCarve\Carve\Html\AttrWriter $aw
      * @param \MarkupCarve\Carve\Html\RenderLog $log
-     * @param \Closure(): \MarkupCarve\Carve\Extension\RenderHost $host
+     * @param \Closure(\MarkupCarve\Carve\Extension\NodeRenderer, \MarkupCarve\Carve\Node): string $extension The HTML
+     *   of a registered renderer for an inline extension node.
      */
     public function __construct(
         private Options $o,
         private RenderState $state,
         private AttrWriter $aw,
         private RenderLog $log,
-        private Closure $host,
+        private Closure $extension,
     ) {
     }
 
@@ -276,7 +278,7 @@ final class InlineRenderer
         if (!$profile->allowsInline($node)) {
             return $node->type !== 'comment' && $profile->plainInline($node) === '';
         }
-        if ($node->type !== 'link' || $this->o->profile !== 'comment') {
+        if ($node->type !== 'link' || $this->o->profile !== RenderProfile::Comment) {
             return false;
         }
         $key = $node->f['key'] ?? null;
@@ -409,56 +411,25 @@ final class InlineRenderer
         return $this->verse ? $this->verseText($value) : Escape::text($value);
     }
 
-    /**
-     * C2-H-043: a run of spaces and tabs is one `&nbsp;` per column when it leads the line or covers two or more
-     * columns, else one space. Columns count from the start of the text node; a tab goes to the next multiple of 4.
-     *
-     * @param string $value
-     *
-     * @return string
-     */
     private function verseText(string $value): string
     {
-        $len = strlen($value);
-        $i = strcspn($value, " \t");
-        if ($i === $len) {
-            return Escape::text($value);
-        }
-        $lead = $this->verseLead && $i === 0;
-        if (strpos($value, "\t") === false) {
-            // Without a tab a run's width is its length: every space beside another space is a no-break space.
-            $out = (string)preg_replace('/ (?= )|(?<= ) /', '&nbsp;', Escape::text($value));
+        $this->verseText ??= new VerseText();
 
-            return $lead && $out[0] === ' ' ? '&nbsp;' . substr($out, 1) : $out;
-        }
-        $out = $i > 0 ? Escape::text(substr($value, 0, $i)) : '';
-        // One column per code point; plain ASCII skips the count.
-        $multibyte = preg_match('/[\x80-\xFF]/', $value) === 1;
-        $col = $multibyte ? $i - (int)preg_match_all('/[\x80-\xBF]/', substr($value, 0, $i)) : $i;
-        while ($i < $len) {
-            $n = strspn($value, " \t", $i);
-            $start = $col;
-            for ($end = $i + $n; $i < $end; $i++) {
-                $col = $value[$i] === "\t" ? ($col & ~3) + 4 : $col + 1;
-            }
-            $width = $col - $start;
-            $out .= $lead || $width > 1 ? str_repeat('&nbsp;', $width) : ' ';
-            $lead = false;
-            $n = strcspn($value, " \t", $i);
-            if ($n > 0) {
-                $part = substr($value, $i, $n);
-                $out .= Escape::text($part);
-                $col += $multibyte ? $n - (int)preg_match_all('/[\x80-\xBF]/', $part) : $n;
-                $i += $n;
-            }
-        }
-
-        return $out;
+        return $this->verseText->write($value, $this->verseLead);
     }
 
     private function fixed(string $type): string
     {
         return $type === 'hard_break' && $this->o->xhtml ? "<br />\n" : self::FIXED[$type];
+    }
+
+    private function softBreak(): string
+    {
+        return match ($this->o->softBreak) {
+            SoftBreak::Newline => "\n",
+            SoftBreak::Space => ' ',
+            SoftBreak::Br => $this->o->xhtml ? "<br />\n" : "<br>\n",
+        };
     }
 
     private function nodeContent(Node $node, int $depth): string
@@ -471,9 +442,9 @@ final class InlineRenderer
             return $this->fixed($type);
         }
         if ($type === 'soft_break') {
-            return $this->o->softBreak === 'br' && $this->o->xhtml ? "<br />\n" : self::SOFT_BREAKS[$this->o->softBreak];
+            return $this->softBreak();
         }
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $attrs = $attrs instanceof Attrs ? $attrs : null;
         $lang = $node->f['lang'] ?? null;
         $lang = is_string($lang) ? $lang : null;
@@ -772,7 +743,7 @@ final class InlineRenderer
         }
         $def = is_string($key) ? $this->state->linkDefs[$key] ?? null : null;
         $lang = self::definitionLanguage($lang, $def, $attrs);
-        if ($this->o->profile === 'comment' && !UrlPolicy::passes(PlainText::str($href), $this->o)) {
+        if ($this->o->profile === RenderProfile::Comment && !UrlPolicy::passes(PlainText::str($href), $this->o)) {
             $this->destination(PlainText::str($href));
 
             return $this->profile?->plainInline($node) ?? Escape::text(PlainText::of($node->children ?? []));
@@ -821,10 +792,10 @@ final class InlineRenderer
             if (!is_string($value)) {
                 continue;
             }
-            if (str_starts_with($value, 'heading-xref' . "\0")) {
+            if (str_starts_with($value, 'heading-xref:')) {
                 return Escape::text('</#' . substr($value, 13) . '>');
             }
-            if (str_starts_with($value, 'heading-reference' . "\0")) {
+            if (str_starts_with($value, 'heading-reference:')) {
                 $source = clone $node;
                 $source->f['key'] = substr($value, 19);
                 $source->f['refForm'] = match ($value[18] ?? '') {
@@ -897,7 +868,7 @@ final class InlineRenderer
         $attrs = $def->f['attrs'] ?? null;
         $lang = $def->f['lang'] ?? null;
 
-        return self::attributeText($attrs instanceof Attrs ? $attrs : null, is_string($lang) ? $lang : null);
+        return AttributeText::of($attrs instanceof Attrs ? $attrs : null, is_string($lang) ? $lang : null);
     }
 
     /**
@@ -1020,35 +991,7 @@ final class InlineRenderer
             $out .= '[]';
         }
 
-        return $out . Escape::text(self::attributeText($attrs, $lang));
-    }
-
-    /**
-     * C2-H-139: id, classes, language, keys.
-     *
-     * @param \MarkupCarve\Carve\Attrs|null $attrs
-     * @param string|null $lang
-     *
-     * @return string
-     */
-    public static function attributeText(?Attrs $attrs, ?string $lang): string
-    {
-        $parts = [];
-        if ($attrs?->id !== null) {
-            $parts[] = '#' . $attrs->id;
-        }
-        foreach ($attrs !== null ? $attrs->classes : [] as $class) {
-            $parts[] = '.' . $class;
-        }
-        if ($lang !== null) {
-            $parts[] = ':' . $lang;
-        }
-        foreach ($attrs !== null ? $attrs->pairs : [] as [$k, $v]) {
-            // C2-H-139: one anchored negated class, linear; roundtrip text only, not per node.
-            $parts[] = $v === '' ? $k : $k . '=' . (preg_match('/^[^\s"\'\\\\|}]+$/', $v) === 1 ? $v : '"' . addcslashes($v, '"\\') . '"');
-        }
-
-        return $parts === [] ? '' : '{' . implode(' ', $parts) . '}';
+        return $out . Escape::text(AttributeText::of($attrs, $lang));
     }
 
     /**
@@ -1066,7 +1009,7 @@ final class InlineRenderer
         if ($this->linkDepth > 0) {
             return $text;
         }
-        if ($this->o->profile === 'comment' && !UrlPolicy::passes($href, $this->o)) {
+        if ($this->o->profile === RenderProfile::Comment && !UrlPolicy::passes($href, $this->o)) {
             $this->destination($href);
 
             return $text;
@@ -1156,7 +1099,7 @@ final class InlineRenderer
         if ($use !== null && $use !== $this->linkSnippet) {
             $structural[] = ['data-carve-snippet-mark', (string)$use];
         }
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $attributes = $this->aw->build($structural, '', $attrs instanceof Attrs ? $attrs : null, element: 'a');
         $mark = '<a' . $attributes . '><sup>' . $number . '</sup></a>';
         if ($this->linkDepth > 0) {
@@ -1173,11 +1116,11 @@ final class InlineRenderer
         if ($node->type === 'inline_footnote') {
             return $this->inlines($node->children ?? [], $depth + 1, true);
         }
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $lang = $node->f['lang'] ?? null;
         $text = '[^' . PlainText::str($node->f['key'] ?? '') . ']';
 
-        return Escape::text($text . self::attributeText(
+        return Escape::text($text . AttributeText::of(
             $attrs instanceof Attrs ? $attrs : null,
             is_string($lang) ? $lang : null,
         ));
@@ -1352,13 +1295,7 @@ final class InlineRenderer
             $renderer = $this->o->rendered[Walk::key($node)] ?? null;
             if ($renderer !== null) {
                 try {
-                    /** @var mixed $html */
-                    $html = $renderer($node, ($this->host)());
-                    if (!is_string($html)) {
-                        throw new UnexpectedValueException('renderer returned a value that is not a string');
-                    }
-
-                    return $html;
+                    return ($this->extension)($renderer, $node);
                 } catch (Throwable $error) {
                     $this->log->rendererFailed($node, $error);
                 }

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Include;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Include\FileResolver;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -73,7 +74,7 @@ final class IncludeVectorsTest extends TestCase
             if ($include !== []) {
                 $options['includes'] = $include;
             }
-            $result = Carve::renderWithDiagnostics($entry, $options);
+            $result = Carve::renderWithDiagnostics(Opts::doc($entry), ...Opts::render($options));
             $expected = $vector['expected'];
             if (isset($expected['html'])) {
                 $html = self::CODE_FIRST_HTML[$vector['name']] ?? $expected['html'];
@@ -90,7 +91,7 @@ final class IncludeVectorsTest extends TestCase
                 $this->assertSame(self::replaceTmp($expected['dependencies'], $cleanup), self::dependencies($entry, $options));
             }
             if (isset($expected['positions'])) {
-                $tree = json_decode(Carve::toJson($entry, $options), true, 4096, JSON_THROW_ON_ERROR);
+                $tree = json_decode(Carve::encodeTree(Carve::parse($entry, Opts::of($options))), true, 4096, JSON_THROW_ON_ERROR);
                 $this->assertEquals($expected['positions'], self::positions($tree, $expected['positions']));
             }
             if (isset($expected['locations'])) {
@@ -211,12 +212,12 @@ final class IncludeVectorsTest extends TestCase
     {
         $out = [];
         $seen = [];
-        foreach (Carve::includeDependencies($entry, $options) as $dep) {
-            $place = self::normalize(($dep['from'] === null ? '' : dirname($dep['from']) . '/') . $dep['path']);
-            $id = $dep['file'] ?? (str_starts_with($dep['path'], '/') || str_starts_with($place, '../')
-                ? $dep['path'] : $place);
+        foreach (Carve::includeDependencies($entry, Opts::of($options)) as $dep) {
+            $place = self::normalize(($dep->from === null ? '' : dirname($dep->from) . '/') . $dep->path);
+            $id = $dep->file ?? (str_starts_with($dep->path, '/') || str_starts_with($place, '../')
+                ? $dep->path : $place);
             if (!isset($seen[$id])) {
-                $out[] = ['id' => $id, 'read' => $dep['read']];
+                $out[] = ['id' => $id, 'read' => $dep->read];
                 $seen[$id] = true;
             }
         }
@@ -279,11 +280,11 @@ final class IncludeVectorsTest extends TestCase
     {
         $out = [];
         foreach ($diagnostics as $diagnostic) {
-            if ($diagnostic->startOffset < 0) {
+            if ($diagnostic->range === null) {
                 continue;
             }
             $source = $diagnostic->file === null ? $entry : ($files[$diagnostic->file] ?? '');
-            $before = substr($source, 0, $diagnostic->startOffset);
+            $before = substr($source, 0, $diagnostic->range?->startOffset);
             $line = substr_count($before, "\n") + 1;
             $at = strrpos($before, "\n");
             $column = mb_strlen($at === false ? $before : substr($before, $at + 1), 'UTF-8') + 1;

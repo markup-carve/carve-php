@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -45,16 +46,18 @@ final class DelimiterBeforeHardBreakTest extends TestCase
     {
         $written = Carve::format($source);
         self::assertSame($expected, $written);
-        self::assertSame(self::tree($source), self::tree($written));
+        $tree = EngineOracleFixture::load('DelimiterBeforeHardBreakTest/trees')[$source];
+        self::assertIsArray($tree);
+        self::assertSame($tree, self::tree(Carve::encodeTree(Carve::parse($written))));
         self::assertSame($written, Carve::format($written));
     }
 
     /**
      * @return array<mixed>
      */
-    private static function tree(string $source): array
+    private static function tree(string $json): array
     {
-        $tree = json_decode(Carve::toJson($source), true);
+        $tree = json_decode($json, true);
         self::assertIsArray($tree);
 
         return self::stripPositions($tree);

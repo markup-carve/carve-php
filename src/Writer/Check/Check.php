@@ -13,6 +13,22 @@ namespace MarkupCarve\Carve\Writer\Check;
 final class Check
 {
     /**
+     * Whether a nonempty set of escapes marks only backticks.
+     *
+     * @param array<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
+     */
+    public function allTicks(array $escapes): bool
+    {
+        foreach ($escapes as $escape) {
+            if (!$escape->isTick()) {
+                return false;
+            }
+        }
+
+        return $escapes !== [];
+    }
+
+    /**
      * @var list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
     public array $escapes = [];
@@ -111,6 +127,12 @@ final class Check
     public array $codeTrials = [];
 
     /**
+     * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape> The code trials behind a node's closer, which close a
+     *   code span the parse opened in the node's content.
+     */
+    public array $codeClosers = [];
+
+    /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape>
      */
     public array $closers = [];
@@ -144,6 +166,12 @@ final class Check
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape>
      */
     public array $behind = [];
+
+    /**
+     * @var list<\MarkupCarve\Carve\Writer\Check\Escape>|null The escapes the round asked for before C2-W-088 added
+     *   every potential opener of the reported kinds; null where it added none.
+     */
+    public ?array $beforeKinds = null;
 
     /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Escape>
@@ -197,6 +225,70 @@ final class Check
 
     public function __construct(public WriterState $w)
     {
+    }
+
+    /**
+     * A Compare service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function compare(): Compare
+    {
+        return new Compare($this);
+    }
+
+    /**
+     * A Respell service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function respell(): Respell
+    {
+        return new Respell($this);
+    }
+
+    /**
+     * A Kinds service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function kinds(): Kinds
+    {
+        return new Kinds($this);
+    }
+
+    /**
+     * A Smart service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function smart(): Smart
+    {
+        return new Smart($this);
+    }
+
+    /**
+     * A Unheld service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function unheld(): Unheld
+    {
+        return new Unheld($this);
+    }
+
+    /**
+     * A Notes service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function notes(): Notes
+    {
+        return new Notes($this);
+    }
+
+    /**
+     * A CloserBatch service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function closerBatch(): CloserBatch
+    {
+        return new CloserBatch($this);
+    }
+
+    /**
+     * A Round service for this check; it holds no state of its own, so it is built per use and no cycle keeps the check alive.
+     */
+    public function round(): Round
+    {
+        return new Round($this);
     }
 
     /**

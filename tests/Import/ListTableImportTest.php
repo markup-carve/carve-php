@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -56,21 +57,21 @@ final class ListTableImportTest extends TestCase
 
     public function testTableOfParagraphCellsStaysAPipeTable(): void
     {
-        $result = Carve::importHtml('<table><tr><td><p>x</p></td><td>y</td></tr></table>', ['listTable' => true]);
-        self::assertSame('table', $result->tree->children[0]->type ?? null);
+        $result = Carve::importDocument('<table><tr><td><p>x</p></td><td>y</td></tr></table>', Opts::of(['listTable' => true]));
+        self::assertSame('table', $result->tree->children[0]->type()->value ?? null);
     }
 
     public function testOffByDefault(): void
     {
-        $result = Carve::importHtml('<table><tr><td><ul><li>a</li></ul></td></tr></table>');
-        self::assertSame('table', $result->tree->children[0]->type ?? null);
+        $result = Carve::importDocument('<table><tr><td><ul><li>a</li></ul></td></tr></table>');
+        self::assertSame('table', $result->tree->children[0]->type()->value ?? null);
     }
 
     public function testHtmlOnly(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessage('listTable');
-        Carve::importDocument('a', ['from' => 'markdown', 'listTable' => true]);
+        Carve::importDocument('a', ...Opts::import(['from' => 'markdown', 'listTable' => true]));
     }
 
     /**
@@ -81,7 +82,7 @@ final class ListTableImportTest extends TestCase
         [$source, $codes] = $this->listTable('<table><tr><td></td><td><ul><li>a</li></ul></td></tr></table>');
         self::assertSame("::: list-table\n- - %%\n  - - a\n:::\n", $source);
         self::assertSame([], $codes);
-        $html = Carve::render($source, ['extensions' => [ListTable::bundle()]]);
+        $html = Carve::render($source, ...Opts::render(['extensions' => [ListTable::bundle()]]));
         self::assertStringContainsString('<tr><td></td><td>', $html);
     }
 
@@ -143,7 +144,7 @@ final class ListTableImportTest extends TestCase
      */
     private static function rows(string $source): array
     {
-        $html = Carve::render($source, ['extensions' => [ListTable::bundle()]]);
+        $html = Carve::render($source, ...Opts::render(['extensions' => [ListTable::bundle()]]));
         $lines = array_filter(explode("\n", $html), static fn (string $line): bool => str_contains($line, '<tr'));
 
         return array_values(array_map('trim', $lines));
@@ -154,7 +155,7 @@ final class ListTableImportTest extends TestCase
      */
     private function listTable(string $html): array
     {
-        $result = Carve::importHtml($html, ['listTable' => true]);
+        $result = Carve::importDocument($html, Opts::of(['listTable' => true]));
         $back = json_decode(Carve::encodeTree(Carve::parse($result->source)), true, 512, JSON_THROW_ON_ERROR);
         self::assertTrue(TreeEquality::equal($back, json_decode(Carve::encodeTree($result->tree), true, 512, JSON_THROW_ON_ERROR)));
 

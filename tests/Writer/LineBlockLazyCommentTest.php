@@ -54,7 +54,7 @@ final class LineBlockLazyCommentTest extends TestCase
                 ['type' => 'comment', 'form' => 'line', 'value' => 'x'],
             ],
         ];
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'line_block', 'children' => [$line]]]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'line_block', 'children' => [$line]]]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame("::: |\na\n:::\n", $result->source);
         $this->assertSame(
@@ -78,7 +78,7 @@ final class LineBlockLazyCommentTest extends TestCase
         ];
         $item = ['type' => 'list_item', 'children' => [['type' => 'line_block', 'children' => [$line]]]];
         $list = ['type' => 'list', 'marker' => ['kind' => 'bullet', 'char' => '-'], 'spacing' => 'tight', 'children' => [$item]];
-        $result = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => [$list]]);
+        $result = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '3.0', 'children' => [$list]]);
         $this->assertContains(
             'structure-unspellable /children/0/children/0/children/0/children/0/children/1',
             array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics),
@@ -98,7 +98,7 @@ final class LineBlockLazyCommentTest extends TestCase
         ];
         $item = ['type' => 'list_item', 'children' => [['type' => 'line_block', 'children' => [$line]]]];
         $list = ['type' => 'list', 'marker' => ['kind' => 'bullet', 'char' => '-'], 'spacing' => 'tight', 'children' => [$item]];
-        $result = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => [$list]]);
+        $result = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '3.0', 'children' => [$list]]);
         $this->assertSame("- ::: |\n  a\n%% x y\n  :::\n", $result->source);
         $this->assertSame(
             [
@@ -114,7 +114,7 @@ final class LineBlockLazyCommentTest extends TestCase
      */
     private static function tree(string $source): array
     {
-        $tree = json_decode(Carve::toJson($source), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
         self::assertIsArray($tree);
 
         return self::stripPositions($tree);

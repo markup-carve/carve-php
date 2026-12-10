@@ -29,7 +29,7 @@ final class NestedEndnotes7134Test extends TestCase
      */
     private static function import(string $html): array
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         return ['source' => $result->source, 'codes' => $result->codes()];
     }

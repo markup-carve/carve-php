@@ -41,7 +41,7 @@ final class UnclosedBlockTrailingBlankPositionTest extends TestCase
     #[DataProvider('positions')]
     public function testEndOffsets(string $source, array $expected): void
     {
-        $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($tree);
         $actual = self::collect($tree);
         foreach ($expected as $type => $end) {

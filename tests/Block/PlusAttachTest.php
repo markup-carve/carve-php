@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Fixer;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -34,14 +35,14 @@ final class PlusAttachTest extends TestCase
     public function testPlusAfterAnOpenBodyTakesEffect(string $input, string $plusFree): void
     {
         $this->assertSame($plusFree, Fixer::fix($input, []));
-        $this->assertSame(Carve::toHtml($plusFree), Carve::toHtml($input));
+        $this->assertSame(Carve::render($plusFree), Carve::render($input));
     }
 
     public function testPlusInsideAnOpenLineBlockIsALazyLine(): void
     {
         $input = "- ::: |\n  a\n+\nb\n";
         $this->assertSame($input, Fixer::fix($input, []));
-        $this->assertStringContainsString("a<br>\n+<br>\nb", Carve::toHtml($input));
+        $this->assertStringContainsString("a<br>\n+<br>\nb", Carve::render($input));
     }
 
     /**
@@ -53,7 +54,7 @@ final class PlusAttachTest extends TestCase
         $input = "> - +\n+\ntail\n";
         $fixed = Fixer::fix($input, []);
         $this->assertSame("> - \\+\n>   tail\n", $fixed);
-        $this->assertSame(Carve::toHtml($input), Carve::toHtml($fixed));
+        $this->assertSame(Carve::render($input), Carve::render($fixed));
     }
 
     public function testProducedPlusBehindABareDotMarkerIsEscaped(): void
@@ -61,19 +62,49 @@ final class PlusAttachTest extends TestCase
         $input = ". +\n+\n- sibling\n";
         $fixed = Fixer::fix($input, []);
         $this->assertSame(". \\+\n- sibling\n", $fixed);
-        $this->assertSame(Carve::toHtml($input), Carve::toHtml($fixed));
+        $this->assertSame(Carve::render($input), Carve::render($fixed));
     }
 
     public function testLayoutReadsRegionLinesAsIndented(): void
     {
-        $nodes = Carve::parseWithLayout("- a\n+\nText\n")->layout['nodes'];
+        $nodes = Carve::parseWithLayout("- a\n+\nText\n")->layout->toArray()['nodes'];
         $item = array_values(array_filter($nodes, static fn (array $n): bool => $n['path'] === '/children/0/children/0'));
         $this->assertSame('indent', $item[0]['continuationStyle']);
     }
 
     public function testUpgradeLintSkipsLiteralPlusInFence(): void
     {
-        $codes = array_map(static fn ($d): string => $d->code, Carve::lint("```\n+\n```\n", ['upgrade' => true]));
+        $codes = array_map(static fn ($d): string => $d->code, Carve::lint("```\n+\n```\n", Opts::of(['upgrade' => true])));
         $this->assertNotContains('deprecated-continuation-marker', $codes);
+    }
+
+    /**
+     * C2-W-103: the finding carries the path of the block that reads the plus as text, as in carve-php 0.2.0.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function legacyPlusPaths(): array
+    {
+        return [
+            'lazy line of a quoted paragraph' => ["> q\n+\n", '/children/0/children/0'],
+            'paragraph after a list' => ["- a\n\n+\nb\n", '/children/1'],
+            'own paragraph' => ["+\n", '/children/0'],
+            'item body line' => ["- a\n  +\n", '/children/0/children/0/children/0'],
+            'item in a quote' => ["> - a\n>   +\n> b\n", '/children/0/children/0/children/0/children/0'],
+            'item marker line' => ["- +\n", '/children/0/children/0/children/0'],
+            'nested quote' => ["> > x\n> > +\n", '/children/0/children/0/children/0'],
+        ];
+    }
+
+    #[DataProvider('legacyPlusPaths')]
+    public function testUpgradeLintReportsThePathOfTheLegacyPlus(string $input, string $path): void
+    {
+        $paths = [];
+        foreach (Carve::lint($input, Opts::of(['upgrade' => true])) as $diagnostic) {
+            if ($diagnostic->code === 'deprecated-continuation-marker') {
+                $paths[] = $diagnostic->path;
+            }
+        }
+        $this->assertSame([$path], $paths);
     }
 }

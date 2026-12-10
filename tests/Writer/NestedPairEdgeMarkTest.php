@@ -41,7 +41,7 @@ final class NestedPairEdgeMarkTest extends TestCase
                 ],
             ],
         ];
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame([], $result->codes());
         $this->assertSame("*b \\*/\\*/*\n", $result->source);
@@ -51,11 +51,11 @@ final class NestedPairEdgeMarkTest extends TestCase
     public function testTheTreeIsWrittenAndReadsBack(string $outer, string $inner, string $value, string $expected): void
     {
         $children = [['type' => $outer, 'children' => [['type' => $inner, 'children' => [['type' => 'text', 'value' => $value]]]]]];
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame([], $result->codes());
         $this->assertSame($expected, $result->source);
-        $back = json_decode(Carve::toJson($result->source), true);
+        $back = json_decode(Carve::encodeTree(Carve::parse($result->source)), true);
         $this->assertIsArray($back);
         $this->assertEquals($tree['children'], self::strip($back)['children']);
     }

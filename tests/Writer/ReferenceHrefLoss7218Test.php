@@ -15,7 +15,7 @@ final class ReferenceHrefLoss7218Test extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'srcByteLength' => 0,
             'children' => [
                 [
@@ -39,6 +39,27 @@ final class ReferenceHrefLoss7218Test extends TestCase
 
         self::assertSame("[t][x]\n\n[x]: /a\n", $written->source);
         self::assertSame([['field-unspellable', '/children/0/children/0/href']], self::entries($written->diagnostics));
+    }
+
+    public function testDecodedLinkPositionSurvivesHrefLoss(): void
+    {
+        $tree = self::tree("[t][x]\n\n[x]: /a\n");
+        $tree['children'][0]['children'][0]['href'] = '/b';
+        $tree['children'][0]['children'][0]['pos'] = [
+            'startLine' => 1,
+            'endLine' => 1,
+            'startColumn' => 4,
+            'endColumn' => 10,
+            'startOffset' => 3,
+            'endOffset' => 9,
+        ];
+
+        $losses = array_values(array_filter(
+            Writer::writeWithDiagnostics($tree)->diagnostics,
+            static fn ($entry): bool => $entry->path === '/children/0/children/0/href',
+        ));
+        self::assertCount(1, $losses);
+        self::assertSame([3, 9], [$losses[0]->range?->startOffset, $losses[0]->range?->endOffset]);
     }
 
     public function testFirstDefinitionWinsAndSourceOnlyWriteRefuses(): void
@@ -234,7 +255,7 @@ final class ReferenceHrefLoss7218Test extends TestCase
      */
     private static function tree(string $source): array
     {
-        $tree = json_decode(Carve::toJson($source), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
         self::assertIsArray($tree);
 
         return $tree;

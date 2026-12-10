@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -29,7 +30,7 @@ final class MarkdownSocialPortTest extends TestCase
      */
     private static function markdown(string $source, array $options = []): string
     {
-        return (new MarkdownExporter())->export(Carve::parse($source), $options)->output;
+        return (new MarkdownExporter())->export(Carve::parse($source), Opts::of($options))->output;
     }
 
     public function testResolverDestinationReachesTheMarkdownRenderer(): void
@@ -38,7 +39,7 @@ final class MarkdownSocialPortTest extends TestCase
         // testResolverDestinationReachesTheMarkdownRenderer.
         $social = ['mentionUrl' => '/fallback/{name}', 'resolveMention' => static fn (): string => '/people/42'];
         self::assertSame("[@alice](/people/42)\n", self::markdown('@alice', ['social' => $social]));
-        self::assertSame("[@alice](/people/42)\n", Carve::writeTo('markdown', Carve::parse('@alice'), ['social' => $social]));
+        self::assertSame("[@alice](/people/42)\n", Carve::writeTo('markdown', Carve::parse('@alice'), Opts::of(['social' => $social])));
     }
 
     public function testTagTemplateAndBareTextWithoutUrl(): void
@@ -59,7 +60,7 @@ final class MarkdownSocialPortTest extends TestCase
     {
         $social = ['resolveMention' => static fn (): string => 'javascript:alert(1)'];
         $options = ['social' => $social, 'urlPolicy' => ['deny' => ['javascript']]];
-        $result = (new MarkdownExporter())->export(Carve::parse('@alice'), $options);
+        $result = (new MarkdownExporter())->export(Carve::parse('@alice'), Opts::of($options));
         self::assertSame("[@alice]()\n", $result->output);
         self::assertSame(['destination-denied'], $result->codes());
         $options = ['social' => $social, 'urlPolicy' => ['deny' => ['javascript']], 'profile' => 'comment'];
@@ -76,15 +77,15 @@ final class MarkdownSocialPortTest extends TestCase
     {
         try {
             self::markdown('@a', ['social' => ['mentionUrl' => 1]]);
-            self::fail('no OptionError');
-        } catch (OptionError $error) {
+            self::fail('no CarveOptionError');
+        } catch (CarveOptionError $error) {
             self::assertStringContainsString('social', $error->getMessage());
         }
         foreach ([new PlainTextExporter(), new AnsiExporter()] as $exporter) {
             try {
-                $exporter->export(Carve::parse('@a'), ['social' => self::TEMPLATES]);
-                self::fail('no OptionError');
-            } catch (OptionError $error) {
+                $exporter->export(Carve::parse('@a'), Opts::of(['social' => self::TEMPLATES]));
+                self::fail('no CarveOptionError');
+            } catch (CarveOptionError $error) {
                 self::assertStringContainsString('unknown option', $error->getMessage());
             }
         }
@@ -112,9 +113,9 @@ final class MarkdownSocialPortTest extends TestCase
                     foreach ($socials as $social) {
                         foreach ([['', 'full'], ['.', 'comment'], [' z', 'minimal']] as [$tail, $profile]) {
                             $source = $host($kind . $name . $tail) . "\n";
-                            $html = Carve::render($source, ['social' => $social, 'profile' => $profile]);
+                            $html = Carve::render($source, ...Opts::render(['social' => $social, 'profile' => $profile]));
                             $output = self::markdown($source, ['social' => $social, 'profile' => $profile]);
-                            $readBack = Carve::render(Carve::importDocument($output, ['from' => 'gfm'])->source);
+                            $readBack = Carve::render(Carve::importDocument($output, ...Opts::import(['from' => 'gfm']))->source);
                             self::assertSame(self::anchors($html), self::anchors($readBack), $source . "\n" . $output);
                             $checked++;
                         }

@@ -1,0 +1,76 @@
+{
+    "loss": [
+        "<p><b>x</b> <a href=\"\">y</a></p>",
+        {
+            "transform": 1,
+            "render": 1,
+            "mention": 0
+        }
+    ],
+    "loss with a mention resolver": [
+        "<p><b>x</b> <a href=\"\">y</a> <span class=\"mention\"><strong>@ann</strong></span></p>",
+        {
+            "transform": 1,
+            "render": 1,
+            "mention": 1
+        }
+    ],
+    "loss in a list": [
+        "<ul>\n  <li>a x</li>\n</ul>",
+        [
+            {
+                "code": "extension-renderer-failed",
+                "severity": "warning",
+                "channel": "render-loss",
+                "message": "the extension shop.product renderer failed: boom; its fallback is written unresolved",
+                "path": "/children/0/children/0/children/0/children/1",
+                "range": {
+                    "startOffset": 4,
+                    "endOffset": 15
+                }
+            }
+        ],
+        {
+            "transform": 1,
+            "render": 1
+        }
+    ],
+    "claim fallback render": [
+        "<b>x</b>",
+        {
+            "block": 1,
+            "inline": 0
+        }
+    ],
+    "claim fallback renderWithDiagnostics": [
+        "<b>x</b>",
+        {
+            "block": 1,
+            "inline": 0
+        }
+    ],
+    "claim fallback parseWithDiagnostics": [
+        "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[],\"fallback\":[{\"attrs\":{\"classes\":[\"box\"]},\"children\":[{\"children\":[{\"attrs\":{\"classes\":[\"ext-product\"]},\"children\":[{\"pos\":{\"endColumn\":11,\"endLine\":2,\"endOffset\":18,\"startColumn\":10,\"startLine\":2,\"startOffset\":17},\"type\":\"text\",\"value\":\"x\"}],\"pos\":{\"endColumn\":12,\"endLine\":2,\"endOffset\":19,\"startColumn\":1,\"startLine\":2,\"startOffset\":8},\"type\":\"span\"}],\"pos\":{\"endColumn\":12,\"endLine\":2,\"endOffset\":19,\"startColumn\":1,\"startLine\":2,\"startOffset\":8},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":23,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"div\"}],\"name\":\"media.box\",\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":23,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"source\":{\"body\":\":product[x]\\n\",\"form\":\"div\",\"name\":\"box\"},\"type\":\"block_extension\",\"version\":\"1\"}],\"extensions\":[{\"name\":\"media.box\",\"required\":false,\"slots\":[],\"version\":\"1\"}],\"srcByteLength\":24,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        {
+            "block": 1,
+            "inline": 0
+        }
+    ],
+    "nested claims": [
+        "<o><i>i</i></o>\n<o></o>",
+        [
+            "outer",
+            "inner",
+            "outer"
+        ]
+    ],
+    "claims in different orders": [
+        "<o><i><p>inside</p></i></o>\n<i><p>outside</p></i>\n<b>bad</b>",
+        [
+            "outer",
+            "inside",
+            "outside",
+            "bad"
+        ]
+    ]
+}

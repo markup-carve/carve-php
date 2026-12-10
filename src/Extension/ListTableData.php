@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 
 /**
  * Internal: the rows of a list table with what its cells read.
@@ -16,7 +16,7 @@ final class ListTableData
     /**
      * @param array<array<\MarkupCarve\Carve\Extension\ListTableCell>> $rows
      * @param array<bool> $rowHeads
-     * @param \MarkupCarve\Carve\Attrs|null $attrs
+     * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param int $head
      * @param int $headCols
      * @param int $width
@@ -26,7 +26,7 @@ final class ListTableData
     public function __construct(
         public readonly array $rows,
         public readonly array $rowHeads,
-        public readonly ?Attrs $attrs,
+        public readonly ?Attributes $attrs,
         public readonly int $head,
         public readonly int $headCols,
         public readonly int $width,

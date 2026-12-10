@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -64,11 +63,11 @@ final class OpenerAcrossTextNodesTest extends TestCase
     #[DataProvider('cases')]
     public function testTheOpenerIsEscaped(array $block, string $source): void
     {
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$block]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$block]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->diagnostics);
-        $read = TreeEncoder::decoded(Carve::parse($source));
+        $read = json_decode(Carve::encodeTree(Carve::parse($source, null, false)), true, 4096, JSON_THROW_ON_ERROR);
         $this->assertSame(self::shape([$block]), self::shape(is_array($read['children'] ?? null) ? $read['children'] : []));
     }
 

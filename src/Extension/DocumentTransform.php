@@ -11,11 +11,15 @@ use Closure;
  */
 final class DocumentTransform
 {
+    public readonly ViewTransform $transform;
+
     /**
      * @param string $name
-     * @param \Closure(\MarkupCarve\Carve\Node): \MarkupCarve\Carve\Node $run
+     * @param \MarkupCarve\Carve\Extension\ViewTransform|\Closure $transform A closure has the shape of
+     *   `ViewTransform::transform()`.
      */
-    public function __construct(public readonly string $name, public readonly Closure $run)
+    public function __construct(public readonly string $name, ViewTransform|Closure $transform)
     {
+        $this->transform = $transform instanceof Closure ? new ClosureViewTransform($transform) : $transform;
     }
 }

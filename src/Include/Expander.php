@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Include;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Inline\InlineTally;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -41,12 +43,17 @@ final class Expander
      *
      * @param \MarkupCarve\Carve\Options $options
      * @param \MarkupCarve\Carve\Diagnostics\Findings $findings
-     * @param \Closure(string, array<string, string>, bool, array{array<string, true>, array<string, string>, 2?: bool}|null,
-     *     array<string, true>): array{0: \MarkupCarve\Carve\Node,
+     * @param \Closure(string, array<string, string>, bool, \MarkupCarve\Carve\Writer\ReadbackScope|null,
+     *     array<string, true>, \MarkupCarve\Carve\Inline\InlineTally): array{0: \MarkupCarve\Carve\Node,
      *     1: \MarkupCarve\Carve\Diagnostics\Findings} $parse
+     * @param \MarkupCarve\Carve\Inline\InlineTally $tally What the inline pass of each included file read.
      */
-    public function __construct(private Options $options, private Findings $findings, private Closure $parse)
-    {
+    public function __construct(
+        private Options $options,
+        private Findings $findings,
+        private Closure $parse,
+        private InlineTally $tally,
+    ) {
     }
 
     public function expand(Node $root): void
@@ -76,7 +83,7 @@ final class Expander
     private function walk(Node $parent, ?string $from, int $depth, array $ancestors): void
     {
         foreach ($parent->children ?? [] as $child) {
-            if ($child->type !== 'include') {
+            if ($child->kind !== NodeType::IncludeNode) {
                 $this->walk($child, $from, $depth, $ancestors);
 
                 continue;
@@ -158,7 +165,9 @@ final class Expander
     {
         try {
             $resolver = $this->options->includeResolver;
-            $answer = $resolver === null ? ['error' => 'unreadable'] : $resolver($request);
+            $answer = $resolver === null
+                ? ['error' => 'unreadable']
+                : (IncludeReplay::$pending?->answer(serialize($request)) ?? $resolver($request));
         } catch (Throwable) {
             return ['error' => 'include-unreadable'];
         }
@@ -271,11 +280,11 @@ final class Expander
         $inheritedLinks = $this->linkKeys[$from ?? ''] ?? [];
         $whole = null;
         if ($selected !== $content) {
-            [$whole] = ($this->parse)($content, $inherited, true, null, $inheritedLinks);
+            [$whole] = ($this->parse)($content, $inherited, true, null, $inheritedLinks, $this->tally);
             $inherited = self::ownAbbreviations($whole) + $inherited;
             $inheritedLinks = self::ownLinkKeys($whole) + $inheritedLinks;
         }
-        [$document, $notes] = ($this->parse)($selected, $inherited, $offset === 0, null, $inheritedLinks);
+        [$document, $notes] = ($this->parse)($selected, $inherited, $offset === 0, null, $inheritedLinks, $this->tally);
         $this->abbreviations[$id] = self::ownAbbreviations($document) + $inherited;
         $this->linkKeys[$id] = self::ownLinkKeys($document) + $inheritedLinks;
         $this->findings->merge($notes, $id);
@@ -301,7 +310,7 @@ final class Expander
                     continue;
                 }
                 if ($bom !== 0) {
-                    $holder = new Node('document');
+                    $holder = Node::of(NodeType::Document);
                     $holder->children = [$definition];
                     $this->offset($holder, $bom);
                 }
@@ -319,7 +328,7 @@ final class Expander
     {
         $out = [];
         foreach ($document->children ?? [] as $child) {
-            if ($child->type === 'abbreviation_def' && is_string($child->f['key'] ?? null)) {
+            if ($child->kind === NodeType::AbbreviationDef && is_string($child->f['key'] ?? null)) {
                 $out[Chars::fold($child->f['key'])] ??= is_string($child->f['expansion'] ?? null)
                     ? $child->f['expansion'] : '';
             }
@@ -335,7 +344,7 @@ final class Expander
     {
         $out = [];
         foreach ($document->children ?? [] as $child) {
-            if ($child->type === 'link_reference_definition' && is_string($child->f['key'] ?? null)) {
+            if ($child->kind === NodeType::LinkReferenceDefinition && is_string($child->f['key'] ?? null)) {
                 $out[Chars::fold($child->f['key'])] = true;
             }
         }
@@ -349,7 +358,7 @@ final class Expander
         if ($end > 0 && $selected[$end - 1] === "\r" && str_ends_with($selected, "\r\n")) {
             $end--;
         }
-        $code = Node::at('code_block', $start, $start + $end);
+        $code = Node::span(NodeType::CodeBlock, $start, $start + $end);
         $code->f['value'] = $selected === '' ? '' : str_replace("\r\n", "\n", $selected)
             . (str_ends_with($selected, "\n") ? '' : "\n");
         if (is_string($syntax)) {
@@ -401,7 +410,7 @@ final class Expander
      */
     private function tableMode(Node $node, array $options): bool
     {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
 
         return isset($options['code']) && in_array($options['code'], ['csv', 'tsv'], true)
             && $attrs instanceof Attrs && $attrs->exact('table') !== null;
@@ -501,10 +510,32 @@ final class Expander
                 $node->start += $delta;
                 $node->end += $delta;
             }
-            foreach ($node->children ?? [] as $child) {
-                $stack[] = $child;
+            $attrs = $node->f['attrs'] ?? null;
+            if ($attrs instanceof Attrs && $attrs->idRange !== null) {
+                $attrs->idRange = [$attrs->idRange[0] + $delta, $attrs->idRange[1] + $delta];
+            }
+            array_push($stack, ...$this->inside($node));
+        }
+    }
+
+    /**
+     * The nodes a node holds: its children and the nodes in its fields that the included file holds, such as a caption
+     * or a title (C2-N-069). A caption copied from the directive has no range and stays the including file's.
+     *
+     * @return array<\MarkupCarve\Carve\Node>
+     */
+    private function inside(Node $node): array
+    {
+        $out = $node->children ?? [];
+        foreach ($node->f as $value) {
+            foreach ($value instanceof Node ? [$value] : (is_array($value) && array_is_list($value) ? $value : []) as $item) {
+                if ($item instanceof Node && $item->start >= 0) {
+                    $out[] = $item;
+                }
             }
         }
+
+        return $out;
     }
 
     /**
@@ -519,9 +550,7 @@ final class Expander
             $node = array_pop($stack);
             $node->file = $file;
             $node->includeChain = $chain;
-            foreach ($node->children ?? [] as $child) {
-                $stack[] = $child;
-            }
+            array_push($stack, ...$this->inside($node));
         }
     }
 }

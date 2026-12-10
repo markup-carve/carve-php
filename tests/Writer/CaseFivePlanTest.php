@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Linearity;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -45,15 +46,15 @@ final class CaseFivePlanTest extends TestCase
     public function testImportsWriteTheEscapes(): void
     {
         $expected = "\\[a [b\\] c](x) \\[a [b\\] c](x)\n";
-        $this->assertSame($expected, Carve::importHtml('<p>[a <a href="x">b] c</a> [a <a href="x">b] c</a></p>')->source);
-        $this->assertSame($expected, Carve::importDocument("[a [b] c](x) [a [b] c](x)\n", ['from' => 'djot'])->source);
+        $this->assertSame($expected, Carve::importDocument('<p>[a <a href="x">b] c</a> [a <a href="x">b] c</a></p>')->source);
+        $this->assertSame($expected, Carve::importDocument("[a [b] c](x) [a [b] c](x)\n", ...Opts::import(['from' => 'djot']))->source);
     }
 
     public function testWriteIsLinear(): void
     {
         $small = Carve::parse(str_repeat('\\[a [b\\] c](x) ', 40) . "\n");
         $large = Carve::parse(str_repeat('\\[a [b\\] c](x) ', 320) . "\n");
-        $excess = Linearity::excess(static fn () => Carve::write($small), static fn () => Carve::write($large), 8, 1);
+        $excess = Linearity::excess(static fn () => Carve::write(Opts::doc($small)), static fn () => Carve::write(Opts::doc($large)), 8, 1);
 
         $this->assertLessThanOrEqual(Linearity::LIMIT, $excess);
     }

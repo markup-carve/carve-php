@@ -36,14 +36,14 @@ final class SwallowedNoteSettleTest extends TestCase
     #[DataProvider('notes')]
     public function testLaterNoteForms(string $input, string $paragraph, string $note): void
     {
-        $html = Carve::toHtml($input);
+        $html = Carve::render($input);
         $this->assertStringStartsWith('<p>' . $paragraph . "</p>\n", $html);
         $this->assertStringContainsString("<li id=\"fn1\">\n      <p>" . $note . '<a href="#fnref1"', $html);
     }
 
     public function testUnclosedRunKeepsItsDepth(): void
     {
-        $html = Carve::toHtml(str_repeat('^[*', 101) . 'x*');
+        $html = Carve::render(str_repeat('^[*', 101) . 'x*');
         $this->assertSame(50, substr_count($html, '<strong>'));
     }
 }

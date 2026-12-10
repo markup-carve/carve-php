@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use HashContext;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Writer\Kinds;
 
 /**
  * C2-A-161, C2-A-162: whether two trees, as decoded JSON arrays, are the same document.
@@ -20,16 +22,16 @@ final class TreeEquality
     private const FEED_CHUNK = 65536;
 
     /**
+     * @var int Layouts `$layouts` holds before it is emptied: object keys a document writes itself make new shapes.
+     */
+    private const LAYOUT_LIMIT = 4096;
+
+    /**
      * `layout()` and the field names it was made for, by node type, the conditions `skipped()` reads and the names.
      *
      * @var array<string, array{string, array<string|int, string>, array<int, string|int>}>
      */
     private static array $layouts = [];
-
-    /**
-     * The buffer length at which `feed()` hands the bytes to the hash.
-     */
-    private static int $chunk = self::FEED_CHUNK;
 
     /**
      * @param mixed $a
@@ -67,7 +69,7 @@ final class TreeEquality
     {
         $context = hash_init('xxh128');
         $buffer = '';
-        self::feed($context, $buffer, $value, false);
+        self::feed($context, $buffer, $value, false, self::FEED_CHUNK);
         hash_update($context, $buffer);
 
         return hash_final($context);
@@ -86,19 +88,14 @@ final class TreeEquality
     public static function fingerprintParts(array $tree, array $stop): array
     {
         $type = $tree['type'] ?? null;
-        if (!is_string($type)) {
+        $type = $type instanceof NodeType ? $type->value : (is_string($type) ? $type : null);
+        if ($type === null) {
             return [self::fingerprint($tree), []];
         }
         $context = hash_init('xxh128');
         $stream = '';
         $ranges = [];
-        // The parts are hashed from the stream, so it is not handed on in pieces.
-        self::$chunk = PHP_INT_MAX;
-        try {
-            self::feedParts($context, $stream, $tree, $type, false, '', $stop, $ranges);
-        } finally {
-            self::$chunk = self::FEED_CHUNK;
-        }
+        self::feedParts($context, $stream, $tree, $type, false, '', $stop, $ranges);
         $parts = [];
         foreach ($ranges as $path => [$start, $end]) {
             $parts[$path] = hash('xxh128', substr($stream, $start, $end - $start));
@@ -116,7 +113,7 @@ final class TreeEquality
     private static function sameValues(mixed $a, mixed $b, bool $marksA, bool $marksB): bool
     {
         if (!is_array($a) || !is_array($b)) {
-            return $a === $b;
+            return $a === $b || ($a instanceof NodeType && $a->value === $b) || ($b instanceof NodeType && $b->value === $a);
         }
         $list = array_is_list($a);
         if ($list !== array_is_list($b)) {
@@ -161,8 +158,10 @@ final class TreeEquality
         if (!isset($a['children']) && self::identicalLeaves($a, $b)) {
             return true;
         }
-        $typeA = is_string($a['type'] ?? null) ? $a['type'] : null;
-        $typeB = is_string($b['type'] ?? null) ? $b['type'] : null;
+        $typeA = $a['type'] ?? null;
+        $typeA = $typeA instanceof NodeType ? $typeA->value : (is_string($typeA) ? $typeA : null);
+        $typeB = $b['type'] ?? null;
+        $typeB = $typeB instanceof NodeType ? $typeB->value : (is_string($typeB) ? $typeB : null);
         if ($typeA === 'table') {
             $marksA = self::hasSpanMarks($a);
         }
@@ -171,11 +170,11 @@ final class TreeEquality
         }
         $count = 0;
         foreach ($a as $name => $item) {
-            if ($typeA !== null && self::skipped($a, $typeA, (string)$name, $marksA)) {
+            if ($typeA !== null && self::skipped($typeA, (string)$name, isset($a['key']), $marksA)) {
                 continue;
             }
             if (
-                !array_key_exists($name, $b) || ($typeB !== null && self::skipped($b, $typeB, (string)$name, $marksB))
+                !array_key_exists($name, $b) || ($typeB !== null && self::skipped($typeB, (string)$name, isset($b['key']), $marksB))
                 || !self::sameValues($item, $b[$name], $marksA, $marksB)
             ) {
                 return false;
@@ -183,7 +182,7 @@ final class TreeEquality
             $count++;
         }
         foreach ($b as $name => $_) {
-            if ($typeB === null || !self::skipped($b, $typeB, (string)$name, $marksB)) {
+            if ($typeB === null || !self::skipped($typeB, (string)$name, isset($b['key']), $marksB)) {
                 $count--;
             }
         }
@@ -203,10 +202,12 @@ final class TreeEquality
         if (isset($a['children']) || isset($b['children'])) {
             return false;
         }
-        if (is_string($a['type'] ?? null)) {
+        $typeA = $a['type'] ?? null;
+        if ($typeA instanceof NodeType || is_string($typeA)) {
             unset($a['pos']);
         }
-        if (is_string($b['type'] ?? null)) {
+        $typeB = $b['type'] ?? null;
+        if ($typeB instanceof NodeType || is_string($typeB)) {
             unset($b['pos']);
         }
 
@@ -221,12 +222,11 @@ final class TreeEquality
      * @param string $buffer
      * @param mixed $value
      * @param bool $spanMarks
-     *
-     * @return void
+     * @param int $chunk The buffer length at which the bytes go to the hash; the parts keep the whole stream.
      */
-    private static function feed(HashContext $context, string &$buffer, mixed $value, bool $spanMarks): void
+    public static function feed(HashContext $context, string &$buffer, mixed $value, bool $spanMarks, int $chunk): void
     {
-        if (strlen($buffer) > self::$chunk) {
+        if (strlen($buffer) > $chunk) {
             hash_update($context, $buffer);
             $buffer = '';
         }
@@ -242,13 +242,14 @@ final class TreeEquality
                 if (is_string($item)) {
                     $buffer .= 's:' . strlen($item) . ':"' . $item . '";';
                 } else {
-                    self::feed($context, $buffer, $item, $spanMarks);
+                    self::feed($context, $buffer, $item, $spanMarks, $chunk);
                 }
             }
 
             return;
         }
-        $type = is_string($value['type'] ?? null) ? $value['type'] : null;
+        $type = $value['type'] ?? null;
+        $type = $type instanceof NodeType ? $type->value : (is_string($type) ? $type : null);
         if ($type === 'table') {
             $spanMarks = self::hasSpanMarks($value);
         }
@@ -259,8 +260,10 @@ final class TreeEquality
             $item = $value[$name];
             if (is_string($item)) {
                 $buffer .= 's:' . strlen($item) . ':"' . $item . '";';
+            } elseif ($item instanceof NodeType) {
+                $buffer .= 's:' . strlen($item->value) . ':"' . $item->value . '";';
             } else {
-                self::feed($context, $buffer, $item, $spanMarks);
+                self::feed($context, $buffer, $item, $spanMarks, $chunk);
             }
         }
     }
@@ -304,8 +307,10 @@ final class TreeEquality
                 $own = $own || $name === 'children';
                 if (is_string($item)) {
                     $stream .= 's:' . strlen($item) . ':"' . $item . '";';
+                } elseif ($item instanceof NodeType) {
+                    $stream .= 's:' . strlen($item->value) . ':"' . $item->value . '";';
                 } else {
-                    self::feed($context, $stream, $item, $spanMarks);
+                    self::feed($context, $stream, $item, $spanMarks, PHP_INT_MAX);
                 }
 
                 continue;
@@ -313,14 +318,15 @@ final class TreeEquality
             $stream .= 'l' . count($item) . ':';
             foreach ($item as $k => $child) {
                 $childType = is_array($child) ? $child['type'] ?? null : null;
-                if (is_array($child) && is_string($childType) && !isset($stop[$childType]) && is_array($child['children'] ?? null)) {
+                $childType = $childType instanceof NodeType ? $childType->value : (is_string($childType) ? $childType : null);
+                if (is_array($child) && $childType !== null && !isset($stop[$childType]) && is_array($child['children'] ?? null)) {
                     self::feedParts($context, $stream, $child, $childType, $spanMarks, $path . '/children/' . $k, $stop, $ranges);
                 } elseif (is_string($child)) {
                     $own = true;
                     $stream .= 's:' . strlen($child) . ':"' . $child . '";';
                 } else {
                     $own = true;
-                    self::feed($context, $stream, $child, $spanMarks);
+                    self::feed($context, $stream, $child, $spanMarks, PHP_INT_MAX);
                 }
             }
         }
@@ -348,6 +354,9 @@ final class TreeEquality
         $kept = self::$layouts[$shape] ?? null;
         // A key may hold the separator, so the kept layout is used only for the same keys.
         if ($kept === null || $kept[2] !== $keys) {
+            if (count(self::$layouts) >= self::LAYOUT_LIMIT) {
+                self::$layouts = [];
+            }
             $kept = self::$layouts[$shape] = [...self::layout($value, $type, $spanMarks), $keys];
         }
 
@@ -367,7 +376,7 @@ final class TreeEquality
     {
         $names = [];
         foreach ($value as $name => $_) {
-            if ($type === null || !self::skipped($value, $type, (string)$name, $spanMarks)) {
+            if ($type === null || !self::skipped($type, (string)$name, isset($value['key']), $spanMarks)) {
                 $names[$name] = is_string($name) ? 's:' . strlen($name) . ':"' . $name . '";' : 'i:' . $name . ';';
             }
         }
@@ -385,7 +394,8 @@ final class TreeEquality
     {
         $text = false;
         foreach ($list as $item) {
-            $isText = is_array($item) && ($item['type'] ?? null) === 'text';
+            $kind = is_array($item) ? $item['type'] ?? null : null;
+            $isText = $kind === NodeType::Text || $kind === 'text';
             if ($isText && $text) {
                 return true;
             }
@@ -406,18 +416,19 @@ final class TreeEquality
     public static function normalize(mixed $value, bool $spanMarks = false): mixed
     {
         if (!is_array($value)) {
-            return $value;
+            return $value instanceof NodeType ? $value->value : $value;
         }
         if (array_is_list($value)) {
             return array_map(static fn (mixed $item): mixed => self::normalize($item, $spanMarks), self::coalesced($value));
         }
-        $type = is_string($value['type'] ?? null) ? $value['type'] : null;
+        $type = $value['type'] ?? null;
+        $type = $type instanceof NodeType ? $type->value : (is_string($type) ? $type : null);
         if ($type === 'table') {
             $spanMarks = self::hasSpanMarks($value);
         }
         $out = [];
         foreach ($value as $name => $item) {
-            if ($type !== null && self::skipped($value, $type, (string)$name, $spanMarks)) {
+            if ($type !== null && self::skipped($type, (string)$name, isset($value['key']), $spanMarks)) {
                 continue;
             }
             $out[$name] = self::normalize($item, $spanMarks);
@@ -428,14 +439,9 @@ final class TreeEquality
     }
 
     /**
-     * @param array<mixed> $node
-     * @param string $type
-     * @param string $name
-     * @param bool $spanMarks
-     *
-     * @return bool
+     * Whether equality skips the field `$name` of a node of `$type`, which holds a `key` or not.
      */
-    private static function skipped(array $node, string $type, string $name, bool $spanMarks): bool
+    public static function skipped(string $type, string $name, bool $hasKey, bool $spanMarks): bool
     {
         if ($name === 'pos' || $name === 'segments' || $name === 'srcByteLength') {
             return true;
@@ -444,7 +450,7 @@ final class TreeEquality
 
         return match ($when) {
             null => false,
-            'reference use' => isset($node['key']),
+            'reference use' => $hasKey,
             'derived from authored span mark' => $spanMarks,
             default => true,
         };
@@ -463,8 +469,8 @@ final class TreeEquality
         $last = -1;
         foreach ($list as $item) {
             if (
-                $last >= 0 && is_array($item) && ($item['type'] ?? null) === 'text'
-                && is_array($out[$last]) && ($out[$last]['type'] ?? null) === 'text'
+                $last >= 0 && is_array($item) && Kinds::name($item) === 'text'
+                && is_array($out[$last]) && Kinds::name($out[$last]) === 'text'
             ) {
                 $out[$last]['value'] = self::str($out[$last]['value'] ?? '') . self::str($item['value'] ?? '');
 
@@ -494,7 +500,7 @@ final class TreeEquality
         foreach (self::listOf($table) as $group) {
             foreach (self::listOf($group) as $row) {
                 foreach (self::listOf($row) as $cell) {
-                    if (is_array($cell) && ($cell['type'] ?? null) === 'table_cell' && isset($cell['span'])) {
+                    if (is_array($cell) && Kinds::name($cell) === 'table_cell' && isset($cell['span'])) {
                         return true;
                     }
                 }

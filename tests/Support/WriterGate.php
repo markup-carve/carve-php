@@ -125,7 +125,7 @@ final class WriterGate
      */
     public static function tree(string $source): array
     {
-        $tree = json_decode(Carve::toJson($source), true, 100000, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 100000, JSON_THROW_ON_ERROR);
 
         return is_array($tree) ? $tree : [];
     }
@@ -146,7 +146,7 @@ final class WriterGate
                 $inputs[(string)$example['id']] = $example['input'];
             }
         }
-        $cases = json_decode((string)file_get_contents($dir . '/clause-cases.json'), true, 512, JSON_THROW_ON_ERROR);
+        $cases = json_decode((string)file_get_contents($dir . '/clause-cases.json'), true, 4096, JSON_THROW_ON_ERROR);
         foreach (is_array($cases) ? $cases['cases'] : [] as $case) {
             if (is_string($case['input'] ?? null)) {
                 $inputs[(string)$case['id']] = $case['input'];

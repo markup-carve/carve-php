@@ -46,13 +46,13 @@ final class LineBlockLazyInterrupterTest extends TestCase
     #[DataProvider('sources')]
     public function testTheStanzaEndsBeforeAnInterrupter(string $source, string $expected): void
     {
-        $this->assertSame($expected, Carve::toHtml($source));
+        $this->assertSame($expected, Carve::render($source));
     }
 
     public function testACommentAfterTheStanzaIsKept(): void
     {
         $doc = Carve::parse("- ::: |\n  a\n\n%% c\n");
-        $types = array_map(static fn ($node): string => $node->type, $doc->children ?? []);
+        $types = array_map(static fn ($node): string => $node->type()->value, $doc->children);
 
         $this->assertSame(['list', 'comment'], $types);
     }

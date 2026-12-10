@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Cli\Command;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class ApiAuditCompatibilityTest extends TestCase
@@ -15,11 +17,11 @@ final class ApiAuditCompatibilityTest extends TestCase
     public function testHtmlImportRefusesUnknownAndRetiredOptions(): void
     {
         foreach (['surprise', 'alignmentClasses', 'maxDiagnostics'] as $name) {
-            foreach ([Carve::importHtml(...), Carve::importDocument(...)] as $import) {
+            foreach ([HtmlImporter::import(...)] as $import) {
                 try {
                     $import('<p>x</p>', [$name => true]);
                     self::fail('accepted ' . $name);
-                } catch (OptionError $error) {
+                } catch (CarveOptionError $error) {
                     self::assertStringContainsString($name, $error->getMessage());
                     if ($name === 'maxDiagnostics') {
                         self::assertStringContainsString('maxLosses', $error->getMessage());
@@ -36,7 +38,7 @@ final class ApiAuditCompatibilityTest extends TestCase
     {
         self::assertSame(
             "{#custom}\n= Heading\n",
-            Carve::importDocument("# Heading\n", ['from' => 'djot', 'preserveHeadingIds' => ['custom']])->source,
+            Carve::importDocument("# Heading\n", ...Opts::import(['from' => 'djot', 'preserveHeadingIds' => ['custom']]))->source,
         );
     }
 
@@ -44,13 +46,13 @@ final class ApiAuditCompatibilityTest extends TestCase
     {
         $renderer = new ProseMirrorRenderer();
         $tree = Carve::parse('x');
-        self::assertStringNotContainsString("\n", $renderer->renderJson($tree));
-        self::assertStringContainsString("\n", $renderer->renderJson($tree, JSON_PRETTY_PRINT));
+        self::assertStringNotContainsString("\n", $renderer->renderJson(Opts::document($tree)));
+        self::assertStringContainsString("\n", $renderer->renderJson(Opts::document($tree), JSON_PRETTY_PRINT));
     }
 
     public function testSourceLessCliDiagnosticHasNoInventedCoordinates(): void
     {
-        $tree = '{"type":"document","astVersion":"2.0","children":[{"type":"raw_block","format":"latex","value":"x\\n"}]}';
+        $tree = '{"type":"document","astVersion":"3.0","children":[{"type":"raw_block","format":"latex","value":"x\\n"}]}';
         [$status, , $error] = self::cli(['render', '--from-ast', '-'], $tree);
         self::assertSame(0, $status);
         self::assertStringContainsString('<stdin>: warning raw-format-dropped', $error);

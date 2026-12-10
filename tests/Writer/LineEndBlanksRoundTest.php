@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -84,17 +85,17 @@ final class LineEndBlanksRoundTest extends TestCase
         $moved = static fn (mixed $entry): mixed => is_array($entry) && ($entry['path'] ?? null) === '/children/0/children/4'
             ? ['path' => '/children/0/children/5'] + $entry
             : $entry;
-        $layout = Carve::parseWithLayout($source)->layout;
+        $layout = Carve::parseWithLayout($source)->layout->toArray();
         $layout['nodes'] = array_map($moved, (array)$layout['nodes']);
         $text = ['type' => 'text', 'value' => ' '];
-        $tree = TreeEncoder::decodedForWriter(Carve::parse($source));
+        $tree = (new ReadonlyInput())->tree(Carve::parse($source, null, false));
         $paragraph = (array)((array)$tree['children'])[0];
         $inlines = (array)$paragraph['children'];
         array_splice($inlines, 3, 0, [$text]);
         $paragraph['children'] = $inlines;
         $tree['children'] = [$paragraph, ...array_slice((array)$tree['children'], 1)];
 
-        $result = Writer::writeWithDiagnostics($tree, $layout);
+        $result = Writer::writeWithDiagnostics($tree, WriterTree::layout($layout));
 
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($source, $result->source);

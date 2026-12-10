@@ -40,6 +40,7 @@ final class TableGenerator
         self::optionTables($load, $consts);
         self::markTables($load, $consts);
         self::diagnosticTables($load, $consts);
+        self::lintTables($load, $consts);
 
         foreach (self::inlineTables($load) as $name => $row) {
             $consts[$name] = $row;
@@ -487,6 +488,45 @@ final class TableGenerator
             . ' and render-loss code', $codes,
         ];
         $consts['INCLUDE_OPTIONS'] = ['C2-B-205 include-options.json', self::stripClauses($include['options'] ?? $include)];
+    }
+
+    /**
+     * @param \Closure(string): array<string, mixed> $load
+     * @param array<string, array{0: string, 1: mixed}> $consts
+     *
+     * @return void
+     */
+    private static function lintTables(Closure $load, array &$consts): void
+    {
+        $catalog = [];
+        foreach ($load('lint-rules')['rules'] as $rule) {
+            if (($rule['channel'] ?? null) === 'lint' && is_string($rule['id'] ?? null)) {
+                $catalog[$rule['id']] = [
+                    'severity' => is_string($rule['severity'] ?? null) ? $rule['severity'] : 'warning',
+                    'default' => is_string($rule['default'] ?? null) ? $rule['default'] : null,
+                    'status' => is_string($rule['status'] ?? null) ? $rule['status'] : null,
+                ];
+            }
+        }
+        $consts['LINT_CATALOG'] = ['C2-W-103 lint-rules.json: severity, default and status of each lint rule', $catalog];
+        $slots = [];
+        foreach ($load('node-slots')['nodes'] as $name => $paths) {
+            $core = array_values(array_filter(
+                $paths,
+                static fn (mixed $slot): bool => is_string($slot) && !str_starts_with($slot, 'metadata.'),
+            ));
+            if (in_array('title', $core, true)) {
+                $core = array_merge(['title'], array_values(array_diff($core, ['title'])));
+            }
+            $slots[(string)$name] = array_map(static fn (string $slot): array => $slot === 'slots.*'
+                ? [null, '']
+                : [explode('.', $slot), '/' . str_replace('.', '/', $slot)], $core);
+        }
+        $consts['LINT_NODE_SLOTS'] = [
+            'C2-A-025 node-slots.json: the slots of each node type, title first, without metadata slots;'
+            . ' each slot as its path parts and its path suffix, `slots.*` as [null, \'\']',
+            $slots,
+        ];
     }
 
     /**

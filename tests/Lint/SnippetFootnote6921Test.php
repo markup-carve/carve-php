@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -36,8 +37,8 @@ final class SnippetFootnote6921Test extends TestCase
             'child note not visible to parent snippet' => [
                 "{\$s}: [^n]\n\n{{ \$s }}\n\n{{ child.crv }}",
                 ['child.crv' => '[^n]: Note'], [
-                    ['unused-footnote-definition', 'child.crv'],
                     ['unresolved-footnote', ''],
+                    ['unused-footnote-definition', 'child.crv'],
                 ],
             ],
             'unused child snippet does not use parent note' => [
@@ -72,7 +73,7 @@ final class SnippetFootnote6921Test extends TestCase
             'includes' => static fn (array $request): ?array => isset($files[$request['path']])
                 ? ['text' => $files[$request['path']], 'id' => $request['path']] : null,
         ];
-        $actual = array_map(static fn (Diagnostic $d): array => [$d->code, $d->file ?? ''], Carve::lint($source, $options));
+        $actual = array_map(static fn (Diagnostic $d): array => [$d->code, $d->file ?? ''], Carve::lint($source, Opts::of($options)));
         $codes = ['unresolved-footnote', 'unused-footnote-definition'];
         $actual = array_values(array_filter($actual, static fn (array $entry): bool => in_array($entry[0], $codes, true)));
 

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Merge;
 /**
  * Whether repeated id-free siblings lack a shared exact anchor, so no pairing is safe (carve#7665 decision 2).
  *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  * @internal
  */
 final class DuplicateCheck
@@ -37,28 +38,29 @@ final class DuplicateCheck
     private array $anchorPrefix = [0];
 
     /**
-     * @var array<int, null|bool|int|float|string|array<mixed>|\stdClass>
+     * @var array<int, Json>
      */
     private readonly array $base;
 
     /**
-     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $base
-     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $ours
-     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $theirs
+     * @param \MarkupCarve\Carve\Merge\JsonValue $json
+     * @param array<int, Json> $base
+     * @param array<int, Json> $ours
+     * @param array<int, Json> $theirs
      */
-    public function __construct(array $base, array $ours, array $theirs)
+    public function __construct(private readonly JsonValue $json, array $base, array $ours, array $theirs)
     {
         $this->base = array_values($base);
         foreach ($base as $at => $value) {
-            $key = JsonValue::signature($value);
-            $same = JsonValue::equal($value, JsonValue::at($ours, $at)) && JsonValue::equal($value, JsonValue::at($theirs, $at));
+            $key = $this->json->signature($value);
+            $same = $this->json->equal($value, $this->json->at($ours, $at)) && $this->json->equal($value, $this->json->at($theirs, $at));
             $this->stable[$key] = ($this->stable[$key] ?? true) && $same;
         }
-        $this->baseCounts = JsonValue::signatureCounts($base);
-        $this->oursCounts = JsonValue::signatureCounts($ours);
-        $this->theirsCounts = JsonValue::signatureCounts($theirs);
+        $this->baseCounts = $this->json->signatureCounts($base);
+        $this->oursCounts = $this->json->signatureCounts($ours);
+        $this->theirsCounts = $this->json->signatureCounts($theirs);
         foreach ($base as $value) {
-            $key = JsonValue::signature($value);
+            $key = $this->json->signature($value);
             $unique = $this->baseCounts[$key] === 1 && ($this->oursCounts[$key] ?? 0) === 1 && ($this->theirsCounts[$key] ?? 0) === 1;
             $this->anchorPrefix[] = $this->anchorPrefix[count($this->anchorPrefix) - 1] + ($unique ? 1 : 0);
         }
@@ -68,10 +70,10 @@ final class DuplicateCheck
     {
         $seen = [];
         foreach ($this->base as $at => $item) {
-            if (JsonValue::id($item) !== null) {
+            if ($this->json->id($item) !== null) {
                 continue;
             }
-            $key = JsonValue::signature($item);
+            $key = $this->json->signature($item);
             $count = $this->baseCounts[$key] ?? 0;
             if (($this->oursCounts[$key] ?? 0) > $count || ($this->theirsCounts[$key] ?? 0) > $count) {
                 return true;

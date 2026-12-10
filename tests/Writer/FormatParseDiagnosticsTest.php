@@ -30,7 +30,7 @@ final class FormatParseDiagnosticsTest extends TestCase
 
         self::assertSame($source, $result->source);
         self::assertSame([$code], $result->codes());
-        self::assertSame('parse', $result->diagnostics[0]->channel);
+        self::assertSame('parse', $result->diagnostics[0]->channel->value);
         self::assertSame('/children/0', $result->diagnostics[0]->path);
     }
 

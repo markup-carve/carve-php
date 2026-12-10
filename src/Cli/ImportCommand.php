@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\Bbcode\BbcodeImporter;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
 use MarkupCarve\Carve\Import\ImportInputError;
+use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\Import\ImportResult;
-use MarkupCarve\Carve\Json\TreeError;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Merge\JsonValue;
 use RuntimeException;
 
 /**
@@ -31,6 +35,13 @@ use RuntimeException;
  */
 final class ImportCommand
 {
+    /**
+     * The formats `math`, `highlight` and `abbreviations` apply to.
+     *
+     * @var array<\MarkupCarve\Carve\Generated\Option\ImportFormat>
+     */
+    private const MARKDOWN_FORMATS = [ImportFormat::Markdown, ImportFormat::Gfm];
+
     /**
      * The switches of `import` and the option each turns on.
      *
@@ -100,18 +111,19 @@ final class ImportCommand
         try {
             [$from, $options, $files, $output, $directory, $report] = self::parse($args);
             self::validatePaths($output, $report);
-        } catch (OptionError $e) {
+        } catch (CarveOptionError|UsageError $e) {
             return self::fail($err, 'usage', $e->getMessage(), 2);
         }
         if ($from === null || count($files) > 1) {
             return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html and at most one file', 2);
         }
-        if ($from !== 'html' && $from !== 'bbcode' && !in_array($from, HubImporter::FORMATS, true)) {
+        $format = ImportFormat::tryFrom($from);
+        if ($format === null) {
             return self::fail($err, 'usage', 'import requires --from=markdown|gfm|djot|bbcode|html and at most one file', 2);
         }
         if ($directory !== null) {
             if (
-                $from !== 'gfm' || $output === null || $files !== []
+                $format !== ImportFormat::Gfm || $output === null || $files !== []
                 || $options !== ['rawHtml' => false]
             ) {
                 return self::fail($err, 'usage', 'directory import requires --from gfm --directory SOURCE --output TARGET', 2);
@@ -138,61 +150,72 @@ final class ImportCommand
         }
         try {
             // carve-php#5965: the command line writes only the source, so it skips the tree check the library keeps.
-            $result = self::importInput($html, $from, $options);
-        } catch (OptionError $e) {
+            $result = self::importInput($html, $format, $options);
+        } catch (CarveOptionError|UsageError $e) {
             return self::fail($err, 'usage', $e->getMessage(), 2);
-        } catch (ImportInputError $e) {
+        } catch (ImportInputError|ImportLimitError $e) {
             return self::fail($err, 'import-input-invalid', $display . ': ' . $e->getMessage(), 2);
-        } catch (TreeError $e) {
+        } catch (CarveTreeError $e) {
             // An engine defect: the importer built a tree the reader refuses (C2-M-001).
             return self::fail($err, 'import-tree-invalid', $display . ': ' . $e->getMessage(), 1);
         }
 
-        return self::finish($result, $options, $display, [$from, $html], $output, $report, $out, $err);
+        return self::finish($result, $options, $display, [$format, $html], $output, $report, $out, $err);
     }
 
     /**
      * @param string $input
-     * @param string $from
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $from
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
+     * @throws \MarkupCarve\Carve\CarveOptionError ! From the options the importer reads.
      * @throws \MarkupCarve\Carve\Import\ImportInputError ! From the format or HTML importer.
-     * @throws \MarkupCarve\Carve\Json\TreeError ! From the imported tree check.
+     * @throws \MarkupCarve\Carve\Import\ImportLimitError ! From the HTML node budget.
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError ! From the imported tree check.
      *
      * @return \MarkupCarve\Carve\Import\ImportResult
      */
-    private static function importInput(string $input, string $from, array &$options): ImportResult
+    private static function importInput(string $input, ImportFormat $from, array &$options): ImportResult
     {
         $math = array_key_exists('math', $options) ? $options['math'] : false;
         if (!is_bool($math)) {
-            throw new OptionError('option math: not a boolean');
+            throw new UsageError('option math: not a boolean');
         }
-        if (array_key_exists('math', $options) && !in_array($from, ['markdown', 'gfm'], true)) {
-            throw new OptionError('option math: Markdown or GFM only');
+        if (array_key_exists('math', $options) && !in_array($from, self::MARKDOWN_FORMATS, true)) {
+            throw new UsageError('option math: Markdown or GFM only');
         }
         unset($options['math']);
         $highlight = array_key_exists('highlight', $options) ? $options['highlight'] : false;
         if (!is_bool($highlight)) {
-            throw new OptionError('option highlight: not a boolean');
+            throw new UsageError('option highlight: not a boolean');
         }
-        if (array_key_exists('highlight', $options) && !in_array($from, ['markdown', 'gfm'], true)) {
-            throw new OptionError('option highlight: Markdown or GFM only');
+        if (array_key_exists('highlight', $options) && !in_array($from, self::MARKDOWN_FORMATS, true)) {
+            throw new UsageError('option highlight: Markdown or GFM only');
         }
         unset($options['highlight']);
-        $abbreviations = $options['abbreviations'] ?? $from === 'gfm';
+        $abbreviations = $options['abbreviations'] ?? $from === ImportFormat::Gfm;
         if (!is_bool($abbreviations)) {
-            throw new OptionError('option abbreviations: not a boolean');
+            throw new UsageError('option abbreviations: not a boolean');
         }
-        if ($abbreviations && !in_array($from, ['markdown', 'gfm'], true)) {
-            throw new OptionError('option abbreviations: Markdown or GFM only');
+        if ($abbreviations && !in_array($from, self::MARKDOWN_FORMATS, true)) {
+            throw new UsageError('option abbreviations: Markdown or GFM only');
         }
         unset($options['abbreviations']);
-        if ($from === 'bbcode') {
-            return self::importBbcode($input, $options);
+        if ($from === ImportFormat::Bbcode) {
+            // C2-T-076: a BBCode import takes the loss options only.
+            foreach (['rawHtml', 'listTable', 'adapter'] as $name) {
+                if (($options[$name] ?? false) !== false) {
+                    throw new UsageError('option ' . $name . ': HTML only');
+                }
+            }
+
+            $losses = array_filter(array_intersect_key($options, BbcodeImporter::LOSS_OPTIONS), (new JsonValue())->isJson(...));
+
+            return (new BbcodeImporter())->import($input, $losses, checksTree: false);
         }
 
-        return $from === 'html'
+        return $from === ImportFormat::Html
             ? HtmlImporter::import($input, $options, checksTree: false)
             : HubImporter::import(
                 $input,
@@ -203,25 +226,6 @@ final class ImportCommand
                 highlight: $highlight,
                 abbreviations: $abbreviations,
             );
-    }
-
-    /**
-     * C2-T-076: a BBCode import takes the loss options only.
-     *
-     * @param string $input
-     * @param array<string, mixed> $options
-     *
-     * @throws \MarkupCarve\Carve\OptionError
-     */
-    private static function importBbcode(string $input, array $options): ImportResult
-    {
-        foreach (['rawHtml', 'listTable', 'adapter'] as $name) {
-            if (($options[$name] ?? false) !== false) {
-                throw new OptionError('option ' . $name . ': HTML only');
-            }
-        }
-
-        return BbcodeImporter::import($input, $options, checksTree: false);
     }
 
     private static function validatePaths(?string $output, ?string $report): void
@@ -235,7 +239,7 @@ final class ImportCommand
             $outputParent !== false && $reportParent !== false
             && $outputParent . '/' . basename($output) === $reportParent . '/' . basename($report)
         ) {
-            throw new OptionError('--output shares a path with --report-losses');
+            throw new UsageError('--output shares a path with --report-losses');
         }
     }
 
@@ -243,7 +247,8 @@ final class ImportCommand
      * @param \MarkupCarve\Carve\Import\ImportResult $result
      * @param array<string, mixed> $options
      * @param string $display
-     * @param array{string, string} $input The format and the input, for the line and column of an entry with a range.
+     * @param array{\MarkupCarve\Carve\Generated\Option\ImportFormat, string} $input The format and the input, for the
+     *   line and column of an entry with a range.
      * @param string|null $output
      * @param string|null $report
      * @param resource $out
@@ -262,15 +267,15 @@ final class ImportCommand
         $err,
     ): int {
         $losses = HtmlImporter::sourceRefusals($result->diagnostics);
-        if (($options['strictLosses'] ?? false) && $result->hasUnallowedLoss) {
+        if (($options['strictLosses'] ?? false) && HtmlImporter::lossFlags($result)->unallowed) {
             self::fail($err, 'render-loss', $display . ': import reported a loss', 1);
             self::writeDiagnostics($result, $display, $input, $err);
 
             return max(1, self::writeReport($result, $display, $input, $report, $err));
         }
-        if ($losses !== [] || HtmlImporter::refusesSource($result)) {
+        if ($losses !== [] || HtmlImporter::lossFlags($result)->refusesSource) {
             $named = array_map(static fn (Diagnostic $d): string => $d->code . ' at ' . ($d->path ?: '/'), $losses);
-            $reason = $named === [] ? 'a writer loss was suppressed' : implode(', ', $named);
+            $reason = $named === [] ? 'a writer-refused loss was suppressed' : implode(', ', $named);
             self::fail($err, 'writer-refused', $display . ': ' . $reason, 1);
             self::writeDiagnostics($result, $display, $input, $err);
 
@@ -286,7 +291,7 @@ final class ImportCommand
     /**
      * @param \MarkupCarve\Carve\Import\ImportResult $result
      * @param string $display
-     * @param array{string, string} $input
+     * @param array{\MarkupCarve\Carve\Generated\Option\ImportFormat, string} $input
      * @param string|null $report
      * @param resource $err
      */
@@ -298,12 +303,13 @@ final class ImportCommand
         $entries = [];
         $position = ['offset' => 0, 'line' => 1, 'column' => 1];
         foreach ($result->diagnostics as $entry) {
-            if ($entry->channel === 'import-assessment') {
+            if ($entry->channel === Channel::ImportAssessment) {
                 continue;
             }
-            $data = $entry->toArray();
-            if (self::placed($entry, $input)) {
-                [$data['line'], $data['column']] = Command::location($input[1], $entry->startOffset, $position);
+            $data = $entry->jsonSerialize();
+            $at = self::placed($entry, $input);
+            if ($at !== null) {
+                [$data['line'], $data['column']] = Command::location($input[1], $at, $position);
             }
             $entries[] = $data;
         }
@@ -319,36 +325,39 @@ final class ImportCommand
     }
 
     /**
-     * Whether the entry's offset points into the input. The hub's other offsets point into the HTML it built; an entry
-     * it reports at an input line carries that line (carve#7238).
+     * The entry's start offset where it points into the input. The hub's other offsets point into the HTML it built; an
+     * entry it reports at an input line carries that line (carve#7238).
      *
      * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $entry
-     * @param array{string, string} $input
+     * @param array{\MarkupCarve\Carve\Generated\Option\ImportFormat, string} $input
      */
-    private static function placed(Diagnostic $entry, array $input): bool
+    private static function placed(Diagnostic $entry, array $input): ?int
     {
-        return $entry->startOffset >= 0 && ($input[0] === 'html' || $input[0] === 'bbcode' || $entry->sourceLine !== null);
+        $placed = $input[0] === ImportFormat::Html || $input[0] === ImportFormat::Bbcode || $entry->sourceLine !== null;
+
+        return $placed ? $entry->range?->startOffset : null;
     }
 
     /**
      * @param \MarkupCarve\Carve\Import\ImportResult $result
      * @param string $display
-     * @param array{string, string} $input
+     * @param array{\MarkupCarve\Carve\Generated\Option\ImportFormat, string} $input
      * @param resource $err
      */
     private static function writeDiagnostics(ImportResult $result, string $display, array $input, $err): void
     {
         $position = ['offset' => 0, 'line' => 1, 'column' => 1];
         foreach ($result->diagnostics as $entry) {
-            if ($entry->channel === 'import-assessment') {
+            if ($entry->channel === Channel::ImportAssessment) {
                 continue;
             }
             $where = $display;
-            if (self::placed($entry, $input)) {
-                [$line, $column] = Command::location($input[1], $entry->startOffset, $position);
+            $at = self::placed($entry, $input);
+            if ($at !== null) {
+                [$line, $column] = Command::location($input[1], $at, $position);
                 $where .= ':' . $line . ':' . $column;
             }
-            fwrite($err, $where . ': ' . $entry->severity . ' ' . $entry->code . ' ' . $entry->message . "\n");
+            fwrite($err, $where . ': ' . $entry->severity->value . ' ' . $entry->code . ' ' . $entry->message . "\n");
         }
     }
 
@@ -477,13 +486,13 @@ final class ImportCommand
      * @phpstan-param array<string> $args
      * @phpstan-param ImportState $state
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\Cli\UsageError
      */
     private static function pathFlag(string $name, ?string $embedded, array $args, int &$i, array &$state): void
     {
         $value = $embedded ?? ($args[++$i] ?? null);
         if ($value === null) {
-            throw new OptionError('missing value for --' . $name);
+            throw new UsageError('missing value for --' . $name);
         }
         $state[self::PATH_FLAGS[$name]] = $value;
     }
@@ -497,7 +506,7 @@ final class ImportCommand
      * @param string|null $from
      * @param array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError ! From `Command::optionFlag()`.
+     * @throws \MarkupCarve\Carve\Cli\UsageError ! From `Command::optionFlag()`.
      *
      * @return string|null The input format.
      */

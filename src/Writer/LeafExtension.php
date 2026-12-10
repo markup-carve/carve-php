@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Node;
 
@@ -34,22 +36,22 @@ final class LeafExtension
     /**
      * @param \MarkupCarve\Carve\Writer\State $w
      * @param \MarkupCarve\Carve\Writer\Inline $inline
-     * @param \Closure(array<mixed>): \MarkupCarve\Carve\Writer\Context $context
+     * @param \Closure(array<int, \MarkupCarve\Carve\Ast\Node>): \MarkupCarve\Carve\Writer\Context $context
      */
     public function __construct(private State $w, private Inline $inline, private Closure $context)
     {
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
      * @return string The line without its prefix.
      */
-    public function line(array $node, string $path): string
+    public function line(AstNode $node, string $path): string
     {
-        $name = Inline::str($node, 'name');
-        $children = is_array($node['children'] ?? null) ? $node['children'] : [];
+        $name = $this->w->read->str($node, 'name');
+        $children = $this->w->read->childList($node);
         $at = $path . '/children';
         $this->escapeUnpaired($children, $at);
         $label = $this->label($children, $at);
@@ -66,7 +68,7 @@ final class LeafExtension
     }
 
     /**
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      *
      * @return string
@@ -84,26 +86,24 @@ final class LeafExtension
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      *
      * @return void
      */
     private function escapeTextBrackets(array $nodes, string $path): void
     {
+        $read = $this->w->read;
         foreach ($nodes as $at => $node) {
-            if (!is_array($node)) {
-                continue;
-            }
             $here = $path . '/' . $at;
-            if (($node['type'] ?? null) === 'text') {
-                $value = Inline::str($node, 'value');
+            if ($read->is($node, NodeType::Text)) {
+                $value = $read->str($node, 'value');
                 $n = strlen($value);
                 for ($i = strcspn($value, '[]'); $i < $n; $i += 1 + strcspn($value, '[]', $i + 1)) {
                     $this->w->labelEscapes[$here][$i] = true;
                 }
-            } elseif (is_array($node['children'] ?? null)) {
-                $this->escapeTextBrackets($node['children'], $here . '/children');
+            } elseif ($read->children($node) !== null) {
+                $this->escapeTextBrackets($read->childList($node), $here . '/children');
             }
         }
     }
@@ -113,7 +113,7 @@ final class LeafExtension
      * destination, which take no backslash. A text bracket that would close the label early, or stay open at its end,
      * takes one.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $path
      *
      * @return void
@@ -125,7 +125,7 @@ final class LeafExtension
         $mark = $this->w->markLosses();
         $plan = $this->w->plan;
         $this->w->plan = null;
-        $state = Text::writeState();
+        $state = $this->w->text->writeState();
         try {
             $this->w->labelProbe = [];
             $this->label($children, $path);
@@ -134,7 +134,7 @@ final class LeafExtension
             $this->visit($children, $path, $escaped);
         } finally {
             $this->w->labelProbe = null;
-            Text::restoreWriteState($state);
+            $this->w->text->restoreWriteState($state);
             $this->w->plan = $plan;
             $this->w->rollBackLosses($mark);
         }
@@ -146,7 +146,7 @@ final class LeafExtension
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      * @param array<string, array<int, bool>> $escaped The escapes the writer places anyway, by text path.
      *
@@ -155,18 +155,15 @@ final class LeafExtension
     private function visit(array $nodes, string $path, array $escaped): void
     {
         foreach ($nodes as $at => $node) {
-            if (!is_array($node)) {
-                continue;
-            }
             $here = $path . '/' . $at;
-            $type = $node['type'] ?? null;
-            if ($type === 'text') {
-                $this->textBrackets(Inline::str($node, 'value'), $here, $escaped[$here] ?? []);
-            } elseif (is_string($type) && isset(Node::INLINE_PARENTS[$type]) && is_array($node['children'] ?? null)) {
-                $spelling = $this->label([['children' => [['type' => 'text', 'value' => self::HOLE]]] + $node], $here);
+            $type = $this->w->read->kind($node);
+            if ($type === NodeType::Text) {
+                $this->textBrackets($this->w->read->str($node, 'value'), $here, $escaped[$here] ?? []);
+            } elseif ($type !== null && isset(Node::INLINE_PARENTS[$type->value]) && $this->w->read->children($node) !== null) {
+                $spelling = $this->label([$this->w->read->withChildren($node, [$this->w->read->text(self::HOLE)])], $here);
                 [$before, $after] = explode(self::HOLE, $spelling, 2) + ['', ''];
                 $this->spelled($before);
-                $this->visit($node['children'], $here . '/children', $escaped);
+                $this->visit($this->w->read->childList($node), $here . '/children', $escaped);
                 $this->spelled($after);
             } else {
                 $this->spelled($this->label([$node], $here));

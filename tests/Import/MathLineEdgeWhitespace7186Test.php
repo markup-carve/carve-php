@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\ImportTree;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -43,12 +45,12 @@ final class MathLineEdgeWhitespace7186Test extends TestCase
     #[DataProvider('caseProvider')]
     public function testImportsWithoutALoss(string $from, string $input, string $source): void
     {
-        $result = Carve::importDocument($input, $from === 'html' ? ['from' => $from] : ['from' => $from, 'math' => true]);
+        $result = Carve::importDocument($input, ...Opts::import($from === 'html' ? ['from' => $from] : ['from' => $from, 'math' => true]));
 
         $this->assertSame($source, $result->source);
         $this->assertSame([], array_values(array_filter(
             $result->diagnostics,
-            static fn ($d): bool => $d->channel === 'render-loss' && $d->severity !== 'hint',
+            static fn ($d): bool => $d->channel->value === 'render-loss' && $d->severity->value !== 'hint',
         )));
         if ($from === 'html') {
             $this->assertSame(['import-whitespace-normalized'], $result->codes());
@@ -71,18 +73,18 @@ final class MathLineEdgeWhitespace7186Test extends TestCase
     #[DataProvider('escapedSpaceProvider')]
     public function testKeepsASpaceABackslashEscapesBeforeALineFeed(string $formula, string $value, bool $reported): void
     {
-        $result = Carve::importDocument("<p><span class=\"math display\">\\[{$formula}\\]</span></p>", ['from' => 'html']);
+        $result = Carve::importDocument("<p><span class=\"math display\">\\[{$formula}\\]</span></p>", ...Opts::import(['from' => 'html']));
 
-        $this->assertSame($value, $result->document['children'][0]['children'][0]['value']);
+        $this->assertSame($value, ImportTree::array($result)['children'][0]['children'][0]['value']);
         $this->assertSame($reported ? ['import-whitespace-normalized'] : [], $result->codes());
         $this->assertReadsBack($result->source, $result->tree);
     }
 
     public function testKeepsSpacesAtTheEndsOfTheValue(): void
     {
-        $result = Carve::importDocument("<p><span class=\"math display\">\\[ a\nb \\]</span></p>", ['from' => 'html']);
+        $result = Carve::importDocument("<p><span class=\"math display\">\\[ a\nb \\]</span></p>", ...Opts::import(['from' => 'html']));
 
-        $this->assertSame(" a\nb ", $result->document['children'][0]['children'][0]['value']);
+        $this->assertSame(" a\nb ", ImportTree::array($result)['children'][0]['children'][0]['value']);
         $this->assertSame([], $result->diagnostics);
     }
 

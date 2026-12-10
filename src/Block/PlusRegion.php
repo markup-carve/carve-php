@@ -27,13 +27,9 @@ final class PlusRegion
 
     public bool $stripped = false;
 
-    public function __construct(
-        public readonly int $host,
-        public readonly Frame $hostFrame,
-        public readonly string $prefix,
-        public readonly PlusEvent $event,
-    ) {
-    }
+    public readonly Frame $hostFrame;
+
+    public readonly string $prefix;
 
     /**
      * C2-B-251: the prefix through every open container from the document down to the host.
@@ -41,10 +37,8 @@ final class PlusRegion
      * @param array<int, \MarkupCarve\Carve\Block\Frame> $stack
      * @param int $host
      * @param \MarkupCarve\Carve\Block\PlusEvent $event
-     *
-     * @return self
      */
-    public static function build(array $stack, int $host, PlusEvent $event): self
+    public function __construct(array $stack, public readonly int $host, public readonly PlusEvent $event)
     {
         $prefix = '';
         $col = 0;
@@ -68,13 +62,12 @@ final class PlusRegion
                 }
             }
         }
-        $region = new self($host, $stack[$host], $prefix, $event);
-        $region->col = $col;
-        $region->base = $base;
-        $region->stripCol = $stripCol;
-        $region->stripped = $stripped;
+        $this->hostFrame = $stack[$host];
+        $this->prefix = $prefix;
+        $this->col = $col;
+        $this->base = $base;
+        $this->stripCol = $stripCol;
+        $this->stripped = $stripped;
         $event->prefix = $prefix;
-
-        return $region;
     }
 }

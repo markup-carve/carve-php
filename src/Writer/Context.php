@@ -167,7 +167,7 @@ final class Context
     public ?array $tickRuns = null;
 
     /**
-     * @var array<mixed>|null The inline nodes of the leaf whose text `$flat` holds, and their path.
+     * @var array<int, \MarkupCarve\Carve\Ast\Node>|null The inline nodes of the leaf whose text `$flat` holds, and their path.
      */
     public ?array $leafNodes = null;
 
@@ -243,7 +243,7 @@ final class Context
     public array $flatAt = [];
 
     /**
-     * @var array<int, string> The type of the node that each `\0` of `$flat` stands for, by offset.
+     * @var array<int, \MarkupCarve\Carve\Ast\NodeType|null> The kind of the node that each `\0` of `$flat` stands for, by offset.
      */
     public array $flatTypes = [];
 
@@ -263,7 +263,7 @@ final class Context
     public array $flatBraces = [];
 
     /**
-     * @var array<int, array<mixed>> The node of each `\0` that is no atom, by offset.
+     * @var array<int, \MarkupCarve\Carve\Ast\Node> The node of each `\0` that is no atom, by offset.
      */
     public array $flatNodes = [];
 
@@ -286,8 +286,14 @@ final class Context
     /**
      * The content of a node being written, flattened as the leaf is, so its texts pair across their siblings.
      *
-     * @var array{flat: string, at: array<string, int>, types: array<int, string>, nodes: array<int, array<mixed>>,
-     *   next: int, partners?: array<string, array<int, bool>>}|null
+     * @var array{
+     *     flat: string,
+     *     at: array<string, int>,
+     *     types: array<int, \MarkupCarve\Carve\Ast\NodeType|null>,
+     *     nodes: array<int, \MarkupCarve\Carve\Ast\Node>,
+     *     next: int,
+     *     partners?: array<string, array<int, bool>>
+     * }|null
      */
     public ?array $siblings = null;
 
@@ -315,7 +321,8 @@ final class Context
     public array $markTexts = [];
 
     /**
-     * @var array<string, array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<mixed>}> The text children of
+     * @var array<string, array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<int, \MarkupCarve\Carve\Ast\Node>}>
+     *   The text children of
      * braced and paired spans, by path: the mark of the span, whether a sibling node stands behind and before the text,
      * whether the span is written braced whatever its escapes, the character behind its bare closer, and the siblings
      * behind the text.

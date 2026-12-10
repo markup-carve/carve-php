@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -15,7 +16,7 @@ final class DjotTaskRawPadding7330Test extends TestCase
         $input = "- [ ] : ``` =html\n        <b>x</b>\n        ```\n\n        p\n";
         $expected = "- [ ] :: %%\n      : ```=html\n        <b>x</b>\n        ```\n\n        p\n";
 
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->codes());
@@ -26,7 +27,7 @@ final class DjotTaskRawPadding7330Test extends TestCase
         $input = "- [x] ``` =html\n      <b>x</b>\n      ```\n";
         $expected = "- [x] ```=html\n  <b>x</b>\n  ```\n";
 
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->codes());
@@ -37,7 +38,7 @@ final class DjotTaskRawPadding7330Test extends TestCase
         $input = "- [x] > ``` =html\n  >       <b>x</b>\n  > ```\n";
         $expected = "- [x] > ```=html\n  >   <b>x</b>\n  > ```\n";
 
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->codes());
@@ -67,7 +68,7 @@ final class DjotTaskRawPadding7330Test extends TestCase
     #[DataProvider('laterRawBlocks')]
     public function testLaterRawBlockKeepsAuthoredIndentation(string $input, string $expected): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
         self::assertSame([], $result->codes());

@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
@@ -39,15 +42,24 @@ final class Extensions
      */
     private array $claimants = [];
 
+    private ?TreeEncoder $encoder = null;
+
+    private ?ClaimReplay $replay = null;
+
     /**
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
      * @param \Closure(\MarkupCarve\Carve\Node): string $body The canonical spelling of the blocks of a div (C2-X-026).
      * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings
+     * @param array<string, string> $texts
      */
-    private function __construct(private array $definitions, private Closure $body, private ?Findings $findings)
-    {
+    private function __construct(
+        private array $definitions,
+        private Closure $body,
+        private ?Findings $findings,
+        private array $texts,
+    ) {
         foreach ($definitions as $definition) {
-            $type = self::CLAIMED_TYPES[$definition->matcher['form'] ?? ''] ?? null;
+            $type = self::CLAIMED_TYPES[$definition->matcher?->form->value ?? ''] ?? null;
             if ($type !== null && $definition->transform !== null) {
                 $this->claimants[$type][] = $definition;
             }
@@ -59,15 +71,23 @@ final class Extensions
      * @param array<\MarkupCarve\Carve\Extension\ExtensionDefinition> $definitions
      * @param \Closure(\MarkupCarve\Carve\Node): string $body
      * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings Where a refused transform is noted.
+     * @param string|null $source The main source, for the positions of a claimed node read as a readonly node.
      *
      * @return void
      */
-    public static function apply(Node $doc, array $definitions, Closure $body, ?Findings $findings = null): void
-    {
+    public static function apply(
+        Node $doc,
+        array $definitions,
+        Closure $body,
+        ?Findings $findings = null,
+        ?string $source = null,
+    ): void {
         if ($definitions === []) {
             return;
         }
-        $pass = new self($definitions, $body, $findings);
+        $pass = new self($definitions, $body, $findings, $source === null ? [] : ['' => $source] + $doc->includeSources);
+        $pass->replay = ClaimReplay::$pending;
+        ClaimReplay::$pending = null;
         $pass->replaceIn($doc);
         $used = [];
         $pass->used($doc, $used);
@@ -94,12 +114,13 @@ final class Extensions
         $copies = [];
         $linked = [];
         $out = self::copyNode($node, $copies, $linked);
+        $placement = new Placement();
         foreach ($linked as $copy) {
             $origin = $copy->layout['snippetOriginScope'] ?? null;
             if (is_int($origin) && isset($copies[$origin])) {
                 $copy->layout['snippetOriginScope'] = spl_object_id($copies[$origin]);
             }
-            Placement::remap($copy, $copies);
+            $placement->remap($copy, $copies);
         }
 
         return $out;
@@ -115,8 +136,16 @@ final class Extensions
     private static function copyNode(Node $node, array &$copies, array &$linked): Node
     {
         $out = clone $node;
+        // A caller may have edited `type` on the tree it hands in; the copy reads the kind of its current type.
+        if ($out->kind?->value !== $out->type) {
+            $out->kind = NodeType::tryFrom($out->type);
+        }
         $copies[spl_object_id($node)] = $out;
-        if (is_int($out->layout['snippetOriginScope'] ?? null) || Placement::isLinked($out)) {
+        $layout = $out->layout;
+        $isLinked = $layout !== [] && (
+            is_int($layout['snippetOriginScope'] ?? null) || isset($layout[Placement::STANDS_FOR]) || isset($layout[Placement::REPLACES])
+        );
+        if ($isLinked) {
             $linked[] = $out;
         }
         if ($node->children !== null) {
@@ -153,11 +182,24 @@ final class Extensions
                 return false;
             }
         }
-        $own = Placement::withoutLinks(get_object_vars($a));
-        $other = Placement::withoutLinks(get_object_vars($b));
-        unset($own['children'], $own['f'], $other['children'], $other['f']);
 
-        return $own === $other;
+        $sameLayout = $a->layout === $b->layout;
+        if (!$sameLayout) {
+            // A copy never shares its placement links with its original.
+            $ownLayout = $a->layout;
+            $otherLayout = $b->layout;
+            unset($ownLayout[Placement::STANDS_FOR], $ownLayout[Placement::REPLACES]);
+            unset($otherLayout[Placement::STANDS_FOR], $otherLayout[Placement::REPLACES]);
+            $sameLayout = $ownLayout === $otherLayout;
+        }
+
+        // Not get_object_vars(): PHP keeps the property table it builds on every node it reads.
+        return $a->start === $b->start && $a->end === $b->end && $a->ownStart === $b->ownStart
+            && $a->lines === $b->lines && $a->file === $b->file && $a->includeChain === $b->includeChain
+            && $a->noteDefinition === $b->noteDefinition && $a->linkDefinition === $b->linkDefinition
+            && $a->slotView === $b->slotView && $a->sourceName === $b->sourceName
+            && $sameLayout
+            && $a->includeSources === $b->includeSources && $a->treePos === $b->treePos;
     }
 
     /**
@@ -169,7 +211,7 @@ final class Extensions
      */
     public static function remainingAttrs(Node $div): ?Attrs
     {
-        $attrs = $div->f['attrs'] ?? null;
+        $attrs = $div->attrs();
         if (!$attrs instanceof Attrs) {
             return null;
         }
@@ -298,16 +340,19 @@ final class Extensions
      */
     private function replace(Node $node, ?array $parent): Node
     {
+        $site = null;
         foreach ($this->claimants[$node->type] ?? [] as $definition) {
             $transform = $definition->transform;
-            $claim = $transform === null ? null : $this->claim($node, $definition);
+            $site ??= new EngineClaimSite($node, $this->texts, $this->encoder ??= new TreeEncoder(), $this->divSource(...));
+            $claim = $transform === null ? null : $this->claim($node, $definition, $site);
             if ($transform === null || $claim === null) {
                 continue;
             }
-            $transformed = $transform($claim);
-            if ($transformed === null) {
+            $typed = $this->transformed($transform, $claim, $site);
+            if ($typed === null) {
                 continue;
             }
+            $transformed = $site->engineOf($typed);
             self::coreFallbacks($transformed);
             if (!$this->valid($transformed, $claim, $definition, $parent)) {
                 $this->findings?->add(
@@ -318,7 +363,7 @@ final class Extensions
 
                 break;
             }
-            $this->attach($transformed, $claim);
+            $this->attach($transformed, $claim, $node);
             $this->replaceIn($transformed);
 
             return $transformed;
@@ -377,7 +422,7 @@ final class Extensions
         $inner = new Node('div', $node->children ?? []);
         Apparatus::walk($inner, self::lowered(...));
         $span = new Node('span', $inner->children);
-        $own = $node->f['attrs'] ?? null;
+        $own = $node->attrs();
         $attrs = $own instanceof Attrs ? clone $own : new Attrs();
         $attrs->classes = ['ext-' . PlainText::str($node->f['name'] ?? ''), ...$attrs->classes];
         $span->f['attrs'] = $attrs;
@@ -387,31 +432,38 @@ final class Extensions
         return $span;
     }
 
-    private function claim(Node $node, ExtensionDefinition $definition): ?Claim
+    /**
+     * What the transform gives for the claim, or what it gave the typed pass that fell back before this one.
+     */
+    private function transformed(ClaimTransform $transform, Claim $claim, EngineClaimSite $site): ?TypedNode
+    {
+        $record = $this->replay?->next($transform, $claim);
+        if ($record === null) {
+            return $transform->transform($claim);
+        }
+        $site->adopt($record->claim->typedNode());
+
+        return $record->result;
+    }
+
+    private function claim(Node $node, ExtensionDefinition $definition, EngineClaimSite $site): ?Claim
     {
         $matcher = $definition->matcher;
         if ($matcher === null) {
             return null;
         }
-        $name = $matcher['name'];
-        if (!self::matches($node, $matcher['form'], $name)) {
+        $name = $matcher->name;
+        if (!self::matches($node, $matcher->form->value, $name)) {
             return null;
         }
-        $source = match ($matcher['form']) {
+        $source = match ($matcher->form->value) {
             'div' => $this->divSource($node, $name),
             'fence' => $this->fenceSource($node, $name),
             'leaf' => ['form' => 'leaf', 'name' => $name, 'body' => $this->leafBody($node, $name)],
             default => ['form' => 'inline', 'name' => $name, 'body' => $this->inlineBody($node, $name)],
         };
 
-        return new Claim(
-            $matcher['form'],
-            $name,
-            $node,
-            $source,
-            static fn (Node $div): ?string => $div->sourceName,
-            $this->divSource(...),
-        );
+        return new Claim($matcher->form, $name, ClaimSource::fromRecord($source), $site, (new PlainText())->textQuotes());
     }
 
     private static function matches(Node $node, string $form, string $name): bool
@@ -552,13 +604,14 @@ final class Extensions
      */
     private function valid(Node $node, Claim $claim, ExtensionDefinition $definition, ?array $parent): bool
     {
-        $type = $claim->form === 'inline' ? 'inline_extension' : 'block_extension';
+        $type = $claim->form === ClaimForm::Inline ? 'inline_extension' : 'block_extension';
         $name = $node->f['name'] ?? null;
         if ($node->type !== $type || $name !== $definition->name || ($node->f['version'] ?? null) !== $definition->version) {
             return false;
         }
 
-        if ($definition->parent !== null && $definition->parent !== $parent) {
+        $own = $definition->parent;
+        if ($own !== null && ($parent === null || $own->name !== $parent['name'] || $own->slot !== $parent['slot'])) {
             return false;
         }
         $fallback = $node->f['fallback'] ?? [];
@@ -599,15 +652,15 @@ final class Extensions
         return false;
     }
 
-    private function attach(Node $node, Claim $claim): void
+    private function attach(Node $node, Claim $claim, Node $claimed): void
     {
-        $node->f['source'] = $claim->source;
-        $attrs = $claim->form === 'div' ? self::remainingAttrs($claim->node) : $claim->node->f['attrs'] ?? null;
+        $node->f['source'] = $claim->source->toArray();
+        $attrs = $claim->form === ClaimForm::Div ? self::remainingAttrs($claimed) : $claimed->attrs();
         if ($attrs instanceof Attrs) {
             $node->f['attrs'] = $attrs;
         }
-        $node->start = $claim->node->start;
-        $node->end = $claim->node->end;
+        $node->start = $claimed->start;
+        $node->end = $claimed->end;
     }
 
     /**

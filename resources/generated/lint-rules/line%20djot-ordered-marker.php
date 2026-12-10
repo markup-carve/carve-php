@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['bce0b0e3081ad585'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['bce0b0e3081ad585'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -25,11 +25,11 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['a2576ed832ca5fb0'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['a2576ed832ca5fb0'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->leaf ?? null) === ('paragraph'))) === false) {
             return false;
         }
-        if (self::truthy($functions['bce0b0e3081ad585']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line djot-ordered-marker']['bce0b0e3081ad585']($record)) === false) {
             return false;
         }
         if (self::truthy((self::truthy($record->leaf_first ?? null) || self::truthy((self::truthy($this->field('lazy', $record)) && self::truthy((self::truthy(self::compareValue('lt', $this->variable('item_index', $record), 0)) || self::truthy(self::compareValue('le', $this->variable('column', $record), $this->variable('item_marker_column', $record))))))))) === false) {
@@ -37,10 +37,10 @@ return function (): array {
         }
         return true;
     };
-    $functions['75936b8b5e093fcf'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['75936b8b5e093fcf'] = function (stdClass $record) : mixed {
         return $this->field('ancestors', $record);
     };
-    $functions['fe7170c847956f1a'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['fe7170c847956f1a'] = function (stdClass $record) : mixed {
         return $this->valueIndexOf(array (
   'index_of' => 
   array (
@@ -52,16 +52,16 @@ return function (): array {
   ),
 ), $record);
     };
-    $functions['4b334045c3d9bcaa'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['4b334045c3d9bcaa'] = function (stdClass $record) : mixed {
         return $this->simpleRelatedField($record, 'item', 'identity');
     };
-    $functions['870be992844f7a91'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['870be992844f7a91'] = function (stdClass $record) : mixed {
         return $this->field('ancestor_ids', $record);
     };
-    $functions['ab1bab68ea72ea2d'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['ab1bab68ea72ea2d'] = function (stdClass $record) : mixed {
         return $this->variable('item_index', $record);
     };
-    $functions['3006cd8f7e3cfad2'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['3006cd8f7e3cfad2'] = function (stdClass $record) : mixed {
         return $this->moreNth(array (
   0 => 
   array (
@@ -73,7 +73,7 @@ return function (): array {
   ),
 ), $record, 'nth');
     };
-    $functions['a2c1e15e8cd6adeb'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['a2c1e15e8cd6adeb'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -104,19 +104,19 @@ return function (): array {
   'field' => 'opener_column',
 );
         $site ??= self::lookupSite($expr, $this->vars);
-        $valueOf ??= fn (stdClass $itemRecord): mixed => $functions['3006cd8f7e3cfad2']($itemRecord);
+        $valueOf ??= fn (stdClass $itemRecord): mixed => $this->generatedRuleCache['line djot-ordered-marker']['3006cd8f7e3cfad2']($itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['3f4b2dabf4c22852'] = function (stdClass $record) use (&$functions): mixed {
-        return self::truthy(self::compareValue('ge', $this->variable('item_index', $record), 0)) ? $functions['a2c1e15e8cd6adeb']($record) : -1;
+    $functions['3f4b2dabf4c22852'] = function (stdClass $record) : mixed {
+        return self::truthy(self::compareValue('ge', $this->variable('item_index', $record), 0)) ? $this->generatedRuleCache['line djot-ordered-marker']['a2c1e15e8cd6adeb']($record) : -1;
     };
-    $functions['102d5790f14b8546'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['102d5790f14b8546'] = function (stdClass $record) : mixed {
         return $record->body_start ?? null;
     };
-    $functions['7f619c50b69809fa'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['7f619c50b69809fa'] = function (stdClass $record) : mixed {
         return $record->quote_depth ?? null;
     };
-    $functions['361c8ecb00829f9b'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['361c8ecb00829f9b'] = function (stdClass $record) : mixed {
         return $this->moreColumn(array (
   0 => 
   array (

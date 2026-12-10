@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, typed-api]
   pull_request:
-    branches: [main]
+    branches: [main, typed-api]
 
 # A newer push to a pull request or branch cancels the older run; schedules and
 # dispatches get their own group and always finish.
@@ -59,6 +59,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -70,6 +72,12 @@ jobs:
         run: composer tables-check
       - name: Public and internal type inventory is current
         run: composer internal-types
+      - name: Public reflection and type ratchet are current
+        env:
+          TYPE_RATCHET_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: |
+          php scripts/api-reference.php --check
+          php scripts/check-type-ratchet.php
       - name: Run tests
         run: bash scripts/ci-run-shards.sh tests
       - name: Install into a scratch consumer and call every public entry
@@ -118,6 +126,10 @@ jobs:
       # Dom\HTMLDocument and grapheme_str_split exist from PHP 8.4; 8.2 runs the fallbacks in the tests above.
       - name: Run PHPStan
         run: composer stan
+      - name: Run PHPStan max with a decreasing baseline
+        run: vendor/bin/phpstan analyze -c tests/PublicApi/phpstan-max.neon --memory-limit=1G --no-progress
+      - name: Analyze the API checks at PHPStan max
+        run: vendor/bin/phpstan analyze -c phpstan.neon --level=max --memory-limit=1G --no-progress scripts/check-type-ratchet.php scripts/api-reference.php tests/PublicApi/TypeRatchet.php tests/PublicApi/KindCompareCounter.php tests/PublicApi/TypeRatchetTest.php tests/PublicApi/PublicSignatureSnapshot.php tests/PublicApi/PublicSignatureSnapshotTest.php
       - name: Check coding standards
         run: composer cs-check
       - name: Complexity cap without suppressions

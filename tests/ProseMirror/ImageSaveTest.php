@@ -21,7 +21,7 @@ final class ImageSaveTest extends TestCase
      */
     private static function readable(array $doc): array
     {
-        $tree = (new ProseMirrorToCarve())->toTree($doc);
+        $tree = (new ProseMirrorToCarve())->savedTree($doc)['tree'];
         Carve::decodeTree((string)json_encode($tree, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
         return $tree;
@@ -88,7 +88,7 @@ final class ImageSaveTest extends TestCase
         $doc = (new ProseMirrorRenderer())->renderSource("![a](a.png)\n");
         array_unshift($doc['content'][0]['content'], ['type' => 'text', 'text' => ' ']);
 
-        $saved = (new ProseMirrorToCarve())->toTreeWithOrigins($doc);
+        $saved = (new ProseMirrorToCarve())->savedTree($doc);
         $paragraph = $saved['tree']['children'][0];
 
         $this->assertSame('image', $paragraph['role']);

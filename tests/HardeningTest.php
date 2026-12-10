@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\Html\Escape;
-use MarkupCarve\Carve\InputError;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Test\Support\DocGenerator;
 use MarkupCarve\Carve\Test\Support\Linearity;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\TestCase;
 
@@ -19,8 +19,8 @@ final class HardeningTest extends TestCase
     {
         for ($seed = 1; $seed <= 600; $seed++) {
             $source = (new DocGenerator($seed))->document();
-            $html = Carve::toHtml($source);
-            $json = Carve::toJson($source);
+            $html = Carve::render($source);
+            $json = Carve::encodeTree(Carve::parse($source));
             $this->assertTrue(mb_check_encoding($html, 'UTF-8'), (string)$seed);
             $this->assertNotNull(json_decode($json, true), (string)$seed);
         }
@@ -41,8 +41,8 @@ final class HardeningTest extends TestCase
                 $at = mt_rand(0, strlen($source));
                 $source = substr_replace($source, chr(mt_rand(0, 255)), $at, mt_rand(0, 2));
             }
-            $html = Carve::toHtml($source);
-            $json = Carve::toJson($source);
+            $html = Carve::render($source);
+            $json = Carve::encodeTree(Carve::parse($source));
             $this->assertTrue(mb_check_encoding($html, 'UTF-8'));
             $this->assertNotNull(json_decode($json, true));
         }
@@ -70,7 +70,7 @@ final class HardeningTest extends TestCase
             $count = max(1, intdiv(8192, strlen($unit)));
             $small = str_repeat($unit, $count);
             $large = str_repeat($unit, 8 * $count);
-            $excess = Linearity::excess(static fn () => Carve::toHtml($small), static fn () => Carve::toHtml($large), 8);
+            $excess = Linearity::excess(static fn () => Carve::render($small), static fn () => Carve::render($large), 8);
             $this->assertLessThanOrEqual(Linearity::LIMIT, $excess, $name);
         }
     }
@@ -97,7 +97,7 @@ final class HardeningTest extends TestCase
             $trees = [];
             foreach ([1, 8] as $factor) {
                 $source = 'a' . str_repeat($unit, $factor) . $tail;
-                $trees[$factor] = (new TreeEncoder())->encode(Carve::parse($source), $source);
+                $trees[$factor] = Carve::parse($source);
             }
             $excess = Linearity::excess(
                 static fn () => Writer::writeWithDiagnostics($trees[1]),
@@ -112,7 +112,7 @@ final class HardeningTest extends TestCase
     {
         $small = "| a |\n" . str_repeat("+ | *x* y |\n", 250);
         $large = "| a |\n" . str_repeat("+ | *x* y |\n", 2000);
-        $excess = Linearity::excess(static fn () => Carve::toHtml($small), static fn () => Carve::toHtml($large), 8);
+        $excess = Linearity::excess(static fn () => Carve::render($small), static fn () => Carve::render($large), 8);
         $this->assertLessThanOrEqual(Linearity::LIMIT, $excess);
     }
 
@@ -128,13 +128,13 @@ final class HardeningTest extends TestCase
     {
         foreach (['minimal' => 10001, 'comment' => 100001] as $profile => $size) {
             try {
-                Carve::toHtml(str_repeat('a', $size), ['profile' => $profile]);
+                Carve::render(str_repeat('a', $size), ...Opts::render(['profile' => $profile]));
                 $this->fail('The oversized input was accepted.');
-            } catch (InputError) {
+            } catch (CarveInputError) {
                 $this->addToAssertionCount(1);
             }
         }
-        $this->assertSame('<p>a</p>', Carve::toHtml('a', ['profile' => 'minimal']));
+        $this->assertSame('<p>a</p>', Carve::render('a', ...Opts::render(['profile' => 'minimal'])));
     }
 
     public function testC2H002TextFastPathSkipsOnlyMarkupControlsAndNonAscii(): void

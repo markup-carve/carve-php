@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\Div;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 
 /**
  * The standard extensions `carve.tabs` and `carve.tab` (C2-X-039 to C2-X-048).
@@ -14,242 +20,84 @@ use MarkupCarve\Carve\Resolve\PlainText;
 final class Tabs
 {
     /**
-     * The two registrations; `$renderer` adds the tabs renderer to `carve.tabs` in `css` or `aria` mode.
-     *
-     * @param bool $renderer
-     * @param string $mode
-     *
-     * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition>
+     * The registrations of `carve.tab` and `carve.tabs`; a mode adds the tabs renderer, null keeps the fallback.
      */
-    public static function extensions(bool $renderer = false, string $mode = 'css'): array
+    public static function bundle(?TabsMode $mode = null): Bundle
     {
-        $tab = new ExtensionDefinition('carve.tab', '1', ['title', 'body'], parent: ['name' => 'carve.tabs', 'slot' => 'tabs']);
+        $tab = new ExtensionDefinition('carve.tab', '1', ['title', 'body'], parent: new ParentSlot('carve.tabs', 'tabs'));
         $tabs = new ExtensionDefinition(
             'carve.tabs',
             '1',
             ['tabs'],
-            matcher: ['form' => 'div', 'name' => 'tabs'],
-            transform: self::transform(...),
-            renderer: $renderer ? ($mode === 'aria' ? self::renderAria(...) : self::render(...)) : null,
-            buildTimeRenderer: $renderer ? self::renderStatic(...) : null,
+            matcher: new Matcher(ClaimForm::Div, 'tabs'),
+            transform: new ClosureTransform(self::transform(...)),
+            renderer: $mode !== null ? new TabsRenderer($mode === TabsMode::Aria ? TabsView::Aria : TabsView::Css) : null,
+            buildTimeRenderer: $mode !== null ? new TabsRenderer(TabsView::Static) : null,
         );
 
-        return [$tab, $tabs];
+        return new Bundle([$tab, $tabs]);
     }
 
     /**
      * C2-X-040 to C2-X-042: a `tabs` div whose body is one or more `tab` divs with a nonempty quoted title.
      *
-     * @param \MarkupCarve\Carve\Extension\Claim $claim
-     *
-     * @return \MarkupCarve\Carve\Node|null
+     * @internal Called by the extension bundle; hosts use the bundle.
      */
-    public static function transform(Claim $claim): ?Node
+    public static function transform(Claim $claim): ?BlockExtension
     {
-        $body = $claim->node->children ?? [];
-        if ($claim->form !== 'div' || $body === []) {
+        $tabs = $claim->typedNode();
+        if ($claim->form !== ClaimForm::Div || !$tabs instanceof Div || $tabs->children === []) {
             return null;
         }
-        foreach ($body as $div) {
-            $title = $div->f['title'] ?? null;
+        $plain = new TypedPlainText(false, null);
+        foreach ($tabs->children as $div) {
             if (
-                $div->type !== 'div' || ($claim->sourceName)($div) !== 'tab' || !is_array($title)
-                || trim(PlainText::of(PlainText::nodes($title))) === ''
+                !$div instanceof Div || $claim->divName($div) !== 'tab' || $div->title === null
+                || trim($plain->of($div->title)) === ''
             ) {
                 return null;
             }
         }
-        $tabs = [];
+        $slot = [];
         $fallback = [];
-        foreach ($body as $div) {
-            $tab = self::tab($div, ($claim->divSource)($div, 'tab'));
-            $tabs[] = $tab;
-            foreach (PlainText::nodes($tab->f['fallback']) as $block) {
-                $fallback[] = Extensions::copy($block);
-            }
-        }
-        $node = new Node('block_extension', []);
-        $node->f['name'] = 'carve.tabs';
-        $node->f['version'] = '1';
-        $node->f['slots'] = ['tabs' => $tabs];
-        $node->f['fallback'] = $fallback;
-        $attrs = Extensions::remainingAttrs($claim->node);
-        if ($attrs !== null) {
-            $node->f['attrs'] = $attrs;
+        foreach ($tabs->children as $div) {
+            $tab = self::tab($div, $claim);
+            $slot[] = $tab;
+            array_push($fallback, ...$tab->fallback);
         }
 
-        return $node;
+        return new BlockExtension(
+            [],
+            'carve.tabs',
+            $fallback,
+            '1',
+            slots: new NodeSlots(['tabs' => $slot]),
+            attrs: $claim->divAttrs($tabs->attrs),
+        );
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Node $div
-     * @param array<string, string> $source
-     *
-     * @return \MarkupCarve\Carve\Node
-     */
-    private static function tab(Node $div, array $source): Node
+    private static function tab(Div $div, Claim $claim): BlockExtension
     {
-        $title = PlainText::nodes($div->f['title'] ?? []);
-        $body = $div->children ?? [];
-        $fallback = [];
-        if ($title !== []) {
-            $strong = new Node('strong', array_map(Extensions::copy(...), $title));
-            $fallback[] = new Node('paragraph', [$strong]);
-        }
-        foreach ($body as $block) {
-            $fallback[] = Extensions::copy($block);
-        }
-        $node = Node::at('block_extension', $div->start, $div->end);
-        $node->children = [];
-        $node->f['name'] = 'carve.tab';
-        $node->f['version'] = '1';
-        $node->f['slots'] = $title === [] ? ['body' => $body] : ['title' => $title, 'body' => $body];
-        $node->f['fallback'] = $fallback;
-        $node->f['source'] = $source;
-        $attrs = Extensions::remainingAttrs($div);
-        if ($attrs !== null) {
-            $node->f['attrs'] = $attrs;
-        }
+        $title = array_values(array_filter($div->title ?? [], static fn (object $n): bool => $n instanceof Node));
+        $body = array_values(array_filter($div->children, static fn (object $n): bool => $n instanceof Node));
+        $fallback = $title === [] ? [] : [new Paragraph([new Strong($title)])];
+        $source = $claim->divSourceOf($div, 'tab');
 
-        return $node;
-    }
-
-    /**
-     * C2-X-043 to C2-X-048: one radio input, one linked label and one panel per tab; every panel stays in the HTML.
-     *
-     * @param \MarkupCarve\Carve\Node $node
-     * @param \MarkupCarve\Carve\Extension\RenderHost $host
-     *
-     * @return string
-     */
-    public static function render(Node $node, RenderHost $host): string
-    {
-        $controls = '';
-        $panels = '';
-        $slots = $node->f['slots'] ?? [];
-        $tabs = array_values(PlainText::nodes(is_array($slots) ? $slots['tabs'] ?? [] : []));
-        $selected = self::selected($tabs);
-        $group = self::group($tabs, $host, false);
-        foreach ($tabs as $at => $tab) {
-            $tabSlots = is_array($tab->f['slots'] ?? null) ? $tab->f['slots'] : [];
-            $title = PlainText::nodes($tabSlots['title'] ?? []);
-            $label = $title === [] ? 'Tab ' . ($at + 1) : ($host->plainText)($title);
-            $id = $group . '-' . $at;
-            $writtenId = $host->attribute('id', $id);
-            $controls .= '<input type="radio" name="' . $host->attribute('id', $group) . '" id="'
-                . $writtenId . '"' . ($at === $selected ? ' checked' : '') . '>';
-            $shownTitle = $title === [] ? RenderHost::escapeText($label) : ($host->inlines)($title);
-            $controls .= '<label for="' . $writtenId . '">' . $shownTitle
-                . '</label>';
-            $panels .= '<div class="tab-panel" role="group" aria-label="' . RenderHost::escapeAttribute($label) . '">'
-                . ($host->blocks)(PlainText::nodes($tabSlots['body'] ?? [])) . '</div>';
-        }
-
-        return self::wrapper($node, $host, 'group')
-            . $controls . $panels . '</div>';
-    }
-
-    /**
-     * C2-X-043: WAI-ARIA tablist controls and named panels, with no script.
-     */
-    public static function renderAria(Node $node, RenderHost $host): string
-    {
-        $slots = $node->f['slots'] ?? [];
-        $tabs = array_values(PlainText::nodes(is_array($slots) ? $slots['tabs'] ?? [] : []));
-        $selected = self::selected($tabs);
-        $group = self::group($tabs, $host, true);
-        $controls = '';
-        $panels = '';
-        foreach ($tabs as $at => $tab) {
-            $tabSlots = is_array($tab->f['slots'] ?? null) ? $tab->f['slots'] : [];
-            $title = PlainText::nodes($tabSlots['title'] ?? []);
-            $label = $title === [] ? 'Tab ' . ($at + 1) : ($host->plainText)($title);
-            $id = $group . '-' . $at;
-            $panel = $id . '-panel';
-            $active = $at === $selected;
-            $writtenId = $host->attribute('id', $id);
-            $writtenPanel = $host->attribute('id', $panel);
-            $controls .= '<button type="button" role="tab" id="' . $writtenId . '" aria-selected="' . ($active ? 'true' : 'false')
-                . '" aria-controls="' . $writtenPanel . '"' . ($active ? '' : ' tabindex="-1"') . '>'
-                . ($title === [] ? RenderHost::escapeText($label) : ($host->inlines)($title)) . '</button>';
-            $panels .= '<div class="tab-panel" role="tabpanel" id="' . $writtenPanel . '" aria-labelledby="' . $writtenId . '"'
-                . ($active ? '' : ' hidden') . '>' . ($host->blocks)(PlainText::nodes($tabSlots['body'] ?? [])) . '</div>';
-        }
-
-        return self::wrapper($node, $host, 'tablist') . $controls . $panels . '</div>';
-    }
-
-    private static function wrapper(Node $node, RenderHost $host, string $role): string
-    {
-        $attrs = $node->f['attrs'] ?? null;
-        $pairs = [];
-        if (!$attrs instanceof Attrs || !NodeAttributes::authored($attrs, 'role')) {
-            $pairs[] = ['role', $role];
-        }
-        if (
-            !$attrs instanceof Attrs
-            || (!NodeAttributes::authored($attrs, 'aria-label') && !NodeAttributes::authored($attrs, 'aria-labelledby'))
-        ) {
-            $pairs[] = ['aria-label', $host->groupLabel];
-        }
-
-        return '<div' . $host->attributes(NodeAttributes::with($node, ['tabs'], $pairs, true)) . '>';
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Node> $tabs
-     * @param \MarkupCarve\Carve\Extension\RenderHost $host
-     * @param bool $aria
-     */
-    private static function group(array $tabs, RenderHost $host, bool $aria): string
-    {
-        do {
-            $group = ($host->nextId)('tabs', false);
-            $conflict = false;
-            foreach ($tabs as $at => $_tab) {
-                if (($host->idTaken)($group . '-' . $at) || ($aria && ($host->idTaken)($group . '-' . $at . '-panel'))) {
-                    $conflict = true;
-
-                    break;
-                }
-            }
-        } while ($conflict);
-
-        return $group;
-    }
-
-    /**
-     * C2-X-043: the build-time channel has content sections and no controls.
-     */
-    public static function renderStatic(Node $node, RenderHost $host): string
-    {
-        $slots = $node->f['slots'] ?? [];
-        $tabs = PlainText::nodes(is_array($slots) ? $slots['tabs'] ?? [] : []);
-        $sections = '';
-        foreach ($tabs as $at => $tab) {
-            $tabSlots = is_array($tab->f['slots'] ?? null) ? $tab->f['slots'] : [];
-            $title = PlainText::nodes($tabSlots['title'] ?? []);
-            $label = $title === [] ? RenderHost::escapeText('Tab ' . ($at + 1)) : ($host->inlines)($title);
-            $sections .= '<section class="tabs-panel"><h3 class="tabs-label">' . $label . '</h3>'
-                . ($host->blocks)(PlainText::nodes($tabSlots['body'] ?? [])) . '</section>';
-        }
-
-        return self::wrapper($node, $host, 'group')
-            . $sections . '</div>';
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Node> $tabs
-     */
-    private static function selected(array $tabs): int
-    {
-        foreach ($tabs as $at => $tab) {
-            $attrs = $tab->f['attrs'] ?? null;
-            if ($attrs instanceof Attrs && $attrs->get('selected') !== null) {
-                return $at;
-            }
-        }
-
-        return 0;
+        return new BlockExtension(
+            [],
+            'carve.tab',
+            [...$fallback, ...$div->children],
+            '1',
+            slots: new NodeSlots($title === [] ? ['body' => $body] : ['title' => $title, 'body' => $body]),
+            attrs: $claim->divAttrs($div->attrs),
+            pos: $div->pos,
+            source: new BlockExtensionSource(
+                BlockExtensionForm::from($source['form'] ?? 'div'),
+                $source['name'] ?? 'tab',
+                $source['body'] ?? '',
+                $source['title'] ?? null,
+                $source['groupLabel'] ?? null,
+            ),
+        );
     }
 }

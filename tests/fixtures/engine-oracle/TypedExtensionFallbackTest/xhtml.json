@@ -1,0 +1,6 @@
+{
+    "inline extensions": "<p><span class=\"ext-f c\"><strong>x</strong></span> and <span class=\"ext-kbd\" lang=\"de\">Ctrl</span></p>",
+    "a leaf extension": "<div id=\"k\" class=\"ext-kbd key\" data-source-line=\"1\">Ctrl <strong>Alt</strong></div>\n<p data-source-line=\"3\">text</p>",
+    "in a list, a quote and under a profile": "<ul>\n  <li>in item</li>\n</ul>\n<blockquote><p><span class=\"ext-f\">q</span></p></blockquote>\n<p>top</p>",
+    "degraded inside a heading under minimal": "<p># Title x</p>\n<p>leaf</p>"
+}

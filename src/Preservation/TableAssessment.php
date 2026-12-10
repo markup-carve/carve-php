@@ -4,7 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Preservation;
 
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Ast\Generated\Caption;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\TableBody;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\TableColumn;
+use MarkupCarve\Carve\Ast\Generated\TableFoot;
+use MarkupCarve\Carve\Ast\Generated\TableHead;
+use MarkupCarve\Carve\Ast\Generated\TableRow;
+use MarkupCarve\Carve\Ast\Node;
 
 /**
  * C2-T-074: one walk of the table matrix over a tree for one target.
@@ -29,6 +37,8 @@ final class TableAssessment
 
     private readonly TableCells $cells;
 
+    private readonly TableCaption $captions;
+
     private readonly bool $html;
 
     private readonly bool $markdown;
@@ -42,6 +52,7 @@ final class TableAssessment
         $this->html = $target === TableTarget::Html && !$tableDropped;
         $this->markdown = $target === TableTarget::Markdown;
         $this->cells = new TableCells($findings, $attributes, $target, $tableDropped);
+        $this->captions = new TableCaption();
     }
 
     public function walk(Node $tree): void
@@ -51,64 +62,63 @@ final class TableAssessment
         }
     }
 
-    private function table(Node $table, string $path): void
+    private function table(Table $table, string $path): void
     {
         $this->attributes->check($table, $path);
-        $caption = $table->f['caption'] ?? null;
-        if ($caption instanceof Node) {
-            $this->caption($caption, $path . '/caption');
+        if ($table->caption !== null) {
+            $this->caption($table->caption, $path . '/caption');
         }
         $this->alignFallback = [];
         $this->valignFallback = [];
-        $heads = TableHeadMarks::of($table);
+        $heads = new TableHeadMarks($table);
         $this->groups($table, $path, $heads);
-        $columns = $table->f['columns'] ?? [];
-        foreach (is_array($columns) ? $columns : [] as $at => $column) {
-            if ($column instanceof Node) {
-                $this->column($column, $path . '/columns/' . $at, (int)$at, $heads->align[$at] ?? null, $heads->valign[$at] ?? null);
-            }
+        foreach ($table->columns as $at => $column) {
+            $this->column($column, $path . '/columns/' . $at, $at, $heads->align[$at] ?? null, $heads->valign[$at] ?? null);
         }
         $this->findings->finishTable();
     }
 
-    private function caption(Node $caption, string $path): void
+    private function caption(Caption $caption, string $path): void
     {
         $this->attributes->check($caption, $path, false, true);
-        $inline = TableCaption::inlineParagraph($caption);
-        foreach ($caption->children ?? [] as $at => $child) {
-            $this->attributes->check($child, $path . '/children/' . $at, false, $child === $inline || !TableCaption::visible($child));
+        $inline = $this->captions->inlineParagraph($caption);
+        foreach ($caption->children as $at => $child) {
+            if (!$child instanceof Node) {
+                continue;
+            }
+            $this->attributes->check($child, $path . '/children/' . $at, false, $child === $inline || !$this->captions->visible($child));
         }
         if (!$this->html) {
             $reason = $this->markdown ? TableReason::Conditional : TableReason::Flattened;
             $this->findings->add($path, TableField::CaptionAssociation, $reason);
         }
-        if (isset($caption->f['short'])) {
+        if ($caption->short !== null) {
             $this->findings->add($path . '/short', TableField::CaptionShort, TableReason::Omitted);
         }
     }
 
-    private function groups(Node $table, string $path, TableHeadMarks $heads): void
+    private function groups(Table $table, string $path, TableHeadMarks $heads): void
     {
-        $groups = array_values(array_filter($table->children ?? [], static fn (Node $group): bool => $group->type !== 'comment'));
+        $groups = array_filter(
+            $table->children,
+            static fn (Node $group): bool => $group instanceof TableHead || $group instanceof TableBody || $group instanceof TableFoot,
+        );
         $aligns = $heads->markdownAlignments($table);
         $rowsSeen = 0;
-        foreach ($table->children ?? [] as $at => $group) {
-            if ($group->type === 'comment') {
-                continue;
-            }
+        foreach ($groups as $at => $group) {
             $groupPath = $path . '/children/' . $at;
-            $hasRows = self::hasRows($group);
+            $hasRows = $this->hasRows($group);
             $this->attributes->check($group, $groupPath, false, !$hasRows);
             $this->partition($group, $groupPath, count($groups), $hasRows);
             $covered = new ColumnCover();
-            foreach ($group->children ?? [] as $rowAt => $row) {
-                if ($row->type !== 'table_row') {
+            $rowHeads = $group instanceof TableBody ? $group->rowHeadColumns ?? 0 : 0;
+            foreach ($group->children as $rowAt => $row) {
+                if (!$row instanceof TableRow) {
                     continue;
                 }
-                $firstHeader = $this->markdown && $rowsSeen === 0 && TableCells::fullHeader($row);
-                $rowHeads = $group->type === 'table_body' && is_int($group->f['rowHeadColumns'] ?? null) ? $group->f['rowHeadColumns'] : 0;
+                $firstHeader = $this->markdown && $rowsSeen === 0 && $heads->fullHeader($row);
                 $rowPath = $groupPath . '/children/' . $rowAt;
-                $columns = $this->cells->row($row, $rowPath, $firstHeader, $rowHeads, $group->type === 'table_head', $aligns, $covered);
+                $columns = $this->cells->row($row, $rowPath, $firstHeader, $rowHeads, $group instanceof TableHead, $aligns, $covered);
                 $this->fallbacks($row, $columns);
                 $rowsSeen++;
             }
@@ -116,26 +126,26 @@ final class TableAssessment
     }
 
     /**
-     * @param \MarkupCarve\Carve\Node $row
+     * @param \MarkupCarve\Carve\Ast\Generated\TableRow $row
      * @param array<int, int> $columns The column of each cell.
      */
-    private function fallbacks(Node $row, array $columns): void
+    private function fallbacks(TableRow $row, array $columns): void
     {
-        foreach ($row->children ?? [] as $at => $cell) {
-            if (isset($cell->f['span'])) {
+        foreach ($row->children as $at => $cell) {
+            if (!$cell instanceof TableCell || $cell->span !== null) {
                 continue;
             }
             $column = $columns[$at] ?? $at;
-            if (!isset($cell->f['align'])) {
+            if ($cell->align === null) {
                 $this->alignFallback[$column] = true;
             }
-            if (!isset($cell->f['valign'])) {
+            if ($cell->valign === null) {
                 $this->valignFallback[$column] = true;
             }
         }
     }
 
-    private function partition(Node $group, string $path, int $total, bool $hasRows): void
+    private function partition(TableHead|TableBody|TableFoot $group, string $path, int $total, bool $hasRows): void
     {
         if ($this->html) {
             if (!$hasRows) {
@@ -144,19 +154,19 @@ final class TableAssessment
 
             return;
         }
-        if ($this->tableDropped || $total > 1 || $group->type !== 'table_body') {
+        if ($this->tableDropped || $total > 1 || !$group instanceof TableBody) {
             $this->findings->add($path, TableField::GroupPartition, TableReason::Flattened);
         }
     }
 
-    private function column(Node $column, string $path, int $at, ?string $headAlign, ?string $headValign): void
+    private function column(TableColumn $column, string $path, int $at, ?string $headAlign, ?string $headValign): void
     {
         $this->attributes->check($column, $path);
-        if (isset($column->f['width']) && !$this->html) {
+        if ($column->width !== null && !$this->html) {
             $this->findings->add($path, TableField::ColumnWidth, $this->markdown ? TableReason::Conditional : TableReason::Omitted);
         }
-        $align = $headAlign ?? $column->f['align'] ?? $column->f['resolvedAlign'] ?? null;
-        $valign = $headValign ?? $column->f['valign'] ?? $column->f['resolvedValign'] ?? null;
+        $align = $headAlign ?? ($column->align ?? $column->resolvedAlign)?->value;
+        $valign = $headValign ?? ($column->valign ?? $column->resolvedValign)?->value;
         if ($align !== null && $align !== 'left' && !$this->html && !$this->markdown && isset($this->alignFallback[$at])) {
             $this->findings->add($path, TableField::CellAlignment, TableReason::Omitted);
         }
@@ -165,10 +175,10 @@ final class TableAssessment
         }
     }
 
-    private static function hasRows(Node $group): bool
+    private function hasRows(TableHead|TableBody|TableFoot $group): bool
     {
-        foreach ($group->children ?? [] as $child) {
-            if ($child->type === 'table_row') {
+        foreach ($group->children as $child) {
+            if ($child instanceof TableRow) {
                 return true;
             }
         }

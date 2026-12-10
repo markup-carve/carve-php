@@ -6,9 +6,12 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Tabs;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Test\Support\WriterGate;
 use MarkupCarve\Carve\Writer\ExtensionSource;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\State;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -91,7 +94,7 @@ final class ExtensionSourceTest extends TestCase
         ]);
 
         // C2-X-027
-        $this->assertSame("x :kbd[A *b*]\n", Carve::write($node(['form' => 'inline', 'name' => 'kbd', 'body' => 'A *b*'])));
+        $this->assertSame("x :kbd[A *b*]\n", Carve::write(Opts::document($node(['form' => 'inline', 'name' => 'kbd', 'body' => 'A *b*']))));
         // C2-X-028: a qualified name is no inline extension name of the core.
         $result = Writer::writeWithDiagnostics($node(['form' => 'inline', 'name' => 'org.x', 'body' => 'A']));
         $this->assertSame("x F\n", $result->source);
@@ -119,16 +122,16 @@ final class ExtensionSourceTest extends TestCase
     #[DataProvider('parsedInlineCases')]
     public function testParsedInlineSourceFormWritesItsBody(string $source): void
     {
-        $tree = Carve::parse($source, ['extensions' => ['carve.wiki', 'carve.cite']]);
+        $tree = Carve::parse($source, Opts::of(['extensions' => ['carve.wiki', 'carve.cite']]));
         $result = Carve::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->codes());
-        $withExtensions = Carve::writeWithDiagnostics($tree, null, ['extensions' => ['carve.wiki', 'carve.cite']]);
+        $withExtensions = Carve::writeWithDiagnostics($tree, Opts::of(['extensions' => ['carve.wiki', 'carve.cite']]));
         $this->assertSame($source, $withExtensions->source);
         $this->assertSame([], $withExtensions->codes());
     }
 
-    public function testC2X049TabsReadBackThroughTheTransform(): void
+    public function testC2X049TabsRecordWithoutSlotsIsRefused(): void
     {
         $source = ":::: tabs\n::: tab \"A\"\nB\n:::\n::::\n";
         $tree = WriterGate::tree($source);
@@ -141,12 +144,9 @@ final class ExtensionSourceTest extends TestCase
             'source' => ['form' => 'div', 'name' => 'tabs', 'body' => "::: tab \"A\"\nB\n:::\n"],
         ];
 
-        // A record whose node the transform does not give back is written as its fallback.
-        $result = Writer::writeWithDiagnostics($tree, null, ['extensions' => Tabs::extensions()]);
-        $this->assertSame("F\n", $result->source);
-        $this->assertSame(['structure-unspellable'], $result->codes());
-        // Without the extension the core reading decides (C2-X-023).
-        $this->assertSame($source, Carve::write($tree));
+        // A tabs record without its slots is no tree a readonly node holds, so the writer refuses it (carve-php#6658).
+        $this->expectException(CarveTreeError::class);
+        Writer::writeWithDiagnostics($tree, null, ['extensions' => [Tabs::bundle()]]);
     }
 
     public function testWriteBlocks(): void
@@ -174,13 +174,11 @@ final class ExtensionSourceTest extends TestCase
     {
         $text = ":::: tabs\n::: tab \"T0\"\nsee [r0].\n:::\n::::\n";
         $source = "[r0]: http://x/0\n\n" . $text;
-        $parsed = Carve::parseWithLayout($source, ['extensions' => ['carve.tabs']]);
-        $tree = TreeEncoder::decodedForWriter($parsed->tree);
-        $children = $tree['children'] ?? null;
-        if (!is_array($children) || !is_array($children[1] ?? null)) {
-            self::fail('Expected a decoded tabs extension');
+        $parsed = Carve::parse($source, Opts::of(['extensions' => ['carve.tabs']]), false);
+        $node = ReadonlyTree::document((new ReadonlyInput())->tree($parsed))->children[1] ?? null;
+        if ($node === null) {
+            self::fail('Expected a tabs extension');
         }
-        $node = $children[1];
         $state = new State([], false, false);
         $state->labels = ['r0' => true];
         $state->extensions = ['carve.tabs'];
@@ -194,8 +192,8 @@ final class ExtensionSourceTest extends TestCase
     public function testInlineExtensionBesideDefinitionKeepsItsSource(): void
     {
         $source = "[r0]: http://x/0\n\n:wiki[Page]\n";
-        $tree = Carve::parse($source, ['extensions' => ['carve.wiki']]);
-        $result = Carve::writeWithDiagnostics($tree, null, ['extensions' => ['carve.wiki']]);
+        $tree = Carve::parse($source, Opts::of(['extensions' => ['carve.wiki']]));
+        $result = Carve::writeWithDiagnostics($tree, Opts::of(['extensions' => ['carve.wiki']]));
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->codes());
     }
@@ -214,10 +212,10 @@ final class ExtensionSourceTest extends TestCase
             'text' => ":::: tabs\n::: tab \"T\"\n[r] lit\n:::\n::::\n",
             'id' => 'child',
         ];
-        $tree = json_decode(Carve::toJson("[r]: /u\n\n{{ child }}\n", [
+        $tree = json_decode(Carve::encodeTree(Carve::parse("[r]: /u\n\n{{ child }}\n", Opts::of([
             'includes' => $resolver,
             'extensions' => ['carve.tabs'],
-        ]), true);
+        ]))), true);
         $source = $tree['children'][1]['children'][0]['source']['body'];
         $this->assertSame("::: tab \"T\"\n[r] lit\n:::\n", $source);
     }
@@ -231,7 +229,7 @@ final class ExtensionSourceTest extends TestCase
     {
         return [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'extensions' => [['name' => 'org.example.k', 'version' => '1', 'required' => false, 'slots' => []]],
             'children' => $children,
         ];

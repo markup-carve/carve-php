@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Spoiler;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -19,9 +19,9 @@ use PHPUnit\Framework\TestCase;
  */
 final class RefusedTransformTest extends TestCase
 {
-    public function testNestedSpoilerClaimsTheOuterOneAndLowersTheInner(): void
+    public function testNestedSpoilerClaimsBothAndLowersTheInnerInTheFallback(): void
     {
-        $json = Carve::toJson("A :spoiler[nested :spoiler[in]] word.\n", ['extensions' => [Spoiler::bundle()]]);
+        $json = Carve::encodeTree(Carve::parse("A :spoiler[nested :spoiler[in]] word.\n", Opts::of(['extensions' => [Spoiler::bundle()]])));
         $tree = self::withoutPositions(json_decode($json, true, 512, JSON_THROW_ON_ERROR));
         self::assertIsArray($tree);
         $blocks = $tree['children'];
@@ -32,7 +32,17 @@ final class RefusedTransformTest extends TestCase
             [
                 ['type' => 'text', 'value' => 'A '],
                 [
-                    'children' => [],
+                    'children' => [
+                        ['type' => 'text', 'value' => 'nested '],
+                        [
+                            'children' => [['type' => 'text', 'value' => 'in']],
+                            'fallback' => [['type' => 'text', 'value' => 'in']],
+                            'name' => 'carve.spoiler',
+                            'source' => ['body' => 'in', 'form' => 'inline', 'name' => 'spoiler'],
+                            'type' => 'inline_extension',
+                            'version' => '1',
+                        ],
+                    ],
                     'fallback' => [
                         ['type' => 'text', 'value' => 'nested '],
                         ['attrs' => ['classes' => ['ext-spoiler']], 'children' => [['type' => 'text', 'value' => 'in']], 'type' => 'span'],
@@ -48,43 +58,12 @@ final class RefusedTransformTest extends TestCase
         );
     }
 
-    public function testQualifiedNodeInTheFallbackIsARefusalAndNoLintFinding(): void
+    public function testQualifiedNodeInTheFallbackIsRefusedWhenTheTransformBuildsIt(): void
     {
-        $source = "A :product[x y] b.\n";
-        $options = ['extensions' => self::productWithQualifiedFallback()];
-        $parsed = Carve::parseWithDiagnostics($source, $options);
-        $codes = array_map(static fn (Diagnostic $d): string => $d->code . ' ' . $d->channel . ' ' . $d->path, $parsed->diagnostics);
+        $inner = new InlineExtension([], 'shop.inner', '1', fallback: [new Text('y')]);
 
-        self::assertSame(['extension-fallback-rendered render-loss /children/0/children/1'], $codes);
-        $read = Carve::decodeTree(Carve::toJson($source, $options), $options);
-        self::assertSame($source, Carve::write($read));
-        self::assertSame([], Carve::lint($source, $options));
-    }
-
-    /**
-     * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition>
-     */
-    private static function productWithQualifiedFallback(): array
-    {
-        $text = static function (string $value): Node {
-            $node = new Node('text');
-            $node->f = ['value' => $value];
-
-            return $node;
-        };
-        $transform = static function (Claim $claim) use ($text): Node {
-            $inner = new Node('inline_extension', []);
-            $inner->f = ['name' => 'shop.inner', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => [$text('y')]];
-            $node = new Node('inline_extension', []);
-            $node->f = ['name' => 'shop.product', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => [$text('x '), $inner]];
-
-            return $node;
-        };
-
-        return [
-            new ExtensionDefinition('shop.inner', '1'),
-            new ExtensionDefinition('shop.product', '1', matcher: ['form' => 'inline', 'name' => 'product'], transform: $transform),
-        ];
+        $this->expectException(InvalidArgumentException::class);
+        new InlineExtension([], 'shop.product', '1', fallback: [new Text('x '), $inner]);
     }
 
     /**
@@ -95,19 +74,19 @@ final class RefusedTransformTest extends TestCase
         return [
             'paragraph' => [
                 "A :spoiler[nested :spoiler[in]] word.\n",
-                '<p>A <span class="spoiler">nested <span class="ext-spoiler">in</span></span> word.</p>',
+                '<p>A <span class="spoiler">nested <span class="spoiler">in</span></span> word.</p>',
             ],
             'depth three with attributes' => [
                 "A :spoiler[a :spoiler[b :spoiler[c]{.x}]] d.\n",
-                '<p>A <span class="spoiler">a <span class="ext-spoiler">b <span class="ext-spoiler x">c</span></span></span> d.</p>',
+                '<p>A <span class="spoiler">a <span class="spoiler">b <span class="spoiler x">c</span></span></span> d.</p>',
             ],
             'list item' => [
                 "- A :spoiler[nested :spoiler[in]] word.\n",
-                "<ul>\n  <li>A <span class=\"spoiler\">nested <span class=\"ext-spoiler\">in</span></span> word.</li>\n</ul>",
+                "<ul>\n  <li>A <span class=\"spoiler\">nested <span class=\"spoiler\">in</span></span> word.</li>\n</ul>",
             ],
             'emphasis' => [
                 "A *x :spoiler[nested :spoiler[in]] y*.\n",
-                '<p>A <strong>x <span class="spoiler">nested <span class="ext-spoiler">in</span></span> y</strong>.</p>',
+                '<p>A <strong>x <span class="spoiler">nested <span class="spoiler">in</span></span> y</strong>.</p>',
             ],
         ];
     }
@@ -116,11 +95,11 @@ final class RefusedTransformTest extends TestCase
     public function testTreeReadsBack(string $source, string $html): void
     {
         $options = ['extensions' => [Spoiler::bundle()]];
-        $read = Carve::decodeTree(Carve::toJson($source, $options), $options);
+        $read = Carve::decodeTree(Carve::encodeTree(Carve::parse($source, Opts::of($options))), ...Opts::tree($options));
 
-        self::assertSame($html, trim(Carve::render($source, $options)));
-        self::assertSame($html, trim(Carve::render($read, $options)));
-        self::assertSame($source, Carve::write($read));
+        self::assertSame($html, trim(Carve::render($source, ...Opts::render($options))));
+        self::assertSame($html, trim(Carve::render(Opts::doc($read), ...Opts::render($options))));
+        self::assertSame($source, Carve::write(Opts::doc($read)));
     }
 
     private static function withoutPositions(mixed $value): mixed

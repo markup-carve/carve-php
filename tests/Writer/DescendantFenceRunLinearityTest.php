@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Test\Support\Linearity;
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Writer\Blocks;
 use MarkupCarve\Carve\Writer\State;
 use PHPUnit\Framework\TestCase;
@@ -28,7 +29,7 @@ final class DescendantFenceRunLinearityTest extends TestCase
 
     private static function scan(int $depth): int
     {
-        $tree = ['type' => 'text', 'value' => 'x'];
+        $tree = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'x']]];
         for ($i = 0; $i < $depth; $i++) {
             $tree = ['type' => 'div', 'children' => [$tree]];
         }
@@ -36,14 +37,14 @@ final class DescendantFenceRunLinearityTest extends TestCase
         $blocks = new Blocks(new State([], false, false));
         $scan = new ReflectionMethod(Blocks::class, 'runsBelow');
         $path = '/children/0';
-        $node = $tree;
+        $node = ReadonlyTree::block($tree);
         $root = 0;
         for ($i = 0; $i < $depth; $i++) {
             $longest = $scan->invoke($blocks, $node, $path);
             if ($i === 0) {
                 $root = $longest;
             }
-            $node = $node['children'][0];
+            $node = $node->children[0];
             $path .= '/children/0';
         }
 

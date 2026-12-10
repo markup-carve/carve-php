@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -48,7 +49,7 @@ final class GfmCommentNestedList7527Test extends TestCase
                         $items .= str_repeat('  ', $level) . '- x' . $level . "\n" . $loose;
                     }
                     $input = $items . $gap . $comment . "\n\np\n";
-                    $result = Carve::importDocument($input, ['from' => 'gfm']);
+                    $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
 
                     self::assertNotContains('structure-unspellable', array_column($result->diagnostics, 'code'), $input);
                     self::assertSame(1, preg_match_all('/%%%?\s+c/u', $result->source), $input);
@@ -77,6 +78,6 @@ final class GfmCommentNestedList7527Test extends TestCase
 
     private static function import(string $input): string
     {
-        return Carve::importDocument($input, ['from' => 'gfm'])->source;
+        return Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source;
     }
 }

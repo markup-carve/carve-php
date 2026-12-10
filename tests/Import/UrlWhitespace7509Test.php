@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HubImporter;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -64,7 +66,7 @@ final class UrlWhitespace7509Test extends TestCase
     public function testKeepsAReferenceToAHeadingWhoseIdHoldsASpace(): void
     {
         $source = "{id=\"a b\"}\n= Kay\n\n[t][Kay] [Kay][]\n";
-        $this->assertImport(Carve::render($source, ['roundtrip' => true]), $source);
+        $this->assertImport(Carve::render($source, ...Opts::render(['roundtrip' => true])), $source);
         $html = '<h1 id="a b">Kay</h1><p><a href="#a c" data-carve-ref="Kay">t</a></p>';
         $this->assertImport($html, "{id=\"a b\"}\n= Kay\n\n[t][Kay]\n\n[Kay]: #a%20c\n");
         $this->assertImport('<p><a href="#a c" data-carve-ref="a[b">t</a></p>', "[t](#a%20c)\n", ['import-carrier-ignored']);
@@ -99,7 +101,7 @@ final class UrlWhitespace7509Test extends TestCase
 
     public function testAMarkdownTitleReportsItsLineBreak(): void
     {
-        $codes = HubImporter::import("[t](/o \"a\nb\")\n", 'markdown')->codes();
+        $codes = HubImporter::import("[t](/o \"a\nb\")\n", ImportFormat::Markdown)->codes();
         $this->assertContains(self::HINT, $codes);
     }
 

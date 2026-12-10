@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Writer\Kinds;
 
 /**
  * Text fields of an imported tree that its written abbreviation definitions turn into abbreviation nodes.
@@ -113,7 +116,7 @@ final class AbbreviationLosses
      */
     private function visit(array $node, string $path): void
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        $type = Kinds::name($node);
         foreach ($node as $field => $value) {
             if (!is_array($value) || in_array($field, ['attrs', 'data', 'metadata', 'pos', 'segments'], true)) {
                 continue;
@@ -121,11 +124,11 @@ final class AbbreviationLosses
             $here = $path . '/' . str_replace(['~', '/'], ['~0', '~1'], (string)$field);
             if (($field === 'children' && isset(self::LEAVES[$type])) || $field === 'title') {
                 $this->flow($value, $here);
-            } elseif (is_string($value['type'] ?? null)) {
+            } elseif (Kinds::name($value) !== '') {
                 $this->visit($value, $here);
             } else {
                 foreach ($value as $i => $child) {
-                    if (is_array($child) && is_string($child['type'] ?? null)) {
+                    if (is_array($child) && Kinds::name($child) !== '') {
                         $this->visit($child, $here . '/' . $i);
                     }
                 }
@@ -166,7 +169,7 @@ final class AbbreviationLosses
      */
     private function inline(array $node, string $path, array &$state): void
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        $type = Kinds::name($node);
         $literal = self::visible($node, $type);
         if ($literal !== null) {
             $this->feed($literal, $type === 'text' ? $path : null, $state, $type === 'abbreviation' ? $path : null);
@@ -299,8 +302,8 @@ final class AbbreviationLosses
             $this->reported[$path] = true;
             $this->losses[] = new Diagnostic(
                 'structure-unspellable',
-                'warning',
-                'render-loss',
+                Severity::Warning,
+                Channel::RenderLoss,
                 'Carve source cannot spell an abbreviation node here',
                 $path,
             );
@@ -316,8 +319,8 @@ final class AbbreviationLosses
                 $this->reported[$path] = true;
                 $this->losses[] = new Diagnostic(
                     'field-unspellable',
-                    'warning',
-                    'render-loss',
+                    Severity::Warning,
+                    Channel::RenderLoss,
                     'Carve source cannot spell the value field of a text node here',
                     $path . '/value',
                 );

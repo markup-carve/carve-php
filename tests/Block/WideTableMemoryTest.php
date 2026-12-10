@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
+use MarkupCarve\Carve\Ast\Generated\CellParagraph;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\TestCase;
 
 final class WideTableMemoryTest extends TestCase
@@ -21,15 +22,15 @@ final class WideTableMemoryTest extends TestCase
     }
 
     /**
-     * @return array<\MarkupCarve\Carve\Node>
+     * @return array<\MarkupCarve\Carve\Ast\Node>
      */
-    private static function emptyParagraphs(Node $root): array
+    private static function emptyParagraphs(Document $root): array
     {
         $found = [];
         $stack = [$root];
         while ($stack !== []) {
             $node = array_pop($stack);
-            if ($node->type === 'cell_paragraph') {
+            if ($node instanceof CellParagraph) {
                 $found[] = $node;
             }
             foreach ($node->children ?? [] as $child) {

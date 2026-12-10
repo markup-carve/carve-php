@@ -54,7 +54,7 @@ final class ContainerTitleInlineTest extends TestCase
     {
         $found = [];
         foreach (Linter::lint($source, $options) as $diagnostic) {
-            $found[] = $diagnostic->code . ' ' . $diagnostic->startOffset;
+            $found[] = $diagnostic->code . ' ' . $diagnostic->range?->startOffset;
         }
         sort($found);
 

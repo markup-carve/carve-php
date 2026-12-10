@@ -1,0 +1,166 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Html\Typed;
+
+use MarkupCarve\Carve\Ast\Generated\Autolink;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\Xref;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Diagnostics\OffsetRange;
+use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Diagnostics\TypedNodePaths;
+use MarkupCarve\Carve\Html\RenderLoss;
+use MarkupCarve\Carve\Options;
+
+/**
+ * The render-loss entries of a render of readonly nodes (C2-H-132, C2-A-173): each loss with the path, range and
+ * file of its node.
+ *
+ * @internal
+ */
+final class TypedRenderLosses
+{
+    public function __construct(private readonly Options $o)
+    {
+    }
+
+    /**
+     * C2-H-204: the losses `allowLosses` does not name, which alone count for `strictLosses` and `maxLosses`.
+     *
+     * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses
+     *
+     * @return list<\MarkupCarve\Carve\Html\RenderLoss>
+     */
+    public function counted(array $losses): array
+    {
+        if ($this->o->allowLosses === []) {
+            return $losses;
+        }
+
+        return array_values(array_filter($losses, fn (RenderLoss $loss): bool => !isset($this->o->allowLosses[$loss->code])));
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param list<\MarkupCarve\Carve\Html\RenderLoss> $losses
+     * @param string|null $source The source the node offsets point into; null for a tree without one.
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $authored The tree before expansion, when `$doc`
+     *   is an expanded view.
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    public function diagnostics(Document $doc, array $losses, ?string $source, ?Document $authored = null): array
+    {
+        $targets = [];
+        foreach ($losses as $loss) {
+            if ($loss->at !== null) {
+                $targets[] = $loss->at;
+            }
+        }
+        // A node the expansion kept is located in the authored tree, as the engine locates it; only the nodes it
+        // rebuilt are located in the view.
+        $paths = (new TypedNodePaths())->collect($authored ?? $doc, $targets);
+        if ($authored !== null) {
+            $missing = array_values(array_filter($targets, static fn (Node $node): bool => !isset($paths[$node])));
+            foreach ((new TypedNodePaths())->collect($doc, $missing) as $node => $path) {
+                $paths[$node] = $path;
+            }
+        }
+        $out = [];
+        foreach ($losses as $loss) {
+            $node = $loss->at;
+            $path = $node === null ? '' : ($paths[$node] ?? null);
+            if ($path !== null && $loss->field !== null) {
+                $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $loss->field);
+            }
+            [$start, $end] = $this->range($source, $loss);
+            $file = $loss->file ?? $this->position($node)?->file;
+            $out[] = new Diagnostic(
+                $loss->code,
+                $this->o->strictLosses ? Severity::Error : Severity::from($loss->severity),
+                Channel::RenderLoss,
+                $loss->message,
+                $path,
+                (new OffsetRange())($start, $end),
+                $file,
+            );
+        }
+
+        return $out;
+    }
+
+    /**
+     * The node's range, narrowed to the dropped attribute or the denied destination where the source holds it.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function range(?string $source, RenderLoss $loss): array
+    {
+        $pos = $this->position($loss->at);
+        if ($pos === null) {
+            return [-1, -1];
+        }
+        $start = $pos->startOffset;
+        $end = $pos->endOffset;
+        // C2-N-063: a node of an included file is ranged in that file, by its own position, not by a search of the source.
+        if ($source === null || $pos->file !== null) {
+            return [$start, $end];
+        }
+
+        return match (DiagnosticCode::tryFrom($loss->code)) {
+            DiagnosticCode::CarrierAttributeDropped => $this->carrierRange($source, $loss->slots['key'] ?? null, $start, $end),
+            DiagnosticCode::DestinationDenied => $this->destinationRange($source, $this->destinationOf($loss->at), $start, $end),
+            default => [$start, $end],
+        };
+    }
+
+    /**
+     * The dropped attribute through the end of its attribute block.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function carrierRange(string $source, string|int|null $key, int $start, int $end): array
+    {
+        $at = is_string($key) ? stripos($source, $key, $start) : false;
+        if ($at === false || $at >= $end) {
+            return [$start, $end];
+        }
+        $close = strpos($source, '}', $at);
+
+        return [$at, $close === false ? $at + strlen((string)$key) : $close];
+    }
+
+    /**
+     * @return array{0: int, 1: int}
+     */
+    private function destinationRange(string $source, ?string $url, int $start, int $end): array
+    {
+        $at = $url === null ? false : strpos($source, $url, $start);
+
+        return $at === false || $at >= $end ? [$start, $end] : [$at, $at + strlen((string)$url)];
+    }
+
+    private function destinationOf(?Node $node): ?string
+    {
+        return match (true) {
+            $node instanceof Image => $node->src,
+            $node instanceof Link, $node instanceof Autolink, $node instanceof Xref => $node->href,
+            default => null,
+        };
+    }
+
+    private function position(?Node $node): ?Position
+    {
+        $pos = $node !== null && property_exists($node, 'pos') ? $node->pos : null;
+
+        return $pos instanceof Position ? $pos : null;
+    }
+}

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\Hub\RawPlaceholders;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -32,10 +33,10 @@ final class HubRawPlaceholders7764Test extends TestCase
         $expected = "x `<!--carve-hub-raw-0-->`{=html}\n\n{$fence}=html\n<div>y</div>\n{$fence}\n";
         foreach (['markdown', 'gfm'] as $from) {
             $input = "x <!--carve-hub-raw-0-->\n\n<div>y</div>\n";
-            $this->assertSame($expected, Carve::importDocument($input, ['from' => $from, 'math' => true])->source, $from);
+            $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => $from, 'math' => true]))->source, $from);
         }
         $djot = "x `<!--carve-hub-raw-0-->`{=html}\n\n{$fence} =html\n<div>y</div>\n{$fence}\n";
-        $this->assertSame($expected, Carve::importDocument($djot, ['from' => 'djot'])->source);
+        $this->assertSame($expected, Carve::importDocument($djot, ...Opts::import(['from' => 'djot']))->source);
     }
 
     /**
@@ -76,9 +77,10 @@ final class HubRawPlaceholders7764Test extends TestCase
     public function testWritesALookalikeAsAnyOtherComment(string $from, string $mark, string $input): void
     {
         $neutral = str_replace('carve-', 'plain-', $mark);
-        $control = Carve::importDocument(str_replace($mark, $neutral, $input), ['from' => $from])->source;
+        $control = Carve::importDocument(str_replace($mark, $neutral, $input), ...Opts::import(['from' => $from]))->source;
 
-        $this->assertSame(str_replace($neutral, $mark, $control), Carve::importDocument($input, ['from' => $from])->source);
+        $imported = Carve::importDocument($input, ...Opts::import(['from' => $from]))->source;
+        $this->assertSame(str_replace($neutral, $mark, $control), $imported);
     }
 
     public function testSpellsAMarkTheInputDoesNotHold(): void

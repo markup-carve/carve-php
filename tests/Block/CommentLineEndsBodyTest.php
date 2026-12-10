@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -18,7 +19,7 @@ final class CommentLineEndsBodyTest extends TestCase
         $this->assertSame(
             "<ul>\n  <li>x\n    <ul>\n      <li>\n        <div class=\"line-block\">\n\n        </div>\n      </li>\n    </ul>\n"
             . "  </li>\n</ul>\n<p>z</p>",
-            Carve::toHtml("- x\n  - ::: |\n    %%%\n%% c\n    %%%\nz\n"),
+            Carve::render(Opts::doc("- x\n  - ::: |\n    %%%\n%% c\n    %%%\nz\n")),
         );
     }
 
@@ -26,7 +27,7 @@ final class CommentLineEndsBodyTest extends TestCase
     {
         $list = Carve::parse("- x\n  - ::: |\n    %%%\n%% c\n    %%%\nz\n")->children[0] ?? null;
         $item = $list === null ? null : $list->children[0] ?? null;
-        $types = array_map(static fn ($node): string => $node->type, $item === null ? [] : $item->children ?? []);
+        $types = array_map(static fn ($node): string => $node->type()->value, $item === null ? [] : $item->children ?? []);
 
         $this->assertSame(['paragraph', 'list', 'comment', 'comment'], $types);
     }
@@ -64,7 +65,7 @@ final class CommentLineEndsBodyTest extends TestCase
     #[DataProvider('bodies')]
     public function testEveryOpaqueBody(string $source, string $expected): void
     {
-        $this->assertSame($expected, Carve::toHtml($source));
+        $this->assertSame($expected, Carve::render(Opts::doc($source)));
     }
 
     /**
@@ -73,7 +74,7 @@ final class CommentLineEndsBodyTest extends TestCase
     public function testDescriptionListClosesWithTheDescription(): void
     {
         $types = static fn (string $source): array => array_map(
-            static fn ($node): string => $node->type,
+            static fn ($node): string => $node->type()->value,
             Carve::parse($source)->children ?? [],
         );
 
@@ -97,7 +98,7 @@ final class CommentLineEndsBodyTest extends TestCase
     {
         $written = Carve::format($source);
 
-        $this->assertSame(Carve::toHtml($source), Carve::toHtml($written));
+        $this->assertSame(Carve::render(Opts::doc($source)), Carve::render(Opts::doc($written)));
         $this->assertSame($written, Carve::format($written));
     }
 }

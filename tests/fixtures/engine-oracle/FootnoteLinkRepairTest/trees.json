@@ -1,0 +1,65 @@
+{
+    "[^n]: {\n`a`{l}[[`]\n- * ]()```[```": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 33,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "footnote",
+                "key": "n",
+                "namespace": "footnote",
+                "children": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "{"
+                            },
+                            {
+                                "type": "soft_break"
+                            },
+                            {
+                                "type": "code",
+                                "value": "a",
+                                "attrs": {
+                                    "keyValues": [
+                                        [
+                                            "l",
+                                            ""
+                                        ]
+                                    ]
+                                }
+                            },
+                            {
+                                "type": "link",
+                                "href": "",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "[`]"
+                                    },
+                                    {
+                                        "type": "soft_break"
+                                    },
+                                    {
+                                        "type": "text",
+                                        "value": "- * "
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "code",
+                                "value": "["
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}

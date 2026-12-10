@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -73,7 +74,7 @@ final class RangedCommentDroppedEmptyTest extends TestCase
     {
         $html = '<p><span class="comment-start" data-comment-id="1">n</span>' . $inside
             . '<span class="comment-end" data-comment-id="1"></span>y</p>';
-        $result = Carve::importHtml($html, ['rawHtml' => false]);
+        $result = Carve::importDocument($html, Opts::of(['rawHtml' => false]));
 
         $this->assertSame($source, $result->source);
         $actual = $result->codes();
@@ -86,7 +87,7 @@ final class RangedCommentDroppedEmptyTest extends TestCase
     {
         $html = '<p><span class="comment-start" data-comment-id="1">n</span><em title="x"></em>'
             . '<span class="comment-end" data-comment-id="1"></span>y</p>';
-        $result = Carve::importHtml($html, ['rawHtml' => false]);
+        $result = Carve::importDocument($html, Opts::of(['rawHtml' => false]));
 
         $messages = array_map(fn ($diagnostic) => $diagnostic->message, $result->diagnostics);
         $this->assertSame(['Empty HTML em with attributes dropped'], $messages);
@@ -97,7 +98,7 @@ final class RangedCommentDroppedEmptyTest extends TestCase
         $html = '<p><span class="comment-start" data-comment-id="1">n</span>'
             . '<em><span class="comment-end" data-comment-id="1"></span></em>y</p>';
         foreach ([false, true] as $rawHtml) {
-            $result = Carve::importHtml($html, ['rawHtml' => $rawHtml]);
+            $result = Carve::importDocument($html, Opts::of(['rawHtml' => $rawHtml]));
             $this->assertSame("{#n#}y\n", $result->source);
             $this->assertSame([], $result->codes());
         }
@@ -110,7 +111,7 @@ final class RangedCommentDroppedEmptyTest extends TestCase
             . '<span class="comment-end" data-comment-id="1"></span>y</p><section role="doc-endnotes"><ol>'
             . '<li id="fn1" data-carve-inline-footnote><p>b <span class="comment-start" data-comment-id="2">m</span>c'
             . '<span class="comment-end" data-comment-id="2"></span></p></li></ol></section>';
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         $this->assertSame("{#n#}^[b {#m#}c]y\n", $result->source);
         $this->assertSame(['import-structure-repaired', 'import-structure-repaired'], $result->codes());

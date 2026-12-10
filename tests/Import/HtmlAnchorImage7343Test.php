@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -34,15 +35,15 @@ final class HtmlAnchorImage7343Test extends TestCase
     #[DataProvider('imageFlows')]
     public function testImageRoleAfterInlineNormalization(string $html, string $source): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame($source, $result->source);
         self::assertSame([], $result->diagnostics);
     }
 
     public function testListImageHasAnImageRoleParagraph(): void
     {
-        $result = Carve::importHtml('<ul><li><a><img src="i.png" alt="a"></a></li></ul>');
-        $paragraph = $result->document['children'][0]['children'][0]['children'][0];
+        $result = Carve::importDocument('<ul><li><a><img src="i.png" alt="a"></a></li></ul>');
+        $paragraph = ImportTree::array($result)['children'][0]['children'][0]['children'][0];
         self::assertSame('image', $paragraph['role'] ?? null);
         self::assertSame('image', $paragraph['children'][0]['type']);
     }

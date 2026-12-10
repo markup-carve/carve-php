@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * `AttributeParser::$ranOut` tells a block cut short by the end of the input from one that already failed, so the
+ * `AttributeParser::RAN_OUT` tells a block cut short by the end of the input from one that already failed, so the
  * writer can stop spelling an attribute candidate once no longer input could make it a block.
  */
 final class AttributeParserRanOutTest extends TestCase
@@ -44,8 +44,10 @@ final class AttributeParserRanOutTest extends TestCase
     #[DataProvider('prefixes')]
     public function testFailedReadSaysWhetherTheInputRanOut(string $prefix, bool $ranOut): void
     {
-        $this->assertSame(-1, AttributeParser::read($prefix, 0, strlen($prefix), new Attrs()));
-        $this->assertSame($ranOut, AttributeParser::$ranOut);
+        $this->assertSame(
+            $ranOut ? AttributeParser::RAN_OUT : AttributeParser::FAILED,
+            AttributeParser::read($prefix, 0, strlen($prefix), new Attrs()),
+        );
     }
 
     public function testRanOutPrefixesCanStillCloseAndFailedOnesCannot(): void

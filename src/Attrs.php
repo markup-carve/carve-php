@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Inline\InlineBuilder;
+
 /**
  * The `attrs` value of a node (C2-A-032) plus the language part, which becomes the node's `lang`
  * field (C2-A-037).
+ *
+ * @internal
  */
 final class Attrs
 {
@@ -184,10 +190,10 @@ final class Attrs
         if ($this->id === null && $this->classes === [] && $this->pairs === []) {
             return;
         }
-        $existing = $node->f['attrs'] ?? null;
+        $existing = $node->attrs();
         if ($existing instanceof self) {
             $existing->merge($this);
-            if ($node->type !== 'span') {
+            if ($node->kind !== NodeType::Span) {
                 $existing->mergeSemanticVariants();
             }
 
@@ -195,10 +201,71 @@ final class Attrs
         }
         $copy = clone $this;
         $copy->lang = null;
-        if ($node->type !== 'span') {
+        if ($node->kind !== NodeType::Span) {
             $copy->mergeSemanticVariants();
         }
         $node->f['attrs'] = $copy;
+    }
+
+    /**
+     * `applyTo()` for a scanned inline builder; the language stays on the node.
+     *
+     * @internal
+     */
+    public function applyToBuilder(InlineBuilder $node): void
+    {
+        if ($this->lang !== null) {
+            if ($node->lang === null && $node->attrs !== null) {
+                $node->langFirst = false;
+            }
+            $node->lang = $this->lang;
+        }
+        if ($this->id === null && $this->classes === [] && $this->pairs === []) {
+            return;
+        }
+        $existing = $node->attrs;
+        if ($existing !== null) {
+            $existing->merge($this);
+            if ($node->kind !== NodeType::Span) {
+                $existing->mergeSemanticVariants();
+            }
+
+            return;
+        }
+        $copy = clone $this;
+        $copy->lang = null;
+        if ($node->kind !== NodeType::Span) {
+            $copy->mergeSemanticVariants();
+        }
+        $node->attrs = $copy;
+    }
+
+    /**
+     * Finish an attribute builder for a readonly AST node. The language stays on the node itself.
+     * The block or inline builder owns this instance after its subtree closes.
+     *
+     * @internal
+     */
+    public function finishTyped(bool $span = false): ?Attributes
+    {
+        if (!$span) {
+            $this->mergeSemanticVariants();
+        }
+        $this->id = $this->id === null ? null : Utf8::repairIfNeeded($this->id);
+        $this->lang = $this->lang === null ? null : Utf8::repairIfNeeded($this->lang);
+        $this->classes = array_map(Utf8::repairIfNeeded(...), $this->classes);
+        foreach ($this->pairs as $index => [$key, $value]) {
+            $this->pairs[$index] = [Utf8::repairIfNeeded($key), Utf8::repairIfNeeded($value)];
+        }
+        if ($this->id === null && $this->classes === [] && $this->pairs === []) {
+            return null;
+        }
+
+        return new Attributes(
+            id: $this->id,
+            classes: $this->classes === [] ? null : array_values($this->classes),
+            keyValues: $this->pairs === [] ? null : array_values($this->pairs),
+        );
     }
 
     private function mergeSemanticVariants(): void

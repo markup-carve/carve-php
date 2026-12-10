@@ -4,16 +4,22 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * Chooses tick repairs around a source-backed link.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 final class LinkTickPlan
 {
+    private NodeRead $read;
+
     /**
      * @param \MarkupCarve\Carve\Writer\Context $context
-     * @param list<array{int, int}> $runs
+     * @param array<int, array{int, int}> $runs
      * @param array<int, array{string, int}> $owners
      */
     public function __construct(
@@ -21,6 +27,7 @@ final class LinkTickPlan
         private readonly array $runs,
         private readonly array $owners,
     ) {
+        $this->read = new NodeRead();
     }
 
     public function reportedOnly(): bool
@@ -63,19 +70,18 @@ final class LinkTickPlan
     }
 
     /**
-     * @param array<mixed>|null $nodes
+     * @param array<DecodedValue>|null $nodes
      */
     private function linkOpeningRun(?array $nodes): int
     {
         foreach ($nodes ?? [] as $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof Node) {
                 continue;
             }
-            if (($node['type'] ?? null) === 'link') {
+            if ($this->read->is($node, NodeType::Link)) {
                 return $this->linkTextRun($node);
             }
-            $children = $node['children'] ?? null;
-            $nested = $this->linkOpeningRun(is_array($children) ? $children : null);
+            $nested = $this->linkOpeningRun($this->read->children($node));
             if ($nested > 0) {
                 return $nested;
             }
@@ -85,31 +91,28 @@ final class LinkTickPlan
     }
 
     /**
-     * @param array<mixed> $link
+     * @param \MarkupCarve\Carve\Ast\Node $link
      */
-    private function linkTextRun(array $link): int
+    private function linkTextRun(Node $link): int
     {
-        $children = $link['children'] ?? null;
-        $first = is_array($children) ? $children[0] ?? null : null;
-        $value = is_array($first) && ($first['type'] ?? null) === 'text' ? $first['value'] ?? '' : '';
+        $first = $this->read->childList($link)[0] ?? null;
 
-        return is_string($value) ? strspn($value, '`') : 0;
+        return $this->read->is($first, NodeType::Text) ? strspn($this->read->value($first), '`') : 0;
     }
 
     /**
-     * @param array<mixed>|null $nodes
+     * @param array<DecodedValue>|null $nodes
      */
     private function tickBeforeLink(?array $nodes): bool
     {
         foreach ($nodes ?? [] as $node) {
-            if (!is_array($node)) {
+            if (!$node instanceof Node) {
                 continue;
             }
-            if (($node['type'] ?? null) === 'link') {
+            if ($this->read->is($node, NodeType::Link)) {
                 return false;
             }
-            $value = $node['value'] ?? null;
-            if (($node['type'] ?? null) === 'text' && is_string($value) && str_contains($value, '`')) {
+            if ($this->read->is($node, NodeType::Text) && str_contains($this->read->value($node), '`')) {
                 return true;
             }
         }

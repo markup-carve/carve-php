@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['64ecc69d965aa4f7'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['64ecc69d965aa4f7'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->value ?? null;
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['98a3f571e3c3ba51'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['98a3f571e3c3ba51'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->kind ?? null) === ('key'))) === false) {
             return false;
         }
@@ -47,7 +47,7 @@ return function (): array {
         if (self::truthy($record->last_key ?? null) === false) {
             return false;
         }
-        if (self::truthy((!self::truthy((self::truthy((($this->simpleRelatedField($record, 'owner', 'format')) === ('pipe'))) && self::truthy((($record->key ?? null) === ('header-rows'))) && self::truthy($functions['64ecc69d965aa4f7']($record)))))) === false) {
+        if (self::truthy((!self::truthy((self::truthy((($this->simpleRelatedField($record, 'owner', 'format')) === ('pipe'))) && self::truthy((($record->key ?? null) === ('header-rows'))) && self::truthy($this->generatedRuleCache['attribute table-attribute-invalid']['64ecc69d965aa4f7']($record)))))) === false) {
             return false;
         }
         return true;

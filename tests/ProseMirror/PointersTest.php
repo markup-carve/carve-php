@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\ProseMirror\Kit;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\TestCase;
 
@@ -53,7 +54,7 @@ final class PointersTest extends TestCase
         $this->assertSame('/content/2', $bridge->pointerFor((string)$findings[0]->path));
         $this->assertSame('/content/2/content/0', $bridge->pointerFor('/children/2/children/0'));
         $this->assertSame('', $bridge->pointerFor(''));
-        $this->assertSame('/content/2', $bridge->toTreeWithOrigins($doc)['pointers']['/children/2']);
+        $this->assertSame('/content/2', $bridge->savedTree($doc)['pointers']['/children/2']);
     }
 
     public function testMarksTablesAndListsPointAtTheirEditorNodes(): void
@@ -79,7 +80,7 @@ final class PointersTest extends TestCase
             $doc = Kit::decode($renderer->renderJson(Carve::parse($source)));
             $this->assertIsArray($doc);
             $bridge = new ProseMirrorToCarve();
-            ['tree' => $tree, 'pointers' => $own] = $bridge->toTreeWithOrigins($doc);
+            ['tree' => $tree, 'pointers' => $own] = $bridge->savedTree($doc);
             foreach (self::paths($tree, '') as $path => $node) {
                 $pointer = $bridge->pointerFor($path);
                 $this->assertNotNull($pointer, "{$id}: {$path}");
@@ -92,7 +93,7 @@ final class PointersTest extends TestCase
                 $nodes++;
             }
             try {
-                $written = Carve::write($tree);
+                $written = Carve::write(Opts::doc($tree));
             } catch (CarveWriteError) {
                 continue;
             }

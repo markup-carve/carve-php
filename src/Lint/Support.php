@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use BackedEnum;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\Position;
 use Normalizer;
 
 /**
- * Helpers the rules share. A node is an array of the JSON tree (`Carve::toJson`).
+ * Helpers the rules share, over the readonly nodes of the parse.
  *
  * @internal
  */
@@ -16,51 +20,25 @@ final class Support
     /**
      * The byte range of a node, or null when it has no position.
      *
-     * @param array<string, mixed> $node
-     *
      * @return array{0: int, 1: int}|null
      */
-    public static function bounds(array $node): ?array
+    public static function bounds(Node $node): ?array
     {
-        $pos = $node['pos'] ?? null;
-        if (is_int($pos)) {
-            return [$pos >> 32, $pos & 0xFFFFFFFF];
-        }
-        if (!is_array($pos) || !is_int($pos['startOffset'] ?? null) || !is_int($pos['endOffset'] ?? null)) {
-            return null;
-        }
+        $pos = self::pos($node);
 
-        return [$pos['startOffset'], $pos['endOffset']];
+        return $pos === null ? null : [$pos->startOffset, $pos->endOffset];
     }
 
-    /**
-     * The lines and offsets of a node. A packed lint position needs the context for its lines.
-     *
-     * @param array<string, mixed> $node
-     * @param \MarkupCarve\Carve\Lint\Context|null $c
-     *
-     * @return array{startLine: int, endLine: int, startOffset: int, endOffset: int}|null
-     */
-    public static function pos(array $node, ?Context $c = null): ?array
+    public static function pos(Node $node): ?Position
     {
-        $pos = $node['pos'] ?? null;
-        if (is_int($pos) && $c !== null) {
-            $start = $pos >> 32;
-            $end = $pos & 0xFFFFFFFF;
+        $pos = property_exists($node, 'pos') ? $node->pos : null;
 
-            return ['startLine' => $c->lineOf($start), 'endLine' => $c->lineOf($end), 'startOffset' => $start, 'endOffset' => $end];
-        }
-        if (!is_array($pos) || !is_int($pos['startLine'] ?? null) || !is_int($pos['endLine'] ?? null)) {
-            return null;
-        }
-
-        /** @var array{startLine: int, endLine: int, startOffset: int, endOffset: int} $pos */
-        return $pos;
+        return $pos instanceof Position ? $pos : null;
     }
 
     /**
      * @param string $id
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Lint\Context $c
      * @param array<string, string|int> $values
@@ -68,7 +46,7 @@ final class Support
      *
      * @return void
      */
-    public static function reportNode(string $id, array $node, string $path, Context $c, array $values = [], int $message = 0): void
+    public static function reportNode(string $id, Node $node, string $path, Context $c, array $values = [], int $message = 0): void
     {
         $range = self::bounds($node);
         if ($range !== null) {
@@ -78,13 +56,8 @@ final class Support
 
     /**
      * The source text of a node.
-     *
-     * @param array<string, mixed> $node
-     * @param \MarkupCarve\Carve\Lint\Context $c
-     *
-     * @return string
      */
-    public static function raw(array $node, Context $c): string
+    public static function raw(Node $node, Context $c): string
     {
         $range = self::bounds($node);
 
@@ -92,40 +65,21 @@ final class Support
     }
 
     /**
-     * The child nodes of a slot, `children` by default.
+     * The child nodes of a node, an empty list for a leaf.
      *
-     * @param array<string, mixed> $node
-     * @param string $slot
-     *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>
      */
-    public static function kids(array $node, string $slot = 'children'): array
+    public static function kids(Node $node): array
     {
-        $kids = $node[$slot] ?? null;
-        if (!is_array($kids)) {
-            return [];
-        }
+        $children = property_exists($node, 'children') && is_array($node->children) ? $node->children : [];
         $out = [];
-        foreach ($kids as $i => $kid) {
-            if (is_int($i) && is_array($kid)) {
-                $out[$i] = self::node($kid);
+        foreach ($children as $i => $child) {
+            if ($child instanceof Node) {
+                $out[(int)$i] = $child;
             }
         }
 
         return $out;
-    }
-
-    /**
-     * @param array<mixed> $value
-     *
-     * @return array<string, mixed>
-     */
-    public static function node(array $value): array
-    {
-        // A numeric string key is an int key in PHP, so a key-by-key copy would return the same array.
-
-        /** @var array<string, mixed> $value */
-        return $value;
     }
 
     /**
@@ -144,36 +98,27 @@ final class Support
 
     /**
      * A string field of a node, or null.
-     *
-     * @param array<string, mixed> $node
-     * @param string $field
-     *
-     * @return string|null
      */
-    public static function str(array $node, string $field): ?string
+    public static function str(Node $node, string $field): ?string
     {
-        return is_string($node[$field] ?? null) ? $node[$field] : null;
+        $value = property_exists($node, $field) ? $node->{$field} : null;
+        if ($value instanceof BackedEnum) {
+            return (string)$value->value;
+        }
+
+        return is_string($value) ? $value : null;
     }
 
     /**
      * The authored key-value pairs of a node.
      *
-     * @param array<string, mixed> $node
-     *
      * @return array<array{0: string, 1: string}>
      */
-    public static function keyValues(array $node): array
+    public static function keyValues(Node $node): array
     {
-        $attrs = $node['attrs'] ?? null;
-        $pairs = is_array($attrs) && is_array($attrs['keyValues'] ?? null) ? $attrs['keyValues'] : [];
-        $out = [];
-        foreach ($pairs as $pair) {
-            if (is_array($pair) && is_string($pair[0] ?? null) && is_string($pair[1] ?? null)) {
-                $out[] = [$pair[0], $pair[1]];
-            }
-        }
+        $attrs = property_exists($node, 'attrs') ? $node->attrs : null;
 
-        return $out;
+        return $attrs instanceof Attributes ? $attrs->keyValues ?? [] : [];
     }
 
     /**

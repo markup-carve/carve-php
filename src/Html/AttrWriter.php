@@ -31,23 +31,6 @@ final class AttrWriter
     private const JS_TRIM = '/^' . self::JS_SPACE . '+|' . self::JS_SPACE . '+$/u';
 
     /**
-     * The value verdicts of `valueVerdict()`: written, blanked, or blanked as a denied destination.
-     *
-     * @var int
-     */
-    private const KEPT = 0;
-
-    /**
-     * @var int
-     */
-    private const BLANKED = 1;
-
-    /**
-     * @var int
-     */
-    private const DENIED = 2;
-
-    /**
      * C2-H-115: the reserved carrier names.
      *
      * @var array<string, true>
@@ -129,8 +112,11 @@ final class AttrWriter
         return $out;
     }
 
+    private readonly AttrValuePolicy $policy;
+
     public function __construct(private Options $o, private RenderLog $log)
     {
+        $this->policy = new AttrValuePolicy();
     }
 
     /**
@@ -174,6 +160,56 @@ final class AttrWriter
                 return ' id="' . Escape::attr(IdPrefix::map($this->o->idPrefix, 'id', $id)) . '"';
             }
         }
+
+        $pairs = $this->collect($structural, $id, $attrs, $lang, $base, $tail, $generated, $style, $sourceLine, $dir);
+
+        return $this->joinMapped($pairs, $element);
+    }
+
+    /**
+     * C2-X-033: the attributes `build()` writes as unescaped, unmapped name and value pairs, for an extension renderer.
+     *
+     * @param \MarkupCarve\Carve\Attrs|null $attrs
+     * @param string|null $lang
+     * @param string|null $style A generated style declaration.
+     * @param int|null $sourceLine
+     * @param string|null $dir
+     *
+     * @return array<array{0: string, 1: string|null}>
+     */
+    public function pairs(?Attrs $attrs, ?string $lang, ?string $style, ?int $sourceLine, ?string $dir): array
+    {
+        $generated = $style === null ? [] : ['decl' => $style, 'atAuthored' => true];
+
+        return $this->collect([], null, $attrs, $lang, style: $generated, sourceLine: $sourceLine, dir: $dir);
+    }
+
+    /**
+     * @param array<array{0: string, 1: string|null}> $structural
+     * @param string|null $id
+     * @param \MarkupCarve\Carve\Attrs|null $attrs
+     * @param string|null $lang
+     * @param array<string> $base
+     * @param array<string> $tail
+     * @param array<array{0: string, 1: string|null}> $generated
+     * @param array{decl?: string, first?: bool, align?: bool, atAuthored?: bool} $style
+     * @param int|null $sourceLine
+     * @param string|null $dir
+     *
+     * @return array<array{0: string, 1: string|null}>
+     */
+    private function collect(
+        array $structural,
+        ?string $id,
+        ?Attrs $attrs,
+        ?string $lang = null,
+        array $base = [],
+        array $tail = [],
+        array $generated = [],
+        array $style = [],
+        ?int $sourceLine = null,
+        ?string $dir = null,
+    ): array {
         $out = [];
         $seen = [];
         foreach ($structural as [$name, $value]) {
@@ -201,7 +237,7 @@ final class AttrWriter
             $out[] = ['data-source-line', (string)$sourceLine];
         }
 
-        return $this->joinMapped($out, $element);
+        return $out;
     }
 
     /**
@@ -279,7 +315,7 @@ final class AttrWriter
      * @param array<array{0: string, 1: string|null}> $out
      * @param array<string, true> $seen
      * @param \MarkupCarve\Carve\Attrs $attrs
-     * @param array{decl?: string, first?: bool, align?: bool} $style
+     * @param array{decl?: string, first?: bool, align?: bool, atAuthored?: bool} $style
      *
      * @return void
      */
@@ -288,12 +324,10 @@ final class AttrWriter
         $decl = $style['decl'] ?? null;
         $alignDecl = ($style['align'] ?? false) === true ? self::alignDecl($attrs->get('align')) : null;
         $hasStyle = $attrs->get('style') !== null && !$this->o->stripAuthoredStyle;
+        $atAuthored = $style['atAuthored'] ?? false;
         foreach ($attrs->pairs as [$name, $value]) {
             $lower = strtolower($name);
-            if (
-                !self::validName($name) || $this->dropped($lower) || isset($seen[$lower])
-                || ($lower === 'style' && $this->o->stripAuthoredStyle)
-            ) {
+            if ($this->generatedInPlace($out, $seen, $lower, $decl, $atAuthored) || $this->skipped($name, $lower, $seen)) {
                 continue;
             }
             if ($lower === 'align' && $alignDecl !== null) {
@@ -312,6 +346,39 @@ final class AttrWriter
             $out[] = [$name, $value];
             $seen[$lower] = true;
         }
+    }
+
+    /**
+     * An authored key the writer does not write: an invalid or dropped name, one already written, or a stripped style.
+     *
+     * @param string $name
+     * @param string $lower
+     * @param array<string, true> $seen
+     */
+    private function skipped(string $name, string $lower, array $seen): bool
+    {
+        return !self::validName($name) || $this->dropped($lower) || isset($seen[$lower])
+            || ($lower === 'style' && $this->o->stripAuthoredStyle);
+    }
+
+    /**
+     * C2-X-033: under `stripAuthoredStyle` the generated declarations of a renderer take the place of the authored style.
+     *
+     * @param array<array{0: string, 1: string|null}> $out
+     * @param array<string, true> $seen
+     * @param string $lower The authored key.
+     * @param string|null $decl
+     * @param bool $atAuthored
+     */
+    private function generatedInPlace(array &$out, array &$seen, string $lower, ?string $decl, bool $atAuthored): bool
+    {
+        if ($lower !== 'style' || !$atAuthored || $decl === null || !$this->o->stripAuthoredStyle || isset($seen['style'])) {
+            return false;
+        }
+        $out[] = ['style', $decl];
+        $seen['style'] = true;
+
+        return true;
     }
 
     /**
@@ -363,7 +430,7 @@ final class AttrWriter
      */
     private function dropped(string $lower): bool
     {
-        if (self::blockedName($lower)) {
+        if ($this->policy->blockedName($lower)) {
             return true;
         }
         // C2-H-116: dropped with roundtrip on or off.
@@ -386,74 +453,13 @@ final class AttrWriter
      */
     public function filterValue(string $lower, string $value): string
     {
-        $verdict = self::valueVerdict($lower, $value, $this->o);
-        if ($verdict === self::DENIED) {
+        $verdict = $this->policy->verdict($lower, $value, $this->o);
+        if ($verdict === AttrValuePolicy::DENIED) {
             // C2-H-161 applies the policy of C2-H-160, which reports the failed destination.
             $this->log->loss('destination-denied', 'error');
         }
 
-        return $verdict === self::KEPT ? $value : '';
-    }
-
-    /**
-     * Whether the writer blanks an authored value: under the URL policy of `$o`, or without one only by the default tests.
-     *
-     * @param string $lower
-     * @param string $value
-     * @param \MarkupCarve\Carve\Options|null $o
-     *
-     * @return bool
-     */
-    public static function blanksValue(string $lower, string $value, ?Options $o = null): bool
-    {
-        return self::valueVerdict($lower, $value, $o) !== self::KEPT;
-    }
-
-    /**
-     * C2-H-161, C2-H-116: an authored name the writer never writes, whatever its value.
-     *
-     * @param string $lower
-     *
-     * @return bool
-     */
-    public static function omitsName(string $lower): bool
-    {
-        return self::blockedName($lower) || isset(self::RESERVED[$lower]);
-    }
-
-    private static function blockedName(string $lower): bool
-    {
-        if (in_array($lower, Tables::URL_DROPPED_ATTRIBUTES['name'], true)) {
-            return true;
-        }
-        foreach (Tables::URL_DROPPED_ATTRIBUTES['prefix'] as $prefix) {
-            if (str_starts_with($lower, $prefix)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static function valueVerdict(string $lower, string $value, ?Options $o): int
-    {
-        if (UrlPolicy::authoredValueFails($value)) {
-            return self::BLANKED;
-        }
-        if (isset(Tables::URL_LIST_ATTRIBUTES[$lower])) {
-            $sep = Tables::URL_LIST_ATTRIBUTES[$lower] ? '/[\s,]+/' : '/\s+/';
-            // C2-H-161: one character class run, linear; authored URL list values only.
-            foreach (preg_split($sep, $value, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
-                if (UrlPolicy::authoredValueFails($token)) {
-                    return self::BLANKED;
-                }
-                if ($o !== null && !UrlPolicy::passes($token, $o)) {
-                    return self::DENIED;
-                }
-            }
-        }
-
-        return $lower === 'style' && self::styleFails($value) ? self::BLANKED : self::KEPT;
+        return $verdict === AttrValuePolicy::KEPT ? $value : '';
     }
 
     /**

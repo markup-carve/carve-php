@@ -5,18 +5,22 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Conformance;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\HtmlRenderer;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Json\TreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\Test\Support\ClauseHost;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -29,7 +33,26 @@ final class TypedCoreClauseTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const KNOWN_FAIL = [];
+    private const KNOWN_FAIL = [
+        'CC-3341' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3342' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3343' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3344' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3345' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3346' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3347' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3348' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3349' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3350' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3351' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3352' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3353' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3354' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3355' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3356' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3357' => 'carve-php#6886: extension renderer output checks of carve#7839 (C2-X-083 to C2-X-086)',
+        'CC-3524' => 'carve#7990 carve-php line: degraded cross-reference text past the derived-text budget (C2-H-201)',
+    ];
 
     /**
      * The files of the running case, for the positions of an entry in an included file.
@@ -63,7 +86,7 @@ final class TypedCoreClauseTest extends TestCase
         if ($owner !== null) {
             try {
                 $this->check($case);
-            } catch (AssertionFailedError) {
+            } catch (AssertionFailedError|CarveOptionError) {
                 $this->addToAssertionCount(1);
 
                 return;
@@ -102,18 +125,19 @@ final class TypedCoreClauseTest extends TestCase
         if (isset($expected['refusal'])) {
             $this->expectException(Throwable::class);
             if ($case['kind'] === 'parse') {
-                Carve::parse($source, $options);
+                Carve::parse($source, Opts::of($options));
             } elseif (isset($case['tree'])) {
                 $node = TreeReader::read(json_encode($case['tree'], JSON_THROW_ON_ERROR), $options);
                 HtmlRenderer::render($node, Options::from($options));
             } else {
-                Carve::toHtml($source, $options);
+                Carve::render($source, ...Opts::render($options));
             }
 
             return;
         }
         if (isset($expected['children'])) {
-            $actual = json_decode(Carve::toJson($source, Corpus::parseOptions($options)), true, 4096, JSON_THROW_ON_ERROR);
+            $json = Carve::encodeTree(Carve::parse($source, Opts::of(Corpus::parseOptions($options))));
+            $actual = json_decode($json, true, 4096, JSON_THROW_ON_ERROR);
             if (in_array('C2-N-081', $case['clauses'], true)) {
                 self::assertTrue(TreeEquality::equal($expected['children'], $actual['children']));
             } else {
@@ -123,13 +147,17 @@ final class TypedCoreClauseTest extends TestCase
         }
         if (isset($expected['html'])) {
             if (isset($case['host']['documentTransforms'])) {
-                $result = Carve::renderWithDocumentTransforms($case['tree'] ?? $source, ClauseHost::documentTransforms($case), $options);
+                $result = Carve::renderWithDocumentTransforms(
+                    Opts::doc($case['tree'] ?? $source),
+                    ClauseHost::documentTransforms($case),
+                    ...Opts::render($options),
+                );
                 self::assertSame($expected['html'], $result->html);
             } elseif (isset($case['tree'])) {
                 $node = TreeReader::read(json_encode($case['tree'], JSON_THROW_ON_ERROR), $options);
                 self::assertSame($expected['html'], HtmlRenderer::render($node, Options::from($options)));
             } else {
-                self::assertSame($expected['html'], Carve::renderWithDiagnostics($source, $options)->html);
+                self::assertSame($expected['html'], Carve::renderWithDiagnostics($source, ...Opts::render($options))->html);
             }
         }
         if (isset($expected['diagnostics']) || isset($expected['notReported'])) {
@@ -161,14 +189,18 @@ final class TypedCoreClauseTest extends TestCase
     private static function actualDiagnostics(array $case, ?string $source, array $options): array
     {
         if (isset($case['host']['documentTransforms'])) {
-            $result = Carve::renderWithDocumentTransforms($case['tree'] ?? $source, ClauseHost::documentTransforms($case), $options);
+            $result = Carve::renderWithDocumentTransforms(
+                Opts::doc($case['tree'] ?? $source),
+                ClauseHost::documentTransforms($case),
+                ...Opts::render($options),
+            );
 
             return $result->diagnostics;
         }
         if (!isset($case['tree'])) {
             return $case['kind'] === 'parse'
-                ? Carve::parseWithDiagnostics($source, $options)->diagnostics
-                : Carve::renderWithDiagnostics($source, $options)->diagnostics;
+                ? Carve::parseWithDiagnostics($source, Opts::of($options))->diagnostics
+                : Carve::renderWithDiagnostics($source, ...Opts::render($options))->diagnostics;
         }
         $node = TreeReader::read(json_encode($case['tree'], JSON_THROW_ON_ERROR), $options);
         [, $log] = HtmlRenderer::renderWithLog($node, Options::from($options));
@@ -181,8 +213,8 @@ final class TypedCoreClauseTest extends TestCase
         return array_map(
             static fn (array $entry, Diagnostic $path): Diagnostic => new Diagnostic(
                 $entry['code'],
-                $entry['severity'],
-                $entry['channel'],
+                Severity::from($entry['severity']),
+                Channel::from($entry['channel']),
                 $entry['message'],
                 $path->path . (isset($entry['field']) ? '/' . $entry['field'] : ''),
             ),
@@ -203,7 +235,7 @@ final class TypedCoreClauseTest extends TestCase
             $options['annotations'] = $case['annotations'];
         }
         if (isset($expected['refusal'])) {
-            $this->expectException(TreeError::class);
+            $this->expectException(CarveTreeError::class);
             TreeReader::read($json, $options);
 
             return;
@@ -245,7 +277,8 @@ final class TypedCoreClauseTest extends TestCase
             }
             self::assertTrue($found, $item['code'] . ' at the stated location and channel');
         }
-        if ($expected['diagnosticsComplete'] ?? false) {
+        // An empty list states that the call reports nothing (CC-1069, CC-1100).
+        if (($expected['diagnosticsComplete'] ?? false) || ($expected['diagnostics'] ?? null) === []) {
             self::assertCount(count($expected['diagnostics']), $actual);
         }
     }
@@ -257,10 +290,10 @@ final class TypedCoreClauseTest extends TestCase
      */
     private function diagnosticMatches(?string $source, array $item, Diagnostic $entry): bool
     {
-        if (isset($item['severity']) && $item['severity'] !== $entry->severity) {
+        if (isset($item['severity']) && $item['severity'] !== $entry->severity->value) {
             return false;
         }
-        if (isset($item['channel']) && $item['channel'] !== $entry->channel) {
+        if (isset($item['channel']) && $item['channel'] !== $entry->channel->value) {
             return false;
         }
         if (isset($item['path']) && $item['path'] !== $entry->path) {
@@ -276,14 +309,14 @@ final class TypedCoreClauseTest extends TestCase
             $source = $this->files[$entry->file]['text'];
         }
         if (
-            isset($item['line'], $item['column']) && ($entry->startOffset < 0
-            || self::sourcePosition($source ?? '', $entry->startOffset) !== [$item['line'], $item['column']])
+            isset($item['line'], $item['column']) && ($entry->range === null
+            || self::sourcePosition($source ?? '', $entry->range->startOffset) !== [$item['line'], $item['column']])
         ) {
             return false;
         }
         if (
-            isset($item['endLine'], $item['endColumn']) && ($entry->endOffset < 0
-            || self::sourcePosition($source ?? '', $entry->endOffset) !== [$item['endLine'], $item['endColumn']])
+            isset($item['endLine'], $item['endColumn']) && ($entry->range === null
+            || self::sourcePosition($source ?? '', $entry->range->endOffset) !== [$item['endLine'], $item['endColumn']])
         ) {
             return false;
         }

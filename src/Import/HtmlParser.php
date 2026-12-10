@@ -37,13 +37,6 @@ final class HtmlParser
     private const LEGACY_ROOT = 'carve-import-root';
 
     /**
-     * Void elements libxml below 2.14 does not know: it lets them hold the content that follows.
-     *
-     * @var array<string>
-     */
-    private const LEGACY_VOIDS = ['bgsound', 'embed', 'keygen', 'source', 'track', 'wbr'];
-
-    /**
      * @var array<string>
      */
     private const RAW_TEXT = ['iframe', 'noembed', 'noframes', 'script', 'style', 'textarea', 'title', 'xmp'];
@@ -58,16 +51,16 @@ final class HtmlParser
     private static ?bool $tagsInRawText = null;
 
     /**
-     * The LEGACY_RAW value, so an attribute of that name in the input is not taken for the marker.
+     * The LEGACY_RAW value of this parse, so an attribute of that name in the input is not taken for the marker.
      */
-    private static ?string $rawNonce = null;
+    private ?string $rawNonce = null;
 
     /**
-     * Element names the scan gave libxml as placeholders, by placeholder.
+     * Element names the scan of this parse gave libxml as placeholders, by placeholder.
      *
      * @var array<string, string>
      */
-    private static array $foreignNames = [];
+    private array $foreignNames = [];
 
     public static function available(): bool
     {
@@ -120,7 +113,7 @@ final class HtmlParser
             return $document ? self::html5Document($html) : self::html5Fragment($html);
         }
 
-        return self::legacy($html, $document);
+        return (new self())->legacy($html, $document);
     }
 
     private static function html5Document(string $html): HtmlNode
@@ -209,10 +202,10 @@ final class HtmlParser
         return $holder->children;
     }
 
-    private static function legacy(string $html, bool $document): HtmlNode
+    private function legacy(string $html, bool $document): HtmlNode
     {
         // The HTML input stream turns CR LF and a lone CR into LF before tokenizing; libxml keeps them.
-        $html = self::legacyTokens(str_replace(["\r\n", "\r"], "\n", $html));
+        $html = $this->legacyTokens(str_replace(["\r\n", "\r"], "\n", $html));
         $dom = new DOMDocument();
         $previous = libxml_use_internal_errors(true);
         try {
@@ -230,7 +223,7 @@ final class HtmlParser
         self::impliedTableBodies($dom);
         self::emptyVoids($dom, $html);
         if (str_contains($html, self::LEGACY_RAW)) {
-            self::unescapeRaw($dom);
+            $this->unescapeRaw($dom);
         }
         $root = new HtmlNode(HtmlNode::ROOT);
         $source = $document ? $dom : $dom->getElementsByTagName(self::LEGACY_ROOT)->item(0);
@@ -245,7 +238,7 @@ final class HtmlParser
                     }
                 }
             }
-            self::copyLegacy($source, $root, !$document, $synthetic);
+            $this->copyLegacy($source, $root, !$document, $synthetic);
         }
 
         return $root;
@@ -264,7 +257,7 @@ final class HtmlParser
      *
      * @return string
      */
-    private static function legacyTokens(string $html): string
+    private function legacyTokens(string $html): string
     {
         $rawText = self::tagsInRawText();
         $pattern = '/<!(?!--|(?i:doctype))|<\/(?![a-zA-Z])|<\/(?i:br)[\s\/>]|<(?i:svg|math)[\s\/>]'
@@ -287,7 +280,7 @@ final class HtmlParser
             } elseif ($next === '/' && !ctype_alpha($html[$lt + 2] ?? '')) {
                 [$token, $end, $at] = self::endTagWithoutName($html, $lt);
             } elseif (preg_match('/\G<(\/?)([a-zA-Z][^\s\/>]*)(?:"[^"]*"|\'[^\']*\'|[^>"\'])*>?/', $html, $tag, 0, $lt)) {
-                [$token, $end, $at] = self::scannedTag($html, $lt, $tag, $foreign, $rawText);
+                [$token, $end, $at] = $this->scannedTag($html, $lt, $tag, $foreign, $rawText);
             } else {
                 $at = $lt + 1;
 
@@ -373,7 +366,7 @@ final class HtmlParser
      *
      * @return array{0: string|null, 1: int, 2: int}
      */
-    private static function scannedTag(string $html, int $lt, array $tag, LegacyForeignContent $foreign, bool $rawText): array
+    private function scannedTag(string $html, int $lt, array $tag, LegacyForeignContent $foreign, bool $rawText): array
     {
         $at = $lt + strlen($tag[0]);
         $name = strtolower($tag[2]);
@@ -382,7 +375,7 @@ final class HtmlParser
             return ['', $at, $at];
         }
         if ($end && $name === 'p' && $foreign->htmlInsideIntegration() && !$foreign->openedInsideIntegration('p')) {
-            $placeholder = self::placeholder('p');
+            $placeholder = $this->placeholder('p');
 
             return ['<' . $placeholder . '></' . $placeholder . '>', $at, $at];
         }
@@ -394,7 +387,7 @@ final class HtmlParser
         $token = '';
         // libxml has no foreign content: the end tags close what a breakout closes.
         foreach ($foreign->tag($name, $end, str_ends_with($tag[0], '/>'), $tag[0]) as $closedName) {
-            $token .= '</' . self::foreignName($closedName) . '>';
+            $token .= '</' . $this->foreignName($closedName) . '>';
         }
         if ($end && $name === 'br') {
             // The tree builder reads `</br>` as `<br>`; libxml drops it.
@@ -403,12 +396,12 @@ final class HtmlParser
         if ($strayParagraph) {
             // A `</p>` with no `p` open is an empty paragraph; libxml drops it, and would move a `<p>` out of an
             // inline parent, so it gets a placeholder name.
-            $placeholder = self::placeholder('p');
+            $placeholder = $this->placeholder('p');
 
             return [$token . '<' . $placeholder . '></' . $placeholder . '>', $at, $at];
         }
         if ($renamed) {
-            return [$token . '<' . $tag[1] . self::foreignName($name) . substr($tag[0], 1 + strlen($tag[1]) + strlen($tag[2])), $at, $at];
+            return [$token . '<' . $tag[1] . $this->foreignName($name) . substr($tag[0], 1 + strlen($tag[1]) + strlen($tag[2])), $at, $at];
         }
         if ($inForeign || $end || !$raw) {
             return [$token === '' ? null : $token . $tag[0], $at, $at];
@@ -428,7 +421,7 @@ final class HtmlParser
         }
         $nameEnd = 1 + strlen($tag[2]);
 
-        return [substr($tag[0], 0, $nameEnd) . self::rawMarker($name) . substr($tag[0], $nameEnd) . $escaped, $close, $resume];
+        return [substr($tag[0], 0, $nameEnd) . $this->rawMarker($name) . substr($tag[0], $nameEnd) . $escaped, $close, $resume];
     }
 
     /**
@@ -438,9 +431,9 @@ final class HtmlParser
      *
      * @return string
      */
-    private static function foreignName(string $name): string
+    private function foreignName(string $name): string
     {
-        return in_array($name, self::RAW_TEXT, true) ? self::placeholder($name) : $name;
+        return in_array($name, self::RAW_TEXT, true) ? $this->placeholder($name) : $name;
     }
 
     /**
@@ -450,17 +443,17 @@ final class HtmlParser
      *
      * @return string
      */
-    private static function placeholder(string $name): string
+    private function placeholder(string $name): string
     {
-        $placeholder = 'carve-raw-' . self::nonce() . '-' . $name;
-        self::$foreignNames[$placeholder] = $name;
+        $placeholder = 'carve-raw-' . $this->nonce() . '-' . $name;
+        $this->foreignNames[$placeholder] = $name;
 
         return $placeholder;
     }
 
-    private static function nonce(): string
+    private function nonce(): string
     {
-        return self::$rawNonce ??= bin2hex(random_bytes(8));
+        return $this->rawNonce ??= bin2hex(random_bytes(8));
     }
 
     /**
@@ -470,13 +463,13 @@ final class HtmlParser
      *
      * @return string
      */
-    private static function rawMarker(string $name): string
+    private function rawMarker(string $name): string
     {
         if (!in_array($name, ['script', 'style'], true)) {
             return '';
         }
 
-        return ' ' . self::LEGACY_RAW . '="' . self::nonce() . '"';
+        return ' ' . self::LEGACY_RAW . '="' . $this->nonce() . '"';
     }
 
     /**
@@ -548,13 +541,13 @@ final class HtmlParser
      *
      * @return void
      */
-    private static function unescapeRaw(DOMDocument $document): void
+    private function unescapeRaw(DOMDocument $document): void
     {
         foreach (['script', 'style'] as $name) {
             /** @var array<\DOMElement> $elements */
             $elements = iterator_to_array($document->getElementsByTagName($name));
             foreach ($elements as $element) {
-                if (self::$rawNonce === null || $element->getAttribute(self::LEGACY_RAW) !== self::$rawNonce) {
+                if ($this->rawNonce === null || $element->getAttribute(self::LEGACY_RAW) !== $this->rawNonce) {
                     continue;
                 }
                 $element->removeAttribute(self::LEGACY_RAW);
@@ -577,7 +570,7 @@ final class HtmlParser
      */
     private static function emptyVoids(DOMDocument $document, string $html): void
     {
-        foreach (self::LEGACY_VOIDS as $name) {
+        foreach (VoidElements::LIBXML_LEGACY as $name) {
             if (stripos($html, '<' . $name) === false) {
                 continue;
             }
@@ -644,7 +637,7 @@ final class HtmlParser
      *
      * @return void
      */
-    private static function copyLegacy(DOMNode $source, HtmlNode $target, bool $fragment = false, ?DOMComment $synthetic = null): void
+    private function copyLegacy(DOMNode $source, HtmlNode $target, bool $fragment = false, ?DOMComment $synthetic = null): void
     {
         $pending = [[$source, $target, '']];
         while ($pending !== []) {
@@ -659,7 +652,7 @@ final class HtmlParser
 
                     continue;
                 }
-                $node = self::legacyNode($child);
+                $node = $this->legacyNode($child);
                 if ($node === null) {
                     continue;
                 }
@@ -670,7 +663,7 @@ final class HtmlParser
                 if ($child instanceof DOMElement && $node->name === 'template') {
                     // libxml has no template contents: the children stand in for them.
                     $holder = new HtmlNode(HtmlNode::ROOT);
-                    self::copyLegacy($child, $holder);
+                    $this->copyLegacy($child, $holder);
                     foreach ($holder->children as $inner) {
                         $inner->parent = null;
                     }
@@ -679,7 +672,7 @@ final class HtmlParser
                     // Only texts and comments below: copied here, in the order the pending list would. A long
                     // paragraph of spans otherwise holds a DOM object and a pair per span (carve-php#5722).
                     foreach ($child->childNodes as $leaf) {
-                        $leafNode = self::legacyNode($leaf);
+                        $leafNode = $this->legacyNode($leaf);
                         if ($leafNode !== null) {
                             $node->append($leafNode);
                         }
@@ -691,7 +684,7 @@ final class HtmlParser
         }
     }
 
-    private static function legacyNode(DOMNode $child): ?HtmlNode
+    private function legacyNode(DOMNode $child): ?HtmlNode
     {
         if ($child instanceof DOMElement) {
             $attrs = [];
@@ -701,7 +694,7 @@ final class HtmlParser
 
             $name = strtolower($child->localName ?? $child->tagName);
 
-            return new HtmlNode(HtmlNode::ELEMENT, self::$foreignNames[$name] ?? $name, $attrs);
+            return new HtmlNode(HtmlNode::ELEMENT, $this->foreignNames[$name] ?? $name, $attrs);
         }
         if ($child instanceof DOMText) {
             return new HtmlNode(HtmlNode::TEXT, str_replace("\0", "\u{FFFD}", $child->data));

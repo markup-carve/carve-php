@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['d2f0ea2821852f2f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['d2f0ea2821852f2f'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->key ?? null;
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['43dc4153986c5aba'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['43dc4153986c5aba'] = function (stdClass $record) : mixed {
         if (self::truthy(in_array($this->field('owner.node.syntax', $record), self::set(array (
   0 => 'csv',
   1 => 'tsv',
@@ -44,7 +44,7 @@ return function (): array {
         if (self::truthy((($record->key ?? null) !== ('table'))) === false) {
             return false;
         }
-        if (self::truthy($functions['d2f0ea2821852f2f']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['attribute consumed-key-near-miss']['d2f0ea2821852f2f']($record)) === false) {
             return false;
         }
         return true;

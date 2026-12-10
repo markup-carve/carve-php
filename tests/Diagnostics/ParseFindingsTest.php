@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Diagnostics;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -90,18 +91,18 @@ final class ParseFindingsTest extends TestCase
     public function testC2B111ParseFinding(string $source, array $expected): void
     {
         $got = array_map(
-            static fn (Diagnostic $d): array => [$d->code, (string)$d->path, $d->startOffset, $d->endOffset],
+            static fn (Diagnostic $d): array => [$d->code, (string)$d->path, $d->range?->startOffset, $d->range?->endOffset],
             Carve::parseWithDiagnostics($source)->diagnostics,
         );
         $this->assertSame($expected, $got);
         foreach (Carve::parseWithDiagnostics($source)->diagnostics as $d) {
-            $this->assertSame('parse', $d->channel);
+            $this->assertSame('parse', $d->channel->value);
         }
     }
 
     public function testC2B122FurtherWordsKeepNoTitle(): void
     {
-        $tree = json_decode(Carve::toJson("```  \"T\"\nx\n```"), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("```  \"T\"\nx\n```")), true, 512, JSON_THROW_ON_ERROR);
         $this->assertArrayNotHasKey('title', $tree['children'][0]);
         $this->assertArrayNotHasKey('syntax', $tree['children'][0]);
     }
@@ -112,18 +113,18 @@ final class ParseFindingsTest extends TestCase
         $diagnostics = Carve::parseWithDiagnostics($source)->diagnostics;
         $this->assertCount(1, $diagnostics);
         $this->assertSame('duplicate-id', $diagnostics[0]->code);
-        $this->assertSame([15, 23], [$diagnostics[0]->startOffset, $diagnostics[0]->endOffset]);
+        $this->assertSame([15, 23], [$diagnostics[0]->range?->startOffset, $diagnostics[0]->range?->endOffset]);
     }
 
     public function testC2N058DuplicateIdAcrossIncludeFilesKeepsFileRange(): void
     {
         $resolver = static fn (array $request): array => ['text' => "{#x}\nq\n", 'id' => $request['path']];
         $options = ['includes' => ['resolver' => $resolver]];
-        $diagnostics = Carve::parseWithDiagnostics("{#x}\np\n\n{{ a.crv }}\n", $options)->diagnostics;
+        $diagnostics = Carve::parseWithDiagnostics("{#x}\np\n\n{{ a.crv }}\n", Opts::of($options))->diagnostics;
         $this->assertCount(1, $diagnostics);
         $this->assertSame('duplicate-id', $diagnostics[0]->code);
         $this->assertSame('a.crv', $diagnostics[0]->file);
-        $this->assertSame([1, 3], [$diagnostics[0]->startOffset, $diagnostics[0]->endOffset]);
+        $this->assertSame([1, 3], [$diagnostics[0]->range?->startOffset, $diagnostics[0]->range?->endOffset]);
     }
 
     /**

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -66,11 +66,11 @@ final class SmartRunAcrossNodesTest extends TestCase
     #[DataProvider('cases')]
     public function testTheRunIsEscaped(array $children, string $source): void
     {
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->diagnostics);
-        $read = TreeEncoder::decoded(Carve::parse($source));
+        $read = (new ReadonlyInput())->tree(Carve::parse($source, null, false));
         $paragraph = is_array($read['children'] ?? null) && is_array($read['children'][0] ?? null) ? $read['children'][0] : [];
         $this->assertSame(self::flat($children), self::flat(is_array($paragraph['children'] ?? null) ? $paragraph['children'] : []));
     }

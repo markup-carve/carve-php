@@ -49,9 +49,9 @@ final class TransparentCommentPairTest extends TestCase
         self::assertSame($expected, $result->source);
         self::assertSame($expected, Carve::format($expected));
         self::assertTrue(TreeEquality::equal(
-            json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR),
-            json_decode(Carve::toJson($expected), true, 512, JSON_THROW_ON_ERROR),
+            json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR),
+            json_decode(Carve::encodeTree(Carve::parse($expected)), true, 512, JSON_THROW_ON_ERROR),
         ));
-        self::assertSame(Carve::toHtml($source), Carve::toHtml($expected));
+        self::assertSame(Carve::render($source), Carve::render($expected));
     }
 }

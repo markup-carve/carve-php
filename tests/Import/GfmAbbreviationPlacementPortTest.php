@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\ImportLosses;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -52,7 +53,7 @@ final class GfmAbbreviationPlacementPortTest extends TestCase
     #[DataProvider('placements')]
     public function testDefinitionPlacementFollowsCarveJs(string $input, string $expected): void
     {
-        $result = Carve::importDocument($input, ['from' => 'gfm']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
 
         self::assertSame($expected, $result->source);
         self::assertSame([], ImportLosses::codes($result));

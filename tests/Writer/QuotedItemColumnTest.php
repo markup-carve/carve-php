@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -43,7 +44,7 @@ final class QuotedItemColumnTest extends TestCase
     {
         $this->assertSame($source, Carve::formatWithDiagnostics($source)->source);
         $this->assertSame([], Carve::formatWithDiagnostics($source)->diagnostics);
-        $this->assertSame($source, Carve::formatWithDiagnostics($source, ['normalize' => true])->source);
+        $this->assertSame($source, Carve::formatWithDiagnostics($source, Opts::of(['normalize' => true]))->source);
         $this->assertSame($source, Carve::write(Carve::parse($source)));
     }
 
@@ -54,7 +55,7 @@ final class QuotedItemColumnTest extends TestCase
      */
     public function testReadsCodeLinesFromTheQuotedItemColumn(): void
     {
-        $tree = json_decode(Carve::toJson("[^n]: > - ```\n  >       y\n  >       ```\n"), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("[^n]: > - ```\n  >       y\n  >       ```\n")), true);
 
         $this->assertSame("    y\n", $tree['children'][0]['children'][0]['children'][0]['children'][0]['children'][0]['value']);
     }

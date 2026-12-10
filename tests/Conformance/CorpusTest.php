@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -74,7 +75,7 @@ final class CorpusTest extends TestCase
             $includes = is_array($options['includes'] ?? null) ? $options['includes'] : [];
             $options['includes'] = $includes + ['resolver' => $resolver];
             $expected = $example['expected'];
-            $result = Carve::renderWithDiagnostics($example['input'], $options);
+            $result = Carve::renderWithDiagnostics(Opts::doc($example['input']), ...Opts::render($options));
             if (isset($expected['html'])) {
                 $this->assertSame($expected['html'], $result->html);
             }
@@ -181,9 +182,9 @@ final class CorpusTest extends TestCase
     public function testClauseCase(array $case): void
     {
         $this->gate($case['id'], function () use ($case): void {
-            $this->assertSame($case['expected']['html'], Carve::toHtml($case['input'], $case['options']));
+            $this->assertSame($case['expected']['html'], Carve::render($case['input'], ...Opts::render($case['options'])));
             $tree = json_decode(
-                Carve::toJson($case['input'], Corpus::parseOptions($case['options'])),
+                Carve::encodeTree(Carve::parse($case['input'], Opts::of(Corpus::parseOptions($case['options'])))),
                 true,
                 4096,
                 JSON_THROW_ON_ERROR,
@@ -216,7 +217,7 @@ final class CorpusTest extends TestCase
     private function render(array $example): void
     {
         $expected = $example['expected'];
-        $html = Carve::toHtml($example['input'], $example['options']);
+        $html = Carve::render($example['input'], ...Opts::render($example['options']));
         if (isset($expected['html'])) {
             $this->assertSame($expected['html'], $html);
         }
@@ -227,7 +228,7 @@ final class CorpusTest extends TestCase
             $this->assertTree($expected['tree'], $example['input'], $example['options']);
         }
         if (isset($expected['diagnostics']) && !isset(self::HELD_LINT[$example['id']])) {
-            $codes = Carve::renderWithDiagnostics($example['input'], $example['options'])->codes();
+            $codes = Carve::renderWithDiagnostics(Opts::doc($example['input']), ...Opts::render($example['options']))->codes();
             foreach (Carve::lint($example['input']) as $finding) {
                 $codes[] = $finding->code;
             }
@@ -261,7 +262,12 @@ final class CorpusTest extends TestCase
      */
     private function assertTree(array $expected, string $input, array $options): void
     {
-        $tree = json_decode(Carve::toJson($input, Corpus::parseOptions($options)), true, 4096, JSON_THROW_ON_ERROR);
+        $tree = json_decode(
+            Carve::encodeTree(Carve::parse($input, Opts::of(Corpus::parseOptions($options)))),
+            true,
+            4096,
+            JSON_THROW_ON_ERROR,
+        );
         $this->assertSame(Corpus::sorted($expected), Corpus::sorted($tree));
     }
 

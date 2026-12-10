@@ -23,7 +23,7 @@ final class HtmlLineBlockStanzaEnd7384Test extends TestCase
     {
         $html = self::OPEN . '<p>z </p></div>';
 
-        self::assertSame("::: |\nz\n:::\n", Carve::importHtml($html)->source);
+        self::assertSame("::: |\nz\n:::\n", Carve::importDocument($html)->source);
         self::assertSame([['#text', 52, 54]], self::normalized($html));
     }
 
@@ -53,7 +53,7 @@ final class HtmlLineBlockStanzaEnd7384Test extends TestCase
             $head = self::OPEN . $before . '<p>' . $shift . $lead . $join;
             $html = $head . $tail . '</p>' . $after . '</div>';
 
-            self::assertDoesNotMatchRegularExpression('/[ \t]\n/', Carve::importHtml($html)->source, $html);
+            self::assertDoesNotMatchRegularExpression('/[ \t]\n/', Carve::importDocument($html)->source, $html);
             // The range is the whole text node that holds the tail: everything after the last tag.
             $start = (int)strrpos($head, '>') + 1;
             self::assertSame([['#text', $start, strlen($head . $tail)]], self::normalized($html), $html);
@@ -66,12 +66,12 @@ final class HtmlLineBlockStanzaEnd7384Test extends TestCase
     private static function normalized(string $html): array
     {
         $entries = array_filter(
-            Carve::importHtml($html)->diagnostics,
+            Carve::importDocument($html)->diagnostics,
             static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized',
         );
 
         return array_values(array_map(
-            static fn ($diagnostic): array => [$diagnostic->foreignType, $diagnostic->startOffset, $diagnostic->endOffset],
+            static fn ($diagnostic): array => [$diagnostic->foreignType, $diagnostic->range?->startOffset, $diagnostic->range?->endOffset],
             $entries,
         ));
     }

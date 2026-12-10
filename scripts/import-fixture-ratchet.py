@@ -2,6 +2,7 @@
 """Require the PHP import fixture expected-fail set to shrink across PRs."""
 
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -11,11 +12,13 @@ SOURCE = "tests/Conformance/ImportFixtureKnownFails.php"
 # Before the per-format lists, the runner kept one HTML list in the test itself.
 LEGACY_SOURCE = "tests/Conformance/ImportFixturesTest.php"
 PATTERN = re.compile(r"^\s*'([^']+)' => true,$", re.MULTILINE)
-FORMAT = re.compile(r"^        '([^']+)' => \[(.*?)^        \],$", re.MULTILINE | re.DOTALL)
+FORMAT = re.compile(r"^        '([^']+)' => (?:\[\]|\[(.*?)^        \]),$", re.MULTILINE | re.DOTALL)
+# A pull request is measured against the branch it targets, not main (typed-api lags main's fixture fixes).
+BASE = "origin/" + (os.environ.get("GITHUB_BASE_REF") or "main")
 
 
 def failure_ids(source: str) -> dict[str, set[str]]:
-    lists = {name: set(PATTERN.findall(body)) for name, body in FORMAT.findall(source)}
+    lists = {name: set(PATTERN.findall(body or "")) for name, body in FORMAT.findall(source)}
     if not lists:
         raise SystemExit("import fixture known-fail list is missing")
     return lists
@@ -29,7 +32,7 @@ def legacy_failure_ids(source: str) -> dict[str, set[str]]:
 
 
 def show(path: str) -> str | None:
-    shown = subprocess.run(["git", "show", f"origin/main:{path}"], capture_output=True, text=True, check=False)
+    shown = subprocess.run(["git", "show", f"{BASE}:{path}"], capture_output=True, text=True, check=False)
     return shown.stdout if shown.returncode == 0 else None
 
 
@@ -42,9 +45,9 @@ def base_failure_ids() -> dict[str, set[str]] | None:
 
 
 def base_case_ids() -> set[str] | None:
-    """The fixture case ids at the spec pin of origin/main; a case new in a pin move brings its own entries."""
+    """The fixture case ids at the spec pin of the base branch; a case new in a pin move brings its own entries."""
     manifest = subprocess.run(
-        ["git", "show", "origin/main:spec/conformance/import/manifest.json"], capture_output=True, text=True, check=False
+        ["git", "show", f"{BASE}:spec/conformance/import/manifest.json"], capture_output=True, text=True, check=False
     )
     if manifest.returncode != 0:
         return None
@@ -52,7 +55,7 @@ def base_case_ids() -> set[str] | None:
     for entry in json.loads(manifest.stdout)["formats"].values():
         for name in entry["files"]:
             shown = subprocess.run(
-                ["git", "show", f"origin/main:spec/conformance/import/{name}"], capture_output=True, text=True, check=False
+                ["git", "show", f"{BASE}:spec/conformance/import/{name}"], capture_output=True, text=True, check=False
             )
             if shown.returncode == 0:
                 ids.update(case["id"] for case in json.loads(shown.stdout)["cases"])
@@ -67,7 +70,7 @@ else:
     known = base_case_ids()
     added: set[str] = set()
     for name, ids in current.items():
-        # A format the runner did not run on origin/main starts its baseline here.
+        # A format the runner did not run on the base branch starts its baseline here.
         if name in base:
             added |= ids - base[name]
     if known is not None:

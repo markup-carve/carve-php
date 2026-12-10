@@ -10,10 +10,10 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['da7843fded97731a'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['da7843fded97731a'] = function (stdClass $record) : mixed {
         return $this->field('item.node.href', $record);
     };
-    $functions['8d67c6d51c5cf6ff'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['8d67c6d51c5cf6ff'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -37,8 +37,8 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => $this->field('node.href', $itemRecord);
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['be1daf90b4aac7ee'] = function (stdClass $record) use (&$functions): mixed {
-        $a = $functions['8d67c6d51c5cf6ff']($record);
+    $functions['be1daf90b4aac7ee'] = function (stdClass $record) : mixed {
+        $a = $this->generatedRuleCache['block duplicate-reference-url']['8d67c6d51c5cf6ff']($record);
         $b = $record->start ?? null;
         return $a !== null && $b !== null && $a < $b;
     };

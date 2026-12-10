@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use LogicException;
+use MarkupCarve\Carve\Writer\CompareSession;
+use MarkupCarve\Carve\Writer\ReadbackScope;
+use MarkupCarve\Carve\Writer\TextWriteContext;
 
 /**
  * What the comparison and the rounds read and change of the writer (the fields of carve-js `Writer` in write-state.ts
@@ -14,12 +17,38 @@ use LogicException;
  */
 final class WriterState
 {
+    public TextWriteContext $text;
+
+    public CompareSession $compare;
+
+    /**
+     * @var array{list<\MarkupCarve\Carve\Writer\Check\Node>, array<int, \MarkupCarve\Carve\Writer\Check\KindBlock>}|null
+     */
+    public ?array $kindBlockCache = null;
+
+    /**
+     * @var array<int, list<int>>
+     */
+    public array $subsetOrders = [];
+
+    /**
+     * @var array{string, int, array<int, true>}|null
+     */
+    public ?array $noteSpans = null;
+
     /**
      * The columns of a place: a paragraph is written at `line * PLACE_COLUMNS + column` (carve-js `PLACE_COLUMNS`).
      *
      * @var int
      */
     public const PLACE_COLUMNS = 8192;
+
+    /**
+     * A read-back source past which its views are made at once.
+     *
+     * @var int
+     */
+    private const LONG_READ = 65536;
 
     public Shared $shared;
 
@@ -67,7 +96,10 @@ final class WriterState
      * The bare write of a lone paragraph group that took no branch of a group write, with the writer, the inputs and
      * the `Text` state it read and the repair flag it left: a write outside a group spells it the same.
      *
-     * @var array{object, array<string, mixed>, array<string, array<int, true>>, array<int, int>, array<mixed>, string, bool}|null
+     * @var array{
+     *   object, \MarkupCarve\Carve\Ast\Node|array<string, mixed>, array<string, array<int, true>>,
+     *   array<int, int>, array<mixed>, string, bool
+     * }|null
      */
     public ?array $groupBare = null;
 
@@ -180,18 +212,72 @@ final class WriterState
     public array $linkKeys = [];
 
     /**
-     * @var array{linkKeys: array<string, true>, abbreviations: array<string, string>, folded: true}|null
+     * The folded definitions of the document, which a group reads back with.
      */
-    public ?array $foldedScope = null;
+    public ?ReadbackScope $foldedScope = null;
 
     /**
      * @var array<string, string> The abbreviation terms of the document, each with its expansion; the first wins.
      */
     public array $abbreviations = [];
 
-    public function __construct(public Spell $spell)
+    public function __construct(public Spell $spell, ?TextWriteContext $text = null, ?CompareSession $compare = null)
     {
         $this->shared = new Shared();
+        $this->text = $text ?? new TextWriteContext();
+        $this->compare = $compare ?? new CompareSession($this->text);
+    }
+
+    /**
+     * Built per use: a service held here would point back at this state and keep it alive.
+     */
+    public function passMemoState(): PassMemoState
+    {
+        return new PassMemoState($this);
+    }
+
+    /**
+     * Built per use: a service held here would point back at this state and keep it alive.
+     */
+    public function treeGroupState(): TreeGroupState
+    {
+        return new TreeGroupState($this);
+    }
+
+    /**
+     * Built per use: a service held here would point back at this state and keep it alive.
+     */
+    public function roundState(): RoundState
+    {
+        return new RoundState($this);
+    }
+
+    /**
+     * Built per use: a service held here would point back at this state and keep it alive.
+     */
+    public function passes(): Passes
+    {
+        return new Passes($this);
+    }
+
+    /**
+     * The group written with the escapes `escapes` and parsed (carve-js `groupTree`).
+     *
+     * @phpstan-impure
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param array<int, list<int>> $escapes
+     */
+    public function groupTree(array $group, bool $first, array $escapes): Node
+    {
+        $round = $this->roundState();
+        $round->useEscapes($escapes, $group);
+        $this->lines = [];
+        $this->starts = [];
+        $this->writeGroup($group);
+
+        return Compare::parseChunk($this, $round->source($first));
     }
 
     /**
@@ -322,5 +408,38 @@ final class WriterState
         }
 
         return false;
+    }
+
+    /**
+     * Whether a parse of the writer reads nothing but its source, so a tree of the same source can stand in for it.
+     */
+    public function plainParse(): bool
+    {
+        return ($this->options['extensions'] ?? []) === [] && $this->abbreviations === [] && $this->linkKeys === [];
+    }
+
+    /**
+     * A source whose tree the parse cache gave up is counted as `parseChunk` counts it, but its tree is reused.
+     */
+    public function parsedTree(string $source, bool $cacheable): Node
+    {
+        $store = $this->shared->parseCache->kept;
+        $short = $cacheable && strlen($source) <= KeptTrees::MAX_PARSED_SOURCE;
+        if ($short && isset($store->parsed[$source])) {
+            return $store->parsed[$source];
+        }
+        // A group is read with the link keys and abbreviations of its document in place of its own (carve-js `parsedTree`).
+        $scope = $this->foldedScope ?? new ReadbackScope($this->linkKeys, $this->abbreviations, false);
+        $parsed = Node::view($this->compare->read($source, $this->options, scope: $scope), $this->compare->prints());
+        // The views of a long group are made at once and the pages its read left empty go back, as a mirror's were.
+        if (strlen($source) > self::LONG_READ) {
+            $parsed->expand();
+            gc_mem_caches();
+        }
+        if ($short) {
+            $store->keep($source, $parsed);
+        }
+
+        return $parsed;
     }
 }

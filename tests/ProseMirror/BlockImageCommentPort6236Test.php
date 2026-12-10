@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\ProseMirror;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -19,10 +20,10 @@ final class BlockImageCommentPort6236Test extends TestCase
         $source = "![a](/i.png)\n%% note\n";
         $bridge = new ProseMirrorToCarve();
         $pm = (new ProseMirrorRenderer())->render(Carve::parse($source));
-        $tree = $bridge->toTree($pm);
+        $tree = $bridge->savedTree($pm)['tree'];
 
         $this->assertSame('image', $tree['children'][0]['role'] ?? null);
-        $this->assertSame('<img src="/i.png" alt="a">', Carve::render($tree));
+        $this->assertSame('<img src="/i.png" alt="a">', Carve::render(Opts::doc($tree)));
         $this->assertSame('<img src="/i.png" alt="a">', Carve::render(Carve::parse($bridge->convert($pm))));
     }
 
@@ -31,10 +32,10 @@ final class BlockImageCommentPort6236Test extends TestCase
         $source = "{.c}\n![a][ex]\n%% note\n\n[ex]: /i.png {.wide}\n";
         $bridge = new ProseMirrorToCarve();
         $pm = (new ProseMirrorRenderer())->render(Carve::parse($source));
-        $tree = $bridge->toTree($pm);
+        $tree = $bridge->savedTree($pm)['tree'];
 
         $this->assertSame('image', $tree['children'][0]['role'] ?? null);
-        $this->assertSame(Carve::toHtml($source), Carve::render($tree));
-        $this->assertSame(Carve::toHtml($source), Carve::toHtml($bridge->convert($pm)));
+        $this->assertSame(Carve::render($source), Carve::render(Opts::doc($tree)));
+        $this->assertSame(Carve::render($source), Carve::render($bridge->convert($pm)));
     }
 }

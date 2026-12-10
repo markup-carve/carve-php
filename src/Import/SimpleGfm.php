@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Fidelity;
+use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\Hub\InlineBudgetParser;
-use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TreeReader;
 
 /**
  * Internal engine type.
@@ -41,11 +46,24 @@ final class SimpleGfm
         if ($source === null) {
             return null;
         }
-        $parsed = Carve::parse($source);
-        $document = ['type' => 'document', 'astVersion' => '2.0', 'children' => TreeEncoder::decoded($parsed)['children']];
-        $json = json_encode($document, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $document = new Document(Carve::parse($source, positions: false)->children, AstVersion::CURRENT);
 
-        return new ImportResult(TreeReader::read($json), $document, $diagnostics, $source);
+        return new ImportResult($document, $diagnostics, $source);
+    }
+
+    /**
+     * Try the direct reader only for the default GFM request.
+     *
+     * @internal
+     */
+    public static function importWhenDefault(string $input, bool $eligible): ?ImportResult
+    {
+        if (!$eligible) {
+            return null;
+        }
+        HubImporter::requireLibrary(ImportFormat::Gfm);
+
+        return self::import($input);
     }
 
     private static function assessment(string $type, int $line): Diagnostic
@@ -57,13 +75,13 @@ final class SimpleGfm
 
         return new Diagnostic(
             $code,
-            'info',
-            'import-assessment',
+            Severity::Info,
+            Channel::ImportAssessment,
             $type . ' assessed during GFM import',
             foreignType: $type,
             sourceLine: $line,
-            fidelity: 'preserved',
-            confidence: 'exact',
+            fidelity: Fidelity::Preserved,
+            confidence: Confidence::Exact,
         );
     }
 

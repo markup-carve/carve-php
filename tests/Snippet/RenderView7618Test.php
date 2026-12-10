@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\Snippet;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\SmartQuotes;
-use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class RenderView7618Test extends TestCase
@@ -20,7 +20,7 @@ final class RenderView7618Test extends TestCase
      */
     private static function viewJson(string $source, array $options = []): string
     {
-        return TreeEncoder::renderViewJson(Carve::renderView($source, $options), $source);
+        return Carve::renderView($source, ...Opts::render($options))->json();
     }
 
     public function testNestedBlockCopyMarksOnlyItsParagraphAndNestedRoot(): void
@@ -47,26 +47,26 @@ final class RenderView7618Test extends TestCase
         $this->assertSame($paragraph['origin']['use'], $paragraph['pos']);
         $this->assertArrayNotHasKey('pos', $paragraph['children'][0]);
         $this->assertArrayNotHasKey('origin', $paragraph['children'][0]);
-        $this->assertSame('snippet_use', json_decode(Carve::toJson($source), true)['children'][1]['type']);
+        $this->assertSame('snippet_use', json_decode(Carve::encodeTree(Carve::parse($source)), true)['children'][1]['type']);
     }
 
     public function testTransientOriginCannotEnterInterchangeTree(): void
     {
         $view = Carve::renderView("{\$v}: X\n\n{{ \$v }}\n");
-        $this->assertSame('v', $view->children[1]->f['origin']['name']);
+        $this->assertSame('v', json_decode($view->json(), true)['children'][1]['origin']['name']);
 
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         $this->expectExceptionMessage('/children/1/origin');
-        Carve::encodeTree($view);
+        Carve::decodeTree($view->json());
     }
 
     public function testInterchangeErrorPointsToAnInlineCopy(): void
     {
         $view = Carve::renderView("{\$v}: X\n\nA {{ \$v }} B.\n");
 
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         $this->expectExceptionMessage('/children/1/children/1/origin');
-        Carve::encodeTree($view);
+        Carve::decodeTree($view->json());
     }
 
     public function testIncludedDefinitionUsesMainFileForBlockParagraphPosition(): void

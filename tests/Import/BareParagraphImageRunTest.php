@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ImportTree;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -56,7 +58,7 @@ final class BareParagraphImageRunTest extends TestCase
     #[DataProvider('renders')]
     public function testRenderImportRenderIsAFixedPoint(string $source, string $html): void
     {
-        self::assertSame($html, Carve::render(Carve::importHtml($html)->source));
+        self::assertSame($html, Carve::render(Carve::importDocument($html)->source));
     }
 
     /**
@@ -99,7 +101,7 @@ final class BareParagraphImageRunTest extends TestCase
 
     private static function spacing(string $html): mixed
     {
-        $children = Carve::importHtml($html)->document['children'] ?? null;
+        $children = ImportTree::array(Carve::importDocument($html))['children'] ?? null;
         $list = is_array($children) ? $children[0] ?? null : null;
 
         return is_array($list) ? $list['spacing'] ?? null : null;
@@ -108,8 +110,8 @@ final class BareParagraphImageRunTest extends TestCase
     public function testTightListRoundTripsUnderRoundtrip(): void
     {
         $source = "- ![](i.png)![](j.png)\n- c\n";
-        $html = Carve::render($source, ['roundtrip' => true]);
+        $html = Carve::render($source, ...Opts::render(['roundtrip' => true]));
         self::assertStringContainsString('<ul data-carve-tight>', $html);
-        self::assertSame($html, Carve::render(Carve::importHtml($html)->source, ['roundtrip' => true]));
+        self::assertSame($html, Carve::render(Carve::importDocument($html)->source, ...Opts::render(['roundtrip' => true])));
     }
 }

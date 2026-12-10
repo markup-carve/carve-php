@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Ast\Generated\ListItem;
 
 /**
  * Internal: one cell of a list table and its spans.
@@ -19,7 +19,7 @@ final class ListTableCell
 
     public bool $skip = false;
 
-    public function __construct(public readonly Node $item, public readonly ?string $marker)
+    public function __construct(public readonly ListItem $item, public readonly ?string $marker)
     {
     }
 }

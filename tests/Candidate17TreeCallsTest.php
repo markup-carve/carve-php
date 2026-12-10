@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\PatchError;
+use MarkupCarve\Carve\Json\CarvePatchError;
+use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -16,7 +19,7 @@ final class Candidate17TreeCallsTest extends TestCase
     public function testCanonicalNumberSpellings(): void
     {
         $document = new Node('document', []);
-        $document->f['astVersion'] = '2.0';
+        $document->f['astVersion'] = '3.0';
         $document->f['props'] = ['b' => 1e-7, 'a' => 1e-6, 'c' => 1e21, 'd' => -0.0];
 
         self::assertStringContainsString(
@@ -50,7 +53,7 @@ final class Candidate17TreeCallsTest extends TestCase
     public function testRuledTreeCall(array $case): void
     {
         $source = isset($case['inputBytes']) ? hex2bin(str_replace(' ', '', $case['inputBytes'])) : $case['input'];
-        $tree = static fn (string $text): Node => clone Carve::parse($text);
+        $tree = static fn (string $text): Document => Carve::parse($text, positions: false);
         $expected = $case['expected'];
         if ($case['kind'] === 'fingerprint') {
             $actual = ($case['of'] ?? null) === 'tree'
@@ -62,7 +65,7 @@ final class Candidate17TreeCallsTest extends TestCase
         if ($case['kind'] === 'diff') {
             $patch = Carve::diffTree($tree($source), $tree($case['inputAfter']));
             if (isset($expected['patch'])) {
-                self::assertSame($expected['patch'], $patch);
+                self::assertSame($expected['patch'], array_map(static fn (PatchOperation $o): array => $o->toArray(), $patch));
             }
             $after = Carve::applyPatch($tree($source), $patch);
             self::assertSame(Carve::encodeTree($tree($case['inputAfter'])), Carve::encodeTree($after));
@@ -71,9 +74,13 @@ final class Candidate17TreeCallsTest extends TestCase
         }
         $fingerprint = isset($case['fingerprintOf']) ? Carve::treeFingerprint($tree($case['fingerprintOf'])) : null;
         try {
-            $after = Carve::applyPatch($tree($source), $case['patch'], $fingerprint === null ? [] : ['fingerprint' => $fingerprint]);
-        } catch (PatchError $error) {
-            self::assertSame($expected['refusal']['path'], $error->pointer);
+            $after = Carve::applyPatch(
+                $tree($source),
+                Opts::operations($case['patch']),
+                ...Opts::patch($fingerprint === null ? [] : ['fingerprint' => $fingerprint]),
+            );
+        } catch (CarvePatchError $error) {
+            self::assertSame($expected['refusal']['path'], $error->path);
 
             return;
         }

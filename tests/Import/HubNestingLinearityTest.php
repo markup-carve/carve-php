@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Test\Support\Linearity;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -45,12 +46,12 @@ final class HubNestingLinearityTest extends TestCase
     {
         $this->expectException(ImportInputError::class);
 
-        Carve::importDocument(str_repeat($unit, Tables::BLOCK_DEPTH + 1) . "a\n", ['from' => $from]);
+        Carve::importDocument(str_repeat($unit, Tables::BLOCK_DEPTH + 1) . "a\n", ...Opts::import(['from' => $from]));
     }
 
     public function testKeepsTheDeepestTreeAllowed(): void
     {
-        $result = Carve::importDocument(str_repeat('>', Tables::BLOCK_DEPTH) . " a\n", ['from' => 'gfm']);
+        $result = Carve::importDocument(str_repeat('>', Tables::BLOCK_DEPTH) . " a\n", ...Opts::import(['from' => 'gfm']));
 
         $this->assertStringEndsWith("a\n", $result->source);
     }
@@ -58,7 +59,7 @@ final class HubNestingLinearityTest extends TestCase
     private static function refused(string $source, string $from): bool
     {
         try {
-            Carve::importDocument($source, ['from' => $from]);
+            Carve::importDocument($source, ...Opts::import(['from' => $from]));
         } catch (ImportInputError) {
             return true;
         }

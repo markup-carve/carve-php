@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use Throwable;
+use WeakMap;
 
 /**
  * The render-loss entries of one render (C2-H-132, C2-A-173).
@@ -22,7 +26,31 @@ final class RenderLog
      */
     public array $entries = [];
 
+    /**
+     * @var list<\MarkupCarve\Carve\Html\RenderLoss>
+     */
+    private array $losses = [];
+
     public ?Node $currentNode = null;
+
+    /**
+     * The readonly node being written, in a render of readonly nodes that reports or counts its losses.
+     */
+    public ?TypedNode $currentTyped = null;
+
+    /**
+     * Set when the losses of a render of readonly nodes are reported or counted; otherwise it keeps no current node
+     * and logs none of its own losses.
+     */
+    public bool $tracking = false;
+
+    /**
+     * Readonly nodes written in place of a node of the tree (a block image with its paragraph's attributes), each
+     * with the node it stands for.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node>|null
+     */
+    public ?WeakMap $standIns = null;
 
     /**
      * Entries held back until a loss of a later node in the same file is logged, keyed by file.
@@ -56,6 +84,7 @@ final class RenderLog
      * @param int $variant
      * @param \MarkupCarve\Carve\Node|null $node
      * @param string|null $field The field named by a loss on a supplied tree (C2-W-138).
+     * @param \MarkupCarve\Carve\Ast\Node|null $at The readonly node, when not the one being written.
      *
      * @return void
      */
@@ -67,20 +96,76 @@ final class RenderLog
         int $variant = 0,
         ?Node $node = null,
         ?string $field = null,
+        ?TypedNode $at = null,
     ): void {
         if ($this->held !== [] && !$this->holding) {
-            $this->releaseBefore($node ?? $this->currentNode);
+            $typed = $node === null && $this->currentNode === null ? $at ?? $this->currentTyped : null;
+            $typed === null ? $this->releaseBefore($node ?? $this->currentNode) : $this->releaseBeforeTyped($typed);
         }
-        $this->entries[] = [
-            'code' => $code,
-            'severity' => $severity,
-            'message' => Message::fill($code, $slots, $variant),
-            'channel' => 'render-loss',
-            'file' => $file,
-            'node' => $node ?? $this->currentNode,
-            'slots' => $slots,
-            'field' => $field,
-        ];
+        $this->losses[] = new RenderLoss(
+            $code,
+            $severity,
+            Message::fill($code, $slots, $variant),
+            $file,
+            $node ?? $this->currentNode,
+            $slots,
+            $field,
+            $this->standIns === null ? $at ?? $this->currentTyped : $this->typedOf($at ?? $this->currentTyped),
+        );
+    }
+
+    private function typedOf(?TypedNode $node): ?TypedNode
+    {
+        return $node === null ? null : $this->standIns[$node] ?? $node;
+    }
+
+    /**
+     * Writes `$copy` in place of `$original`: a loss on the copy names the original.
+     */
+    public function standIn(TypedNode $copy, TypedNode $original): void
+    {
+        $this->standIns ??= new WeakMap();
+        $this->standIns[$copy] = $original;
+    }
+
+    /**
+     * The losses logged so far, in order, before `finish()`.
+     *
+     * @return list<\MarkupCarve\Carve\Html\RenderLoss>
+     */
+    public function losses(): array
+    {
+        return $this->losses;
+    }
+
+    public function count(): int
+    {
+        return count($this->losses);
+    }
+
+    public function lastMessage(string $message): void
+    {
+        $last = array_key_last($this->losses);
+        if ($last !== null) {
+            $this->losses[$last]->message = $message;
+        }
+    }
+
+    public function finish(): void
+    {
+        foreach ($this->losses as $loss) {
+            $this->entries[] = [
+                'code' => $loss->code,
+                'severity' => $loss->severity,
+                'message' => $loss->message,
+                'channel' => Channel::RenderLoss->value,
+                'file' => $loss->file,
+                'node' => $loss->node,
+                'slots' => $loss->slots,
+                'field' => $loss->field,
+            ];
+        }
+        $this->losses = [];
     }
 
     /**
@@ -93,7 +178,7 @@ final class RenderLog
      */
     public function hold(int $from, Node $node): void
     {
-        foreach (array_splice($this->entries, $from) as $entry) {
+        foreach (array_splice($this->losses, $from) as $entry) {
             $this->held[$node->file ?? ''] ??= new HeldEntries();
             $this->held[$node->file ?? '']->insert([$node->start, $this->heldCount++, $entry]);
         }
@@ -108,10 +193,33 @@ final class RenderLog
     {
         foreach ($this->held as $heap) {
             foreach ($heap as $item) {
-                $this->entries[] = $item[2];
+                $this->losses[] = $item[2];
             }
         }
         $this->held = [];
+    }
+
+    /**
+     * hold() for the losses of a readonly node, which `$pos` places in its file.
+     */
+    public function holdTyped(int $from, Position $pos): void
+    {
+        foreach (array_splice($this->losses, $from) as $entry) {
+            $this->held[$pos->file ?? ''] ??= new HeldEntries();
+            $this->held[$pos->file ?? '']->insert([$pos->startOffset, $this->heldCount++, $entry]);
+        }
+    }
+
+    private function releaseBeforeTyped(TypedNode $node): void
+    {
+        $pos = property_exists($node, 'pos') ? $node->pos : null;
+        if (!$pos instanceof Position) {
+            return;
+        }
+        $heap = $this->held[$pos->file ?? ''] ?? null;
+        while ($heap !== null && !$heap->isEmpty() && $heap->top()[0] < $pos->startOffset) {
+            $this->losses[] = $heap->extract()[2];
+        }
     }
 
     private function releaseBefore(?Node $node): void
@@ -121,7 +229,7 @@ final class RenderLog
         }
         $heap = $this->held[$node->file ?? ''] ?? null;
         while ($heap !== null && !$heap->isEmpty() && $heap->top()[0] < $node->start) {
-            $this->entries[] = $heap->extract()[2];
+            $this->losses[] = $heap->extract()[2];
         }
     }
 
@@ -129,7 +237,7 @@ final class RenderLog
     {
         $name = PlainText::str($node->f['name'] ?? '');
         $this->loss('extension-renderer-failed', 'warning', ['name' => $name], node: $node);
-        $this->entries[array_key_last($this->entries)]['message'] = 'the extension ' . $name
-            . ' renderer failed: ' . $error->getMessage() . '; its fallback is written unresolved';
+        $this->lastMessage('the extension ' . $name
+            . ' renderer failed: ' . $error->getMessage() . '; its fallback is written unresolved');
     }
 }

@@ -7,6 +7,13 @@ namespace MarkupCarve\Carve\Test\Lint;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Spoiler;
+use MarkupCarve\Carve\Generated\Option\Includes;
+use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Include\IncludeFailure;
+use MarkupCarve\Carve\Include\IncludeRequest;
+use MarkupCarve\Carve\Include\IncludeResponse;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -83,8 +90,8 @@ final class SnippetReferenceLink6963Test extends TestCase
                 ? ['text' => $files[$request['path']], 'id' => $request['path']] : null,
         ];
         $actual = array_map(
-            static fn (Diagnostic $d): array => [$d->code, $d->file ?? '', $d->startOffset],
-            Carve::lint($source, $options),
+            static fn (Diagnostic $d): array => [$d->code, $d->file ?? '', $d->range->startOffset ?? -1],
+            Carve::lint($source, Opts::of($options)),
         );
         usort($actual, static fn (array $a, array $b): int => [$a[1], $a[2]] <=> [$b[1], $b[2]]);
 
@@ -94,7 +101,7 @@ final class SnippetReferenceLink6963Test extends TestCase
     public function testDefinitionReferencesResolveInTheAst(): void
     {
         $source = "{\$s}: [x][r] ![a][r] [^n]\n\n[r]: https://r.org\n\n[^n]: Note\n\n{{ \$s }}\n";
-        $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($tree);
         $definition = $tree['children'][0] ?? null;
         self::assertIsArray($definition);
@@ -114,14 +121,52 @@ final class SnippetReferenceLink6963Test extends TestCase
     }
 
     /**
-     * A reference in an extension's fallback resolves too, whatever the extension renders.
+     * @return array<string, array{string, array<string, string>}>
+     */
+    public static function parseShapes(): array
+    {
+        return [
+            'link and image' => ["{\$s}: [x][r] ![a][r] [^n]\n\n[r]: /r\n\n{{ \$s }}\n", []],
+            'heading target' => ["{\$s}: [x][Title]\n\n# Title\n", []],
+            'definition in a child' => ["[r]: /p\n\n{{ a.crv }}\n", ['a.crv' => "{\$s}: *[x][r]*\n\n{{ \$s }}\n"]],
+            'child definition shadows' => ["[r]: /p\n\n{{ a.crv }}\n", ['a.crv' => "{\$s}: [x][r]\n\n[r]: /c\n"]],
+        ];
+    }
+
+    /**
+     * The typed parse resolves a definition's references as the engine parse does.
+     *
+     * @param string $source
+     * @param array<string, string> $files
+     */
+    #[DataProvider('parseShapes')]
+    public function testTypedParseMatchesTheEngineParse(string $source, array $files): void
+    {
+        $options = new Options(includes: new Includes(
+            resolver: static fn (IncludeRequest $request): IncludeResponse => isset($files[$request->path])
+                ? new IncludeResponse($files[$request->path], $request->path) : new IncludeResponse(failure: IncludeFailure::NotFound),
+        ));
+        $typed = Carve::parse($source, $options);
+
+        self::assertSame(
+            EngineOracleFixture::load('SnippetReferenceLink6963Test/parse')[$this->dataName()],
+            Carve::encodeTree($typed),
+        );
+        self::assertStringContainsString('"href":"', Carve::encodeTree($typed));
+    }
+
+    /**
+     * A reference in an extension's fallback resolves too, whatever the extension renders, on both parses.
      */
     public function testExtensionFallbackReferenceResolves(): void
     {
         $source = "{\$s}: :spoiler[[x][r]]\n\n[r]: /r\n\n{{ \$s }}\n";
-        $tree = json_decode(Carve::toJson($source, ['extensions' => [Spoiler::bundle()]]), true, 512, JSON_THROW_ON_ERROR);
-        self::assertIsArray($tree);
+        $options = Opts::of(['extensions' => [Spoiler::bundle()]]);
+        foreach ([Carve::encodeTree(Carve::parse($source, $options)), Carve::encodeTree(Carve::parse($source, $options))] as $json) {
+            $tree = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+            self::assertIsArray($tree);
 
-        self::assertSame('/r', $tree['children'][0]['children'][0]['fallback'][0]['href'] ?? null);
+            self::assertSame('/r', $tree['children'][0]['children'][0]['fallback'][0]['href'] ?? null);
+        }
     }
 }

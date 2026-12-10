@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Diagnostics\ByteRange;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Message;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Generated\Option\Platform;
+use MarkupCarve\Carve\Generated\Option\RuleState;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Options;
 
@@ -41,7 +47,7 @@ final class Context
     public bool $needsInlineAttributeFacts = false;
 
     /**
-     * @var list<array{0: array<string, mixed>, 1: string, 2: string, 3: array<string, int>}> The nodes that carry
+     * @var list<array{0: \MarkupCarve\Carve\Ast\Node, 1: string, 2: string, 3: \MarkupCarve\Carve\Ast\Value\Position}> The nodes that carry
      * attributes and every table, with path, parent path and position, when a rule over attribute records runs.
      */
     public array $attributed = [];
@@ -54,9 +60,19 @@ final class Context
     public array $dataNodeTypes = [];
 
     /**
+     * The plan of this run's active data rules, when the lint model has rules.
+     */
+    public ?ActiveRulePlan $dataPlan = null;
+
+    /**
      * @var array<string, array<string, mixed>> The source layout entry of each node, by path (data rules only).
      */
     public array $layoutEntries = [];
+
+    /**
+     * @var array<string, string>|null C2-L-022: the `rawRef` of each layout entry, by start and end byte.
+     */
+    private ?array $rawRefsBySpan = null;
 
     /**
      * @var array<string, true>
@@ -79,7 +95,7 @@ final class Context
     public array $leafMask = [];
 
     /**
-     * @var array<array{0: array<string, mixed>, 1: string}>
+     * @var array<array{0: \MarkupCarve\Carve\Ast\Generated\Link, 1: string}>
      */
     public array $fragmentLinks = [];
 
@@ -94,7 +110,7 @@ final class Context
     public array $usedFootnotes = [];
 
     /**
-     * @var array<array{0: array<string, mixed>, 1: string}>
+     * @var array<array{0: \MarkupCarve\Carve\Ast\Generated\Footnote, 1: string}>
      */
     public array $footnoteDefinitions = [];
 
@@ -104,6 +120,12 @@ final class Context
     public array $bareUrls = [];
 
     public Layout $layout;
+
+    /**
+     * The lint's own parse, kept for the rendered ids of a fragment link (C2-W-150) when a render of it reads as a
+     * render of the source: no includes and no extensions.
+     */
+    public ?Document $renderable = null;
 
     /**
      * @var array<string, array<string, array<int, int>>> The braced openers a closer pairs with, by leaf block and text node;
@@ -117,7 +139,7 @@ final class Context
     private array $activeRules = [];
 
     /**
-     * @var array<string, array<array{0: string, 1: \Closure}>> The active node rules by node type.
+     * @var array<string, array<\MarkupCarve\Carve\Lint\NodeRule>> The active node rules by node type.
      */
     public array $nodeRules = [];
 
@@ -128,10 +150,12 @@ final class Context
      */
     public function __construct(public string $source, public array $options, private array $catalog)
     {
-        $this->dataRules = DataRules::enabled();
+        $rules = DataRuleSet::shared();
+        $this->dataRules = $rules->enabled();
         if ($this->dataRules) {
-            $this->dataIds = DataRules::ids();
-            $this->dataNodeTypes = DataRules::nodeTypes($this);
+            $this->dataIds = $rules->ids;
+            $this->dataPlan = $rules->planFor($this);
+            $this->dataNodeTypes = $this->dataPlan->nodeTypes;
             $this->attributeRules = DataRules::attributesActive($this);
         }
         $start = 0;
@@ -145,6 +169,16 @@ final class Context
         $this->lines[] = new Line(substr($source, $start), $start, strlen($source), $number);
         $this->lineStarts[] = $start;
         $this->layout = new Layout($source);
+    }
+
+    /**
+     * Keeps the lint's parse for `$renderable` when the source can hold a fragment link.
+     */
+    public function keepRenderable(Document $document): void
+    {
+        if (str_contains($this->source, '#') && !isset($this->options['includes']) && ($this->options['extensions'] ?? []) === []) {
+            $this->renderable = $document;
+        }
     }
 
     /**
@@ -165,7 +199,7 @@ final class Context
         $keys = Options::SEMANTIC_KEYS;
         foreach (is_array($this->options['extensions'] ?? null) ? $this->options['extensions'] : [] as $item) {
             if ($item instanceof ExtensionDefinition && $item->semanticKeys !== null) {
-                $keys = $item->semanticKeys;
+                $keys = Options::semanticPairs($item->semanticKeys);
             }
         }
 
@@ -230,20 +264,20 @@ final class Context
         if (str_starts_with($id, 'platform-')) {
             $platforms = is_array($this->options['platforms'] ?? null) ? $this->options['platforms'] : [];
 
-            return in_array('github', $platforms, true) && ($rules[$id] ?? null) !== 'off';
+            return in_array(Platform::Github->value, $platforms, true) && ($rules[$id] ?? null) !== RuleState::Off->value;
         }
 
         $state = $rules[$id] ?? $this->catalog[$id]['default'] ?? null;
 
         // C2-W-156: a migration notice runs for a document that declares 0.1 or under `upgrade`.
-        return $state === 'on' || ($state === 'upgrade' && ($this->options['upgrade'] ?? false) === true);
+        return $state === RuleState::On->value || ($state === 'upgrade' && ($this->options['upgrade'] ?? false) === true);
     }
 
     public function off(string $id): bool
     {
         $rules = is_array($this->options['rules'] ?? null) ? $this->options['rules'] : [];
 
-        return ($rules[$id] ?? null) === 'off';
+        return ($rules[$id] ?? null) === RuleState::Off->value;
     }
 
     /**
@@ -261,8 +295,30 @@ final class Context
         $length = strlen($this->source);
         $start = max(0, min($start, $length));
         $end = max($start, min($end, $length));
-        $severity = $this->catalog[$id]['severity'] ?? 'warning';
-        $this->diagnostics[] = new Diagnostic($id, $severity, 'lint', Message::fill($id, $values, $index), $path, $start, $end);
+        $severity = Severity::from($this->catalog[$id]['severity'] ?? Severity::Warning->value);
+        $message = Message::fill($id, $values, $index);
+        $this->diagnostics[] = new Diagnostic($id, $severity, Channel::Lint, $message, $path, new ByteRange($start, $end));
         $this->findingLines[] = $this->lineOf($start);
+    }
+
+    /**
+     * C2-L-022: the `rawRef` of the layout entry at a span. A fallback copy of a claimed node, which the source layout
+     * does not record, reads the entry of the copy at the same span.
+     */
+    public function rawRefAt(int $start, int $end): ?string
+    {
+        if ($this->rawRefsBySpan === null) {
+            $this->rawRefsBySpan = [];
+            foreach ($this->layoutEntries as $entry) {
+                $raw = $entry['rawRef'] ?? null;
+                $from = $entry['startByte'] ?? null;
+                $to = $entry['endByte'] ?? null;
+                if (is_string($raw) && is_int($from) && is_int($to)) {
+                    $this->rawRefsBySpan[$from . ':' . $to] = $raw;
+                }
+            }
+        }
+
+        return $this->rawRefsBySpan[$start . ':' . $end] ?? null;
     }
 }

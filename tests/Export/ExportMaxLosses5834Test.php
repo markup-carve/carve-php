@@ -6,11 +6,12 @@ namespace MarkupCarve\Carve\Test\Export;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -45,11 +46,11 @@ final class ExportMaxLosses5834Test extends TestCase
         $full = $exporter->export($document);
         self::assertSame(['raw-format-dropped', 'raw-format-dropped'], $full->codes());
         self::assertSame(0, $full->suppressedDiagnostics);
-        $none = $exporter->export($document, ['maxLosses' => 0]);
+        $none = $exporter->export($document, Opts::of(['maxLosses' => 0]));
         self::assertSame($full->output, $none->output);
         self::assertSame([], $none->diagnostics);
         self::assertSame(2, $none->suppressedDiagnostics);
-        $one = $exporter->export($document, ['maxLosses' => 1]);
+        $one = $exporter->export($document, Opts::of(['maxLosses' => 1]));
         self::assertEquals(array_slice($full->diagnostics, 0, 1), $one->diagnostics);
         self::assertSame(1, $one->suppressedDiagnostics);
     }
@@ -58,11 +59,11 @@ final class ExportMaxLosses5834Test extends TestCase
     public function testStrictLossesCountsTheSuppressedLossesToo(MarkdownExporter|PlainTextExporter|AnsiExporter $exporter): void
     {
         $document = Carve::parse(self::SOURCE);
-        $error = self::thrown(static fn () => $exporter->export($document, ['strictLosses' => true, 'maxLosses' => 1]));
+        $error = self::thrown(static fn () => $exporter->export($document, Opts::of(['strictLosses' => true, 'maxLosses' => 1])));
         self::assertSame(['raw-format-dropped'], array_map(static fn ($d): string => $d->code, $error->diagnostics));
         self::assertSame(1, $error->suppressedDiagnostics);
         self::assertStringContainsString('lost 2 constructs', $error->getMessage());
-        $capped = self::thrown(static fn () => $exporter->export($document, ['strictLosses' => true, 'maxLosses' => 0]));
+        $capped = self::thrown(static fn () => $exporter->export($document, Opts::of(['strictLosses' => true, 'maxLosses' => 0])));
         self::assertSame([], $capped->diagnostics);
         self::assertSame(2, $capped->suppressedDiagnostics);
     }
@@ -72,13 +73,13 @@ final class ExportMaxLosses5834Test extends TestCase
         $document = Carve::parse(self::SOURCE);
         foreach ([-1, 1.5, '1', null] as $value) {
             try {
-                (new MarkdownExporter())->export($document, ['maxLosses' => $value]);
+                (new MarkdownExporter())->export($document, Opts::of(['maxLosses' => $value]));
                 self::fail('maxLosses ' . var_export($value, true) . ' must be refused');
-            } catch (OptionError) {
+            } catch (CarveOptionError) {
             }
         }
-        $this->expectException(OptionError::class);
-        (new MarkdownExporter())->export($document, ['maxRenderLosses' => 0]);
+        $this->expectException(CarveOptionError::class);
+        (new MarkdownExporter())->export($document, Opts::of(['maxRenderLosses' => 0]));
     }
 
     private static function thrown(Closure $run): CarveExportError

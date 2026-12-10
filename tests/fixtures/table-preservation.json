@@ -137,7 +137,7 @@
       ],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -233,7 +233,7 @@
       ],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -318,7 +318,7 @@
       "diagnostics": [],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -485,7 +485,7 @@
       ],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -644,7 +644,7 @@
       "diagnostics": [],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -805,7 +805,7 @@
       ],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -950,7 +950,7 @@
       "diagnostics": [],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -1022,7 +1022,7 @@
       ],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -1094,7 +1094,7 @@
       ],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -1166,7 +1166,7 @@
       ],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -1232,7 +1232,7 @@
       "diagnostics": [],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -1342,7 +1342,7 @@
       ],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -1457,7 +1457,7 @@
       ],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -1561,7 +1561,7 @@
       "diagnostics": [],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -1709,7 +1709,7 @@
       ],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -1821,7 +1821,7 @@
       "diagnostics": [],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -1915,7 +1915,7 @@
       ],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -1993,7 +1993,7 @@
       "diagnostics": [],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -2073,7 +2073,7 @@
       ],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -2153,7 +2153,7 @@
       ],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",
@@ -2321,7 +2321,7 @@
       ],
       "tree": {
         "type": "document",
-        "astVersion": "2.0",
+        "astVersion": "3.0",
         "children": [
           {
             "type": "table",

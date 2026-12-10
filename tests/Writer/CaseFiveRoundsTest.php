@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Linearity;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -59,7 +60,7 @@ final class CaseFiveRoundsTest extends TestCase
     {
         $small = Carve::parse(str_repeat('\\[a [b\\] c](x) ', 40) . "\n\n[z]: /z\n");
         $large = Carve::parse(str_repeat('\\[a [b\\] c](x) ', 320) . "\n\n[z]: /z\n");
-        $excess = Linearity::excess(static fn () => Carve::write($small), static fn () => Carve::write($large), 8, 1);
+        $excess = Linearity::excess(static fn () => Carve::write(Opts::doc($small)), static fn () => Carve::write(Opts::doc($large)), 8, 1);
 
         $this->assertLessThanOrEqual(Linearity::LIMIT, $excess);
     }

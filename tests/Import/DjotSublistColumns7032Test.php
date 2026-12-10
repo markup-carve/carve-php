@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -60,6 +61,6 @@ final class DjotSublistColumns7032Test extends TestCase
     #[DataProvider('cases')]
     public function testImport(string $input, string $expected): void
     {
-        self::assertSame($expected, Carve::importDocument($input, ['from' => 'djot'])->source);
+        self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
 }

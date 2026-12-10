@@ -9,6 +9,7 @@ use stdClass;
 /**
  * The recursive three-way walk over semantic trees and the conflicts it collects (C2-T-063, C2-T-064).
  *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  * @internal
  */
 final class MergePlanner
@@ -18,13 +19,19 @@ final class MergePlanner
      */
     public array $conflicts = [];
 
+    public function __construct(
+        private readonly JsonValue $json = new JsonValue(),
+        private readonly SemanticTree $semantic = new SemanticTree(),
+    ) {
+    }
+
     /**
-     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<mixed>|string|float|int|bool|null $base
-     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<mixed>|string|float|int|bool|null $ours
-     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<mixed>|string|float|int|bool|null $theirs
+     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $base
+     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $ours
+     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $theirs
      * @param string $path
      *
-     * @return \MarkupCarve\Carve\Merge\Absent|\stdClass|array<mixed>|string|float|int|bool|null
+     * @return \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null
      */
     public function mergeValue(
         Absent|stdClass|array|string|float|int|bool|null $base,
@@ -32,13 +39,13 @@ final class MergePlanner
         Absent|stdClass|array|string|float|int|bool|null $theirs,
         string $path,
     ): Absent|stdClass|array|string|float|int|bool|null {
-        if (JsonValue::equal($ours, $theirs)) {
+        if ($this->json->equal($ours, $theirs)) {
             return $ours;
         }
-        if (JsonValue::equal($ours, $base)) {
+        if ($this->json->equal($ours, $base)) {
             return $theirs;
         }
-        if (JsonValue::equal($theirs, $base)) {
+        if ($this->json->equal($theirs, $base)) {
             return $ours;
         }
 
@@ -48,23 +55,23 @@ final class MergePlanner
     /**
      * @param string $path
      * @param \MarkupCarve\Carve\Merge\ConflictReason $reason
-     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<mixed>|string|float|int|bool|null $base
+     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $base
      */
     private function conflict(
         string $path,
         ConflictReason $reason,
         Absent|stdClass|array|string|float|int|bool|null $base = Absent::Value,
     ): void {
-        $this->conflicts[] = new MergeConflict($path, $reason, JsonValue::id($base));
+        $this->conflicts[] = new MergeConflict($path, $reason, $this->json->id($base));
     }
 
     /**
-     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<mixed>|string|float|int|bool|null $base
-     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<mixed>|string|float|int|bool|null $ours
-     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<mixed>|string|float|int|bool|null $theirs
+     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $base
+     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $ours
+     * @param \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null $theirs
      * @param string $path
      *
-     * @return \MarkupCarve\Carve\Merge\Absent|\stdClass|array<mixed>|string|float|int|bool|null
+     * @return \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null
      */
     private function mergeChanged(
         Absent|stdClass|array|string|float|int|bool|null $base,
@@ -90,7 +97,7 @@ final class MergePlanner
         }
         if (
             $base instanceof stdClass && $ours instanceof stdClass && $theirs instanceof stdClass
-            && self::type($base) === self::type($ours) && self::type($base) === self::type($theirs)
+            && $this->type($base) === $this->type($ours) && $this->type($base) === $this->type($theirs)
         ) {
             return $this->mergeFields($base, $ours, $theirs, $path);
         }
@@ -100,25 +107,25 @@ final class MergePlanner
     }
 
     /**
-     * @return \MarkupCarve\Carve\Merge\Absent|\stdClass|array<mixed>|string|float|int|bool|null
+     * @return \MarkupCarve\Carve\Merge\Absent|\stdClass|array<array-key, Json>|string|float|int|bool|null
      */
-    private static function type(stdClass $value): Absent|stdClass|array|string|float|int|bool|null
+    private function type(stdClass $value): Absent|stdClass|array|string|float|int|bool|null
     {
-        return property_exists($value, 'type') ? JsonValue::item($value->type) : Absent::Value;
+        return $this->json->member($value, 'type');
     }
 
     private function mergeFields(stdClass $base, stdClass $ours, stdClass $theirs, string $path): stdClass
     {
-        $left = get_object_vars($base);
-        $mine = get_object_vars($ours);
-        $other = get_object_vars($theirs);
+        $left = $this->json->members($base);
+        $mine = $this->json->members($ours);
+        $other = $this->json->members($theirs);
         $output = [];
         foreach (array_keys($left + $mine + $other) as $key) {
             $merged = $this->mergeValue(
-                JsonValue::at($left, $key),
-                JsonValue::at($mine, $key),
-                JsonValue::at($other, $key),
-                JsonValue::pointer($path, $key),
+                $this->json->at($left, $key),
+                $this->json->at($mine, $key),
+                $this->json->at($other, $key),
+                $this->json->pointer($path, $key),
             );
             if ($merged !== Absent::Value) {
                 $output[$key] = $merged;
@@ -129,7 +136,7 @@ final class MergePlanner
     }
 
     /**
-     * Records the order conflict of the shared siblings, or one per insertion gap a move displaces (C2-T-064).
+     * Records the order conflict of shared siblings or an insertion gap displaced by a move (C2-T-064).
      */
     private function sequenceConflict(SequencePlan $plan, string $path): bool
     {
@@ -140,17 +147,17 @@ final class MergePlanner
         }
         $displaced = $plan->displacedGaps();
         foreach ($displaced as $gap) {
-            $this->conflict(JsonValue::pointer($path, $gap), ConflictReason::ConcurrentSequenceEdit);
+            $this->conflict($this->json->pointer($path, $gap), ConflictReason::ConcurrentSequenceEdit);
         }
 
         return $displaced !== [];
     }
 
     /**
-     * Record deletion against a moved sibling at its base index.
+     * Records deletion against a moved sibling at its base index.
      *
      * @param \MarkupCarve\Carve\Merge\SequencePlan $plan
-     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $base
+     * @param array<int, Json> $base
      * @param string $path
      */
     private function deletedMoveConflict(SequencePlan $plan, array $base, string $path): bool
@@ -159,31 +166,31 @@ final class MergePlanner
         foreach ($indexes as $index) {
             $reason = $plan->ambiguousDeletedMove($index)
                 ? ConflictReason::ConcurrentSequenceEdit : ConflictReason::DeleteEdit;
-            $this->conflict(JsonValue::pointer($path, $index), $reason, $base[$index]);
+            $this->conflict($this->json->pointer($path, $index), $reason, $base[$index]);
         }
 
         return $indexes !== [];
     }
 
     /**
-     * @param array<mixed> $base
-     * @param array<mixed> $ours
-     * @param array<mixed> $theirs
+     * @param array<array-key, Json> $base
+     * @param array<array-key, Json> $ours
+     * @param array<array-key, Json> $theirs
      * @param string $path
      *
-     * @return array<null|bool|int|float|string|array<mixed>|\stdClass>
+     * @return array<int, Json>
      */
     private function mergeArray(array $base, array $ours, array $theirs, string $path): array
     {
-        $base = self::items($base);
-        $ours = SemanticTree::bridged($base, self::items($ours));
-        $theirs = SemanticTree::bridged($base, self::items($theirs));
-        if ((new DuplicateCheck($base, $ours, $theirs))->ambiguous()) {
+        $base = array_values($base);
+        $ours = $this->semantic->bridged($base, array_values($ours));
+        $theirs = $this->semantic->bridged($base, array_values($theirs));
+        if ((new DuplicateCheck($this->json, $base, $ours, $theirs))->ambiguous()) {
             $this->conflict($path, ConflictReason::ConcurrentSequenceEdit);
 
             return $base;
         }
-        $plan = new SequencePlan($base, $ours, $theirs);
+        $plan = new SequencePlan($this->json, $base, $ours, $theirs);
         $deletedMoveConflict = $this->deletedMoveConflict($plan, $base, $path);
         $sequenceConflict = $this->sequenceConflict($plan, $path);
         if ($deletedMoveConflict || $sequenceConflict) {
@@ -201,7 +208,7 @@ final class MergePlanner
                 $base[$index],
                 $oursAt === null ? Absent::Value : $ours[$oursAt],
                 $theirsAt === null ? Absent::Value : $theirs[$theirsAt],
-                JsonValue::pointer($path, $index),
+                $this->json->pointer($path, $index),
             );
             if ($merged !== Absent::Value) {
                 $result[] = $merged;
@@ -210,30 +217,20 @@ final class MergePlanner
             $this->appendGap($result, $path, $gap, $plan->oursGaps[$gap] ?? [], $plan->theirsGaps[$gap] ?? []);
         }
 
-        return SemanticTree::coalesced($result);
-    }
-
-    /**
-     * @param array<mixed> $list
-     *
-     * @return array<int, null|bool|int|float|string|array<mixed>|\stdClass>
-     */
-    private static function items(array $list): array
-    {
-        return array_map(JsonValue::item(...), array_values($list));
+        return $this->semantic->coalesced($result);
     }
 
     /**
      * @param string $path
-     * @param array<int, array<null|bool|int|float|string|array<mixed>|\stdClass>> $ours
-     * @param array<int, array<null|bool|int|float|string|array<mixed>|\stdClass>> $theirs
+     * @param array<int, array<int, Json>> $ours
+     * @param array<int, array<int, Json>> $theirs
      */
     private function insertionCollision(string $path, array $ours, array $theirs): bool
     {
         $ids = [];
         foreach ($ours as $gap => $values) {
             foreach ($values as $value) {
-                $key = JsonValue::id($value);
+                $key = $this->json->id($value);
                 if ($key !== null) {
                     $ids[$key] = [$gap, $value];
                 }
@@ -242,12 +239,12 @@ final class MergePlanner
         $collided = false;
         foreach ($theirs as $gap => $values) {
             foreach ($values as $value) {
-                $key = JsonValue::id($value);
+                $key = $this->json->id($value);
                 $prior = $key === null ? null : ($ids[$key] ?? null);
-                if ($prior === null || ($prior[0] === $gap && JsonValue::equal($prior[1], $value))) {
+                if ($prior === null || ($prior[0] === $gap && $this->json->equal($prior[1], $value))) {
                     continue;
                 }
-                $this->conflict(JsonValue::pointer($path, $gap), ConflictReason::IdentityCollision);
+                $this->conflict($this->json->pointer($path, $gap), ConflictReason::IdentityCollision);
                 $collided = true;
             }
         }
@@ -256,11 +253,11 @@ final class MergePlanner
     }
 
     /**
-     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $output
+     * @param array<int, Json> $output
      * @param string $path
      * @param int $gap
-     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $ours
-     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $theirs
+     * @param array<int, Json> $ours
+     * @param array<int, Json> $theirs
      */
     private function appendGap(array &$output, string $path, int $gap, array $ours, array $theirs): void
     {
@@ -268,23 +265,23 @@ final class MergePlanner
         $exact = [];
         foreach ($ours as $item) {
             $output[] = $item;
-            $signature = JsonValue::signature($item);
+            $signature = $this->json->signature($item);
             $exact[$signature] = ($exact[$signature] ?? 0) + 1;
-            $key = JsonValue::id($item);
+            $key = $this->json->id($item);
             if ($key !== null) {
                 $seen[$key] = true;
             }
         }
         foreach ($theirs as $item) {
-            $signature = JsonValue::signature($item);
+            $signature = $this->json->signature($item);
             if (($exact[$signature] ?? 0) > 0) {
                 $exact[$signature]--;
 
                 continue;
             }
-            $key = JsonValue::id($item);
+            $key = $this->json->id($item);
             if ($key !== null && isset($seen[$key])) {
-                $this->conflict(JsonValue::pointer($path, $gap), ConflictReason::IdentityCollision);
+                $this->conflict($this->json->pointer($path, $gap), ConflictReason::IdentityCollision);
 
                 continue;
             }

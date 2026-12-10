@@ -34,16 +34,16 @@ final class BlockImageAtomAltTest extends TestCase
     #[DataProvider('lines')]
     public function testLine(string $source, string $html): void
     {
-        $this->assertSame($html, Carve::toHtml($source));
+        $this->assertSame($html, Carve::render($source));
     }
 
     public function testCommentOnlyLinesBelowKeepTheRole(): void
     {
         $source = "![a](u)\n%% c\n";
-        $paragraph = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR)['children'][0];
+        $paragraph = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR)['children'][0];
 
         $this->assertSame('image', $paragraph['role']);
-        $this->assertSame('<img src="u" alt="a">', Carve::toHtml($source));
+        $this->assertSame('<img src="u" alt="a">', Carve::render($source));
         $this->assertSame($source, Carve::format($source));
     }
 }

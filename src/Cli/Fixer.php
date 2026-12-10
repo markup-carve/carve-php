@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Cli;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
 
 /**
  * Internal engine type.
@@ -23,8 +25,9 @@ final class Fixer
     {
         $counts = [];
         $fixable = self::catalogFixes();
+        $typed = (new CliOptions($options, CliOptions::LINT))->options;
         while (true) {
-            $selected = self::nonconflicting(self::edits($source, $options, $fixable));
+            $selected = self::nonconflicting(self::edits($source, $options, $typed, $fixable));
             if ($selected === []) {
                 break;
             }
@@ -49,24 +52,24 @@ final class Fixer
     /**
      * @param string $source
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Generated\Options $typed
      * @param array<string, true> $fixable
      *
      * @return array<array{int, int, string, string}>
      */
-    private static function edits(string $source, array $options, array $fixable): array
+    private static function edits(string $source, array $options, TypedOptions $typed, array $fixable): array
     {
         $edits = [];
         $headings = [];
-        $plus = null;
-        foreach (Carve::lint($source, $options) as $entry) {
-            if ($entry->code === 'snippet-in-heading-id' && $entry->file === null) {
-                $headings[$entry->startOffset] = true;
+        $specials = new FixSpecials($source, $fixable);
+        foreach (Carve::lint($source, $typed) as $entry) {
+            if ($entry->code === 'snippet-in-heading-id' && $entry->file === null && $entry->range !== null) {
+                $headings[$entry->range->startOffset] = true;
             }
-            if ($entry->code === 'plus-attach') {
-                $plus ??= PlusAttachFix::edits($source);
-                $edit = $entry->file === null ? $plus[$entry->startOffset] ?? null : null;
-                if ($edit !== null && isset($fixable['plus-attach'])) {
-                    $edits[] = [...$edit, 'plus-attach'];
+            if ($entry->code === 'plus-attach' || $entry->code === 'deprecated-semantic-name-form') {
+                $edit = $specials->edit($entry);
+                if ($edit !== null) {
+                    $edits[] = $edit;
                 }
 
                 continue;
@@ -98,15 +101,16 @@ final class Fixer
      */
     private static function regularEdit(string $source, Diagnostic $entry, array $fixable): ?array
     {
-        if (!isset($fixable[$entry->code]) || $entry->startOffset < 0 || $entry->file !== null) {
+        $range = $entry->range;
+        if (!isset($fixable[$entry->code]) || $range === null || $entry->file !== null) {
             return null;
         }
-        $replacement = self::replacement($source, $entry);
-        if ($replacement === null || $entry->code === 'djot-plus-bullet' && !self::opensList($source, $entry, $replacement)) {
+        $replacement = self::replacement($source, $entry->code, $range);
+        if ($replacement === null || $entry->code === 'djot-plus-bullet' && !self::opensList($source, $range, $replacement)) {
             return null;
         }
-        $start = $entry->startOffset;
-        $end = $entry->endOffset;
+        $start = $range->startOffset;
+        $end = $range->endOffset;
         if ($entry->code === 'heading-closing-hashes') {
             $sourceLength = strlen($source);
             while ($start > 0 && ($source[$start - 1] === ' ' || $source[$start - 1] === "\t")) {
@@ -120,12 +124,12 @@ final class Fixer
         return [$start, $end, $replacement, $entry->code];
     }
 
-    private static function opensList(string $source, Diagnostic $entry, string $replacement): bool
+    private static function opensList(string $source, ByteRange $range, string $replacement): bool
     {
-        $changed = substr_replace($source, $replacement, $entry->startOffset, $entry->endOffset - $entry->startOffset);
-        $tree = json_decode(Carve::toJson($changed), true);
+        $changed = substr_replace($source, $replacement, $range->startOffset, $range->endOffset - $range->startOffset);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($changed)), true);
 
-        return is_array($tree) && self::hasItemAt($tree, $entry->startOffset);
+        return is_array($tree) && self::hasItemAt($tree, $range->startOffset);
     }
 
     /**
@@ -190,11 +194,11 @@ final class Fixer
         return $selected;
     }
 
-    private static function replacement(string $source, Diagnostic $entry): ?string
+    private static function replacement(string $source, string $code, ByteRange $range): ?string
     {
-        $text = substr($source, $entry->startOffset, $entry->endOffset - $entry->startOffset);
+        $text = substr($source, $range->startOffset, $range->endOffset - $range->startOffset);
 
-        return match ($entry->code) {
+        return match ($code) {
             'markdown-strong-double-star' => preg_replace('/^\*\*(.*)\*\*$/s', '*$1*', $text),
             'markdown-strikethrough-double-tilde' => preg_replace('/^~~(.*)~~$/s', '{~$1~}', $text),
             'deprecated-bare-strike' => preg_replace('/^~(.*)~$/s', '{~$1~}', $text),

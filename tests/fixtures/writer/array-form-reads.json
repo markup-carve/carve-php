@@ -1,0 +1,160 @@
+{
+    "table": {
+        "header and body": {
+            "delimited": false,
+            "rows": [
+                1,
+                1
+            ],
+            "counts": {
+                "table_head": 1,
+                "table_body": 1,
+                "table_foot": 0
+            },
+            "body": [
+                {
+                    "dataRows": 1,
+                    "headerRows": 0,
+                    "rowHeadColumns": null
+                }
+            ],
+            "keepsBodyKey": false,
+            "bodyKeysUnspellable": false,
+            "pipeCannotSpell": false,
+            "allowsDelimited": true,
+            "hasSpanFields": false
+        },
+        "pipe in a cell": {
+            "delimited": false,
+            "rows": [
+                1
+            ],
+            "counts": {
+                "table_head": 0,
+                "table_body": 1,
+                "table_foot": 0
+            },
+            "body": [
+                {
+                    "dataRows": 1,
+                    "headerRows": 0,
+                    "rowHeadColumns": null
+                }
+            ],
+            "keepsBodyKey": false,
+            "bodyKeysUnspellable": false,
+            "pipeCannotSpell": false,
+            "allowsDelimited": false,
+            "hasSpanFields": false
+        },
+        "blocks in a cell": {
+            "delimited": false,
+            "rows": [
+                1
+            ],
+            "counts": {
+                "table_head": 0,
+                "table_body": 1,
+                "table_foot": 0
+            },
+            "body": [
+                {
+                    "dataRows": 1,
+                    "headerRows": 0,
+                    "rowHeadColumns": null
+                }
+            ],
+            "keepsBodyKey": false,
+            "bodyKeysUnspellable": false,
+            "pipeCannotSpell": false,
+            "allowsDelimited": true,
+            "hasSpanFields": false
+        },
+        "spans": {
+            "delimited": false,
+            "rows": [
+                2
+            ],
+            "counts": {
+                "table_head": 0,
+                "table_body": 2,
+                "table_foot": 0
+            },
+            "body": [
+                {
+                    "dataRows": 2,
+                    "headerRows": 0,
+                    "rowHeadColumns": null
+                }
+            ],
+            "keepsBodyKey": false,
+            "bodyKeysUnspellable": false,
+            "pipeCannotSpell": false,
+            "allowsDelimited": false,
+            "hasSpanFields": true
+        },
+        "caption": {
+            "delimited": false,
+            "rows": [
+                1
+            ],
+            "counts": {
+                "table_head": 0,
+                "table_body": 1,
+                "table_foot": 0
+            },
+            "body": [
+                {
+                    "dataRows": 1,
+                    "headerRows": 0,
+                    "rowHeadColumns": null
+                }
+            ],
+            "keepsBodyKey": false,
+            "bodyKeysUnspellable": false,
+            "pipeCannotSpell": false,
+            "allowsDelimited": true,
+            "hasSpanFields": false
+        }
+    },
+    "order": {
+        "/children/0/children/0": 0,
+        "/children/0/children/1/children/0": 1,
+        "/children/0/children/2": 2,
+        "/children/0/children/4": 3,
+        "/children/0/children/5/children/0": 4,
+        "/children/0/children/6": 5,
+        "/children/0/children/8": 6,
+        "/children/1/children/0/children/0/children/0": 7,
+        "/children/1/children/0/children/0/children/1/children/0": 8
+    },
+    "leaves": [
+        {
+            "/children/0/children/0": 0,
+            "/children/0/children/1/children/0": 1,
+            "/children/0/children/2": 2,
+            "/children/0/children/4": 3,
+            "/children/0/children/5/children/0": 4,
+            "/children/0/children/6": 5,
+            "/children/0/children/8": 6,
+            "/children/1/children/0/children/0/children/0": 7,
+            "/children/1/children/0/children/0/children/1/children/0": 8
+        },
+        {
+            "/children/0/children/0": "/children/0",
+            "/children/0/children/1/children/0": "/children/0",
+            "/children/0/children/2": "/children/0",
+            "/children/0/children/4": "/children/0",
+            "/children/0/children/5/children/0": "/children/0",
+            "/children/0/children/6": "/children/0",
+            "/children/0/children/8": "/children/0",
+            "/children/1/children/0/children/0/children/0": "/children/1/children/0/children/0",
+            "/children/1/children/0/children/0/children/1/children/0": "/children/1/children/0/children/0"
+        }
+    ],
+    "ticks": {
+        "/children/1": [
+            true
+        ]
+    }
+}

@@ -9,7 +9,11 @@ use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Renderer\ChildNodeRendererInterface;
 use League\CommonMark\Renderer\NodeRendererInterface;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Fidelity;
+use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * Raw HTML of Markdown stays raw, as the 0.1 importer kept it: a block behind a placeholder, inline HTML as `data-carve-raw`.
@@ -53,13 +57,13 @@ final class RawHtmlRenderer implements NodeRendererInterface
         return preg_replace_callback('/[ \t]+(?=\r\n?|\n)/', function (array $space) use ($value, $line): string {
             $this->sink->losses[] = new Diagnostic(
                 'raw-span-whitespace-trimmed',
-                'warning',
-                'render-loss',
+                Severity::Warning,
+                Channel::RenderLoss,
                 'A raw span ends a content line in whitespace, which Carve drops; the whitespace did not reach the converted source',
                 foreignType: 'htmlText',
                 sourceLine: $line === null ? null : $line + preg_match_all('/\r\n?|\n/', substr($value, 0, $space[0][1])),
-                fidelity: $line === null ? null : 'degraded',
-                confidence: $line === null ? null : 'exact',
+                fidelity: $line === null ? null : Fidelity::Degraded,
+                confidence: $line === null ? null : Confidence::Exact,
             );
 
             return '';

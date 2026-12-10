@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -41,9 +42,9 @@ final class DataRuleNodeFieldsTest extends TestCase
         putenv('CARVE_LINT_RULES=data');
         try {
             $found = [];
-            foreach (Carve::lint($source, ['rules' => ['emphasis-as-heading' => 'on']]) as $finding) {
+            foreach (Carve::lint($source, Opts::of(['rules' => ['emphasis-as-heading' => 'on']])) as $finding) {
                 if ($finding->code === $code) {
-                    $found[] = [$finding->startOffset, $finding->endOffset, $finding->path];
+                    $found[] = [$finding->range?->startOffset, $finding->range?->endOffset, $finding->path];
                 }
             }
             self::assertSame([[$start, $end, $path]], $found);

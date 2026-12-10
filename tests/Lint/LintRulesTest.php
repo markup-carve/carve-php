@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Lint\Linter;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Held;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -26,7 +27,7 @@ final class LintRulesTest extends TestCase
         $data = json_decode((string)file_get_contents(dirname(__DIR__) . '/fixtures/lint-cases.json'), true, 512, JSON_THROW_ON_ERROR);
         $out = [];
         foreach (is_array($data) && is_array($data['cases'] ?? null) ? $data['cases'] : [] as $name => $case) {
-            if (!is_array($case) || Held::has('lint-rules/' . $name)) {
+            if (!is_array($case)) {
                 continue;
             }
             // The shared fixture still pins a bare opener; the 0.2 catalog needs a value line for this warning.
@@ -60,20 +61,21 @@ final class LintRulesTest extends TestCase
     #[DataProvider('rules')]
     public function testRule(string $id, string $trigger, string $near, array $options, array $expected): void
     {
-        $this->assertSame($expected, self::found($trigger, $options, $id));
-        $this->assertSame([], self::found($near, $options, $id));
+        Held::run('lint-rules/' . $this->dataName(), function () use ($id, $trigger, $near, $options, $expected): void {
+            $this->assertSame($expected, self::found($trigger, $options, $id));
+            $this->assertSame([], self::found($near, $options, $id));
+        });
     }
 
     public function testEveryCatalogRuleHasACase(): void
     {
-        if (Held::has('lint-rules/catalog')) {
-            $this->markTestSkipped('Lint catalog held at candidate 12');
-        }
-        $ids = array_unique(array_map(static fn (array $row): string => $row[0], self::rules()));
-        sort($ids);
-        $catalog = array_keys(Linter::catalog());
-        sort($catalog);
-        $this->assertSame($catalog, array_values($ids));
+        Held::run('lint-rules/catalog', function (): void {
+            $ids = array_unique(array_map(static fn (array $row): string => $row[0], self::rules()));
+            sort($ids);
+            $catalog = array_keys(Linter::catalog());
+            sort($catalog);
+            $this->assertSame($catalog, array_values($ids));
+        });
     }
 
     /**
@@ -100,8 +102,8 @@ final class LintRulesTest extends TestCase
     #[DataProvider('badOptions')]
     public function testC2W109InvalidOptionsAreRefused(array $options): void
     {
-        $this->expectException(OptionError::class);
-        Carve::lint('<', $options);
+        $this->expectException(CarveOptionError::class);
+        Carve::lint('<', Opts::of($options));
     }
 
     public function testC2W109RuleStates(): void
@@ -131,7 +133,7 @@ final class LintRulesTest extends TestCase
 
     public function testC2W103FindingsAreInByteOrder(): void
     {
-        $offsets = array_map(static fn (Diagnostic $d): int => $d->startOffset, Carve::lint("😀 **bold**\n\n# H\n\n_x_"));
+        $offsets = array_map(static fn (Diagnostic $d): int => $d->range?->startOffset, Carve::lint("😀 **bold**\n\n# H\n\n_x_"));
         $sorted = $offsets;
         sort($sorted);
         $this->assertSame($sorted, $offsets);
@@ -182,9 +184,9 @@ final class LintRulesTest extends TestCase
         $resolver = static fn (array $r): array => isset($files[$r['path']]) ? ['text' => $files[$r['path']], 'id' => $r['path']]
             : ['error' => 'not_found'];
         $found = [];
-        foreach (Carve::lint($source, ['includes' => $resolver]) as $d) {
+        foreach (Carve::lint($source, Opts::of(['includes' => $resolver])) as $d) {
             if ($d->code === $code && $d->file !== null) {
-                $found[] = [$d->file, $d->startOffset, $d->endOffset, $d->path];
+                $found[] = [$d->file, $d->range?->startOffset, $d->range?->endOffset, $d->path];
             }
         }
         $this->assertSame($expected, $found);
@@ -200,9 +202,9 @@ final class LintRulesTest extends TestCase
     private static function found(string $source, array $options, string $id): array
     {
         $out = [];
-        foreach (Carve::lint($source, $options) as $d) {
+        foreach (Carve::lint($source, Opts::of($options)) as $d) {
             if ($d->code === $id) {
-                $out[] = [$d->code, $d->path, $d->startOffset, $d->endOffset, $d->message];
+                $out[] = [$d->code, $d->path, $d->range?->startOffset, $d->range?->endOffset, $d->message];
             }
         }
 
@@ -217,6 +219,6 @@ final class LintRulesTest extends TestCase
      */
     private static function codes(string $source, array $options = []): array
     {
-        return array_map(static fn (Diagnostic $d): string => $d->code, Carve::lint($source, $options));
+        return array_map(static fn (Diagnostic $d): string => $d->code, Carve::lint($source, Opts::of($options)));
     }
 }

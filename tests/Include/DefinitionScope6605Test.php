@@ -6,8 +6,10 @@ namespace MarkupCarve\Carve\Test\Include;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class DefinitionScope6605Test extends TestCase
@@ -39,8 +41,8 @@ final class DefinitionScope6605Test extends TestCase
 </section>
 HTML;
 
-        self::assertSame($expected, Carve::render($source, $options));
-        $json = Carve::toJson($source, $options);
+        self::assertSame($expected, Carve::render($source, ...Opts::render($options)));
+        $json = Carve::encodeTree(Carve::parse($source, Opts::of($options)));
         self::assertSame($expected, Carve::render(Carve::decodeTree($json)));
     }
 
@@ -63,8 +65,8 @@ HTML;
 </section>
 HTML;
 
-        self::assertSame($expected, Carve::render($source, $options));
-        self::assertSame($expected, Carve::render(Carve::decodeTree(Carve::toJson($source, $options))));
+        self::assertSame($expected, Carve::render($source, ...Opts::render($options)));
+        self::assertSame($expected, Carve::render(Carve::decodeTree(Carve::encodeTree(Carve::parse($source, Opts::of($options))))));
     }
 
     public function testRepeatedNestedFileUsesNearestIncludingDefinitions(): void
@@ -84,8 +86,8 @@ HTML;
         $source = "{{ a.crv }}\n\n{{ b.crv }}\n";
         $expected = "<p>In <a href=\"/a\">Foo</a>.</p>\n<p>In <a href=\"/b\">Foo</a>.</p>";
 
-        self::assertSame($expected, Carve::render($source, $options));
-        self::assertSame($expected, Carve::render(Carve::decodeTree(Carve::toJson($source, $options))));
+        self::assertSame($expected, Carve::render($source, ...Opts::render($options)));
+        self::assertSame($expected, Carve::render(Carve::decodeTree(Carve::encodeTree(Carve::parse($source, Opts::of($options))))));
     }
 
     public function testTransformCopyOfIncludedSnippetKeepsSeparateFootnotes(): void
@@ -97,7 +99,7 @@ HTML;
                 'id' => $request['path'],
             ],
         ];
-        $transform = new DocumentTransform('copy include', static function (Node $view): Node {
+        $transform = new DocumentTransform('copy include', new EngineViewTransform(static function (Node $view): Node {
             foreach ($view->children ?? [] as $child) {
                 if ($child->type === 'include') {
                     $view->children[] = Extensions::copy($child);
@@ -107,8 +109,8 @@ HTML;
             }
 
             return $view;
-        });
-        $result = Carve::renderWithDocumentTransforms("{{ n.crv }}\n\n{{ \$s }}\n", [$transform], $options);
+        }));
+        $result = Carve::renderWithDocumentTransforms("{{ n.crv }}\n\n{{ \$s }}\n", [$transform], ...Opts::render($options));
 
         self::assertSame([], $result->codes());
         self::assertSame(2, substr_count($result->html, 'role="doc-noteref"'));

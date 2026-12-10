@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -39,9 +40,9 @@ final class DataRuleLookupTest extends TestCase
         putenv('CARVE_LINT_RULES=data');
         try {
             $actual = [];
-            foreach (Carve::lint($source, ['rules' => [$code => 'on']]) as $finding) {
+            foreach (Carve::lint($source, Opts::of(['rules' => [$code => 'on']])) as $finding) {
                 if ($finding->code === $code) {
-                    $actual[] = [$finding->startOffset, $finding->endOffset, $finding->path];
+                    $actual[] = [$finding->range?->startOffset, $finding->range?->endOffset, $finding->path];
                 }
             }
             self::assertSame($expected, $actual);

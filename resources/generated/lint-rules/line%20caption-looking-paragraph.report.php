@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['01b33b500ba434ca'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['01b33b500ba434ca'] = function (stdClass $record) : mixed {
         if (self::truthy(in_array($this->simpleRelatedField($record, 'next', 'leaf'), self::set('row_leaves'), true)) === true) {
             return true;
         }
@@ -19,10 +19,10 @@ return function (): array {
         }
         return false;
     };
-    $functions['102d5790f14b8546'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['102d5790f14b8546'] = function (stdClass $record) : mixed {
         return $record->body_start ?? null;
     };
-    $functions['a36c77b85cfb4550'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['a36c77b85cfb4550'] = function (stdClass $record) : mixed {
         $a = $record->body_start ?? null;
         $b = 1;
         if ((is_float($a) && is_nan($a))) {
@@ -33,7 +33,7 @@ return function (): array {
         $sum += self::integer(1);
         return $sum;
     };
-    $functions['ff85285dc26fb235'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['ff85285dc26fb235'] = function (stdClass $record) : mixed {
         if (self::truthy(in_array($this->simpleRelatedField($record, 'prev', 'leaf'), self::set('row_leaves'), true)) === true) {
             return true;
         }

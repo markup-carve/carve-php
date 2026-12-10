@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast;
 
+use LogicException;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Node;
@@ -12,6 +13,8 @@ use MarkupCarve\Carve\Writer\PlanCharacterClasses;
 /**
  * C2-T-061: replaces straight quotes, hyphen runs and three-dot runs in the prose text of a tree with literal glyphs.
  * Only `text` nodes change; code, raw, math, autolinks, destinations and attributes are other nodes or fields.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -35,18 +38,31 @@ final class TreeTypography
     private const AFTER_NODE = 0x27C2;
 
     /**
-     * @param array{0: string, 1: string, 2: string, 3: string} $quotes
+     * @var array{0: string, 1: string, 2: string, 3: string}
      */
-    private function __construct(private array $quotes)
+    private array $quotes;
+
+    /**
+     * @param string $locale Matched as C2-X-075.
+     *
+     * @throws \LogicException
+     */
+    public function __construct(string $locale)
     {
+        // The definition of `bundle()` carries the locale's glyphs (C2-X-075); no override is passed.
+        $quotes = (SmartQuotes::bundle($locale)->definitions()[0] ?? null)?->quotes;
+        if ($quotes === null) {
+            throw new LogicException('carve.smartQuotes has no quote glyphs');
+        }
+        $this->quotes = $quotes->toArray();
     }
 
     /**
      * Transforms `$tree` in place; the caller passes a fresh copy.
      */
-    public static function apply(Node $tree, string $locale): void
+    public function apply(Node $tree): void
     {
-        (new self(SmartQuotes::glyphs($locale)))->node($tree, new TypographyContext(), -1);
+        $this->node($tree, new TypographyContext(), -1);
     }
 
     private function node(Node $node, TypographyContext $context, int $following): void
@@ -65,15 +81,17 @@ final class TreeTypography
 
     /**
      * Every list of nodes in the fields is a slot; opaque fields hold no nodes once decoded.
+     *
+     * @param \MarkupCarve\Carve\Node|array<DecodedValue> $value
      */
-    private function fieldSlots(mixed $value): void
+    private function fieldSlots(Node|array $value): void
     {
         if ($value instanceof Node) {
             $this->children([$value]);
 
             return;
         }
-        if (!is_array($value) || $value === []) {
+        if ($value === []) {
             return;
         }
         if (array_is_list($value) && $value[0] instanceof Node) {
@@ -82,7 +100,9 @@ final class TreeTypography
             return;
         }
         foreach ($value as $item) {
-            $this->fieldSlots($item);
+            if ($item instanceof Node || is_array($item)) {
+                $this->fieldSlots($item);
+            }
         }
     }
 
@@ -128,7 +148,7 @@ final class TreeTypography
         }
         array_pop($sources);
         $joined = implode('', $parts);
-        $run = new TypographyRun(self::urlRanges($joined), $sources);
+        $run = new TypographyRun($this->urlRanges($joined), $sources);
         $value = $this->prose($joined, $context, $following, $run);
         $start = 0;
         $last = count($nodes) - 1;
@@ -153,7 +173,7 @@ final class TreeTypography
             $following[$index] = $next;
             $child = $children[$index];
             $value = $child->type === 'text' ? ($child->f['value'] ?? '') : null;
-            if (self::bracedComment($child) || $value === '') {
+            if ($this->bracedComment($child) || $value === '') {
                 continue;
             }
             $next = is_string($value) ? Chars::at($value, 0) : -1;
@@ -207,7 +227,7 @@ final class TreeTypography
             return $this->quote($token, $context, $next);
         }
 
-        return [substr($token, 0, $protected) . self::replacement(substr($token, $protected)), false];
+        return [substr($token, 0, $protected) . $this->replacement(substr($token, $protected)), false];
     }
 
     /**
@@ -231,7 +251,7 @@ final class TreeTypography
 
     private function boundaryAfter(Node $node, TypographyContext $context): void
     {
-        if (self::bracedComment($node)) {
+        if ($this->bracedComment($node)) {
             return;
         }
         $context->convertedOpener = false;
@@ -249,7 +269,7 @@ final class TreeTypography
         }
     }
 
-    private static function bracedComment(Node $node): bool
+    private function bracedComment(Node $node): bool
     {
         return $node->type === 'comment' && ($node->f['form'] ?? null) === 'braced';
     }
@@ -258,10 +278,10 @@ final class TreeTypography
      * C2-I-111 and C2-I-114; a URL token keeps its text and only a trailing three-dot run without a query or fragment
      * becomes an ellipsis.
      */
-    private static function replacement(string $token): string
+    private function replacement(string $token): string
     {
         if ($token !== '' && $token[0] === '-') {
-            return self::dashes(strlen($token));
+            return $this->dashes(strlen($token));
         }
         if (preg_match('/^\.{3,}$/', $token) === 1) {
             return str_repeat('…', intdiv(strlen($token), 3)) . str_repeat('.', strlen($token) % 3);
@@ -274,7 +294,7 @@ final class TreeTypography
         return $token;
     }
 
-    private static function dashes(int $length): string
+    private function dashes(int $length): string
     {
         if ($length < 2) {
             return str_repeat('-', $length);
@@ -286,13 +306,13 @@ final class TreeTypography
             return str_repeat('–', intdiv($length, 2));
         }
 
-        return '—' . self::dashes($length - 3);
+        return '—' . $this->dashes($length - 3);
     }
 
     /**
      * @return array<int, array{0: int, 1: int}>
      */
-    private static function urlRanges(string $value): array
+    private function urlRanges(string $value): array
     {
         preg_match_all('/' . self::URL . '/u', $value, $matches, PREG_OFFSET_CAPTURE);
         $ranges = [];

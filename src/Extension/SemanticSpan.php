@@ -19,6 +19,11 @@ final class SemanticSpan
 
     public static function bundle(): Bundle
     {
-        return new Bundle([new ExtensionDefinition('carve.semanticSpan', '1', semanticKeys: self::KEYS)]);
+        $keys = [];
+        foreach (self::KEYS as [$key, $attribute]) {
+            $keys[] = new SemanticKey($key, $attribute);
+        }
+
+        return new Bundle([new ExtensionDefinition('carve.semanticSpan', '1', semanticKeys: $keys)]);
     }
 }

@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\Scanner;
-use MarkupCarve\Carve\Node;
 
 /**
  * Clauses where the reference engine differs (defects-inline.md) or that need a block context.
@@ -119,10 +118,11 @@ final class InlineEdgesTest extends InlineTestCase
      */
     public function testC2I125DefinitionAfterTheUse(): void
     {
-        $doc = Carve::parse("[later]\n\n[later]: /u\n");
-        $para = $doc->children[0] ?? null;
-        $this->assertInstanceOf(Node::class, $para);
-        $this->assertStringStartsWith('link@0-7(key="later" namespace="link" refForm="shortcut"', self::nodes($para->children ?? []));
+        $link = self::tree("[later]\n\n[later]: /u\n")['children'][0]['children'][0];
+        $this->assertStringStartsWith(
+            'link@0-7(key="later" namespace="link" refForm="shortcut"',
+            self::typedNode($link, ['key', 'namespace', 'refForm']),
+        );
     }
 
     /**
@@ -146,7 +146,7 @@ final class InlineEdgesTest extends InlineTestCase
     {
         $this->assertSame(-1, AttributeParser::read('{.a .}', 0, 6, new Attrs()));
         $this->assertSame(-1, AttributeParser::read('{.a.b}', 0, 6, new Attrs()));
-        $this->assertSame(-1, AttributeParser::read('{.a', 0, 3, new Attrs()));
+        $this->assertSame(AttributeParser::RAN_OUT, AttributeParser::read('{.a', 0, 3, new Attrs()));
     }
 
     /**
@@ -202,12 +202,9 @@ final class InlineEdgesTest extends InlineTestCase
     {
         $this->assertSame('text@0-1(value="a") comment@1-9(form="line" value="b \\\\")', self::inline('a %% b \\ '));
         // G-inline-7: the comment owns the trailing spaces of its line.
-        $doc = Carve::parse("a %% x \nb\n");
-        $para = $doc->children[0] ?? null;
-        $this->assertInstanceOf(Node::class, $para);
         $this->assertSame(
             'text@0-1(value="a") comment@1-7(form="line" value="x") soft_break@7-8 text@8-9(value="b")',
-            self::nodes($para->children ?? []),
+            self::typedNodes(self::tree("a %% x \nb\n")['children'][0]['children']),
         );
     }
 
@@ -216,12 +213,9 @@ final class InlineEdgesTest extends InlineTestCase
      */
     public function testC2A024TitleSlotIsAnInlineList(): void
     {
-        $doc = Carve::parse("::: note \"T *a*\"\nx\n:::\n");
-        $block = $doc->children[0] ?? null;
-        $this->assertInstanceOf(Node::class, $block);
-        $title = $block->f['title'] ?? null;
+        $title = self::tree("::: note \"T *a*\"\nx\n:::\n")['children'][0]['title'] ?? null;
         $this->assertIsArray($title);
-        $this->assertSame('text@10-12(value="T ") strong@12-15{text@13-14(value="a")}', self::nodes($title));
+        $this->assertSame('text@10-12(value="T ") strong@12-15{text@13-14(value="a")}', self::typedNodes($title));
     }
 
     /**
@@ -231,12 +225,9 @@ final class InlineEdgesTest extends InlineTestCase
      */
     public function testC2B120CodeFenceTitleIsText(): void
     {
-        $doc = Carve::parse("```py \"src/*a* ^[n]\"\ncode\n```\n");
-        $block = $doc->children[0] ?? null;
-        $this->assertInstanceOf(Node::class, $block);
-        $title = $block->f['title'] ?? null;
+        $title = self::tree("```py \"src/*a* ^[n]\"\ncode\n```\n")['children'][0]['title'] ?? null;
         $this->assertIsArray($title);
-        $this->assertSame('text@7-19(value="src/*a* ^[n]")', self::nodes($title));
+        $this->assertSame('text@7-19(value="src/*a* ^[n]")', self::typedNodes($title));
     }
 
     /**
@@ -259,5 +250,45 @@ final class InlineEdgesTest extends InlineTestCase
                 $this->assertGreaterThanOrEqual(-1, $node->start);
             }
         }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function tree(string $source): array
+    {
+        return json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * The nodes of the typed tree's JSON as `nodes()` writes the inline parser's.
+     *
+     * @param array<array<string, mixed>> $nodes
+     */
+    private static function typedNodes(array $nodes): string
+    {
+        return implode(' ', array_map(static fn (array $node): string => self::typedNode($node), $nodes));
+    }
+
+    /**
+     * @param array<string, mixed> $node
+     * @param array<string>|null $fields The fields to write, in this order; all but `pos` and `children` when null.
+     */
+    private static function typedNode(array $node, ?array $fields = null): string
+    {
+        $out = $node['type'] . (isset($node['pos']) ? '@' . $node['pos']['startOffset'] . '-' . $node['pos']['endOffset'] : '');
+        $fields ??= array_values(array_diff(array_keys($node), ['type', 'pos', 'children']));
+        $written = [];
+        foreach ($fields as $key) {
+            $written[] = $key . '=' . json_encode($node[$key], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+        if ($written !== []) {
+            $out .= '(' . implode(' ', $written) . ')';
+        }
+        if (isset($node['children'])) {
+            $out .= '{' . self::typedNodes($node['children']) . '}';
+        }
+
+        return $out;
     }
 }

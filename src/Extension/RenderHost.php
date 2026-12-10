@@ -4,91 +4,110 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use Closure;
-use MarkupCarve\Carve\Html\Escape;
-use MarkupCarve\Carve\Html\IdPrefix;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Extension\Output\Content;
+use MarkupCarve\Carve\Generated\Option\RenderMode;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy;
 
 /**
- * The host helpers an extension renderer receives (C2-X-033): child lists, plain text, escaping, attributes, generated
- * ids, and the render mode (C2-X-052) with the labels and the profile.
+ * C2-X-033: what an extension renderer receives beside its node. The engine builds it for each call; a renderer returns
+ * structured output (C2-X-083) and never HTML.
  */
-final class RenderHost
+final readonly class RenderHost
 {
     /**
-     * @param \Closure(array<\MarkupCarve\Carve\Node>, int=): string $blocks Renders blocks at a depth, each indented
-     *   as the core writes it there (a raw HTML line keeps its own column).
-     * @param \Closure(array<\MarkupCarve\Carve\Node>): string $inlines
-     * @param \Closure(array<\MarkupCarve\Carve\Node>): string $plainText
-     * @param \Closure(string, bool=): string $nextId Reserve the id unless a renderer tests its own exact ids.
-     * @param \Closure(string): bool $idTaken Whether an authored or generated id is already reserved.
-     * @param string $profile
-     * @param string $groupLabel The `tabsGroup` label (C2-X-047).
-     * @param (\Closure(\MarkupCarve\Carve\Node, bool, bool, string|null): string)|null $attributes The authored attributes of a node,
-     *   and the generated source line of a block element.
-     * @param string $mode `interactive` or `static`.
-     * @param array<string, string> $labels
-     * @param bool $sourceLines
-     * @param int $blockDepth The indentation level of the current block, in two-space units (C2-H-042).
-     * @param (\Closure(string): bool)|null $urlAllowed Whether a URL passes the URL policy (C2-H-128).
-     * @param bool $stripAuthoredStyle Omit authored CSS while retaining generated styles.
-     * @param bool $captioned The host already writes the figure of a claimed captioned fence.
-     * @param string $idPrefix
+     * @internal The engine builds the host.
+     *
+     * @param \MarkupCarve\Carve\Extension\HostServices $services
+     * @param array<string, string> $labels The `labels` render option (C2-H-125).
+     * @param \MarkupCarve\Carve\Generated\Option\RenderProfile $profile
+     * @param \MarkupCarve\Carve\Generated\Option\UrlPolicy $urlPolicy
+     * @param \MarkupCarve\Carve\Generated\Option\RenderMode $mode C2-H-122.
+     * @param bool $sourceLines The effective `sourceLines` render option.
+     * @param int $blockDepth The indent of the current block in two-space units (C2-H-042).
+     * @param bool $captioned The host writes the output inside the figure of a claimed code block's caption (C2-X-082).
      */
     public function __construct(
-        public readonly Closure $blocks,
-        public readonly Closure $inlines,
-        public readonly Closure $plainText,
-        public readonly Closure $nextId,
-        public readonly string $profile,
-        public readonly string $groupLabel,
-        public readonly Closure $idTaken,
-        private readonly ?Closure $attributes = null,
-        public readonly string $mode = 'interactive',
-        public readonly array $labels = [],
-        public readonly bool $sourceLines = false,
-        public readonly int $blockDepth = 0,
-        private readonly ?Closure $urlAllowed = null,
-        public readonly bool $stripAuthoredStyle = false,
-        public readonly bool $captioned = false,
-        public readonly string $idPrefix = '',
+        private HostServices $services,
+        public array $labels,
+        public RenderProfile $profile,
+        public UrlPolicy $urlPolicy,
+        public RenderMode $mode,
+        public bool $sourceLines,
+        public int $blockDepth,
+        public bool $captioned,
     ) {
     }
 
     /**
-     * C2-H-128: whether a URL passes the URL policy of the render.
+     * A block child list the core renders at `$depth` with all of its checks.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param int $depth
+     *
+     * @return \MarkupCarve\Carve\Extension\Output\Content
      */
-    public function isUrlAllowed(string $url): bool
+    public function blocks(array $nodes, int $depth = 0): Content
     {
-        return $this->urlAllowed === null || ($this->urlAllowed)($url);
+        $blocks = array_filter($nodes, static fn (object $node): bool => $node instanceof BlockContent);
+
+        return new Content(array_values($blocks), true, $depth);
     }
 
     /**
-     * C2-X-033: the attribute string of a node, with a leading space, or empty. `$bare` writes only the generated
-     * source line of a block element.
+     * An inline child list the core renders with all of its checks.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     *
+     * @return \MarkupCarve\Carve\Extension\Output\Content
      */
-    public function attributes(Node $node, bool $block = true, bool $bare = false, ?string $element = null): string
+    public function inlines(array $nodes): Content
     {
-        return $this->attributes === null ? '' : ($this->attributes)($node, $block, $bare, $element);
+        return new Content(array_values(array_filter($nodes, static fn (object $node): bool => $node instanceof InlineContent)), false);
     }
 
-    public function label(string $key, string $default = ''): string
+    /**
+     * The plain text of nodes as C2-H-143 reads it.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     *
+     * @return string
+     */
+    public function plainText(array $nodes): string
     {
-        return $this->labels[$key] ?? $default;
+        return $this->services->plainText($nodes);
     }
 
-    public function attribute(string $name, string $value, ?string $element = null): string
+    /**
+     * The attributes of an element for a node, in core writer order and filtered (C2-H-161, C2-H-162). `$mode` adds the
+     * generated `data-source-line` of a block or gives only that line (C2-X-033); `$style` is a generated style
+     * declaration merged with an authored `style`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\Extension\AttributeMode $mode
+     * @param string|null $style
+     *
+     * @return array<\MarkupCarve\Carve\Extension\Output\Attribute>
+     */
+    public function attributes(Node $node, AttributeMode $mode = AttributeMode::Inline, ?string $style = null): array
     {
-        return Escape::attr(IdPrefix::map($this->idPrefix, $name, $value, $element));
+        return $this->services->attributes($node, $mode !== AttributeMode::Inline, $mode === AttributeMode::Bare, $style);
     }
 
-    public static function escapeText(string $value): string
+    /**
+     * C2-X-044: a generated id `<prefix>-<n>` that no id in use takes. With `$writtenSuffixes`, no id in use is the
+     * returned id followed by any of them, and those ids are reserved too.
+     *
+     * @param string $prefix
+     * @param array<string>|null $writtenSuffixes
+     *
+     * @return string
+     */
+    public function nextId(string $prefix, ?array $writtenSuffixes = null): string
     {
-        return Escape::text($value);
-    }
-
-    public static function escapeAttribute(string $value): string
-    {
-        return Escape::attr($value);
+        return $this->services->nextId($prefix, $writtenSuffixes);
     }
 }

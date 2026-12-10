@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -48,8 +49,8 @@ final class MarkBehindEscapedBraceTest extends TestCase
         $result = Carve::formatWithDiagnostics($source);
         self::assertSame($expected . "\n", $result->source);
         self::assertSame([], $result->diagnostics);
-        $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame($expected . "\n", Carve::write($tree));
-        self::assertSame(Carve::toHtml($source), Carve::toHtml($expected));
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame($expected . "\n", Carve::write(Opts::doc($tree)));
+        self::assertSame(Carve::render($source), Carve::render($expected));
     }
 }

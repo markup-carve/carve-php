@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
@@ -48,7 +49,7 @@ final class ResolveTest extends RenderTestCase
     {
         $doc = self::node(['type' => 'document', 'children' => []]);
         Resolver::resolve($doc, 'abc', Options::from([]));
-        $this->assertSame(['astVersion' => '2.0', 'srcByteLength' => 3, 'stages' => Resolver::STAGES], $doc->f);
+        $this->assertSame(['astVersion' => '3.0', 'srcByteLength' => 3, 'stages' => Resolver::STAGES], $doc->f);
     }
 
     /**
@@ -93,13 +94,13 @@ final class ResolveTest extends RenderTestCase
      */
     public function testC2H145ToC2H148Slugs(): void
     {
-        $this->assertSame('Hello-World', Slug::of('Hello, World!', 'keep-case'));
-        $this->assertSame('Don-t-stop-go', Slug::of("Don\u{2019}t stop \u{2013} go", 'keep-case'));
-        $this->assertSame('Café-日本語', Slug::of('Cafe' . "\u{0301}" . ' 日本語', 'keep-case'));
-        $this->assertSame('s-2nd-try', Slug::of('2nd try', 'keep-case'));
-        $this->assertSame('s-٣', Slug::of('٣', 'keep-case'));
-        $this->assertSame('s', Slug::of('***', 'keep-case'));
-        $this->assertSame('zerowidth', Slug::of("zero\u{200B}width", 'keep-case'));
+        $this->assertSame('Hello-World', Slug::of('Hello, World!', HeadingIds::KeepCase));
+        $this->assertSame('Don-t-stop-go', Slug::of("Don\u{2019}t stop \u{2013} go", HeadingIds::KeepCase));
+        $this->assertSame('Café-日本語', Slug::of('Cafe' . "\u{0301}" . ' 日本語', HeadingIds::KeepCase));
+        $this->assertSame('s-2nd-try', Slug::of('2nd try', HeadingIds::KeepCase));
+        $this->assertSame('s-٣', Slug::of('٣', HeadingIds::KeepCase));
+        $this->assertSame('s', Slug::of('***', HeadingIds::KeepCase));
+        $this->assertSame('zerowidth', Slug::of("zero\u{200B}width", HeadingIds::KeepCase));
     }
 
     /**
@@ -107,9 +108,9 @@ final class ResolveTest extends RenderTestCase
      */
     public function testC2H147LowerPerCharacter(): void
     {
-        $this->assertSame('ärger-mit-σασ', Slug::of('Ärger mit ΣΑΣ', 'lower'));
-        $this->assertSame("i\u{0307}stanbul-straße", Slug::of('İstanbul Straße', 'lower'));
-        $this->assertSame('naive-cafe', Slug::of('naïve café', 'ascii'));
+        $this->assertSame('ärger-mit-σασ', Slug::of('Ärger mit ΣΑΣ', HeadingIds::Lower));
+        $this->assertSame("i\u{0307}stanbul-straße", Slug::of('İstanbul Straße', HeadingIds::Lower));
+        $this->assertSame('naive-cafe', Slug::of('naïve café', HeadingIds::Ascii));
     }
 
     /**

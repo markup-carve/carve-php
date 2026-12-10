@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Extension;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Name;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -40,15 +41,15 @@ final class NameTest extends TestCase
     {
         $extensions = $name->create(self::REQUIRED[$name->value] ?? []);
 
-        $this->assertNotSame([], $extensions);
-        $this->assertSame('<p>a</p>', Carve::render("a\n", ['extensions' => $extensions]));
+        $this->assertNotSame([], [...$extensions->definitions(), ...$extensions->transforms()]);
+        $this->assertSame('<p>a</p>', Carve::render("a\n", ...Opts::render(['extensions' => [$extensions]])));
     }
 
     public function testOptionsBindSnakeCaseToTheFactoryParameter(): void
     {
         $extensions = Name::Wikilinks->create(['css_class' => 'wiki', 'url_template' => '/w/{page}']);
 
-        $html = Carve::render("See :wiki[Main Page].\n", ['extensions' => $extensions]);
+        $html = Carve::render("See :wiki[Main Page].\n", ...Opts::render(['extensions' => [$extensions]]));
 
         $this->assertStringContainsString('href="/w/main-page"', $html);
         $this->assertStringContainsString('class="wiki"', $html);
@@ -69,10 +70,29 @@ final class NameTest extends TestCase
         Name::ExternalLinks->create(['nofollow' => 'yes']);
     }
 
+    public function testAnEnumOptionTakesItsCaseValue(): void
+    {
+        $extensions = Name::TableOfContents->create(['list_type' => 'ol', 'position' => 'bottom']);
+        $html = Carve::render("= A\n", ...Opts::render(['extensions' => [$extensions]]));
+
+        $this->assertStringEndsWith(
+            "  <h1>A</h1>\n  <div class=\"toc\">\n    <ol>\n      <li><a href=\"#A\">A</a></li>\n    </ol>\n  </div>\n</section>",
+            $html,
+        );
+    }
+
+    public function testAnUnknownEnumValueIsRefused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Carve extension option "shape" for "color_swatch" must be');
+
+        Name::ColorSwatch->create(['shape' => 'star']);
+    }
+
     public function testExternalLinksLeaveInternalHostsAlone(): void
     {
         $extensions = Name::ExternalLinks->create(['internal_hosts' => ['Example.com']]);
-        $html = Carve::render("<https://example.com/a> <https://other.org/b>\n", ['extensions' => $extensions]);
+        $html = Carve::render("<https://example.com/a> <https://other.org/b>\n", ...Opts::render(['extensions' => [$extensions]]));
 
         $this->assertStringContainsString('<a href="https://example.com/a">', $html);
         $this->assertStringContainsString('<a href="https://other.org/b" rel="noopener noreferrer" target="_blank">', $html);

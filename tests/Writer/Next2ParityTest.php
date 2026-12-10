@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -59,8 +60,8 @@ final class Next2ParityTest extends TestCase
     #[DataProvider('trees')]
     public function testWriterMatchesNext2Source(array $nodes, string $expected): void
     {
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => $nodes]]];
-        $result = Carve::writeWithDiagnostics($tree);
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $nodes]]];
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         $this->assertSame($expected, $result->source);
         $this->assertSame([], $result->codes());
     }

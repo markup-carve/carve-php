@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -59,7 +60,7 @@ final class HtmlTiptapTaskTest extends TestCase
     #[DataProvider('items')]
     public function testALabeledBoxIsTheTaskBox(string $html, string $source, array $codes): void
     {
-        $result = Carve::importDocument($html, ['from' => 'html', 'adapter' => 'tiptap']);
+        $result = Carve::importDocument($html, ...Opts::import(['from' => 'html', 'adapter' => 'tiptap']));
         $this->assertSame($source, $result->source);
         $this->assertSame($codes, $result->codes());
     }
@@ -67,14 +68,20 @@ final class HtmlTiptapTaskTest extends TestCase
     public function testTheGenericAdapterReadsTheSame(): void
     {
         $html = '<ul data-type="taskList"><li data-checked="false"><label><input type="checkbox"></label><div>a</div></li></ul>';
-        $this->assertSame("- [ ] a\n", Carve::importDocument($html, ['from' => 'html', 'adapter' => 'generic'])->source);
+        $this->assertSame("- [ ] a\n", Carve::importDocument($html, ...Opts::import(['from' => 'html', 'adapter' => 'generic']))->source);
     }
 
     public function testTheBodyDivIsNoLooseSignButDataCarveLooseHolds(): void
     {
         $item = static fn (string $body): string => '<li><label><input type="checkbox"></label><div><p>' . $body . '</p></div></li>';
         $items = $item('a') . $item('b') . '</ul>';
-        $this->assertSame("- [ ] a\n- [ ] b\n", Carve::importDocument('<ul data-type="taskList">' . $items, ['from' => 'html'])->source);
-        $this->assertSame("- [ ] a\n\n- [ ] b\n", Carve::importDocument('<ul data-carve-loose>' . $items, ['from' => 'html'])->source);
+        $this->assertSame(
+            "- [ ] a\n- [ ] b\n",
+            Carve::importDocument('<ul data-type="taskList">' . $items, ...Opts::import(['from' => 'html']))->source,
+        );
+        $this->assertSame(
+            "- [ ] a\n\n- [ ] b\n",
+            Carve::importDocument('<ul data-carve-loose>' . $items, ...Opts::import(['from' => 'html']))->source,
+        );
     }
 }

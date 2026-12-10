@@ -62,11 +62,11 @@ final class HtmlLineBlockLineFeedSpaces7423Test extends TestCase
      */
     private static function read(string $body): array
     {
-        $result = Carve::importHtml('<div class="line-block" data-carve-line-block=""><p>' . $body . '</p></div>');
+        $result = Carve::importDocument('<div class="line-block" data-carve-line-block=""><p>' . $body . '</p></div>');
 
         return [
             $result->source, array_map(
-                static fn ($entry): array => [$entry->message, $entry->startOffset, $entry->endOffset],
+                static fn ($entry): array => [$entry->message, $entry->range?->startOffset, $entry->range?->endOffset],
                 $result->diagnostics,
             ),
         ];

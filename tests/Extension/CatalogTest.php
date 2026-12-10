@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Extension\Standard;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -42,7 +43,9 @@ final class CatalogTest extends TestCase
         self::assertContains($row['name'], $names);
         foreach ($definitions as $definition) {
             if ($definition->name === $row['name']) {
-                self::assertSame($row['matcher'] ?? null, $definition->matcher);
+                $matcher = $definition->matcher;
+                $pair = $matcher === null ? null : ['form' => $matcher->form->value, 'name' => $matcher->name];
+                self::assertSame($row['matcher'] ?? null, $pair);
             }
         }
     }
@@ -69,15 +72,21 @@ final class CatalogTest extends TestCase
             }
             foreach ($spec['values'] as $value) {
                 $renderers = [$row['name'] => ['standard' => [$option => $value]]];
-                Carve::toHtml("a\n", ['extensions' => [$row['name']], 'renderers' => $renderers]);
+                Carve::render("a\n", ...Opts::render(['extensions' => [$row['name']], 'renderers' => $renderers]));
             }
             // An open option takes any string (C2-X-075, CC-2148) and still refuses another type (CC-2300).
             $refused = ($spec['open'] ?? false) === true ? 1 : 'xx';
             if ($refused === 1) {
-                Carve::toHtml("a\n", ['extensions' => [$row['name']], 'renderers' => [$row['name'] => ['standard' => [$option => 'xx']]]]);
+                Carve::render(
+                    "a\n",
+                    ...Opts::render(['extensions' => [$row['name']], 'renderers' => [$row['name'] => ['standard' => [$option => 'xx']]]]),
+                );
             }
-            $this->expectException(OptionError::class);
-            Carve::toHtml("a\n", ['extensions' => [$row['name']], 'renderers' => [$row['name'] => ['standard' => [$option => $refused]]]]);
+            $this->expectException(CarveOptionError::class);
+            Carve::render(
+                "a\n",
+                ...Opts::render(['extensions' => [$row['name']], 'renderers' => [$row['name'] => ['standard' => [$option => $refused]]]]),
+            );
         }
         $this->addToAssertionCount(1);
     }
@@ -119,7 +128,7 @@ final class CatalogTest extends TestCase
                 return ['text' => $file['text'] ?? hex2bin(str_replace(' ', '', $file['bytes'])), 'id' => $request['path']];
             };
         }
-        $html = Carve::toHtml($case['input'], $options);
+        $html = Carve::render($case['input'], ...Opts::render($options));
         if (isset($case['expected']['html'])) {
             self::assertSame($case['expected']['html'], $html);
         }

@@ -42,7 +42,7 @@ final class NoHostAttributes7250Test extends TestCase
         ];
         foreach ($fields as [$field, $value]) {
             foreach ([true, false] as $reads) {
-                $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+                $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
                 $children = $tree['children'][0]['children'];
                 $at = 0;
                 while ($children[$at]['type'] === 'text') {

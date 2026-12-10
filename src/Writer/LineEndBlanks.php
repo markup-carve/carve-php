@@ -4,28 +4,23 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Text as ReadonlyText;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Layout\Layout;
+
 /**
  * C2-W-151: spaces and tabs that would end a source line in text are insignificant. The tree without them is what a
- * write is compared with: a parse never gives them. Mirrors carve-js `write-trim.ts`.
+ * write is compared with: a parse never gives them. Mirrors carve-js `write-trim.ts`. Each change is a copy of the nodes
+ * on its path.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
 final class LineEndBlanks
 {
-    /**
-     * The block nodes whose inline content ends at a line end.
-     *
-     * @var array<string, true>
-     */
-    private const LINE_HOLDERS = [
-        'paragraph' => true,
-        'heading' => true,
-        'definition_term' => true,
-        'cell_paragraph' => true,
-        'line' => true,
-        'citation_definition' => true,
-    ];
-
     /**
      * The fields that keep a text node as it is: its attribute block follows it, so its spaces end no line.
      *
@@ -33,36 +28,43 @@ final class LineEndBlanks
      */
     private const KEEPING_FIELDS = ['attrs', 'data', 'lang', 'dir', 'metadata'];
 
+    private NodeRead $read;
+
+    private function __construct()
+    {
+        $this->read = new NodeRead();
+    }
+
     /**
      * Drops the spaces and tabs at the end of each text node that stands before a soft break or at the end of the
      * content of a line holder, and the text nodes that hold nothing else. A table the writer writes delimited keeps
      * its cells as they are (C2-W-066), as does one that trimming would turn delimited.
      *
-     * @param array<string, mixed> $tree
-     * @param array<string, mixed> $formats The recorded `sourceFormat` of a table by path.
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param array<string, \MarkupCarve\Carve\Layout\SourceFormat> $formats The recorded `sourceFormat` of a table by path.
      * @param array<string, array<int>> $removed The indexes of the dropped texts, by the path of their list.
      *
-     * @return array<string, mixed>
+     * @return \MarkupCarve\Carve\Ast\Node
      */
-    public static function trimmed(array $tree, array $formats = [], array &$removed = []): array
+    public static function trimmed(Node $tree, array $formats = [], array &$removed = []): Node
     {
         $removed = [];
 
-        return self::node($tree, '', $formats, $removed) ?? $tree;
+        return (new self())->node($tree, '', $formats, $removed) ?? $tree;
     }
 
     /**
      * `trimmed()` for a node below the root, whose dropped texts are added to `$removed`.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, array<int>> $removed
      *
-     * @return array<mixed>
+     * @return \MarkupCarve\Carve\Ast\Node
      */
-    public static function below(array $node, string $path, array &$removed): array
+    public static function below(Node $node, string $path, array &$removed): Node
     {
-        return self::node($node, $path, [], $removed) ?? $node;
+        return (new self())->node($node, $path, [], $removed) ?? $node;
     }
 
     /**
@@ -94,30 +96,26 @@ final class LineEndBlanks
     /**
      * The layout record with each node path moved past the dropped texts before it; an entry of a dropped text goes.
      *
-     * @param array<mixed>|null $layout
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, array<int>> $removed
      *
-     * @return array<mixed>|null
+     * @return \MarkupCarve\Carve\Layout\Layout|null
      */
-    public static function remapLayout(?array $layout, array $removed): ?array
+    public static function remapLayout(?Layout $layout, array $removed): ?Layout
     {
-        if ($layout === null || $removed === [] || !is_array($layout['nodes'] ?? null)) {
+        if ($layout === null || $removed === []) {
             return $layout;
         }
+        $self = new self();
         $nodes = [];
-        foreach ($layout['nodes'] as $entry) {
-            if (is_array($entry) && is_string($entry['path'] ?? null)) {
-                $path = self::remapPath($entry['path'], $removed);
-                if ($path === null) {
-                    continue;
-                }
-                $entry['path'] = $path;
+        foreach ($layout->nodes as $entry) {
+            $path = $self->remapPath($entry->path, $removed);
+            if ($path !== null) {
+                $nodes[] = $entry->withPath($path);
             }
-            $nodes[] = $entry;
         }
-        $layout['nodes'] = $nodes;
 
-        return $layout;
+        return $layout->withNodes($nodes);
     }
 
     /**
@@ -126,7 +124,7 @@ final class LineEndBlanks
      *
      * @return string|null
      */
-    private static function remapPath(string $path, array $removed): ?string
+    private function remapPath(string $path, array $removed): ?string
     {
         $original = '';
         $moved = '';
@@ -147,43 +145,48 @@ final class LineEndBlanks
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
-     * @param array<string, mixed> $formats
+     * @param array<string, \MarkupCarve\Carve\Layout\SourceFormat> $formats
      * @param array<string, array<int>> $removed
      *
-     * @return array<mixed>|null Null when nothing changed, so an unchanged part is not copied.
+     * @return \MarkupCarve\Carve\Ast\Node|null Null when nothing changed, so an unchanged part is
+     *   not copied.
      */
-    private static function node(array $node, string $path, array $formats, array &$removed): ?array
+    private function node(Node $node, string $path, array $formats, array &$removed): ?Node
     {
-        $type = $node['type'] ?? null;
-        if ($type === 'text') {
+        if ($node instanceof ReadonlyText) {
             return null;
         }
-        $holder = is_string($type) && isset(self::LINE_HOLDERS[$type]);
+        $type = $this->read->kind($node);
+        if ($type === NodeType::Text) {
+            return null;
+        }
+        $holder = self::holdsLines($type);
         $any = false;
-        foreach ($node as $key => $value) {
-            if ($key === 'type' || !is_array($value) || $value === []) {
+        foreach ($this->read->fieldValues($node) as $key => $value) {
+            if ($value === []) {
                 continue;
             }
             $slot = $path . '/' . $key;
-            if (is_string($value['type'] ?? null)) {
-                $changed = self::node($value, $slot, $formats, $removed);
+            if ($value instanceof Node) {
+                $changed = $this->node($value, $slot, $formats, $removed);
                 if ($changed !== null) {
-                    $node[$key] = $changed;
+                    $node = $this->read->with($node, [$key => $changed]);
                     $any = true;
                 }
 
                 continue;
             }
-            if (!array_is_list($value) || !is_array($value[0]) || !is_string($value[0]['type'] ?? null)) {
+            $list = $this->nodeList($value);
+            if ($list === null) {
                 continue;
             }
-            $changed = $type === 'table' && $key === 'children'
-                ? self::cells($node, $value, $slot, $path, $formats, $removed)
-                : self::list($value, $slot, $holder && $key === 'children', $formats, $removed);
+            $changed = $type === NodeType::Table && $key === 'children'
+                ? $this->cells($node, $list, $slot, $path, $formats, $removed)
+                : $this->list($list, $slot, $holder && $key === 'children', $formats, $removed);
             if ($changed !== null) {
-                $node[$key] = $changed;
+                $node = $this->read->with($node, [$key => $changed]);
                 $any = true;
             }
         }
@@ -192,28 +195,64 @@ final class LineEndBlanks
     }
 
     /**
-     * @param array<mixed> $table
-     * @param array<mixed> $groups
+     * `$value` where it is a list of nodes.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<mixed> $value
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>|null
+     */
+    private function nodeList(Node|array $value): ?array
+    {
+        if ($value instanceof Node || !array_is_list($value)) {
+            return null;
+        }
+        $list = [];
+        foreach ($value as $item) {
+            if (!$item instanceof Node) {
+                return null;
+            }
+            $list[] = $item;
+        }
+
+        return $list;
+    }
+
+    /**
+     * The block nodes whose inline content ends at a line end.
+     */
+    private static function holdsLines(?NodeType $type): bool
+    {
+        return match ($type) {
+            NodeType::Paragraph, NodeType::Heading, NodeType::DefinitionTerm, NodeType::CellParagraph, NodeType::Line,
+            NodeType::CitationDefinition => true,
+            default => false,
+        };
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $table
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $groups
      * @param string $slot
      * @param string $path
-     * @param array<string, mixed> $formats
+     * @param array<string, \MarkupCarve\Carve\Layout\SourceFormat> $formats
      * @param array<string, array<int>> $removed
      *
-     * @return array<mixed>|null Null when nothing changed, so an unchanged part is not copied.
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>|null Null when nothing changed, so an
+     *   unchanged part is not copied.
      */
-    private static function cells(array $table, array $groups, string $slot, string $path, array $formats, array &$removed): ?array
+    private function cells(Node $table, array $groups, string $slot, string $path, array $formats, array &$removed): ?array
     {
         $format = $formats[$path] ?? null;
-        $spans = SpanMarks::of($table, $path) !== null;
+        $spans = SpanMarks::of($this->read, $table, $path) !== null;
         if (TableWriter::writesDelimited($table, $format, $spans)) {
             return null;
         }
         $cells = [];
-        $trimmed = self::list($groups, $slot, false, $formats, $cells);
+        $trimmed = $this->list($groups, $slot, false, $formats, $cells);
         if ($trimmed === null) {
             return null;
         }
-        $table['children'] = $trimmed;
+        $table = $this->read->withChildren($table, $trimmed);
         if (TableWriter::writesDelimited($table, $format, $spans)) {
             return null;
         }
@@ -225,37 +264,36 @@ final class LineEndBlanks
     /**
      * The value a text keeps when it ends a line and its spaces and tabs go; null when it stays as it is.
      *
-     * @param array<mixed> $text
-     * @param mixed $after
+     * @param \MarkupCarve\Carve\Ast\Node $text
+     * @param \MarkupCarve\Carve\Ast\Node|null $after
      * @param bool $atLineEnd
      */
-    private static function kept(array $text, mixed $after, bool $atLineEnd): ?string
+    private function kept(Node $text, ?Node $after, bool $atLineEnd): ?string
     {
-        if (array_intersect_key($text, array_flip(self::KEEPING_FIELDS)) !== []) {
-            return null;
-        }
-        $endsLine = $after === null ? $atLineEnd : is_array($after) && ($after['type'] ?? null) === 'soft_break';
+        $endsLine = $after === null ? $atLineEnd
+            : $after instanceof SoftBreak;
         if (!$endsLine) {
             return null;
         }
-        $value = is_string($text['value'] ?? null) ? $text['value'] : '';
+        $value = $this->read->value($text);
         $kept = rtrim($value, " \t");
 
-        return $kept === $value ? null : $kept;
+        return $kept === $value || $this->read->hasAny($text, self::KEEPING_FIELDS) ? null : $kept;
     }
 
     /**
      * Right to left, so a text before a dropped text sees what follows it then.
      *
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $slot
      * @param bool $atLineEnd
-     * @param array<string, mixed> $formats
+     * @param array<string, \MarkupCarve\Carve\Layout\SourceFormat> $formats
      * @param array<string, array<int>> $removed
      *
-     * @return array<mixed>|null Null when nothing changed, so an unchanged part is not copied.
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>|null Null when nothing changed, so an
+     *   unchanged part is not copied.
      */
-    private static function list(array $nodes, string $slot, bool $atLineEnd, array $formats, array &$removed): ?array
+    private function list(array $nodes, string $slot, bool $atLineEnd, array $formats, array &$removed): ?array
     {
         $next = null;
         $dropped = [];
@@ -264,11 +302,8 @@ final class LineEndBlanks
             $child = $nodes[$i];
             $after = $next;
             $next = $child;
-            if (!is_array($child)) {
-                continue;
-            }
-            if (($child['type'] ?? null) !== 'text') {
-                $changed = self::node($child, $slot . '/' . $i, $formats, $removed);
+            if (!$child instanceof ReadonlyText) {
+                $changed = $this->node($child, $slot . '/' . $i, $formats, $removed);
                 if ($changed !== null) {
                     $nodes[$i] = $changed;
                     $any = true;
@@ -276,13 +311,12 @@ final class LineEndBlanks
 
                 continue;
             }
-            $kept = self::kept($child, $after, $atLineEnd);
+            $kept = $this->kept($child, $after, $atLineEnd);
             if ($kept === null) {
                 continue;
             }
             if ($kept !== '') {
-                $child['value'] = $kept;
-                $nodes[$i] = $child;
+                $nodes[$i] = $this->read->withValue($child, $kept);
                 $any = true;
 
                 continue;

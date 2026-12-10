@@ -1,0 +1,136 @@
+# Upgrading from carve-php 0.2.0 to the typed API
+
+The typed API is the public API of the release after 0.2.0 and needs PHP 8.2 or newer. Rendered HTML,
+written and formatted Carve source, diagnostic codes and option refusals stay the same as in 0.2.0. AST JSON moves
+to contract 3.0 (step 14).
+
+[docs/migration.md](docs/migration.md) shows the 0.2.0 call and the typed call for every public method, starting
+with the ten operations most hosts use. Hosts still on 0.1 first follow the
+[0.1 to 0.2 guide](docs/migration-0.1.md).
+
+## What to change
+
+1. **Options.** Replace every option array with `new Options(...)` from `MarkupCarve\Carve\Generated`, using its
+   enums (`RenderProfile`, `HeadingIds`, `RenderMode`, `Adapter`, `RuleState`, ...) and value objects (`Renderers`,
+   `Includes`, `UrlPolicy`, `Social`). `Options::from()` is gone. Options take no strings, booleans or bare
+   closures where a type exists: `extensions` lists definitions, bundles or `Extension\Name` cases (not
+   `'carve.tabs'`), `rules` maps to `RuleState` (not `true`/`false`), `codeBlockRenderer` is a `CodeBlockRenderer`
+   and the `Social` resolvers are `SocialResolver`s (closures of the same shape still work; a resolver now receives
+   a `SocialRequest` instead of an array), and `Social::$context` is a `JsonValue` (`SocialContext` is gone).
+   `labels`, `renderers` and `urlPolicy` no longer accept `null`. The value objects `Includes`, `PhpImport`,
+   `PhpRender`, `Renderers`, `Social` and `UrlPolicy` have no `toArray()`, and `StandardRenderer` has no
+   `toLegacy()`: the option array they produced is internal. Read their public properties instead.
+2. **PHP-only switches.** Pass `xhtml` and `stripAuthoredStyle` as `new PhpRender(...)`, the third argument of the
+   render calls. Pass the import format and the Markdown dialect switches as `new PhpImport(...)`, the third
+   argument of `importDocument()`, which also replaces `importHtml()`. The HTML budgets `maxNodes` and `maxDepth` are named
+   arguments of `Options` (C2-M-114); `PhpImport` has no `maxDepth`.
+3. **Trees.** `parse()`, `decodeTree()`, `applyPatch()` and the result objects return a readonly `Document` from
+   `MarkupCarve\Carve\Ast\Generated`. Read fields as properties (`$heading->level`, `$node->attrs?->id`), test kinds
+   with `instanceof` or `$node->type()`, and walk every slot with `NodeWalker`.
+4. **Edits.** Nodes are readonly. Change a tree with `with...()` copies, rebuilding the path to the root.
+5. **Extensions.** Callbacks receive readonly nodes. Renderers implement `NodeRenderer`, matcher transforms
+   `ClaimTransform`, exporters `NodeExporter` and document transforms `ViewTransform`, or are closures of the same
+   shape; one that declares the 0.2.0 engine node no longer works, and neither does such a `codeBlockRenderer`
+   (it receives the readonly `CodeBlock`). `DocumentTransform::$run` is now `$transform`. A
+   transform reads its claimed node with `Claim::typedNode()` and returns a readonly node or null.
+   `Claim::copyNode()` is gone, and the `Claim::$sourceName` and `$divSource` closures are the methods
+   `divName($div)` and `divSourceOf($div, $name)`. Register the
+   standard extensions through their bundles; their render and transform methods are internal. The bundle
+   parameters are typed for static analysis: `Navigation::externalLinks()` takes `internalHosts` as `array<string>`,
+   `Citations::bundle()` a `bibliography` of decoded CSL-JSON items, and `Extension\Name::create()` options of
+   decoded configuration values, keyed by string.
+   `RenderHost::attributes()` takes an `AttributeMode` in place of the `block` and `bare` flags:
+   `attributes($node, AttributeMode::Block)` for `block: true`, `AttributeMode::Bare` for `block: true, bare: true`.
+6. **Exporters and writers.** `export()` and `write()` take a `Document` and `?Options`; ANSI colors are a
+   constructor switch, `new AnsiExporter(useColors: false)`. A host `OutputWriter` implements
+   `write(Document $tree, ?Options $options = null): string`.
+7. **Errors.** The errors take the names and fields of the spec error table (C2-T-006, C2-T-080):
+   `InputError`, `OptionError`, `RenderError`, `Json\TreeError`, `Json\PatchError`, `Layout\LayoutError`,
+   `Merge\MergeError` and `SourcePatch\SourcePatchError` gain the `Carve` prefix. `reason` is a backed enum of
+   codes, `$pointer` is `$path`, and the prose moves to the message. `ImportLimitError` no longer extends
+   `ImportInputError`, and `Import\Bbcode\BbcodeInputTooLargeError` is gone. The
+   [error table in docs/migration.md](docs/migration.md#errors) lists every change. The extension factories
+   (`Extension\Name::create()`, `FencedRender::bundle()`, `Navigation::externalLinks()`,
+   `Transforms::tabNormalize()`) refuse a bad option with `CarveOptionError` instead of a plain
+   `InvalidArgumentException` (which it still extends): `option` is the extension's configuration name and `path`
+   points at the key, as `/color_swatch/colour`.
+8. **Diagnostics.** `Diagnostic::$severity` is a `Severity` enum (`Error`, `Warning`, `Hint`, `Info`),
+   `$channel` a `Channel` enum, and `$fidelity` and `$confidence` are `Fidelity` and `Confidence` enums, all from
+   `MarkupCarve\Carve\Diagnostics`. Compare with the case (`$d->channel === Channel::RenderLoss`) or read `->value`
+   for the old string. The position is `?ByteRange $range` (`startOffset`, `endOffset`), null where 0.2.0 gave
+   `-1`, and `$includedBy` is a list of `IncludeSite` objects (`file`, `range`). `Diagnostic::knownCode()` gives the
+   `DiagnosticCode` case of a catalog code. Diagnostics and result records are `final readonly` and
+   `JsonSerializable`: `jsonSerialize()` replaces `toArray()` and the JSON output keeps its 0.2.0 shape.
+   `Channel::ImportLoss`, which no entry used, is gone.
+9. **Result records.** `positionOf()` returns a `SourcePosition`, `selectIncludeRegion($source, $name, $mode)` is
+   `includeRegion($text, $name, $code)` as in carve-js and returns an `IncludeRegion` (`ok`, `text`, `start`, `end`,
+   `reason`) instead of null, `tableGrid()` returns `TableGridRow` objects, `migrateTree()` returns a
+   `MigrationResult` and `diffTree()` returns `PatchOperation` objects. Read fields as properties instead of array keys.
+   A patch operation holds its value as a `PatchValue` (JSON text). `applyPatch()` and `ReversibleTreePatch` take
+   only `PatchOperation` objects: read a stored patch with `PatchOperationReader::fromJson()`. `decodeTree()` and
+   `validateTree()` take the annotation sidecar as `(new AnnotationRangesReader())->fromJson($json)`;
+   `AnnotationRanges::check()` is gone.
+   `tryRenderHtmlStreaming()` and `StreamOutcome` are gone: 0.2 has no streaming renderer, so call `render()` and
+   pass the HTML on (markup-carve/carve#7842).
+10. **Layout record.** `parseWithLayout()->layout` gives a `Layout\Layout` (`nodes` of `LayoutNode`, `encoding`,
+    `source`, `lineEndings`, `bom`, with enums for the fixed values), and `write()`, `writeWithDiagnostics()`,
+    `format()` and `formatWithDiagnostics()` take one instead of an array. Build a sidecar with
+    `new Layout([new LayoutNode('/children/0', bare: false)])`; `json_encode()` and `toArray()` give the record's
+    JSON as before. `validateLayout()` is gone (carve#7849): `write()` and `writeWithDiagnostics()` take the stored
+    JSON too, read the sidecar against the tree they write and throw `Layout\CarveLayoutError` with `path` and
+    `reason` for a record C2-L-058 refuses.
+11. **Include resolvers.** `IncludeResolver::resolve()` takes an `IncludeRequest` (`path`, `budget`, `options` as the
+    tree's `IncludeNodeOptions`, `section`, `from`) and returns an `IncludeResponse` (`text` and `id`, or a `failure`
+    from `IncludeFailure`). `Includes` takes the resolver object itself, or a closure of the same shape, instead of an
+    array callback. `FileResolver::forRoot()` gives a typed resolver; `FileResolver::closure()` stays the array form
+    the array options of `Engine` read.
+12. **Editor changes.** `EditorSession::update()` takes a list of `Ast\EditorChange` (`from`, `to`, `insert`) instead
+    of arrays.
+13. **Editor snapshots.** `EditorSession::snapshot()` and `update()` return an `Ast\EditorSnapshot` instead of an
+    array: `tree` is the readonly `Document` (was the decoded `ast`), `layout` a `Layout\Layout`, `nodes` a list of
+    `EditorNode` (`type` a `NodeType`, `tokens` of `EditorToken` with an `EditorTokenRole`), and `changedPaths` is
+    null on revision 0. `json_encode()` gives the old JSON shape without `identity`. The path-based identity sidecar
+    (`identity`, `{version, session, nodes: [{id, path}]}`) is gone: AST 3.0 carries node identity in the core `id`
+    field (step 14). A host that needs stable node ids passes a `priorTree` with `id` set to
+    `createEditorSession()`; the session carries those ids across `update()` (C2-A-227).
+14. **AST 3.0.** Trees carry `"astVersion": "3.0"` and node identity is the core `id` field of every node class
+    (`$node->id`, `withId()`), no longer `data["carve.identity"]`. `decodeTree()` and `validateTree()`
+    refuse a 2.x tree and any `carve.identity` declaration; run stored trees through `migrateTree()` or
+    `carve migrate-ast` once. Supply ids as `id`; `write()` and `render()` ignore them.
+15. **`carve import` exit status.** A `field-unspellable` or `structure-unspellable` loss no longer fails the file:
+    `carve import` writes the nearest source, prints the loss on standard error and exits 0. Only a `writer-refused`
+    loss still fails. A pipeline that must fail on any loss passes `--strict-losses` (C2-T-034). `importDocument()`
+    is unchanged.
+16. **Enum fields.** Closed string fields of the tree are backed enums from `MarkupCarve\Carve\Ast\Enum`: `dir` is a
+    `Dir`, table `align` a `TableAlign`, a comment `form` a `CommentForm`, a reference `refForm` a `RefForm`, and so
+    on. Write `$node->dir === Dir::Rtl` instead of `$node->dir === 'rtl'`, or `$node->dir?->value` for the string, and
+    pass cases to constructors. `TreeChange::$nodeType` and `LocatedNode::$type` are `NodeType` cases, and
+    `Carve::NODE_TYPES` lists `NodeType` cases. `nodeId()` is gone; read `$node->id`. AST JSON is unchanged.
+17. **Command line flags.** The command line takes exactly the flags of `spec/data/cli.json` and the engine flags it
+    lists for carve-php (C2-T-003). `carve format` is gone; use `carve fmt`. `--tree` is gone; use `carve ast`, which
+    takes the same `--positions` and `--no-positions`. `carve --version` still prints `carve-php X.Y.Z`, the form
+    every engine now uses (C2-T-081).
+18. **Inline spoiler tree.** A `carve.spoiler` node holds the bracket content in `children`, and the standard
+    renderer writes `children`; the fallback keeps a copy for a host without the renderer (C2-X-064, carve#8009).
+    In 0.2.0 `children` was empty. A reference or footnote inside a spoiler now resolves on every path, from source,
+    from a parsed tree and from a decoded tree, and a spoiler nested in a spoiler renders as a spoiler. A host
+    renderer for `carve.spoiler` that read `fallback` reads `children` instead.
+
+## New
+
+- `carve lint --llms` writes a rule-grouped summary of the findings (C2-T-062). `-h` and `-V` are `--help` and
+  `--version` on every command.
+
+- `CarveEngine` keeps validated options for repeated calls.
+- `Carve::prepareLint()` prepares one document for repeated lint runs.
+- `Carve::renderView()` returns the render view as a `RenderView`; `Carve::renderDiff()` renders the difference of
+  two trees.
+- `Carve::parse(..., positions: false)` leaves every `pos` out of the tree.
+- `Carve::mergeTree()` merges three trees, and `carve merge` three files (C2-T-065). `Carve::createSourcePatch()`,
+  `applySourcePatch()` and `formatSourcePatch()` give version 2 source patches.
+- `Carve::createReversibleTreePatch()`, `applyReversibleTreePatch()` and `summarizeTreeChanges()` record and undo
+  tree edits.
+- `Carve::assessTablePreservation()` and `renderWithTablePreservation()` report the table fields a target output loses
+  (C2-T-074, C2-T-075).
+- `Carve::smartTypographyTree()` returns a copy of a tree with literal Unicode punctuation in its prose text
+  (C2-T-061).

@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * Internal engine type.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -13,7 +17,7 @@ final class PlanReason
 {
     /**
      * @param \MarkupCarve\Carve\Writer\Plan $plan
-@param array<mixed> $group
+     * @param array<mixed> $group
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param string $path
      */
@@ -29,7 +33,7 @@ final class PlanReason
             return 'control';
         }
 
-        return self::uncovered($group, $path, $plan) ? 'coverage' : null;
+        return self::uncovered($plan->read->nodesIn($group), $path, $plan) ? 'coverage' : null;
     }
 
     private static function countCrEnds(string $source): int
@@ -45,7 +49,7 @@ final class PlanReason
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param \MarkupCarve\Carve\Writer\Plan $plan
      * @param string $path
      */
@@ -55,23 +59,14 @@ final class PlanReason
         while ($pending !== []) {
             [$list, $listPath] = array_pop($pending);
             foreach ($list as $at => $node) {
-                if (!is_array($node)) {
-                    continue;
-                }
                 $nodePath = $listPath . '/' . $at;
                 if (isset($plan->opaqueBlocks[$nodePath])) {
                     continue;
                 }
-                if (($node['type'] ?? null) === 'text' && !isset($plan->covered[$nodePath])) {
+                if ($plan->read->is($node, NodeType::Text) && !isset($plan->covered[$nodePath])) {
                     return true;
                 }
-                foreach ($node as $slot => $value) {
-                    if (
-                        !is_string($slot) || !is_array($value) || !array_is_list($value)
-                        || ($value !== [] && !is_array($value[0]))
-                    ) {
-                        continue;
-                    }
+                foreach ($plan->read->nodeLists($node) as $slot => $value) {
                     $pending[] = [$value, $nodePath . '/' . $slot];
                 }
             }

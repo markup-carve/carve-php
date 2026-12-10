@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Inline\Scanner;
+use MarkupCarve\Carve\Writer\Kinds;
 
 /**
  * Check the local angle spelling of imported autolinks without reparsing the whole imported document.
  *
- * @phpstan-type ImportNode array<array-key, mixed>
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -26,9 +29,7 @@ final class AutolinkLosses
     }
 
     /**
-     * @phpstan-param ImportNode $document
-     *
-     * @param array $document
+     * @param array<array-key, DecodedValue> $document
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
@@ -42,18 +43,16 @@ final class AutolinkLosses
     }
 
     /**
-     * @phpstan-param ImportNode $node
-     *
-     * @param array $node
+     * @param array<array-key, DecodedValue> $node
      * @param string $path
      */
     private function visit(array $node, string $path): void
     {
-        if (($node['type'] ?? null) === 'autolink' && !$this->spellable($node)) {
+        if (Kinds::name($node) === 'autolink' && !$this->spellable($node)) {
             $this->losses[] = new Diagnostic(
                 'structure-unspellable',
-                'warning',
-                'render-loss',
+                Severity::Warning,
+                Channel::RenderLoss,
                 'Carve source cannot spell an autolink node here',
                 $path,
             );
@@ -76,9 +75,7 @@ final class AutolinkLosses
     }
 
     /**
-     * @phpstan-param ImportNode $node
-     *
-     * @param array $node
+     * @param array<array-key, DecodedValue> $node
      */
     private function spellable(array $node): bool
     {

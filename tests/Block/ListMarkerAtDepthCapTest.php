@@ -17,7 +17,7 @@ final class ListMarkerAtDepthCapTest extends TestCase
     {
         $source = '. ' . str_repeat('> - ', 66) . "x\n   - y\n";
         self::assertSame(67, $this->items($source));
-        self::assertStringContainsString('"value":"- y"', Carve::toJson($source));
+        self::assertStringContainsString('"value":"- y"', Carve::encodeTree(Carve::parse($source)));
     }
 
     public function testMarkerWithRoomForAListAndItsItemStillOpensThem(): void
@@ -33,14 +33,14 @@ final class ListMarkerAtDepthCapTest extends TestCase
 
     public function testDivLineBelowAParagraphAtDepth200IsALazyLine(): void
     {
-        $html = Carve::toHtml(str_repeat('> ', 200) . "x\n::: figure\n");
+        $html = Carve::render(str_repeat('> ', 200) . "x\n::: figure\n");
         self::assertStringNotContainsString('<figure', $html);
         self::assertStringContainsString("x\n::: figure</p>", $html);
-        self::assertStringContainsString('<figure', Carve::toHtml(str_repeat('> ', 199) . "x\n::: figure\n"));
+        self::assertStringContainsString('<figure', Carve::render(str_repeat('> ', 199) . "x\n::: figure\n"));
     }
 
     private function items(string $source): int
     {
-        return substr_count(Carve::toJson($source), '"type":"list_item"');
+        return substr_count(Carve::encodeTree(Carve::parse($source)), '"type":"list_item"');
     }
 }

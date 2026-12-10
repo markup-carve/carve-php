@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -45,9 +46,9 @@ final class Next2ParityTicketsRoundThreeTest extends TestCase
     public function testTicket(string $source, string $rule, array $expected): void
     {
         $actual = [];
-        foreach (Carve::lint($source, ['upgrade' => true]) as $diagnostic) {
+        foreach (Carve::lint($source, Opts::of(['upgrade' => true])) as $diagnostic) {
             if ($diagnostic->code === $rule) {
-                $actual[] = [$diagnostic->startOffset, $diagnostic->endOffset];
+                $actual[] = [$diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
             }
         }
         self::assertSame($expected, $actual);
@@ -55,7 +56,7 @@ final class Next2ParityTicketsRoundThreeTest extends TestCase
 
     public function testGluedQuoteDoesNotCloseCommentOrRetainQuote(): void
     {
-        $html = Carve::toHtml("> %%%\n>%%%\n> |\n");
+        $html = Carve::render("> %%%\n>%%%\n> |\n");
         self::assertStringContainsString("<p>&gt;%%%\n&gt; |</p>", $html);
         self::assertStringNotContainsString('<p>|</p>', $html);
     }

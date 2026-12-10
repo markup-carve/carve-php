@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Conformance;
 
+use BackedEnum;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -35,7 +38,19 @@ final class WriterClauseCasesTest extends TestCase
         'CC-3122' => 'C2-W-117 caption line at the new spec pin',
         'CC-3123' => 'C2-W-125 backtick pairing at the new spec pin',
         'CC-3295' => 'carve-php#6345 braced emphasis escapes (waits for carve#6579)',
-        'CC-3312' => 'carve-js#6360 reported-openers fallback (carve-php line)',
+        'CC-3432' => 'carve#6579 Stage B writer escape (carve#7872 kind rescue)',
+        'CC-3439' => 'carve#6579 Stage B writer escape (carve#7900 carve-php line)',
+        'CC-3442' => 'carve#6579 Stage B writer escape (carve#7879 kind rescue after the authored fallback)',
+        'CC-3453' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
+        'CC-3454' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
+        'CC-3455' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
+        'CC-3480' => 'carve#6579 Stage B writer escape (repeated kind-rescue round, carve-js#6427)',
+        'CC-3481' => 'carve#6579 Stage B writer escape (repeated kind-rescue round, carve-js#6427)',
+        'CC-3482' => 'carve#6579 Stage B writer escape (repeated kind-rescue round, carve-js#6427)',
+        'CC-3483' => 'carve#6579 Stage B writer escape (repeated kind-rescue round, carve-js#6427)',
+        'CC-3485' => 'carve#6579 Stage B writer escape (repeated kind-rescue round, carve-js#6427)',
+        'CC-3508' => 'carve#6579 Stage B writer escape (brace line below an escaped fence, carve#7935)',
+        'CC-3509' => 'carve#6579 Stage B writer escape (brace lines above a list, carve#7936)',
     ];
 
     /**
@@ -103,8 +118,8 @@ final class WriterClauseCasesTest extends TestCase
         $options = $case['options'] ?? [];
         try {
             $result = $case['kind'] === 'format'
-                ? Carve::formatWithDiagnostics($case['input'], $options)
-                : Carve::writeWithDiagnostics($case['tree'], $case['layout'] ?? null, $options);
+                ? Carve::formatWithDiagnostics($case['input'], Opts::of($options))
+                : Carve::writeWithDiagnostics(Opts::doc($case['tree']), Opts::of($options), self::layout($case));
         } catch (Throwable $error) {
             if (!isset($expected['refusal'])) {
                 return ['threw ' . $error::class . ': ' . $error->getMessage()];
@@ -118,7 +133,7 @@ final class WriterClauseCasesTest extends TestCase
             }
             // A `write` refusal is a throw of `write`; `writeWithDiagnostics` reports the same losses instead.
             try {
-                Carve::write($case['tree'], $case['layout'] ?? null, $options);
+                Carve::write(Opts::doc($case['tree']), Opts::of($options), self::layout($case));
             } catch (Throwable $error) {
                 return [
                     ...self::refusalMismatches($expected['refusal'], $error),
@@ -145,7 +160,11 @@ final class WriterClauseCasesTest extends TestCase
      */
     private static function refusalMismatches(array $refusal, Throwable $error): array
     {
-        $classes = ['CarveOptionError' => OptionError::class, 'CarveWriteError' => CarveWriteError::class];
+        $classes = [
+            'CarveLayoutError' => CarveLayoutError::class,
+            'CarveOptionError' => CarveOptionError::class,
+            'CarveWriteError' => CarveWriteError::class,
+        ];
         $class = $classes[$refusal['error']] ?? null;
         if ($class === null) {
             return ['refusal ' . $refusal['error'] . ' has no runner mapping'];
@@ -153,8 +172,12 @@ final class WriterClauseCasesTest extends TestCase
         if (!$error instanceof $class) {
             return ['refusal: expected ' . $refusal['error'] . ', got ' . $error::class . ': ' . $error->getMessage()];
         }
-        if (isset($refusal['path']) && (!$error instanceof OptionError || $error->path !== $refusal['path'])) {
+        $fielded = $error instanceof CarveOptionError || $error instanceof CarveLayoutError;
+        if (isset($refusal['path']) && (!$fielded || $error->path !== $refusal['path'])) {
             return ['refusal path: expected ' . $refusal['path'] . ', got ' . json_encode($error->path ?? null)];
+        }
+        if (isset($refusal['reason']) && (!$error instanceof CarveLayoutError || $error->reason->value !== $refusal['reason'])) {
+            return ['refusal reason: expected ' . $refusal['reason'] . ', got ' . $error->getMessage()];
         }
 
         return [];
@@ -237,7 +260,8 @@ final class WriterClauseCasesTest extends TestCase
     private static function entryMatches(array $entry, Diagnostic $diagnostic): bool
     {
         foreach ($entry as $field => $value) {
-            if ($diagnostic->{$field} !== $value) {
+            $actual = $diagnostic->{$field};
+            if (($actual instanceof BackedEnum ? $actual->value : $actual) !== $value) {
                 return false;
             }
         }
@@ -254,9 +278,21 @@ final class WriterClauseCasesTest extends TestCase
     {
         return [
             'code' => $diagnostic->code,
-            'severity' => $diagnostic->severity,
-            'channel' => $diagnostic->channel,
+            'severity' => $diagnostic->severity->value,
+            'channel' => $diagnostic->channel->value,
             'path' => $diagnostic->path,
         ];
+    }
+
+    /**
+     * The sidecar as the JSON a host stores, which the write calls read (C2-W-001).
+     *
+     * @param array<string, mixed> $case
+     */
+    private static function layout(array $case): ?string
+    {
+        $layout = $case['layout'] ?? null;
+
+        return is_array($layout) ? (string)json_encode($layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : null;
     }
 }

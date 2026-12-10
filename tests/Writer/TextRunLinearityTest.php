@@ -28,7 +28,7 @@ final class TextRunLinearityTest extends TestCase
     {
         $small = '<p>' . str_repeat($unit, 1000) . '</p>';
         $large = '<p>' . str_repeat($unit, 8000) . '</p>';
-        $excess = Linearity::excess(static fn () => Carve::importHtml($small), static fn () => Carve::importHtml($large), 8, 1);
+        $excess = Linearity::excess(static fn () => Carve::importDocument($small), static fn () => Carve::importDocument($large), 8, 1);
 
         $this->assertLessThanOrEqual(Linearity::LIMIT, $excess);
     }
@@ -36,8 +36,8 @@ final class TextRunLinearityTest extends TestCase
     public function testRunsKeepTheirText(): void
     {
         foreach (['.', '..', '...', '-', '--', '---', '-----', '*', '***'] as $run) {
-            $source = Carve::importHtml('<p>a' . $run . 'b ' . $run . '</p>')->source;
-            $this->assertSame('<p>a' . $run . 'b ' . $run . '</p>', trim(Carve::toHtml($source)), $run);
+            $source = Carve::importDocument('<p>a' . $run . 'b ' . $run . '</p>')->source;
+            $this->assertSame('<p>a' . $run . 'b ' . $run . '</p>', trim(Carve::render($source)), $run);
         }
     }
 }

@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\HtmlImporter;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -97,10 +97,11 @@ final class MarkerLinePlusEscape6918Test extends TestCase
     {
         $result = HtmlImporter::import($html);
         self::assertSame($expected, $result->source);
-        $tree = TreeEncoder::decodedForWriter(Carve::parse($result->source));
-        $imported = json_decode(json_encode($result->document, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+        $back = json_decode(Carve::encodeTree(Carve::parse($result->source)), true, 512, JSON_THROW_ON_ERROR);
+        $imported = json_decode(Carve::encodeTree($result->tree), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($back);
         self::assertIsArray($imported);
-        self::assertTrue(TreeEquality::equal($imported, $tree));
+        self::assertTrue(TreeEquality::equal($imported, $back));
     }
 
     /**
@@ -118,11 +119,11 @@ final class MarkerLinePlusEscape6918Test extends TestCase
     #[DataProvider('writes')]
     public function testWriteWithoutReadBackMatchesWriteWithReadBack(string $source, string $expected): void
     {
-        $tree = TreeEncoder::decodedForWriter(Carve::parse($source));
+        $tree = WriterTree::of(Carve::parse($source, null, false));
         foreach ([true, false] as $readsSupplied) {
             $written = Writer::writeWithDiagnostics($tree, readsSupplied: $readsSupplied)->source;
             self::assertSame($expected, $written);
-            self::assertTrue(TreeEquality::equal($tree, TreeEncoder::decodedForWriter(Carve::parse($written))));
+            self::assertTrue(TreeEquality::equal($tree, WriterTree::of(Carve::parse($written, null, false))));
         }
     }
 }

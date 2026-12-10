@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['422c5bd808663f90'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['422c5bd808663f90'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->source_format ?? null) === ('pipe'))) === false) {
             return false;
         }

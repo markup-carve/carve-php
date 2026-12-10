@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\ReadbackRound;
 use MarkupCarve\Carve\Writer\RepairAlignment;
 use MarkupCarve\Carve\Writer\RepairPlanner;
@@ -31,8 +31,8 @@ final class ReadbackTraceTest extends TestCase
     public function testTracePreservesLiteralTableSpanMark(): void
     {
         $input = "|= Name |= Qty |\n| A | \\^ |\n";
-        $parsed = Carve::parseWithLayout($input);
-        $tree = TreeEncoder::decodedForWriter($parsed->tree);
+        $parsed = Carve::parseWithLayout($input, null, false);
+        $tree = $parsed->tree;
         $marked = Writer::bareCandidate($tree, $parsed->layout);
         $plain = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
         self::assertSame($plain['source'], $marked['source']);
@@ -42,8 +42,8 @@ final class ReadbackTraceTest extends TestCase
     public function testTraceDoesNotChangeAParagraphLineMarker(): void
     {
         $input = "/a/ [x] /b/\n\n| a \\|\n";
-        $parsed = Carve::parseWithLayout($input);
-        $tree = TreeEncoder::decodedForWriter($parsed->tree);
+        $parsed = Carve::parseWithLayout($input, null, false);
+        $tree = $parsed->tree;
         $marked = Writer::bareCandidate($tree, $parsed->layout);
         $plain = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
         self::assertSame($plain['source'], $marked['source']);
@@ -70,7 +70,7 @@ final class ReadbackTraceTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',
@@ -96,7 +96,7 @@ final class ReadbackTraceTest extends TestCase
         }
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',
@@ -146,7 +146,7 @@ final class ReadbackTraceTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',
@@ -173,7 +173,7 @@ final class ReadbackTraceTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => $value]]],
             ],
@@ -196,7 +196,7 @@ final class ReadbackTraceTest extends TestCase
         $value = "a\x010\x02\x030\x04\x050\x06b";
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => $value]]],
             ],
@@ -219,8 +219,8 @@ final class ReadbackTraceTest extends TestCase
             if (($case['id'] ?? '') !== 'CC-1568') {
                 continue;
             }
-            $parsed = Carve::parseWithLayout($case['input']);
-            $tree = TreeEncoder::decodedForWriter($parsed->tree);
+            $parsed = Carve::parseWithLayout($case['input'], null, false);
+            $tree = $parsed->tree;
             $source = (new RepairPlanner($tree, $parsed->layout))->repair();
             self::assertNotSame($case['expected']['carve'], $source, 'CC-1568 now passes: remove the pin lag');
 
@@ -242,7 +242,7 @@ final class ReadbackTraceTest extends TestCase
                 continue;
             }
             $source = $case['input'] . ":wiki[Page]\n";
-            $result = Carve::formatWithDiagnostics($source, ['extensions' => ['carve.wiki']]);
+            $result = Carve::formatWithDiagnostics($source, Opts::of(['extensions' => ['carve.wiki']]));
             self::assertSame([], $result->codes());
             self::assertNotSame($case['expected']['carve'] . ":wiki[Page]\n", $result->source, 'CC-1568 now passes: remove the pin lag');
 
@@ -255,7 +255,7 @@ final class ReadbackTraceTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'paragraph',
@@ -276,8 +276,8 @@ final class ReadbackTraceTest extends TestCase
     #[DataProvider('cases')]
     public function testOneReadbackReportsOuterUnexpectedOpener(string $input, int $remainingSpans): void
     {
-        $parsed = Carve::parseWithLayout($input);
-        $tree = TreeEncoder::decodedForWriter($parsed->tree);
+        $parsed = Carve::parseWithLayout($input, null, false);
+        $tree = $parsed->tree;
         $candidate = Writer::bareCandidate($tree, $parsed->layout);
         $unmarked = Writer::bareCandidate($tree, $parsed->layout, [], [], false);
         self::assertSame($unmarked['source'], $candidate['source']);

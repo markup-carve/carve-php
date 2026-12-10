@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Linearity;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -67,6 +68,6 @@ final class BracedOpenerRunLinearityTest extends TestCase
 
     private static function write(string $source, string $from): string
     {
-        return $from === 'djot' ? Carve::importDocument($source, ['from' => 'djot'])->source : Carve::format($source);
+        return $from === 'djot' ? Carve::importDocument($source, ...Opts::import(['from' => 'djot']))->source : Carve::format($source);
     }
 }

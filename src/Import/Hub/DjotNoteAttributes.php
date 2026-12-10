@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use MarkupCarve\Carve\Diagnostics\ByteRange;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Fidelity;
+use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * carve-js#5833 (carve-js `import/src/djot-note-attributes.ts`): the library drops the attributes of a footnote
@@ -67,17 +72,17 @@ final class DjotNoteAttributes
         $out = [];
         foreach ($found as [$sourceLine, $column]) {
             $text = $lines[$sourceLine - 1] ?? '';
+            $lineStart = $lineStarts[$sourceLine - 1];
             $out[] = new Diagnostic(
                 'import-attribute-dropped',
-                'warning',
-                'render-loss',
+                Severity::Warning,
+                Channel::RenderLoss,
                 self::MESSAGE,
-                startOffset: $lineStarts[$sourceLine - 1] + min($column, strlen($text)),
-                endOffset: $lineStarts[$sourceLine - 1] + strlen($text),
+                range: new ByteRange($lineStart + min($column, strlen($text)), $lineStart + strlen($text)),
                 foreignType: 'footnote',
                 sourceLine: $sourceLine,
-                fidelity: 'dropped',
-                confidence: 'exact',
+                fidelity: Fidelity::Dropped,
+                confidence: Confidence::Exact,
             );
         }
 

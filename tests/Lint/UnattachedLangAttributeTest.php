@@ -44,7 +44,7 @@ final class UnattachedLangAttributeTest extends TestCase
     {
         $found = array_filter(
             Linter::lint($source),
-            static fn ($diagnostic): bool => $diagnostic->toArray()['code'] === 'unattached-block-attribute',
+            static fn ($diagnostic): bool => $diagnostic->jsonSerialize()['code'] === 'unattached-block-attribute',
         );
 
         self::assertCount($expected, $found);

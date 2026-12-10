@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Diagnostics;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Snippet\Placement;
@@ -63,7 +64,7 @@ final class Findings
         $out = [];
         foreach ($this->notes as [$code, $node, $file, $start, $end, $message]) {
             [$severity, $channel] = Tables::DIAGNOSTICS[$code];
-            $node = $node === null ? null : Placement::standIn($node);
+            $node = $node === null ? null : (new Placement())->standIn($node);
             if ($start < 0 && $node !== null && $node->start >= 0) {
                 $start = $node->start;
                 $end = $node->end;
@@ -76,12 +77,11 @@ final class Findings
             }
             $out[] = new Diagnostic(
                 $code,
-                $severity,
-                $channel,
+                Severity::from($severity),
+                Channel::from($channel),
                 $message ?? Message::fill($code),
                 $path,
-                $start,
-                $end,
+                (new OffsetRange())($start, $end),
                 $file,
                 includedBy: $includedBy,
             );
@@ -95,11 +95,11 @@ final class Findings
      *
      * @param \MarkupCarve\Carve\Node $doc
      *
-     * @return \SplObjectStorage<\MarkupCarve\Carve\Node, array<array{file?: string, range: array{startOffset: int, endOffset: int}}>>
+     * @return \SplObjectStorage<\MarkupCarve\Carve\Node, array<\MarkupCarve\Carve\Diagnostics\IncludeSite>>
      */
     public static function chains(Node $doc): SplObjectStorage
     {
-        /** @var \SplObjectStorage<\MarkupCarve\Carve\Node, array<array{file?: string, range: array{startOffset: int, endOffset: int}}>> $chains */
+        /** @var \SplObjectStorage<\MarkupCarve\Carve\Node, array<\MarkupCarve\Carve\Diagnostics\IncludeSite>> $chains */
         $chains = new SplObjectStorage();
         $stack = [[$doc, []]];
         while ($stack !== []) {
@@ -108,7 +108,7 @@ final class Findings
                 $chains[$node] = $chain;
             }
             $inner = $chain;
-            if ($node->type === 'include') {
+            if ($node->kind === NodeType::IncludeNode) {
                 $inner[] = self::site($node->file, $node->start, $node->end);
             }
             foreach ($node->children ?? [] as $child) {
@@ -132,14 +132,10 @@ final class Findings
 
     /**
      * One include site of `includedBy`: the file the include node is in, absent for the top-level document, and its range.
-     *
-     * @return array{file?: string, range: array{startOffset: int, endOffset: int}}
      */
-    public static function site(?string $file, int $start, int $end): array
+    public static function site(?string $file, int $start, int $end): IncludeSite
     {
-        $range = ['startOffset' => $start, 'endOffset' => $end];
-
-        return $file === null ? ['range' => $range] : ['file' => $file, 'range' => $range];
+        return new IncludeSite($file, (new OffsetRange())($start, $end));
     }
 
     /**
@@ -159,7 +155,7 @@ final class Findings
             [$node, $path] = array_pop($stack);
             $paths[$node] = $path;
             if ($placed && $node->children !== null) {
-                self::pushPathList($node->children, $path . '/children', $stack);
+                self::pushPathValues($node->children, $path . '/children', $stack, true);
             } else {
                 foreach ($node->children ?? [] as $i => $child) {
                     $stack[] = [$child, $path . '/children/' . $i];
@@ -190,7 +186,22 @@ final class Findings
             return;
         }
         if ($placed && $value !== [] && array_is_list($value) && $value[0] instanceof Node) {
-            self::pushPathList($value, $path, $stack);
+            // C2-A-173: a list walked as authored. The nodes placed in place of one snippet use take one index, which
+            // goes to the use; a finding on a placed node is located at the authored node it stands for.
+            $at = 0;
+            $last = null;
+            foreach ($value as $node) {
+                $replaced = $node instanceof Node ? $node->layout[Placement::REPLACES] ?? null : null;
+                if (!$replaced instanceof Node) {
+                    if ($node instanceof Node) {
+                        $stack[] = [$node, $path . '/' . $at];
+                    }
+                    $at++;
+                } elseif ($replaced !== $last) {
+                    $stack[] = [$replaced, $path . '/' . $at++];
+                }
+                $last = $replaced;
+            }
 
             return;
         }
@@ -198,29 +209,6 @@ final class Findings
             if ($item instanceof Node || is_array($item)) {
                 self::pushPathValues($item, $path . '/' . $key, $stack, $placed);
             }
-        }
-    }
-
-    /**
-     * C2-A-173: a list walked as authored. The nodes placed in place of one snippet use take one index, which goes to
-     * the use; a finding on a placed node is located at the authored node it stands for, so they need no path.
-     *
-     * @param array<\MarkupCarve\Carve\Node> $list
-     * @param string $path
-     * @param array<array{0: \MarkupCarve\Carve\Node, 1: string}> $stack
-     */
-    private static function pushPathList(array $list, string $path, array &$stack): void
-    {
-        $at = 0;
-        $last = null;
-        foreach ($list as $node) {
-            $replaced = $node->layout[Placement::REPLACES] ?? null;
-            if (!$replaced instanceof Node) {
-                $stack[] = [$node, $path . '/' . $at++];
-            } elseif ($replaced !== $last) {
-                $stack[] = [$replaced, $path . '/' . $at++];
-            }
-            $last = $replaced;
         }
     }
 }

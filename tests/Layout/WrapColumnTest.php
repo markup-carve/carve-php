@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Layout;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Layout\LayoutDecoder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -34,7 +35,7 @@ final class WrapColumnTest extends TestCase
     public function testWrapsRecordTheColumnAndFormatKeepsTheSource(string $source, array $wraps): void
     {
         $cell = '/children/0/children/0/children/0/children/0';
-        $entry = array_column(Carve::parseWithLayout($source)->layout['nodes'], null, 'path')[$cell] ?? [];
+        $entry = array_column(Carve::parseWithLayout($source)->layout->toArray()['nodes'], null, 'path')[$cell] ?? [];
         $actual = array_map(
             static fn (array $wrap): array => [$wrap['line'], $wrap['offset'], $wrap['col'] ?? null],
             $entry['wraps'] ?? [],
@@ -53,13 +54,13 @@ final class WrapColumnTest extends TestCase
     {
         $source = "| a | < |\n+ b | c |\n";
         $result = Carve::parseWithLayout($source);
-        $layout = $result->layout;
+        $layout = $result->layout->toArray();
         foreach ($layout['nodes'] as $k => $node) {
             if (isset($node['wraps'])) {
                 $layout['nodes'][$k]['wraps'][1]['col'] = 2;
             }
         }
-        $written = Carve::write($result->tree, $layout);
+        $written = Carve::write($result->tree, null, (new LayoutDecoder())->layout($layout));
         $this->assertSame("| a b c | < |\n+ | |\n", $written);
     }
 }

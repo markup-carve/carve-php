@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Generated;
 
 use Closure;
+use MarkupCarve\Carve\Lint\DataRuleSet;
 use stdClass;
 
 /**
@@ -31,8 +32,7 @@ trait LintRules
             return;
         }
         if (!isset($this->generatedRuleCache[$id])) {
-            $file = dirname(__DIR__, 2) . '/resources/generated/lint-rules/' . rawurlencode($id) . '.php';
-            $factory = require $file;
+            $factory = DataRuleSet::shared()->ruleFactory(rawurlencode($id) . '.php');
             $this->generatedRuleCache[$id] = $factory->bindTo($this, self::class)();
         }
         $this->generatedExprs = $this->generatedRuleCache[$id];
@@ -44,8 +44,7 @@ trait LintRules
         if (isset($this->generatedReportLoaded[$id])) {
             return;
         }
-        $file = dirname(__DIR__, 2) . '/resources/generated/lint-rules/' . rawurlencode($id) . '.report.php';
-        $factory = require $file;
+        $factory = DataRuleSet::shared()->ruleFactory(rawurlencode($id) . '.report.php');
         $report = $factory->bindTo($this, self::class)();
         $this->generatedRuleCache[$id] = array_replace($this->generatedRuleCache[$id], $report);
         $this->generatedExprs = $this->generatedRuleCache[$id];

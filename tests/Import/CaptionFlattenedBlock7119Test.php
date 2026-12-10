@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\ImportTree;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -14,7 +16,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
 {
     public function testFlattenedDivReportsItsWrapperOnly(): void
     {
-        $result = Carve::importHtml('<figure><img src=i alt=x><figcaption><div>y</div></figcaption></figure>');
+        $result = Carve::importDocument('<figure><img src=i alt=x><figcaption><div>y</div></figcaption></figure>');
         self::assertSame("![x](i)\n^ y\n", $result->source);
         self::assertSame(
             [
@@ -27,7 +29,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
                 ],
             ],
             array_map(
-                static fn ($d): array => [$d->code, $d->severity, $d->channel, $d->message, $d->path],
+                static fn ($d): array => [$d->code, $d->severity->value, $d->channel->value, $d->message, $d->path],
                 $result->diagnostics,
             ),
         );
@@ -37,7 +39,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
     {
         $html = '<table><caption><div><blockquote><p>y</p></blockquote></div></caption>'
             . '<tr><td>x</td></tr></table>';
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame("| x |\n^ y\n", $result->source);
         self::assertSame(
             [
@@ -51,7 +53,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
     public function testMergedParagraphsStillReportBothLostBoundaries(): void
     {
         $html = '<figure><img src=i alt=x><figcaption><div><p>x</p><p>y</p></div></figcaption></figure>';
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame("![x](i)\n^ x y\n", $result->source);
         self::assertSame(
             [
@@ -66,7 +68,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
     public function testParagraphInSiblingCaptionBlockKeepsBoundaryLoss(): void
     {
         $html = '<figure><img src=i alt=x><figcaption><div><p>x</p></div><p>y</p></figcaption></figure>';
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame("![x](i)\n^ x y\n", $result->source);
         self::assertSame(
             [
@@ -87,7 +89,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
             ['<pre>y</pre>', "![x](i)\n^ x! y\n", [0, 1, 2]],
         ];
         foreach ($cases as [$block, $source, $losses]) {
-            $result = Carve::importHtml($prefix . $block . $suffix);
+            $result = Carve::importDocument($prefix . $block . $suffix);
             self::assertSame($source, $result->source);
             $paths = [
                 '/children/0/caption/children/0',
@@ -104,11 +106,11 @@ final class CaptionFlattenedBlock7119Test extends TestCase
     public function testLeafAutolinkInSiblingHeadingKeepsParagraphLoss(): void
     {
         $html = '<figure><img src=i alt=x><figcaption><div><p>x</p><h1>y</h1></div></figcaption></figure>';
-        $tree = Carve::importHtml($html)->document;
+        $tree = ImportTree::array(Carve::importDocument($html));
         $tree['children'][0]['caption']['children'][0]['children'][1]['children'] = [
             ['type' => 'autolink', 'href' => 'https://a.test'],
         ];
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         self::assertSame("![x](i)\n^ x <https://a.test>\n", $result->source);
         self::assertSame(
             [
@@ -123,7 +125,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
     public function testParagraphAttributesKeepTheirOwnLoss(): void
     {
         $html = '<figure><img src=i alt=x><figcaption><div><p id=a>y</p></div></figcaption></figure>';
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame("![x](i)\n^ y\n", $result->source);
         self::assertSame(
             [
@@ -137,7 +139,7 @@ final class CaptionFlattenedBlock7119Test extends TestCase
     public function testManyCaptionsReportOneWrapperEach(): void
     {
         $html = str_repeat('<figure><img src=i alt=x><figcaption><div>y</div></figcaption></figure>', 64);
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertCount(64, $result->diagnostics);
         foreach ($result->diagnostics as $at => $diagnostic) {
             self::assertSame('/children/' . $at . '/caption/children/0', $diagnostic->path);

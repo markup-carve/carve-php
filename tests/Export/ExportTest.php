@@ -4,16 +4,18 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Output\OutputWriter;
 use MarkupCarve\Carve\Output\WriterRegistry;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -47,11 +49,11 @@ final class ExportTest extends TestCase
      *
      * @return \MarkupCarve\Carve\Node
      */
-    private static function paragraphTree(array $inlines): Node
+    private static function paragraphTree(array $inlines): Document
     {
         return Carve::decodeTree((string)json_encode([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [['type' => 'paragraph', 'children' => $inlines]],
         ]));
     }
@@ -61,16 +63,16 @@ final class ExportTest extends TestCase
         $result = (new MarkdownExporter())->export(Carve::parse("::: x\nz\n:::\n"));
         $this->assertSame("z\n", $result->output);
         $this->assertSame(['markdown-container-flattened'], $result->codes());
-        $this->assertSame('render-loss', $result->diagnostics[0]->channel);
-        $this->assertSame('warning', $result->diagnostics[0]->severity);
+        $this->assertSame('render-loss', $result->diagnostics[0]->channel->value);
+        $this->assertSame('warning', $result->diagnostics[0]->severity->value);
         $this->assertSame('/children/0', $result->diagnostics[0]->path);
     }
 
     public function testStrictLossesThrows(): void
     {
-        $this->assertSame("a\n", (new MarkdownExporter())->export(Carve::parse("a\n"), ['strictLosses' => true])->output);
+        $this->assertSame("a\n", (new MarkdownExporter())->export(Carve::parse("a\n"), Opts::of(['strictLosses' => true]))->output);
         $this->expectException(CarveExportError::class);
-        (new MarkdownExporter())->export(Carve::parse("```=latex\n\\x\n```\n"), ['strictLosses' => true]);
+        (new MarkdownExporter())->export(Carve::parse("```=latex\n\\x\n```\n"), Opts::of(['strictLosses' => true]));
     }
 
     /**
@@ -91,8 +93,8 @@ final class ExportTest extends TestCase
     #[DataProvider('badOptions')]
     public function testABadOptionIsRefused(array $options): void
     {
-        $this->expectException(OptionError::class);
-        (new PlainTextExporter())->export(Carve::parse('a'), $options);
+        $this->expectException(CarveOptionError::class);
+        (new PlainTextExporter())->export(Carve::parse('a'), Opts::of($options));
     }
 
     public function testTheGivenTreeIsNotChanged(): void
@@ -108,7 +110,7 @@ final class ExportTest extends TestCase
     {
         $tree = Carve::parse("a -- b...\n");
         $this->assertSame("a \u{2013} b\u{2026}\n", (new PlainTextExporter())->export($tree)->output);
-        $this->assertSame("a -- b...\n", (new PlainTextExporter())->export($tree, ['smartTypography' => false])->output);
+        $this->assertSame("a -- b...\n", (new PlainTextExporter())->export($tree, Opts::of(['smartTypography' => false]))->output);
     }
 
     /**
@@ -142,7 +144,7 @@ final class ExportTest extends TestCase
         $result = (new MarkdownExporter())->export(Carve::parse("[a](javascript:x) [b](ftp://h/f)\n"));
         $this->assertSame("[a]() [b](ftp://h/f)\n", $result->output);
         $this->assertSame(['destination-denied'], $result->codes());
-        $denied = (new MarkdownExporter())->export(Carve::parse("[b](ftp://h/f)\n"), ['urlPolicy' => ['deny' => ['ftp']]]);
+        $denied = (new MarkdownExporter())->export(Carve::parse("[b](ftp://h/f)\n"), Opts::of(['urlPolicy' => ['deny' => ['ftp']]]));
         $this->assertSame("[b]()\n", $denied->output);
     }
 
@@ -163,12 +165,12 @@ final class ExportTest extends TestCase
                 return 'markdown';
             }
 
-            public function write(Node $tree, array $options = []): string
+            public function write(Document $tree, ?Options $options = null): string
             {
                 return '';
             }
         };
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessage('the output target markdown is reserved');
         (new WriterRegistry())->register($impostor);
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -46,9 +47,9 @@ final class HtmlTextPopRange7988Test extends TestCase
     public function testRange(string $input, string $code, string $type, int $start, int $end): void
     {
         $ranges = [];
-        foreach (Carve::importDocument($input, ['from' => 'html'])->diagnostics as $diagnostic) {
+        foreach (Carve::importDocument($input, ...Opts::import(['from' => 'html']))->diagnostics as $diagnostic) {
             if ($diagnostic->code === $code && $diagnostic->foreignType === $type) {
-                $ranges[] = [$diagnostic->startOffset, $diagnostic->endOffset];
+                $ranges[] = [$diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
             }
         }
 

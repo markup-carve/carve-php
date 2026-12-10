@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Test\Import;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -84,13 +86,13 @@ final class ImageAltStatesTest extends TestCase
             $image = ['type' => 'image', 'src' => 'x'] + $fields;
             $tree = Carve::decodeTree((string)json_encode([
                 'type' => 'document',
-                'astVersion' => '2.0',
+                'astVersion' => '3.0',
                 'children' => [['type' => 'paragraph', 'role' => 'image', 'children' => [$image]]],
             ]));
-            $rendered = Carve::render($tree);
+            $rendered = Carve::render(Opts::doc($tree));
             $this->assertSame($html, trim($rendered), $name);
-            $imported = Carve::importHtml($rendered);
-            $this->assertSame([$image], $imported->document['children'][0]['children'], $name);
+            $imported = Carve::importDocument($rendered);
+            $this->assertSame(Corpus::sorted([$image]), Corpus::sorted(ImportTree::array($imported)['children'][0]['children']), $name);
             $this->assertSame($carve, $imported->source, $name);
             $this->assertSame($codes, $imported->codes(), $name);
         }

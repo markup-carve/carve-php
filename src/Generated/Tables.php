@@ -5730,7 +5730,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => '7df020e8d2615fc4500449154010d83c1935c447',
+        'commit' => '015c76ac13af4373aad76a86a38a3542a122a59c',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -6519,6 +6519,13 @@ final class Tables
             'values' => null,
             'default' => false,
         ],
+        'maxDepth' => [
+            'kind' => 'import',
+            'readBy' => 'import',
+            'type' => 'count',
+            'values' => null,
+            'default' => null,
+        ],
         'maxLosses' => [
             'kind' => 'render',
             'readBy' => [
@@ -6904,6 +6911,9 @@ final class Tables
         ],
         'deprecated-loose-attribute' => [
             'The loose attribute was removed in 0.2 and is a plain attribute here. A list is loose when a blank line stands between two of its items.',
+        ],
+        'deprecated-semantic-name-form' => [
+            'The 0.1 spelling :${name}[...] is an inline extension in 0.2 and renders as a span with the class ext-${name}. Write the span key: [...]{${name}}.',
         ],
         'deprecated-separator-row' => [
             'The separator row was removed in 0.2 and is a row of dashes here. Mark the header cells with the header mark and delete this row.',
@@ -7895,6 +7905,1205 @@ final class Tables
             'value' => 'signed_integer_or_auto',
             'needs_value' => true,
         ],
+    ];
+
+    /** C2-W-103 lint-rules.json: severity, default and status of each lint rule */
+    public const LINT_CATALOG = [
+        'a11y/image-alt' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'bare-html-tag' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'bidi-control-in-source' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'blank-reference-label' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'block-marker-as-text' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'block-opener-overindented' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'block-opener-without-blank-line' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'blockquote-marker-without-space' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'braced-comment-in-a-template-source' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'braced-span-opener-as-text' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'broken-crossref' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'broken-fragment-link' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'caption-looking-paragraph' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'carve-version-unsupported' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'code-span-padding-kept' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'colon-fence-length-mismatch' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'comment-fence-closer-with-text' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'comment-in-reference-label' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'comment-line-in-line-block' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'comment-shaped-emphasis' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'comment-splits-table-row' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'consumed-key-near-miss' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'continuation-reading-changed' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'definition-in-container' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'definition-term-block-folded' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'delimited-table-wide-row' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'deprecated-bare-highlight' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'deprecated-bare-strike' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'deprecated-bare-underline' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'deprecated-cell-alignment' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'kept',
+        ],
+        'deprecated-continuation-marker' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'deprecated-indented-line-under-heading' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'deprecated-loose-attribute' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'deprecated-semantic-name-form' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'deprecated-separator-row' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'deprecated-spaced-thematic-break' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'deprecated-substitution-arrow' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'deprecated-table-attribute' => [
+            'severity' => 'warning',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'description-separator-below-content-column' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'description-term-multi-line' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'djot-definition-list' => [
+            'severity' => 'hint',
+            'default' => 'off',
+            'status' => 'new',
+        ],
+        'djot-emphasis-underscore' => [
+            'severity' => 'warning',
+            'default' => 'off',
+            'status' => 'kept',
+        ],
+        'djot-emphasis-underscore-braced' => [
+            'severity' => 'hint',
+            'default' => 'off',
+            'status' => 'new',
+        ],
+        'djot-heading-continuation' => [
+            'severity' => 'warning',
+            'default' => 'off',
+            'status' => 'kept',
+        ],
+        'djot-highlight-braces' => [
+            'severity' => 'warning',
+            'default' => 'off',
+            'status' => 'kept',
+        ],
+        'djot-intraword-underscore' => [
+            'severity' => 'warning',
+            'default' => 'off',
+            'status' => 'kept',
+        ],
+        'djot-ordered-marker' => [
+            'severity' => 'hint',
+            'default' => 'off',
+            'status' => 'new',
+        ],
+        'djot-plus-bullet' => [
+            'severity' => 'warning',
+            'default' => 'off',
+            'status' => 'kept',
+        ],
+        'djot-subscript-tilde' => [
+            'severity' => 'warning',
+            'default' => 'off',
+            'status' => 'kept',
+        ],
+        'djot-subscript-tilde-braced' => [
+            'severity' => 'warning',
+            'default' => 'off',
+            'status' => 'kept',
+        ],
+        'djot-superscript-caret' => [
+            'severity' => 'warning',
+            'default' => 'off',
+            'status' => 'kept',
+        ],
+        'djot-tag-mention' => [
+            'severity' => 'hint',
+            'default' => 'off',
+            'status' => 'new',
+        ],
+        'djot-typography-sign' => [
+            'severity' => 'hint',
+            'default' => 'off',
+            'status' => 'new',
+        ],
+        'duplicate-reference-url' => [
+            'severity' => 'warning',
+            'default' => 'off',
+            'status' => 'kept',
+        ],
+        'emphasis-as-heading' => [
+            'severity' => 'warning',
+            'default' => 'off',
+            'status' => 'kept',
+        ],
+        'emphasis-marker-before-attributes' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'empty-include-path' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'empty-link-destination' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'empty-reference-definition' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'fence-closer-indented' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'figure-group-empty' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'figure-group-nested' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'figure-group-opener-metadata' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'figure-group-panel-number' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'figure-group-single-panel' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'footnote-labels-differ-only-in-whitespace' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'footnotes-placement-in-container' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'frontmatter-crossref' => [
+            'severity' => 'error',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'frontmatter-shaped-thematic-break' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'github-alert-marker' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'glob-shaped-strong' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'heading-closing-hashes' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'heading-level-skip' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'heading-marker-mixed' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'heading-trailing-attribute' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'html-comment-renders-as-text' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'include-attributes-unused' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'include-lines-table-rows-hint' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'indented-code-block' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'inline-attribute-as-text' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'link-definition-indented-line' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'link-gap-before-destination' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'list-item-block-overindented' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'list-item-body-below-content-column' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'list-marker-below-content-column' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'list-marker-without-blank-line' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'markdown-definition-paragraph' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'markdown-strikethrough-double-tilde' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'markdown-strong-double-star' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'non-descriptive-link-text' => [
+            'severity' => 'warning',
+            'default' => 'off',
+            'status' => 'kept',
+        ],
+        'ordered-list-kind-split' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'ordered-marker-right-aligned' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'platform-issue-reference' => [
+            'severity' => 'warning',
+            'default' => null,
+            'status' => 'kept',
+        ],
+        'platform-mention-token' => [
+            'severity' => 'warning',
+            'default' => null,
+            'status' => 'kept',
+        ],
+        'plus-attach' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'plus-refused' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'quote-fence-ends-the-quote-above' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'references-placement-in-container' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'void',
+        ],
+        'region-marker-renders-as-text' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'reserved-syntax' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'semantic-attribute-outside-span' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'semantic-attribute-value-ignored' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'setext-heading-underline' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'sigil-after-letter' => [
+            'severity' => 'hint',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'slash-emphasis-across-lines' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'snippet-definition-id' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'snippet-in-heading-id' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'table-attribute-invalid' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'table-column-arity' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'table-column-overlap' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'table-marker-run-padding' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'table-row-attribute-as-cell' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'table-row-cell-count' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'table-row-count-clamped' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'table-row-without-closing-pipe' => [
+            'severity' => 'hint',
+            'default' => null,
+            'status' => 'void',
+        ],
+        'table-shaped-paragraph' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'table-span-marker-attribute' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'table-span-marker-blocked' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'table-width-total' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'thematic-break-spelling' => [
+            'severity' => 'hint',
+            'default' => 'upgrade',
+            'status' => 'kept',
+        ],
+        'tight-list-item-with-blank-line' => [
+            'severity' => 'hint',
+            'default' => 'upgrade',
+            'status' => 'new',
+        ],
+        'unattached-block-attribute' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'unattached-caption' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'unattached-inline-attribute' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'unclosed-braced-comment' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'unclosed-inline-emphasis' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'uneven-list-indent' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+        'unresolved-footnote' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'unresolved-reference-link' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'unused-footnote-definition' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'unused-link-reference-definition' => [
+            'severity' => 'warning',
+            'default' => 'on',
+            'status' => 'kept',
+        ],
+        'unused-snippet' => [
+            'severity' => 'hint',
+            'default' => 'on',
+            'status' => 'new',
+        ],
+    ];
+
+    /** C2-A-025 node-slots.json: the slots of each node type, title first, without metadata slots; each slot as its path parts and its path suffix, `slots.*` as [null, ''] */
+    public const LINT_NODE_SLOTS = [
+        'abbreviation' => [],
+        'abbreviation_def' => [],
+        'admonition' => [
+            [
+                [
+                    'title',
+                ],
+                '/title',
+            ],
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'autolink' => [],
+        'block_extension' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+            [
+                null,
+                '',
+            ],
+            [
+                [
+                    'fallback',
+                ],
+                '/fallback',
+            ],
+        ],
+        'block_quote' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+            [
+                [
+                    'caption',
+                ],
+                '/caption',
+            ],
+        ],
+        'caption' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+            [
+                [
+                    'short',
+                ],
+                '/short',
+            ],
+        ],
+        'caption_number' => [],
+        'cell_paragraph' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'citation' => [
+            [
+                [
+                    'prefix',
+                ],
+                '/prefix',
+            ],
+            [
+                [
+                    'locator',
+                    'children',
+                ],
+                '/locator/children',
+            ],
+            [
+                [
+                    'suffix',
+                ],
+                '/suffix',
+            ],
+        ],
+        'citation_definition' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'citation_group' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'code' => [],
+        'code_block' => [
+            [
+                [
+                    'title',
+                ],
+                '/title',
+            ],
+            [
+                [
+                    'caption',
+                ],
+                '/caption',
+            ],
+        ],
+        'comment' => [],
+        'critic_comment' => [],
+        'definition_description' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'definition_list' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'definition_term' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'delete' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'directive' => [
+            [
+                [
+                    'title',
+                ],
+                '/title',
+            ],
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'div' => [
+            [
+                [
+                    'title',
+                ],
+                '/title',
+            ],
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'document' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'emphasis' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'figure_group' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+            [
+                [
+                    'caption',
+                ],
+                '/caption',
+            ],
+        ],
+        'footnote' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'footnote_ref' => [],
+        'frontmatter' => [],
+        'hard_break' => [],
+        'heading' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'highlight' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'image' => [
+            [
+                [
+                    'longDescription',
+                ],
+                '/longDescription',
+            ],
+        ],
+        'include' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+            [
+                [
+                    'caption',
+                ],
+                '/caption',
+            ],
+        ],
+        'inline_extension' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+            [
+                null,
+                '',
+            ],
+            [
+                [
+                    'fallback',
+                ],
+                '/fallback',
+            ],
+        ],
+        'inline_footnote' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'insert' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'leaf_extension' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'line' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'line_block' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'link' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'link_reference_definition' => [],
+        'list' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'list_item' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'literal_inline' => [],
+        'math' => [],
+        'mention' => [],
+        'non_breaking_space' => [],
+        'paragraph' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+            [
+                [
+                    'caption',
+                ],
+                '/caption',
+            ],
+        ],
+        'raw_block' => [],
+        'raw_inline' => [],
+        'ruby' => [
+            [
+                [
+                    'pairs',
+                ],
+                '/pairs',
+            ],
+        ],
+        'ruby_pair' => [
+            [
+                [
+                    'base',
+                ],
+                '/base',
+            ],
+            [
+                [
+                    'annotation',
+                ],
+                '/annotation',
+            ],
+        ],
+        'section' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'small_caps' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'smart_punctuation' => [],
+        'snippet_definition' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'snippet_use' => [],
+        'soft_break' => [],
+        'span' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'strike' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'strong' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'subscript' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'superscript' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'symbol' => [],
+        'table' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+            [
+                [
+                    'caption',
+                ],
+                '/caption',
+            ],
+            [
+                [
+                    'columns',
+                ],
+                '/columns',
+            ],
+        ],
+        'table_body' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'table_cell' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'table_column' => [],
+        'table_foot' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'table_head' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'table_row' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'tag' => [],
+        'text' => [],
+        'thematic_break' => [],
+        'underline' => [
+            [
+                [
+                    'children',
+                ],
+                '/children',
+            ],
+        ],
+        'xref' => [],
     ];
 
     /** C2-I-114 C2-I-115 C2-I-117 smart-punctuation.json: first character to sources, longest first */

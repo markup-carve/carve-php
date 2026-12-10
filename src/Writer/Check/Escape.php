@@ -15,4 +15,12 @@ final class Escape
     public function __construct(public readonly Node $node, public readonly int $at)
     {
     }
+
+    /**
+     * Whether this escape marks a backtick.
+     */
+    public function isTick(): bool
+    {
+        return ($this->node->value ?? '')[$this->at] === '`';
+    }
 }

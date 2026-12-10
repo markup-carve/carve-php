@@ -4,14 +4,35 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
-use MarkupCarve\Carve\Block\PlusEvent;
-use MarkupCarve\Carve\Block\TableBuilder;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\CellParagraph;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Footnote;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\Frontmatter;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\TableColumn;
+use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Block\PlusEventStore;
+use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Extension\SlotCopies;
+use MarkupCarve\Carve\Generated\Option\Platform;
+use MarkupCarve\Carve\Generated\Option\RuleState;
+use MarkupCarve\Carve\Generated\OptionArrays;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\LayoutResult;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\OptionErrorReason;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\PreparedLint;
 use MarkupCarve\Carve\Writer\HeapPages;
 
@@ -23,6 +44,8 @@ use MarkupCarve\Carve\Writer\HeapPages;
  */
 final class Linter
 {
+    use LintTail;
+
     /**
      * C2-W-107: leaves whose text no line rule reads.
      *
@@ -64,97 +87,112 @@ final class Linter
     ];
 
     /**
-     * @var array<string, array{severity: string, default: string|null, status: string|null}>|null
-     */
-    private static ?array $catalog = null;
-
-    /**
-     * @var array<string, array<array{0: array<string>|null, 1: string}>>|null The field names and path suffix of each slot.
-     */
-    private static ?array $slots = null;
-
-    /**
-     * @var array<string, array<array{0: string, 1: \Closure}>>|null
-     */
-    private static ?array $byType = null;
-
-    /**
-     * @param string $source
-     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\PreparedLint|string $source
+     * @param \MarkupCarve\Carve\Generated\Options|array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function lint(PreparedLint|string $source, array $options = []): array
+    public static function lint(PreparedLint|string $source, TypedOptions|array $options = []): array
     {
-        $parsed = null;
+        if ($options instanceof TypedOptions) {
+            (new OptionsConverter($options))->assertFor(['parse', 'resolve', 'lint']);
+            $options = self::typedOptions($options);
+        }
+        $prepared = null;
         if ($source instanceof PreparedLint) {
             if ($options !== []) {
-                throw new OptionError('option lint: options belong to prepareLint');
+                throw new CarveOptionError('lint', 'options belong to prepareLint', OptionErrorReason::UnreadOption);
             }
-            // encodeForLint releases nodes as it walks; keep the public handle reusable.
-            $parsed = unserialize(serialize($source->layout));
-            if (!$parsed instanceof LayoutResult) {
-                throw new OptionError('option lint: invalid prepared layout');
-            }
-            $options = $source->options;
+            $prepared = $source->parsed;
+            $options = self::typedOptions($source->options);
             $source = $source->source;
         }
         self::validate($options);
         $parseDiagnostics = [];
-        $own = self::lintSource($source, $options, $parseDiagnostics, $parsed);
+        $own = self::lintSource($source, $options, $parseDiagnostics, $prepared);
         // A second parse is needed only when an include opener can exist.
         if (!isset($options['includes']) || !str_contains($source, '{{ ')) {
             if (isset($options['includes'])) {
                 Includes::validate($options['includes']);
             }
 
-            return self::ordered(array_merge($own, $parseDiagnostics));
+            return (new EntryOrder())->sort(array_merge($own, $parseDiagnostics));
         }
         $rest = $options;
         unset($rest['includes']);
 
-        return self::ordered(Includes::lint($source, $options['includes'], $rest, $own));
+        return (new EntryOrder())->sort(Includes::lint($source, $options['includes'], $rest, $own));
+    }
+
+    public static function prepare(string $source, TypedOptions $typedOptions): PreparedLint
+    {
+        (new OptionsConverter($typedOptions))->assertFor(['parse', 'resolve', 'lint']);
+        $options = self::typedOptions($typedOptions);
+        self::validate($options);
+
+        return new PreparedLint(self::parse($source, $options), $source, $typedOptions);
     }
 
     /**
+     * The typed parse with positions and the source-layout record.
+     *
      * @param string $source
      * @param array<string, mixed> $options
      */
-    public static function prepare(string $source, array $options = []): PreparedLint
+    private static function parse(string $source, array $options): LayoutResult
     {
-        self::validate($options);
-        $parsed = TableBuilder::compactEmptyParagraphs(static fn (): LayoutResult => Carve::parseWithLayout(
-            $source,
-            array_intersect_key($options, ['extensions' => true, 'headingIds' => true]),
-        ));
-
-        return new PreparedLint(
-            $parsed->tree,
-            $parsed->diagnostics,
-            $parsed->suppressedDiagnostics,
-            $source,
-            $options,
-            $parsed,
+        $parseOptions = array_intersect_key($options, ['extensions' => true, 'headingIds' => true]);
+        $parse = new TypedParse(
+            Options::from($parseOptions, ['parse', 'resolve']),
+            claimPositions: true,
+            slotCopies: SlotCopies::Resolved,
         );
+
+        return $parse->withLayout($source);
+    }
+
+    /**
+     * @return array{rules: array<string, string>, platforms: list<string>, upgrade: bool,
+     *     extensions: list<\MarkupCarve\Carve\Extension\ExtensionDefinition>, headingIds: string,
+     *     includes?: array{resolver: \Closure, file?: string|null, depth?: int, bytes?: int, maxDiagnostics?: int}}
+     */
+    private static function typedOptions(TypedOptions $options): array
+    {
+        $lintOptions = [
+            'rules' => array_map(static fn (RuleState $state): string => $state->value, $options->rules),
+            'platforms' => array_map(static fn (Platform $platform): string => $platform->value, $options->platforms),
+            'upgrade' => $options->upgrade,
+            'extensions' => $options->extensions,
+            'headingIds' => $options->headingIds->value,
+        ];
+        if ($options->includes !== null) {
+            $lintOptions['includes'] = (new OptionArrays())->includes($options->includes);
+        }
+
+        return $lintOptions;
     }
 
     /**
      * @param string $source
      * @param array<string, mixed> $options Without `includes`.
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $parseDiagnostics Set to the diagnostics of the parse.
-     * @param \MarkupCarve\Carve\LayoutResult|null $parsed
+     * @param \MarkupCarve\Carve\LayoutResult|null $prepared
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function lintSource(string $source, array $options, array &$parseDiagnostics = [], ?LayoutResult $parsed = null): array
-    {
+    public static function lintSource(
+        string $source,
+        array $options,
+        array &$parseDiagnostics = [],
+        ?LayoutResult $prepared = null,
+    ): array {
         // A lint run builds no cycles, so the collector would only rescan the growing tree.
         $gc = gc_enabled();
         gc_disable();
         try {
-            return self::lintRun($source, $options, $parseDiagnostics, $parsed);
+            return self::lintRun($source, $options, $parseDiagnostics, $prepared);
         } finally {
             if ($gc) {
                 gc_enable();
@@ -186,46 +224,44 @@ final class Linter
      * @param string $source
      * @param array<string, mixed> $options
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $parseDiagnostics
-     * @param \MarkupCarve\Carve\LayoutResult|null $parsed
+     * @param \MarkupCarve\Carve\LayoutResult|null $prepared
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private static function lintRun(string $source, array $options, array &$parseDiagnostics, ?LayoutResult $parsed = null): array
+    private static function lintRun(string $source, array $options, array &$parseDiagnostics, ?LayoutResult $prepared): array
     {
-        $parsed ??= TableBuilder::compactEmptyParagraphs(static fn () => Carve::parseWithLayout(
-            $source,
-            array_intersect_key($options, ['extensions' => true, 'headingIds' => true]),
-        ));
+        $parsed = $prepared ?? self::parse($source, $options);
         // A refused extension transform is a render loss, not a lint finding (carve-js lints the same way).
         $parseDiagnostics = array_values(array_filter(
             $parsed->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel !== 'render-loss',
+            static fn (Diagnostic $d): bool => $d->channel !== Channel::RenderLoss,
         ));
         $document = $parsed->tree;
         $options['upgrade'] = ($options['upgrade'] ?? false) === true || self::declaresBelow02($document);
+        $layoutNodes = [];
+        foreach ($parsed->layout->nodes as $node) {
+            $layoutNodes[] = $node->toArray();
+        }
         $rawRefs = [];
-        foreach ((array)($parsed->layout['nodes'] ?? []) as $entry) {
-            if (is_array($entry) && isset($entry['rawRef'])) {
+        foreach ($layoutNodes as $entry) {
+            if (isset($entry['rawRef'])) {
                 $rawRefs[] = $entry;
             }
         }
-        $entries = DataRules::enabled() ? self::layoutEntries((array)($parsed->layout['nodes'] ?? [])) : [];
-        $plus = PlusEvent::of($document);
+        $entries = DataRuleSet::shared()->enabled() ? self::layoutEntries($layoutNodes) : [];
+        $plus = (new PlusEventStore())->of($document);
         unset($parsed);
-        // The encoder below releases the tree as it goes.
         $snippets = Snippets::findings($document, $source, $options);
         $snippetNotes = self::snippetNotes($document, $source);
-        $tree = (new TreeEncoder())->encodeForLint($document, $source);
-        unset($document);
         $c = new Context($source, $options, self::catalog());
+        $c->keepRenderable($document);
 
         $c->layoutEntries = $entries;
         unset($entries);
         $c->layout->rawRefs($rawRefs);
         /** @var array<int, array<array{0: string, 1: array<string>}>> $controls */
         $controls = [];
-        $root = Support::node($tree);
-        self::measureRoot($root, $c);
+        self::measureRoot($document, $c);
         // The measure walk registered every node in tree order, so the visit reads that list instead of walking again.
         $childCounts = [];
         foreach ($c->layout->nodes() as $path => $node) {
@@ -234,14 +270,14 @@ final class Linter
             $index = $path === '' ? 0 : ($childCounts[$parent] = ($childCounts[$parent] ?? -1) + 1);
             self::visit($node, $path, $c, $controls, $parent, $index);
         }
-        unset($childCounts, $tree, $root);
+        unset($childCounts, $document);
         foreach ($snippets as [$id, $start, $end, $path, $values]) {
             if ($c->active($id)) {
                 $c->report($id, $start, $end, $path, $values);
             }
         }
         NodeRulesB::finish($c);
-        PlusRules::run($c, $plus);
+        (new PlusRules())->run($c, $plus);
         unset($plus);
         usort($c->leafMask, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
 
@@ -250,7 +286,8 @@ final class Linter
             DataRules::runAttributes($c);
         }
 
-        $findings = self::ordered(self::filter($c, $controls), $c->nodeTypes);
+        $order = new EntryOrder();
+        $findings = $order->distinct($order->sort(self::filter($c, $controls)));
         $findings = self::withoutUsedSnippetNotes($findings, $snippetNotes);
         $dataRules = $c->dataRules;
         unset($c);
@@ -264,7 +301,7 @@ final class Linter
     /**
      * @return array<string, true>
      */
-    private static function snippetNotes(Node $document, string $source): array
+    private static function snippetNotes(Document $document, string $source): array
     {
         return str_contains($source, '{$') && str_contains($source, '{{') && str_contains($source, '[^')
             ? SnippetFootnotes::used($document) : [];
@@ -283,25 +320,25 @@ final class Linter
         }
 
         return array_values(array_filter($findings, static fn (Diagnostic $entry): bool => $entry->code !== 'unused-footnote-definition'
-            || !isset($used[($entry->file ?? '') . "\0" . $entry->startOffset])));
+            || !isset($used[($entry->file ?? '') . "\0" . ($entry->range->startOffset ?? -1)])));
     }
 
     /**
      * C2-W-156, C2-B-231: the line-1 frontmatter declares with `carve` or `carve-version` a version below 0.2.
      *
-     * @param \MarkupCarve\Carve\Node $document
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $document
      *
      * @return bool
      */
-    private static function declaresBelow02(Node $document): bool
+    private static function declaresBelow02(Document $document): bool
     {
         $first = $document->children[0] ?? null;
-        if ($first === null || $first->type !== 'frontmatter' || $first->start > 3) {
+        if (!$first instanceof Frontmatter || ($first->pos->startOffset ?? -1) > 3) {
             return false;
         }
-        $value = $first->f['value'] ?? null;
+        $value = $first->value;
 
-        return is_string($value) && preg_match(
+        return preg_match(
             '/(?:^|\n)[ \t]*(?:carve|carve-version):[ \t]*0+(?:\.0*[01](?:\.\d+)*)?[ \t]*\r?(?:\n|$)/',
             $value,
         ) === 1;
@@ -311,96 +348,95 @@ final class Linter
      * C2-N-086: the rules that read the payload of a block, on a block whose positions count in `$text`, the file it came from.
      *
      * @param string $text
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array<string, mixed> $options
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function lintPayload(string $text, array $node, string $path, array $options): array
+    public static function lintPayload(string $text, AstNode $node, string $path, array $options): array
     {
         $c = new Context($text, $options + ['payload' => true], self::catalog());
-        foreach (self::rulesFor(is_string($node['type'] ?? null) ? $node['type'] : '') as [$id, $check]) {
-            if ($id === 'bidi-control-in-source' && $c->active($id)) {
-                $check($node, $path, $c);
-            }
+        if (in_array($node->type()->value, NodeRule::BidiControl->types(), true) && $c->active(NodeRule::BidiControl->value)) {
+            NodeRule::BidiControl->check($node, $path, $c);
         }
 
         return $c->diagnostics;
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Lint\Context $c
      * @param array<int, array<array{0: string, 1: array<string>}>> $controls
-     * @param int $index
      * @param string $parent
+     * @param int $index
      *
      * @return void
      */
-    // The parser walk handles facts for all node forms before visiting children.
-
-    private static function visit(array $node, string $path, Context $c, array &$controls, string $parent, int $index): void
+    private static function visit(AstNode $node, string $path, Context $c, array &$controls, string $parent, int $index): void
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        $type = $node->type()->value;
         $c->nodeTypes[$path] = $type;
-        if ($type === 'footnote') {
+        if ($node instanceof Footnote) {
             $c->footnoteDefinitions[] = [$node, $path];
-        } elseif ($type === 'footnote_ref') {
-            $c->usedFootnotes[Support::str($node, 'key') ?? ''] = true;
+        } elseif ($node instanceof FootnoteRef) {
+            $c->usedFootnotes[$node->key] = true;
         }
-        $attrs = $node['attrs'] ?? null;
-        $pos = Support::pos($node, $c);
+        $attrs = property_exists($node, 'attrs') ? $node->attrs : null;
+        $pos = Support::pos($node);
         // C2-A-027: the parse lifts `{:fr}` into `lang` (and `dir`), so an attribute line may leave `attrs` unset.
-        if (($attrs !== null || isset($node['lang']) || isset($node['dir'])) && $pos !== null) {
-            $c->attachedLines[$pos['startLine']] = true;
+        if (
+            $pos !== null && ($attrs !== null || (property_exists($node, 'lang') && $node->lang !== null)
+                || (property_exists($node, 'dir') && $node->dir !== null))
+        ) {
+            $c->attachedLines[$pos->startLine] = true;
         }
         // C2-B-227: a table may have consumed every key it took.
-        if ($c->attributeRules && $pos !== null && ($attrs !== null || $type === 'table')) {
+        if ($c->attributeRules && $pos !== null && ($attrs !== null || $node instanceof Table)) {
             $c->attributed[] = [$node, $path, $parent, $pos];
         }
         if ($pos !== null) {
             self::placed($node, $type, $path, $pos, $c, $controls);
         }
         $rules = $c->nodeRules[$type] ??= array_values(array_filter(
-            self::rulesFor($type),
-            static fn (array $rule): bool => $c->active($rule[0]),
+            NodeRule::forType($type),
+            static fn (NodeRule $rule): bool => $c->active($rule->value),
         ));
-        foreach ($rules as [, $check]) {
-            $check($node, $path, $c);
+        foreach ($rules as $rule) {
+            $rule->check($node, $path, $c);
         }
     }
 
     /**
      * The line facts, the mask and the control comment of a node with a position.
      *
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $type
      * @param string $path
-     * @param array{startLine: int, endLine: int, startOffset: int, endOffset: int} $pos
+     * @param \MarkupCarve\Carve\Ast\Value\Position $pos
      * @param \MarkupCarve\Carve\Lint\Context $c
      * @param array<int, array<array{0: string, 1: array<string>}>> $controls
      *
      * @return void
      */
-    private static function placed(array $node, string $type, string $path, array $pos, Context $c, array &$controls): void
+    private static function placed(AstNode $node, string $type, string $path, Position $pos, Context $c, array &$controls): void
     {
         self::markContent($type, $pos, $c);
-        self::markLines($c, $type === 'comment' && ($node['form'] ?? null) === 'block' ? 'comment_block' : $type, $path, $pos);
+        self::markLines($c, $node instanceof Comment && $node->form === CommentForm::Block ? 'comment_block' : $type, $path, $pos);
         if (isset(self::OPAQUE_LEAVES[$type])) {
-            $c->leafMask[] = [$pos['startOffset'], $pos['endOffset'], $path, $type];
+            $c->leafMask[] = [$pos->startOffset, $pos->endOffset, $path, $type];
         }
-        $control = self::control($node, $c);
+        $control = $node instanceof Comment ? self::control($node, $c) : null;
         if ($control !== null) {
-            $controls[$pos['startLine']][] = $control;
+            $controls[$pos->startLine][] = $control;
         }
     }
 
     /**
      * The layout facts are measured before any rule runs, since a rule of a list reads the facts of its items.
      *
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param string $parent
      * @param int $quotes
@@ -408,27 +444,23 @@ final class Linter
      *
      * @return void
      */
-    private static function measure(array $node, string $path, string $parent, int $quotes, Context $c): void
+    private static function measure(AstNode $node, string $path, string $parent, int $quotes, Context $c): void
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
         $c->layout->register($path, $node, $quotes, $parent);
-        $bounds = $type === 'block_quote' ? Support::bounds($node) : null;
+        $bounds = $node instanceof BlockQuote ? Support::bounds($node) : null;
         $inner = $quotes + ($bounds !== null && self::marked($c->source, $bounds[0]) ? 1 : 0);
-        foreach (self::children($node, $type, $path) as [$child, $childPath]) {
+        foreach (self::children($node, $path) as [$child, $childPath]) {
             self::measure($child, $childPath, $path, $inner, $c);
         }
     }
 
     /**
      * Register the document and measure the tree below it.
-     *
-     * @param array<string, mixed> $root
-     * @param \MarkupCarve\Carve\Lint\Context $c
      */
-    private static function measureRoot(array $root, Context $c): void
+    private static function measureRoot(Document $root, Context $c): void
     {
         $c->layout->register('', $root, 0, '');
-        foreach (self::children($root, 'document', '') as [$child, $childPath]) {
+        foreach (self::children($root, '') as [$child, $childPath]) {
             self::measure($child, $childPath, '', 0, $c);
         }
     }
@@ -436,18 +468,18 @@ final class Linter
     /**
      * C2-A-025: the child nodes in source order, each with its path.
      *
-     * @param array<string, mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      *
-     * @return array<array{0: array<string, mixed>, 1: string}>
+     * @return array<array{0: \MarkupCarve\Carve\Ast\Node, 1: string}>
      */
-    private static function children(array $node, string $type, string $path): array
+    private static function children(AstNode $node, string $path): array
     {
         $out = [];
-        foreach (self::slotsOf($type) as [$names, $suffix]) {
+        foreach (Tables::LINT_NODE_SLOTS[$node->type()->value] as [$names, $suffix]) {
             if ($names === null) {
-                foreach (is_array($node['slots'] ?? null) ? $node['slots'] : [] as $name => $value) {
+                $slots = property_exists($node, 'slots') ? $node->slots : null;
+                foreach ($slots instanceof NodeSlots ? $slots->items : [] as $name => $value) {
                     self::collect($value, $path . '/slots/' . $name, $out);
                 }
 
@@ -455,7 +487,7 @@ final class Linter
             }
             $value = $node;
             foreach ($names as $name) {
-                $value = is_array($value) ? ($value[$name] ?? null) : null;
+                $value = is_object($value) && property_exists($value, $name) ? $value->{$name} : null;
             }
             self::collect($value, $path . $suffix, $out);
         }
@@ -466,28 +498,56 @@ final class Linter
     /**
      * @param mixed $value
      * @param string $path
-     * @param array<array{0: array<string, mixed>, 1: string}> $out
+     * @param array<array{0: \MarkupCarve\Carve\Ast\Node, 1: string}> $out
      *
      * @return void
      */
     private static function collect(mixed $value, string $path, array &$out): void
     {
-        if (!is_array($value)) {
-            return;
-        }
-        if (is_string($value['type'] ?? null)) {
-            $out[] = [Support::node($value), $path];
+        if ($value instanceof AstNode) {
+            $out[] = [$value, $path];
 
             return;
         }
+        if (!is_array($value)) {
+            return;
+        }
         foreach ($value as $i => $child) {
-            if (
-                is_int($i) && is_array($child) && is_string($child['type'] ?? null)
-                && !isset($child['__lintEmptyCell']) && $child['type'] !== 'table_column'
-            ) {
-                $out[] = [Support::node($child), $path . '/' . $i];
+            if (is_int($i) && $child instanceof AstNode && !$child instanceof TableColumn && !self::emptyCell($child)) {
+                $out[] = [$child, $path . '/' . $i];
             }
         }
+    }
+
+    /**
+     * An empty, unadorned cell only counts toward its row's columns; no node rule can report on it.
+     */
+    private static function emptyCell(AstNode $node): bool
+    {
+        if (!$node instanceof TableCell || $node->header || ($node->pos !== null && $node->pos->startOffset !== $node->pos->endOffset)) {
+            return false;
+        }
+        $only = $node->children[0] ?? null;
+
+        return count($node->children) === 1 && $only instanceof CellParagraph && $only->children === []
+            && self::bare($node, ['children', 'header', 'pos']) && self::bare($only, ['children', 'pos']);
+    }
+
+    /**
+     * No field set beyond `$set`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<string> $set
+     */
+    private static function bare(AstNode $node, array $set): bool
+    {
+        foreach ((array)$node as $field => $value) {
+            if ($value !== null && !in_array($field, $set, true)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -513,15 +573,7 @@ final class Linter
         return ($s[$p] ?? '') === '>';
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Lint\Context $c
-     * @param string $type
-     * @param string $path
-     * @param array{startLine: int, endLine: int} $pos
-     *
-     * @return void
-     */
-    private static function markLines(Context $c, string $type, string $path, array $pos): void
+    private static function markLines(Context $c, string $type, string $path, Position $pos): void
     {
         $paragraph = $type === 'paragraph' || $type === 'caption' || $type === 'definition_term';
         $opaque = in_array($type, ['code_block', 'raw_block', 'frontmatter', 'comment_block'], true);
@@ -529,7 +581,7 @@ final class Linter
         if (!$leaf && !$opaque) {
             return;
         }
-        for ($i = $pos['startLine'] - 1; $i < $pos['endLine'] && isset($c->lines[$i]); $i++) {
+        for ($i = $pos->startLine - 1; $i < $pos->endLine && isset($c->lines[$i]); $i++) {
             if ($leaf) {
                 $c->lines[$i]->path = $path;
             }
@@ -545,14 +597,11 @@ final class Linter
     /**
      * C2-B-215: a lint control comment, as its kind and the rule ids it names.
      *
-     * @param array<string, mixed> $node
-     * @param \MarkupCarve\Carve\Lint\Context $c
-     *
      * @return array{0: string, 1: array<string>}|null
      */
-    private static function control(array $node, Context $c): ?array
+    private static function control(Comment $node, Context $c): ?array
     {
-        if (($node['type'] ?? null) !== 'comment' || ($node['form'] ?? null) !== 'line') {
+        if ($node->form !== CommentForm::Line) {
             return null;
         }
         $raw = Support::raw($node, $c);
@@ -560,7 +609,7 @@ final class Linter
         if ($marker === false || ($raw[$marker + 2] ?? '') !== ' ' || ($raw[$marker + 3] ?? '') === ' ') {
             return null;
         }
-        $value = Support::str($node, 'value') ?? '';
+        $value = $node->value;
         if (!str_starts_with($value, 'carve-lint-')) {
             return null;
         }
@@ -578,258 +627,5 @@ final class Linter
         }
 
         return null;
-    }
-
-    /**
-     * A leaf block starts its first line's text, and each break ends where the next line's text starts.
-     *
-     * @param string $type
-     * @param array{startLine: int, endLine: int, startOffset: int, endOffset: int} $pos
-     * @param \MarkupCarve\Carve\Lint\Context $c
-     *
-     * @return void
-     */
-    private static function markContent(string $type, array $pos, Context $c): void
-    {
-        $break = $type === 'soft_break' || $type === 'hard_break';
-        if (!$break && !isset(self::CONTENT_TYPES[$type])) {
-            return;
-        }
-        $line = $c->lines[($break ? $pos['endLine'] : $pos['startLine']) - 1] ?? null;
-        $at = $break ? $pos['endOffset'] : $pos['startOffset'];
-        // A caption's paragraph starts behind the caption's own marker, which stays part of the line's text.
-        if ($line !== null && ($line->content === null || $at < $line->content)) {
-            $line->content = $at;
-        }
-    }
-
-    /**
-     * C2-B-216: the findings no control comment suppresses.
-     *
-     * @param \MarkupCarve\Carve\Lint\Context $c
-     * @param array<int, array<array{0: string, 1: array<string>}>> $controls
-     *
-     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
-     */
-    private static function filter(Context $c, array $controls): array
-    {
-        $byLine = [];
-        foreach ($c->diagnostics as $i => $diagnostic) {
-            $byLine[$c->findingLines[$i]][] = $diagnostic;
-        }
-        $state = [];
-        $out = [];
-        $count = count($c->lines);
-        for ($line = 1; $line <= $count; $line++) {
-            foreach ($controls[$line] ?? [] as [$kind, $ids]) {
-                if ($kind === 'disable' || $kind === 'enable') {
-                    foreach ($ids === [] ? array_keys(self::catalog()) : $ids as $id) {
-                        $state[$id] = $kind === 'disable';
-                    }
-                }
-            }
-            foreach ($byLine[$line] ?? [] as $diagnostic) {
-                if (!self::suppressed($diagnostic->code, $line, $controls, $state)) {
-                    $out[] = $diagnostic;
-                }
-            }
-        }
-
-        return $out;
-    }
-
-    /**
-     * @param string $id
-     * @param int $line
-     * @param array<int, array<array{0: string, 1: array<string>}>> $controls
-     * @param array<string, bool> $state
-     *
-     * @return bool
-     */
-    private static function suppressed(string $id, int $line, array $controls, array $state): bool
-    {
-        foreach ($controls[$line] ?? [] as [$kind, $ids]) {
-            if ($kind === 'disable-line' && ($ids === [] || in_array($id, $ids, true))) {
-                return true;
-            }
-        }
-        foreach ($controls[$line - 1] ?? [] as [$kind, $ids]) {
-            if ($kind === 'disable-next-line' && ($ids === [] || in_array($id, $ids, true))) {
-                return true;
-            }
-        }
-
-        return ($state[$id] ?? false) === true;
-    }
-
-    /**
-     * In position order, findings at one offset in the order they were made, except that the node findings among them
-     * follow the visit order of their node, as carve-js orders them.
-     *
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
-     * @param array<string, string> $nodeTypes
-     *
-     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
-     */
-    private static function ordered(array $diagnostics, array $nodeTypes = []): array
-    {
-        $keys = array_keys($diagnostics);
-        usort($keys, static fn (int $a, int $b): int => [$diagnostics[$a]->startOffset, $a] <=> [$diagnostics[$b]->startOffset, $b]);
-        $out = array_map(static fn (int $k) => $diagnostics[$k], $keys);
-        if ($nodeTypes === []) {
-            return $out;
-        }
-        $lineIds = DataRules::lineIds();
-        $visit = null;
-        $count = count($out);
-        for ($from = 0; $from < $count; $from = $to) {
-            $to = $from + 1;
-            while ($to < $count && $out[$to]->startOffset === $out[$from]->startOffset) {
-                $to++;
-            }
-            if ($to - $from < 2) {
-                continue;
-            }
-            $slots = [];
-            $nodes = [];
-            for ($i = $from; $i < $to; $i++) {
-                if ($out[$i]->channel === 'lint' && !isset($lineIds[$out[$i]->code])) {
-                    $visit ??= array_flip(array_map('strval', array_keys($nodeTypes)));
-                    $slots[] = $i;
-                    $nodes[] = [$visit[self::origin($out[$i])] ?? 0, $i, $out[$i]];
-                }
-            }
-            if (count($nodes) < 2) {
-                continue;
-            }
-            sort($nodes);
-            foreach ($slots as $n => $slot) {
-                $out[$slot] = $nodes[$n][2];
-            }
-        }
-
-        return $out;
-    }
-
-    /**
-     * The node a finding sorts by: its own, or for `table-row-cell-count` the table that holds its row.
-     */
-    private static function origin(Diagnostic $diagnostic): string
-    {
-        $path = $diagnostic->path ?? '';
-        if ($diagnostic->code !== 'table-row-cell-count') {
-            return $path;
-        }
-        $row = strrpos($path, '/children/');
-        $group = $row === false || $row === 0 ? false : strrpos($path, '/children/', $row - strlen($path) - 1);
-
-        return $group === false ? $path : substr($path, 0, $group);
-    }
-
-    /**
-     * @param string $type
-     *
-     * @return array<array{0: string, 1: \Closure}>
-     */
-    private static function rulesFor(string $type): array
-    {
-        if (self::$byType === null) {
-            self::$byType = [];
-            foreach (NodeRules::all() as [$id, $types, $check]) {
-                foreach ($types as $t) {
-                    self::$byType[$t][] = [$id, $check];
-                }
-            }
-        }
-
-        return self::$byType[$type] ?? [];
-    }
-
-    /**
-     * C2-A-025: the slots of a node type, `title` first, without the metadata slots a parsed tree does not hold.
-     *
-     * @param string $type
-     *
-     * @return array<array{0: array<string>|null, 1: string}>
-     */
-    private static function slotsOf(string $type): array
-    {
-        if (self::$slots === null) {
-            $data = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/node-slots.json'), true);
-            self::$slots = [];
-            foreach (is_array($data) && is_array($data['nodes'] ?? null) ? $data['nodes'] : [] as $name => $paths) {
-                $core = [];
-                foreach (is_array($paths) ? $paths : [] as $slot) {
-                    if (is_string($slot) && !str_starts_with($slot, 'metadata.')) {
-                        $core[] = $slot;
-                    }
-                }
-                if (in_array('title', $core, true)) {
-                    $core = array_merge(['title'], array_values(array_diff($core, ['title'])));
-                }
-                self::$slots[(string)$name] = array_map(static fn (string $slot): array => $slot === 'slots.*'
-                    ? [null, '']
-                    : [explode('.', $slot), '/' . str_replace('.', '/', $slot)], $core);
-            }
-        }
-
-        return self::$slots[$type] ?? [];
-    }
-
-    /**
-     * @return array<string, array{severity: string, default: string|null, status: string|null}>
-     */
-    public static function catalog(): array
-    {
-        if (self::$catalog === null) {
-            $data = json_decode((string)file_get_contents(dirname(__DIR__, 2) . '/spec/data/lint-rules.json'), true);
-            self::$catalog = [];
-            foreach (is_array($data) && is_array($data['rules'] ?? null) ? $data['rules'] : [] as $rule) {
-                if (is_array($rule) && ($rule['channel'] ?? null) === 'lint' && is_string($rule['id'] ?? null)) {
-                    self::$catalog[$rule['id']] = [
-                        'severity' => is_string($rule['severity'] ?? null) ? $rule['severity'] : 'warning',
-                        'default' => is_string($rule['default'] ?? null) ? $rule['default'] : null,
-                        'status' => is_string($rule['status'] ?? null) ? $rule['status'] : null,
-                    ];
-                }
-            }
-        }
-
-        return self::$catalog;
-    }
-
-    /**
-     * C2-H-137, C2-W-109: the options are checked before any value is read.
-     *
-     * @param array<string, mixed> $options
-     *
-     * @throws \MarkupCarve\Carve\OptionError
-     */
-    private static function validate(array $options): void
-    {
-        foreach (array_keys($options) as $name) {
-            if (!in_array($name, ['rules', 'platforms', 'upgrade', 'includes', 'extensions', 'headingIds'], true)) {
-                throw new OptionError('option ' . $name . ': unknown option');
-            }
-        }
-        $platforms = $options['platforms'] ?? null;
-        if ($platforms !== null && (!is_array($platforms) || !array_is_list($platforms) || array_diff($platforms, ['github']) !== [])) {
-            throw new OptionError('option platforms: not a list of supported platform names');
-        }
-        if (isset($options['upgrade']) && !is_bool($options['upgrade'])) {
-            throw new OptionError('option upgrade: not a boolean');
-        }
-        $rules = $options['rules'] ?? null;
-        if ($rules === null) {
-            return;
-        }
-        if (!is_array($rules) || ($rules !== [] && array_is_list($rules))) {
-            throw new OptionError('option rules: not a map');
-        }
-        foreach ($rules as $name => $value) {
-            if (!isset(self::catalog()[$name]) || ($value !== 'on' && $value !== 'off')) {
-                throw new OptionError('option rules: invalid rule ' . $name);
-            }
-        }
     }
 }

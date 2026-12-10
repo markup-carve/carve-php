@@ -11,6 +11,11 @@ final class LintRuleGenerator
     /** @var array<string, string> */
     private array $source = [];
 
+    /** @param string $rule The `over id` key the interpreter loads the rule under. */
+    private function __construct(private readonly string $rule)
+    {
+    }
+
     /** @return array<string, string> Paths relative to the project root and their generated contents. */
     public static function generateFiles(string $dataDirectory): array
     {
@@ -24,8 +29,8 @@ final class LintRuleGenerator
             if ($id === 'list-marker-below-content-column') {
                 $rule = self::portOpenListRule($rule);
             }
-            $when = new self();
-            $report = new self();
+            $when = new self($rule['over'] . ' ' . $id);
+            $report = new self($rule['over'] . ' ' . $id);
             foreach (['when', 'let', 'each', 'report', 'range', 'values'] as $part) {
                 if (isset($rule[$part])) {
                     $builder = in_array($part, ['when', 'let'], true) ? $when : $report;
@@ -63,6 +68,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Generated;
 
 use Closure;
+use MarkupCarve\Carve\Lint\DataRuleSet;
 use stdClass;
 
 /**
@@ -89,8 +95,7 @@ trait LintRules
             return;
         }
         if (!isset($this->generatedRuleCache[$id])) {
-            $file = dirname(__DIR__, 2) . '/resources/generated/lint-rules/' . rawurlencode($id) . '.php';
-            $factory = require $file;
+            $factory = DataRuleSet::shared()->ruleFactory(rawurlencode($id) . '.php');
             $this->generatedRuleCache[$id] = $factory->bindTo($this, self::class)();
         }
         $this->generatedExprs = $this->generatedRuleCache[$id];
@@ -102,8 +107,7 @@ trait LintRules
         if (isset($this->generatedReportLoaded[$id])) {
             return;
         }
-        $file = dirname(__DIR__, 2) . '/resources/generated/lint-rules/' . rawurlencode($id) . '.report.php';
-        $factory = require $file;
+        $factory = DataRuleSet::shared()->ruleFactory(rawurlencode($id) . '.report.php');
         $report = $factory->bindTo($this, self::class)();
         $this->generatedRuleCache[$id] = array_replace($this->generatedRuleCache[$id], $report);
         $this->generatedExprs = $this->generatedRuleCache[$id];
@@ -255,7 +259,7 @@ PHPFILE;
         }
         $this->methods[$key] = $id;
         $body = $this->body($expr);
-        $this->source[] = "    \$functions['" . $id . "'] = function (stdClass \$record) use (&\$functions): mixed {\n$body\n    };";
+        $this->source[] = "    \$functions['" . $id . "'] = function (stdClass \$record) : mixed {\n$body\n    };";
 
         return $id;
     }
@@ -279,7 +283,9 @@ PHPFILE;
                 return $inline;
             }
 
-            return '$functions[' . var_export($this->method($expr), true) . '](' . $record . ')';
+            // Through the interpreter's own map, so a closure holds no reference cycle the run cannot break.
+            return '$this->generatedRuleCache[' . var_export($this->rule, true) . ']['
+                . var_export($this->method($expr), true) . '](' . $record . ')';
         }
 
         return var_export($expr, true);

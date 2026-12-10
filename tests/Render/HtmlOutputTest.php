@@ -6,10 +6,11 @@ namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Html\HtmlRenderer;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Test\Support\Opts;
 
 /**
  * Output form, attributes and the block and inline elements of C2-H.
@@ -20,11 +21,11 @@ final class HtmlOutputTest extends RenderTestCase
     {
         self::assertSame(
             '<p><span class="math inline" role="math">\\(x\\)</span></p>',
-            Carve::toHtml('$`x`', ['mode' => 'static']),
+            Carve::render('$`x`', ...Opts::render(['mode' => 'static'])),
         );
         self::assertSame(
             '<ul>' . "\n" . '  <li><span class="math display" role="math">\\[x\\]</span></li>' . "\n" . '</ul>',
-            Carve::toHtml('- $$`x`', ['mode' => 'static']),
+            Carve::render('- $$`x`', ...Opts::render(['mode' => 'static'])),
         );
     }
 
@@ -32,27 +33,27 @@ final class HtmlOutputTest extends RenderTestCase
     {
         self::assertSame(
             '<div class="line-block" style="text-align: center;">' . "\n" . '  <p>a</p>' . "\n" . '</div>',
-            Carve::toHtml("{align=' CENTER '}\n::: |\na\n:::"),
+            Carve::render("{align=' CENTER '}\n::: |\na\n:::"),
         );
     }
 
     public function testC2H058AuthoredCellSpansAreNotWritten(): void
     {
-        self::assertStringNotContainsString('rowspan=', Carve::toHtml('|{rowspan=2} a | b |'));
-        self::assertStringNotContainsString('ColSpan=', Carve::toHtml('|{ColSpan=3} a | b |'));
+        self::assertStringNotContainsString('rowspan=', Carve::render('|{rowspan=2} a | b |'));
+        self::assertStringNotContainsString('ColSpan=', Carve::render('|{ColSpan=3} a | b |'));
     }
 
     public function testC2H075SemanticSpanKeysUseExactLowercase(): void
     {
-        self::assertSame('<p><span KBD="">x</span></p>', Carve::toHtml('[x]{KBD}'));
-        self::assertSame('<p><time>x</time></p>', Carve::toHtml('[x]{time=""}'));
+        self::assertSame('<p><span KBD="">x</span></p>', Carve::render('[x]{KBD}'));
+        self::assertSame('<p><time>x</time></p>', Carve::render('[x]{time=""}'));
     }
 
     public function testC2H152ColumnWidthKeepsSignificantDecimalDigits(): void
     {
         self::assertStringContainsString(
             '<col style="width: 30.000000000001%;">',
-            Carve::toHtml("{widths=30.000000000001}\n| a |"),
+            Carve::render("{widths=30.000000000001}\n| a |"),
         );
         $tree = self::doc([
             'type' => 'table',
@@ -83,26 +84,29 @@ final class HtmlOutputTest extends RenderTestCase
 
     public function testC2H020BlockImageTakesParagraphAttributes(): void
     {
-        self::assertSame('<img src="y.png" alt="a" class="c wide">', Carve::toHtml("{.c}\n![a](y.png){.wide}"));
-        self::assertSame('<p class="c">![a][missing]</p>', Carve::toHtml("{.c}\n![a][missing]"));
+        self::assertSame('<img src="y.png" alt="a" class="c wide">', Carve::render("{.c}\n![a](y.png){.wide}"));
+        self::assertSame('<p class="c">![a][missing]</p>', Carve::render("{.c}\n![a][missing]"));
     }
 
     public function testC2H165DegradedLeafUsesPlainText(): void
     {
-        self::assertSame('<p># H</p>' . "\n" . '<p>see H b</p>', Carve::toHtml("# H\n\nsee </#H> b", ['profile' => 'minimal']));
-        self::assertSame('<p>x</p>', Carve::toHtml('`x`{=html}', ['profile' => 'minimal']));
+        self::assertSame(
+            '<p># H</p>' . "\n" . '<p>see H b</p>',
+            Carve::render("# H\n\nsee </#H> b", ...Opts::render(['profile' => 'minimal'])),
+        );
+        self::assertSame('<p>x</p>', Carve::render('`x`{=html}', ...Opts::render(['profile' => 'minimal'])));
     }
 
     public function testC2H019ParagraphMadeEmptyByProfileWritesNothing(): void
     {
-        self::assertSame('', Carve::toHtml('[](/u)', ['profile' => 'minimal']));
+        self::assertSame('', Carve::render('[](/u)', ...Opts::render(['profile' => 'minimal'])));
     }
 
     public function testC2H100LinkedMentionHasNoStrongElement(): void
     {
         self::assertSame(
             '<p><a class="mention" href="https://x.org/u/ann">@ann</a></p>',
-            Carve::toHtml('@ann', ['social' => ['mentionUrl' => 'https://x.org/u/{name}']]),
+            Carve::render('@ann', ...Opts::render(['social' => ['mentionUrl' => 'https://x.org/u/{name}']])),
         );
     }
 
@@ -110,33 +114,33 @@ final class HtmlOutputTest extends RenderTestCase
     {
         self::assertSame(
             '<div class="line-block">' . "\n" . '  <p>a<br>' . "\n" . 'b</p>' . "\n" . '</div>',
-            Carve::toHtml("::: |\na\\\nb\n:::"),
+            Carve::render("::: |\na\\\nb\n:::"),
         );
     }
 
     public function testC2H013ConsumedRelKeyUsesAsciiCase(): void
     {
-        self::assertSame('<p><a href="/u">x</a></p>', Carve::toHtml('[x](/u){REL="javascript:x"}'));
+        self::assertSame('<p><a href="/u">x</a></p>', Carve::render('[x](/u){REL="javascript:x"}'));
     }
 
     public function testC2H167RelWordsSplitAtAsciiWhitespace(): void
     {
-        self::assertSame('<p><a href="/u">x</a></p>', Carve::toHtml("[x](/u){rel=\"\t\"}"));
+        self::assertSame('<p><a href="/u">x</a></p>', Carve::render("[x](/u){rel=\"\t\"}"));
         self::assertSame(
             '<p><a href="/u" rel="nofollow ugc">x</a></p>',
-            Carve::toHtml("[x](/u){rel=\"nofollow\tugc\"}", ['profile' => 'comment']),
+            Carve::render("[x](/u){rel=\"nofollow\tugc\"}", ...Opts::render(['profile' => 'comment'])),
         );
     }
 
     public function testC2H153TableOnlyKeysUseAsciiCase(): void
     {
-        self::assertStringStartsWith('<table>', Carve::toHtml("{WIDTHS=not-a-width BODY-ROWS=bad}\n| a |"));
+        self::assertStringStartsWith('<table>', Carve::render("{WIDTHS=not-a-width BODY-ROWS=bad}\n| a |"));
     }
 
     public function testC2H126SocialResolverGetsContextAndIsFinal(): void
     {
         $seen = [];
-        $html = Carve::toHtml('@ann', [
+        $html = Carve::render('@ann', ...Opts::render([
 
             'social' => [
                 'mentionUrl' => '/fallback/{name}',
@@ -147,7 +151,7 @@ final class HtmlOutputTest extends RenderTestCase
                     return null;
                 },
             ],
-        ]);
+        ]));
         self::assertSame('<p><span class="mention"><strong>@ann</strong></span></p>', $html);
         self::assertSame(['kind' => 'mention', 'name' => 'ann', 'context' => ['source' => 'test']], $seen);
     }
@@ -488,7 +492,7 @@ final class HtmlOutputTest extends RenderTestCase
                 ['type' => 'table_foot', 'children' => [['type' => 'table_row', 'children' => []]]],
             ],
         ];
-        $this->expectException(TreeError::class);
+        $this->expectException(CarveTreeError::class);
         TreeReader::read(json_encode(self::doc($table), JSON_THROW_ON_ERROR));
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Snippet;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Generated\Tables;
@@ -15,6 +16,8 @@ use MarkupCarve\Carve\Resolve\Walk;
  * before resolution and document transforms. What the pass leaves for the renderer goes in the `layout` of the nodes:
  * `snippetCarrier` on the element that carries the roundtrip carriers, `snippetMark` on copied note references and
  * links, and on the document `snippetLosses` and `snippetBudget`.
+ *
+ * @internal
  */
 final class Expander
 {
@@ -301,11 +304,14 @@ final class Expander
             [$list, $include, $at] = array_pop($stack);
             for ($count = count($list); $at < $count; $at++) {
                 $child = $list[$at];
-                if ($child->type === 'snippet_definition') {
+                if (!$child instanceof Node) {
+                    continue;
+                }
+                if ($child->kind === NodeType::SnippetDefinition) {
                     if (isset($child->layout['snippetTransform'])) {
                         continue;
                     }
-                    $name = $child->f['name'] ?? '';
+                    $name = is_string($child->f['name'] ?? null) ? $child->f['name'] : '';
                     if (isset($registry[$name])) {
                         if ($duplicate !== null) {
                             $duplicate($child);
@@ -316,8 +322,8 @@ final class Expander
 
                     continue;
                 }
-                $inner = $child->type === 'include' ? $child : $include;
-                if ($child->type === 'include' ? $child->children === null : isset(self::HOLDS_NO_INCLUDE[$child->type])) {
+                $inner = $child->kind === NodeType::IncludeNode ? $child : $include;
+                if ($child->kind === NodeType::IncludeNode ? $child->children === null : isset(self::HOLDS_NO_INCLUDE[$child->type])) {
                     continue;
                 }
                 // An include may stand in a container, as `- {{ a.crv }}`; its definitions count where it stands.
@@ -350,7 +356,7 @@ final class Expander
         $pending = [$doc];
         while ($pending !== []) {
             $node = array_pop($pending);
-            if ($node->type === 'snippet_use' || ($definitions && $node->type === 'snippet_definition')) {
+            if ($node->kind === NodeType::SnippetUse || ($definitions && $node->kind === NodeType::SnippetDefinition)) {
                 return true;
             }
             array_push($pending, ...self::kids($node));
@@ -422,14 +428,17 @@ final class Expander
         $losses = self::losses($view);
         $visit = static function (array &$list, bool $top) use (&$visit, &$losses): void {
             foreach ($list as $at => $node) {
-                if ($node->type === 'snippet_use') {
+                if (!$node instanceof Node) {
+                    continue;
+                }
+                if ($node->kind === NodeType::SnippetUse) {
                     $out = self::spelled($node);
                     $list[$at] = $out;
                     $losses[] = ['snippet-unexpanded-transform', $out, Message::fill('snippet-unexpanded-transform')];
 
                     continue;
                 }
-                if ($node->type === 'snippet_definition') {
+                if ($node->kind === NodeType::SnippetDefinition) {
                     if (!$top || !isset($node->layout['snippetAuthored'])) {
                         $node->layout['snippetTransform'] = true;
                         $losses[] = ['snippet-unexpanded-transform', $node, Message::fill('snippet-unexpanded-transform')];
@@ -438,7 +447,7 @@ final class Expander
                     continue;
                 }
                 self::eachList($node, static function (array &$nodes) use (&$visit, $node): void {
-                    $visit($nodes, $node->type === 'include');
+                    $visit($nodes, $node->kind === NodeType::IncludeNode);
                 });
             }
         };
@@ -475,7 +484,7 @@ final class Expander
      */
     private static function spelled(Node $use): Node
     {
-        $text = Node::at('text', $use->start, $use->end);
+        $text = Node::span(NodeType::Text, $use->start, $use->end);
         $text->f['value'] = Syntax::spelling(is_string($use->f['name'] ?? null) ? $use->f['name'] : '');
         $text->file = $use->file;
         $text->includeChain = $use->includeChain;
@@ -486,7 +495,7 @@ final class Expander
 
             return $text;
         }
-        $paragraph = Node::at('paragraph', $use->start, $use->end);
+        $paragraph = Node::span(NodeType::Paragraph, $use->start, $use->end);
         $paragraph->children = [$text];
         $paragraph->file = $use->file;
         $paragraph->includeChain = $use->includeChain;
@@ -538,10 +547,10 @@ final class Expander
         if (!$this->origins) {
             if ($nodes !== $copy) {
                 foreach ($nodes as $node) {
-                    $node->standsFor = $authored;
+                    $node->layout[Placement::STANDS_FOR] = $authored;
                 }
             }
-            Placement::replace($this->doc, $nodes, $use);
+            (new Placement())->replace($this->doc, $nodes, $use);
         }
         array_splice($list, $at, 1, $nodes);
     }
@@ -560,14 +569,14 @@ final class Expander
         $end = $from + $count;
         for ($at = $from; $at < $end;) {
             $node = $list[$at];
-            if ($node->type === 'snippet_use') {
+            if ($node->kind === NodeType::SnippetUse) {
                 $length = $this->expandUse($list, $at, $node);
                 $end += $length - 1;
                 $at += $length;
 
                 continue;
             }
-            if ($node->type !== 'snippet_definition') {
+            if ($node->kind !== NodeType::SnippetDefinition) {
                 $this->walkNode($node);
             }
             $at++;
@@ -695,7 +704,7 @@ final class Expander
     private static function wrapper(array $copy, ?Attrs $attrs, Node $definition, Node $use): Node
     {
         $inline = ($use->f['mode'] ?? null) !== 'block';
-        $wrapper = new Node($inline ? 'span' : 'paragraph', $copy);
+        $wrapper = Node::of($inline ? NodeType::Span : NodeType::Paragraph, $copy);
         if (!$inline) {
             // C2-H-214: the paragraph of a block use is the use's own element and carries its line; the copy has no position.
             $wrapper->start = $use->start;
@@ -750,7 +759,7 @@ final class Expander
         foreach ($definition->children ?? [] as $child) {
             $copy[] = $this->copy($child);
         }
-        $attrs = $definition->f['attrs'] ?? null;
+        $attrs = $definition->attrs();
         $attrs = $attrs instanceof Attrs ? clone $attrs : null;
         // C2-H-215: under roundtrip a copy that renders as one element carries the carriers itself; any other gets a span.
         $single = $inline && $attrs === null && $this->roundtrip && count($copy) === 1 && $this->rendersAsOne($copy[0])
@@ -842,7 +851,7 @@ final class Expander
         while ($pending !== []) {
             $next = array_pop($pending);
             // A link is marked too: its mark moves out of a use only where the link stands outside that copy (C2-H-215).
-            if ($next->type === 'footnote_ref' || $next->type === 'inline_footnote' || $next->type === 'link') {
+            if ($next->kind === NodeType::FootnoteRef || $next->kind === NodeType::InlineFootnote || $next->kind === NodeType::Link) {
                 $next->layout['snippetMark'] = $this->current;
             }
             array_push($pending, ...self::kids($next));
@@ -885,14 +894,14 @@ final class Expander
         if (isset(self::ONE_ELEMENT[$node->type])) {
             return true;
         }
-        if ($node->type !== 'link') {
+        if ($node->kind !== NodeType::Link) {
             return false;
         }
         $pending = [$node];
         while ($pending !== []) {
             $next = array_pop($pending);
             // A use inside the link may expand to a note that moves out behind it.
-            if ($next->type === 'footnote_ref' || $next->type === 'inline_footnote' || $next->type === 'snippet_use') {
+            if ($next->kind === NodeType::FootnoteRef || $next->kind === NodeType::InlineFootnote || $next->kind === NodeType::SnippetUse) {
                 return false;
             }
             array_push($pending, ...self::kids($next));
@@ -918,11 +927,11 @@ final class Expander
         $out->includeChain = $node->includeChain;
         $out->sourceName = $node->sourceName;
         $out->slotView = $node->slotView;
-        if ($node->type === 'snippet_use') {
+        if ($node->kind === NodeType::SnippetUse) {
             $out->layout['snippetAuthoredUse'] = $node->layout['snippetAuthoredUse'] ?? $node;
         }
         if (!$this->origins) {
-            $out->standsFor = $node;
+            $out->layout[Placement::STANDS_FOR] = $node;
         }
         if ($node->children !== null) {
             $out->children = [];

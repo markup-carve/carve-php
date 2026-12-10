@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -48,11 +48,11 @@ final class NestedBareDotListTest extends TestCase
     #[DataProvider('cases')]
     public function testTheInnerListReadsBack(array $block, string $source): void
     {
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$block]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$block]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->diagnostics);
-        $read = TreeEncoder::decoded(Carve::parse($source));
+        $read = WriterTree::of(Carve::parse($source, null, false));
         $this->assertSame(self::shape([$block]), self::shape(is_array($read['children'] ?? null) ? $read['children'] : []));
     }
 
@@ -75,7 +75,7 @@ final class NestedBareDotListTest extends TestCase
         $this->assertSame("- 1. . . x\n", Writer::format("- . \\. . x\n"));
         $this->assertSame("1. a\n2. . . x\n", Writer::format(". a\n. \\. . x\n"));
         $this->assertSame(". [ ] . . x\n", Writer::format(". [ ] \\. . x\n"));
-        $this->assertSame("1. . . x\n", Carve::importHtml('<ol><li>. . x</li></ol>')->source);
+        $this->assertSame("1. . . x\n", Carve::importDocument('<ol><li>. . x</li></ol>')->source);
     }
 
     /**

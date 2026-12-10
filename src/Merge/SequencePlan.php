@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Merge;
 /**
  * The sibling pairings of both revisions of one list, the order the merged list takes, and the insertions per gap.
  *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  * @internal
  */
 final class SequencePlan
@@ -24,26 +25,27 @@ final class SequencePlan
     public readonly array $theirsMatches;
 
     /**
-     * @var array<int, array<null|bool|int|float|string|array<mixed>|\stdClass>> Insertions of ours by base gap.
+     * @var array<int, array<int, Json>> Insertions of ours by base gap.
      */
     public readonly array $oursGaps;
 
     /**
-     * @var array<int, array<null|bool|int|float|string|array<mixed>|\stdClass>>
+     * @var array<int, array<int, Json>>
      */
     public readonly array $theirsGaps;
 
     /**
-     * @param array<int, null|bool|int|float|string|array<mixed>|\stdClass> $base
-     * @param array<int, null|bool|int|float|string|array<mixed>|\stdClass> $ours
-     * @param array<int, null|bool|int|float|string|array<mixed>|\stdClass> $theirs
+     * @param \MarkupCarve\Carve\Merge\JsonValue $json
+     * @param array<int, Json> $base
+     * @param array<int, Json> $ours
+     * @param array<int, Json> $theirs
      */
-    public function __construct(private readonly array $base, private readonly array $ours, private readonly array $theirs)
+    public function __construct(JsonValue $json, private readonly array $base, private readonly array $ours, private readonly array $theirs)
     {
-        $this->oursMatches = SiblingMatch::of($base, $ours);
-        $this->theirsMatches = SiblingMatch::of($base, $theirs);
-        $this->oursGaps = self::additions($ours, $this->oursMatches, count($base));
-        $this->theirsGaps = self::additions($theirs, $this->theirsMatches, count($base));
+        $this->oursMatches = (new SiblingMatch($json, $base, $ours))->matches();
+        $this->theirsMatches = (new SiblingMatch($json, $base, $theirs))->matches();
+        $this->oursGaps = $this->additions($ours, $this->oursMatches, count($base));
+        $this->theirsGaps = $this->additions($theirs, $this->theirsMatches, count($base));
     }
 
     /**
@@ -54,8 +56,8 @@ final class SequencePlan
         $common = array_keys(array_intersect_key($this->oursMatches, $this->theirsMatches));
         sort($common);
         $shared = array_flip($common);
-        $oursOrder = array_values(array_filter(self::orderOf($this->oursMatches), static fn (int $i): bool => isset($shared[$i])));
-        $theirsOrder = array_values(array_filter(self::orderOf($this->theirsMatches), static fn (int $i): bool => isset($shared[$i])));
+        $oursOrder = array_values(array_filter($this->orderOf($this->oursMatches), static fn (int $i): bool => isset($shared[$i])));
+        $theirsOrder = array_values(array_filter($this->orderOf($this->theirsMatches), static fn (int $i): bool => isset($shared[$i])));
 
         return $oursOrder !== $common && $theirsOrder !== $common && $oursOrder !== $theirsOrder;
     }
@@ -66,8 +68,8 @@ final class SequencePlan
     public function deletedMoves(): array
     {
         return array_values(array_unique([
-            ...self::deletedMovesIn($this->oursMatches, $this->theirsMatches),
-            ...self::deletedMovesIn($this->theirsMatches, $this->oursMatches),
+            ...$this->deletedMovesIn($this->oursMatches, $this->theirsMatches),
+            ...$this->deletedMovesIn($this->theirsMatches, $this->oursMatches),
         ]));
     }
 
@@ -87,14 +89,14 @@ final class SequencePlan
      *
      * @return array<int>
      */
-    private static function deletedMovesIn(array $moving, array $deleting): array
+    private function deletedMovesIn(array $moving, array $deleting): array
     {
-        $order = self::orderOf($moving);
-        if (self::monotone($order)) {
+        $order = $this->orderOf($moving);
+        if ($this->monotone($order)) {
             return [];
         }
-        $forward = self::increasingLengths($order);
-        $backward = self::increasingLengths(array_map(static fn (int $value): int => -$value, array_reverse($order)));
+        $forward = $this->increasingLengths($order);
+        $backward = $this->increasingLengths(array_map(static fn (int $value): int => -$value, array_reverse($order)));
         $longest = max(0, ...$forward);
         $count = count($order);
         $inLongest = [];
@@ -123,7 +125,7 @@ final class SequencePlan
      *
      * @return array<int>
      */
-    private static function increasingLengths(array $order): array
+    private function increasingLengths(array $order): array
     {
         $tails = [];
         $lengths = [];
@@ -165,7 +167,7 @@ final class SequencePlan
      * Anchors are the nearest base siblings both revisions keep, or the list edge; a moving other side must keep
      * them adjacent.
      *
-     * @param array<int, null|bool|int|float|string|array<mixed>|\stdClass> $revision
+     * @param array<int, Json> $revision
      * @param array<int, int> $matches
      * @param array<int, int> $other
      *
@@ -173,8 +175,8 @@ final class SequencePlan
      */
     private function displaced(array $revision, array $matches, array $other): array
     {
-        $otherOrder = self::orderOf($other);
-        if (self::monotone($otherOrder)) {
+        $otherOrder = $this->orderOf($other);
+        if ($this->monotone($otherOrder)) {
             return [];
         }
         $common = array_values(array_filter($otherOrder, static fn (int $index): bool => isset($matches[$index])));
@@ -219,8 +221,8 @@ final class SequencePlan
      */
     public function order(): array
     {
-        $oursOrder = self::orderOf($this->oursMatches);
-        $chosen = self::monotone($oursOrder) ? self::orderOf($this->theirsMatches) : $oursOrder;
+        $oursOrder = $this->orderOf($this->oursMatches);
+        $chosen = $this->monotone($oursOrder) ? $this->orderOf($this->theirsMatches) : $oursOrder;
         $taken = array_flip($chosen);
         $order = $chosen;
         foreach (array_keys($this->base) as $at) {
@@ -237,7 +239,7 @@ final class SequencePlan
      *
      * @return array<int> The base indexes in revision order.
      */
-    private static function orderOf(array $matches): array
+    private function orderOf(array $matches): array
     {
         asort($matches);
 
@@ -247,7 +249,7 @@ final class SequencePlan
     /**
      * @param array<int> $order
      */
-    private static function monotone(array $order): bool
+    private function monotone(array $order): bool
     {
         $count = count($order);
         for ($at = 1; $at < $count; $at++) {
@@ -260,13 +262,13 @@ final class SequencePlan
     }
 
     /**
-     * @param array<int, null|bool|int|float|string|array<mixed>|\stdClass> $revision
+     * @param array<int, Json> $revision
      * @param array<int, int> $matches
      * @param int $baseLength
      *
-     * @return array<int, array<null|bool|int|float|string|array<mixed>|\stdClass>>
+     * @return array<int, array<int, Json>>
      */
-    private static function additions(array $revision, array $matches, int $baseLength): array
+    private function additions(array $revision, array $matches, int $baseLength): array
     {
         $reverse = array_flip($matches);
         $gaps = [];

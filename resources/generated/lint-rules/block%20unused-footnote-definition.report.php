@@ -10,13 +10,13 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['f47f84805dad6fe6'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['f47f84805dad6fe6'] = function (stdClass $record) : mixed {
         return $this->field('text', $record);
     };
-    $functions['64401c30b4863e10'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['64401c30b4863e10'] = function (stdClass $record) : mixed {
         return self::string('[^') . self::string($this->field('node.key', $record)) . self::string(']');
     };
-    $functions['8d2e8c84f134f4e3'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['8d2e8c84f134f4e3'] = function (stdClass $record) : mixed {
         return $this->valueIndexOf(array (
   'index_of' => 
   array (
@@ -39,7 +39,7 @@ return function (): array {
   ),
 ), $record);
     };
-    $functions['b0ae48612844bd69'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['b0ae48612844bd69'] = function (stdClass $record) : mixed {
         $a = $record->start ?? null;
         $b = $this->variable('at', $record);
         if ((is_float($a) && is_nan($a)) || (is_float($b) && is_nan($b))) {
@@ -50,7 +50,7 @@ return function (): array {
         $sum += self::integer($this->variable('at', $record));
         return $sum;
     };
-    $functions['7f2237442ddb5f5c'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['7f2237442ddb5f5c'] = function (stdClass $record) : mixed {
         $a = $record->start ?? null;
         $b = $this->variable('at', $record);
         if ((is_float($a) && is_nan($a)) || (is_float($b) && is_nan($b))) {
@@ -59,10 +59,10 @@ return function (): array {
         $sum = 0;
         $sum += self::integer($record->start ?? null);
         $sum += self::integer($this->variable('at', $record));
-        $sum += self::integer(self::lengthValue($functions['64401c30b4863e10']($record)));
+        $sum += self::integer(self::lengthValue($this->generatedRuleCache['block unused-footnote-definition']['64401c30b4863e10']($record)));
         return $sum;
     };
-    $functions['2956ac81d36a217f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['2956ac81d36a217f'] = function (stdClass $record) : mixed {
         return $this->field('node.key', $record);
     };
 

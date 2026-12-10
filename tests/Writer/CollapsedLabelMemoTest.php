@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -43,6 +43,6 @@ final class CollapsedLabelMemoTest extends TestCase
      */
     private static function tree(string $source): array
     {
-        return TreeEncoder::decoded(Carve::parse($source));
+        return WriterTree::of(Carve::parse($source, null, false));
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -15,7 +16,7 @@ final class FootnoteBacklinkRawBlockTest extends TestCase
 {
     public function testBacklinkJoinsTheParagraphBeforeADroppedRawBlock(): void
     {
-        $html = Carve::toHtml("x[^1]\n\n[^1]: a\n    ```=latex\n    \\x\n    ```\n");
+        $html = Carve::render("x[^1]\n\n[^1]: a\n    ```=latex\n    \\x\n    ```\n");
 
         $this->assertStringContainsString(
             '<p>a<a href="#fnref1" role="doc-backlink" aria-label="Back to reference">↩</a></p>',
@@ -28,12 +29,12 @@ final class FootnoteBacklinkRawBlockTest extends TestCase
     {
         $source = "x[^1] y[^1]\n\n[^1]: a\n\n    ```=latex\n    \\x\n    ```\n\n    ```=typst\n    t\n    ```\n";
 
-        $this->assertStringContainsString('<p>a<a href="#fnref1" role="doc-backlink"', Carve::toHtml($source));
+        $this->assertStringContainsString('<p>a<a href="#fnref1" role="doc-backlink"', Carve::render($source));
     }
 
     public function testARawBlockTheProfileDegradesTakesTheBacklink(): void
     {
-        $html = Carve::toHtml("x[^1]\n\n[^1]: a\n    ```=latex\n    xyz\n    ```\n", ['profile' => 'article']);
+        $html = Carve::render("x[^1]\n\n[^1]: a\n    ```=latex\n    xyz\n    ```\n", ...Opts::render(['profile' => 'article']));
 
         $this->assertStringContainsString("<p>a</p>\n      <p>xyz<a href=\"#fnref1\" role=\"doc-backlink\"", $html);
     }
@@ -49,14 +50,14 @@ final class FootnoteBacklinkRawBlockTest extends TestCase
     #[DataProvider('emptyFormats')]
     public function testAnEmptyRawBlockTheProfileDegradesWritesNothing(string $format): void
     {
-        $html = Carve::toHtml("x[^1]\n\n[^1]: a\n    ```=$format\n    ```\n", ['profile' => 'article']);
+        $html = Carve::render("x[^1]\n\n[^1]: a\n    ```=$format\n    ```\n", ...Opts::render(['profile' => 'article']));
 
         $this->assertStringContainsString('<p>a<a href="#fnref1" role="doc-backlink"', $html);
     }
 
     public function testAnHtmlRawBlockStillTakesItsOwnBacklinkParagraph(): void
     {
-        $html = Carve::toHtml("x[^1]\n\n[^1]: a\n    ```=html\n    <b>h</b>\n    ```\n");
+        $html = Carve::render("x[^1]\n\n[^1]: a\n    ```=html\n    <b>h</b>\n    ```\n");
 
         $this->assertStringContainsString("\n      <p><a href=\"#fnref1\" role=\"doc-backlink\"", $html);
     }

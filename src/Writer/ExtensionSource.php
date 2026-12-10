@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
-use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeEquality;
 
@@ -18,6 +19,11 @@ use MarkupCarve\Carve\Json\TreeEquality;
  */
 final class ExtensionSource
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_LINK_REFERENCE_DEFINITION_ABBREVIATION_DEF = [NodeType::LinkReferenceDefinition, NodeType::AbbreviationDef];
+
     /**
      * Words that no inline construct reads, so their spelling is canonical.
      *
@@ -71,7 +77,7 @@ final class ExtensionSource
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $text The opener, `source.body` and the closer, or `:name[body]`.
      * @param array<mixed> $extensions The registrations of the caller, `[]` for a writer without the extension.
      * @param string $path
@@ -79,11 +85,12 @@ final class ExtensionSource
      *
      * @return bool
      */
-    public static function readsBack(array $node, string $text, array $extensions, ?State $state = null, string $path = ''): bool
+    public static function readsBack(Node $node, string $text, array $extensions, ?State $state = null, string $path = ''): bool
     {
         // The state fixes registrations and link keys for this write. The complete
         // node and spelling distinguish source records with different read-backs.
-        $cacheKey = $state === null || $extensions !== $state->extensions ? '' : serialize([$node, $text]);
+        $fields = (new ReadonlyInput(kinds: true, positions: false, nodeIds: false))->subtree($node);
+        $cacheKey = $state === null || $extensions !== $state->extensions ? '' : serialize([$fields, $text]);
         if ($cacheKey !== '' && strlen($cacheKey) <= 4096) {
             $cached = $state->cachedExtensionReadBack($cacheKey);
             if ($cached !== null) {
@@ -93,7 +100,7 @@ final class ExtensionSource
             $cacheKey = '';
         }
 
-        $result = self::checkReadBack($node, $text, $extensions, $state, $path);
+        $result = self::checkReadBack($fields, $text, $extensions, $state, $path);
         if ($cacheKey !== '') {
             $state->rememberExtensionReadBack($cacheKey, $result);
         }
@@ -102,7 +109,7 @@ final class ExtensionSource
     }
 
     /**
-     * @param array<mixed> $node
+     * @param array<string, mixed> $node The array form of the node.
      * @param string $text
      * @param array<mixed> $extensions
      * @param \MarkupCarve\Carve\Writer\State|null $state
@@ -113,7 +120,7 @@ final class ExtensionSource
     private static function checkReadBack(array $node, string $text, array $extensions, ?State $state, string $path): bool
     {
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
-        $form = Inline::str($source, 'form');
+        $form = self::str($source, 'form');
         $keys = $state === null ? [] : $state->labels;
         $probe = self::withDefinitions($text, $keys) . self::abbreviationsOf($text, $state === null ? [] : $state->abbreviations);
         $state?->chargeRepair($path, 'extension-core', $probe);
@@ -141,16 +148,17 @@ final class ExtensionSource
      */
     private static function isClaimed(array $node, array $source, array $keys): bool
     {
-        $name = Inline::str($source, 'name');
-        $body = Inline::str($source, 'body');
+        $name = self::str($source, 'name');
+        $body = self::str($source, 'body');
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
 
-        return match (Inline::str($source, 'form')) {
-            'fence' => ($node['type'] ?? '') === 'code_block' && ($node['syntax'] ?? '') === $name && ($node['value'] ?? '') === $body,
-            'div' => self::divName($node) === $name && self::isCanonicalDiv($node, Inline::str($source, 'title'), $body, $keys),
-            'inline' => ($node['type'] ?? '') === 'inline_extension' && ($node['name'] ?? '') === $name
+        return match (self::str($source, 'form')) {
+            'fence' => ($node['type'] ?? null) === NodeType::CodeBlock && ($node['syntax'] ?? '') === $name
+                && ($node['value'] ?? '') === $body,
+            'div' => self::divName($node) === $name && self::isCanonicalDiv($node, self::str($source, 'title'), $body, $keys),
+            'inline' => ($node['type'] ?? null) === NodeType::InlineExtension && ($node['name'] ?? '') === $name
                 && self::inlineBody($name, $children) === $body,
-            'leaf' => ($node['type'] ?? '') === 'leaf_extension' && ($node['name'] ?? '') === $name
+            'leaf' => ($node['type'] ?? null) === NodeType::LeafExtension && ($node['name'] ?? '') === $name
                 && self::leafBody($name, $children) === $body,
             default => false,
         };
@@ -172,7 +180,7 @@ final class ExtensionSource
         if ($title === '' || self::isPlainTitle($title)) {
             return Writer::writeBlocks($children, ['linkKeys' => $keys]) === $body;
         }
-        $core = ['type' => 'div', 'title' => $node['title'] ?? [], 'children' => $children];
+        $core = ['type' => NodeType::Div, 'title' => $node['title'] ?? [], 'children' => $children];
 
         return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys])) === [$title, $body];
     }
@@ -184,14 +192,14 @@ final class ExtensionSource
      */
     private static function divName(array $node): ?string
     {
-        $type = $node['type'] ?? '';
-        if ($type === 'admonition' || $type === 'directive') {
-            return Inline::str($node, 'kind');
+        $type = $node['type'] ?? null;
+        if ($type === NodeType::Admonition || $type === NodeType::Directive) {
+            return self::str($node, 'kind');
         }
         $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
         $classes = is_array($attrs['classes'] ?? null) ? $attrs['classes'] : [];
 
-        return $type === 'div' && is_string($classes[0] ?? null) ? $classes[0] : null;
+        return $type === NodeType::Div && is_string($classes[0] ?? null) ? $classes[0] : null;
     }
 
     /**
@@ -204,9 +212,9 @@ final class ExtensionSource
      */
     private static function inlineBody(string $name, array $children): string
     {
-        $core = ['type' => 'inline_extension', 'name' => $name, 'children' => $children];
+        $core = ['type' => NodeType::InlineExtension, 'name' => $name, 'children' => $children];
 
-        return substr(rtrim(Writer::writeBlocks([['type' => 'paragraph', 'children' => [$core]]]), "\n"), strlen($name) + 2, -1);
+        return substr(rtrim(Writer::writeBlocks([['type' => NodeType::Paragraph, 'children' => [$core]]]), "\n"), strlen($name) + 2, -1);
     }
 
     /**
@@ -219,7 +227,7 @@ final class ExtensionSource
      */
     private static function leafBody(string $name, array $children): string
     {
-        $core = ['type' => 'leaf_extension', 'name' => $name, 'children' => $children];
+        $core = ['type' => NodeType::LeafExtension, 'name' => $name, 'children' => $children];
 
         return substr(rtrim(Writer::writeBlocks([$core]), "\n"), strlen($name) + 3, -1);
     }
@@ -236,10 +244,20 @@ final class ExtensionSource
         if ($state !== null) {
             ++$state->extensionReadBackParses;
         }
-        $options = $extensions === [] ? [] : ['extensions' => $extensions];
-        $tree = json_decode(Carve::toJson($text, $options), true, 100000);
+        $compare = $state->compare ?? new CompareSession(new TextWriteContext());
 
-        return is_array($tree) ? $tree : [];
+        return $compare->tree($compare->unpositioned($text, $extensions === [] ? [] : ['extensions' => $extensions]));
+    }
+
+    /**
+     * A string field of a decoded value, empty where it holds none.
+     *
+     * @param array<mixed> $value
+     * @param string $field
+     */
+    private static function str(array $value, string $field): string
+    {
+        return (new NodeRead())->stringOf($value[$field] ?? null) ?? '';
     }
 
     /**
@@ -307,7 +325,7 @@ final class ExtensionSource
         $content = array_values(array_filter(
             $children,
             static fn ($node): bool => !is_array($node)
-                || !in_array($node['type'] ?? '', ['link_reference_definition', 'abbreviation_def'], true),
+                || !in_array($node['type'] ?? null, self::KINDS_LINK_REFERENCE_DEFINITION_ABBREVIATION_DEF, true),
         ));
 
         return count($content) === 1 && is_array($content[0]) ? $content[0] : null;
@@ -321,7 +339,7 @@ final class ExtensionSource
     private static function onlyInline(array $tree): ?array
     {
         $paragraph = self::only($tree);
-        if ($paragraph === null || ($paragraph['type'] ?? '') !== 'paragraph') {
+        if ($paragraph === null || ($paragraph['type'] ?? null) !== NodeType::Paragraph) {
             return null;
         }
 
@@ -343,7 +361,7 @@ final class ExtensionSource
         if (
             ($source['form'] ?? null) === 'fence' && is_array($fallback) && count($fallback) === 1
             && is_array($fallback[0] ?? null)
-            && ($fallback[0]['type'] ?? null) === 'code_block' && isset($fallback[0]['caption'])
+            && ($fallback[0]['type'] ?? null) === NodeType::CodeBlock && isset($fallback[0]['caption'])
         ) {
             unset($fallback[0]['caption']);
             $node['fallback'] = $fallback;

@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Html\Typed;
+
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Generated\OptionsConverter;
+use MarkupCarve\Carve\Html\Typed\Diff\DiffMarkup;
+use MarkupCarve\Carve\Html\Typed\Diff\DiffProfileBlocks;
+use MarkupCarve\Carve\Html\Typed\Diff\TypedDiffRenderer;
+use MarkupCarve\Carve\Options;
+
+/**
+ * C2-H-219: `renderDiff` of two trees, read from the readonly nodes of their render views.
+ *
+ * @internal
+ */
+final class ReadonlyDiff
+{
+    /**
+     * @return string|null Null for the engine path.
+     */
+    public function of(Document $before, Document $after, ?TypedOptions $options): ?string
+    {
+        $opts = $options === null
+            ? Options::from([], ['parse', 'resolve', 'render'])
+            : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render']);
+        $views = new ReadonlyRenderView();
+        $next = new TypedHtmlRenderer($opts);
+        if (!$next->supports()) {
+            return null;
+        }
+        $before = $views->diffView($before, $opts);
+        $after = $before === null ? null : $views->diffView($after, $opts);
+        if ($before === null || $after === null) {
+            return null;
+        }
+        $markup = new DiffMarkup();
+        $old = new TypedHtmlRenderer($this->oldOptions($opts, $markup));
+        try {
+            // C2-H-219: the blocks are compared in the form the profile writes them (C2-H-165).
+            $before = (new DiffProfileBlocks($old))->of($before, false);
+            $after = (new DiffProfileBlocks($next))->of($after, true);
+        } catch (UnsupportedNode) {
+            return null;
+        }
+
+        return (new TypedDiffRenderer($before, $after, $old, $next, $markup))->render();
+    }
+
+    /**
+     * C2-H-222: an old-only region writes no raw HTML, carriers or source lines, and host HTML as text.
+     */
+    private function oldOptions(Options $opts, DiffMarkup $markup): Options
+    {
+        $old = clone $opts;
+        $old->rawHtml = false;
+        $old->roundtrip = false;
+        $old->sourceLines = false;
+        $host = $opts->typedCodeBlockRenderer;
+        if ($host !== null) {
+            $old->typedCodeBlockRenderer = static function (CodeBlock $node, string $default) use ($host, $markup): ?string {
+                $html = $host($node, $default);
+                if ($html !== null && !is_string($html)) {
+                    throw new CarveOptionError('codeBlockRenderer', 'returned a value that is neither text nor nothing');
+                }
+
+                return $html === null ? null : $markup->escapeHost($html);
+            };
+        }
+
+        return $old;
+    }
+}

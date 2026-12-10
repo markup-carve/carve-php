@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\Content;
 use MarkupCarve\Carve\Inline\Delimiters;
+use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Inline\TokenList;
-use MarkupCarve\Carve\Node as CarveNode;
 
 /**
  * C2-I-118: paired inline events of one paragraph, before the finisher builds its inline tree.
@@ -19,6 +20,16 @@ use MarkupCarve\Carve\Node as CarveNode;
  */
 final class Counter
 {
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_EMPHASIS_STRONG_LINK = [NodeType::Emphasis, NodeType::Strong, NodeType::Link];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_SOFT_BREAK_HARD_BREAK = [NodeType::SoftBreak, NodeType::HardBreak];
+
     /**
      * @param list<string> $lines
      *
@@ -65,15 +76,14 @@ final class Counter
                 continue;
             }
             if (
-                ($item[0] ?? null) !== Scanner::NODE || !($item[1] ?? null) instanceof CarveNode
+                ($item[0] ?? null) !== Scanner::NODE || !($item[1] ?? null) instanceof InlineBuilder
                 || !is_int($item[2] ?? null) || !is_int($item[3] ?? null)
             ) {
                 return false;
             }
             $node = $item[1];
             if (in_array($node->type, ['emphasis', 'strong', 'link'], true)) {
-                $key = $node->type === 'link' && is_string($node->f['key'] ?? null)
-                    ? Chars::fold($node->f['key']) : null;
+                $key = $node->type === 'link' && $node->key !== null ? Chars::fold($node->key) : null;
                 $pairs[] = [$node->type, $item[2], $item[3], $key];
             } elseif (!in_array($node->type, ['soft_break', 'hard_break'], true)) {
                 return false;
@@ -91,23 +101,23 @@ final class Counter
      */
     public static function treePairs(Node $paragraph): ?array
     {
-        if ($paragraph->type !== 'paragraph') {
+        if ($paragraph->kind !== NodeType::Paragraph) {
             return null;
         }
         $pairs = [];
         $pending = $paragraph->children();
         while (($node = array_pop($pending)) !== null) {
-            if (in_array($node->type, ['emphasis', 'strong', 'link'], true)) {
+            if (in_array($node->kind, self::KINDS_EMPHASIS_STRONG_LINK, true)) {
                 if ($node->start === null || $node->end === null) {
                     return null;
                 }
-                $key = $node->type === 'link' ? $node->string('key') : null;
+                $key = $node->kind === NodeType::Link ? $node->string('key') : null;
                 $pairs[] = [$node->type, $node->start, $node->end, $key];
-            } elseif ($node->type === 'text') {
+            } elseif ($node->kind === NodeType::Text) {
                 if (str_contains($node->value ?? '', "\n")) {
                     return null;
                 }
-            } elseif (!in_array($node->type, ['soft_break', 'hard_break'], true)) {
+            } elseif (!in_array($node->kind, self::KINDS_SOFT_BREAK_HARD_BREAK, true)) {
                 return null;
             }
             foreach ($node->children() as $child) {
@@ -124,19 +134,19 @@ final class Counter
      */
     public static function treePairCount(Node $paragraph): ?int
     {
-        if ($paragraph->type !== 'paragraph') {
+        if ($paragraph->kind !== NodeType::Paragraph) {
             return null;
         }
         $count = 0;
         $pending = $paragraph->children();
         while (($node = array_pop($pending)) !== null) {
-            if (in_array($node->type, ['emphasis', 'strong', 'link'], true)) {
+            if (in_array($node->kind, self::KINDS_EMPHASIS_STRONG_LINK, true)) {
                 $count++;
-            } elseif ($node->type === 'text') {
+            } elseif ($node->kind === NodeType::Text) {
                 if (str_contains($node->value ?? '', "\n")) {
                     return null;
                 }
-            } elseif (!in_array($node->type, ['soft_break', 'hard_break'], true)) {
+            } elseif (!in_array($node->kind, self::KINDS_SOFT_BREAK_HARD_BREAK, true)) {
                 return null;
             }
             foreach ($node->children() as $child) {
@@ -149,11 +159,11 @@ final class Counter
 
     public static function modeledTree(Node $node): bool
     {
-        $fields = match ($node->type) {
-            'paragraph', 'emphasis', 'strong' => ['type', 'pos'],
-            'link' => ['type', 'pos', 'key', 'namespace', 'refForm'],
-            'text' => ['type', 'pos', 'value'],
-            'soft_break', 'hard_break' => ['type', 'pos'],
+        $fields = match ($node->kind) {
+            NodeType::Paragraph, NodeType::Emphasis, NodeType::Strong => ['type', 'pos'],
+            NodeType::Link => ['type', 'pos', 'key', 'namespace', 'refForm'],
+            NodeType::Text => ['type', 'pos', 'value'],
+            NodeType::SoftBreak, NodeType::HardBreak => ['type', 'pos'],
             default => null,
         };
         if ($fields === null || array_diff(array_keys($node->fieldMap()), $fields) !== []) {
@@ -170,7 +180,7 @@ final class Counter
 
     public static function shortcutReferenceForms(Node $node): bool
     {
-        if ($node->type === 'link' && $node->string('refForm') !== 'collapsed') {
+        if ($node->kind === NodeType::Link && $node->string('refForm') !== 'collapsed') {
             return false;
         }
         foreach ($node->children() as $child) {

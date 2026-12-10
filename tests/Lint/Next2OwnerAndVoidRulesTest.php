@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Lint;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\Glossary;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -56,7 +57,7 @@ final class Next2OwnerAndVoidRulesTest extends TestCase
     {
         $source = "1. ::::\n    >\n";
         $actual = array_values(array_map(
-            static fn ($diagnostic): array => [$diagnostic->code, $diagnostic->startOffset, $diagnostic->endOffset],
+            static fn ($diagnostic): array => [$diagnostic->code, $diagnostic->range?->startOffset, $diagnostic->range?->endOffset],
             array_filter(Carve::lint($source), static fn ($diagnostic): bool => in_array(
                 $diagnostic->code,
                 ['list-item-block-overindented', 'block-opener-overindented'],
@@ -74,6 +75,6 @@ final class Next2OwnerAndVoidRulesTest extends TestCase
      */
     private static function codes(string $source, array $options = []): array
     {
-        return array_map(static fn ($diagnostic): string => $diagnostic->code, Carve::lint($source, $options));
+        return array_map(static fn ($diagnostic): string => $diagnostic->code, Carve::lint($source, Opts::of($options)));
     }
 }

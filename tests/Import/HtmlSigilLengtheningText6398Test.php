@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -16,7 +17,7 @@ final class HtmlSigilLengtheningText6398Test extends TestCase
 {
     public function testHtmlImport(): void
     {
-        $result = Carve::importHtml("<p>{<span class=\"tag\"><strong>#ins</strong></span>ztall .featured}\n## Setup</p>");
+        $result = Carve::importDocument("<p>{<span class=\"tag\"><strong>#ins</strong></span>ztall .featured}\n## Setup</p>");
 
         self::assertSame("\\{#insztall .featured}\n## Setup\n", $result->source);
         self::assertSame(['field-unspellable', 'field-unspellable'], $result->codes());
@@ -60,11 +61,11 @@ final class HtmlSigilLengtheningText6398Test extends TestCase
     #[DataProvider('cases')]
     public function testWriter(array $inlines, string $source, array $paths): void
     {
-        $result = Carve::writeWithDiagnostics([
+        $result = Carve::writeWithDiagnostics(Opts::doc([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [['type' => 'paragraph', 'children' => $inlines]],
-        ]);
+        ]));
 
         self::assertSame($source, $result->source);
         self::assertSame(

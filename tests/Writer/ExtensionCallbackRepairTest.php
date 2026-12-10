@@ -6,8 +6,11 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Spoiler;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 use WeakReference;
@@ -18,10 +21,10 @@ final class ExtensionCallbackRepairTest extends TestCase
     {
         $source = "  e\\]*{.c}}\\[f](x)[][k\\\\[] l](x){.c}[a\n  e\\]*}\\[f](x)[k\\\\[] l](x){.c}[a\n\n[x]: /u";
 
-        $result = Carve::formatWithDiagnostics($source, ['extensions' => [Spoiler::bundle()]]);
+        $result = Carve::formatWithDiagnostics($source, Opts::of(['extensions' => [Spoiler::bundle()]]));
 
         $this->assertSame([], $result->diagnostics);
-        $this->assertSame($result->source, Carve::format($result->source, ['extensions' => [Spoiler::bundle()]]));
+        $this->assertSame($result->source, Carve::format($result->source, Opts::of(['extensions' => [Spoiler::bundle()]])));
     }
 
     public function testRepairReleasesCallbackCapturesAfterTheWrite(): void
@@ -32,13 +35,13 @@ final class ExtensionCallbackRepairTest extends TestCase
         $extension = new ExtensionDefinition(
             'review.example',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'review'],
+            matcher: new Matcher(ClaimForm::Inline, 'review'),
             transform: static function (Claim $claim) use ($owner): null {
                 return null;
             },
         );
 
-        Carve::formatWithDiagnostics($source, ['extensions' => [Spoiler::bundle(), $extension]]);
+        Carve::formatWithDiagnostics($source, Opts::of(['extensions' => [Spoiler::bundle(), $extension]]));
         unset($owner, $extension);
         gc_collect_cycles();
 

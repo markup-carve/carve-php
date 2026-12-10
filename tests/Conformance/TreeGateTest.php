@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Conformance;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\SchemaValidator;
-use MarkupCarve\Carve\Json\TreeError;
+use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\HeldRefusedTrees;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\PositionChecker;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -20,6 +22,20 @@ use stdClass;
  */
 final class TreeGateTest extends TestCase
 {
+    /**
+     * @var array
+     */
+    private const SCHEMA_REASONS = [
+        TreeErrorReason::InvalidEnvelope,
+        TreeErrorReason::InvalidExtension,
+        TreeErrorReason::InvalidValue,
+        TreeErrorReason::MisplacedNode,
+        TreeErrorReason::NotATree,
+        TreeErrorReason::UnknownField,
+        TreeErrorReason::UnknownNodeType,
+        TreeErrorReason::UnsupportedVersion,
+    ];
+
     /**
      * @return array<string, array{0: string, 1: array<string, mixed>, 2: array<string, string>}>
      */
@@ -65,6 +81,7 @@ final class TreeGateTest extends TestCase
 
     public function testHeldRefusedTreesAreStillAccepted(): void
     {
+        $this->assertSame([], array_diff_key(HeldRefusedTrees::IDS, Corpus::refusedTrees()), 'A held id names no refused tree');
         foreach (Corpus::refusedTrees() as $id => $entry) {
             if (isset(HeldRefusedTrees::IDS[$id])) {
                 HeldRefusedTrees::assertStillAccepted($id, $entry['tree']);
@@ -76,7 +93,7 @@ final class TreeGateTest extends TestCase
     {
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'extensions' => [['name' => 'org.example.case', 'version' => '1', 'required' => false, 'slots' => []]],
             'children' => [
                 [
@@ -96,8 +113,10 @@ final class TreeGateTest extends TestCase
         $tree['children'][0]['payload'][1]['value'] .= 'y';
         try {
             TreeReader::read(json_encode($tree, JSON_THROW_ON_ERROR));
-        } catch (TreeError $error) {
-            $this->assertSame('extension-payload-bytes', $error->reason);
+        } catch (CarveTreeError $error) {
+            $this->assertSame(TreeErrorReason::InvalidExtension, $error->reason);
+            $this->assertSame('/children/0/payload', $error->path);
+            $this->assertStringStartsWith('extension-payload-bytes', $error->getMessage());
 
             return;
         }
@@ -157,7 +176,7 @@ final class TreeGateTest extends TestCase
         $options = $entry['options'] ?? [];
         $includes = is_array($options['includes'] ?? null) ? $options['includes'] : [];
         $options['includes'] = $includes + ['resolver' => $resolver];
-        $json = Carve::toJson($entry['source'], $options);
+        $json = Carve::encodeTree(Carve::parse($entry['source'], Opts::of($options)));
         $tree = json_decode($json, true, 4096, JSON_THROW_ON_ERROR);
         $this->assertSame(Corpus::sorted($entry['tree']), Corpus::sorted($tree));
         $this->assertSame([], (new PositionChecker($entry['source'], $files))->failures($tree));
@@ -176,7 +195,7 @@ final class TreeGateTest extends TestCase
     #[DataProvider('sources')]
     public function testC2A139TreeMeetsSchemaAndPositions(string $source, array $options, array $files): void
     {
-        $json = Carve::toJson($source, $options);
+        $json = Carve::encodeTree(Carve::parse($source, Opts::of($options)));
         $schema = self::schema();
         $validator = new SchemaValidator($schema);
         $this->assertTrue($validator->valid(json_decode($json, false), $schema), implode("\n", array_slice($validator->errors, -3)));
@@ -226,8 +245,13 @@ final class TreeGateTest extends TestCase
     {
         try {
             TreeReader::read(json_encode($entry['tree'], JSON_THROW_ON_ERROR));
-        } catch (TreeError $error) {
-            $this->assertSame($entry['refusedBy'] === 'schema', $error->reason === 'schema', $error->getMessage());
+        } catch (CarveTreeError $error) {
+            // A schema refusal carries the validator's first error, `$.path: keyword`, as its detail.
+            $bySchema = str_starts_with($error->getMessage(), '$');
+            $this->assertSame($entry['refusedBy'] === 'schema', $bySchema, $error->getMessage());
+            if ($bySchema) {
+                $this->assertContains($error->reason, self::SCHEMA_REASONS, $error->getMessage());
+            }
 
             return;
         }
@@ -238,7 +262,8 @@ final class TreeGateTest extends TestCase
     {
         $plain = static function (string $id): mixed {
             $example = Corpus::examples()[$id];
-            $tree = json_decode(Carve::toJson($example['input'], $example['options']), true, 4096, JSON_THROW_ON_ERROR);
+            $json = Carve::encodeTree(Carve::parse($example['input'], Opts::of($example['options'])));
+            $tree = json_decode($json, true, 4096, JSON_THROW_ON_ERROR);
             unset($tree['srcByteLength']);
 
             return Corpus::sorted(Corpus::withoutPositions($tree));

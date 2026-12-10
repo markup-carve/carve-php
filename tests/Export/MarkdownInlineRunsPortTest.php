@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use League\CommonMark\CommonMarkConverter;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Strong;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -62,8 +65,7 @@ final class MarkdownInlineRunsPortTest extends TestCase
         $rows = json_decode((string)file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
         self::assertCount(68, $rows);
         foreach ($rows as $row) {
-            $document = Carve::migrateTree($row['document'])['document'];
-            $tree = $document instanceof Node ? $document : Carve::decodeTree((string)json_encode($document));
+            $tree = Carve::migrateTree((string)json_encode($row['document']))->tree;
             self::assertSame($row['markdown'], Carve::writeTo('markdown', $tree), $row['template'] . '/' . $row['name']);
         }
     }
@@ -162,7 +164,7 @@ final class MarkdownInlineRunsPortTest extends TestCase
         $markdown = Carve::writeTo('markdown', $tree);
 
         self::assertSame("**<em>*x*</em>**\n", $markdown);
-        self::assertSame(self::sourceMarks($tree->children[0]->children ?? []), self::markTree($markdown));
+        self::assertSame(self::sourceMarks(self::inlines($tree)), self::markTree($markdown));
     }
 
     public function testNestedMarkHierarchyAcrossNearbyShapes(): void
@@ -182,7 +184,7 @@ final class MarkdownInlineRunsPortTest extends TestCase
                         . ($mask % 3 === 0 ? ' z' : '');
                     $tree = Carve::parse($source);
                     self::assertSame(
-                        self::sourceMarks($tree->children[0]->children ?? []),
+                        self::sourceMarks(self::inlines($tree)),
                         self::markTree(Carve::writeTo('markdown', $tree)),
                         $source,
                     );
@@ -196,11 +198,15 @@ final class MarkdownInlineRunsPortTest extends TestCase
     public function testCodeBlockInATableCellExportsItsText(): void
     {
         // carve-js 0.1.17 test/a-block-cell-contributes-content-not-spelling.test.ts (carve-js#5814).
-        $tree = Carve::parse("|= H |\n| x |");
-        $cell = self::bodyCell($tree);
-        $code = new Node('code_block', []);
-        $code->f = ['value' => "first\nsecond\n", 'syntax' => 'js'];
-        $cell->children = [$code];
+        $tree = json_decode(Carve::encodeTree(Carve::parse("|= H |\n| x |")), true, 512, JSON_THROW_ON_ERROR);
+        foreach ($tree['children'][0]['children'] as $s => $section) {
+            if ($section['type'] === 'table_body') {
+                $tree['children'][0]['children'][$s]['children'][0]['children'][0]['children'] = [
+                    ['type' => 'code_block', 'value' => "first\nsecond\n", 'syntax' => 'js'],
+                ];
+            }
+        }
+        $tree = Carve::decodeTree((string)json_encode($tree));
 
         self::assertSame("| H |\n| --- |\n| first second |\n", Carve::writeTo('markdown', $tree));
     }
@@ -220,16 +226,16 @@ final class MarkdownInlineRunsPortTest extends TestCase
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
      */
     private static function sourceMarks(array $nodes): string
     {
         $marks = [];
         foreach ($nodes as $node) {
-            if ($node->type === 'emphasis' || $node->type === 'strong') {
-                $name = $node->type === 'emphasis' ? 'emph' : 'strong';
+            if ($node instanceof Emphasis || $node instanceof Strong) {
+                $name = $node instanceof Emphasis ? 'emph' : 'strong';
                 $marks[] = '+' . $name;
-                $marks[] = self::sourceMarks($node->children ?? []);
+                $marks[] = self::sourceMarks($node->children);
                 $marks[] = '-' . $name;
             }
         }
@@ -237,14 +243,13 @@ final class MarkdownInlineRunsPortTest extends TestCase
         return implode(' ', array_filter($marks, fn (string $m): bool => $m !== ''));
     }
 
-    private static function bodyCell(Node $tree): Node
+    /**
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    private static function inlines(Document $tree): array
     {
-        foreach ($tree->children[0]->children ?? [] as $section) {
-            $row = $section->children[0] ?? null;
-            if ($section->type === 'table_body' && $row !== null && isset($row->children[0])) {
-                return $row->children[0];
-            }
-        }
-        self::fail('expected a table body');
+        $first = $tree->children[0] ?? null;
+
+        return $first instanceof Paragraph ? $first->children : [];
     }
 }

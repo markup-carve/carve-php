@@ -18,25 +18,20 @@ final class SlotOrder
      */
     private const RANK = ['title' => 0, 'children' => 1, 'caption' => 2];
 
-    /**
-     * @param array<mixed>|null $tree
-     */
-    public function __construct(private ?array $tree)
+    public function __construct(private ?DeclaredSlots $slots)
     {
     }
 
     /**
-     * Whether `$path` stands behind `$previous`.
+     * Whether pointer `$a` stands behind pointer `$b`, both split at their slashes.
      *
-     * @param string $path
-     * @param string $previous
+     * @param array<string> $a
+     * @param array<string> $b
      *
      * @return bool
      */
-    public function after(string $path, string $previous): bool
+    public function follows(array $a, array $b): bool
     {
-        $a = explode('/', $path);
-        $b = explode('/', $previous);
         $n = min(count($a), count($b));
         for ($k = 0; $k < $n; $k++) {
             if ($a[$k] === $b[$k]) {
@@ -69,35 +64,14 @@ final class SlotOrder
         if (end($prefix) !== 'slots') {
             return null;
         }
-        $declared = $this->declaredSlots(array_slice($prefix, 0, -1));
+        $declared = $this->slots?->of(array_slice($prefix, 0, -1)) ?? [];
         $i = array_search(self::unescape($x), $declared, true);
         $j = array_search(self::unescape($y), $declared, true);
 
         return $i === false || $j === false ? null : $i <=> $j;
     }
 
-    /**
-     * @param array<string> $segments The pointer of an extension node.
-     *
-     * @return array<mixed>
-     */
-    private function declaredSlots(array $segments): array
-    {
-        $node = $this->tree;
-        foreach (array_slice($segments, 1) as $segment) {
-            $node = is_array($node) ? $node[ctype_digit($segment) ? (int)$segment : self::unescape($segment)] ?? null : null;
-        }
-        $name = is_array($node) ? $node['name'] ?? null : null;
-        foreach ((array)($this->tree['extensions'] ?? []) as $declaration) {
-            if (is_array($declaration) && ($declaration['name'] ?? null) === $name && is_array($declaration['slots'] ?? null)) {
-                return $declaration['slots'];
-            }
-        }
-
-        return [];
-    }
-
-    private static function unescape(string $segment): string
+    public static function unescape(string $segment): string
     {
         return str_replace(['~1', '~0'], ['/', '~'], $segment);
     }

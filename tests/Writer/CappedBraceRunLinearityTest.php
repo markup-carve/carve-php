@@ -20,7 +20,7 @@ final class CappedBraceRunLinearityTest extends TestCase
         $this->assertSame(56, substr_count($source, '[r]{}\\{=x}'));
         $this->assertSame(200, substr_count($source, '[r]{}{=x}'));
         $this->assertStringEndsWith("[r]{}\\{=x} [r]{}{=x}\n", $source);
-        $this->assertSame(256, preg_match_all('/"type":\s*"span"/', Carve::toJson($source)));
+        $this->assertSame(256, preg_match_all('/"type":\s*"span"/', Carve::encodeTree(Carve::parse($source))));
     }
 
     public function testBelowTheCapNoBraceIsEscaped(): void
@@ -39,6 +39,6 @@ final class CappedBraceRunLinearityTest extends TestCase
             $children[] = ['type' => 'text', 'value' => '{=x} '];
         }
 
-        return ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
+        return ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
     }
 }

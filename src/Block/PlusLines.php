@@ -49,8 +49,8 @@ trait PlusLines
             return $p->marker ? $this->markerNext($p, $ls, $le) : $this->standaloneNext($p, $ls, $le);
         }
         if (
-            $this->region !== null || $ls === $le || $this->s[$ls] !== '+'
-            || LineShapes::trimEnd($this->s, $ls + 1, $le) !== $ls + 1
+            $this->region !== null || $ls === $le || $this->source[$ls] !== '+'
+            || LineShapes::trimEnd($this->source, $ls + 1, $le) !== $ls + 1
         ) {
             return false;
         }
@@ -69,7 +69,7 @@ trait PlusLines
         $top = count($this->stack) - 1;
         $host = $this->stack[$top];
         $reason = null;
-        $first = str_starts_with($this->s, "\u{FEFF}") ? 3 : 0;
+        $first = str_starts_with($this->source, "\u{FEFF}") ? 3 : 0;
         if ($ls <= $first) {
             $reason = PlusEvent::OTHER;
         } elseif ($this->blankAbove($ls)) {
@@ -91,7 +91,7 @@ trait PlusLines
 
     private function standaloneNext(PlusPending $p, int $ls, int $le): bool
     {
-        $s = $this->s;
+        $s = $this->source;
         $this->ls = $ls;
         $this->le = $le;
         $j = $ls + strspn($s, " \t", $ls, $le - $ls);
@@ -119,7 +119,7 @@ trait PlusLines
         } else {
             $this->blankLine($p->host);
         }
-        $this->region = PlusRegion::build($this->stack, $p->host, $event);
+        $this->region = new PlusRegion($this->stack, $p->host, $event);
         $this->region->closedAtStart = $this->closed;
         foreach ($p->comments as [$a, $b]) {
             $this->feed($a, $b);
@@ -149,7 +149,7 @@ trait PlusLines
 
     private function markerNext(PlusPending $p, int $ls, int $le): bool
     {
-        $s = $this->s;
+        $s = $this->source;
         $this->ls = $ls;
         $this->le = $le;
         $j = $ls + strspn($s, " \t", $ls, $le - $ls);
@@ -172,7 +172,7 @@ trait PlusLines
         $this->plus = null;
         $event = new PlusEvent(true, $p->ls, $p->le, $p->at);
         $this->plusEvents[] = $event;
-        $region = PlusRegion::build($this->stack, $p->host, $event);
+        $region = new PlusRegion($this->stack, $p->host, $event);
         $region->closedAtStart = $this->closed;
         $this->region = $region;
         $event->lines[] = [$ls, $le];
@@ -234,7 +234,7 @@ trait PlusLines
      */
     private function markerPlus(int $content): bool
     {
-        $s = $this->s;
+        $s = $this->source;
         if (
             $this->region !== null || $this->plus !== null || $content >= $this->le || $s[$content] !== '+'
             || LineShapes::trimEnd($s, $content + 1, $this->le) !== $content + 1
@@ -262,7 +262,7 @@ trait PlusLines
     {
         $r = $this->region;
         assert($r !== null);
-        $j = $ls + strspn($this->s, " \t", $ls, $le - $ls);
+        $j = $ls + strspn($this->source, " \t", $ls, $le - $ls);
         $body = $this->regionBodyOpen($r);
         if (($j >= $le && !$body) || (!$body && $j < $le && $r->target !== null && $this->continuesList($r->host, $ls, $le))) {
             $this->endRegion($ls, $le);
@@ -406,7 +406,7 @@ trait PlusLines
             return false;
         }
         if (
-            LineShapes::caption($this->s, $j, $this->le) >= 0
+            LineShapes::caption($this->source, $j, $this->le) >= 0
             && ($this->leaf === $target || in_array($target, $this->stack, true)
                 || ($this->closed === $target && $this->captionable($target)))
         ) {
@@ -481,7 +481,7 @@ trait PlusLines
 
     private function commentOnly(int $j): bool
     {
-        $s = $this->s;
+        $s = $this->source;
 
         return $s[$j] === '%' && $j + 1 < $this->le && $s[$j + 1] === '%' && ($j + 2 >= $this->le || $s[$j + 2] !== '%');
     }
@@ -496,10 +496,10 @@ trait PlusLines
     private function blankAbove(int $ls): bool
     {
         $end = $ls - 1;
-        $start = $end > 0 ? strrpos($this->s, "\n", $end - 1 - strlen($this->s)) : false;
+        $start = $end > 0 ? strrpos($this->source, "\n", $end - 1 - strlen($this->source)) : false;
         $start = $start === false ? 0 : $start + 1;
 
-        return strspn($this->s, " \t>\r", $start, $end - $start) === $end - $start;
+        return strspn($this->source, " \t>\r", $start, $end - $start) === $end - $start;
     }
 
     private function insideItemOrQuote(): bool

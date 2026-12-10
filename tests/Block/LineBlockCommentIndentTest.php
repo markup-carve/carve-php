@@ -31,7 +31,7 @@ final class LineBlockCommentIndentTest extends TestCase
     #[DataProvider('rows')]
     public function testCommentValue(string $source, string $value): void
     {
-        $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
         $this->assertIsArray($tree);
         $this->assertSame([$value], self::comments($tree));
     }

@@ -36,7 +36,7 @@ final class FmtCommandTest extends TestCase
     public function testC2W100FmtWritesTheCanonicalForm(): void
     {
         $this->assertSame([0, "- a\n- b\n", ''], self::call(['fmt'], "-   a\n-   b"));
-        $this->assertSame([0, "- a\n", ''], self::call(['format'], '-  a'));
+        $this->assertSame([0, "- a\n", ''], self::call(['fmt'], '-  a'));
     }
 
     public function testC2W100CheckPrintsTheFirstChangedLine(): void
@@ -63,7 +63,7 @@ final class FmtCommandTest extends TestCase
 
     public function testC2W100FromAst(): void
     {
-        $this->assertSame([0, "a\n", ''], self::call(['fmt', '--from-ast'], Carve::toJson('a')));
+        $this->assertSame([0, "a\n", ''], self::call(['fmt', '--from-ast'], Carve::encodeTree(Carve::parse('a'))));
     }
 
     public function testC2W101Failures(): void

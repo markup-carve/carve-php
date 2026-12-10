@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * Internal engine type.
  *
@@ -349,7 +351,7 @@ final class Chain
             $this->kind,
         );
         $placed = array_slice($this->candidates, $this->next, $size);
-        Round::addEscapes($w, $placed);
+        $w->roundState()->addEscapes($placed);
         $round += $size;
         $w->shared->parses += $size;
         $w->shared->chars += $charged;
@@ -358,7 +360,7 @@ final class Chain
         $pass->skipped[1] += $charged;
         foreach ($placed as $escape) {
             foreach ($pattern as $holds) {
-                PassMemo::logTrials($w, $holds ? [$escape] : []);
+                $w->passMemoState()->logTrials($holds ? [$escape] : []);
             }
         }
     }
@@ -414,7 +416,7 @@ final class Chain
         /** @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes */
         $collect = static function (array $nodes) use (&$collect, &$texts, $escape): bool {
             foreach ($nodes as $node) {
-                if ($node->type === 'text') {
+                if ($node instanceof Node && $node->kind === NodeType::Text) {
                     $texts[] = $node;
                     if ($node === $escape->node) {
                         return true;

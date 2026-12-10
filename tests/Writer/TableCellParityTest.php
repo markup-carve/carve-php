@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveException;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -106,7 +107,7 @@ final class TableCellParityTest extends TestCase
             ],
         ];
         $tree = [
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'type' => 'document',
             'children' => [
                 [
@@ -117,7 +118,7 @@ final class TableCellParityTest extends TestCase
             ],
         ];
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         $cellPath = '/children/0/children/0/children/0/children/0/children/0';
         self::assertSame("| %% :: t{*%% c*} |\n", $result->source);

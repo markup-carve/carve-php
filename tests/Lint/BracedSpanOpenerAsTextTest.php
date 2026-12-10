@@ -136,7 +136,7 @@ final class BracedSpanOpenerAsTextTest extends TestCase
         $out = [];
         foreach (Carve::lint($source) as $diagnostic) {
             if ($diagnostic->code === 'braced-span-opener-as-text') {
-                $out[] = $diagnostic->startOffset . '-' . $diagnostic->endOffset;
+                $out[] = $diagnostic->range?->startOffset . '-' . $diagnostic->range?->endOffset;
             }
         }
 

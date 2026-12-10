@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Merge;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Layout\LayoutError;
+use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Merge\ConflictReason;
 use MarkupCarve\Carve\Merge\MergeStatus;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\SourcePatch\SourcePatch;
-use MarkupCarve\Carve\SourcePatch\SourcePatchError;
+use MarkupCarve\Carve\SourcePatch\CarveSourcePatchError;
+use MarkupCarve\Carve\SourcePatch\SourcePatchReader;
 use MarkupCarve\Carve\SourcePatch\SourcePatchStatus;
 use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -31,17 +31,23 @@ final class MergeSourcePatchTest extends TestCase
     {
         $json = json_decode(Carve::encodeTree(Carve::parse($source)));
         self::assertInstanceOf(stdClass::class, $json);
-        $json->extensions = [(object)['name' => 'carve.identity', 'version' => '1', 'required' => false, 'slots' => []]];
         foreach ($ids as $at => $id) {
             if ($id !== null) {
-                $json->children[$at]->data = (object)['carve.identity' => (object)['id' => $id]];
+                $json->children[$at]->id = $id;
             }
         }
 
         return $json;
     }
 
-    private static function tree(stdClass $json): Node
+    private static function snapshot(string $source): SourceSnapshot
+    {
+        $parsed = Carve::parseWithLayout($source);
+
+        return new SourceSnapshot($source, $parsed->tree, $parsed->layout);
+    }
+
+    private static function tree(stdClass $json): Document
     {
         return Carve::decodeTree((string)json_encode($json));
     }
@@ -55,7 +61,7 @@ final class MergeSourcePatchTest extends TestCase
         $this->assertSame(MergeStatus::Merged, $result->status);
         $this->assertNotNull($result->tree);
         $this->assertSame("b changed\n\na\n", Carve::write($result->tree));
-        $this->assertSame(['id' => 'p1'], json_decode(Carve::encodeTree($result->tree), true)['children'][0]['data']['carve.identity']);
+        $this->assertSame('p1', json_decode(Carve::encodeTree($result->tree), true)['children'][0]['id']);
     }
 
     public function testAReusedInsertionIdentityConflicts(): void
@@ -196,7 +202,7 @@ final class MergeSourcePatchTest extends TestCase
     {
         $target = json_decode(Carve::encodeTree(Carve::parse($source)));
         $target->children[count($target->children) - 1]->children[0]->value = 'changed';
-        $result = Carve::createSourcePatch(SourceSnapshot::fromLayout($source, Carve::parseWithLayout($source)), self::tree($target));
+        $result = Carve::createSourcePatch(self::snapshot($source), self::tree($target));
         $this->assertSame(SourcePatchStatus::Ready, $result->status);
         $this->assertNotNull($result->patch);
         $this->assertStringStartsWith($unchanged, Carve::applySourcePatch($source, $result->patch));
@@ -224,7 +230,7 @@ final class MergeSourcePatchTest extends TestCase
     #[DataProvider('targets')]
     public function testOneChangeReadsBackAsTheTarget(string $source, string $desired): void
     {
-        $result = Carve::createSourcePatch(SourceSnapshot::fromLayout($source, Carve::parseWithLayout($source)), Carve::parse($desired));
+        $result = Carve::createSourcePatch(self::snapshot($source), Carve::parse($desired));
         $this->assertSame(SourcePatchStatus::Ready, $result->status);
         $this->assertNotNull($result->patch);
         $applied = Carve::applySourcePatch($source, $result->patch);
@@ -248,8 +254,9 @@ final class MergeSourcePatchTest extends TestCase
     public function testAStaleLayoutIsRefusedBeforePlanning(): void
     {
         $original = Carve::parseWithLayout("a\n");
-        $this->expectException(LayoutError::class);
-        Carve::createSourcePatch(new SourceSnapshot("a\n", $original->tree, Carve::parseWithLayout("b\n")->layout), $original->tree);
+        $this->expectException(CarveLayoutError::class);
+        $stale = Carve::parseWithLayout("b\n")->layout;
+        Carve::createSourcePatch(new SourceSnapshot("a\n", $original->tree, $stale), $original->tree);
     }
 
     public function testAnUnspellableTargetIsUnresolved(): void
@@ -257,7 +264,7 @@ final class MergeSourcePatchTest extends TestCase
         $source = "- a\n- b\n";
         $target = json_decode(Carve::encodeTree(Carve::parse($source)));
         $target->children[0]->children[0]->children = [];
-        $result = Carve::createSourcePatch(SourceSnapshot::fromLayout($source, Carve::parseWithLayout($source)), self::tree($target));
+        $result = Carve::createSourcePatch(self::snapshot($source), self::tree($target));
         $this->assertSame(SourcePatchStatus::Unresolved, $result->status);
         $this->assertNull($result->patch);
         $this->assertSame('structure-unspellable', $result->diagnostics[0]->code);
@@ -266,7 +273,7 @@ final class MergeSourcePatchTest extends TestCase
     public function testPatchJsonRefusesUnknownFields(): void
     {
         try {
-            SourcePatch::fromArray([
+            (new SourcePatchReader())->read([
                 'version' => 2,
                 'sourceFingerprint' => '',
                 'sourceBytes' => 0,
@@ -275,10 +282,10 @@ final class MergeSourcePatchTest extends TestCase
                 'extra' => 1,
             ]);
             $this->fail('expected refusal');
-        } catch (SourcePatchError $e) {
+        } catch (CarveSourcePatchError $e) {
             $this->assertSame('/extra', $e->path);
         }
-        $patch = SourcePatch::fromArray(json_decode((string)json_encode(Carve::formatSourcePatch('a')->patch), true));
+        $patch = (new SourcePatchReader())->read(json_decode((string)json_encode(Carve::formatSourcePatch('a')->patch), true));
         $this->assertSame("a\n", Carve::applySourcePatch('a', $patch));
     }
 }

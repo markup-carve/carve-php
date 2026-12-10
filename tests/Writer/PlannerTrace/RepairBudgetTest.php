@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer\PlannerTrace;
 
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Writer\Check\Check;
 use MarkupCarve\Carve\Writer\Check\Escape;
 use MarkupCarve\Carve\Writer\Check\GroupWriter;
 use MarkupCarve\Carve\Writer\Check\Node;
-use MarkupCarve\Carve\Writer\Check\Passes;
 use MarkupCarve\Carve\Writer\Check\Round;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -26,7 +26,7 @@ final class RepairBudgetTest extends TestCase
         $writer->groupWriter = self::groupWriter('wrong');
         $writer->verbatimGroupWriter = self::groupWriter('expected');
 
-        Passes::writeGroup($writer, $document, $document->children(), true);
+        $writer->passes()->writeGroup($document, $document->children(), true);
 
         self::assertSame(['wrong'], $writer->lines);
         self::assertNotEmpty($writer->lossLog);
@@ -57,11 +57,11 @@ final class RepairBudgetTest extends TestCase
         };
         $writer->groupWriter = $groupWriter;
         $writer->trialLog = array_map(static fn (int $at): Escape => new Escape($text, $at), range(0, 7));
-        Round::addEscapes($writer, $writer->trialLog);
+        $writer->roundState()->addEscapes($writer->trialLog);
         $check = new Check($writer);
         $check->losses[] = [$group[0], null];
 
-        (new ReflectionMethod(Round::class, 'retestTrials'))->invoke(null, $writer, $group, true, $check);
+        (new ReflectionMethod(Round::class, 'retestTrials'))->invoke($check->round(), $writer, $group, true);
 
         self::assertSame(0, $groupWriter->writes);
         self::assertSame(0, $writer->shared->chars);
@@ -69,7 +69,7 @@ final class RepairBudgetTest extends TestCase
 
     private static function document(): Node
     {
-        return Node::mirror([
+        return ReadonlyTree::written([
             'type' => 'document',
             'children' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'expected']]]],
         ], '', true);

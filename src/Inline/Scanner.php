@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Snippet\Syntax;
 use MarkupCarve\Carve\Utf8;
 
@@ -16,7 +16,7 @@ use MarkupCarve\Carve\Utf8;
  * in which every formed bracket construct is one token holding the tokens of its content; the
  * delimiter stack runs on those lists afterwards (C2-I-007).
  *
- * Token shapes: [0, value, ts, te, literal] text; [1, Node, ts, te, host, inner TokenList or null] node;
+ * Token shapes: [0, value, ts, te, literal] text; [1, InlineBuilder, ts, te, host, inner TokenList or null] node;
  * [2, sub, ts, te, mark, flags] delimiter, flags of CAN_OPEN, CAN_CLOSE, POISON and FALLBACK; [3, Attrs, ts, te]
  * attribute block.
  *
@@ -598,7 +598,7 @@ final class Scanner
             ']' => $this->closeBracket($i),
             '^' => $this->caret($i),
             '*', '/' => $this->bare($i),
-            "\n" => $this->lineBreak($i, $i, $this->hardBreaks ? 'hard_break' : 'soft_break'),
+            "\n" => $this->lineBreak($i, $i, $this->hardBreaks ? NodeType::HardBreak : NodeType::SoftBreak),
             default => $this->sigilChar($i),
         };
     }
@@ -652,20 +652,25 @@ final class Scanner
     }
 
     /**
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param int $ts
      * @param int $te
      *
-     * @return \MarkupCarve\Carve\Node
+     * @return \MarkupCarve\Carve\Inline\InlineBuilder
      */
-    public function node(string $type, int $ts, int $te): Node
+    public function node(NodeType $type, int $ts, int $te): InlineBuilder
     {
+        $node = clone ($this->ctx->blanks[$type->value] ??= new InlineBuilder($type, $type->value));
         $base = $this->c->base;
         if ($base >= 0) {
-            return Node::at($type, $base + $ts, $base + $te);
+            $node->start = $base + $ts;
+            $node->end = $base + $te;
+        } else {
+            $node->start = $this->c->src($ts);
+            $node->end = $this->c->src($te);
         }
 
-        return Node::at($type, $this->c->src($ts), $this->c->src($te));
+        return $node;
     }
 
     /**
@@ -785,21 +790,21 @@ final class Scanner
     {
         $t = $this->t;
         if ($i + 1 >= $this->n) {
-            return $this->emit([self::NODE, $this->node('hard_break', $i, $i + 1), $i, $i + 1, false, null]);
+            return $this->emit([self::NODE, $this->node(NodeType::HardBreak, $i, $i + 1), $i, $i + 1, false, null]);
         }
         $c = $t[$i + 1];
         if ($c === "\n") {
-            return $this->lineBreak($i, $i + 1, 'hard_break');
+            return $this->lineBreak($i, $i + 1, NodeType::HardBreak);
         }
         if ($c === ' ') {
             if ($i + 2 >= $this->n) {
-                return $this->emit([self::NODE, $this->node('hard_break', $i, $i + 2), $i, $i + 2, false, null]);
+                return $this->emit([self::NODE, $this->node(NodeType::HardBreak, $i, $i + 2), $i, $i + 2, false, null]);
             }
             if ($t[$i + 2] === "\n") {
-                return $this->lineBreak($i, $i + 2, 'hard_break');
+                return $this->lineBreak($i, $i + 2, NodeType::HardBreak);
             }
 
-            return $this->emit([self::NODE, $this->node('non_breaking_space', $i, $i + 2), $i, $i + 2, false, null]);
+            return $this->emit([self::NODE, $this->node(NodeType::NonBreakingSpace, $i, $i + 2), $i, $i + 2, false, null]);
         }
         if (ctype_punct($c)) {
             // A run of escapes is one text token: the escapes behind the first are read the same way one at a time,
@@ -822,15 +827,15 @@ final class Scanner
      *
      * @param int $start
      * @param int $nl
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      *
      * @return int
      */
-    private function lineBreak(int $start, int $nl, string $type): int
+    private function lineBreak(int $start, int $nl, NodeType $type): int
     {
         $end = $nl + 1 + strspn($this->t, " \t", $nl + 1);
         $node = isset($this->breakStart[$start])
-            ? Node::at($type, $this->breakStart[$start], $this->c->src($end)) : $this->node($type, $start, $end);
+            ? $this->ctx->node($type, $this->breakStart[$start], $this->c->src($end)) : $this->node($type, $start, $end);
 
         return $this->emit([self::NODE, $node, $start, $end, false, null]);
     }
@@ -942,22 +947,22 @@ final class Scanner
         if ($kind === 'code') {
             $raw = $this->rawSuffix($end);
             if ($raw !== null) {
-                $node = $this->node('raw_inline', $start, $raw[1]);
-                $node->f['format'] = $raw[0];
-                $node->f['value'] = $value;
+                $node = $this->node(NodeType::RawInline, $start, $raw[1]);
+                $node->variant = $raw[0];
+                $node->value = $value;
 
                 return $this->emit([self::NODE, $node, $start, $raw[1], false, null]);
             }
         }
         if ($kind === 'code') {
-            $node = $this->node('code', $start, $end);
+            $node = $this->node(NodeType::Code, $start, $end);
         } elseif ($kind === 'literal') {
-            $node = $this->node('literal_inline', $start, $end);
+            $node = $this->node(NodeType::LiteralInline, $start, $end);
         } else {
-            $node = $this->node('math', $start, $end);
-            $node->f['display'] = $kind === 'display';
+            $node = $this->node(NodeType::Math, $start, $end);
+            $node->display = $kind === 'display';
         }
-        $node->f['value'] = $value;
+        $node->value = $value;
 
         return $this->emit([self::NODE, $node, $start, $end, true, null]);
     }
@@ -1002,9 +1007,9 @@ final class Scanner
                 $this->xrefCache = [$from, $stop];
             }
             if ($stop > $from && $stop < $this->n && $t[$stop] === '>') {
-                $node = $this->node('xref', $i, $stop + 1);
-                $node->f['key'] = substr($t, $from, $stop - $from);
-                $node->f['namespace'] = 'heading';
+                $node = $this->node(NodeType::Xref, $i, $stop + 1);
+                $node->key = substr($t, $from, $stop - $from);
+                $node->namespace = 'heading';
 
                 return $this->emit([self::NODE, $node, $i, $stop + 1, false, null]);
             }
@@ -1023,10 +1028,10 @@ final class Scanner
             }
             $email = true;
         }
-        $node = $this->node('autolink', $i, $gt + 1);
-        $node->f['href'] = $email ? 'mailto:' . $body : $body;
+        $node = $this->node(NodeType::Autolink, $i, $gt + 1);
+        $node->href = $email ? 'mailto:' . $body : $body;
         if ($email) {
-            $node->f['text'] = $body;
+            $node->text = $body;
         }
 
         return $this->emit([self::NODE, $node, $i, $gt + 1, true, null]);
@@ -1112,9 +1117,9 @@ final class Scanner
         if ($i + 1 < $this->n && $t[$i + 1] === '{') {
             $use = Syntax::useEnd($t, $i, $this->n);
             if ($use > 0) {
-                $node = $this->node('snippet_use', $i, $use);
-                $node->f['name'] = Syntax::useName($t, $i);
-                $node->f['mode'] = 'inline';
+                $node = $this->node(NodeType::SnippetUse, $i, $use);
+                $node->name = Syntax::useName($t, $i);
+                $node->variant = 'inline';
                 $this->ctx->snippetUse = true;
 
                 return $this->emit([self::NODE, $node, $i, $use, false, null]);
@@ -1129,7 +1134,7 @@ final class Scanner
                 $this->attaches = true;
 
                 // C2-I-040: an empty block joins only the glued run of a span or inline extension; the finisher checks.
-                return $this->emit([self::ATTR, $attrs, $i, $end, AttributeParser::$lastEmpty]);
+                return $this->emit([self::ATTR, $attrs, $i, $end, strspn($t, ' ', $i + 1, $end - $i - 2) === $end - $i - 2]);
             }
         }
         if ($i + 1 >= $this->n) {
@@ -1139,9 +1144,9 @@ final class Scanner
         if ($m === '%') {
             $close = $this->braceCommentEnd($i);
             if ($close > 0 && !$this->c->crossesAtomStop($i, $close)) {
-                $node = $this->node('comment', $i, $close);
-                $node->f['form'] = 'braced';
-                $node->f['value'] = self::trimOne(substr($t, $i + 2, $close - $i - 4));
+                $node = $this->node(NodeType::Comment, $i, $close);
+                $node->variant = 'braced';
+                $node->value = self::trimOne(substr($t, $i + 2, $close - $i - 4));
                 $this->commentStart[$close] = $i;
 
                 return $this->emit([self::NODE, $node, $i, $close, false, null]);
@@ -1153,8 +1158,8 @@ final class Scanner
             // C2-I-063: the first `#}` decides; the comment is a host (C2-I-036).
             $p = Chars::isGlue(Chars::at($t, $i + 2)) ? -1 : $this->nextPos('#}', $i + 2);
             if ($p > $i + 2 && !$this->c->crossesAtomStop($i, $p)) {
-                $node = $this->node('critic_comment', $i, $p + 2);
-                $node->f['value'] = substr($t, $i + 2, $p - $i - 2);
+                $node = $this->node(NodeType::CriticComment, $i, $p + 2);
+                $node->value = substr($t, $i + 2, $p - $i - 2);
 
                 return $this->emit([self::NODE, $node, $i, $p + 2, true, null]);
             }
@@ -1281,7 +1286,7 @@ final class Scanner
         }
         $inner = new TokenList([[self::TEXT, substr($t, $i + 1, $j - $i - 1), $i + 1, $j, false]]);
 
-        return $this->emit([self::NODE, $this->node(Tables::BARE_DELIMITERS[$m], $i, $j + 1), $i, $j + 1, true, $inner]);
+        return $this->emit([self::NODE, $this->node(NodeType::from(Tables::BARE_DELIMITERS[$m]), $i, $j + 1), $i, $j + 1, true, $inner]);
     }
 
     /**
@@ -1348,10 +1353,10 @@ final class Scanner
         $value = rtrim($value, " \t");
         // G-inline-7: the line form owns the spaces at the end of its line.
         $srcEnd = $this->c->lineEnd($i);
-        $node = Node::at('comment', $this->c->src($start), $srcEnd);
+        $node = $this->ctx->node(NodeType::Comment, $this->c->src($start), $srcEnd);
         $this->breakStart[$end] = $srcEnd;
-        $node->f['form'] = 'line';
-        $node->f['value'] = $value;
+        $node->variant = 'line';
+        $node->value = $value;
 
         return $this->emit([self::NODE, $node, $start, $end, false, null]);
     }
@@ -1443,8 +1448,8 @@ final class Scanner
             $k = 1 + strspn($t, Tables::SIGIL_SYMBOL_REST, $i + 2);
             $close = $i + 1 + $k;
             if ($close < $this->n && $t[$close] === ':' && $t[$close - 1] !== '-') {
-                $node = $this->node('symbol', $i, $close + 1);
-                $node->f['name'] = substr($t, $i + 1, $k);
+                $node = $this->node(NodeType::Symbol, $i, $close + 1);
+                $node->name = substr($t, $i + 1, $k);
 
                 return $this->emit([self::NODE, $node, $i, $close + 1, true, null]);
             }
@@ -1633,7 +1638,7 @@ final class Scanner
     {
         $this->attaches = true;
 
-        return $this->emit([self::NODE, $this->node('caption_number', $i, $i + 1), $i, $i + 1, false, null]);
+        return $this->emit([self::NODE, $this->node(NodeType::CaptionNumber, $i, $i + 1), $i, $i + 1, false, null]);
     }
 
     /**
@@ -1687,12 +1692,12 @@ final class Scanner
             return -1;
         }
         if ($t[$i] === '@') {
-            $node = $this->node('mention', $i, $j);
-            $node->f['target'] = $name;
-            $node->f['kind'] = 'user';
+            $node = $this->node(NodeType::Mention, $i, $j);
+            $node->name = $name;
+            $node->variant = 'user';
         } else {
-            $node = $this->node('tag', $i, $j);
-            $node->f['name'] = $name;
+            $node = $this->node(NodeType::Tag, $i, $j);
+            $node->name = $name;
         }
 
         return $this->emit([self::NODE, $node, $i, $j, false, null]);
@@ -1864,9 +1869,9 @@ final class Scanner
             if ($key === '') {
                 return -1;
             }
-            $node = $this->node('footnote_ref', $i, $close + 1);
-            $node->f['key'] = $key;
-            $node->f['namespace'] = 'footnote';
+            $node = $this->node(NodeType::FootnoteRef, $i, $close + 1);
+            $node->key = $key;
+            $node->namespace = 'footnote';
 
             return $this->emit([self::NODE, $node, $i, $close + 1, true, null]);
         }
@@ -2076,10 +2081,10 @@ final class Scanner
         }
         [$kind] = $frame;
         if ($kind === self::F_FOOTNOTE || $kind === self::F_EXTENSION) {
-            $type = $kind === self::F_FOOTNOTE ? 'inline_footnote' : 'inline_extension';
+            $type = $kind === self::F_FOOTNOTE ? NodeType::InlineFootnote : NodeType::InlineExtension;
             $node = $this->node($type, $frame[2], $i + 1);
             if ($kind === self::F_EXTENSION) {
-                $node->f['name'] = $frame[4];
+                $node->name = $frame[4];
             }
 
             $end = $this->form($frame, $node, $i, $i + 1);
@@ -2087,7 +2092,7 @@ final class Scanner
                 while (($this->t[$end] ?? '') === '{') {
                     $attrs = new Attrs();
                     $after = AttributeParser::read($this->t, $end, $this->lineEnd($end), $attrs);
-                    if ($after <= $end || !AttributeParser::$lastEmpty) {
+                    if ($after <= $end || strspn($this->t, ' ', $end + 1, $after - $end - 2) !== $after - $end - 2) {
                         break;
                     }
                     $node->end = $this->c->src($after);
@@ -2107,14 +2112,14 @@ final class Scanner
      * Forms a bracket construct: the tokens of its content move into it.
      *
      * @param array{0: int, 1: int, 2: int, 3: int, 4: string, 5: array<array{string, int, int, int}>, 6: array<string, int>} $frame
-     * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Inline\InlineBuilder $node
      * @param int $close Offset of the closing bracket.
      * @param int $end
      * @param bool $bang C2-I-074: the `!` of the opener stays as text before the node.
      *
      * @return int
      */
-    private function form(array $frame, Node $node, int $close, int $end, bool $bang = false): int
+    private function form(array $frame, InlineBuilder $node, int $close, int $end, bool $bang = false): int
     {
         $this->capDelims = $frame[5];
         $this->capPoison = $frame[6];
@@ -2128,13 +2133,13 @@ final class Scanner
             $this->tok[] = [self::TEXT, '!', $start, $start + 1, false];
             $start++;
         }
-        if ($node->type === 'image') {
+        if ($node->kind === NodeType::Image) {
             $this->images = true;
             $this->formed[$frame[2]] = true;
         }
         $this->tok[] = [
             self::NODE, $node, $start, $end, true,
-            new TokenList($node->type === 'image' ? [] : $inner, $frame[3], $close),
+            new TokenList($node->kind === NodeType::Image ? [] : $inner, $frame[3], $close),
         ];
         $this->textStart = $end;
 
@@ -2162,13 +2167,13 @@ final class Scanner
                 // C2-I-069: the pair and the parenthesis are text.
                 return $i + 2;
             }
-            $node = $this->node($image ? 'image' : 'link', $frame[2], $tail[2]);
-            $node->f[$image ? 'src' : 'href'] = $this->cellPipes($tail[0]);
+            $node = $this->node($image ? NodeType::Image : NodeType::Link, $frame[2], $tail[2]);
+            $node->href = $this->cellPipes($tail[0]);
             if ($tail[1] !== null) {
-                $node->f['tooltip'] = $tail[1];
+                $node->tooltip = $tail[1];
             }
             if ($image) {
-                $node->f['alt'] = self::altText($text);
+                $node->alt = self::altText($text);
             }
 
             return $this->form($frame, $node, $i, $tail[2]);
@@ -2213,8 +2218,8 @@ final class Scanner
     private function span(array $frame, int $i, int $end, Attrs $attrs): int
     {
         $bang = $frame[0] === self::F_IMAGE;
-        $node = $this->node('span', $frame[2] + ($bang ? 1 : 0), $end);
-        $attrs->applyTo($node);
+        $node = $this->node(NodeType::Span, $frame[2] + ($bang ? 1 : 0), $end);
+        $attrs->applyToBuilder($node);
 
         return $this->form($frame, $node, $i, $end, $bang);
     }
@@ -2270,14 +2275,14 @@ final class Scanner
      */
     private function refNode(array $frame, int $i, int $end, string $key, string $form, string $text, bool $image): int
     {
-        $node = $this->node($image ? 'image' : 'link', $frame[2], $end);
-        $node->f['key'] = $key;
-        $node->f['namespace'] = 'link';
-        $node->f['refForm'] = $form;
+        $node = $this->node($image ? NodeType::Image : NodeType::Link, $frame[2], $end);
+        $node->key = $key;
+        $node->namespace = 'link';
+        $node->refForm = $form;
         // C2-L-049: the bracket that closes the reference.
-        $node->layout['refEnd'] = $this->c->src($end - 1) + 1;
+        $node->refEnd = $this->c->src($end - 1) + 1;
         if ($image) {
-            $node->f['alt'] = self::altText($text);
+            $node->alt = self::altText($text);
         }
 
         return $this->form($frame, $node, $i, $end);

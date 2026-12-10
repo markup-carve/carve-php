@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Writer\ReadbackRound;
+use MarkupCarve\Carve\Writer\CompareSession;
+use MarkupCarve\Carve\Writer\TextWriteContext;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -26,18 +27,20 @@ final class CappedWindowReuseTest extends TestCase
     public function testAnEmptyScopeReusesAReadThatDefinesNothing(): void
     {
         $source = "[a][x] b\n";
-        ReadbackRound::memoized(function () use ($source): void {
-            $plain = ReadbackRound::read($source);
-            $this->assertSame($plain, ReadbackRound::read($source, ['scope' => ['linkKeys' => [], 'abbreviations' => []]]));
+        $compare = new CompareSession(new TextWriteContext());
+        $compare->memoized(function () use ($source, $compare): void {
+            $plain = $compare->read($source);
+            $this->assertSame($plain, $compare->read($source, ['scope' => ['linkKeys' => [], 'abbreviations' => []]]));
         });
     }
 
     public function testAnEmptyScopeReadsADefiningSourceAgain(): void
     {
         foreach (["[x]\n\n[x]: /u\n", "HTML\n\n*[HTML]: Hyper\n"] as $source) {
-            ReadbackRound::memoized(function () use ($source): void {
-                $plain = ReadbackRound::read($source);
-                $this->assertNotSame($plain, ReadbackRound::read($source, ['scope' => ['linkKeys' => [], 'abbreviations' => []]]));
+            $compare = new CompareSession(new TextWriteContext());
+            $compare->memoized(function () use ($source, $compare): void {
+                $plain = $compare->read($source);
+                $this->assertNotSame($plain, $compare->read($source, ['scope' => ['linkKeys' => [], 'abbreviations' => []]]));
             });
         }
     }
@@ -55,7 +58,7 @@ final class CappedWindowReuseTest extends TestCase
 
     private static function tree(string $source): string
     {
-        return (string)json_encode(self::unplaced(json_decode(Carve::toJson($source), true)));
+        return (string)json_encode(self::unplaced(json_decode(Carve::encodeTree(Carve::parse($source)), true)));
     }
 
     private static function unplaced(mixed $value): mixed

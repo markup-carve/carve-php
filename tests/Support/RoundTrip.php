@@ -77,9 +77,10 @@ final class RoundTrip
      */
     public static function check(string $source, array $options = []): array
     {
-        $parsed = json_decode(Carve::toJson($source, Corpus::parseOptions($options)), true, 4096, JSON_THROW_ON_ERROR);
-        $html = Carve::toHtml($source, ['roundtrip' => true] + $options);
-        $imported = HtmlImporter::import($html, ['rawHtml' => true])->document;
+        $json = Carve::encodeTree(Carve::parse($source, Opts::of(Corpus::parseOptions($options))));
+        $parsed = json_decode($json, true, 4096, JSON_THROW_ON_ERROR);
+        $html = Carve::render($source, ...Opts::render(['roundtrip' => true] + $options));
+        $imported = ImportTree::array(HtmlImporter::import($html, ['rawHtml' => true]));
         $trip = new self();
         $trip->rawHtml = ($options['rawHtml'] ?? false) === true;
         $excluded = self::byOptions($options) ?? $trip->excluded($parsed, $html);

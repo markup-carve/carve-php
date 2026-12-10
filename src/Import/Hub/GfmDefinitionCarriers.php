@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use MarkupCarve\Carve\Ast\Generated\DefinitionList;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HtmlNode;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use Throwable;
 
 /**
@@ -38,14 +41,14 @@ final class GfmDefinitionCarriers
      *
      * @param \MarkupCarve\Carve\Import\HtmlNode $root
      * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
-     * @param string $format
+     * @param \MarkupCarve\Carve\Generated\Option\ImportFormat $format
      * @param string $input
      *
-     * @return array<string, array<string, mixed>> The carried attributes per list slot.
+     * @return array<string, \MarkupCarve\Carve\Ast\Value\Attributes> The carried attributes per list slot.
      */
-    public static function prepare(HtmlNode $root, RawPlaceholders $raw, string $format, string $input): array
+    public static function prepare(HtmlNode $root, RawPlaceholders $raw, ImportFormat $format, string $input): array
     {
-        if ($format !== 'gfm' || !str_contains($input, '<!-- carve:')) {
+        if ($format !== ImportFormat::Gfm || !str_contains($input, '<!-- carve:')) {
             return [];
         }
         $token = 'CARVELIST';
@@ -71,13 +74,24 @@ final class GfmDefinitionCarriers
      * Puts each carried attribute block back on its list once the HTML bridge has mapped the tree.
      *
      * @param array<mixed> $nodes
-     * @param array<string, array<string, mixed>> $attrs
+     * @param array<string, \MarkupCarve\Carve\Ast\Value\Attributes> $attrs
      */
     public static function restoreAttrs(array &$nodes, array $attrs): void
     {
         if ($attrs === []) {
             return;
         }
+        $input = new ReadonlyInput(positions: false);
+        self::restoreEach($nodes, $attrs, $input);
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param array<string, \MarkupCarve\Carve\Ast\Value\Attributes> $attrs
+     * @param \MarkupCarve\Carve\Writer\ReadonlyInput $input
+     */
+    private static function restoreEach(array &$nodes, array $attrs, ReadonlyInput $input): void
+    {
         foreach ($nodes as &$node) {
             if (!is_array($node)) {
                 continue;
@@ -85,11 +99,11 @@ final class GfmDefinitionCarriers
             if (($node['type'] ?? null) === 'definition_list') {
                 $saved = self::slotOf($node);
                 if ($saved !== null && isset($attrs[$saved])) {
-                    $node['attrs'] = $attrs[$saved];
+                    $node['attrs'] = $input->value($attrs[$saved]);
                 }
             }
             if (is_array($node['children'] ?? null)) {
-                self::restoreAttrs($node['children'], $attrs);
+                self::restoreEach($node['children'], $attrs, $input);
             }
         }
         unset($node);
@@ -269,7 +283,7 @@ final class GfmDefinitionCarriers
      * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param \MarkupCarve\Carve\Import\HtmlNode $list
      * @param string $token
-     * @param array<string, array<string, mixed>> $attrs
+     * @param array<string, \MarkupCarve\Carve\Ast\Value\Attributes> $attrs
      */
     private static function takePreludes(array &$siblings, RawPlaceholders $raw, HtmlNode $list, string $token, array &$attrs): void
     {
@@ -303,28 +317,17 @@ final class GfmDefinitionCarriers
 
     /**
      * @param array<string> $preludes
-     *
-     * @return array<string, mixed>|null
      */
-    private static function preludeAttrs(array $preludes): ?array
+    private static function preludeAttrs(array $preludes): ?Attributes
     {
         try {
-            $tree = (new TreeEncoder())->encode(Carve::parse(implode("\n", $preludes) . "\n:: t\n: d\n"), null);
+            $blocks = Carve::parse(implode("\n", $preludes) . "\n:: t\n: d\n", positions: false)->children;
         } catch (Throwable) {
             return null;
         }
-        $blocks = $tree['children'] ?? null;
-        $parsed = is_array($blocks) ? ($blocks[0] ?? null) : null;
-        $carried = is_array($parsed) && ($parsed['type'] ?? null) === 'definition_list' ? ($parsed['attrs'] ?? null) : null;
-        if (!is_array($carried)) {
-            return null;
-        }
-        $kept = [];
-        foreach ($carried as $name => $value) {
-            $kept[(string)$name] = $value;
-        }
+        $parsed = $blocks[0] ?? null;
 
-        return $kept;
+        return $parsed instanceof DefinitionList ? $parsed->attrs : null;
     }
 
     /**
@@ -333,7 +336,7 @@ final class GfmDefinitionCarriers
      * @param \MarkupCarve\Carve\Import\HtmlNode $host
      * @param \MarkupCarve\Carve\Import\Hub\RawPlaceholders $raw
      * @param string $token
-     * @param array<string, array<string, mixed>> $attrs
+     * @param array<string, \MarkupCarve\Carve\Ast\Value\Attributes> $attrs
      */
     private static function pairSiblings(HtmlNode $host, RawPlaceholders $raw, string $token, array &$attrs): void
     {
@@ -379,7 +382,7 @@ final class GfmDefinitionCarriers
      * @param array<\MarkupCarve\Carve\Import\HtmlNode> $result
      * @param \MarkupCarve\Carve\Import\HtmlNode $host
      * @param string $token
-     * @param array<string, array<string, mixed>> $attrs
+     * @param array<string, \MarkupCarve\Carve\Ast\Value\Attributes> $attrs
      *
      * @return int The index of the fallback paragraph the term consumed.
      */

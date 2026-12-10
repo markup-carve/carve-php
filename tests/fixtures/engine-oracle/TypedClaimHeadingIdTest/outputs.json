@@ -1,0 +1,8 @@
+{
+    "testTheTypedRenderSlugsTheClaimedNode div 0": "<aside class=\"admonition note\" aria-label=\"Note\">\n  <h1 id=\"H\">H <i>i</i></h1>\n</aside>",
+    "testTheTypedRenderSlugsTheClaimedNode heading 0": "<section id=\"H\">\n  <h1>H <i>i</i></h1>\n</section>",
+    "testTheTypedRenderSlugsTheClaimedNode list item 0": "<ul>\n  <li>\n    <h1 id=\"H\">H <i>i</i></h1>\n  </li>\n</ul>",
+    "testTheTypedRenderSlugsTheClaimedNode only the claim 0": "<section id=\"s\">\n  <h2><i>i</i></h2>\n  <p>Text</p>\n</section>",
+    "testTheTypedRenderSlugsTheClaimedNode quote 0": "<blockquote>\n  <h1 id=\"H\">H <i>i</i></h1>\n</blockquote>",
+    "testTheTypedRenderSlugsTheClaimedNode suffix freed 0": "<section id=\"H\">\n  <h1>H <i>i</i></h1>\n</section>\n<section id=\"H-2\">\n  <h1>H</h1>\n</section>"
+}

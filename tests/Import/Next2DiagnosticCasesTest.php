@@ -12,10 +12,10 @@ final class Next2DiagnosticCasesTest extends TestCase
     public function testRawTextTagSpellingDoesNotStealLaterLocation(): void
     {
         $html = '<script>"<p>"</script><p onclick="go()">x</p>';
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         $losses = array_values(array_filter($result->diagnostics, static fn ($entry): bool => $entry->code === 'import-attribute-dropped'));
         self::assertCount(1, $losses);
-        self::assertSame(strpos($html, '<p onclick'), $losses[0]->startOffset);
+        self::assertSame(strpos($html, '<p onclick'), $losses[0]->range?->startOffset);
     }
 
     public function testPinnedImporterDiagnosticsAndBodyPartitions(): void
@@ -33,7 +33,7 @@ final class Next2DiagnosticCasesTest extends TestCase
                 continue;
             }
             $seen[] = $case['id'];
-            $result = Carve::importHtml($case['html']);
+            $result = Carve::importDocument($case['html']);
             if (isset($case['expected']['carve'])) {
                 self::assertSame($case['expected']['carve'], $result->source, $case['id']);
             }
@@ -43,7 +43,7 @@ final class Next2DiagnosticCasesTest extends TestCase
                     static fn ($entry): bool => $entry->code === $expected['code'],
                 ));
                 self::assertCount(1, $matches, $case['id']);
-                $prefix = substr($case['html'], 0, $matches[0]->startOffset);
+                $prefix = substr($case['html'], 0, $matches[0]->range?->startOffset);
                 $lines = explode("\n", $prefix);
                 self::assertSame($expected['line'], count($lines), $case['id'] . ' line');
                 self::assertSame($expected['column'], mb_strlen($lines[count($lines) - 1]) + 1, $case['id'] . ' column');

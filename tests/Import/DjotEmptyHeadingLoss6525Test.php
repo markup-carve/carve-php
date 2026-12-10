@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Empty Djot headings disappear in the HTML bridge, so the hub must report them before that handoff.
+ * A top-level empty Djot heading stays in the tree, and the writer reports it at its path.
  */
 final class DjotEmptyHeadingLoss6525Test extends TestCase
 {
@@ -30,19 +31,19 @@ final class DjotEmptyHeadingLoss6525Test extends TestCase
     #[DataProvider('headings')]
     public function testReportsEachDroppedHeading(string $input, string $source, int $losses): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($source, $result->source);
         self::assertSame(array_fill(0, $losses, 'structure-unspellable'), $result->codes());
         foreach ($result->diagnostics as $diagnostic) {
-            self::assertSame('render-loss', $diagnostic->channel);
-            self::assertSame('djot', $diagnostic->foreignType);
+            self::assertSame('render-loss', $diagnostic->channel->value);
+            self::assertNotNull($diagnostic->path);
         }
     }
 
     public function testNestedAttributedHeadingKeepsHtmlImportReport(): void
     {
-        $result = Carve::importDocument("> {#x}\n> #\n", ['from' => 'djot']);
+        $result = Carve::importDocument("> {#x}\n> #\n", ...Opts::import(['from' => 'djot']));
 
         self::assertSame(">\n", $result->source);
         self::assertSame(['import-structure-repaired'], $result->codes());

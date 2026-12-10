@@ -11,6 +11,16 @@ namespace MarkupCarve\Carve\Import\Bbcode;
  */
 final class BbcodeHtml
 {
+    private readonly BbcodeTags $tags;
+
+    private readonly JsText $text;
+
+    public function __construct()
+    {
+        $this->tags = new BbcodeTags();
+        $this->text = new JsText();
+    }
+
     /**
      * A block container's children: block tags stand alone, and inline runs split into paragraphs at blank lines.
      *
@@ -26,8 +36,8 @@ final class BbcodeHtml
 
                 continue;
             }
-            if (!BbcodeTags::isBlock($item)) {
-                $run[] = BbcodeTags::paragraphItem($item);
+            if (!$this->tags->isBlock($item)) {
+                $run[] = $this->tags->paragraphItem($item);
 
                 continue;
             }
@@ -61,7 +71,7 @@ final class BbcodeHtml
             }
         }
         foreach ($paragraphs as $paragraph) {
-            $html = JsText::trim($this->inline($paragraph));
+            $html = $this->text->trim($this->inline($paragraph));
             if ($html !== '') {
                 $out[] = '<p>' . $html . '</p>';
             }
@@ -75,7 +85,7 @@ final class BbcodeHtml
     {
         $out = '';
         foreach ($items as $item) {
-            $out .= is_string($item) ? self::escape($item) : $this->inlineTag($item);
+            $out .= is_string($item) ? $this->escape($item) : $this->inlineTag($item);
         }
 
         return $out;
@@ -89,10 +99,10 @@ final class BbcodeHtml
         }
 
         return match ($tag->name) {
-            'c', 'icode' => '<code>' . self::escape($tag->text()) . '</code>',
-            'noparse' => self::escape($tag->text()),
-            'url' => $this->link($tag, JsText::trim($tag->value ?? $tag->text()), ''),
-            'email' => $this->link($tag, JsText::trim($tag->value ?? $tag->text()), 'mailto:'),
+            'c', 'icode' => '<code>' . $this->escape($tag->text()) . '</code>',
+            'noparse' => $this->escape($tag->text()),
+            'url' => $this->link($tag, $this->text->trim($tag->value ?? $tag->text()), ''),
+            'email' => $this->link($tag, $this->text->trim($tag->value ?? $tag->text()), 'mailto:'),
             // C2-M-050: `[img]` states no alt text, so it writes no alt attribute and its alt text stays unknown.
             'img' => $this->image($tag),
             'youtube' => $this->youtube($tag),
@@ -102,31 +112,31 @@ final class BbcodeHtml
 
     private function link(BbcodeTag $tag, string $target, string $scheme): string
     {
-        $label = $tag->value === null ? self::escape($target) : $this->inline($tag->children);
+        $label = $tag->value === null ? $this->escape($target) : $this->inline($tag->children);
 
-        return '<a href="' . $scheme . self::escape($target) . '">' . $label . '</a>';
+        return '<a href="' . $scheme . $this->escape($target) . '">' . $label . '</a>';
     }
 
     private function image(BbcodeTag $tag): string
     {
-        $alt = BbcodeTags::imageAlt($tag->value);
+        $alt = $this->tags->imageAlt($tag->value);
 
-        $altAttribute = $alt === null ? '' : ' alt="' . self::escape($alt) . '"';
+        $altAttribute = $alt === null ? '' : ' alt="' . $this->escape($alt) . '"';
 
-        return '<img src="' . self::escape(JsText::trim($tag->text())) . '"' . $altAttribute . '>';
+        return '<img src="' . $this->escape($this->text->trim($tag->text())) . '"' . $altAttribute . '>';
     }
 
     private function youtube(BbcodeTag $tag): string
     {
-        $url = self::escape(self::youtubeUrl($tag));
+        $url = $this->escape($this->youtubeUrl($tag));
 
         return '<a href="' . $url . '">' . $url . '</a>';
     }
 
-    private static function youtubeUrl(BbcodeTag $tag): string
+    private function youtubeUrl(BbcodeTag $tag): string
     {
         // encodeURIComponent keeps `!*'()` too.
-        $id = strtr(rawurlencode(JsText::trim($tag->text())), ['%21' => '!', '%2A' => '*', '%27' => "'", '%28' => '(', '%29' => ')']);
+        $id = strtr(rawurlencode($this->text->trim($tag->text())), ['%21' => '!', '%2A' => '*', '%27' => "'", '%28' => '(', '%29' => ')']);
 
         return 'https://www.youtube.com/watch?v=' . $id;
     }
@@ -150,15 +160,15 @@ final class BbcodeHtml
         $quote = '<blockquote>' . $this->blocks($tag->children) . '</blockquote>';
         $caption = $tag->value === null ? '' : (new QuoteAttribution($tag->value))->caption;
 
-        return $caption !== '' ? '<figure>' . $quote . '<figcaption>' . self::escape($caption) . '</figcaption></figure>' : $quote;
+        return $caption !== '' ? '<figure>' . $quote . '<figcaption>' . $this->escape($caption) . '</figcaption></figure>' : $quote;
     }
 
     private function code(BbcodeTag $tag): string
     {
-        $language = BbcodeTags::codeLanguage($tag);
-        $class = $language !== null && $language !== '' ? ' class="language-' . self::escape($language) . '"' : '';
+        $language = $this->tags->codeLanguage($tag);
+        $class = $language !== null && $language !== '' ? ' class="language-' . $this->escape($language) . '"' : '';
 
-        return '<pre><code' . $class . '>' . self::escape(BbcodeTags::codeValue($tag)) . '</code></pre>';
+        return '<pre><code' . $class . '>' . $this->escape($this->tags->codeValue($tag)) . '</code></pre>';
     }
 
     /**
@@ -171,7 +181,7 @@ final class BbcodeHtml
     {
         return $this->blocks(array_values(array_filter(
             $children,
-            static fn (string|BbcodeTag $item): bool => !BbcodeTag::isTag($item, ...$kept),
+            fn (string|BbcodeTag $item): bool => !$this->isTag($item, ...$kept),
         )));
     }
 
@@ -179,13 +189,16 @@ final class BbcodeHtml
     {
         $body = '';
         foreach ($tag->children as $item) {
-            if (BbcodeTag::isTag($item, '*')) {
+            if ($this->isTag($item, '*')) {
                 $body .= '<li>' . $this->item($item->children) . '</li>';
             }
         }
         $value = $tag->value ?? '';
         $type = in_array($value, ['a', 'A', 'i', 'I'], true) ? ' type="' . $value . '"' : '';
-        $list = $body === '' ? '' : ($value !== '' ? '<ol' . $type . '>' . $body . '</ol>' : '<ul>' . $body . '</ul>');
+        $start = ctype_digit($value) ? ' start="' . $value . '"' : '';
+        // C2-T-077: any list value makes an ordered list; only a number also sets its start.
+        $ordered = $value !== '';
+        $list = $body === '' ? '' : ($ordered ? '<ol' . $type . $start . '>' . $body . '</ol>' : '<ul>' . $body . '</ul>');
 
         return $this->outside($tag->children, ['*']) . $list;
     }
@@ -195,7 +208,7 @@ final class BbcodeHtml
      */
     private function item(array $items): string
     {
-        return BbcodeTags::itemHasBlocks($items) ? $this->blocks($items) : JsText::trim($this->inline($items));
+        return $this->tags->itemHasBlocks($items) ? $this->blocks($items) : $this->text->trim($this->inline($items));
     }
 
     /**
@@ -206,13 +219,13 @@ final class BbcodeHtml
         $before = $this->outside($tag->children, ['tr']);
         $rows = [];
         foreach ($tag->children as $row) {
-            if (!BbcodeTag::isTag($row, 'tr')) {
+            if (!$this->isTag($row, 'tr')) {
                 continue;
             }
             $before .= $this->outside($row->children, ['td', 'th']);
             $cells = [];
             foreach ($row->children as $cell) {
-                if (BbcodeTag::isTag($cell, 'td', 'th')) {
+                if ($this->isTag($cell, 'td', 'th')) {
                     $cells[] = $cell;
                 }
             }
@@ -224,7 +237,7 @@ final class BbcodeHtml
             $head = $head && $cell->name === 'th';
         }
         $body = implode('', array_map($this->row(...), $head ? array_slice($rows, 1) : $rows));
-        $cells = array_filter($rows, static fn (array $cells): bool => $cells !== []);
+        $cells = array_filter($rows);
         if ($cells === []) {
             return $before;
         }
@@ -241,16 +254,27 @@ final class BbcodeHtml
     {
         $html = '';
         foreach ($cells as $cell) {
-            $content = BbcodeTags::cellHasBlocks($cell->children)
+            $content = $this->tags->cellHasBlocks($cell->children)
                 ? $this->blocks($cell->children)
-                : JsText::trim($this->inline($cell->children));
+                : $this->text->trim($this->inline($cell->children));
             $html .= '<' . $cell->name . '>' . $content . '</' . $cell->name . '>';
         }
 
         return '<tr>' . $html . '</tr>';
     }
 
-    private static function escape(string $value): string
+    /**
+     * @phpstan-assert-if-true \MarkupCarve\Carve\Import\Bbcode\BbcodeTag $item
+     *
+     * @param \MarkupCarve\Carve\Import\Bbcode\BbcodeTag|string $item
+     * @param string ...$names
+     */
+    private function isTag(BbcodeTag|string $item, string ...$names): bool
+    {
+        return $item instanceof BbcodeTag && $item->is(...$names);
+    }
+
+    private function escape(string $value): string
     {
         return strtr($value, ['&' => '&amp;', '<' => '&lt;', '>' => '&gt;', '"' => '&quot;']);
     }

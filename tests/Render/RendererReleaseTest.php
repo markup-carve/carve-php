@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Render;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Html\HtmlRenderer;
-use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\TestCase;
 use WeakReference;
 
@@ -23,7 +21,7 @@ final class RendererReleaseTest extends TestCase
         $gc = gc_enabled();
         gc_disable();
         try {
-            [$html] = HtmlRenderer::renderWithLog($doc, Options::from([], ['parse', 'resolve', 'render']), $source);
+            $html = Carve::render($doc);
             unset($doc);
 
             self::assertStringContainsString('<table>', $html);

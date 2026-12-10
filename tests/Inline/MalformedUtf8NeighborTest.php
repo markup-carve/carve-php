@@ -38,7 +38,7 @@ final class MalformedUtf8NeighborTest extends TestCase
                 foreach (self::FOLLOWERS as $follower) {
                     foreach (['', 'a ', '*', '{'] as $prefix) {
                         foreach ([$prefix . $bad . $follower, $follower . $bad, $prefix . $follower . $bad . $follower] as $source) {
-                            $html = Carve::toHtml($source . "\n");
+                            $html = Carve::render($source . "\n");
                             $this->assertTrue(mb_check_encoding($html, 'UTF-8'), bin2hex($source));
                             $this->assertStringContainsString("\u{FFFD}", $html, bin2hex($source));
                             Carve::format($source . "\n");
@@ -55,7 +55,7 @@ final class MalformedUtf8NeighborTest extends TestCase
 
     public function testSmartQuoteBehindASurrogateClosesAsBehindAnyCharacter(): void
     {
-        $this->assertSame("<p>\u{FFFD}\u{FFFD}\u{FFFD}\u{201D}</p>", Carve::toHtml("\xED\xA0\x80\"\n"));
-        $this->assertSame("<p>\u{FFFD}\u{201D}</p>", Carve::toHtml("\xC3\"\n"));
+        $this->assertSame("<p>\u{FFFD}\u{FFFD}\u{FFFD}\u{201D}</p>", Carve::render("\xED\xA0\x80\"\n"));
+        $this->assertSame("<p>\u{FFFD}\u{201D}</p>", Carve::render("\xC3\"\n"));
     }
 }

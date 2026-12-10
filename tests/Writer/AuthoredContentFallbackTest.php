@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -41,7 +42,7 @@ final class AuthoredContentFallbackTest extends TestCase
     #[DataProvider('provideShapes')]
     public function testAuthoredContentTakesTheWrittenPrefixes(string $source, string $expected, bool $normalize): void
     {
-        $result = Carve::formatWithDiagnostics($source, $normalize ? ['normalize' => true] : []);
+        $result = Carve::formatWithDiagnostics($source, Opts::of($normalize ? ['normalize' => true] : []));
 
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($expected, $result->source);

@@ -18,8 +18,9 @@ final class InlineSourceFacts
     {
     }
 
-    public static function hasInvalidBlock(string $source): bool
+    public function hasInvalidBlock(): bool
     {
+        $source = $this->context->source;
         $length = strlen($source);
         $at = strpos($source, '{');
         $limit = -1;
@@ -69,7 +70,7 @@ final class InlineSourceFacts
     ];
 
     /**
-     * @param list<\stdClass> $lines
+     * @param array<int, \stdClass> $lines
      */
     public function populate(array $lines): void
     {
@@ -122,7 +123,7 @@ final class InlineSourceFacts
     }
 
     /**
-     * @return array{list<array{int, int}>, list<int>}
+     * @return array{array<int, array{int, int}>, array<int, int>}
      */
     private function masks(): array
     {
@@ -134,21 +135,20 @@ final class InlineSourceFacts
             if ($bounds === null) {
                 continue;
             }
-            $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+            $type = $node->type()->value;
             if (isset(self::OPAQUE[$type])) {
                 $masks[] = $bounds;
             } elseif ($type === 'link') {
-                $children = $node['children'] ?? null;
-                $last = is_array($children) && $children !== [] ? end($children) : null;
-                $from = is_array($last) && is_string($last['type'] ?? null)
-                    ? (Support::bounds($last)[1] ?? $bounds[0]) : $bounds[0];
+                $children = Support::kids($node);
+                $last = $children !== [] ? end($children) : null;
+                $from = $last !== null ? (Support::bounds($last)[1] ?? $bounds[0]) : $bounds[0];
                 $open = strpos($source, '](', $from);
                 if ($open !== false && $open < $bounds[1]) {
                     $masks[] = [$open + 2, $bounds[1]];
                 }
             }
         }
-        usort($masks, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        usort($masks, $this->byStart(...));
 
         $maxEnds = [];
         $lastEnd = 0;
@@ -158,5 +158,14 @@ final class InlineSourceFacts
         }
 
         return [$masks, $maxEnds];
+    }
+
+    /**
+     * @param array{int, int} $a
+     * @param array{int, int} $b
+     */
+    private function byStart(array $a, array $b): int
+    {
+        return $a[0] <=> $b[0];
     }
 }

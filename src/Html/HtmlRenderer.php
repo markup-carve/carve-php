@@ -5,27 +5,33 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use Generator;
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Block\IncludeShape;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Extension\Extensions;
+use MarkupCarve\Carve\Extension\NodeRenderer;
+use MarkupCarve\Carve\Extension\Output\OutputWriter;
 use MarkupCarve\Carve\Extension\RenderHost;
+use MarkupCarve\Carve\Extension\TrustedRawRenderer;
+use MarkupCarve\Carve\Extension\TypedRenderHelpers;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Generated\Option\UrlPolicy as UrlPolicyOption;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Include\Expander;
-use MarkupCarve\Carve\Json\TreeDecoder;
 use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Json\TypedNodeMap;
+use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use MarkupCarve\Carve\Writer\IncludeDirective;
 use MarkupCarve\Carve\Writer\Writer;
 use Throwable;
-use UnexpectedValueException;
-use WeakMap;
 
 /**
  * Renders a resolved tree to an HTML fragment (C2-H). Block elements and their layout live here,
@@ -66,13 +72,6 @@ final class HtmlRenderer
      *
      * @var array<string>
      */
-    private const LINE_OPTION_KEYS = ['data-line-start', 'data-highlight'];
-
-    /**
-     * @var array<string>
-     */
-    private const RENDERER_KEYS = ['data-line-start', 'data-highlight', 'alt', 'inline'];
-
     /**
      * Blocks that never render at their place (C2-H-019, C2-H-070, C2-H-071).
      *
@@ -98,73 +97,40 @@ final class HtmlRenderer
 
     public ?Profile $profile = null;
 
-    /**
-     * C2-X-044, C2-X-048: one counter for the ids extension renderers take, whatever the prefix.
-     */
-    private int $extensionIds = 0;
-
     private TableRenderer $tables;
-
-    /**
-     * C2-H-019: the paragraphs a profile left writing nothing, once found by visibleOf().
-     *
-     * @var \WeakMap<\MarkupCarve\Carve\Node, true>
-     */
-    private WeakMap $silenced;
 
     private NoteRenderer $notes;
 
     private TaskName $taskName;
 
-    private bool $notesPlaced = false;
-
     /**
-     * Line starts of the source, for `sourceLines` (C2-H-016).
-     *
-     * @var array<int>|null
+     * The encoder behind the readonly nodes extension renderers read; it reads each text's line starts once.
      */
-    private ?array $lineStarts = null;
+    private ?TreeEncoder $extensionEncoder = null;
 
-    private bool $positionsFromTree = false;
+    private ?UrlPolicyOption $urlPolicy = null;
 
-    /**
-     * @var array<string, array<int>>
-     */
-    private array $includeLineStarts = [];
-
-    private function __construct(private Node $doc, public Options $o, ?string $source, ?Facts $facts)
+    private function __construct(private Node $doc, public Options $o, private ?string $source, ?Facts $facts)
     {
         $this->log = new RenderLog();
         foreach (SnippetExpander::losses($doc) as [$code, $node, $message]) {
             $this->log->loss($code, 'warning', [], $node->file, node: $node);
-            $this->log->entries[array_key_last($this->log->entries)]['message'] = $message;
+            $this->log->lastMessage($message);
         }
-        $this->silenced = new WeakMap();
-        if ($o->profile !== 'full') {
+        if ($o->profile !== RenderProfile::Full) {
             $this->profile = new Profile($o->profile, $this->log, $o);
             $this->profile->measure($doc);
         }
-        $this->state = new RenderState($doc, $o, $this->profile, $facts);
+        $this->state = new RenderState($doc, $o, $this->profile, $facts, $source);
         if ($this->profile !== null) {
             $this->profile->renderState = $this->state;
         }
         $this->aw = new AttrWriter($o, $this->log);
         $this->taskName = new TaskName($o);
-        $this->inline = new InlineRenderer($o, $this->state, $this->aw, $this->log, $this->host(...));
+        $this->inline = new InlineRenderer($o, $this->state, $this->aw, $this->log, $this->renderExtension(...));
         $this->inline->profile = $this->profile;
         $this->tables = new TableRenderer($this);
         $this->notes = new NoteRenderer($this);
-        if ($o->sourceLines) {
-            $this->positionsFromTree = $source === null;
-            $this->lineStarts = [0];
-            if ($source !== null) {
-                $pos = 0;
-                while (($nl = strpos($source, "\n", $pos)) !== false) {
-                    $this->lineStarts[] = $nl + 1;
-                    $pos = $nl + 1;
-                }
-            }
-        }
     }
 
     /**
@@ -210,7 +176,7 @@ final class HtmlRenderer
         $max = Profile::maxLength($opts->profile);
         if ($source !== null && $max !== null && strlen($source) > $max) {
             $log = new RenderLog();
-            $log->error = 'the input is longer than the ' . $max . ' bytes the profile ' . $opts->profile . ' accepts';
+            $log->error = 'the input is longer than the ' . $max . ' bytes the profile ' . $opts->profile->value . ' accepts';
 
             return ['', $log];
         }
@@ -230,8 +196,7 @@ final class HtmlRenderer
             $above = $shiftFactKnown ? $shiftAbove : ($opts->headingShift !== 0 ? HeadingShift::firstAboveSix($doc) : null);
             if ($above !== null) {
                 $r->log->loss(HeadingShift::CODE, 'warning', ['shift' => $opts->headingShift], $above->file, node: $above);
-                $r->log->entries[array_key_last($r->log->entries)]['message'] =
-                    'The heading shift of ' . $opts->headingShift . ' raises a heading above level 6.';
+                $r->log->lastMessage('The heading shift of ' . $opts->headingShift . ' raises a heading above level 6.');
             }
         } finally {
             if ($r !== null) {
@@ -243,8 +208,9 @@ final class HtmlRenderer
                 gc_enable();
             }
         }
+        $r->log->finish();
         if ($opts->allowLosses !== []) {
-            // C2-H-204: an allowed loss is left out of the record and counts for neither strictLosses nor maxLosses.
+            // C2-H-204: allowed losses count for neither strictLosses nor maxLosses.
             $r->log->entries = array_values(array_filter(
                 $r->log->entries,
                 static fn (array $entry): bool => !isset($opts->allowLosses[$entry['code']]),
@@ -309,9 +275,9 @@ final class HtmlRenderer
         }
         while ($open !== []) {
             array_pop($open);
-            $out[] = self::pad(count($open)) . '</section>';
+            $out[] = $this->state->pad(count($open)) . '</section>';
         }
-        if (!$this->notesPlaced) {
+        if (!$this->state->notesPlaced) {
             $section = $this->notes->section(0, null);
             if ($section !== null) {
                 $out[] = $section;
@@ -355,7 +321,7 @@ final class HtmlRenderer
         if ($section !== null) {
             $out[] = $section;
         }
-        $this->notesPlaced = true;
+        $this->state->notesPlaced = true;
     }
 
     /**
@@ -413,7 +379,7 @@ final class HtmlRenderer
         $level = is_int($child->f['level'] ?? null) ? $child->f['level'] : 1;
         while ($open !== [] && end($open) >= $level) {
             array_pop($open);
-            $out[] = self::pad(count($open)) . '</section>';
+            $out[] = $this->state->pad(count($open)) . '</section>';
         }
         $out[] = $this->sectionOpen($child, count($open));
         $open[] = $level;
@@ -476,16 +442,16 @@ final class HtmlRenderer
             }
         }
         $doc = new Node('document', $children);
-        $doc->f['astVersion'] = '2.0';
-        $written = Writer::writeWithDiagnostics((new TreeEncoder())->encode($doc, null));
+        $doc->f['astVersion'] = AstVersion::CURRENT;
+        $written = Writer::writeWithDiagnostics(TypedTree::fromInternal($doc, null));
         foreach ($written->diagnostics as $entry) {
             $this->log->loss($entry->code, 'warning', [], $run[0]->file, node: $run[0]);
-            $this->log->entries[array_key_last($this->log->entries)]['message'] = $entry->message;
+            $this->log->lastMessage($entry->message);
         }
         $source = str_ends_with($written->source, "\n") ? substr($written->source, 0, -1) : $written->source;
         $presence = $this->o->xhtml ? '=""' : '';
 
-        return self::pad($depth) . '<template data-carve-snippets' . $presence . $scope . '>' . Escape::carrierText($source)
+        return $this->state->pad($depth) . '<template data-carve-snippets' . $presence . $scope . '>' . Escape::carrierText($source)
             . '</template>';
     }
 
@@ -551,11 +517,24 @@ final class HtmlRenderer
      */
     private function abbreviationTemplate(array $run, int $depth): string
     {
-        $source = AbbreviationSource::run($run, $this->log);
+        $source = [];
+        foreach ($run as $node) {
+            $key = $node->f['key'] ?? '';
+            $expansion = $node->f['expansion'] ?? '';
+            $lang = $node->f['lang'] ?? null;
+            $source[] = AbbreviationSource::definition(
+                is_string($key) ? $key : '',
+                is_string($expansion) ? $expansion : '',
+                $node->attrs(),
+                is_string($lang) ? $lang : null,
+                $this->log,
+            );
+        }
+        $source = implode("\n\n", $source);
 
         $presence = $this->o->xhtml ? '=""' : '';
 
-        return self::pad($depth) . '<template data-carve-abbreviations' . $presence . '>'
+        return $this->state->pad($depth) . '<template data-carve-abbreviations' . $presence . '>'
             . Escape::carrierText($source) . '</template>';
     }
 
@@ -576,7 +555,7 @@ final class HtmlRenderer
         $attr = $this->aw->build($structural, $id === '' ? null : $id ?? '', null)
             . ($id === '' ? ' id="' . Escape::attr($this->o->idPrefix) . '"' : '');
 
-        return self::pad($depth) . '<section' . $attr . '>';
+        return $this->state->pad($depth) . '<section' . $attr . '>';
     }
 
     /**
@@ -589,7 +568,7 @@ final class HtmlRenderer
         if (!$this->o->roundtrip) {
             return [];
         }
-        $attrs = $heading->f['attrs'] ?? null;
+        $attrs = $heading->attrs();
         if ($attrs instanceof Attrs && $attrs->id !== null) {
             return [['data-carve-explicit-id', null]];
         }
@@ -622,15 +601,11 @@ final class HtmlRenderer
     }
 
     /**
-     * @param int $depth
-     *
-     * @return string
+     * Indentation for internal callers outside a render. This pure form has no cross-call cache.
      */
     public static function pad(int $depth): string
     {
-        static $pads = [];
-
-        return $pads[$depth] ??= str_repeat('  ', $depth);
+        return str_repeat('  ', $depth);
     }
 
     /**
@@ -640,53 +615,7 @@ final class HtmlRenderer
      */
     public function line(Node $node): ?int
     {
-        if ($this->lineStarts === null) {
-            return null;
-        }
-        if ($this->positionsFromTree) {
-            $position = TreeDecoder::position($node);
-
-            return is_array($position) && is_int($position['startLine'] ?? null) ? $position['startLine'] : null;
-        }
-        if ($node->start < 0) {
-            return null;
-        }
-        $starts = $this->lineStarts;
-        $file = $node->file;
-        if (isset($node->layout['lineFile'])) {
-            // The paragraph of a block snippet use counts its line in the use's file ('' is the main document).
-            $file = is_string($node->layout['lineFile']) && $node->layout['lineFile'] !== '' ? $node->layout['lineFile'] : null;
-        }
-        if ($file !== null && isset($this->doc->includeSources[$file])) {
-            $starts = $this->includeLineStarts[$file] ??= self::starts($this->doc->includeSources[$file]);
-        }
-        $lo = 0;
-        $hi = count($starts) - 1;
-        while ($lo < $hi) {
-            $mid = ($lo + $hi + 1) >> 1;
-            if ($starts[$mid] <= $node->start) {
-                $lo = $mid;
-            } else {
-                $hi = $mid - 1;
-            }
-        }
-
-        return $lo + 1;
-    }
-
-    /**
-     * @return array<int>
-     */
-    private static function starts(string $source): array
-    {
-        $starts = [0];
-        $pos = 0;
-        while (($nl = strpos($source, "\n", $pos)) !== false) {
-            $starts[] = $nl + 1;
-            $pos = $nl + 1;
-        }
-
-        return $starts;
+        return $this->state->sourceLines?->line($node);
     }
 
     /**
@@ -764,7 +693,7 @@ final class HtmlRenderer
      */
     private function silent(Node $node): bool
     {
-        if (isset($this->silenced[$node])) {
+        if (isset($this->state->silenced[$node])) {
             return true;
         }
         if ($this->profile === null || $node->type !== 'paragraph' || isset($node->f['caption'])) {
@@ -783,7 +712,7 @@ final class HtmlRenderer
             return false;
         }
         $this->block($node, 0);
-        $this->silenced[$node] = true;
+        $this->state->silenced[$node] = true;
 
         return true;
     }
@@ -798,13 +727,13 @@ final class HtmlRenderer
      */
     private function reportSilent(Node $node, bool $defer = false): void
     {
-        if ($this->profile === null || isset($this->silenced[$node])) {
+        if ($this->profile === null || isset($this->state->silenced[$node])) {
             return;
         }
-        $this->silenced[$node] = true;
+        $this->state->silenced[$node] = true;
         $previous = $this->log->currentNode;
         $this->log->currentNode = $node;
-        $count = count($this->log->entries);
+        $count = $this->log->count();
         $this->log->holding = $defer;
         $this->profile->reportSilent($node);
         $this->log->holding = false;
@@ -853,7 +782,7 @@ final class HtmlRenderer
 
     private function blockContent(Node $node, int $depth): ?string
     {
-        if (isset($this->silenced[$node])) {
+        if (isset($this->state->silenced[$node])) {
             return null;
         }
         if ($this->profile !== null && !self::visible($node)) {
@@ -902,7 +831,7 @@ final class HtmlRenderer
     {
         $name = PlainText::str($node->f['name'] ?? '');
 
-        return self::pad($depth) . '<div' . $this->attrs($node, ['ext-' . $name]) . '>'
+        return $this->state->pad($depth) . '<div' . $this->attrs($node, ['ext-' . $name]) . '>'
             . $this->inline->leaf($node->children ?? [], $depth + 1) . '</div>';
     }
 
@@ -925,14 +854,14 @@ final class HtmlRenderer
      */
     private function thematicBreak(Node $node, int $depth): string
     {
-        return self::pad($depth) . '<hr' . $this->attrs($node) . ($this->o->xhtml ? ' />' : '>');
+        return $this->state->pad($depth) . '<hr' . $this->attrs($node) . ($this->o->xhtml ? ' />' : '>');
     }
 
     /**
      * @param \MarkupCarve\Carve\Node $node
      * @param int $depth
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return string
      */
@@ -941,14 +870,14 @@ final class HtmlRenderer
         $html = $this->codeBlock($node);
         if ($this->o->codeBlockRenderer !== null) {
             // C2-H-206, C2-H-207: trusted host HTML in place of the default, or null to keep it.
-            $host = ($this->o->codeBlockRenderer)($node, $html);
+            $host = ($this->o->codeBlockRenderer)($node, $html, new TypedNodeMap($this->sourceTexts()));
             if ($host !== null && !is_string($host)) {
-                throw new OptionError('option codeBlockRenderer: returned a value that is neither text nor nothing');
+                throw new CarveOptionError('codeBlockRenderer', 'returned a value that is neither text nor nothing');
             }
             $html = $host ?? $html;
         }
 
-        return self::pad($depth) . $html;
+        return $this->state->pad($depth) . $html;
     }
 
     /**
@@ -976,12 +905,12 @@ final class HtmlRenderer
         $this->log->loss('include-unresolved', 'warning', ['path' => self::includePathOf($node)], $node->file);
         $text = Escape::text(self::includeText($node));
         if ($bare) {
-            return self::pad($depth) . $text;
+            return $this->state->pad($depth) . $text;
         }
         // C2-H-016: the paragraph of an unexpanded include is the element of a block node.
         $line = $this->line($node);
 
-        return self::pad($depth) . ($line === null ? '<p>' : '<p data-source-line="' . $line . '">') . $text . '</p>';
+        return $this->state->pad($depth) . ($line === null ? '<p>' : '<p data-source-line="' . $line . '">') . $text . '</p>';
     }
 
     /**
@@ -1012,9 +941,9 @@ final class HtmlRenderer
             $inner->start = $inner->ownStart;
         }
         $figure = $node;
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         if ($node->type === 'code_block' && $attrs instanceof Attrs) {
-            [$outer, $line] = self::splitLineOptions($attrs);
+            [$outer, $line] = LineOptions::split($attrs);
             if ($line !== null) {
                 $inner->f['attrs'] = $line;
                 $figure = clone $node;
@@ -1032,43 +961,6 @@ final class HtmlRenderer
             $children,
             $depth,
         );
-    }
-
-    /**
-     * C2-H-063, C2-H-211: the line options of a captioned code block stay on its `<pre>`, the rest go on the figure.
-     *
-     * @param \MarkupCarve\Carve\Attrs $attrs
-     * @param array<string> $keys
-     *
-     * @return array{0: \MarkupCarve\Carve\Attrs, 1: \MarkupCarve\Carve\Attrs|null}
-     */
-    private static function splitLineOptions(Attrs $attrs, array $keys = self::LINE_OPTION_KEYS): array
-    {
-        $line = null;
-        $outer = null;
-        foreach ($attrs->classes as $i => $class) {
-            if ($class === 'line-numbers') {
-                $line ??= new Attrs();
-                $outer ??= clone $attrs;
-                $line->classes[] = $class;
-                unset($outer->classes[$i]);
-            }
-        }
-        foreach ($attrs->pairs as $i => $pair) {
-            if (in_array(strtolower($pair[0]), $keys, true)) {
-                $line ??= new Attrs();
-                $outer ??= clone $attrs;
-                $line->pairs[] = $pair;
-                unset($outer->pairs[$i]);
-            }
-        }
-        if ($line === null) {
-            return [$attrs, null];
-        }
-        $outer->classes = array_values($outer->classes);
-        $outer->pairs = array_values($outer->pairs);
-
-        return [$outer, $line];
     }
 
     /**
@@ -1097,7 +989,7 @@ final class HtmlRenderer
         $caption = $node->f['caption'] ?? null;
         // C2-N-074: the caption is written as C2-H-165 writes the caption of a degraded block.
         foreach ($caption instanceof Node ? $caption->children ?? [] : [] as $block) {
-            $html .= "\n" . self::pad($depth) . '<p>' . Escape::text(PlainText::of($block->children ?? [])) . '</p>';
+            $html .= "\n" . $this->state->pad($depth) . '<p>' . Escape::text(PlainText::of($block->children ?? [])) . '</p>';
         }
 
         return $html;
@@ -1154,12 +1046,12 @@ final class HtmlRenderer
         bool $block = true,
         ?string $element = null,
     ): string {
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $lang = $node->f['lang'] ?? null;
         if (
             $attrs === null && $lang === null && !isset($node->f['dir']) && $structural === [] && $base === [] && $tail === []
             && $generated === []
-            && ($this->lineStarts === null || !$block) && !isset($style['decl'])
+            && ($this->state->sourceLines === null || !$block) && !isset($style['decl'])
         ) {
             return '';
         }
@@ -1191,7 +1083,7 @@ final class HtmlRenderer
      */
     public function container(string $open, string $close, array $children, int $depth): string
     {
-        $pad = self::pad($depth);
+        $pad = $this->state->pad($depth);
         if ($children === []) {
             return $pad . $open . "\n\n" . $pad . $close;
         }
@@ -1303,7 +1195,7 @@ final class HtmlRenderer
         $f = $node->f;
         $carrier = $this->o->roundtrip ? SnippetExpander::carrierText($node) : '';
         if (
-            $append === '' && $this->lineStarts === null && !isset($f['attrs']) && !isset($f['lang']) && !isset($f['dir'])
+            $append === '' && $this->state->sourceLines === null && !isset($f['attrs']) && !isset($f['lang']) && !isset($f['dir'])
             && !isset($f['role']) && $carrier === ''
         ) {
             // No attributes, no source line and no role: neither a block image nor static math.
@@ -1316,10 +1208,10 @@ final class HtmlRenderer
                 return null;
             }
 
-            return $bare ? self::pad($depth) . $content : self::pad($depth) . '<p>' . $content . '</p>';
+            return $bare ? $this->state->pad($depth) . $content : $this->state->pad($depth) . '<p>' . $content . '</p>';
         }
         if (!self::visible($node)) {
-            return $append === '' ? null : self::pad($depth) . '<p>' . $append . '</p>';
+            return $append === '' ? null : $this->state->pad($depth) . '<p>' . $append . '</p>';
         }
         $kids = $node->children ?? [];
         $image = $append === '' ? $this->blockImage($node) : null;
@@ -1332,10 +1224,10 @@ final class HtmlRenderer
             return null;
         }
         if ($bare && !$hasAttrs && $carrier === '') {
-            return self::pad($depth) . $content;
+            return $this->state->pad($depth) . $content;
         }
 
-        return self::pad($depth) . '<p' . $this->paragraphAttrs($node, $carrier) . '>' . $content . '</p>';
+        return $this->state->pad($depth) . '<p' . $this->paragraphAttrs($node, $carrier) . '>' . $content . '</p>';
     }
 
     /**
@@ -1364,8 +1256,8 @@ final class HtmlRenderer
 
     private function imageParagraph(Node $image, Node $node, int $depth): string
     {
-        $attrs = $node->f['attrs'] ?? null;
-        $own = $image->f['attrs'] ?? null;
+        $attrs = $node->attrs();
+        $own = $image->attrs();
         if ($attrs instanceof Attrs) {
             $attrs = clone $attrs;
             if ($own instanceof Attrs) {
@@ -1389,7 +1281,7 @@ final class HtmlRenderer
         // The breaks and comments beside the image are written too (C2-H-069). The image itself stays the tree's node,
         // so a loss on it keeps its path.
         try {
-            return self::pad($depth) . $this->inline->inlines($node->children ?? [], $depth + 1);
+            return $this->state->pad($depth) . $this->inline->inlines($node->children ?? [], $depth + 1);
         } finally {
             $image->f = $fields;
         }
@@ -1443,12 +1335,12 @@ final class HtmlRenderer
         $level = is_int($f['level'] ?? null) ? max(1, $f['level']) : 1;
         $sourceLevel = $this->sourceLevel($level);
         if (
-            $level <= 6 && $this->lineStarts === null && !isset($f['attrs']) && !isset($f['lang']) && !isset($f['dir'])
+            $level <= 6 && $this->state->sourceLines === null && !isset($f['attrs']) && !isset($f['lang']) && !isset($f['dir'])
             && ($inSection || !$this->o->roundtrip) && $sourceLevel === null
         ) {
             return $this->plainHeading($node, $level, $depth, $inSection);
         }
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $attrs = $attrs instanceof Attrs ? $attrs : null;
         $lang = is_string($node->f['lang'] ?? null) ? $node->f['lang'] : null;
         $id = $inSection ? '' : $this->headingElementId($node);
@@ -1466,7 +1358,8 @@ final class HtmlRenderer
         $dir = AttrWriter::dirOf($node);
         $attr = $this->aw->build($structural, $id, $attrs, $lang, style: ['align' => true], sourceLine: $line, dir: $dir);
 
-        return self::pad($depth) . '<' . $tag . $attr . '>' . $this->inline->leaf($node->children ?? [], $depth + 1) . '</' . $tag . '>';
+        return $this->state->pad($depth) . '<' . $tag . $attr . '>'
+            . $this->inline->leaf($node->children ?? [], $depth + 1) . '</' . $tag . '>';
     }
 
     /**
@@ -1495,7 +1388,7 @@ final class HtmlRenderer
         $open = is_string($id) && $id !== ''
             ? '<h' . $level . ' id="' . Escape::attr($this->o->idPrefix . $id) . '">' : '<h' . $level . '>';
 
-        return self::pad($depth) . $open . $this->inline->inlines($node->children ?? [], $depth + 1) . '</h' . $level . '>';
+        return $this->state->pad($depth) . $open . $this->inline->inlines($node->children ?? [], $depth + 1) . '</h' . $level . '>';
     }
 
     /**
@@ -1508,7 +1401,7 @@ final class HtmlRenderer
     private function codeBlock(Node $node): string
     {
         $structural = [];
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $title = $node->f['title'] ?? null;
         if (is_array($title) && !($attrs instanceof Attrs && $attrs->get('title') !== null)) {
             $structural[] = ['title', PlainText::of(PlainText::nodes($title))];
@@ -1545,7 +1438,8 @@ final class HtmlRenderer
         }
         $this->log->escapedRaw = true;
 
-        return self::pad($depth) . '<pre' . $this->attrs($node) . '><code class="language-html">' . Escape::text($value) . '</code></pre>';
+        return $this->state->pad($depth) . '<pre' . $this->attrs($node) . '><code class="language-html">'
+            . Escape::text($value) . '</code></pre>';
     }
 
     /**
@@ -1567,12 +1461,12 @@ final class HtmlRenderer
         ) {
             $p = $this->paragraph($visible[0], 0, false);
             if ($p !== null) {
-                return self::pad($depth) . $open . $p . '</blockquote>';
+                return $this->state->pad($depth) . $open . $p . '</blockquote>';
             }
         }
         $texts = count($visible) === 1 ? $this->degradedLead($visible, $depth + 1) : null;
         if ($texts !== null && count($texts[0]) === 1) {
-            return self::pad($depth) . $open . '<p>' . $texts[0][0] . '</p></blockquote>';
+            return $this->state->pad($depth) . $open . '<p>' . $texts[0][0] . '</p></blockquote>';
         }
         if ($texts !== null) {
             return $this->container($open, '</blockquote>', self::paragraphLines($texts[0], $depth + 1), $depth);
@@ -1675,7 +1569,7 @@ final class HtmlRenderer
         $open = '<' . $tag . $this->attrs($node, $task ? ['task-list'] : [], [], $structural) . '>';
         if ($items === []) {
             // C2-H-008 keeps an empty line only in the containers it names; a list with no item is two lines.
-            return self::pad($depth) . $open . "\n" . self::pad($depth) . '</' . $tag . '>';
+            return $this->state->pad($depth) . $open . "\n" . $this->state->pad($depth) . '</' . $tag . '>';
         }
 
         return $this->container($open, '</' . $tag . '>', $items, $depth);
@@ -1730,11 +1624,11 @@ final class HtmlRenderer
     {
         $f = $item->f;
         $task = is_array($f['task'] ?? null) ? $f['task'] : null;
-        if ($task === null && $this->lineStarts === null && !isset($f['attrs']) && !isset($f['lang']) && !isset($f['dir'])) {
-            $open = self::pad($depth) . '<li>';
+        if ($task === null && $this->state->sourceLines === null && !isset($f['attrs']) && !isset($f['lang']) && !isset($f['dir'])) {
+            $open = $this->state->pad($depth) . '<li>';
         } else {
             [$box, $structural, $base, $style] = $task !== null ? $this->taskParts($item, $task, $ordered) : ['', [], [], []];
-            $open = self::pad($depth) . '<li' . $this->attrs($item, $base, [], $structural, [], $style) . '>' . $box;
+            $open = $this->state->pad($depth) . '<li' . $this->attrs($item, $base, [], $structural, [], $style) . '>' . $box;
         }
         $visible = $this->visibleOf(iterator_to_array($this->documentBlocks($item->children ?? []), false));
         if ($visible === []) {
@@ -1749,10 +1643,10 @@ final class HtmlRenderer
             return ($first === '' && $task === null ? rtrim($open, ' ') : $open) . $first . '</li>';
         }
         if ($lines === []) {
-            return $open . $first . "\n" . self::pad($depth) . '</li>';
+            return $open . $first . "\n" . $this->state->pad($depth) . '</li>';
         }
 
-        return $open . $first . "\n" . implode("\n", $lines) . "\n" . self::pad($depth) . '</li>';
+        return $open . $first . "\n" . implode("\n", $lines) . "\n" . $this->state->pad($depth) . '</li>';
     }
 
     /**
@@ -1797,7 +1691,9 @@ final class HtmlRenderer
      */
     private static function paragraphLines(array $texts, int $depth): array
     {
-        return array_map(static fn (string $text): string => self::pad($depth) . '<p>' . $text . '</p>', $texts);
+        $pad = self::pad($depth);
+
+        return array_map(static fn (string $text): string => $pad . '<p>' . $text . '</p>', $texts);
     }
 
     /**
@@ -1858,7 +1754,7 @@ final class HtmlRenderer
     private function descriptionList(Node $node, int $depth): string
     {
         $lines = [];
-        $pad = self::pad($depth + 1);
+        $pad = $this->state->pad($depth + 1);
         foreach ($node->children ?? [] as $child) {
             if ($child->type === 'definition_term') {
                 $lines[] = $pad . '<dt' . $this->attrs($child) . '>' . $this->inline->leaf($child->children ?? [], $depth + 2) . '</dt>';
@@ -1881,17 +1777,17 @@ final class HtmlRenderer
         $open = '<dd' . $this->attrs($node) . '>';
         $visible = $this->visibleOf($node->children ?? []);
         if ($visible === []) {
-            return self::pad($depth) . $open . '</dd>';
+            return $this->state->pad($depth) . $open . '</dd>';
         }
         if (
             count($visible) === 1 && self::paragraphLike($visible[0]) && !self::hasFigureCaption($visible[0])
             && $this->allowed($visible[0], $depth + 1) && !$this->bareImage($visible[0])
         ) {
-            return self::pad($depth) . $open . $this->paragraph($visible[0], 0, $this->bareReadsBack($visible[0], null)) . '</dd>';
+            return $this->state->pad($depth) . $open . $this->paragraph($visible[0], 0, $this->bareReadsBack($visible[0], null)) . '</dd>';
         }
         $texts = count($visible) === 1 ? $this->degradedLead($visible, $depth + 1) : null;
         if ($texts !== null && count($texts[0]) === 1) {
-            return self::pad($depth) . $open . $texts[0][0] . '</dd>';
+            return $this->state->pad($depth) . $open . $texts[0][0] . '</dd>';
         }
         if ($texts !== null) {
             return $this->container($open, '</dd>', self::paragraphLines($texts[0], $depth + 1), $depth);
@@ -1915,12 +1811,12 @@ final class HtmlRenderer
         $title = $node->f['title'] ?? null;
         if (is_array($title)) {
             $id = $titleId !== null ? ' id="' . Escape::attr($this->o->idPrefix . $titleId) . '"' : '';
-            $out[] = self::pad($depth) . '<p class="admonition-title"' . $id . '>'
+            $out[] = $this->state->pad($depth) . '<p class="admonition-title"' . $id . '>'
                 . $this->inline->leaf(PlainText::nodes($title), $depth + 1) . '</p>';
         }
         $label = $node->f['groupLabel'] ?? null;
         if (is_string($label)) {
-            $out[] = self::pad($depth) . '<p class="div-label">' . Escape::text($label) . '</p>';
+            $out[] = $this->state->pad($depth) . '<p class="div-label">' . Escape::text($label) . '</p>';
         }
 
         return $out;
@@ -2033,7 +1929,7 @@ final class HtmlRenderer
         }
         $children = [];
         foreach ($stanzas as $stanza) {
-            $children[] = self::pad($depth + 1) . '<p>' . implode($break, $stanza) . '</p>';
+            $children[] = $this->state->pad($depth + 1) . '<p>' . implode($break, $stanza) . '</p>';
         }
         $structural = $this->o->roundtrip ? [['data-carve-line-block', null]] : [];
 
@@ -2129,7 +2025,7 @@ final class HtmlRenderer
         $open = '<' . $tag . $this->attrs($caption, block: false) . '>';
         $visible = $this->visibleOf($caption->children ?? []);
         if (count($visible) === 1 && $visible[0]->type === 'paragraph' && !self::hasFigureCaption($visible[0])) {
-            return self::pad($depth) . $open . $this->inline->leaf($visible[0]->children ?? [], $depth + 1) . '</' . $tag . '>';
+            return $this->state->pad($depth) . $open . $this->inline->leaf($visible[0]->children ?? [], $depth + 1) . '</' . $tag . '>';
         }
         $blocks = [];
         foreach ($visible as $block) {
@@ -2142,7 +2038,7 @@ final class HtmlRenderer
         }
         if ($blocks === []) {
             // C2-H-069: a caption whose blocks write nothing holds no empty line.
-            return self::pad($depth) . $open . "\n" . self::pad($depth) . '</' . $tag . '>';
+            return $this->state->pad($depth) . $open . "\n" . $this->state->pad($depth) . '</' . $tag . '>';
         }
 
         return $this->container($open, '</' . $tag . '>', $blocks, $depth);
@@ -2157,157 +2053,115 @@ final class HtmlRenderer
      * C2-H-133, C2-H-171: the directive as text.
      *
      * @param \MarkupCarve\Carve\Node $node
-     * @param array<mixed>|null $spelling C2-L-055: an option's source spelling, kept where it decodes to the value.
+     * @param array<string, string>|null $spelling C2-L-055: an option's source spelling, kept where it decodes to the value.
      *
      * @return string
      */
     public static function includeText(Node $node, ?array $spelling = null): string
     {
-        $parts = ['{{', self::includePath(PlainText::str($node->f['path'] ?? ''))];
-        $section = $node->f['section'] ?? null;
-        if (is_string($section)) {
-            $parts[] = '#' . $section;
-        }
-        $options = is_array($node->f['options'] ?? null) ? $node->f['options'] : [];
-        foreach (Tables::INCLUDE_OPTIONS as $spec) {
-            $name = (string)$spec['name'];
-            if (!array_key_exists($name, $options)) {
-                continue;
-            }
-            $spelled = $spelling[$name] ?? null;
-            $value = $options[$name];
-            $parts[] = is_string($spelled) && $value !== true && self::spells($name, $spelled, $value)
-                ? '@' . $name . ':' . $spelled : self::includeOption($name, $value);
-        }
-        $invalidOptions = $node->f['invalid'] ?? null;
-        foreach (is_array($invalidOptions) ? $invalidOptions : [] as $invalid) {
-            if (is_string($invalid)) {
-                $parts[] = $invalid;
-            }
-        }
-        $parts[] = '}}';
-
-        return implode(' ', $parts);
+        return (new IncludeDirective())->text($node->f, $spelling);
     }
 
     /**
-     * C2-W-058: one option as the tree holds it.
+     * The source texts by file, for the positions of the readonly nodes a host callback receives.
      *
-     * @param string $name
-     * @param mixed $value
-     *
-     * @return string
+     * @return array<string, string>
      */
-    private static function includeOption(string $name, mixed $value): string
+    private function sourceTexts(): array
     {
-        if ($value === true || ($value === '' && ($name === 'rows' || $name === 'cols'))) {
-            return '@' . $name;
-        }
-        if (is_array($value)) {
-            // C2-A-181: only a quoted `cols` value becomes a list, so a list is written quoted.
-            $names = array_map(static fn (mixed $v): string => addcslashes(PlainText::str($v), '\\",'), $value);
-
-            return '@' . $name . ':"' . implode(',', $names) . '"';
-        }
-
-        return '@' . $name . ':' . self::includeValue(PlainText::str($value), $name === 'cols');
+        return $this->source === null ? [] : ['' => $this->source] + $this->doc->includeSources;
     }
 
     /**
-     * C2-L-055: whether `$spelled` reads back as the option value `$value`.
-     *
-     * @param string $name
-     * @param string $spelled
-     * @param mixed $value
-     *
-     * @return bool
+     * C2-X-033: a registered renderer reads the readonly form of an extension node; each node it hands back to a helper
+     * is the engine node it came from.
      */
-    private static function spells(string $name, string $spelled, mixed $value): bool
-    {
-        $line = '{{ x @' . $name . ':' . $spelled . ' }}';
-        $read = IncludeShape::parse($line, 0, strlen($line));
-
-        return is_array($read['options'] ?? null) && array_key_exists($name, $read['options']) && $read['options'][$name] === $value;
-    }
-
-    /**
-     * C2-B-202, C2-W-058: a tab may stand in a bare include path.
-     *
-     * @param string $path
-     *
-     * @return string
-     */
-    private static function includePath(string $path): string
-    {
-        if ($path !== '' && strpbrk($path, ' #@}"') === false && !str_contains($path, "\u{201C}")) {
-            return $path;
-        }
-
-        return '"' . addcslashes($path, '\\"') . '"';
-    }
-
-    /**
-     * @param string $value
-     * @param bool $stored A `cols` value that kept its quotes is written as stored.
-     *
-     * @return string
-     */
-    private static function includeValue(string $value, bool $stored): string
-    {
-        if ($stored && strlen($value) >= 2 && $value[0] === '"' && str_ends_with($value, '"')) {
-            return $value;
-        }
-        if ($value === '' || strpbrk($value, " \t@}") !== false || $value[0] === '"' || $value[0] === "'") {
-            return '"' . $value . '"';
-        }
-
-        return $value;
-    }
-
-    /**
-     * C2-X-033: the helpers an extension renderer receives.
-     *
-     * @return \MarkupCarve\Carve\Extension\RenderHost
-     */
-    private function host(int $depth = 0, bool $captioned = false): RenderHost
-    {
-        return new RenderHost(
-            function (array $nodes, int $depth = 0): string {
-                if ($depth === 0) {
-                    return implode("\n", $this->blocks($nodes, 0));
-                }
-
-                return implode("\n", array_filter($this->blocks($nodes, $depth), static fn (string $block): bool => $block !== ''));
-            },
-            fn (array $nodes): string => $this->inline->inlines($nodes, 0),
-            static fn (array $nodes): string => PlainText::of($nodes),
-            function (string $prefix, bool $reserve = true): string {
-                do {
-                    $id = $prefix . '-' . ++$this->extensionIds;
-                } while ($reserve && !$this->state->reserveExtensionId($id));
-
-                return $id;
-            },
-            $this->o->profile,
-            $this->o->label('tabsGroup'),
-            $this->state->isIdTaken(...),
-            function (Node $node, bool $block = true, bool $bare = false, ?string $element = null): string {
-                if (!$bare) {
-                    return $this->attrs($node, block: $block, element: $element);
-                }
-                $line = $block ? $this->line($node) : null;
-
-                return $line === null ? '' : ' data-source-line="' . $line . '"';
-            },
-            $this->o->mode,
+    private function renderExtension(
+        NodeRenderer $renderer,
+        Node $node,
+        int $depth = 0,
+        bool $captioned = false,
+        bool $block = false,
+    ): string {
+        $map = new TypedNodeMap($this->sourceTexts(), encoder: $this->extensionEncoder ??= new TreeEncoder());
+        $services = $this->services($map);
+        $host = new RenderHost(
+            $services,
             $this->o->labels,
+            $this->o->profile,
+            $this->urlPolicy ??= $this->o->urlPolicyOption(),
+            $this->o->mode,
             $this->o->sourceLines,
             $depth,
-            fn (string $url): bool => UrlPolicy::passes($url, $this->o),
-            $this->o->stripAuthoredStyle,
             $captioned,
-            $this->o->idPrefix,
         );
+        $output = $renderer->render($map->typed($node), $host);
+        $svgImage = str_starts_with(PlainText::str($node->f['name'] ?? ''), 'carve.imgFence.');
+        $pad = $block ? $this->state->pad($depth) : '';
+
+        // C2-X-084: the whole output is checked before any of it is written.
+        return (new OutputWriter($this->o, $this->log, $services->content(...)))
+            ->write($output, $renderer instanceof TrustedRawRenderer, $svgImage, pad: $pad);
+    }
+
+    private function services(TypedNodeMap $map): TypedRenderHelpers
+    {
+        return new TypedRenderHelpers(
+            $this->hostBlocks(...),
+            $this->hostInlines(...),
+            PlainText::of(...),
+            $this->hostAttributes(...),
+            $this->hostNextId(...),
+            $map,
+        );
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param int $depth
+     */
+    private function hostBlocks(array $nodes, int $depth = 0): string
+    {
+        if ($depth === 0) {
+            return implode("\n", $this->blocks($nodes, 0));
+        }
+
+        return implode("\n", array_filter($this->blocks($nodes, $depth), static fn (string $block): bool => $block !== ''));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     */
+    private function hostInlines(array $nodes): string
+    {
+        return $this->inline->inlines($nodes, 0);
+    }
+
+    /**
+     * @return array<array{0: string, 1: string|null}>
+     */
+    private function hostAttributes(Node $node, bool $block, bool $bare, ?string $style): array
+    {
+        $line = $block ? $this->line($node) : null;
+        if ($bare) {
+            return $line === null ? [] : [['data-source-line', (string)$line]];
+        }
+        $attrs = $node->attrs();
+        $lang = $node->f['lang'] ?? null;
+        $lang = is_string($lang) ? $lang : null;
+
+        return $this->aw->pairs($attrs instanceof Attrs ? $attrs : null, $lang, $style, $line, AttrWriter::dirOf($node));
+    }
+
+    /**
+     * @param string $prefix
+     * @param array<string>|null $suffixes
+     */
+    private function hostNextId(string $prefix, ?array $suffixes): string
+    {
+        return $suffixes === null
+            ? $this->state->nextExtensionId($prefix)
+            : $this->state->nextSuffixedId($prefix, $suffixes);
     }
 
     /**
@@ -2328,9 +2182,9 @@ final class HtmlRenderer
         }
         $inner = clone $node;
         $figure = clone $node;
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         if ($attrs instanceof Attrs) {
-            [$outer, $kept] = self::splitLineOptions($attrs, self::RENDERER_KEYS);
+            [$outer, $kept] = LineOptions::split($attrs, LineOptions::RENDERER_KEYS);
             $figure->f['attrs'] = $outer;
             if ($kept === null) {
                 unset($inner->f['attrs']);
@@ -2365,7 +2219,7 @@ final class HtmlRenderer
         return $this->container(
             '<figure' . $this->attrs($figure, $panel ? ['carve-figure-panel'] : []) . '>',
             '</figure>',
-            [self::pad($depth + 1) . $html, $this->caption('figcaption', $caption, $depth + 1)],
+            [$html, $this->caption('figcaption', $caption, $depth + 1)],
             $depth,
         );
     }
@@ -2378,7 +2232,7 @@ final class HtmlRenderer
         }
         $html = $this->extensionHtml($node, $depth, false);
         if ($html !== null) {
-            return self::pad($depth) . $html;
+            return $html;
         }
         $fallback = PlainText::nodes($node->f['fallback'] ?? []);
         // An attribute that the writer drops (an event handler) leaves no carrier behind.
@@ -2396,13 +2250,7 @@ final class HtmlRenderer
         if ($renderer !== null) {
             // C2-X-034: trusted host code; its HTML is written unchanged.
             try {
-                /** @var mixed $html */
-                $html = $renderer($node, $this->host($depth, $captioned));
-                if (!is_string($html)) {
-                    throw new UnexpectedValueException('renderer returned a value that is not a string');
-                }
-
-                return $html;
+                return $this->renderExtension($renderer, $node, $depth, $captioned, true);
             } catch (Throwable $error) {
                 $this->log->rendererFailed($node, $error);
             }

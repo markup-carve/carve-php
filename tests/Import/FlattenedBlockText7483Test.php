@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -38,7 +39,7 @@ final class FlattenedBlockText7483Test extends TestCase
     public function testTextOfBlock(string $html, string $text): void
     {
         $figure = '<figure><img src=i alt=x><figcaption>' . $html . '</figcaption></figure>';
-        self::assertSame("![x](i)\n^ " . $text . "\n", Carve::importHtml($figure)->source);
+        self::assertSame("![x](i)\n^ " . $text . "\n", Carve::importDocument($figure)->source);
         self::assertSame('| ' . $text . " |\n", self::cell($html));
     }
 
@@ -54,7 +55,7 @@ final class FlattenedBlockText7483Test extends TestCase
 
     public function testCaptionWithoutTextIsLeftOut(): void
     {
-        $result = Carve::importHtml('<figure><img src=i alt=x><figcaption><hr></figcaption></figure>');
+        $result = Carve::importDocument('<figure><img src=i alt=x><figcaption><hr></figcaption></figure>');
         self::assertSame("![x](i)\n", $result->source);
         self::assertSame(['/children/0/caption', '/children/0/caption/children/0'], self::paths($result->diagnostics));
     }
@@ -82,7 +83,7 @@ final class FlattenedBlockText7483Test extends TestCase
         $cell = ['type' => 'table_cell', 'header' => false, 'children' => [['type' => 'paragraph', 'children' => $break]]];
         $body = ['type' => 'table_body', 'children' => [['type' => 'table_row', 'children' => [$cell]]]];
         $table = ['type' => 'table', 'columns' => [['type' => 'table_column']], 'children' => [$body]];
-        $written = Carve::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => [$table]]);
+        $written = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '3.0', 'children' => [$table]]));
         self::assertSame("| a b |\n", preg_replace('/ +/', ' ', $written->source));
         $path = '/children/0/children/0/children/0/children/0';
         self::assertSame([$path, $path . '/children/0/children/2' . $field], self::paths($written->diagnostics));
@@ -103,7 +104,7 @@ final class FlattenedBlockText7483Test extends TestCase
             'children' => [['type' => 'image', 'src' => 'i', 'alt' => 'x']],
             'caption' => ['type' => 'caption', 'children' => [$div, $raw]],
         ];
-        $written = Carve::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => [$image]]);
+        $written = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '3.0', 'children' => [$image]]));
         self::assertSame("![x](i)\n^ \\*L* \\/T/ a `<i>`{=html}\n", $written->source);
         $caption = '/children/0/caption';
         self::assertSame(
@@ -114,7 +115,7 @@ final class FlattenedBlockText7483Test extends TestCase
 
     private static function cell(string $html): string
     {
-        return Carve::importHtml('<table><tr><td>' . $html . '</td></tr></table>')->source;
+        return Carve::importDocument('<table><tr><td>' . $html . '</td></tr></table>')->source;
     }
 
     /**

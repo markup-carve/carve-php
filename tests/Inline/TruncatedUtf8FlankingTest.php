@@ -34,6 +34,6 @@ final class TruncatedUtf8FlankingTest extends TestCase
     #[DataProvider('cases')]
     public function testACutSequenceReadsAsReplacementCharacter(string $source, string $html): void
     {
-        $this->assertSame($html, trim(Carve::toHtml($source . "\n")));
+        $this->assertSame($html, trim(Carve::render($source . "\n")));
     }
 }

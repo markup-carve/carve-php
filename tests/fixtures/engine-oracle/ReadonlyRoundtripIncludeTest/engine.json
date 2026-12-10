@@ -1,0 +1,27 @@
+{
+    "one include": {
+        "html": "<p>x</p>",
+        "diagnostics": [
+            "{\"code\":\"include-expanded-roundtrip\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Include \\\"a.crv\\\" was expanded, so the roundtrip HTML holds the included content and not the directive.\",\"path\":\"\\/children\\/0\",\"range\":{\"startOffset\":0,\"endOffset\":11}}"
+        ]
+    },
+    "nested include, reported once": {
+        "html": "<p>x</p>\n<p>y</p>",
+        "diagnostics": [
+            "{\"code\":\"include-expanded-roundtrip\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Include \\\"b.crv\\\" was expanded, so the roundtrip HTML holds the included content and not the directive.\",\"path\":\"\\/children\\/0\",\"range\":{\"startOffset\":0,\"endOffset\":11}}"
+        ]
+    },
+    "includes in a quote and a list": {
+        "html": "<blockquote><p>x</p></blockquote>\n<ul data-carve-tight>\n  <li>x\n    <p>y</p>\n  </li>\n</ul>",
+        "diagnostics": [
+            "{\"code\":\"include-expanded-roundtrip\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Include \\\"b.crv\\\" was expanded, so the roundtrip HTML holds the included content and not the directive.\",\"path\":\"\\/children\\/1\\/children\\/0\\/children\\/0\",\"range\":{\"startOffset\":17,\"endOffset\":28}}",
+            "{\"code\":\"include-expanded-roundtrip\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Include \\\"a.crv\\\" was expanded, so the roundtrip HTML holds the included content and not the directive.\",\"path\":\"\\/children\\/0\\/children\\/0\",\"range\":{\"startOffset\":2,\"endOffset\":13}}"
+        ]
+    },
+    "include in a degraded quote": {
+        "html": "<p>&gt; {{ a.crv }}</p>",
+        "diagnostics": [
+            "{\"code\":\"profile-construct-degraded\",\"severity\":\"warning\",\"channel\":\"render-loss\",\"message\":\"Degraded a construct the profile \\\"minimal\\\" does not allow: block_quote.\",\"path\":\"\\/children\\/0\",\"range\":{\"startOffset\":0,\"endOffset\":13}}"
+        ]
+    }
+}

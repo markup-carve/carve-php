@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Conformance;
 
+use BackedEnum;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HtmlParser;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Import\ImportLimitError;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -30,6 +32,7 @@ final class ImportClauseCasesTest extends TestCase
         'CC-2846' => '0cutpin-php: stanza element copy exceeds the shared import budget',
         'CC-2847' => '0cutpin-php: nested stanza element copies consume the shared import budget first',
         'CC-2848' => '0cutpin-php: later stanzas share the import copy budget',
+        'CC-3380' => 'carve-php#6885: typed error fields of carve#7843 (C2-T-080), import refusal diagnostics',
     ];
 
     /**
@@ -140,7 +143,7 @@ final class ImportClauseCasesTest extends TestCase
     private static function refusalMismatches(array $refusal, Throwable $error): array
     {
         $classes = [
-            'CarveOptionError' => OptionError::class,
+            'CarveOptionError' => CarveOptionError::class,
             'ImportInputError' => ImportInputError::class,
             'ImportLimitError' => ImportLimitError::class,
         ];
@@ -151,7 +154,7 @@ final class ImportClauseCasesTest extends TestCase
         if (!$error instanceof $class) {
             return ['refusal: expected ' . $refusal['error'] . ', got ' . $error::class . ': ' . $error->getMessage()];
         }
-        if (isset($refusal['path']) && (!$error instanceof OptionError || $error->path !== $refusal['path'])) {
+        if (isset($refusal['path']) && (!$error instanceof CarveOptionError || $error->path !== $refusal['path'])) {
             return ['refusal path: expected ' . $refusal['path'] . ', got ' . json_encode($error->path ?? null)];
         }
 
@@ -183,7 +186,7 @@ final class ImportClauseCasesTest extends TestCase
         }
         if (isset($expected['children'])) {
             $children = Corpus::hasPositions($expected['children'])
-                ? $result->document['children'] : Corpus::withoutPositions($result->document['children']);
+                ? ImportTree::array($result)['children'] : Corpus::withoutPositions(ImportTree::array($result)['children']);
             if (Corpus::sorted($expected['children']) !== Corpus::sorted($children)) {
                 $out[] = 'children differ: got ' . json_encode($children);
             }
@@ -256,18 +259,18 @@ final class ImportClauseCasesTest extends TestCase
      */
     private static function entryMatches(array $entry, Diagnostic $diagnostic, string $html): bool
     {
-        $lines = explode("\n", substr($html, 0, max(0, $diagnostic->startOffset)));
-        $ends = explode("\n", substr($html, 0, max(0, $diagnostic->endOffset)));
+        $lines = explode("\n", substr($html, 0, max(0, $diagnostic->range?->startOffset)));
+        $ends = explode("\n", substr($html, 0, max(0, $diagnostic->range?->endOffset)));
         $at = [
             'line' => count($lines),
             'column' => mb_strlen($lines[count($lines) - 1]) + 1,
             'endLine' => count($ends),
             'endColumn' => mb_strlen($ends[count($ends) - 1]) + 1,
-            'range' => ['startOffset' => $diagnostic->startOffset, 'endOffset' => $diagnostic->endOffset],
+            'range' => ['startOffset' => $diagnostic->range?->startOffset, 'endOffset' => $diagnostic->range?->endOffset],
         ];
         foreach ($entry as $field => $value) {
             $actual = $at[$field] ?? $diagnostic->{$field};
-            if ($actual !== $value) {
+            if (($actual instanceof BackedEnum ? $actual->value : $actual) !== $value) {
                 return false;
             }
         }

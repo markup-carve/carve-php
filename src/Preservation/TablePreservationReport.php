@@ -56,13 +56,18 @@ final class TablePreservationReport
      */
     public function toArray(): array
     {
+        $diagnostics = [];
+        foreach ($this->diagnostics as $finding) {
+            $diagnostics[] = $finding->toArray();
+        }
+
         return [
             'assessment' => self::ASSESSMENT,
             'target' => $this->target->value,
             'complete' => $this->complete,
             'checked' => array_map(static fn (TableField $field): string => $field->value, TableField::cases()),
             'unchecked' => self::UNCHECKED,
-            'diagnostics' => array_map(static fn (TableFinding $finding): array => $finding->toArray(), $this->diagnostics),
+            'diagnostics' => $diagnostics,
             'totalDiagnostics' => $this->totalDiagnostics,
             'truncated' => $this->truncated,
             'maxDiagnostics' => $this->maxDiagnostics,

@@ -1,0 +1,161 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Export\Typed;
+
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeSlotOrder;
+use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Diagnostics\ByteRange;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Export\CarveExportError;
+use MarkupCarve\Carve\Export\ExportResult;
+use MarkupCarve\Carve\Options;
+use SplObjectStorage;
+
+/**
+ * The losses of a readonly export, reported as Exporter::finish() reports those of the engine path: in the order they
+ * were recorded, with the JSON pointer and the source range of their node, or the document's for none.
+ *
+ * @internal
+ */
+final class TypedExportLosses
+{
+    /**
+     * The slot order entry of an extension's named slots.
+     *
+     * @var string
+     */
+    private const SLOTS = 'slots.*';
+
+    /**
+     * @var array<array{0: string, 1: string, 2: string, 3: \MarkupCarve\Carve\Ast\Node|null}>
+     */
+    private array $losses = [];
+
+    /**
+     * The nodes a writer copied without their caption, by the node of the tree they stand for.
+     *
+     * @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node>
+     */
+    private SplObjectStorage $copies;
+
+    public function __construct()
+    {
+        $this->copies = new SplObjectStorage();
+    }
+
+    public function record(?Node $node, string $code, string $message, string $severity = 'warning'): void
+    {
+        $this->losses[] = [$code, $severity, $message, $node === null ? null : $this->copies[$node] ?? $node];
+    }
+
+    /**
+     * A loss on `$copy` is reported on `$original`, the node of the tree it was copied from.
+     */
+    public function copied(Node $copy, Node $original): void
+    {
+        $this->copies[$copy] = $this->copies[$original] ?? $original;
+    }
+
+    /**
+     * Placement::standIn() for the nodes a snippet expansion placed: a loss on one is reported on the authored node it
+     * stands for.
+     *
+     * @param \MarkupCarve\Carve\Export\Typed\TypedStandIns $standIns
+     */
+    public function standIns(TypedStandIns $standIns): void
+    {
+        $this->copies->addAll($standIns->all());
+    }
+
+    /**
+     * Exporter::finish(): the first `maxLosses` losses, or the export error under `strictLosses`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc The tree the export wrote.
+     * @param string $output
+     * @param \MarkupCarve\Carve\Options $options
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|null $authored The tree before its snippet uses were expanded;
+     *   a node it holds is located there (C2-A-173).
+     *
+     * @throws \MarkupCarve\Carve\Export\CarveExportError
+     */
+    public function finish(Document $doc, string $output, Options $options, ?Document $authored = null): ExportResult
+    {
+        $diagnostics = [];
+        if ($this->losses !== []) {
+            $paths = $this->paths($doc);
+            if ($authored !== null && $authored !== $doc) {
+                $paths->addAll($this->paths($authored));
+            }
+            foreach ($this->losses as [$code, $severity, $message, $node]) {
+                $pos = $node !== null && property_exists($node, 'pos') ? $node->pos : null;
+                $pos = $pos instanceof Position ? $pos : null;
+                $diagnostics[] = new Diagnostic(
+                    $code,
+                    Severity::from($severity),
+                    Channel::RenderLoss,
+                    $message,
+                    $node === null ? '' : $paths[$node] ?? null,
+                    $pos === null ? null : new ByteRange($pos->startOffset, $pos->endOffset),
+                    $pos?->file,
+                );
+            }
+        }
+        $kept = array_slice($diagnostics, 0, $options->maxLosses);
+        $suppressed = count($diagnostics) - count($kept);
+        if ($options->strictLosses && $diagnostics !== []) {
+            throw new CarveExportError($kept, $suppressed);
+        }
+
+        return new ExportResult($output, $kept, $suppressed);
+    }
+
+    /**
+     * Findings::paths() over the readonly tree: each node's JSON pointer through its node slots.
+     *
+     * @return \SplObjectStorage<\MarkupCarve\Carve\Ast\Node, string>
+     */
+    private function paths(Document $doc): SplObjectStorage
+    {
+        /** @var \SplObjectStorage<\MarkupCarve\Carve\Ast\Node, string> $paths */
+        $paths = new SplObjectStorage();
+        $stack = [[$doc, '']];
+        while ($stack !== []) {
+            [$node, $path] = array_pop($stack);
+            $paths[$node] = $path;
+            foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $slot) {
+                if ($slot === self::SLOTS && ($node instanceof BlockExtension || $node instanceof InlineExtension)) {
+                    foreach ($node->slots->items ?? [] as $name => $items) {
+                        foreach ($items as $at => $item) {
+                            $stack[] = [$item, $path . '/slots/' . $name . '/' . $at];
+                        }
+                    }
+
+                    continue;
+                }
+                if (str_contains($slot, '.') || !property_exists($node, $slot)) {
+                    continue;
+                }
+                $value = $node->{$slot};
+                if ($value instanceof Node) {
+                    $stack[] = [$value, $path . '/' . $slot];
+                } elseif (is_array($value)) {
+                    foreach ($value as $at => $item) {
+                        if ($item instanceof Node) {
+                            $stack[] = [$item, $path . '/' . $slot . '/' . $at];
+                        }
+                    }
+                }
+            }
+        }
+
+        return $paths;
+    }
+}

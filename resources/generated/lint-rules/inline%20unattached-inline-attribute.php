@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['0f2bd0710addbc96'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['0f2bd0710addbc96'] = function (stdClass $record) : mixed {
         if (self::truthy(in_array($record->leaf ?? null, self::set(array (
   0 => 'caption',
   1 => 'cell_paragraph',
@@ -26,10 +26,10 @@ return function (): array {
         }
         return true;
     };
-    $functions['13af0cbd5130fa68'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['13af0cbd5130fa68'] = function (stdClass $record) : mixed {
         return $record->end ?? null;
     };
-    $functions['f42d89785647b8fa'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['f42d89785647b8fa'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -48,7 +48,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['c817749ee8bf1104'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c817749ee8bf1104'] = function (stdClass $record) : mixed {
         static $expr = null;
         static $site = null;
         static $valueOf = null;
@@ -67,12 +67,12 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['e3c327583e4363c8'] = function (stdClass $record) use (&$functions): mixed {
-        $a = $functions['f42d89785647b8fa']($record);
-        $b = (self::integer($record->end ?? null) - self::integer($functions['c817749ee8bf1104']($record)));
+    $functions['e3c327583e4363c8'] = function (stdClass $record) : mixed {
+        $a = $this->generatedRuleCache['inline unattached-inline-attribute']['f42d89785647b8fa']($record);
+        $b = (self::integer($record->end ?? null) - self::integer($this->generatedRuleCache['inline unattached-inline-attribute']['c817749ee8bf1104']($record)));
         return is_string($a) ? self::slice($a, self::integer($b), null) : "";
     };
-    $functions['d72eeeb769c6c1bb'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['d72eeeb769c6c1bb'] = function (stdClass $record) : mixed {
         return $this->valueIndexOf(array (
   'index_of' => 
   array (
@@ -126,31 +126,31 @@ return function (): array {
   ),
 ), $record);
     };
-    $functions['28ebb11356899f85'] = function (stdClass $record) use (&$functions): mixed {
-        return rtrim(self::string(self::sliceValue(self::sliceValue($functions['f42d89785647b8fa']($record), (self::integer($record->end ?? null) - self::integer($functions['c817749ee8bf1104']($record))), null, false), 0, $functions['d72eeeb769c6c1bb']($record), true)), " \t");
+    $functions['28ebb11356899f85'] = function (stdClass $record) : mixed {
+        return rtrim(self::string(self::sliceValue(self::sliceValue($this->generatedRuleCache['inline unattached-inline-attribute']['f42d89785647b8fa']($record), (self::integer($record->end ?? null) - self::integer($this->generatedRuleCache['inline unattached-inline-attribute']['c817749ee8bf1104']($record))), null, false), 0, $this->generatedRuleCache['inline unattached-inline-attribute']['d72eeeb769c6c1bb']($record), true)), " \t");
     };
-    $functions['a89bf4bd4f3ac5bc'] = function (stdClass $record) use (&$functions): mixed {
-        $a = $functions['d72eeeb769c6c1bb']($record);
+    $functions['a89bf4bd4f3ac5bc'] = function (stdClass $record) : mixed {
+        $a = $this->generatedRuleCache['inline unattached-inline-attribute']['d72eeeb769c6c1bb']($record);
         $b = 1;
         if ((is_float($a) && is_nan($a))) {
             return NAN;
         }
         $sum = 0;
-        $sum += self::integer($functions['d72eeeb769c6c1bb']($record));
+        $sum += self::integer($this->generatedRuleCache['inline unattached-inline-attribute']['d72eeeb769c6c1bb']($record));
         $sum += self::integer(1);
         return $sum;
     };
-    $functions['e8f5bcd0858e68d6'] = function (stdClass $record) use (&$functions): mixed {
-        return rtrim(self::string(self::sliceValue(self::sliceValue($functions['f42d89785647b8fa']($record), (self::integer($record->end ?? null) - self::integer($functions['c817749ee8bf1104']($record))), null, false), $functions['a89bf4bd4f3ac5bc']($record), null, false)), " \t");
+    $functions['e8f5bcd0858e68d6'] = function (stdClass $record) : mixed {
+        return rtrim(self::string(self::sliceValue(self::sliceValue($this->generatedRuleCache['inline unattached-inline-attribute']['f42d89785647b8fa']($record), (self::integer($record->end ?? null) - self::integer($this->generatedRuleCache['inline unattached-inline-attribute']['c817749ee8bf1104']($record))), null, false), $this->generatedRuleCache['inline unattached-inline-attribute']['a89bf4bd4f3ac5bc']($record), null, false)), " \t");
     };
-    $functions['d85b0a7e059c8362'] = function (stdClass $record) use (&$functions): mixed {
-        if (self::truthy(self::compareValue('ge', $functions['d72eeeb769c6c1bb']($record), 0)) === false) {
+    $functions['d85b0a7e059c8362'] = function (stdClass $record) : mixed {
+        if (self::truthy(self::compareValue('ge', $this->generatedRuleCache['inline unattached-inline-attribute']['d72eeeb769c6c1bb']($record), 0)) === false) {
             return false;
         }
-        if (self::truthy((($functions['28ebb11356899f85']($record)) === (''))) === false) {
+        if (self::truthy((($this->generatedRuleCache['inline unattached-inline-attribute']['28ebb11356899f85']($record)) === (''))) === false) {
             return false;
         }
-        if (self::truthy((($functions['e8f5bcd0858e68d6']($record)) === (''))) === false) {
+        if (self::truthy((($this->generatedRuleCache['inline unattached-inline-attribute']['e8f5bcd0858e68d6']($record)) === (''))) === false) {
             return false;
         }
         return true;

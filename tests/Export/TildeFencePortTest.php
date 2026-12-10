@@ -16,7 +16,7 @@ final class TildeFencePortTest extends TestCase
     {
         $tree = Carve::decodeTree((string)json_encode([
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'code_block', 'syntax' => '~x', 'title' => [['type' => 'text', 'value' => 'a`b']], 'value' => "body\n"],
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'after']]],

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Include;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TableBuilder;
@@ -30,7 +31,7 @@ final class TableInclude
      */
     public static function build(Node $include, string $source, int $start, array $options, int $firstByte, int $lastByte): array
     {
-        $attrs = $include->f['attrs'] ?? null;
+        $attrs = $include->attrs();
         $attrs = $attrs instanceof Attrs ? $attrs : null;
         $frame = new Frame(Frame::CODE, $start + $firstByte);
         $last = substr($source, $firstByte, $lastByte - $firstByte);
@@ -169,7 +170,7 @@ final class TableInclude
     {
         $index = 0;
         foreach ($table->children ?? [] as $group) {
-            if ($group->type !== 'table_body') {
+            if ($group->kind !== NodeType::TableBody) {
                 $index += count($group->children ?? []);
 
                 continue;
@@ -207,7 +208,7 @@ final class TableInclude
         $rows = [];
         foreach ($table->children ?? [] as $group) {
             foreach ($group->children ?? [] as $row) {
-                if ($row->type === 'table_row') {
+                if ($row->kind === NodeType::TableRow) {
                     $rows[] = $row;
                 }
             }
@@ -220,7 +221,7 @@ final class TableInclude
     {
         $index = 0;
         foreach ($table->children ?? [] as $group) {
-            if ($group->type !== 'table_body') {
+            if ($group->kind !== NodeType::TableBody) {
                 $index += count($group->children ?? []);
 
                 continue;
@@ -258,8 +259,16 @@ final class TableInclude
             $kept = [];
             $filled = 0;
             foreach ($indexes as $i) {
-                $kept[] = $cells[$i] ?? new Node('table_cell', []);
-                $filled = isset($cells[$i]) ? count($kept) : $filled;
+                if (isset($cells[$i])) {
+                    $kept[] = $cells[$i];
+                    $filled = count($kept);
+
+                    continue;
+                }
+                // The cell of an empty field, as a record writes one.
+                $pad = Node::of(NodeType::TableCell, [Node::of(NodeType::CellParagraph, [])]);
+                $pad->f['header'] = false;
+                $kept[] = $pad;
             }
             $row->children = array_slice($kept, 0, $filled);
         }
@@ -295,7 +304,7 @@ final class TableInclude
     private static function namedColumns(Node $table, array $requested): array|string
     {
         $head = $table->children[0] ?? null;
-        $firstRow = $head instanceof Node && $head->type === 'table_head' ? ($head->children[0] ?? null) : null;
+        $firstRow = $head instanceof Node && $head->kind === NodeType::TableHead ? ($head->children[0] ?? null) : null;
         if (!$firstRow instanceof Node) {
             return 'include-cols-invalid';
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -61,15 +62,15 @@ final class GfmTableNoteLabels7386Test extends TestCase
     #[DataProvider('shapes')]
     public function testEscapedPipeCellCallResolvesToTheDecodedDefinition(string $input, string $expected): void
     {
-        self::assertSame($expected, Carve::importDocument($input, ['from' => 'gfm'])->source);
+        self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source);
     }
 
     public function testLinkDefinitionAfterAParagraphOrANoteBodyStaysText(): void
     {
-        $source = Carve::importDocument("P\n[a|b]: /u\n\n| [t][a\\|b] |\n|---|\n", ['from' => 'gfm'])->source;
+        $source = Carve::importDocument("P\n[a|b]: /u\n\n| [t][a\\|b] |\n|---|\n", ...Opts::import(['from' => 'gfm']))->source;
         self::assertSame("P\n[a|b]: /u\n\n|= \\[t]\\[a\\|b] |\n", $source);
 
-        $source = Carve::importDocument("[^x]: N\n[a|b]: /u\n\n| [t][a\\|b] |\n|---|\n", ['from' => 'gfm'])->source;
+        $source = Carve::importDocument("[^x]: N\n[a|b]: /u\n\n| [t][a\\|b] |\n|---|\n", ...Opts::import(['from' => 'gfm']))->source;
         self::assertSame("|= \\[t]\\[a\\|b] |\n\n[^x]: N\n  [a|b]: /u\n", $source);
     }
 }

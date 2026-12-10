@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -17,7 +18,7 @@ final class GfmEmptyFootnoteListRuling7106Test extends TestCase
     {
         $source = Carve::importDocument(
             "[^m]: +\n[^n]: +\n[^n]: +\n\n  para\n\nsee[^m][^n]\n",
-            ['from' => 'gfm'],
+            ...Opts::import(['from' => 'gfm']),
         )->source;
         $this->assertSame("para\n\nsee[^m][^n]\n\n[^m]: - %%\n\n[^n]: - %%\n", $source);
     }
@@ -46,6 +47,6 @@ final class GfmEmptyFootnoteListRuling7106Test extends TestCase
     #[DataProvider('continuationProvider')]
     public function testContinuationStripsFourColumns(string $markdown, string $expected): void
     {
-        $this->assertSame($expected, Carve::importDocument($markdown, ['from' => 'gfm'])->source);
+        $this->assertSame($expected, Carve::importDocument($markdown, ...Opts::import(['from' => 'gfm']))->source);
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -62,12 +63,12 @@ final class TableCommentReadBackTest extends TestCase
     public function testCommentReadBack(array $groups, string $source, array $losses): void
     {
         $tree = [
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'type' => 'document',
             'children' => [['type' => 'table', 'columns' => [['type' => 'table_column']], 'children' => $groups]],
         ];
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         self::assertSame($source, $result->source);
         self::assertSame($losses, array_map(static fn ($d): array => [$d->code, (string)$d->path], $result->diagnostics));
@@ -76,7 +77,7 @@ final class TableCommentReadBackTest extends TestCase
     public function testFootOnlyTableOfTwoRowsIsSpelled(): void
     {
         // carve#6664: an empty `body-rows` with a footer count of all the rows leaves no head (C2-B-187, C2-W-136).
-        $result = Carve::importHtml('<table><tfoot><tr><th>F</th><th>G</th></tr><tr><td>x</td><td>y</td></tr></tfoot></table>');
+        $result = Carve::importDocument('<table><tfoot><tr><th>F</th><th>G</th></tr><tr><td>x</td><td>y</td></tr></tfoot></table>');
 
         self::assertSame("{footer-rows=2 body-rows}\n|= F |= G |\n| x | y |\n", $result->source);
         self::assertSame([], $result->diagnostics);

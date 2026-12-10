@@ -13,7 +13,7 @@ final class NfcReferenceTest extends TestCase
     {
         self::assertStringContainsString(
             '<a href="#Café">Café</a>',
-            Carve::toHtml("# Café\n\n</#Cafe\u{0301}>"),
+            Carve::render("# Café\n\n</#Cafe\u{0301}>"),
         );
     }
 
@@ -21,7 +21,7 @@ final class NfcReferenceTest extends TestCase
     {
         self::assertStringContainsString(
             "<a href=\"#Café\">Cafe\u{0301}</a>",
-            Carve::toHtml("# Café\n\n[Cafe\u{0301}][]"),
+            Carve::render("# Café\n\n[Cafe\u{0301}][]"),
         );
     }
 }

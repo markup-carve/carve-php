@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -61,7 +62,7 @@ final class DataLintPathTest extends TestCase
         putenv($mode === 'data' ? 'CARVE_LINT_RULES=data' : 'CARVE_LINT_RULES');
         try {
             $paths = [];
-            foreach (Carve::lint($source, ['upgrade' => true]) as $finding) {
+            foreach (Carve::lint($source, Opts::of(['upgrade' => true])) as $finding) {
                 if ($finding->code === $rule) {
                     $paths[] = $finding->path;
                 }

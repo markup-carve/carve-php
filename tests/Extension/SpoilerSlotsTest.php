@@ -6,11 +6,13 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Spoiler;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * markup-carve/carve#6983, C2-X-064: the catalog row of `carve.spoiler` declares no slots.
+ * markup-carve/carve#6983, C2-X-064: the catalog row of `carve.spoiler` declares no slots; its content is in `children`
+ * and a copy in the fallback (markup-carve/carve#8009).
  */
 final class SpoilerSlotsTest extends TestCase
 {
@@ -29,7 +31,7 @@ final class SpoilerSlotsTest extends TestCase
             [
                 ['type' => 'text', 'value' => 'A '],
                 [
-                    'children' => [],
+                    'children' => [['type' => 'text', 'value' => 'secret']],
                     'fallback' => [['type' => 'text', 'value' => 'secret']],
                     'name' => 'carve.spoiler',
                     'source' => ['body' => 'secret', 'form' => 'inline', 'name' => 'spoiler'],
@@ -54,6 +56,11 @@ final class SpoilerSlotsTest extends TestCase
                 '<p>Plot <span class="spoiler x"><strong>the</strong> <a href="b">butler</a></span>.</p>',
                 '',
             ],
+            'reference link' => [
+                "A :spoiler[hi [k]] b.\n\n[k]: /url\n",
+                '<p>A <span class="spoiler">hi <a href="/url">k</a></span> b.</p>',
+                '',
+            ],
             'static' => [
                 "A :spoiler[x `y`] word.\n",
                 '<p>A <span class="spoiler spoiler-revealed">x <code>y</code></span> word.</p>',
@@ -66,13 +73,13 @@ final class SpoilerSlotsTest extends TestCase
     public function testRendersAndRoundTripsWithoutASlot(string $source, string $html, string $mode): void
     {
         $options = ['extensions' => [Spoiler::bundle()]] + ($mode === '' ? [] : ['mode' => $mode]);
-        $json = Carve::toJson($source, ['extensions' => [Spoiler::bundle()]]);
+        $json = Carve::encodeTree(Carve::parse($source, Opts::of(['extensions' => [Spoiler::bundle()]])));
         self::assertStringNotContainsString('"slots":{', $json);
 
-        self::assertSame($html, trim(Carve::render($source, $options)));
-        $read = Carve::decodeTree($json, ['extensions' => [Spoiler::bundle()]]);
-        self::assertSame($html, trim(Carve::render($read, $options)));
-        self::assertSame($source, Carve::write($read));
+        self::assertSame($html, trim(Carve::render($source, ...Opts::render($options))));
+        $read = Carve::decodeTree($json, ...Opts::tree(['extensions' => [Spoiler::bundle()]]));
+        self::assertSame($html, trim(Carve::render(Opts::doc($read), ...Opts::render($options))));
+        self::assertSame($source, Carve::write(Opts::doc($read)));
     }
 
     /**
@@ -82,7 +89,8 @@ final class SpoilerSlotsTest extends TestCase
      */
     private static function tree(string $source): array
     {
-        $tree = json_decode(Carve::toJson($source, ['extensions' => [Spoiler::bundle()]]), true, 512, JSON_THROW_ON_ERROR);
+        $json = Carve::encodeTree(Carve::parse($source, Opts::of(['extensions' => [Spoiler::bundle()]])));
+        $tree = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($tree);
         self::withoutPositions($tree);
 

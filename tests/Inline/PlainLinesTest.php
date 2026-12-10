@@ -57,8 +57,9 @@ final class PlainLinesTest extends TestCase
         }
         $actual = [];
         foreach ($node->children ?? [] as $n) {
-            $value = $n->f['value'] ?? null;
-            $actual[] = trim($n->type . ' ' . (is_string($value) ? $value : '')) . ' ' . $n->start . '-' . $n->end;
+            $value = $n->value ?? null;
+            $actual[] = trim($n->type()->value . ' ' . (is_string($value) ? $value : ''))
+                . ' ' . $n->pos?->startOffset . '-' . $n->pos?->endOffset;
         }
 
         $this->assertSame($expected, $actual);

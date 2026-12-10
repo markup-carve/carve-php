@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -19,12 +20,12 @@ final class DjotNoteAttributes5833Test extends TestCase
 {
     public function testReportsTheDroppedAttributeOfTheReproductionAtItsLine(): void
     {
-        $result = Carve::importDocument("[^m]: m\n\n {.c}\n [^n]: note\n\n more\n\nx[^n][^m]\n", ['from' => 'djot']);
+        $result = Carve::importDocument("[^m]: m\n\n {.c}\n [^n]: note\n\n more\n\nx[^n][^m]\n", ...Opts::import(['from' => 'djot']));
         $losses = self::losses($result->diagnostics);
         self::assertSame([['import-attribute-dropped', 10, 14]], $losses);
         $dropped = static fn (Diagnostic $d): bool => $d->code === 'import-attribute-dropped';
         $entry = array_values(array_filter($result->diagnostics, $dropped))[0];
-        self::assertSame('render-loss', $entry->channel);
+        self::assertSame('render-loss', $entry->channel->value);
         self::assertSame('footnote', $entry->foreignType);
         self::assertSame('Carve cannot represent attributes on a footnote definition; they were dropped.', $entry->message);
     }
@@ -65,7 +66,7 @@ final class DjotNoteAttributes5833Test extends TestCase
     #[DataProvider('cases')]
     public function testReportsOneLossPerAttributeBlockAtItsLine(string $input, array $expected): void
     {
-        self::assertSame($expected, self::losses(Carve::importDocument($input, ['from' => 'djot'])->diagnostics));
+        self::assertSame($expected, self::losses(Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->diagnostics));
     }
 
     /**
@@ -78,7 +79,7 @@ final class DjotNoteAttributes5833Test extends TestCase
         $out = [];
         foreach ($diagnostics as $d) {
             if ($d->code === 'import-attribute-dropped') {
-                $out[] = [$d->code, $d->startOffset, $d->endOffset];
+                $out[] = [$d->code, $d->range?->startOffset, $d->range?->endOffset];
             }
         }
 

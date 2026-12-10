@@ -45,7 +45,7 @@ final class TableRenderer
         $grid = $this->r->state->tableGrids[spl_object_id($table)] ?? TableGrid::of($table);
         $columns = PlainText::nodes($table->f['columns'] ?? []);
         $lines = [];
-        $pad = HtmlRenderer::pad($depth + 1);
+        $pad = $this->r->state->pad($depth + 1);
         $caption = $table->f['caption'] ?? null;
         if ($caption instanceof Node) {
             $lines[] = $this->r->caption('caption', $caption, $depth + 1);
@@ -57,7 +57,7 @@ final class TableRenderer
         foreach ($this->groups($table, $grid) as [$tag, $rows, $groupNode]) {
             $rowLines = [];
             foreach ($rows as [$row, $group]) {
-                $rowLines[] = HtmlRenderer::pad($depth + 2) . '<tr' . $this->r->attrs($row) . '>' . $this->cells(
+                $rowLines[] = $this->r->state->pad($depth + 2) . '<tr' . $this->r->attrs($row) . '>' . $this->cells(
                     $row,
                     $group,
                     $grid,
@@ -70,7 +70,7 @@ final class TableRenderer
                     . $pad . '</' . $tag . '>';
             }
         }
-        $attrs = $table->f['attrs'] ?? null;
+        $attrs = $table->attrs();
         $copy = null;
         if ($attrs instanceof Attrs) {
             $copy = clone $attrs;
@@ -84,7 +84,7 @@ final class TableRenderer
 
         if ($lines === []) {
             // An empty table is written with no blank line inside, unlike an empty container (oracle output).
-            return HtmlRenderer::pad($depth) . $open . "\n" . HtmlRenderer::pad($depth) . '</table>';
+            return $this->r->state->pad($depth) . $open . "\n" . $this->r->state->pad($depth) . '</table>';
         }
 
         return $this->r->container($open, '</table>', $lines, $depth);
@@ -107,12 +107,12 @@ final class TableRenderer
         if (!$any) {
             return null;
         }
-        $pad = HtmlRenderer::pad($depth);
+        $pad = $this->r->state->pad($depth);
         $out = $pad . '<colgroup>';
         foreach ($columns as $column) {
             $w = $column->f['width'] ?? null;
             if (is_int($w) || is_float($w)) {
-                $pct = self::decimal($w * 100);
+                $pct = Decimal::of($w * 100);
                 $out .= "\n" . $pad . '  <col style="width: ' . $pct . '%;"' . ($this->r->o->xhtml ? ' />' : '>');
             } else {
                 $out .= "\n" . $pad . '  <col' . ($this->r->o->xhtml ? ' />' : '>');
@@ -120,30 +120,6 @@ final class TableRenderer
         }
 
         return $out . "\n" . $pad . '</colgroup>';
-    }
-
-    private static function decimal(float $value): string
-    {
-        $raw = json_encode($value, JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
-        $parts = preg_split('/[eE]/', $raw);
-        if ($parts === false || count($parts) === 1) {
-            return str_contains($raw, '.') ? rtrim(rtrim($raw, '0'), '.') : $raw;
-        }
-        [$mantissa, $exponent] = $parts;
-        $negative = str_starts_with($mantissa, '-');
-        $unsigned = $negative ? substr($mantissa, 1) : $mantissa;
-        $dot = strpos($unsigned, '.');
-        $place = ($dot === false ? strlen($unsigned) : $dot) + (int)$exponent;
-        $digits = str_replace('.', '', $unsigned);
-        if ($place <= 0) {
-            $decimal = '0.' . str_repeat('0', -$place) . $digits;
-        } elseif ($place >= strlen($digits)) {
-            $decimal = $digits . str_repeat('0', $place - strlen($digits));
-        } else {
-            $decimal = substr($digits, 0, $place) . '.' . substr($digits, $place);
-        }
-
-        return ($negative ? '-' : '') . (str_contains($decimal, '.') ? rtrim(rtrim($decimal, '0'), '.') : $decimal);
     }
 
     /**
@@ -210,7 +186,7 @@ final class TableRenderer
             $header = ($cell->f['header'] ?? false) === true || $rowHead;
             $tag = $header ? 'th' : 'td';
             $column = $columns[$index] ?? null;
-            $authored = $cell->f['attrs'] ?? null;
+            $authored = $cell->attrs();
             if ($authored instanceof Attrs) {
                 $authored = clone $authored;
                 $authored->pairs = array_values(array_filter(
@@ -313,7 +289,7 @@ final class TableRenderer
         $lines = [];
         foreach ($visible as $block) {
             if ($block->type === 'cell_paragraph') {
-                $html = HtmlRenderer::pad($depth + 1) . '<p>' . $this->r->inline->leaf($block->children ?? [], $depth + 2) . '</p>';
+                $html = $this->r->state->pad($depth + 1) . '<p>' . $this->r->inline->leaf($block->children ?? [], $depth + 2) . '</p>';
             } elseif (HtmlRenderer::paragraphLike($block)) {
                 $html = $this->r->paragraph($block, $depth + 1, false);
             } else {
@@ -324,6 +300,6 @@ final class TableRenderer
             }
         }
 
-        return $first . "\n" . implode("\n", $lines) . "\n" . HtmlRenderer::pad($depth);
+        return $first . "\n" . implode("\n", $lines) . "\n" . $this->r->state->pad($depth);
     }
 }

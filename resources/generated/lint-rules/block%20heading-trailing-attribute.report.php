@@ -10,13 +10,13 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['aace276fb6401b38'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['aace276fb6401b38'] = function (stdClass $record) : mixed {
         return $this->groups['block'][0] ?? null;
     };
-    $functions['b8d49b8299a01dd3'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['b8d49b8299a01dd3'] = function (stdClass $record) : mixed {
         return $this->groups['block'][1] ?? null;
     };
-    $functions['a97a258d85d82f7d'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['a97a258d85d82f7d'] = function (stdClass $record) : mixed {
         $a = $this->field('last_line.text', $record);
         $b = (self::integer($this->groups['block'][0] ?? null) - self::integer($this->simpleRelatedField($record, 'last_line', 'start')));
         return is_string($a) ? self::slice($a, self::integer($b), self::integer((self::integer($this->groups['block'][1] ?? null) - self::integer($this->simpleRelatedField($record, 'last_line', 'start'))))) : "";

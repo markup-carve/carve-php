@@ -6,22 +6,27 @@ namespace MarkupCarve\Carve\Export;
 
 use Closure;
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
+use MarkupCarve\Carve\Diagnostics\OffsetRange;
+use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
+use MarkupCarve\Carve\Extension\NodeExporter;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Html\AttributeText;
 use MarkupCarve\Carve\Html\HeadingShift;
 use MarkupCarve\Carve\Html\HtmlRenderer;
-use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderState;
 use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Include\Expander;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\PlainText;
@@ -45,25 +50,6 @@ final class Exporter
         'raw-html-escaped', 'table-header-row-demoted', 'table-header-cell-demoted', 'list-style-dropped', 'table-span-flattened',
         'ruby-flattened', 'editorial-comment-flattened',
     ];
-
-    /**
-     * The bound of a recursive walk, above the parser's own nesting limit, for supplied trees.
-     *
-     * @var int
-     */
-    public const MAX_DEPTH = 1000;
-
-    /**
-     * The options every export reads, beside the target's own.
-     *
-     * @var array<string>
-     */
-    private const OPTIONS = ['smartTypography', 'strictLosses', 'maxLosses', 'urlPolicy', 'extensions', 'profile'];
-
-    /**
-     * @var int
-     */
-    public const DERIVED_TEXT_BYTES = 1000000;
 
     /**
      * The plain text of the inline types whose text is one field behind a prefix.
@@ -102,14 +88,14 @@ final class Exporter
      */
     public ?array $quotes;
 
-    public string $profile;
+    public RenderProfile $profile;
 
     /**
      * @var array<array{0: string, 1: string, 2: string, 3: \MarkupCarve\Carve\Node|null}>
      */
     public array $losses = [];
 
-    public int $derivedLeft = self::DERIVED_TEXT_BYTES;
+    public int $derivedLeft = ExportText::DERIVED_TEXT_BYTES;
 
     public bool $derivedReported = false;
 
@@ -128,6 +114,11 @@ final class Exporter
      * @var array<string, \MarkupCarve\Carve\Extension\ExtensionDefinition>
      */
     private array $extensions = [];
+
+    /**
+     * @var array<string, string> The source texts by file, for the positions of an exporter's readonly node.
+     */
+    private array $texts = [];
 
     /**
      * @param string $target `markdown`, `plain` or `ansi`.
@@ -163,7 +154,7 @@ final class Exporter
      */
     public static function start(string $target, Node|array $tree, array $options): self
     {
-        self::checkOptionNames($target, $options);
+        (new ExportOptionNames())->check($target, array_keys($options));
         if (isset($options['extensions']) && is_array($options['extensions'])) {
             $definitions = [];
             foreach ($options['extensions'] as $extension) {
@@ -177,46 +168,24 @@ final class Exporter
         }
         $opts = Options::from($options);
         $resolve = Closure::bind(
-            static fn (Node|array $t, Options $o): array => Carve::resolvedTree($t, $o, true, true),
+            static fn (Node|array $t, Options $o): array => Engine::resolvedTree($t, $o, true, true),
             null,
-            Carve::class,
+            Engine::class,
         );
-        [$document, , $facts] = PlainText::withTextTypography(
+        [$document, $source, $facts] = PlainText::withTextTypography(
             $opts->smartTypography,
             $opts->quotes,
             static fn (): array => $resolve($tree, $opts),
         );
         HeadingShift::apply($document, $opts->headingShift, $opts->rendered);
         $x = new self($target, $document, $opts, $facts);
+        $x->texts = $source === null ? [] : ['' => $source] + $document->includeSources;
         $above = $opts->headingShift !== 0 ? HeadingShift::firstAboveSix($document) : null;
         if ($above !== null) {
             $x->loss($above, HeadingShift::CODE, Message::fill(HeadingShift::CODE, ['shift' => $opts->headingShift]));
         }
 
         return $x;
-    }
-
-    /**
-     * Refuses an option the export of `$target` does not read; `useColors` of the ANSI export is checked by its caller.
-     *
-     * @param string $target
-     * @param array<string, mixed> $options
-     *
-     * @throws \MarkupCarve\Carve\OptionError
-     */
-    public static function checkOptionNames(string $target, array $options): void
-    {
-        foreach (array_keys($options) as $name) {
-            // C2-H-209: the Markdown export reads `headingShift`; the plain-text and ANSI exports refuse it.
-            if ($name === 'headingShift' && $target !== 'markdown') {
-                throw new OptionError('option headingShift: not read by the ' . $target . ' export', path: '/headingShift');
-            }
-            // C2-H-126: the Markdown export reads `social`; the plain-text and ANSI exports refuse it as unknown.
-            $own = $target === 'markdown' ? ['headingShift', 'social'] : ['headingShift'];
-            if (!in_array($name, [...self::OPTIONS, ...$own], true)) {
-                throw new OptionError('unknown option ' . $name);
-            }
-        }
     }
 
     /**
@@ -233,7 +202,7 @@ final class Exporter
         if ($this->losses !== []) {
             $paths = Findings::paths($this->document);
             foreach ($this->losses as [$code, $severity, $message, $node]) {
-                $node = $node === null ? null : Placement::standIn($node);
+                $node = $node === null ? null : (new Placement())->standIn($node);
                 $path = $node === null ? '' : ($paths[$node] ?? null);
                 $start = -1;
                 $end = -1;
@@ -241,7 +210,9 @@ final class Exporter
                     $start = $node->start;
                     $end = $node->end;
                 }
-                $diagnostics[] = new Diagnostic($code, $severity, 'render-loss', $message, $path, $start, $end, $node?->file);
+                $severity = Severity::from($severity);
+                $range = (new OffsetRange())($start, $end);
+                $diagnostics[] = new Diagnostic($code, $severity, Channel::RenderLoss, $message, $path, $range, $node?->file);
             }
         }
         // C2-H-205: the cap keeps the first losses and changes no output; strictLosses counts the suppressed ones too.
@@ -289,7 +260,7 @@ final class Exporter
         $this->loss(
             $node,
             'profile-construct-degraded',
-            'Degraded a construct the profile "' . $this->profile . '" does not allow: ' . $node->type . '.',
+            'Degraded a construct the profile "' . $this->profile->value . '" does not allow: ' . $node->type . '.',
         );
     }
 
@@ -330,7 +301,9 @@ final class Exporter
             return $fallback();
         }
 
-        return $exporter($node, new ExportHost($this->target, $fallback));
+        $host = new ExportHost($this->target, $fallback, $this->texts);
+
+        return $exporter->export($host->typedMap()->typed($node), $host);
     }
 
     /**
@@ -345,7 +318,7 @@ final class Exporter
         return $this->extensionExporter($node) !== null;
     }
 
-    private function extensionExporter(Node $node): ?Closure
+    private function extensionExporter(Node $node): ?NodeExporter
     {
         $name = PlainText::str($node->f['name'] ?? '');
         $version = $node->f['version'] ?? null;
@@ -362,14 +335,14 @@ final class Exporter
      *
      * @param \Closure(): T $run
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return T
      */
     public function nested(Closure $run): mixed
     {
-        if ($this->depth >= self::MAX_DEPTH) {
-            throw new OptionError('option document: nested deeper than ' . self::MAX_DEPTH . ' levels');
+        if ($this->depth >= ExportText::MAX_DEPTH) {
+            throw new CarveOptionError('document', 'nested deeper than ' . ExportText::MAX_DEPTH . ' levels');
         }
         $this->depth++;
         try {
@@ -434,7 +407,7 @@ final class Exporter
         if (!$this->derivedReported) {
             $this->derivedReported = true;
             $this->loss($node, 'derived-text-budget', 'Wrote an abbreviation or a cross-reference in its plain form: '
-                . 'the derived text of this render reached its budget of ' . self::DERIVED_TEXT_BYTES . ' bytes');
+                . 'the derived text of this render reached its budget of ' . ExportText::DERIVED_TEXT_BYTES . ' bytes');
         }
 
         return false;
@@ -497,10 +470,10 @@ final class Exporter
             'shortcut' => '',
             default => '[' . $key . ']',
         };
-        $attrs = $node->f['attrs'] ?? null;
+        $attrs = $node->attrs();
         $lang = $node->f['lang'] ?? null;
 
-        return $label . InlineRenderer::attributeText($attrs instanceof Attrs ? $attrs : null, is_string($lang) ? $lang : null);
+        return $label . AttributeText::of($attrs instanceof Attrs ? $attrs : null, is_string($lang) ? $lang : null);
     }
 
     /**
@@ -692,18 +665,6 @@ final class Exporter
     }
 
     /**
-     * Bidirectional controls the exports never write (U+202A to U+202E, U+2066 to U+2069).
-     *
-     * @param string $text
-     *
-     * @return string
-     */
-    public static function stripBidi(string $text): string
-    {
-        return (string)preg_replace('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $text);
-    }
-
-    /**
      * The text of inline content with no styling, for a measure or a slug.
      *
      * @param array<\MarkupCarve\Carve\Node> $nodes
@@ -801,12 +762,12 @@ final class Exporter
     /**
      * The value of an authored key of `$attrs`, matched as written.
      *
-     * @param mixed $attrs
+     * @param \MarkupCarve\Carve\Attrs|null $attrs
      * @param string $key
      *
      * @return string|null
      */
-    public static function attrValue(mixed $attrs, string $key): ?string
+    public static function attrValue(?Attrs $attrs, string $key): ?string
     {
         if (!$attrs instanceof Attrs) {
             return null;

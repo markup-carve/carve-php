@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -109,7 +110,7 @@ final class DjotBlockAttributes7402Test extends TestCase
     #[DataProvider('provider')]
     public function testImport(string $djot, string $expected, array $losses): void
     {
-        $result = Carve::importDocument($djot, ['from' => 'djot']);
+        $result = Carve::importDocument($djot, ...Opts::import(['from' => 'djot']));
         $this->assertSame($expected, $result->source);
         $actual = [];
         foreach ($result->diagnostics as $entry) {
@@ -120,16 +121,16 @@ final class DjotBlockAttributes7402Test extends TestCase
             $this->assertSame('Block attributes have no following block in their container; dropped.', $entry->message);
             $this->assertSame(
                 ['warning', 'render-loss', 'dropped', 'exact'],
-                [$entry->severity, $entry->channel, $entry->fidelity, $entry->confidence],
+                [$entry->severity->value, $entry->channel->value, $entry->fidelity?->value, $entry->confidence?->value],
             );
-            $actual[] = [$entry->sourceLine, $entry->startOffset, $entry->endOffset];
+            $actual[] = [$entry->sourceLine, $entry->range?->startOffset, $entry->range?->endOffset];
         }
         $this->assertSame($losses, $actual);
     }
 
     public function testAFootnoteDefinitionLossIsNotReportedTwice(): void
     {
-        $result = Carve::importDocument("{.a}\n[^n]: x\n\ny[^n]\n", ['from' => 'djot']);
+        $result = Carve::importDocument("{.a}\n[^n]: x\n\ny[^n]\n", ...Opts::import(['from' => 'djot']));
         $types = array_map(static fn ($entry): ?string => $entry->foreignType, $result->diagnostics);
         $this->assertSame(['footnote'], array_values(array_filter($types, static fn (?string $type): bool => $type !== null)));
     }

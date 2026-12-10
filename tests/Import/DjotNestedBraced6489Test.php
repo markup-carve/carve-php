@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -42,6 +43,6 @@ final class DjotNestedBraced6489Test extends TestCase
     #[DataProvider('nestedSpans')]
     public function testNestedBracedSpan(string $djot, string $carve): void
     {
-        self::assertSame($carve . "\n", Carve::importDocument($djot . "\n", ['from' => 'djot'])->source);
+        self::assertSame($carve . "\n", Carve::importDocument($djot . "\n", ...Opts::import(['from' => 'djot']))->source);
     }
 }

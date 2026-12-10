@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['2d35c13ccc49a117'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['2d35c13ccc49a117'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['8e7d3ed578d8d322'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['8e7d3ed578d8d322'] = function (stdClass $record) : mixed {
         if (self::truthy($this->field('prev', $record) !== null) === false) {
             return false;
         }
@@ -41,7 +41,7 @@ return function (): array {
         if (self::truthy((!self::truthy($record->leaf_first ?? null))) === false) {
             return false;
         }
-        if (self::truthy($functions['2d35c13ccc49a117']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line list-marker-without-blank-line']['2d35c13ccc49a117']($record)) === false) {
             return false;
         }
         return true;

@@ -29,7 +29,7 @@ final class DjotHeadingIdTracker extends HeadingIdTracker
 
     public function reserveExplicitIds(Node $node): void
     {
-        $id = self::effectiveId($node);
+        $id = $this->effectiveId($node);
         if ($id !== null) {
             $this->trackId($id);
         }
@@ -40,29 +40,36 @@ final class DjotHeadingIdTracker extends HeadingIdTracker
 
     protected function generateId(Heading $node): string
     {
-        $id = self::effectiveId($node);
+        $id = $this->effectiveId($node);
         if ($id !== null) {
             $this->trackId($id);
 
             return $id;
         }
+        if ($node->getFoldedAttribute('id') !== null) {
+            // The first authored id was empty. The library would read a later case variant as an explicit id.
+            $withoutId = clone $node;
+            foreach (array_keys($node->getAttributes()) as $name) {
+                if (strcasecmp($name, 'id') === 0) {
+                    $withoutId->removeAttribute($name);
+                }
+            }
+
+            return parent::generateId($withoutId);
+        }
 
         return parent::generateId($node);
     }
 
-    private static function effectiveId(Node $node): ?string
+    private function effectiveId(Node $node): ?string
     {
-        $id = null;
         foreach ($node->getAttributes() as $name => $value) {
             if (strtolower($name) === 'id') {
-                $id ??= $value;
-                if ($value === '') {
-                    return '';
-                }
+                return $value === '' ? null : $value;
             }
         }
 
-        return $id;
+        return null;
     }
 
     /**

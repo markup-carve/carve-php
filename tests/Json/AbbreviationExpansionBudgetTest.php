@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
@@ -20,13 +21,13 @@ final class AbbreviationExpansionBudgetTest extends TestCase
         self::assertNotNull($paragraph->children);
         $uses = array_values(array_filter(
             $paragraph->children,
-            static fn (Node $node): bool => $node->type === 'abbreviation',
+            static fn (object $node): bool => $node instanceof Abbreviation,
         ));
         self::assertCount(12, $uses);
         foreach ($uses as $index => $use) {
-            self::assertSame($index < 10, isset($use->f['expansion']));
+            self::assertSame($index < 10, isset($use->expansion));
         }
-        self::assertSame(Carve::toHtml($source), Carve::render($document));
+        self::assertSame(Carve::render($source), Carve::render($document));
     }
 
     public function testEncoderBudgetsExtensionChildrenOutsideTheResolutionView(): void
@@ -40,7 +41,7 @@ final class AbbreviationExpansionBudgetTest extends TestCase
         $extension = new Node('inline_extension', [$abbreviation(), $abbreviation()]);
         $extension->f['fallback'] = [];
         $document = new Node('document', [$extension]);
-        $document->f['astVersion'] = '2.0';
+        $document->f['astVersion'] = '3.0';
         $encoded = TreeEncoder::decoded($document);
         self::assertIsArray($encoded['children'] ?? null);
         $encodedExtension = $encoded['children'][0] ?? null;
@@ -58,7 +59,7 @@ final class AbbreviationExpansionBudgetTest extends TestCase
         $abbreviation = new Node('abbreviation');
         $abbreviation->f = ['key' => 'A', 'namespace' => 'abbr', 'expansion' => str_repeat('x', 600000)];
         $document = new Node('document', [$abbreviation, $abbreviation]);
-        $document->f['astVersion'] = '2.0';
+        $document->f['astVersion'] = '3.0';
         $encoded = TreeEncoder::decoded($document);
         self::assertIsArray($encoded['children'] ?? null);
         self::assertIsArray($encoded['children'][0] ?? null);
@@ -74,7 +75,7 @@ final class AbbreviationExpansionBudgetTest extends TestCase
         $paragraph = new Node('paragraph', [$abbreviation]);
         $paragraph->f['caption'] = $abbreviation;
         $document = new Node('document', [$paragraph]);
-        $document->f['astVersion'] = '2.0';
+        $document->f['astVersion'] = '3.0';
         $encoded = TreeEncoder::decoded($document);
         self::assertIsArray($encoded['children'] ?? null);
         $encodedParagraph = $encoded['children'][0] ?? null;
@@ -91,7 +92,7 @@ final class AbbreviationExpansionBudgetTest extends TestCase
         foreach ([8, 16, 32] as $kilobytes) {
             $uses = $kilobytes * 256;
             $source = '*[A]: ' . str_repeat('x', $uses * 2) . "\n\n" . str_repeat('A ', $uses);
-            $json = Carve::toJson($source);
+            $json = Carve::encodeTree(Carve::parse($source));
             self::assertLessThanOrEqual(
                 1000000 + 100 * strlen($source),
                 strlen($json),

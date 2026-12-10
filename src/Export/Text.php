@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export;
 
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Option\RenderProfile;
+use MarkupCarve\Carve\Html\AttributeText;
 use MarkupCarve\Carve\Html\HtmlRenderer;
-use MarkupCarve\Carve\Html\InlineRenderer;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
-use MarkupCarve\Carve\Writer\Width;
 
 /**
  * The plain-text and ANSI exports (carve-js `src/export/text.ts`). They share one walk; the ANSI target adds SGR
@@ -93,158 +93,16 @@ final class Text
     ];
 
     /**
-     * @var string
+     * @var array
      */
-    private const RESET = "\e[0m";
-
-    /**
-     * @var string
-     */
-    private const BOLD = "\e[1m";
-
-    /**
-     * @var string
-     */
-    private const DIM = "\e[2m";
-
-    /**
-     * @var string
-     */
-    private const ITALIC = "\e[3m";
-
-    /**
-     * @var string
-     */
-    private const UNDERLINE = "\e[4m";
-
-    /**
-     * @var string
-     */
-    private const STRIKE = "\e[9m";
-
-    /**
-     * @var string
-     */
-    private const REVERSE = "\e[7m";
-
-    /**
-     * @var string
-     */
-    private const FG_RED = "\e[31m";
-
-    /**
-     * @var string
-     */
-    private const FG_GREEN = "\e[32m";
-
-    /**
-     * @var string
-     */
-    private const FG_YELLOW = "\e[33m";
-
-    /**
-     * @var string
-     */
-    private const FG_BLUE = "\e[34m";
-
-    /**
-     * @var string
-     */
-    private const FG_MAGENTA = "\e[35m";
-
-    /**
-     * @var string
-     */
-    private const FG_CYAN = "\e[36m";
-
-    /**
-     * @var string
-     */
-    private const FG_BRIGHT_BLACK = "\e[90m";
-
-    /**
-     * @var string
-     */
-    private const FG_BRIGHT_MAGENTA = "\e[95m";
-
-    /**
-     * @var string
-     */
-    private const FG_BRIGHT_YELLOW = "\e[93m";
-
-    /**
-     * @var string
-     */
-    private const FG_BRIGHT_WHITE = "\e[97m";
 
     /**
      * @var array
      */
-    /**
-     * @var array<string>
-     */
-    private const HEADING_COLORS = ["\e[95m", "\e[96m", "\e[94m", "\e[92m", "\e[93m", "\e[97m"];
 
     /**
-     * Stands for a non-breaking space until the end, so the trims leave it alone; then it is a space.
-     *
-     * @var string
+     * @var int
      */
-    private const NBSP_HOLD = "\0";
-
-    /**
-     * @var array
-     */
-    /**
-     * @var array<int|string, string>
-     */
-    private const SUPERSCRIPT = [
-        '0' => '⁰',
-        '1' => '¹',
-        '2' => '²',
-        '3' => '³',
-        '4' => '⁴',
-        '5' => '⁵',
-        '6' => '⁶',
-        '7' => '⁷',
-        '8' => '⁸',
-        '9' => '⁹',
-        '+' => '⁺',
-        '-' => '⁻',
-        '=' => '⁼',
-        '(' => '⁽',
-        ')' => '⁾',
-        'n' => 'ⁿ',
-        'i' => 'ⁱ',
-    ];
-
-    /**
-     * @var array
-     */
-    /**
-     * @var array<int|string, string>
-     */
-    private const SUBSCRIPT = [
-        '0' => '₀',
-        '1' => '₁',
-        '2' => '₂',
-        '3' => '₃',
-        '4' => '₄',
-        '5' => '₅',
-        '6' => '₆',
-        '7' => '₇',
-        '8' => '₈',
-        '9' => '₉',
-        '+' => '₊',
-        '-' => '₋',
-        '=' => '₌',
-        '(' => '₍',
-        ')' => '₎',
-        'a' => 'ₐ',
-        'e' => 'ₑ',
-        'o' => 'ₒ',
-        'x' => 'ₓ',
-    ];
 
     private int $listDepth = 0;
 
@@ -290,7 +148,7 @@ final class Text
 
     public static function export(Exporter $x, bool $ansi): string
     {
-        $profile = $x->profile === 'full' ? null : new Profile($x->profile, new RenderLog());
+        $profile = $x->profile === RenderProfile::Full ? null : new Profile($x->profile, new RenderLog());
         $profile?->measure($x->document);
         if ($profile !== null) {
             $profile->renderState = $x->renderState();
@@ -335,14 +193,14 @@ final class Text
     {
         $body = (string)preg_replace('/\n{3,}/', "\n\n", $this->blocks($this->x->document->children ?? []) . $this->footnoteSection());
         // The plain target keeps the indentation of its first line, which may be code; ANSI trims both ends.
-        $text = $this->ansi ? self::trim($body) : self::trimEnd((string)preg_replace('/^\n+/', '', $body));
+        $text = $this->ansi ? AnsiText::trim($body) : AnsiText::trimEnd((string)preg_replace('/^\n+/', '', $body));
 
-        return [Exporter::stripBidi(str_replace(self::NBSP_HOLD, ' ', $text . "\n")), $this->expanded];
+        return [ExportText::stripBidi(str_replace(AnsiText::NBSP_HOLD, ' ', $text . "\n")), $this->expanded];
     }
 
     private function style(string $text, string $codes): string
     {
-        return $this->ansi ? $codes . $text . self::RESET : $text;
+        return $this->ansi ? $codes . $text . AnsiText::RESET : $text;
     }
 
     /**
@@ -364,67 +222,6 @@ final class Text
         return $this->ansi
             ? (string)preg_replace('/[\x00-\x08\x0b-\x1f\x{7f}-\x{9f}]/u', '', $text)
             : (string)preg_replace('/[\r\x{7f}-\x{9f}]/u', '', $text);
-    }
-
-    private static function stripAnsi(string $text): string
-    {
-        return (string)preg_replace('/\e\[[0-9;]*m/', '', $text);
-    }
-
-    /**
-     * Trims spaces, tabs and line breaks, keeping a held non-breaking space.
-     *
-     * @param string $text
-     *
-     * @return string
-     */
-    private static function trim(string $text): string
-    {
-        return trim($text, " \t\n\r");
-    }
-
-    private static function trimEnd(string $text): string
-    {
-        return rtrim($text, " \t\n\r");
-    }
-
-    private static function prefixLines(string $content, string $prefix): string
-    {
-        $lines = explode("\n", $content);
-
-        return implode("\n", array_map(static fn (string $line): string => $line === '' ? $line : $prefix . $line, $lines));
-    }
-
-    /**
-     * Columns `$text` takes in a terminal; bidirectional controls are dropped from the output, so they take none.
-     *
-     * @param string $text
-     *
-     * @return int
-     */
-    private static function displayWidth(string $text): int
-    {
-        return Width::of(Exporter::stripBidi($text));
-    }
-
-    /**
-     * Maps each character that has a form in `$map`, leaving SGR sequences of styled children intact.
-     *
-     * @param string $text
-     * @param array<int|string, string> $map
-     *
-     * @return string
-     */
-    private static function mapOutsideSgr(string $text, array $map): string
-    {
-        $parts = preg_split('/(\e\[[0-9;]*m)/', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
-        foreach ($parts as $at => $part) {
-            if ($at % 2 === 0) {
-                $parts[$at] = strtr($part, $map);
-            }
-        }
-
-        return implode('', $parts);
     }
 
     /**
@@ -479,14 +276,14 @@ final class Text
      */
     private function captionLine(Node $caption): string
     {
-        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', self::trim($this->blocks($caption->children ?? [])));
+        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', AnsiText::trim($this->blocks($caption->children ?? [])));
     }
 
     private function captionBlock(Node $caption): string
     {
         $line = $this->captionLine($caption);
 
-        return $this->ansi ? $this->style($line, self::ITALIC . self::DIM) . "\n\n" : $line . "\n\n";
+        return $this->ansi ? $this->style($line, AnsiText::ITALIC . AnsiText::DIM) . "\n\n" : $line . "\n\n";
     }
 
     /**
@@ -504,7 +301,7 @@ final class Text
             return $host;
         }
 
-        return self::trimEnd($host) . ($quote ? "\n\n" : "\n") . $this->captionBlock($caption);
+        return AnsiText::trimEnd($host) . ($quote ? "\n\n" : "\n") . $this->captionBlock($caption);
     }
 
     private function titleLine(Node $node): string
@@ -514,12 +311,12 @@ final class Text
         if ($title !== []) {
             $text = $this->inlines($this->ansi ? self::unwrapStrong($title) : $title);
             if ($text !== '') {
-                $out .= $this->style($text, self::BOLD) . "\n\n";
+                $out .= $this->style($text, AnsiText::BOLD) . "\n\n";
             }
         }
         $label = Exporter::str($node->f['groupLabel'] ?? '');
         if ($label !== '') {
-            $out .= $this->style($this->clean($label), self::BOLD) . "\n\n";
+            $out .= $this->style($this->clean($label), AnsiText::BOLD) . "\n\n";
         }
 
         return $out;
@@ -535,7 +332,7 @@ final class Text
             }
             $this->x->profileLoss($node);
             $paragraphs = array_map(
-                fn (string $text): string => $this->clean(self::decodeHtml(str_replace(["<br>\n", "<br />\n"], "\n", $text))),
+                fn (string $text): string => $this->clean(AnsiText::decodeHtml(str_replace(["<br>\n", "<br />\n"], "\n", $text))),
                 $this->profile->degradedParagraphs($node),
             );
 
@@ -591,7 +388,7 @@ final class Text
 
     private function blockThematicBreak(Node $node): string
     {
-        return $this->ansi ? $this->style(str_repeat('─', 40), self::DIM) . "\n\n" : "---\n\n";
+        return $this->ansi ? $this->style(str_repeat('─', 40), AnsiText::DIM) . "\n\n" : "---\n\n";
     }
 
     private function blockTable(Node $node): string
@@ -649,9 +446,9 @@ final class Text
         $out = '';
         foreach ($node->children ?? [] as $child) {
             if ($child->type === 'definition_term') {
-                $out .= $this->style($this->inlines($child->children ?? []), self::BOLD . self::FG_YELLOW) . "\n";
+                $out .= $this->style($this->inlines($child->children ?? []), AnsiText::BOLD . AnsiText::FG_YELLOW) . "\n";
             } elseif ($child->type === 'definition_description') {
-                $out .= '  ' . self::trim($this->blocks($child->children ?? [])) . "\n";
+                $out .= '  ' . AnsiText::trim($this->blocks($child->children ?? [])) . "\n";
             }
         }
 
@@ -677,7 +474,7 @@ final class Text
 
             $format = $this->clean(Exporter::str($node->f['format'] ?? ''));
 
-            return $this->style('[raw:' . $format . '] ' . $this->clean($value), self::DIM) . "\n\n";
+            return $this->style('[raw:' . $format . '] ' . $this->clean($value), AnsiText::DIM) . "\n\n";
         }
         $this->x->rawDropped($node, true);
 
@@ -693,7 +490,7 @@ final class Text
             return '';
         }
 
-        return $this->style('*[' . $this->clean($key) . ']: ' . $this->clean($expansion), self::DIM) . "\n\n";
+        return $this->style('*[' . $this->clean($key) . ']: ' . $this->clean($expansion), AnsiText::DIM) . "\n\n";
     }
 
     private function linkDefinition(Node $node): string
@@ -702,11 +499,11 @@ final class Text
         if (isset($this->referenced[$key])) {
             return '';
         }
-        $href = $this->x->allowedDestination(Exporter::stripBidi($this->clean(Exporter::str($node->f['href'] ?? ''))), $node);
+        $href = $this->x->allowedDestination(ExportText::stripBidi($this->clean(Exporter::str($node->f['href'] ?? ''))), $node);
         $tooltip = $node->f['tooltip'] ?? null;
         $title = is_string($tooltip) ? ' "' . $this->clean($tooltip) . '"' : '';
 
-        return $this->style('[' . $this->clean($key) . ']:' . ($href === '' ? '' : ' ' . $href) . $title, self::DIM) . "\n\n";
+        return $this->style('[' . $this->clean($key) . ']:' . ($href === '' ? '' : ' ' . $href) . $title, AnsiText::DIM) . "\n\n";
     }
 
     /**
@@ -726,12 +523,12 @@ final class Text
         $line = $this->captionLine($caption);
         unset($node->f['caption']);
         try {
-            $host = self::trim($this->block($node));
+            $host = AnsiText::trim($this->block($node));
         } finally {
             $node->f['caption'] = $caption;
         }
 
-        return ($this->ansi ? $this->style($line, self::ITALIC . self::DIM) : $line) . "\n" . $host . "\n\n";
+        return ($this->ansi ? $this->style($line, AnsiText::ITALIC . AnsiText::DIM) : $line) . "\n" . $host . "\n\n";
     }
 
     private function heading(int $level, string $content): string
@@ -739,10 +536,11 @@ final class Text
         if (!$this->ansi) {
             return $content . "\n\n";
         }
-        $color = self::HEADING_COLORS[min($level, 6) - 1] ?? self::FG_BRIGHT_WHITE;
-        $out = $this->style($content, self::BOLD . $color);
+        $color = AnsiText::HEADING_COLORS[min($level, 6) - 1] ?? AnsiText::FG_BRIGHT_WHITE;
+        $out = $this->style($content, AnsiText::BOLD . $color);
         if ($level <= 2) {
-            $out .= "\n" . $this->style(str_repeat($level === 1 ? '═' : '─', self::displayWidth(self::stripAnsi($content))), $color);
+            $rule = str_repeat($level === 1 ? '═' : '─', AnsiText::displayWidth(AnsiText::stripAnsi($content)));
+            $out .= "\n" . $this->style($rule, $color);
         }
 
         return $out . "\n\n";
@@ -754,24 +552,24 @@ final class Text
         $out = '';
         $title = PlainText::nodes($node->f['title'] ?? null);
         if ($title !== []) {
-            $out .= $this->style($this->inlines($title), self::BOLD) . "\n\n";
+            $out .= $this->style($this->inlines($title), AnsiText::BOLD) . "\n\n";
         }
         $label = Exporter::str($node->f['groupLabel'] ?? '');
         if ($label !== '') {
-            $out .= $this->style($this->clean($label), self::BOLD) . "\n\n";
+            $out .= $this->style($this->clean($label), AnsiText::BOLD) . "\n\n";
         }
         if (!$this->ansi) {
             return $out . $content . "\n";
         }
         $syntax = Exporter::str($node->f['syntax'] ?? '');
         if ($syntax !== '') {
-            $out .= $this->style('┌── ' . $this->clean($syntax) . ' ', self::DIM) . "\n";
+            $out .= $this->style('┌── ' . $this->clean($syntax) . ' ', AnsiText::DIM) . "\n";
         }
         $ends = str_ends_with($content, "\n");
         $lines = $content === '' ? [] : explode("\n", $ends ? substr($content, 0, -1) : $content);
         $last = count($lines) - 1;
         foreach ($lines as $index => $line) {
-            $out .= $this->style('  ' . $line, self::FG_BRIGHT_WHITE) . ($index < $last || $ends ? "\n" : '');
+            $out .= $this->style('  ' . $line, AnsiText::FG_BRIGHT_WHITE) . ($index < $last || $ends ? "\n" : '');
         }
 
         return $out . "\n";
@@ -786,16 +584,16 @@ final class Text
     {
         $body = $this->blocks($children);
         if (!$this->ansi) {
-            return '"' . self::trim($body) . "\"\n\n";
+            return '"' . AnsiText::trim($body) . "\"\n\n";
         }
 
         // The bar marks every line the quote contains, and none of the blank lines between its blocks.
-        return self::prefixLines($body, $this->style('│', self::FG_CYAN . self::DIM) . ' ');
+        return AnsiText::prefixLines($body, $this->style('│', AnsiText::FG_CYAN . AnsiText::DIM) . ' ');
     }
 
     private function taskBox(string $task): string
     {
-        return $task === 'x' || $task === 'X' ? $this->style('☑', self::FG_GREEN) : $this->style('☐', self::FG_BRIGHT_BLACK);
+        return $task === 'x' || $task === 'X' ? $this->style('☑', AnsiText::FG_GREEN) : $this->style('☐', AnsiText::FG_BRIGHT_BLACK);
     }
 
     private function itemMarker(bool $ordered, int $counter, ?string $task): string
@@ -804,7 +602,7 @@ final class Text
             if (!$this->ansi) {
                 return $counter . '.';
             }
-            $number = $this->style($counter . '.', self::FG_YELLOW);
+            $number = $this->style($counter . '.', AnsiText::FG_YELLOW);
 
             return $task === null ? $number : $number . ' ' . $this->taskBox($task);
         }
@@ -812,7 +610,7 @@ final class Text
             return '-';
         }
 
-        return $task === null ? $this->style('•', self::FG_CYAN) : $this->taskBox($task);
+        return $task === null ? $this->style('•', AnsiText::FG_CYAN) : $this->taskBox($task);
     }
 
     /**
@@ -839,7 +637,7 @@ final class Text
             $base = $this->indentBase;
             $this->indentBase = $this->listDepth;
             try {
-                $content .= self::prefixLines($this->blocks([$child]), str_repeat('  ', $this->listDepth - $base));
+                $content .= AnsiText::prefixLines($this->blocks([$child]), str_repeat('  ', $this->listDepth - $base));
             } finally {
                 $this->indentBase = $base;
             }
@@ -865,7 +663,7 @@ final class Text
             $children = array_values(array_filter($item->children ?? [], static fn (Node $child): bool => $child->type !== 'comment'));
             $first = $children === [] ? '' : $this->blocks([$children[0]]);
             $content = $this->itemRest(array_slice($children, 1), $tight, $first);
-            $out .= $indent . $mark . ' ' . self::trim($content) . "\n";
+            $out .= $indent . $mark . ' ' . AnsiText::trim($content) . "\n";
         }
         $this->listDepth--;
 
@@ -879,7 +677,7 @@ final class Text
             $out .= $child->type === 'cell_paragraph' ? $this->inlines($child->children ?? []) : $this->blocks([$child]) . "\n";
         }
 
-        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', self::trim($out));
+        return (string)preg_replace('/[ \t\r]*(?:\n[ \t\r]*)+/', ' ', AnsiText::trim($out));
     }
 
     /**
@@ -931,7 +729,7 @@ final class Text
             return $out . "\n";
         }
 
-        return $this->ansi ? $out . $this->captionBlock($caption) : self::trimEnd($out) . "\n" . $this->captionLine($caption) . "\n\n";
+        return $this->ansi ? $out . $this->captionBlock($caption) : AnsiText::trimEnd($out) . "\n" . $this->captionLine($caption) . "\n\n";
     }
 
     /**
@@ -948,14 +746,14 @@ final class Text
         $widths = array_fill(0, $columns, 0);
         foreach ($rows as $row) {
             foreach ($row as $at => [$text]) {
-                $widths[$at] = max($widths[$at], self::displayWidth(self::stripAnsi($text)));
+                $widths[$at] = max($widths[$at], AnsiText::displayWidth(AnsiText::stripAnsi($text)));
             }
         }
         $border = fn (string $left, string $cross, string $right): string => $this->style(
             $left . implode($cross, array_map(static fn (int $w): string => str_repeat('─', $w + 2), $widths)) . $right,
-            self::DIM,
+            AnsiText::DIM,
         ) . "\n";
-        $bar = $this->style('│', self::DIM);
+        $bar = $this->style('│', AnsiText::DIM);
         $out = $border('┌', '┬', '┐');
         $headed = false;
         foreach ($rows as $row) {
@@ -963,8 +761,8 @@ final class Text
             $parts = [];
             foreach ($widths as $at => $w) {
                 $text = $row[$at][0] ?? '';
-                $padded = $text . str_repeat(' ', max(0, $w - self::displayWidth(self::stripAnsi($text))));
-                $parts[] = ' ' . ($header ? $this->style($padded, self::BOLD) : $padded) . ' ';
+                $padded = $text . str_repeat(' ', max(0, $w - AnsiText::displayWidth(AnsiText::stripAnsi($text))));
+                $parts[] = ' ' . ($header ? $this->style($padded, AnsiText::BOLD) : $padded) . ' ';
             }
             $out .= $bar . implode($bar, $parts) . $bar . "\n";
             if ($header && !$headed) {
@@ -990,10 +788,10 @@ final class Text
         if (!$this->ansi) {
             return $label;
         }
-        $authored = Exporter::stripBidi($this->clean(Exporter::str($node->f['href'] ?? '')));
-        $out = $this->style($label, self::UNDERLINE . self::FG_BLUE);
-        if ($authored !== '' && !str_starts_with($authored, '#') && $authored !== self::stripAnsi($label)) {
-            $out .= $this->style(' (' . $this->x->allowedDestination($authored, $node) . ')', self::DIM);
+        $authored = ExportText::stripBidi($this->clean(Exporter::str($node->f['href'] ?? '')));
+        $out = $this->style($label, AnsiText::UNDERLINE . AnsiText::FG_BLUE);
+        if ($authored !== '' && !str_starts_with($authored, '#') && $authored !== AnsiText::stripAnsi($label)) {
+            $out .= $this->style(' (' . $this->x->allowedDestination($authored, $node) . ')', AnsiText::DIM);
         }
 
         return $out;
@@ -1010,7 +808,7 @@ final class Text
             return $alt;
         }
 
-        return $this->style('[img:', self::FG_MAGENTA) . ($alt === '' ? '' : ' ' . $alt) . $this->style(']', self::FG_MAGENTA);
+        return $this->style('[img:', AnsiText::FG_MAGENTA) . ($alt === '' ? '' : ' ' . $alt) . $this->style(']', AnsiText::FG_MAGENTA);
     }
 
     private function noteRef(Node $node): string
@@ -1022,7 +820,7 @@ final class Text
         $key = $this->clean($raw);
         // An unresolved reference stays as typed and unstyled: the construct did not form.
         if (Exporter::noteNumber($node) === null && !isset($this->footnotes[$raw])) {
-            $attrs = $node->f['attrs'] ?? null;
+            $attrs = $node->attrs();
             $lang = $node->f['lang'] ?? null;
             if (
                 $attrs instanceof Attrs && $attrs->id === null && count($attrs->classes) === 1
@@ -1031,13 +829,13 @@ final class Text
                 return '[^' . $key . ']{.' . $this->clean($attrs->classes[0]) . '}';
             }
 
-            return '[^' . $key . ']' . $this->clean(InlineRenderer::attributeText(
+            return '[^' . $key . ']' . $this->clean(AttributeText::of(
                 $attrs instanceof Attrs ? $attrs : null,
                 is_string($lang) ? $lang : null,
             ));
         }
 
-        return $this->style('[' . $key . ']', self::FG_CYAN . self::BOLD);
+        return $this->style('[' . $key . ']', AnsiText::FG_CYAN . AnsiText::BOLD);
     }
 
     private function inline(Node $node): string
@@ -1045,16 +843,11 @@ final class Text
         if ($this->profile !== null && !$this->profile->allowsInline($node)) {
             $this->x->profileLoss($node);
 
-            return $this->clean(self::decodeHtml($this->profile->plainInline($node)));
+            return $this->clean(AnsiText::decodeHtml($this->profile->plainInline($node)));
         }
         $method = self::INLINE_METHODS[$node->type] ?? null;
 
         return $method === null ? '' : $this->{$method}($node);
-    }
-
-    private static function decodeHtml(string $text): string
-    {
-        return html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     private function inlineText(Node $node): string
@@ -1068,56 +861,56 @@ final class Text
     {
         $children = fn (): string => $this->inlines($node->children ?? []);
 
-        return $this->style($children(), self::ITALIC);
+        return $this->style($children(), AnsiText::ITALIC);
     }
 
     private function inlineUnderline(Node $node): string
     {
         $children = fn (): string => $this->inlines($node->children ?? []);
 
-        return $this->style($children(), self::UNDERLINE);
+        return $this->style($children(), AnsiText::UNDERLINE);
     }
 
     private function inlineStrike(Node $node): string
     {
         $children = fn (): string => $this->inlines($node->children ?? []);
 
-        return $this->style($children(), self::STRIKE);
+        return $this->style($children(), AnsiText::STRIKE);
     }
 
     private function inlineHighlight(Node $node): string
     {
         $children = fn (): string => $this->inlines($node->children ?? []);
 
-        return $this->style($children(), self::REVERSE . self::FG_YELLOW);
+        return $this->style($children(), AnsiText::REVERSE . AnsiText::FG_YELLOW);
     }
 
     private function inlineInsert(Node $node): string
     {
         $children = fn (): string => $this->inlines($node->children ?? []);
 
-        return $this->style($children(), self::FG_GREEN . self::UNDERLINE);
+        return $this->style($children(), AnsiText::FG_GREEN . AnsiText::UNDERLINE);
     }
 
     private function inlineDelete(Node $node): string
     {
         $children = fn (): string => $this->inlines($node->children ?? []);
 
-        return $this->ansi ? $this->style($children(), self::STRIKE . self::FG_RED) : '~' . $children() . '~';
+        return $this->ansi ? $this->style($children(), AnsiText::STRIKE . AnsiText::FG_RED) : '~' . $children() . '~';
     }
 
     private function inlineSubscript(Node $node): string
     {
         $children = fn (): string => $this->inlines($node->children ?? []);
 
-        return $this->ansi ? self::mapOutsideSgr($children(), self::SUBSCRIPT) : $children();
+        return $this->ansi ? AnsiText::mapOutsideSgr($children(), AnsiText::SUBSCRIPT) : $children();
     }
 
     private function inlineSuperscript(Node $node): string
     {
         $children = fn (): string => $this->inlines($node->children ?? []);
 
-        return $this->ansi ? self::mapOutsideSgr($children(), self::SUPERSCRIPT) : $children();
+        return $this->ansi ? AnsiText::mapOutsideSgr($children(), AnsiText::SUPERSCRIPT) : $children();
     }
 
     private function inlineSmallCaps(Node $node): string
@@ -1131,7 +924,7 @@ final class Text
     {
         $f = $node->f;
 
-        return $this->style($this->clean(Exporter::str($f['value'] ?? '')), self::FG_BRIGHT_YELLOW);
+        return $this->style($this->clean(Exporter::str($f['value'] ?? '')), AnsiText::FG_BRIGHT_YELLOW);
     }
 
     private function inlineLiteralInline(Node $node): string
@@ -1188,7 +981,7 @@ final class Text
 
     private function inlineNonBreakingSpace(Node $node): string
     {
-        return self::NBSP_HOLD;
+        return AnsiText::NBSP_HOLD;
     }
 
     private function inlineSoftBreak(Node $node): string
@@ -1206,10 +999,10 @@ final class Text
         $children = $node->children ?? [];
         $only = count($children) === 1 ? $children[0] : null;
         if ($this->ansi && $only?->type === 'emphasis') {
-            return $this->style($this->inlines($only->children ?? []), self::BOLD . self::ITALIC);
+            return $this->style($this->inlines($only->children ?? []), AnsiText::BOLD . AnsiText::ITALIC);
         }
 
-        return $this->style($this->inlines($children), self::BOLD);
+        return $this->style($this->inlines($children), AnsiText::BOLD);
     }
 
     private function math(Node $node): string
@@ -1218,14 +1011,14 @@ final class Text
         $number = ($f['display'] ?? false) === true && isset($f['number'])
             ? ' ' . $this->clean(Exporter::str($f['numberPrefix'] ?? '')) . ' ' . Exporter::str($f['number']) : '';
 
-        return $this->style($this->clean(Exporter::str($f['value'] ?? '')), self::FG_BRIGHT_MAGENTA) . $number;
+        return $this->style($this->clean(Exporter::str($f['value'] ?? '')), AnsiText::FG_BRIGHT_MAGENTA) . $number;
     }
 
     private function autolink(Node $node): string
     {
         $text = $this->clean(isset($node->f['text']) ? Exporter::str($node->f['text']) : Exporter::str($node->f['href'] ?? ''));
 
-        return $this->x->linkDepth > 0 ? $text : $this->style($text, self::UNDERLINE . self::FG_BLUE);
+        return $this->x->linkDepth > 0 ? $text : $this->style($text, AnsiText::UNDERLINE . AnsiText::FG_BLUE);
     }
 
     private function xref(Node $node): string
@@ -1234,7 +1027,7 @@ final class Text
 
         $text = $this->clean($text);
 
-        return $resolved && $this->x->linkDepth === 0 ? $this->style($text, self::UNDERLINE . self::FG_BLUE) : $text;
+        return $resolved && $this->x->linkDepth === 0 ? $this->style($text, AnsiText::UNDERLINE . AnsiText::FG_BLUE) : $text;
     }
 
     private function abbreviation(Node $node): string
@@ -1247,7 +1040,7 @@ final class Text
         }
         $this->expanded[$key . "\0" . $expansion] = true;
 
-        return $term . $this->style(' (' . $this->clean($expansion) . ')', self::DIM);
+        return $term . $this->style(' (' . $this->clean($expansion) . ')', AnsiText::DIM);
     }
 
     private function ruby(Node $node): string
@@ -1285,7 +1078,7 @@ final class Text
      */
     private function span(Node $node): string
     {
-        $abbr = Exporter::attrValue($node->f['attrs'] ?? null, 'abbr');
+        $abbr = Exporter::attrValue($node->attrs(), 'abbr');
         if ($abbr === null) {
             return $this->inlines($node->children ?? []);
         }
@@ -1299,7 +1092,7 @@ final class Text
             return $inner;
         }
 
-        return $inner . $this->style(' (' . $this->clean($abbr) . ')', self::DIM);
+        return $inner . $this->style(' (' . $this->clean($abbr) . ')', AnsiText::DIM);
     }
 
     /**
@@ -1334,9 +1127,9 @@ final class Text
         }
         $out = '';
         foreach (Exporter::footnoteDefinitions($this->x->document) as $child) {
-            $body = self::trim($this->x->outsideLinks(fn (): string => $this->blocks($child->children ?? [])));
+            $body = AnsiText::trim($this->x->outsideLinks(fn (): string => $this->blocks($child->children ?? [])));
             $key = $this->clean(Exporter::str($child->f['key'] ?? ''));
-            $label = $this->ansi ? $this->style('[^' . $key . ']', self::FG_CYAN . self::DIM) : '[^' . $key . ']:';
+            $label = $this->ansi ? $this->style('[^' . $key . ']', AnsiText::FG_CYAN . AnsiText::DIM) : '[^' . $key . ']:';
             $out .= $label . ' ' . $body . "\n";
         }
 

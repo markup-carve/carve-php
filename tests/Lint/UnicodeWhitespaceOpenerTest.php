@@ -51,6 +51,6 @@ final class UnicodeWhitespaceOpenerTest extends TestCase
         ));
 
         self::assertCount(1, $findings);
-        self::assertSame([$offset, $offset + 1], [$findings[0]->startOffset, $findings[0]->endOffset]);
+        self::assertSame([$offset, $offset + 1], [$findings[0]->range?->startOffset, $findings[0]->range?->endOffset]);
     }
 }

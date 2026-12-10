@@ -40,23 +40,12 @@ final class TreeDecoder
     private const POS_KEYS = ['endColumn', 'endLine', 'endOffset', 'startColumn', 'startLine', 'startOffset'];
 
     /**
-     * Whether a float is read as its JSON text would decode, as `object()` needs.
-     */
-    private static bool $jsonNumbers = false;
-
-    /**
-     * Whether `node()` drops each child list from its object once it is read, so the decoded objects are freed while
-     * the nodes are built.
-     */
-    private static bool $consume = false;
-
-    /**
      * Short keys and values seen in this read: each decoded object holds its own copy of every key, and a tree
      * repeats the same few thousand times.
      *
      * @var array<string, string>
      */
-    private static array $shared = [];
+    private array $shared = [];
 
     /**
      * The fields of the short texts seen in this read, shared the way `$shared` shares strings: a text's one-key
@@ -64,7 +53,18 @@ final class TreeDecoder
      *
      * @var array<string, array<string, mixed>>
      */
-    private static array $textFields = [];
+    private array $textFields = [];
+
+    /**
+     * @param bool $jsonNumbers Whether a float is read as its JSON text would decode, as `object()` needs.
+     * @param bool $consume Whether `node()` drops each child list from its object once it is read, so the decoded
+     *   objects are freed while the nodes are built.
+     */
+    private function __construct(
+        private readonly bool $jsonNumbers = false,
+        private readonly bool $consume = false,
+    ) {
+    }
 
     /**
      * @param string $json
@@ -78,12 +78,8 @@ final class TreeDecoder
         if (!$value instanceof stdClass || !isset($value->type)) {
             return null;
         }
-        try {
-            return self::node($value);
-        } finally {
-            self::$shared = [];
-            self::$textFields = [];
-        }
+
+        return (new self())->node($value);
     }
 
     /**
@@ -96,14 +92,7 @@ final class TreeDecoder
      */
     public static function object(stdClass $node): Node
     {
-        self::$jsonNumbers = true;
-        try {
-            return self::node($node);
-        } finally {
-            self::$jsonNumbers = false;
-            self::$shared = [];
-            self::$textFields = [];
-        }
+        return (new self(jsonNumbers: true))->node($node);
     }
 
     /**
@@ -116,12 +105,7 @@ final class TreeDecoder
      */
     public static function consume(stdClass $node): Node
     {
-        self::$consume = true;
-        try {
-            return self::object($node);
-        } finally {
-            self::$consume = false;
-        }
+        return (new self(jsonNumbers: true, consume: true))->node($node);
     }
 
     /**
@@ -141,48 +125,48 @@ final class TreeDecoder
      *
      * @return \MarkupCarve\Carve\Node
      */
-    private static function node(stdClass $o): Node
+    private function node(stdClass $o): Node
     {
         $node = new Node(is_string($o->type) ? $o->type : '');
-        if (self::$consume && property_exists($o, 'children')) {
+        if ($this->consume && property_exists($o, 'children')) {
             $children = $o->children;
             unset($o->children);
-            $node->children = is_array($children) ? self::consumeList($children) : [];
+            $node->children = is_array($children) ? $this->consumeList($children) : [];
         }
         foreach (get_object_vars($o) as $key => $value) {
             if ($key === 'type') {
                 continue;
             }
             if ($key === 'children') {
-                $node->children = is_array($value) ? self::nodeList($value) : [];
+                $node->children = is_array($value) ? $this->nodeList($value) : [];
 
                 continue;
             }
             if ($key === 'pos') {
-                self::readPos($node, $value);
+                $this->readPos($node, $value);
 
                 continue;
             }
             if ($key === 'attrs' && $value instanceof stdClass) {
-                $node->f['attrs'] = self::attrs($value);
+                $node->f['attrs'] = $this->attrs($value);
 
                 continue;
             }
-            $node->f[self::shared((string)$key)] = isset(self::OPAQUE[$key]) ? self::opaque($value) : self::value($value);
+            $node->f[$this->shared((string)$key)] = isset(self::OPAQUE[$key]) ? $this->opaque($value) : $this->value($value);
         }
         if ($node->type === 'text' && count($node->f) === 1 && is_string($node->f['value'] ?? null) && strlen($node->f['value']) <= 32) {
-            $node->f = self::$textFields[$node->f['value']] ??= $node->f;
+            $node->f = $this->textFields[$node->f['value']] ??= $node->f;
         }
 
         return $node;
     }
 
-    private static function readPos(Node $node, mixed $value): void
+    private function readPos(Node $node, mixed $value): void
     {
         $pos = [];
         if ($value instanceof stdClass) {
             foreach (get_object_vars($value) as $k => $v) {
-                $pos[self::shared((string)$k)] = self::number($v);
+                $pos[$this->shared((string)$k)] = $this->number($v);
             }
         }
         if (!is_int($pos['startOffset'] ?? null) || !is_int($pos['endOffset'] ?? null)) {
@@ -190,6 +174,10 @@ final class TreeDecoder
         }
         $node->start = $pos['startOffset'];
         $node->end = $pos['endOffset'];
+        // C2-N-069: the range of a node from an included file counts in that file.
+        if (is_string($pos['file'] ?? null)) {
+            $node->file = $pos['file'];
+        }
         if (array_keys($pos) === self::POS_KEYS && array_filter($pos, 'is_int') === $pos) {
             // A hash array per node costs about 1 KB; the packed form is a tenth of that.
             $node->treePos = pack('q6', ...array_values($pos));
@@ -203,12 +191,12 @@ final class TreeDecoder
      *
      * @return array<\MarkupCarve\Carve\Node>
      */
-    private static function nodeList(array $list): array
+    private function nodeList(array $list): array
     {
         $out = [];
         foreach ($list as $item) {
             if ($item instanceof stdClass) {
-                $out[] = self::node($item);
+                $out[] = $this->node($item);
             }
         }
 
@@ -222,14 +210,14 @@ final class TreeDecoder
      *
      * @return array<\MarkupCarve\Carve\Node>
      */
-    private static function consumeList(array &$list): array
+    private function consumeList(array &$list): array
     {
         $out = [];
         foreach (array_keys($list) as $at) {
             $item = $list[$at];
             unset($list[$at]);
             if ($item instanceof stdClass) {
-                $out[] = self::node($item);
+                $out[] = $this->node($item);
             }
             unset($item);
         }
@@ -242,7 +230,7 @@ final class TreeDecoder
      *
      * @return \MarkupCarve\Carve\Attrs
      */
-    private static function attrs(stdClass $o): Attrs
+    private function attrs(stdClass $o): Attrs
     {
         $attrs = new Attrs();
         if (isset($o->id) && is_string($o->id)) {
@@ -264,16 +252,11 @@ final class TreeDecoder
         return $attrs;
     }
 
-    /**
-     * @param mixed $value
-     *
-     * @return mixed
-     */
-    private static function value(mixed $value): mixed
+    private function value(mixed $value): mixed
     {
         if ($value instanceof stdClass) {
             if (isset($value->type) && is_string($value->type)) {
-                return self::node($value);
+                return $this->node($value);
             }
             $vars = get_object_vars($value);
             if ($vars === []) {
@@ -281,7 +264,7 @@ final class TreeDecoder
             }
             $out = [];
             foreach ($vars as $k => $v) {
-                $out[self::shared((string)$k)] = self::value($v);
+                $out[$this->shared((string)$k)] = $this->value($v);
             }
 
             return $out;
@@ -289,23 +272,19 @@ final class TreeDecoder
         if (is_array($value)) {
             $out = [];
             foreach ($value as $v) {
-                $out[] = self::value($v);
+                $out[] = $this->value($v);
             }
 
             return $out;
         }
 
-        return is_string($value) ? self::shared(str_replace("\0", "\u{FFFD}", $value)) : self::number($value);
+        return is_string($value) ? $this->shared(str_replace("\0", "\u{FFFD}", $value)) : $this->number($value);
     }
 
     /**
      * Opaque JSON: objects become arrays, an empty object stays an object so it encodes as `{}`.
-     *
-     * @param mixed $value
-     *
-     * @return mixed
      */
-    private static function opaque(mixed $value): mixed
+    private function opaque(mixed $value): mixed
     {
         if ($value instanceof stdClass) {
             $vars = get_object_vars($value);
@@ -314,16 +293,16 @@ final class TreeDecoder
             }
             $out = [];
             foreach ($vars as $k => $v) {
-                $out[$k] = self::opaque($v);
+                $out[$k] = $this->opaque($v);
             }
 
             return $out;
         }
         if (is_array($value)) {
-            return array_map([self::class, 'opaque'], $value);
+            return array_map($this->opaque(...), $value);
         }
 
-        return is_string($value) ? str_replace("\0", "\u{FFFD}", $value) : self::number($value);
+        return is_string($value) ? str_replace("\0", "\u{FFFD}", $value) : $this->number($value);
     }
 
     /**
@@ -411,18 +390,13 @@ final class TreeDecoder
         }
     }
 
-    private static function shared(string $text): string
+    private function shared(string $text): string
     {
-        return strlen($text) > 32 ? $text : (self::$shared[$text] ??= $text);
+        return strlen($text) > 32 ? $text : ($this->shared[$text] ??= $text);
     }
 
-    /**
-     * @param mixed $value
-     *
-     * @return mixed
-     */
-    private static function number(mixed $value): mixed
+    private function number(mixed $value): mixed
     {
-        return self::$jsonNumbers && is_float($value) ? json_decode((string)json_encode($value)) : $value;
+        return $this->jsonNumbers && is_float($value) ? json_decode((string)json_encode($value)) : $value;
     }
 }

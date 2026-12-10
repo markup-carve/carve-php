@@ -7,8 +7,10 @@ namespace MarkupCarve\Carve\Test\Extension;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Test\Support\ClauseHost;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -20,7 +22,7 @@ final class DocumentTransformTest extends TestCase
     public static function clauseCases(): array
     {
         $path = dirname(__DIR__, 2) . '/spec/conformance/clause-cases.json';
-        $cases = json_decode((string)file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        $cases = json_decode((string)file_get_contents($path), true, 4096, JSON_THROW_ON_ERROR);
         $wanted = ['CC-1221' => true, 'CC-1229' => true, 'CC-1230' => true];
         $out = [];
         foreach ($cases['cases'] ?? $cases as $case) {
@@ -39,7 +41,7 @@ final class DocumentTransformTest extends TestCase
     public function testHostDocumentTransformsUseTheClauseCase(array $case): void
     {
         $transforms = ClauseHost::documentTransforms($case);
-        $result = Carve::renderWithDocumentTransforms($case['tree'], $transforms);
+        $result = Carve::renderWithDocumentTransforms(Opts::doc($case['tree']), $transforms);
 
         self::assertSame($case['expected']['html'], $result->html);
         $codes = array_map(static fn ($entry): string => $entry->code, $result->diagnostics);
@@ -103,7 +105,10 @@ final class DocumentTransformTest extends TestCase
 
             return $view;
         };
-        $transforms = [new DocumentTransform('broken', $invalid), new DocumentTransform('mark', $mark)];
+        $transforms = [
+            new DocumentTransform('broken', new EngineViewTransform($invalid)),
+            new DocumentTransform('mark', new EngineViewTransform($mark)),
+        ];
         $result = Carve::renderWithDocumentTransforms($source, $transforms);
 
         self::assertSame(Carve::render(str_replace('Second paragraph.', 'Marked.', $source)), $result->html);

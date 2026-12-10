@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['c1923356a27dffca'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c1923356a27dffca'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -25,8 +25,8 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['06228aced5db0e64'] = function (stdClass $record) use (&$functions): mixed {
-        if (self::truthy($functions['c1923356a27dffca']($record)) === false) {
+    $functions['06228aced5db0e64'] = function (stdClass $record) : mixed {
+        if (self::truthy($this->generatedRuleCache['line thematic-break-spelling']['c1923356a27dffca']($record)) === false) {
             return false;
         }
         if (self::truthy((!self::truthy((self::truthy(self::startsValue($record->body ?? null, '-')) && self::truthy((($this->simpleRelatedField($record, 'prev', 'leaf')) === ('paragraph'))) && self::truthy((!self::truthy($this->simpleRelatedField($record, 'prev', 'blank')))))))) === false) {

@@ -73,7 +73,7 @@ final class DefinitionContinuationTest extends TestCase
     #[DataProvider('documents')]
     public function testRender(string $source, string $html): void
     {
-        $this->assertSame($html, Carve::toHtml($source));
+        $this->assertSame($html, Carve::render($source));
     }
 
     public function testTheDefinitionEndsWithItsLastLine(): void
@@ -81,6 +81,6 @@ final class DefinitionContinuationTest extends TestCase
         $def = Carve::parse("*[X]: a\n  b\n\nX\n")->children[0] ?? null;
 
         $this->assertNotNull($def);
-        $this->assertSame([0, 11], [$def->start, $def->end]);
+        $this->assertSame([0, 11], [$def->pos?->startOffset, $def->pos?->endOffset]);
     }
 }

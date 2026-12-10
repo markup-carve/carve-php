@@ -4,14 +4,37 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
-use InvalidArgumentException;
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\Delete;
+use MarkupCarve\Carve\Ast\Generated\Emphasis;
+use MarkupCarve\Carve\Ast\Generated\Highlight;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Insert;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\LiteralInline;
+use MarkupCarve\Carve\Ast\Generated\SmallCaps;
+use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Generated\Strike;
+use MarkupCarve\Carve\Ast\Generated\Strong;
+use MarkupCarve\Carve\Ast\Generated\Subscript;
+use MarkupCarve\Carve\Ast\Generated\Superscript;
+use MarkupCarve\Carve\Ast\Generated\Tag;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Generated\Underline;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use MarkupCarve\Carve\Extension\Output\Attribute;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\Fragment;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Text as TextOut;
 use MarkupCarve\Carve\Lint\Support;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
- * Provisional. `:color[value]` (`carve.colorSwatch`) with a swatch chip for a safe CSS color, and the fallback for any
+ * `:color[value]` (`carve.colorSwatch`) with a swatch chip for a safe CSS color, and the fallback for any
  * other value. Both channels write the same HTML.
  */
 final class ColorSwatch
@@ -173,43 +196,35 @@ final class ColorSwatch
     ];
 
     /**
-     * @param string $position `before`, `after` or `none`.
-     * @param string $shape `square`, `round` or `ring`.
-     * @param bool $tint
-     * @param bool $reveal
-     *
-     * @throws \InvalidArgumentException
-     *
-     * @return \MarkupCarve\Carve\Extension\Bundle
+     * The `carve.colorSwatch` registration: a chip of the color beside the value, or the chip alone.
      */
-    public static function bundle(string $position = 'before', string $shape = 'square', bool $tint = false, bool $reveal = false): Bundle
-    {
-        if (!in_array($position, ['before', 'after', 'none'], true)) {
-            throw new InvalidArgumentException('Invalid swatch position');
-        }
-        if (!in_array($shape, ['square', 'round', 'ring'], true)) {
-            throw new InvalidArgumentException('Invalid swatch shape');
-        }
-        $render = static function (Node $node, RenderHost $host) use ($position, $shape, $tint, $reveal): string {
-            $props = $node->f['props'] ?? null;
-            $value = is_array($props) ? PlainText::str($props['value'] ?? '') : '';
-            $attrs = $node->f['attrs'] ?? null;
-            $attrs = $attrs instanceof Attrs ? $attrs : null;
+    public static function bundle(
+        SwatchPosition $position = SwatchPosition::Before,
+        SwatchShape $shape = SwatchShape::Square,
+        bool $tint = false,
+        bool $reveal = false,
+    ): Bundle {
+        $render = static function (TypedNode $node, RenderHost $host) use ($position, $shape, $tint, $reveal): OutputNode {
+            if (!$node instanceof InlineExtension) {
+                return new Fragment();
+            }
+            $value = (new Props($node->props))->string('value') ?? '';
+            $attrs = $node->attrs;
             if (self::safeColor($value) === null) {
                 // C2-X-035: the fallback of a node with attributes stands in a span that carries them.
-                $fallback = ($host->inlines)(PlainText::nodes($node->f['fallback'] ?? []));
+                $fallback = $host->inlines($node->fallback ?? []);
 
-                return $attrs === null ? $fallback : '<span' . AuthorAttrs::write($attrs, $host) . '>' . $fallback . '</span>';
+                return $attrs === null ? $fallback : new Element('span', $host->attributes($node), [$fallback]);
             }
             $contrast = AuthorAttrs::value($attrs, 'contrast') !== null ? self::contrastText($value) : null;
             if ($contrast !== null) {
                 $style = 'background:' . $value . ';color:' . $contrast;
                 $label = AuthorAttrs::withDefault(AuthorAttrs::withClass($attrs, 'swatch-label'), 'style', $style);
 
-                return '<span' . AuthorAttrs::write($label, $host, ['contrast']) . '>' . RenderHost::escapeText($value) . '</span>';
+                return new Element('span', self::written($node, $label, $host), [new TextOut($value)]);
             }
 
-            return self::swatch($value, $attrs, $position, $shape, $tint, $reveal, $host);
+            return self::swatch($node, $value, $position, $shape, $tint, $reveal, $host);
         };
 
         return new Bundle([
@@ -217,44 +232,56 @@ final class ColorSwatch
                 'carve.colorSwatch',
                 '1',
                 ['value'],
-                matcher: ['form' => 'inline', 'name' => 'color'],
-                transform: self::transform(...),
-                renderer: $render,
-                buildTimeRenderer: $render,
+                matcher: new Matcher(ClaimForm::Inline, 'color'),
+                transform: new ClosureTransform(self::transform(...)),
+                renderer: new ClosureRenderer($render),
+                buildTimeRenderer: new ClosureRenderer($render),
             ),
         ]);
     }
 
-    public static function transform(Claim $claim): ?Node
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
+    public static function transform(Claim $claim): ?InlineExtension
     {
-        if ($claim->form !== 'inline') {
+        $core = $claim->typedNode();
+        if ($claim->form !== ClaimForm::Inline || !$core instanceof InlineExtension) {
             return null;
         }
-        $children = $claim->node->children ?? [];
+        $children = $core->children;
         // C2-X-074: every `:color[value]` is claimed; a value that is no color writes the fallback.
         $value = self::safeColor(self::textOf($children)) ?? Support::trim(self::textOf($children));
-        $node = new Node('inline_extension', []);
-        $node->f['name'] = 'carve.colorSwatch';
-        $node->f['version'] = '1';
-        $node->f['props'] = ['value' => $value];
-        $node->f['slots'] = ['value' => $children];
-        $node->f['fallback'] = array_map(Extensions::copy(...), $children);
+        $props = json_encode(['value' => $value], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $slot = array_values(array_filter($children, static fn (object $n): bool => $n instanceof TypedNode));
 
-        return $node;
+        return new InlineExtension(
+            [],
+            'carve.colorSwatch',
+            '1',
+            new JsonValue($props),
+            new NodeSlots(['value' => $slot]),
+            $claim->fallbackInlines(),
+        );
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param array<object> $nodes
      */
     private static function textOf(array $nodes): string
     {
         $out = '';
         foreach ($nodes as $node) {
-            if (in_array($node->type, ['text', 'code', 'literal_inline'], true)) {
-                $out .= PlainText::str($node->f['value'] ?? '');
-            } elseif ($node->type === 'tag') {
-                $out .= '#' . PlainText::str($node->f['name'] ?? '');
-            } elseif ($node->children !== null) {
+            if ($node instanceof Text || $node instanceof Code || $node instanceof LiteralInline) {
+                $out .= $node->value;
+            } elseif ($node instanceof Tag) {
+                $out .= '#' . $node->name;
+            } elseif (
+                $node instanceof Emphasis || $node instanceof Strong || $node instanceof Link || $node instanceof Span
+                || $node instanceof Delete || $node instanceof Insert || $node instanceof Highlight || $node instanceof Strike
+                || $node instanceof Subscript || $node instanceof Superscript || $node instanceof Underline
+                || $node instanceof SmallCaps || $node instanceof InlineFootnote || $node instanceof InlineExtension
+            ) {
                 $out .= self::textOf($node->children);
             }
         }
@@ -318,44 +345,52 @@ final class ColorSwatch
         return [(int)$parts[0], (int)$parts[1], (int)$parts[2]];
     }
 
+    /**
+     * The authored attributes as edited, without the `contrast` flag.
+     *
+     * @return array<\MarkupCarve\Carve\Extension\Output\Attribute>
+     */
+    private static function written(InlineExtension $node, ?Attributes $attrs, RenderHost $host): array
+    {
+        return $host->attributes($node->withAttrs(AuthorAttrs::without($attrs, ['contrast'])));
+    }
+
     private static function swatch(
+        InlineExtension $node,
         string $value,
-        ?Attrs $attrs,
-        string $position,
-        string $shape,
+        SwatchPosition $position,
+        SwatchShape $shape,
         bool $tint,
         bool $reveal,
         RenderHost $host,
-    ): string {
-        $reveal = $reveal && $position !== 'none';
-        $chipClass = $shape === 'square' ? 'swatch-chip' : 'swatch-chip swatch-chip-' . $shape;
-        $style = $shape === 'ring' ? 'border-color:' . $value : 'background-color:' . $value;
-        $chip = '<span class="' . $chipClass . '" style="' . RenderHost::escapeAttribute($style) . '"></span>';
-        $escaped = RenderHost::escapeText($value);
-        $outer = $attrs === null ? new Attrs() : clone $attrs;
-        $outer->classes = [
-            'swatch',
-            ...$outer->classes,
-            ...($tint ? ['swatch-tint'] : []),
-            ...($position === 'none' ? ['swatch-chip-only'] : []),
-            ...($reveal ? ['swatch-reveal'] : []),
-        ];
+    ): OutputNode {
+        $attrs = $node->attrs;
+        $reveal = $reveal && $position !== SwatchPosition::None;
+        $chipClass = $shape === SwatchShape::Square ? 'swatch-chip' : 'swatch-chip swatch-chip-' . $shape->value;
+        $style = $shape === SwatchShape::Ring ? 'border-color:' . $value : 'background-color:' . $value;
+        $chip = new Element('span', [new Attribute('class', $chipClass), new Attribute('style', $style)]);
+        $flags = array_filter([
+            'swatch-tint' => $tint,
+            'swatch-chip-only' => $position === SwatchPosition::None,
+            'swatch-reveal' => $reveal,
+        ]);
+        $outer = new Attributes($attrs?->id, ['swatch', ...$attrs->classes ?? [], ...array_keys($flags)], $attrs?->keyValues);
         if ($tint) {
             $outer = AuthorAttrs::withDefault($outer, 'style', 'background-color:color-mix(in srgb, ' . $value . ' 12%, transparent)');
         }
-        if ($position === 'none') {
+        if ($position === SwatchPosition::None) {
             $outer = AuthorAttrs::withDefault($outer, 'title', $value);
         }
         if ($reveal) {
             $outer = AuthorAttrs::withDefault($outer, 'tabindex', '0');
         }
-        $visible = $reveal ? '<span class="swatch-val">' . $escaped . '</span>' : $escaped;
+        $visible = $reveal ? new Element('span', [new Attribute('class', 'swatch-val')], [new TextOut($value)]) : new TextOut($value);
         $inner = match ($position) {
-            'none' => $chip,
-            'after' => $visible . ' ' . $chip,
-            default => $chip . ' ' . $visible,
+            SwatchPosition::None => [$chip],
+            SwatchPosition::After => [$visible, new TextOut(' '), $chip],
+            default => [$chip, new TextOut(' '), $visible],
         };
 
-        return '<span' . AuthorAttrs::write($outer, $host, ['contrast']) . '>' . $inner . '</span>';
+        return new Element('span', self::written($node, $outer, $host), $inner);
     }
 }

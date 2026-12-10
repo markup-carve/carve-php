@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -27,7 +28,7 @@ final class NestedHeadingSeparatorPortTest extends TestCase
         self::assertSame("- a\n  - b\n  # h\n", $markdown);
         self::assertSame(
             Carve::render($source),
-            Carve::render(Carve::importDocument($markdown, ['from' => 'gfm'])->source),
+            Carve::render(Carve::importDocument($markdown, ...Opts::import(['from' => 'gfm']))->source),
         );
     }
 }

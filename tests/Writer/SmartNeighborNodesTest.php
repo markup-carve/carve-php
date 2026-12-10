@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
+use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -92,7 +94,7 @@ final class SmartNeighborNodesTest extends TestCase
     #[DataProvider('cases')]
     public function testTheNeighborsAreReported(array $block, string $source, array $losses): void
     {
-        $tree = ['type' => 'document', 'astVersion' => '2.0', 'children' => [$block]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$block]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
         $this->assertSame($losses, array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics));
@@ -122,7 +124,7 @@ final class SmartNeighborNodesTest extends TestCase
     #[DataProvider('definedCases')]
     public function testANodeDefinedElsewhereReadsBack(string $source, int $block, int $at): void
     {
-        $tree = TreeEncoder::decoded(Carve::parse($source));
+        $tree = (new ReadonlyInput())->tree(Carve::parse($source, null, false));
         $this->assertSame([], Writer::writeWithDiagnostics($tree)->diagnostics);
         // An en dash before an em dash is written the same and reads back as an em dash and an en dash.
         $leaf = &$tree['children'][$block]['children'];
@@ -166,7 +168,7 @@ final class SmartNeighborNodesTest extends TestCase
     #[DataProvider('leafCases')]
     public function testARunInAnyLeafIsJudged(string $source, array $paths): void
     {
-        $tree = TreeEncoder::decoded(Carve::parse($source));
+        $tree = (new ReadonlyInput())->tree(Carve::parse($source, null, false));
         $this->assertSame([], Writer::writeWithDiagnostics($tree)->diagnostics);
         // An en dash before an em dash is written the same and reads back as an em dash and an en dash.
         self::swapDashes($tree);
@@ -183,7 +185,7 @@ final class SmartNeighborNodesTest extends TestCase
     public function testARunBesideAnInlineExtensionIsJudged(): void
     {
         $source = ":wiki[Page] x-----y\n";
-        $tree = TreeEncoder::decoded(Carve::parse($source, ['extensions' => ['carve.wiki']]));
+        $tree = (new ReadonlyInput())->tree(Carve::parse($source, Opts::of(['extensions' => ['carve.wiki']]), false));
         $this->assertSame([], Writer::writeWithDiagnostics($tree)->diagnostics);
         self::swapDashes($tree);
         $result = Writer::writeWithDiagnostics($tree);
@@ -200,8 +202,8 @@ final class SmartNeighborNodesTest extends TestCase
     public function testARunInAWrappedCellIsJudged(): void
     {
         $source = "| x |\n+ -----y |\n";
-        $read = Carve::parseWithLayout($source);
-        $tree = TreeEncoder::decoded($read->tree);
+        $read = Carve::parseWithLayout($source, null, false);
+        $tree = (new ReadonlyInput())->tree($read->tree);
         $this->assertSame([], Writer::writeWithDiagnostics($tree, $read->layout)->diagnostics);
         self::swapDashes($tree);
         $result = Writer::writeWithDiagnostics($tree, $read->layout);
@@ -237,7 +239,10 @@ final class SmartNeighborNodesTest extends TestCase
         $result = Carve::formatWithDiagnostics($source);
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($written, $result->source);
-        $this->assertSame(self::shape($source), self::shape($written));
+        $this->assertSame(
+            EngineOracleFixture::load('SmartNeighborNodesTest/shapes')[$source],
+            self::shape($written),
+        );
     }
 
     /**
@@ -249,7 +254,14 @@ final class SmartNeighborNodesTest extends TestCase
      */
     private static function shape(string $source): string
     {
-        $tree = TreeEncoder::decoded(Carve::parse($source));
+        return self::shapeOf((new ReadonlyInput())->tree(Carve::parse($source, null, false)));
+    }
+
+    /**
+     * @param array<string, mixed> $tree
+     */
+    private static function shapeOf(array $tree): string
+    {
         unset($tree['srcByteLength']);
         self::dropPositions($tree);
 
@@ -264,6 +276,9 @@ final class SmartNeighborNodesTest extends TestCase
     private static function dropPositions(array &$node): void
     {
         unset($node['pos']);
+        if (!array_is_list($node)) {
+            ksort($node);
+        }
         foreach ($node as &$value) {
             if (is_array($value)) {
                 self::dropPositions($value);

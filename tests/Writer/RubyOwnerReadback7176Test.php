@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -82,7 +83,7 @@ final class RubyOwnerReadback7176Test extends TestCase
      */
     private static function doc(array ...$children): array
     {
-        return ['type' => 'document', 'astVersion' => '2.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
+        return ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
     }
 
     /**
@@ -92,7 +93,7 @@ final class RubyOwnerReadback7176Test extends TestCase
      */
     private static function paths(array $tree): array
     {
-        return array_map(static fn ($d): string => (string)$d->path, Carve::writeWithDiagnostics($tree)->diagnostics);
+        return array_map(static fn ($d): string => (string)$d->path, Carve::writeWithDiagnostics(Opts::doc($tree))->diagnostics);
     }
 
     /**
@@ -102,7 +103,7 @@ final class RubyOwnerReadback7176Test extends TestCase
     {
         $read = Carve::parse($source)->children[0] ?? null;
 
-        return array_map(static fn ($n): string => $n->type, $read->children ?? []);
+        return array_map(static fn ($n): string => $n->type()->value, $read->children ?? []);
     }
 
     /**
@@ -145,7 +146,7 @@ final class RubyOwnerReadback7176Test extends TestCase
     #[DataProvider('spanTrees')]
     public function testKeepsTheSpan(array $tree, string $expected): void
     {
-        $written = Carve::writeWithDiagnostics($tree);
+        $written = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         $this->assertSame($expected, $written->source);
         $this->assertSame(['/children/0/children/0/children/0'], self::paths($tree));
@@ -156,7 +157,7 @@ final class RubyOwnerReadback7176Test extends TestCase
     {
         $tree = self::doc(self::span(self::text('x]'), self::ruby([[self::text('*a*')], [self::text('[')]])));
 
-        $this->assertSame("[x\\]*a*(\\[)]{}\n", Carve::writeWithDiagnostics($tree)->source);
+        $this->assertSame("[x\\]*a*(\\[)]{}\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
         $this->assertSame(['/children/0/children/0/children/1'], self::paths($tree));
     }
 
@@ -165,7 +166,7 @@ final class RubyOwnerReadback7176Test extends TestCase
         $inner = self::ruby([[self::text('q]r')], [self::text('[')]]);
         $tree = self::doc(self::span(self::text('x]'), self::ruby([[$inner], []], [[self::text('[y')], [self::text('[y')]])));
 
-        $this->assertSame("[x\\]q\\]r(\\[)()\\[y(\\[y)]{}\n", Carve::writeWithDiagnostics($tree)->source);
+        $this->assertSame("[x\\]q\\]r(\\[)()\\[y(\\[y)]{}\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
         $this->assertSame(
             ['/children/0/children/0/children/1', '/children/0/children/0/children/1/pairs/0/base/0'],
             self::paths($tree),
@@ -176,14 +177,14 @@ final class RubyOwnerReadback7176Test extends TestCase
     {
         $tree = self::doc(self::link(self::ruby([[self::text('c')], [self::text('x]')]], [[self::text('a[b')], []])));
 
-        $this->assertSame("[c(x\\])a\\[b()](/u)\n", Carve::writeWithDiagnostics($tree)->source);
+        $this->assertSame("[c(x\\])a\\[b()](/u)\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
         $this->assertSame(['/children/0/children/0/children/0'], self::paths($tree));
     }
 
     public function testGivesTheLinkNoSecondLinkFromALoneOpenerAndCloserInTwoPairs(): void
     {
         $tree = self::doc(self::link(self::ruby([[self::text('a')], [self::text('p[')]], [[self::text('x]')], []])));
-        $written = Carve::writeWithDiagnostics($tree);
+        $written = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         $this->assertSame("[a(p\\[)x\\]()](/u)\n", $written->source);
         $this->assertSame(['/children/0/children/0/children/0'], self::paths($tree));
@@ -194,7 +195,7 @@ final class RubyOwnerReadback7176Test extends TestCase
     {
         $tree = self::doc(self::ruby([[self::span(self::text('x]'))], [self::text('y')]]));
 
-        $this->assertSame("[x\\]]{}(y)\n", Carve::writeWithDiagnostics($tree)->source);
+        $this->assertSame("[x\\]]{}(y)\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
         $this->assertSame(['span', 'text'], self::readTypes("[x\\]]{}(y)\n"));
     }
 
@@ -202,7 +203,7 @@ final class RubyOwnerReadback7176Test extends TestCase
     {
         $tree = self::doc(self::span(self::smallCaps(self::text('x]')), self::smallCaps(self::text('a[b'))));
 
-        $this->assertSame("[x\\]a\\[b]{}\n", Carve::writeWithDiagnostics($tree)->source);
+        $this->assertSame("[x\\]a\\[b]{}\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
         $this->assertSame(['/children/0/children/0/children/0', '/children/0/children/0/children/1'], self::paths($tree));
     }
 
@@ -217,34 +218,37 @@ final class RubyOwnerReadback7176Test extends TestCase
             self::text('x]'),
         );
 
-        $this->assertSame(Carve::writeWithDiagnostics($asText)->source, Carve::writeWithDiagnostics($withRuby)->source);
+        $this->assertSame(
+            Carve::writeWithDiagnostics(Opts::doc($asText))->source,
+            Carve::writeWithDiagnostics(Opts::doc($withRuby))->source,
+        );
     }
 
     public function testEscapesATextOutsideARubyAsBeforeAfterItStoodInARubyOfAnEarlierWrite(): void
     {
         $code = self::text('`c`');
         $outside = self::doc(self::link($code, self::text(']')));
-        $alone = Carve::writeWithDiagnostics($outside)->source;
-        Carve::writeWithDiagnostics(self::doc(self::span(self::ruby([[$code], [self::text('x]')]]))));
+        $alone = Carve::writeWithDiagnostics(Opts::doc($outside))->source;
+        Carve::writeWithDiagnostics(Opts::doc(self::doc(self::span(self::ruby([[$code], [self::text('x]')]])))));
 
-        $this->assertSame($alone, Carve::writeWithDiagnostics($outside)->source);
+        $this->assertSame($alone, Carve::writeWithDiagnostics(Opts::doc($outside))->source);
     }
 
     public function testEscapesTheTextOfASpanNestedInABaseAsItsOwnContent(): void
     {
         $tree = self::doc(self::ruby([[self::span(self::text('*a*'))], [self::text('x')]]));
-        $written = Carve::writeWithDiagnostics($tree);
+        $written = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         $this->assertSame("[\\*a*]{}(x)\n", $written->source);
         $this->assertSame(['/children/0/children/0'], self::paths($tree));
         $nested = Carve::parse($written->source)->children[0]->children[0] ?? null;
-        $this->assertSame(['text'], array_map(static fn ($n): string => $n->type, $nested->children ?? []));
+        $this->assertSame(['text'], array_map(static fn ($n): string => $n->type()->value, $nested->children ?? []));
     }
 
     public function testStillGivesPairTextNoPairedMarkEscape(): void
     {
         $tree = self::doc(self::span(self::ruby([[self::text('`c`')], [self::text('x]')]])));
 
-        $this->assertSame("[`c`(x\\])]{}\n", Carve::writeWithDiagnostics($tree)->source);
+        $this->assertSame("[`c`(x\\])]{}\n", Carve::writeWithDiagnostics(Opts::doc($tree))->source);
     }
 }

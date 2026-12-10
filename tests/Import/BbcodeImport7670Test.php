@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Import\Bbcode\BbcodeInputTooLargeError;
+use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
+use MarkupCarve\Carve\Generated\Option\PhpImport;
 use MarkupCarve\Carve\Import\ImportInputError;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Import\ImportInputReason;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -71,46 +74,58 @@ final class BbcodeImport7670Test extends TestCase
     #[DataProvider('sources')]
     public function testSource(string $input, string $expected): void
     {
-        $this->assertSame($expected, Carve::importDocument($input, ['from' => 'bbcode'])->source);
+        $this->assertSame($expected, Carve::importDocument($input, null, new PhpImport(ImportFormat::Bbcode))->source);
     }
 
     public function testStylingFindingsCarryInputRanges(): void
     {
-        $result = Carve::importDocument('[size=2]x[/size] [color=red]y[/color] [font=serif]z[/font]', ['from' => 'bbcode']);
+        $result = Carve::importDocument(
+            '[size=2]x[/size] [color=red]y[/color] [font=serif]z[/font]',
+            null,
+            new PhpImport(ImportFormat::Bbcode),
+        );
         $types = array_map(static fn ($d) => $d->foreignType, $result->diagnostics);
         $this->assertSame(['bbcode:size', 'bbcode:color', 'bbcode:font'], $types);
-        $ranges = array_map(static fn ($d) => [$d->startOffset, $d->endOffset], $result->diagnostics);
+        $ranges = array_map(static fn ($d) => [$d->range?->startOffset, $d->range?->endOffset], $result->diagnostics);
         $this->assertSame([[0, 8], [17, 28], [38, 50]], $ranges);
-        $crlf = Carve::importDocument("a\r\n[size=2]x[/size]", ['from' => 'bbcode']);
-        $this->assertSame([3, 11], [$crlf->diagnostics[0]->startOffset, $crlf->diagnostics[0]->endOffset]);
+        $crlf = Carve::importDocument("a\r\n[size=2]x[/size]", null, new PhpImport(ImportFormat::Bbcode));
+        $this->assertSame([3, 11], [$crlf->diagnostics[0]->range?->startOffset, $crlf->diagnostics[0]->range?->endOffset]);
     }
 
     public function testQuoteFieldsAndUnknownTagsAreReported(): void
     {
-        $quote = Carve::importDocument('[quote=name=Alice extra=lost]x[/quote]', ['from' => 'bbcode']);
+        $quote = Carve::importDocument('[quote=name=Alice extra=lost]x[/quote]', null, new PhpImport(ImportFormat::Bbcode));
         $this->assertSame("> x\n^ Alice\n", $quote->source);
         $this->assertCount(1, $quote->diagnostics);
         $this->assertSame('import-attribute-dropped', $quote->diagnostics[0]->code);
         $this->assertSame('Dropped unsupported quote field extra', $quote->diagnostics[0]->message);
-        $this->assertSame([0, 29], [$quote->diagnostics[0]->startOffset, $quote->diagnostics[0]->endOffset]);
+        $this->assertSame([0, 29], [$quote->diagnostics[0]->range?->startOffset, $quote->diagnostics[0]->range?->endOffset]);
 
-        $unknown = Carve::importDocument('[widget]x[/widget]', ['from' => 'bbcode']);
+        $unknown = Carve::importDocument('[widget]x[/widget]', null, new PhpImport(ImportFormat::Bbcode));
         $this->assertSame('import-element-mapped', $unknown->diagnostics[0]->code);
         $this->assertSame('bbcode:widget', $unknown->diagnostics[0]->foreignType);
-        $this->assertSame(-1, $unknown->diagnostics[0]->startOffset);
+        $this->assertNull($unknown->diagnostics[0]->range);
     }
 
     public function testInputByteLimit(): void
     {
-        $this->assertSame(262144, strlen(Carve::importDocument(str_repeat('a', 262144), ['from' => 'bbcode'])->source) - 1);
-        $this->expectException(BbcodeInputTooLargeError::class);
-        Carve::importDocument(str_repeat('a', 262143) . 'é', ['from' => 'bbcode']);
+        $this->assertSame(
+            262144,
+            strlen(Carve::importDocument(str_repeat('a', 262144), null, new PhpImport(ImportFormat::Bbcode))->source) - 1,
+        );
+        try {
+            Carve::importDocument(str_repeat('a', 262143) . 'é', null, new PhpImport(ImportFormat::Bbcode));
+            $this->fail('an input past the byte limit was accepted');
+        } catch (ImportInputError $error) {
+            $this->assertSame([ImportFormat::Bbcode, ImportInputReason::InputTooLong], [$error->from, $error->reason]);
+            $this->assertSame('BBCode input exceeds maximum length of 262144 bytes (got 262145)', $error->getMessage());
+        }
     }
 
     public function testInvalidUtf8IsRefused(): void
     {
         $this->expectException(ImportInputError::class);
-        Carve::importDocument("a\xFFb", ['from' => 'bbcode']);
+        Carve::importDocument("a\xFFb", null, new PhpImport(ImportFormat::Bbcode));
     }
 
     /**
@@ -133,7 +148,7 @@ final class BbcodeImport7670Test extends TestCase
     #[DataProvider('htmlOptions')]
     public function testHtmlAndHubOptionsAreRefused(array $options): void
     {
-        $this->expectException(OptionError::class);
-        Carve::importDocument('x', ['from' => 'bbcode'] + $options);
+        $this->expectException(CarveOptionError::class);
+        Carve::importDocument('x', ...Opts::import(['from' => 'bbcode'] + $options));
     }
 }

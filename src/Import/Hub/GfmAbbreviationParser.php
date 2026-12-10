@@ -17,6 +17,7 @@ use League\CommonMark\Parser\Block\BlockStart;
 use League\CommonMark\Parser\Block\BlockStartParserInterface;
 use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\MarkdownParserStateInterface;
+use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Carve;
 
 /**
@@ -54,12 +55,8 @@ final class GfmAbbreviationParser extends AbstractBlockContinueParser implements
         if (GfmAbbreviationExpansion::hasStrong($source)) {
             return BlockStart::none();
         }
-        $tree = json_decode(Carve::toJson($source), true);
-        $children = is_array($tree) ? ($tree['children'] ?? null) : null;
-        if (
-            !is_array($children) || count($children) !== 1 || !is_array($children[0])
-            || ($children[0]['type'] ?? null) !== 'abbreviation_def'
-        ) {
+        $children = Carve::parse($source, positions: false)->children;
+        if (count($children) !== 1 || !$children[0] instanceof AbbreviationDef) {
             return BlockStart::none();
         }
         $cursor->advanceToEnd();

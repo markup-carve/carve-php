@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -95,7 +96,7 @@ final class GfmReferences7070Test extends TestCase
     #[DataProvider('referenceProvider')]
     public function testMatchesCarveJs(string $markdown, string $expected): void
     {
-        $this->assertSame($expected, Carve::importDocument($markdown, ['from' => 'gfm'])->source);
+        $this->assertSame($expected, Carve::importDocument($markdown, ...Opts::import(['from' => 'gfm']))->source);
     }
 
     public function testKeepsGeneratedReferenceAndAutolinkVariants(): void
@@ -113,13 +114,13 @@ final class GfmReferences7070Test extends TestCase
             };
             $definition = $index % 4 === 0 ? "[{$label}]: {$href}" : "[{$word}]: {$href}";
             $input = $index % 4 === 3 ? "{$prefix}{$link}\n" : "{$prefix}{$link}\n\n{$definition}\n";
-            $this->assertSame($input, Carve::importDocument($input, ['from' => 'gfm'])->source, $input);
+            $this->assertSame($input, Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source, $input);
         }
     }
 
     public function testKeepsEveryReferenceLinked(): void
     {
-        $source = Carve::importDocument("a[^1]\n\n[^1]: [x][r]\n\n    [r]: <https://e>\n", ['from' => 'gfm'])->source;
+        $source = Carve::importDocument("a[^1]\n\n[^1]: [x][r]\n\n    [r]: <https://e>\n", ...Opts::import(['from' => 'gfm']))->source;
 
         $this->assertStringContainsString('<a href="https://e">x</a>', Carve::render($source));
     }

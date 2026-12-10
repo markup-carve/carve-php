@@ -1,0 +1,203 @@
+{
+  "description": "renderDiff shapes of carve-php #7102, #7105 to #7108 and markup-carve/carve#7995, expected as carve-js main writes them; tests/Render/DiffEnginePathTest.php runs them on the engine path too.",
+  "cases": [
+    {
+      "id": "RD6-01",
+      "summary": "a paired table whose link definition changes diffs its cells",
+      "ticket": "carve-php#7102",
+      "before": "| [x][a] | c |\n\n[a]: /x\n",
+      "after": "| [x][a] | d |\n\n[a]: /y\n",
+      "options": {},
+      "expected": {
+        "html": "<table>\n  <tbody>\n    <tr><td><del class=\"carve-diff\"><a href=\"/x\">x</a></del><ins class=\"carve-diff\"><a href=\"/y\">x</a></ins></td><td><del class=\"carve-diff\">c</del><ins class=\"carve-diff\">d</ins></td></tr>\n  </tbody>\n</table>"
+      }
+    },
+    {
+      "id": "RD6-02",
+      "summary": "a paired description list whose link definition changes diffs its term and description",
+      "ticket": "carve-php#7102",
+      "before": ":: [x][a]\n: c\n\n[a]: /x\n",
+      "after": ":: [x][a]\n: d\n\n[a]: /y\n",
+      "options": {},
+      "expected": {
+        "html": "<dl>\n  <dt><del class=\"carve-diff\"><a href=\"/x\">x</a></del><ins class=\"carve-diff\"><a href=\"/y\">x</a></ins></dt>\n  <dd><del class=\"carve-diff\">c</del><ins class=\"carve-diff\">d</ins></dd>\n</dl>"
+      }
+    },
+    {
+      "id": "RD6-03",
+      "summary": "a lone image whose alt text changes is replaced as a block",
+      "ticket": "carve-php#7108",
+      "before": "![a](u)\n",
+      "after": "![b](u)\n",
+      "options": {},
+      "expected": {
+        "html": "<del class=\"carve-diff\">\n  <img src=\"u\" alt=\"a\">\n</del>\n<ins class=\"carve-diff\">\n  <img src=\"u\" alt=\"b\">\n</ins>"
+      }
+    },
+    {
+      "id": "RD6-04",
+      "summary": "a lone image whose source changes is replaced as a block",
+      "ticket": "carve-php#7108",
+      "before": "![a](u)\n",
+      "after": "![a](v)\n",
+      "options": {},
+      "expected": {
+        "html": "<del class=\"carve-diff\">\n  <img src=\"u\" alt=\"a\">\n</del>\n<ins class=\"carve-diff\">\n  <img src=\"v\" alt=\"a\">\n</ins>"
+      }
+    },
+    {
+      "id": "RD6-05",
+      "summary": "a kept ordered-list item after a deleted item states its live ordinal",
+      "ticket": "carve#7995",
+      "before": "1. A\n2. B\n",
+      "after": "1. B\n",
+      "options": {},
+      "expected": {
+        "html": "<ol>\n  <li><del class=\"carve-diff\">A</del></li>\n  <li value=\"1\">B</li>\n</ol>"
+      }
+    },
+    {
+      "id": "RD6-06",
+      "summary": "kept and inserted items after a deleted item count from the list start",
+      "ticket": "carve#7995",
+      "before": "3. A\n4. B\n5. C\n",
+      "after": "3. B\n4. X\n5. C\n",
+      "options": {},
+      "expected": {
+        "html": "<ol start=\"3\">\n  <li><del class=\"carve-diff\">A</del></li>\n  <li value=\"3\">B</li>\n  <li value=\"4\"><ins class=\"carve-diff\">X</ins></li>\n  <li value=\"5\">C</li>\n</ol>"
+      }
+    },
+    {
+      "id": "RD6-07",
+      "summary": "a changed item of a loose list keeps its p",
+      "ticket": "carve-php#7106",
+      "before": "- a\n\n- b\n",
+      "after": "- a\n\n- c\n",
+      "options": {},
+      "expected": {
+        "html": "<ul>\n  <li><p>a</p></li>\n  <li><p><del class=\"carve-diff\">b</del><ins class=\"carve-diff\">c</ins></p></li>\n</ul>"
+      }
+    },
+    {
+      "id": "RD6-08",
+      "summary": "a changed task item of a loose list keeps its p after the checkbox",
+      "ticket": "carve-php#7106",
+      "before": "- [ ] a\n\n- [ ] b\n",
+      "after": "- [ ] a\n\n- [ ] c\n",
+      "options": {},
+      "expected": {
+        "html": "<ul class=\"task-list\">\n  <li class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" disabled aria-label=\"a\"> <p>a</p></li>\n  <li class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" disabled aria-label=\"c\"> <p><del class=\"carve-diff\">b</del><ins class=\"carve-diff\">c</ins></p></li>\n</ul>"
+      }
+    },
+    {
+      "id": "RD6-09",
+      "summary": "a changed heading inside a block quote has no section wrapper",
+      "ticket": "carve-php#7107",
+      "before": "> # a b\n",
+      "after": "> # a c\n",
+      "options": {},
+      "expected": {
+        "html": "<blockquote>\n  <h1 id=\"a-c\">a <del class=\"carve-diff\">b</del><ins class=\"carve-diff\">c</ins></h1>\n</blockquote>"
+      }
+    },
+    {
+      "id": "RD6-10",
+      "summary": "an inserted heading inside a block quote has no section wrapper",
+      "ticket": "carve-php#7107",
+      "before": "> a\n",
+      "after": "> a\n>\n> # h\n",
+      "options": {},
+      "expected": {
+        "html": "<blockquote>\n  <p>a</p>\n  <ins class=\"carve-diff\">\n    <h1 id=\"h\">h</h1>\n  </ins>\n</blockquote>"
+      }
+    },
+    {
+      "id": "RD6-11",
+      "summary": "an item that gains a nested list closes its li on its own line",
+      "ticket": "carve-php#7105",
+      "before": "- a\n",
+      "after": "- a\n  - c\n",
+      "options": {},
+      "expected": {
+        "html": "<ul>\n  <li>a\n    <ins class=\"carve-diff\">\n      <ul>\n        <li>c</li>\n      </ul>\n    </ins>\n  </li>\n</ul>"
+      }
+    },
+    {
+      "id": "RD6-12",
+      "summary": "a paired item whose nested list changes closes its li on its own line",
+      "ticket": "carve-php#7105",
+      "before": "- a\n  - b\n",
+      "after": "- a\n  - c\n",
+      "options": {},
+      "expected": {
+        "html": "<ul>\n  <li>a\n    <ul>\n      <li><del class=\"carve-diff\">b</del><ins class=\"carve-diff\">c</ins></li>\n    </ul>\n  </li>\n</ul>"
+      }
+    },
+    {
+      "id": "RD6-13",
+      "summary": "a task item that gains a nested list keeps its checkbox and closes its li on its own line",
+      "ticket": "carve-php#7105",
+      "before": "- [ ] a\n",
+      "after": "- [ ] a\n  - c\n",
+      "options": {},
+      "expected": {
+        "html": "<ul class=\"task-list\">\n  <li class=\"task\" style=\"list-style: none\"><input type=\"checkbox\" disabled aria-label=\"a\"> a\n    <ins class=\"carve-diff\">\n      <ul>\n        <li>c</li>\n      </ul>\n    </ins>\n  </li>\n</ul>"
+      }
+    },
+    {
+      "id": "RD6-14",
+      "summary": "an equal table row whose link definition changes diffs its cell",
+      "ticket": "carve-php#7102",
+      "before": "| `k` | [x][a] |\n\n[a]: /y\n",
+      "after": "| `k` | [x][a] |\n\n[a]: /z\n",
+      "options": {},
+      "expected": {
+        "html": "<table>\n  <tbody>\n    <tr><td><code>k</code></td><td><del class=\"carve-diff\"><a href=\"/y\">x</a></del><ins class=\"carve-diff\"><a href=\"/z\">x</a></ins></td></tr>\n  </tbody>\n</table>"
+      }
+    },
+    {
+      "id": "RD6-15",
+      "summary": "an equal table row whose link gains its definition diffs its cell",
+      "ticket": "carve-php#7102",
+      "before": "| [x][a] | b |\n",
+      "after": "| [x][a] | b |\n\n[a]: /z\n",
+      "options": {},
+      "expected": {
+        "html": "<table>\n  <tbody>\n    <tr><td><del class=\"carve-diff\">[x][a]</del><ins class=\"carve-diff\"><a href=\"/z\">x</a></ins></td><td>b</td></tr>\n  </tbody>\n</table>"
+      }
+    },
+    {
+      "id": "RD6-16",
+      "summary": "an inserted item whose text continues with an image keeps the text column",
+      "ticket": "carve-php#7105",
+      "before": "- a\n",
+      "after": "- a\n- c\n  ![a](u)\n",
+      "options": {},
+      "expected": {
+        "html": "<ul>\n  <li>a</li>\n  <li><ins class=\"carve-diff\">c\n<img src=\"u\" alt=\"a\"></ins></li>\n</ul>"
+      }
+    },
+    {
+      "id": "RD6-17",
+      "summary": "an image item between changed items keeps its block layout",
+      "ticket": "carve-php#7105",
+      "before": "3. [x][a]\n4. ![a](u)\n",
+      "after": "3. [x][a]\n4. ![a](u)\n\n[a]: /z\n",
+      "options": {},
+      "expected": {
+        "html": "<ol start=\"3\">\n  <li><del class=\"carve-diff\">[x][a]</del><ins class=\"carve-diff\"><a href=\"/z\">x</a></ins></li>\n  <li>\n    <img src=\"u\" alt=\"a\">\n  </li>\n</ol>"
+      }
+    },
+    {
+      "id": "RD6-18",
+      "summary": "a changed cell whose text holds a dollar and digit keeps it",
+      "ticket": "DR-016",
+      "before": "|= Price |\n| $5 |\n",
+      "after": "|= Price |\n| $6 and $1 |\n",
+      "options": {},
+      "expected": {
+        "html": "<table>\n  <thead>\n    <tr><th scope=\"col\">Price</th></tr>\n  </thead>\n  <tbody>\n    <tr><td>$<del class=\"carve-diff\">5</del><ins class=\"carve-diff\">6 and $1</ins></td></tr>\n  </tbody>\n</table>"
+      }
+    }
+  ]
+}

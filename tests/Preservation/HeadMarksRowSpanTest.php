@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Preservation;
 
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Preservation\TableFinding;
+use MarkupCarve\Carve\Preservation\TableTarget;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -79,13 +80,13 @@ final class HeadMarksRowSpanTest extends TestCase
      * @param array<array<array<string, mixed>>> $body
      * @param int $width
      */
-    private static function tree(array $head, array $body, int $width = 2): Node
+    private static function tree(array $head, array $body, int $width = 2): Document
     {
         $row = static fn (array $cells): array => ['type' => 'table_row', 'children' => $cells];
 
         return Carve::decodeTree(json_encode([
             'type' => 'document',
-            'astVersion' => '2.0', 'children' => [
+            'astVersion' => '3.0', 'children' => [
                 [
                     'type' => 'table',
                     'columns' => array_fill(0, $width, ['type' => 'table_column']),
@@ -130,12 +131,12 @@ final class HeadMarksRowSpanTest extends TestCase
     /**
      * @return array<string>
      */
-    private static function alignedColumns(Node $tree): array
+    private static function alignedColumns(Document $tree): array
     {
         $paths = array_map(
             static fn (TableFinding $f): string => $f->path,
             array_filter(
-                Carve::assessTablePreservation($tree, 'plain')->diagnostics,
+                Carve::assessTablePreservation($tree, TableTarget::Plain)->diagnostics,
                 static fn (TableFinding $f): bool => $f->field->value === 'cell-alignment' && str_contains($f->path, '/columns/'),
             ),
         );

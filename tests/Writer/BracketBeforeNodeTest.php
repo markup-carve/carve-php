@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -32,19 +33,19 @@ final class BracketBeforeNodeTest extends TestCase
         $sidecar = Carve::formatWithDiagnostics($input);
         $this->assertSame($input, $sidecar->source);
         $this->assertSame([], $sidecar->diagnostics);
-        $this->assertSame($input, Carve::format($input, ['normalize' => true]));
+        $this->assertSame($input, Carve::format($input, Opts::of(['normalize' => true])));
         $this->assertSame($input, Carve::write(Carve::parse($input)));
     }
 
     public function testBracketBeforeASpanReadsBack(): void
     {
         $text = ['type' => 'text', 'value' => 'a [x]'];
-        $span = ['type' => 'span', 'children' => [['type' => 'text', 'value' => 'b']], 'attrs' => ['class' => 'c']];
-        $tree = ['type' => 'doc', 'children' => [['type' => 'paragraph', 'children' => [$text, $span]]]];
+        $span = ['type' => 'span', 'children' => [['type' => 'text', 'value' => 'b']], 'attrs' => ['classes' => ['c']]];
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => [$text, $span]]]];
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Carve::decodeTree(json_encode($tree, JSON_THROW_ON_ERROR)));
         $this->assertSame([], $result->diagnostics);
-        $read = json_decode(Carve::toJson($result->source), true)['children'][0]['children'];
+        $read = json_decode(Carve::encodeTree(Carve::parse($result->source)), true)['children'][0]['children'];
         $this->assertSame(['text', 'span'], array_column($read, 'type'));
         $this->assertSame('a [x]', $read[0]['value']);
     }

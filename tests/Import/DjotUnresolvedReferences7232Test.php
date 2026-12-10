@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -62,12 +63,12 @@ final class DjotUnresolvedReferences7232Test extends TestCase
     #[DataProvider('losses')]
     public function testReportsTheLostElement(string $input, string $expected, array $messages): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
         self::assertSame($messages, array_map(static fn ($d): string => $d->message, $result->diagnostics));
         foreach ($result->diagnostics as $diagnostic) {
-            self::assertSame(['structure-unspellable', 'render-loss'], [$diagnostic->code, $diagnostic->channel]);
+            self::assertSame(['structure-unspellable', 'render-loss'], [$diagnostic->code, $diagnostic->channel->value]);
         }
     }
 
@@ -77,14 +78,14 @@ final class DjotUnresolvedReferences7232Test extends TestCase
         for ($code = 0xF000; $code <= 0xF8FF; $code++) {
             $private .= mb_chr($code, 'UTF-8');
         }
-        $result = Carve::importDocument("# a\0\n\n[a\u{FFFD}][] " . $private, ['from' => 'djot']);
+        $result = Carve::importDocument("# a\0\n\n[a\u{FFFD}][] " . $private, ...Opts::import(['from' => 'djot']));
 
         self::assertStringStartsWith("= a\u{FFFD}\n\n[a\u{FFFD}](#a\u{FFFD}) ", $result->source);
     }
 
     public function testImageSourceRendersAsText(): void
     {
-        $result = Carve::importDocument("# a\0\n\n![a\u{FFFD}][]", ['from' => 'djot']);
+        $result = Carve::importDocument("# a\0\n\n![a\u{FFFD}][]", ...Opts::import(['from' => 'djot']));
 
         self::assertSame(
             "<section id=\"a\u{FFFD}\">\n  <h1>a\u{FFFD}</h1>\n  <p>![a\u{FFFD}][]</p>\n</section>",
@@ -94,7 +95,7 @@ final class DjotUnresolvedReferences7232Test extends TestCase
 
     public function testBlankImageReferenceWithAttributesReportsOnlyTheUnknownSource(): void
     {
-        $result = Carve::importDocument('![][]{.c}', ['from' => 'djot']);
+        $result = Carve::importDocument('![][]{.c}', ...Opts::import(['from' => 'djot']));
 
         self::assertSame("![](){.c}\n", $result->source);
         self::assertSame(['image-src-unknown'], $result->codes());

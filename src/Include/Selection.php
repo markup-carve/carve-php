@@ -94,47 +94,33 @@ final class Selection
     }
 
     /**
-     * C2-N-037 to C2-N-041: the one-based first and last line strictly between the markers of region `$wanted`, or
-     * null where the include would report `include-region-invalid`. An empty region ends one line before it starts.
-     *
-     * @return array{0: int, 1: int}|null
+     * C2-N-037 to C2-N-043: the region `$wanted` of `$text` as an include directive selects it. A code include gets
+     * its payload, one line feed after each line; a Carve include gets the lines as they stand.
      */
-    public static function regionLines(string $text, string $wanted, bool $code): ?array
+    public static function includeRegion(string $text, string $wanted, bool $code): IncludeRegion
     {
         if (str_starts_with($text, "\u{FEFF}")) {
             $text = substr($text, 3);
         }
-        $stack = [];
-        $opened = [];
-        $range = null;
-        foreach (self::lines($text) as $index => [$line]) {
-            $marker = self::marker($line, $code);
-            if ($marker === 'invalid') {
-                return null;
-            }
-            if (!is_array($marker)) {
-                continue;
-            }
-            [$closing, $name] = $marker;
-            if (!$closing) {
-                if ($name === '' || isset($opened[$name])) {
-                    return null;
-                }
-                $opened[$name] = true;
-                $stack[] = [$name, $index + 1];
+        $lines = self::lines($text);
+        $range = (new RegionScan($wanted, $code))->range($lines);
+        if ($range instanceof RegionError) {
+            return new IncludeRegion(false, reason: $range);
+        }
+        [$from, $to] = $range;
+        if (!$code) {
+            $start = $lines[$from][1];
 
-                continue;
-            }
-            $open = array_pop($stack);
-            if ($open === null || $name !== '' && $name !== $open[0]) {
-                return null;
-            }
-            if ($open[0] === $wanted) {
-                $range = [$open[1] + 1, $index];
-            }
+            return new IncludeRegion(true, substr($text, $start, $lines[$to][1] - $start), $from + 1, $to);
+        }
+        $selected = '';
+        for ($i = $from; $i < $to; $i++) {
+            // C2-N-043, C2-B-010: an LF and a CR before it end the line; a lone CR stays payload.
+            $line = $lines[$i][0];
+            $selected .= (str_ends_with($line, "\n") ? substr($line, 0, str_ends_with($line, "\r\n") ? -2 : -1) : $line) . "\n";
         }
 
-        return $stack === [] ? $range : null;
+        return new IncludeRegion(true, $selected, $from + 1, $to);
     }
 
     private static function quoteState(string $line, bool $quoted): bool
@@ -158,7 +144,7 @@ final class Selection
      */
     public static function marker(string $line, bool $code): array|string|null
     {
-        $line = ltrim(rtrim($line, "\r\n"), " \t");
+        $line = ltrim($line, " \t");
         $pattern = $code ? '~^((?:%%|//|--|/\*|<!--)[ \t]*#|#)~' : '~^(%%[ \t]*#)~';
         if (preg_match($pattern, $line, $open) !== 1) {
             return null;
@@ -168,6 +154,9 @@ final class Selection
             return null;
         }
         $tail = substr($rest, strlen($keyword[0]));
+        if (str_ends_with($tail, "\n")) {
+            $tail = substr($tail, 0, str_ends_with($tail, "\r\n") ? -2 : -1);
+        }
         if ($tail !== '' && preg_match('/^[A-Za-z0-9_]/', $tail) === 1) {
             return null;
         }

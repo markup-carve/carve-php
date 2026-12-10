@@ -1,0 +1,134 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+
+/**
+ * Field reads of `NodeRead` for the writer's inline and text.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
+ * @internal
+ */
+trait NodeReadInline
+{
+    /**
+     * A string field, empty where the node has none.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
+     * @param string $field
+     */
+    public function str(?Node $node, string $field): string
+    {
+        return $this->stringOf($node->{$field} ?? null) ?? '';
+    }
+
+    /**
+     * Whether the children of a node of `$kind` are inline nodes (carve-js `isInlineParent`).
+     */
+    public function holdsInlines(?NodeType $kind): bool
+    {
+        return match ($kind) {
+            NodeType::Paragraph, NodeType::Heading, NodeType::DefinitionTerm, NodeType::CellParagraph, NodeType::Line,
+            NodeType::CitationDefinition, NodeType::Emphasis, NodeType::Strong, NodeType::Underline, NodeType::Strike,
+            NodeType::Highlight, NodeType::Superscript, NodeType::Subscript, NodeType::Insert, NodeType::Delete,
+            NodeType::Span, NodeType::Link, NodeType::InlineFootnote, NodeType::InlineExtension, NodeType::LeafExtension,
+            NodeType::SmallCaps => true,
+            default => false,
+        };
+    }
+
+    /**
+     * Whether the node is a text with its value and no other field.
+     */
+    public function bareText(?Node $node): bool
+    {
+        return $node instanceof Text && $node->attrs === null && $node->data === null && $node->pos === null
+            && $node->segments === null && $node->metadata === null && $node->dir === null && $node->lang === null;
+    }
+
+    /**
+     * The inline spelling `:name[body]` an inline extension was read from, null where it was not read inline.
+     */
+    public function inlineSourceText(?Node $node): ?string
+    {
+        $source = $node instanceof InlineExtension ? $node->source : null;
+
+        return $source !== null ? ':' . $source->name . '[' . $source->body . ']' : null;
+    }
+
+    /**
+     * Whether a string of the node's attributes holds `$mark`.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
+     * @param string $mark
+     */
+    public function attrsHold(?Node $node, string $mark): bool
+    {
+        $attrs = $node->attrs ?? null;
+        if (!$attrs instanceof Attributes) {
+            return false;
+        }
+        $strings = [$attrs->id ?? '', ...$attrs->classes ?? []];
+        foreach ($attrs->keyValues ?? [] as [$key, $value]) {
+            $strings[] = $key;
+            $strings[] = $value;
+        }
+
+        return str_contains(implode("\0", $strings), $mark);
+    }
+
+    /**
+     * Whether one of the strings of a node, at any depth, holds `$mark`; an enum case holds its schema value. Value
+     * objects of a readonly node are left out.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $mark
+     * @param string|null $skip A field of `$node` itself left out.
+     */
+    public function textHolds(Node $node, string $mark, ?string $skip = null): bool
+    {
+        foreach ((array)$node as $key => $value) {
+            if ($key === $skip || $value === null) {
+                continue;
+            }
+            if (
+                is_string($value) ? str_contains($value, $mark)
+                : ($value instanceof Node ? $this->textHolds($value, $mark)
+                : (is_array($value) ? $this->valuesHold($value, $mark) : str_contains($this->stringOf($value) ?? '', $mark)))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether one of the values, at any depth, holds `$mark`, as `textHolds()` reads the fields of a node.
+     *
+     * @param array<DecodedValue> $list
+     * @param string $mark
+     */
+    public function valuesHold(array $list, string $mark): bool
+    {
+        foreach ($list as $item) {
+            if (
+                is_string($item) ? str_contains($item, $mark)
+                : ($item instanceof Node ? $this->textHolds($item, $mark)
+                : (is_array($item) ? $this->valuesHold($item, $mark) : str_contains($this->stringOf($item) ?? '', $mark)))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

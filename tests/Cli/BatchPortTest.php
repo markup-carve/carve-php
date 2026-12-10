@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Cli;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class BatchPortTest extends TestCase
@@ -75,12 +76,12 @@ final class BatchPortTest extends TestCase
         $this->assertStringContainsString('<stdin>:1:5: error destination-denied', $error);
         $this->assertSame(
             "<blockquote>\n  <blockquote><p>after</p></blockquote>\n</blockquote>",
-            Carve::toHtml("> > %%%\n> > hidden\n> %%%\n> > after\n"),
+            Carve::render("> > %%%\n> > hidden\n> %%%\n> > after\n"),
         );
-        $entries = Carve::lint("> + x\n", ['rules' => ['djot-plus-bullet' => 'on']]);
+        $entries = Carve::lint("> + x\n", Opts::of(['rules' => ['djot-plus-bullet' => 'on']]));
         $plus = array_values(array_filter($entries, static fn ($entry): bool => $entry->code === 'djot-plus-bullet'));
         $this->assertCount(1, $plus);
-        $this->assertSame(2, $plus[0]->startOffset);
+        $this->assertSame(2, $plus[0]->range?->startOffset);
     }
 
     public function testOutputCollectsAllFilesAndNonHtmlTargets(): void

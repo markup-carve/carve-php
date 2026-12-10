@@ -53,7 +53,7 @@ final class TableKeyLetterCaseTest extends TestCase
     {
         $found = [];
         foreach (Linter::lint("{Table}\n```tsv\na\tb\n```\n") as $diagnostic) {
-            $found[] = [$diagnostic->code, $diagnostic->startOffset, $diagnostic->endOffset];
+            $found[] = [$diagnostic->code, $diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
         }
         $this->assertSame([['consumed-key-near-miss', 8, 22]], $found);
     }

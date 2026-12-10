@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -59,7 +60,7 @@ final class DjotAttributeKeys6557Test extends TestCase
     #[DataProvider('provider')]
     public function testKey(string $djot, string $carve, array $messages): void
     {
-        $result = Carve::importDocument($djot, ['from' => 'djot']);
+        $result = Carve::importDocument($djot, ...Opts::import(['from' => 'djot']));
 
         $this->assertSame($carve, $result->source);
         $this->assertSame($messages, array_map(static fn ($diagnostic): string => $diagnostic->message, $result->diagnostics));

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -57,6 +58,6 @@ final class DjotFenceColumn6937Test extends TestCase
 
     private static function imported(string $input): string
     {
-        return Carve::importDocument($input, ['from' => 'djot'])->source;
+        return Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source;
     }
 }

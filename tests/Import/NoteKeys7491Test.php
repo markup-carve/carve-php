@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HubImporter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -42,7 +43,7 @@ final class NoteKeys7491Test extends TestCase
     #[DataProvider('djotProvider')]
     public function testDjot(string $input, string $source): void
     {
-        $result = HubImporter::import($input, 'djot');
+        $result = HubImporter::import($input, ImportFormat::Djot);
 
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->diagnostics);
@@ -67,6 +68,6 @@ final class NoteKeys7491Test extends TestCase
     #[DataProvider('gfmProvider')]
     public function testGfm(string $input, string $source, bool $inlineFootnotes = false): void
     {
-        $this->assertSame($source, HubImporter::import($input, 'gfm', inlineFootnotes: $inlineFootnotes)->source);
+        $this->assertSame($source, HubImporter::import($input, ImportFormat::Gfm, inlineFootnotes: $inlineFootnotes)->source);
     }
 }

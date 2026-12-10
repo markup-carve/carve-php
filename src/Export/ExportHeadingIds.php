@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export;
 
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
@@ -19,9 +20,16 @@ use MarkupCarve\Carve\Resolve\Slug;
 final class ExportHeadingIds
 {
     /**
-     * @var array<string>
+     * @var array<\MarkupCarve\Carve\Generated\Option\HeadingIds>
      */
-    private const SLUG_MODES = ['keep-case', 'lower', 'ascii', 'ascii-lower', 'ascii-strict', 'ascii-strict-lower'];
+    private const SLUG_MODES = [
+        HeadingIds::KeepCase,
+        HeadingIds::Lower,
+        HeadingIds::Ascii,
+        HeadingIds::AsciiLower,
+        HeadingIds::AsciiStrict,
+        HeadingIds::AsciiStrictLower,
+    ];
 
     /**
      * A resolved tree keeps the ids of its parse. Those ids predate snippet expansion, so a tree with snippet uses
@@ -31,17 +39,17 @@ final class ExportHeadingIds
      * @param \MarkupCarve\Carve\Node $document The tree before snippet expansion.
      * @param \MarkupCarve\Carve\Node|null $original The caller's tree `$document` was copied from.
      *
-     * @return string
+     * @return \MarkupCarve\Carve\Generated\Option\HeadingIds|null Null keeps the heading ids the tree holds.
      */
-    public static function of(Node $document, ?Node $original = null): string
+    public static function of(Node $document, ?Node $original = null): ?HeadingIds
     {
         $stages = $document->f['stages'] ?? null;
         if (!is_array($stages) || !in_array('referenceResolution', $stages, true)) {
-            return 'keep-case';
+            return HeadingIds::KeepCase;
         }
         // The parse already knows a tree without snippet uses, as the snippet expander reads it.
         if ($document->includeSources === [] && ($document->layout['parsedSnippetUse'] ?? true) === false) {
-            return Resolver::PARSE_IDS;
+            return null;
         }
         $snippetUses = false;
         $headings = [];
@@ -49,28 +57,28 @@ final class ExportHeadingIds
             if ($node->type === 'snippet_use') {
                 $snippetUses = true;
             } elseif ($node->type === 'heading') {
-                $attrs = $node->f['attrs'] ?? null;
+                $attrs = $node->attrs();
                 if (!$attrs instanceof Attrs || $attrs->id === null) {
                     $headings[] = $node;
                 }
             }
         });
         if (!$snippetUses) {
-            return Resolver::PARSE_IDS;
+            return null;
         }
 
-        return $headings === [] ? 'keep-case' : self::carriedMode($headings, Resolver::resolvedHeadingIds($original ?? $document));
+        return $headings === [] ? HeadingIds::KeepCase : self::carriedMode($headings, Resolver::resolvedHeadingIds($original ?? $document));
     }
 
     /**
      * The `headingIds` value whose slugs the generated ids of `$headings` carry.
      *
      * @param array<\MarkupCarve\Carve\Node> $headings The headings without an authored id.
-     * @param string|null $resolved The value the tree was resolved with, if known.
+     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds|null $resolved The value the tree was resolved with, if known.
      *
-     * @return string
+     * @return \MarkupCarve\Carve\Generated\Option\HeadingIds
      */
-    private static function carriedMode(array $headings, ?string $resolved): string
+    private static function carriedMode(array $headings, ?HeadingIds $resolved): HeadingIds
     {
         $generated = [];
         foreach ($headings as $heading) {
@@ -80,10 +88,10 @@ final class ExportHeadingIds
             }
         }
         if ($generated === []) {
-            return 'off';
+            return HeadingIds::Off;
         }
         // A tree edited after its resolve may no longer carry the value it was resolved with.
-        if ($resolved !== null && $resolved !== 'off' && self::carries($generated, $resolved)) {
+        if ($resolved !== null && $resolved !== HeadingIds::Off && self::carries($generated, $resolved)) {
             return $resolved;
         }
         foreach (self::SLUG_MODES as $mode) {
@@ -92,16 +100,16 @@ final class ExportHeadingIds
             }
         }
 
-        return 'keep-case';
+        return HeadingIds::KeepCase;
     }
 
     /**
      * @param array<array{0: string, 1: \MarkupCarve\Carve\Node}> $headings Each generated id and its heading.
-     * @param string $mode
+     * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $mode
      *
      * @return bool
      */
-    private static function carries(array $headings, string $mode): bool
+    private static function carries(array $headings, HeadingIds $mode): bool
     {
         foreach ($headings as [$id, $heading]) {
             $slug = Slug::of(PlainText::of($heading->children ?? []), $mode);

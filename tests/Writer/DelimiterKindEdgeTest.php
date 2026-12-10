@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
 use MarkupCarve\Carve\Writer\RepairPlanner;
 use PHPUnit\Framework\TestCase;
 
@@ -18,7 +20,7 @@ final class DelimiterKindEdgeTest extends TestCase
     {
         $source = "^[/\\`[`[/[^-]]][<] and [lck \\[i0][k] text \\/i0 [c][]\n";
 
-        $result = Carve::formatWithDiagnostics($source, ['normalize' => true]);
+        $result = Carve::formatWithDiagnostics($source, Opts::of(['normalize' => true]));
 
         $this->assertSame([], $result->diagnostics);
         $this->assertSame("^\\[\\/\\`[\\`\\[\\/[^-]\\]][<] and [lck \\[i0][k] text \\/i0 [c][]\n", $result->source);
@@ -28,7 +30,7 @@ final class DelimiterKindEdgeTest extends TestCase
     {
         // The `/` before a text that starts with `/` and a combining mark has that `/` beside it, so neither opens.
         $tree = [
-            'type' => 'doc',
+            'type' => 'document',
             'children' => [
                 [
                     'type' => 'paragraph',
@@ -40,14 +42,14 @@ final class DelimiterKindEdgeTest extends TestCase
             ],
         ];
 
-        $this->assertTrue(RepairPlanner::settlesKinds($tree, ['/children/0/children/1' => [0 => true]]));
+        $this->assertTrue(RepairPlanner::settlesKinds(ReadonlyTree::document($tree), ['/children/0/children/1' => [0 => true]]));
     }
 
     public function testAnEmSpaceBesideItIsNoBoundarySpace(): void
     {
         // C2-I-047: only a space, a tab, a line feed and U+00A0 keep a delimiter from opening.
         $tree = [
-            'type' => 'doc',
+            'type' => 'document',
             'children' => [
                 [
                     'type' => 'paragraph',
@@ -59,7 +61,7 @@ final class DelimiterKindEdgeTest extends TestCase
             ],
         ];
 
-        $this->assertFalse(RepairPlanner::settlesKinds($tree, ['/children/0/children/1' => [5 => true]]));
+        $this->assertFalse(RepairPlanner::settlesKinds(ReadonlyTree::document($tree), ['/children/0/children/1' => [5 => true]]));
     }
 
     public function testThePlainFormIsUnchanged(): void

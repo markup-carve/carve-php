@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -36,11 +37,11 @@ final class CaretLineEscapeTest extends TestCase
         if ($case['kind'] === 'write') {
             $tree = $case['tree'];
             $this->assertIsArray($tree);
-            $result = Carve::writeWithDiagnostics($tree, null, $options);
+            $result = Carve::writeWithDiagnostics(Opts::doc($tree), Opts::of($options));
         } else {
             $input = $case['input'];
             $this->assertIsString($input);
-            $result = Carve::formatWithDiagnostics($input, $options);
+            $result = Carve::formatWithDiagnostics($input, Opts::of($options));
         }
         $this->assertSame($expected['carve'], $result->source);
         $this->assertSame([], $result->diagnostics);
@@ -71,7 +72,7 @@ final class CaretLineEscapeTest extends TestCase
         $written = Carve::format($source);
 
         $this->assertSame($expected, $written);
-        $this->assertSame(Carve::toHtml($source), Carve::toHtml($written));
+        $this->assertSame(Carve::render($source), Carve::render($written));
         $codes = array_map(static fn ($d): string => $d->code, Carve::lint($written));
         $this->assertNotContains('unattached-caption', $codes);
     }

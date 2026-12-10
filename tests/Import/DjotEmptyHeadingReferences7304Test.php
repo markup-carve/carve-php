@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -23,13 +24,13 @@ final class DjotEmptyHeadingReferences7304Test extends TestCase
     #[DataProvider('headings')]
     public function testKeepsLiteralHeadingText(string $input, string $source, string $message): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($source, $result->source);
         self::assertCount(1, $result->diagnostics);
         self::assertSame(
             ['structure-unspellable', 'render-loss', $message],
-            [$result->diagnostics[0]->code, $result->diagnostics[0]->channel, $result->diagnostics[0]->message],
+            [$result->diagnostics[0]->code, $result->diagnostics[0]->channel->value, $result->diagnostics[0]->message],
         );
         self::assertStringContainsString('<h1>', Carve::render($result->source));
     }
@@ -49,6 +50,6 @@ final class DjotEmptyHeadingReferences7304Test extends TestCase
     #[DataProvider('contexts')]
     public function testKeepsEmptyReferencesInOtherHeadingContexts(string $input, string $expected): void
     {
-        self::assertSame($expected, Carve::importDocument($input, ['from' => 'djot'])->source);
+        self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
 }

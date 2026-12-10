@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Cli\Command;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\Test\Support\ImportTree;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -33,7 +35,7 @@ final class HubImporterTest extends TestCase
             "::: box\n- : `A\n\n    B`\n\n    desc\n:::",
         ];
         foreach ($hosted as $input) {
-            $imported = Carve::importDocument($input, ['from' => 'djot']);
+            $imported = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
             $this->assertMatchesRegularExpression('/<dd>\s*<p>B`<\/p>\s*<p>/u', Carve::render($imported->source));
             $this->assertSame([], $imported->diagnostics);
         }
@@ -66,17 +68,17 @@ final class HubImporterTest extends TestCase
     public function testEmptyHubDocumentKeepsTheFinalLineEnding(): void
     {
         foreach (['markdown', 'gfm', 'djot', 'html'] as $format) {
-            $this->assertSame("\n", Carve::importDocument('', ['from' => $format])->source);
+            $this->assertSame("\n", Carve::importDocument('', ...Opts::import(['from' => $format]))->source);
         }
         // carve#7142: an unused GFM definition stays, as in 0.1.18.
-        $this->assertSame("[^a]: note\n", Carve::importDocument("[^a]: note\n", ['from' => 'gfm'])->source);
-        $this->assertSame("\n", Carve::importDocument('<input type="checkbox">', ['from' => 'html'])->source);
+        $this->assertSame("[^a]: note\n", Carve::importDocument("[^a]: note\n", ...Opts::import(['from' => 'gfm']))->source);
+        $this->assertSame("\n", Carve::importDocument('<input type="checkbox">', ...Opts::import(['from' => 'html']))->source);
         $this->assertSame("\n", Carve::format(''));
     }
 
     private static function source(string $input, string $from, bool $math = false): string
     {
-        return Carve::importDocument($input, ['from' => $from] + ($math ? ['math' => true] : []))->source;
+        return Carve::importDocument($input, ...Opts::import(['from' => $from] + ($math ? ['math' => true] : [])))->source;
     }
 
     public function testMarkdownHeadingAtMinimumDependencyVersion(): void
@@ -241,7 +243,7 @@ final class HubImporterTest extends TestCase
     #[DataProvider('djotBracketProvider')]
     public function testClosesADjotBracketAsDjotJsDoes(string $input, string $html): void
     {
-        $this->assertSame($html, Carve::render(self::source($input, 'djot')) . "\n");
+        $this->assertSame($html, Carve::render(Opts::doc(self::source($input, 'djot'))) . "\n");
     }
 
     /**
@@ -405,9 +407,9 @@ final class HubImporterTest extends TestCase
     public function testDjotAbbreviationMarkerKeepsSourceOffsets(): void
     {
         $input = "\x1F\n*[ab]: meaning\n\n{.x}\n";
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
         $this->assertSame('import-attribute-dropped', $result->diagnostics[0]->code);
-        $this->assertSame(strpos($input, '{.x}'), $result->diagnostics[0]->startOffset);
+        $this->assertSame(strpos($input, '{.x}'), $result->diagnostics[0]->range?->startOffset);
     }
 
     public function testDjotAbbreviationMarkerDoesNotRewriteHtmlTags(): void
@@ -435,8 +437,8 @@ final class HubImporterTest extends TestCase
 
     public function testReportsNoWhitespaceNormalizationForTheLibrariesLineBreaks(): void
     {
-        $this->assertSame([], Carve::importDocument("- a\n- b\n", ['from' => 'djot'])->diagnostics);
-        $this->assertSame([], Carve::importDocument("> a\n> b\n", ['from' => 'markdown'])->diagnostics);
+        $this->assertSame([], Carve::importDocument("- a\n- b\n", ...Opts::import(['from' => 'djot']))->diagnostics);
+        $this->assertSame([], Carve::importDocument("> a\n> b\n", ...Opts::import(['from' => 'markdown']))->diagnostics);
     }
 
     /**
@@ -445,15 +447,15 @@ final class HubImporterTest extends TestCase
      */
     public function testKeepsTheLinkTailAndReportsWhatCarveCannotSpell(): void
     {
-        $djot = Carve::importDocument("[closed](hello *a\nb*)\n", ['from' => 'djot']);
+        $djot = Carve::importDocument("[closed](hello *a\nb*)\n", ...Opts::import(['from' => 'djot']));
         // carve#7126: the Djot destination is percent-encoded as carve-js does.
         $this->assertSame("[closed](hello%20*ab*)\n", $djot->source);
         $this->assertSame([], array_map(static fn ($d): string => $d->code, $djot->diagnostics));
 
-        $markdown = Carve::importDocument("[foo]: /url '\ntitle\nline1\nline2\n'\n\n[foo]\n", ['from' => 'markdown']);
+        $markdown = Carve::importDocument("[foo]: /url '\ntitle\nline1\nline2\n'\n\n[foo]\n", ...Opts::import(['from' => 'markdown']));
         $this->assertSame("[foo](/url \" title line1 line2 \")\n", $markdown->source);
         $this->assertSame(['import-whitespace-normalized'], array_map(static fn ($d): string => $d->code, $markdown->diagnostics));
-        $this->assertSame('<p><a href="/url" title=" title line1 line2 ">foo</a></p>', Carve::toHtml($markdown->source));
+        $this->assertSame('<p><a href="/url" title=" title line1 line2 ">foo</a></p>', Carve::render($markdown->source));
     }
 
     public function testBracesAnEmphasisAroundALinkWhoseTailReadsAsText(): void
@@ -461,9 +463,9 @@ final class HubImporterTest extends TestCase
         $result = Carve::importDocument('<p><em><a href="/u(r)l x">txt</a></em></p>');
         // carve#7509: an import spells the space, so the writer gets that destination in a supplied tree.
         $this->assertSame("/[txt](/u(r)l%20x)/\n", $result->source);
-        $supplied = $result->document;
+        $supplied = ImportTree::array($result);
         $supplied['children'][0]['children'][0]['children'][0]['href'] = '/u(r)l x';
-        $this->assertSame("{/[txt](/u(r)l x)/}\n", Carve::writeWithDiagnostics($supplied)->source);
+        $this->assertSame("{/[txt](/u(r)l x)/}\n", Carve::writeWithDiagnostics(Opts::doc($supplied))->source);
     }
 
     /**
@@ -483,9 +485,9 @@ final class HubImporterTest extends TestCase
     #[DataProvider('entries')]
     public function testImportsAndWritesTheSourceWithTheEngineWriter(string $from, string $input, string $expected): void
     {
-        $result = Carve::importDocument($input, ['from' => $from]);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => $from]));
         $this->assertSame($expected, $result->source);
-        $this->assertSame('document', $result->tree->type);
+        $this->assertSame('document', $result->tree->type()->value);
     }
 
     public function testRefusesAnUnknownFormatOrOption(): void
@@ -493,9 +495,9 @@ final class HubImporterTest extends TestCase
         $refused = [['from' => 'textile'], ['from' => 'markdown', 'adapter' => 'word'], ['from' => 'gfm', 'strictLosses' => 'yes']];
         foreach ($refused as $options) {
             try {
-                Carve::importDocument('a', $options);
-                $this->fail('no OptionError for ' . json_encode($options));
-            } catch (OptionError) {
+                Carve::importDocument('a', ...Opts::import($options));
+                $this->fail('no CarveOptionError for ' . json_encode($options));
+            } catch (CarveOptionError) {
                 $this->addToAssertionCount(1);
             }
         }
@@ -503,20 +505,20 @@ final class HubImporterTest extends TestCase
 
     public function testStrictLossesMakesEachLossAnError(): void
     {
-        $result = Carve::importDocument("[a](javascript:x)\n", ['from' => 'markdown', 'strictLosses' => true]);
+        $result = Carve::importDocument("[a](javascript:x)\n", ...Opts::import(['from' => 'markdown', 'strictLosses' => true]));
         $this->assertNotSame([], $result->diagnostics);
         foreach ($result->diagnostics as $entry) {
-            $this->assertSame('error', $entry->severity);
-            $this->assertSame(-1, $entry->startOffset);
+            $this->assertSame('error', $entry->severity->value);
+            $this->assertNull($entry->range);
         }
     }
 
     public function testAllowLossesAndMaxLossesReachTheHtmlImporter(): void
     {
         $input = "[a](javascript:x) [b](javascript:y)\n";
-        $allowed = Carve::importDocument($input, ['from' => 'markdown', 'allowLosses' => ['import-destination-denied']]);
+        $allowed = Carve::importDocument($input, ...Opts::import(['from' => 'markdown', 'allowLosses' => ['import-destination-denied']]));
         $this->assertSame([], $allowed->diagnostics);
-        $capped = Carve::importDocument($input, ['from' => 'markdown', 'maxLosses' => 1]);
+        $capped = Carve::importDocument($input, ...Opts::import(['from' => 'markdown', 'maxLosses' => 1]));
         $this->assertCount(1, $capped->diagnostics);
         $this->assertSame(1, $capped->suppressedDiagnostics);
     }
@@ -546,7 +548,7 @@ final class HubImporterTest extends TestCase
     #[DataProvider('djotDestinations')]
     public function testReportsADeniedDjotDestination(string $input, string $expected, array $codes): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
         $this->assertSame($expected, $result->source);
         $this->assertSame($codes, array_values(array_unique(array_map(static fn ($d): string => $d->code, $result->diagnostics))));
     }
@@ -579,9 +581,9 @@ final class HubImporterTest extends TestCase
     #[DataProvider('emptiedItems')]
     public function testWritesAnEmptiedItemAsAMarkerAndAComment(string $input, string $from, string $expected, array $codes): void
     {
-        $result = Carve::importDocument($input, ['from' => $from]);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => $from]));
         $this->assertSame($expected, $result->source);
-        $losses = array_filter($result->diagnostics, static fn ($d): bool => $d->channel !== 'import-assessment');
+        $losses = array_filter($result->diagnostics, static fn ($d): bool => $d->channel->value !== 'import-assessment');
         $this->assertSame($codes, array_values(array_unique(array_map(static fn ($d): string => $d->code, $losses))));
     }
 

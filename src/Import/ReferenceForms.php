@@ -4,9 +4,21 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\CriticComment;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\LiteralInline;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\RawInline;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Inline\Chars;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Writer\Writer;
 use Throwable;
 use UnexpectedValueException;
@@ -136,15 +148,20 @@ final class ReferenceForms
         foreach ($nodes as $node) {
             $source .= ($node['type'] === 'image' ? 'a ![' : 'a [') . (is_string($node['key']) ? $node['key'] : '') . "](/)\n\n";
         }
-        $blocks = $nodes === [] ? [] : Carve::parse($source)->children ?? [];
+        $blocks = $nodes === [] ? [] : Carve::parse($source, positions: false)->children;
         if (count($blocks) !== count($nodes)) {
             return [];
         }
         $unreadable = [];
         foreach (array_combine(array_keys($nodes), $blocks) as $id => $block) {
             $text = self::authoredText($nodes[$id]);
-            $read = $block->children[1] ?? null;
-            if ($text === null || $read === null || $read->type !== $nodes[$id]['type'] || self::readText($read) !== $text) {
+            $read = $block instanceof Paragraph ? $block->children[1] ?? null : null;
+            if (
+                $text === null
+                || !($read instanceof Link || $read instanceof Image)
+                || $read->type()->value !== $nodes[$id]['type']
+                || self::readText($read) !== $text
+            ) {
                 $unreadable[$id] = true;
             }
         }
@@ -163,11 +180,26 @@ final class ReferenceForms
         return is_string($text) ? Chars::fold($text) : null;
     }
 
-    private static function readText(Node $node): ?string
+    private static function readText(Link|Image $node): ?string
     {
-        $text = $node->type === 'image' ? $node->f['alt'] ?? null : $node->children[0]->f['value'] ?? null;
+        if ($node instanceof Image) {
+            return $node->alt === null ? null : Chars::fold($node->alt);
+        }
+        $text = self::literal($node->children[0] ?? null);
 
-        return is_string($text) && count($node->children ?? []) < 2 ? Chars::fold($text) : null;
+        return $text !== null && count($node->children) < 2 ? Chars::fold($text) : null;
+    }
+
+    /**
+     * The `value` of an inline node that holds one.
+     */
+    private static function literal(?InlineContent $node): ?string
+    {
+        return match (true) {
+            $node instanceof Text, $node instanceof Code, $node instanceof Comment, $node instanceof CriticComment,
+            $node instanceof LiteralInline, $node instanceof Math, $node instanceof RawInline => $node->value,
+            default => null,
+        };
     }
 
     /**
@@ -375,19 +407,21 @@ final class ReferenceForms
                 $blocks[] = ['type' => 'link_reference_definition', 'key' => $key, 'namespace' => 'link', 'href' => '/'];
             }
             self::strip($blocks);
-            $written = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '2.0', 'children' => $blocks]);
+            $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $blocks];
+            $written = Writer::writeWithDiagnostics(TypedTree::consumeArray($document));
             $lost = self::losses($written->diagnostics);
-            $read = Carve::parse($written->source)->children ?? [];
+            $read = Carve::parse($written->source, positions: false)->children;
             if (count($read) !== count($blocks)) {
                 throw new UnexpectedValueException('Probe blocks merged');
             }
             $spelled = [];
             foreach ($nodes as $index => $node) {
-                $inline = $read[$index]->children[1] ?? null;
-                $spelled[] = !isset($lost[$index]) && $read[$index]->type === 'paragraph'
-                    && $inline?->type === $node['type']
-                    && ($inline->f['key'] ?? null) === $node['key']
-                    && ($inline->f['refForm'] ?? null) === $node['refForm'];
+                $inline = $read[$index] instanceof Paragraph ? $read[$index]->children[1] ?? null : null;
+                $spelled[] = !isset($lost[$index])
+                    && ($inline instanceof Link || $inline instanceof Image)
+                    && $inline->type()->value === $node['type']
+                    && $inline->key === $node['key']
+                    && $inline->refForm?->value === $node['refForm'];
             }
 
             return $spelled;

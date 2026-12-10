@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Inline;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class PlainTableCellParityTest extends TestCase
@@ -30,19 +30,16 @@ final class PlainTableCellParityTest extends TestCase
   </tbody>
 </table>
 HTML;
-        self::assertSame($expected, Carve::render($source));
+        self::assertSame($expected, Carve::render(Opts::doc($source)));
 
-        $table = Carve::parse($source)->children[0] ?? null;
-        self::assertInstanceOf(Node::class, $table);
-        $body = $table->children[1] ?? null;
-        self::assertInstanceOf(Node::class, $body);
-        $rows = $body->children ?? [];
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
+        $rows = $tree['children'][0]['children'][1]['children'] ?? [];
         foreach (['strong', 'emphasis', 'code'] as $index => $type) {
-            $child = $rows[$index]->children[1]->children[0]->children[0] ?? null;
-            self::assertInstanceOf(Node::class, $child);
-            self::assertSame($type, $child->type);
-            self::assertSame(strpos($source, ['*bold words*', '/soft words/', '`a<b`'][$index]), $child->start);
+            $child = $rows[$index]['children'][1]['children'][0]['children'][0] ?? null;
+            self::assertIsArray($child);
+            self::assertSame($type, $child['type']);
+            self::assertSame(strpos($source, ['*bold words*', '/soft words/', '`a<b`'][$index]), $child['pos']['startOffset']);
         }
-        self::assertSame('text', $rows[3]->children[1]->children[0]->children[0]->type ?? null);
+        self::assertSame('text', $rows[3]['children'][1]['children'][0]['children'][0]['type'] ?? null);
     }
 }

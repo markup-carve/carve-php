@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -55,7 +56,7 @@ final class WriterDefinitionReadBackTest extends TestCase
     public function testDefinitionReadBack(array $definition, string $line, array $expected): void
     {
         $tree = [
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'type' => 'document',
             'children' => [
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'plain z']]],
@@ -63,7 +64,7 @@ final class WriterDefinitionReadBackTest extends TestCase
             ],
         ];
 
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         $this->assertSame("plain z\n\n" . $line, $result->source);
         $this->assertSame($expected, array_map(fn ($d): array => [$d->code, (string)$d->path], $result->diagnostics));

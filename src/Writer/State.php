@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Layout\LayoutNode;
 
 /**
  * What one run of the writer holds: the lines written so far, the pending marker lead of the next line (C2-W-027), the
@@ -14,6 +18,12 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
  */
 final class State
 {
+    public TextWriteContext $text;
+
+    public CompareSession $compare;
+
+    public readonly NodeRead $read;
+
     public ?RepairTrace $repairTrace = null;
 
     public ?Plan $plan = null;
@@ -48,6 +58,11 @@ final class State
      * @var array<string, bool> The braced form of each paired mark in the planned write.
      */
     public array $planForms = [];
+
+    /**
+     * @var array<string, bool> Form decisions made by the comparison for readonly group nodes.
+     */
+    public array $checkForms = [];
 
     /**
      * @var array<string, string> A source-spelled reference or link target, keyed by its node path.
@@ -215,9 +230,9 @@ final class State
     private const REPAIR_FACTOR = 1000;
 
     /**
-     * @var array<mixed>|null
+     * @var \MarkupCarve\Carve\Ast\Node|null
      */
-    private ?array $repairGroup = null;
+    private ?Node $repairGroup = null;
 
     /**
      * @var array<mixed>|null
@@ -234,18 +249,28 @@ final class State
     private array $repairStates = [];
 
     /**
-     * @param array<string, array<mixed>> $facts Sidecar entries by path.
+     * @param array<string, \MarkupCarve\Carve\Layout\LayoutNode> $facts Sidecar entries by path.
      * @param bool $alignTables
      * @param bool $normalize
+     * @param \MarkupCarve\Carve\Writer\CompareSession|null $compare
+     * @param \MarkupCarve\Carve\Writer\TextWriteContext|null $text
      */
-    public function __construct(public array $facts, public bool $alignTables, public bool $normalize)
-    {
+    public function __construct(
+        public array $facts,
+        public bool $alignTables,
+        public bool $normalize,
+        ?TextWriteContext $text = null,
+        ?CompareSession $compare = null,
+    ) {
+        $this->text = $text ?? new TextWriteContext();
+        $this->compare = $compare ?? new CompareSession($this->text);
+        $this->read = new NodeRead();
     }
 
     /**
      * C2-W-133: one repair budget for the whole document, sized by its blocks.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      */
     public function beginRepairDocument(array $children): void
     {
@@ -258,9 +283,9 @@ final class State
      * C2-W-133: the outer block is the repair group, including any nested blocks. Every group draws on the
      * document budget.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      */
-    public function beginRepairGroup(array $node): void
+    public function beginRepairGroup(Node $node): void
     {
         $this->repairGroup = $node;
         $this->repairStates = [];
@@ -302,23 +327,21 @@ final class State
 
     public function refuseRepair(string $path): void
     {
-        $this->losses[] = new Diagnostic('writer-refused', 'warning', 'render-loss', 'Writer repair stopped for this block group', $path);
+        $message = 'Writer repair stopped for this block group';
+        $this->losses[] = new Diagnostic('writer-refused', Severity::Warning, Channel::RenderLoss, $message, $path);
     }
 
     /**
-     * @param string $path
-     * @param string $fact
-     *
-     * @return mixed
+     * The sidecar entry of the node at `$path`.
      */
-    public function fact(string $path, string $fact): mixed
+    public function entry(string $path): ?LayoutNode
     {
         // C2-W-127: `normalize` writes as if there were no sidecar.
         if ($this->normalize) {
             return null;
         }
 
-        return $this->facts[$path][$fact] ?? null;
+        return $this->facts[$path] ?? null;
     }
 
     /**
@@ -342,7 +365,7 @@ final class State
             ? "Carve source cannot spell a $type node here"
             : "Carve source cannot spell the $field field of a $type node here";
         $code = $field === null ? 'structure-unspellable' : 'field-unspellable';
-        $this->losses[] = new Diagnostic($code, 'warning', 'render-loss', $message, $where);
+        $this->losses[] = new Diagnostic($code, Severity::Warning, Channel::RenderLoss, $message, $where);
     }
 
     /**
@@ -356,8 +379,8 @@ final class State
     {
         $this->losses[] = new Diagnostic(
             'image-alt-unknown',
-            'warning',
-            'render-loss',
+            Severity::Warning,
+            Channel::RenderLoss,
             'Carve source cannot spell an unknown alt text; the image is written with an empty one',
             $path,
         );
@@ -374,8 +397,8 @@ final class State
     {
         $this->losses[] = new Diagnostic(
             'image-src-unknown',
-            'warning',
-            'render-loss',
+            Severity::Warning,
+            Channel::RenderLoss,
             'Carve source cannot spell an image without a destination; the image is written with an empty one',
             $path,
         );

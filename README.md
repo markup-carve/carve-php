@@ -38,5 +38,5 @@ $canonical = Carve::format($source);
 - [Command line guide](docs/cli.md)
 - [Standard extensions](docs/extensions.md)
 - [ProseMirror / Tiptap bridge](docs/prosemirror.md)
-- [Migration guide](docs/migration.md)
+- [Migration guide to the typed API](docs/migration.md), [0.1 to 0.2 migration guide](docs/migration-0.1.md)
 - [Development and verification](docs/development.md)

@@ -71,7 +71,7 @@ final class LoneTickRunTest extends TestCase
             ],
         ];
         $result = Writer::writeBlocksWithDiagnostics($children);
-        $tree = json_decode(Carve::toJson($result->source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($result->source)), true, 512, JSON_THROW_ON_ERROR);
 
         $this->assertIsArray($tree);
         $this->assertSame([], $result->diagnostics);

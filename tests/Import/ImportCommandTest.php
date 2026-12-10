@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HubImporter;
 use PHPUnit\Framework\TestCase;
 
@@ -50,7 +51,7 @@ final class ImportCommandTest extends TestCase
     public function testDjotImportWritesTheLibrarySource(): void
     {
         $djot = str_repeat('[a [b] c](x) ', 40) . "\n\n- _x_ [y](z)\n";
-        $result = HubImporter::import($djot, 'djot');
+        $result = HubImporter::import($djot, ImportFormat::Djot);
         [$status, $out, $err] = self::call(['import', '--from', 'djot'], $djot);
 
         $this->assertSame(0, $status, $err);
@@ -63,6 +64,19 @@ final class ImportCommandTest extends TestCase
         [$status, $out] = self::call(['import', '--from', 'html', '--raw-html', '-'], '<!--c-->');
         $this->assertSame(0, $status);
         $this->assertStringContainsString('<!--c-->', $out);
+    }
+
+    public function testBbcodeImportUsesSupportedPhpArrayOperations(): void
+    {
+        [$status, $out, $err] = self::call(['import', '--from', 'bbcode'], "[b]x[/b]\n");
+        $this->assertSame(0, $status, $err);
+        $this->assertSame("*x*\n", $out);
+        $this->assertSame('', $err);
+
+        [$status, $out, $err] = self::call(['import', '--from', 'bbcode', '--raw-html', '--list-table'], '[b]x[/b]');
+        $this->assertSame(2, $status);
+        $this->assertSame('', $out);
+        $this->assertSame("carve[usage]: option rawHtml: HTML only\n", $err);
     }
 
     public function testMathIsOptInForMarkdownAndGfmOnTheCommandLine(): void

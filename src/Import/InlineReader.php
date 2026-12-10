@@ -399,7 +399,7 @@ final class InlineReader
         }
 
         return match ($node->name) {
-            'a' => $this->nonEmpty($this->carriers->link($node, $children), $node),
+            'a' => $this->nonEmpty($this->carriers->links->link($node, $children), $node),
             'abbr' => $this->abbreviation($node, $children),
             'time', 'kbd' => [$this->semanticSpan($node, $children)],
             default => $this->nonEmpty([['type' => 'span', 'children' => $children] + Attrs::of($node, $this->context)], $node),
@@ -447,7 +447,7 @@ final class InlineReader
     {
         return match ($node->name) {
             'br' => [Breaks::of($node, $this->context)],
-            'img' => $this->carriers->image($node),
+            'img' => $this->carriers->links->image($node),
             'math' => $this->math($node),
             'ruby' => $this->ruby($node),
             'code' => [['type' => 'code', 'value' => Elements::codeValue($node, $this->context)] + Attrs::of($node, $this->context)],

@@ -5,55 +5,67 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
-use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
+use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Extension\Output\Element;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
+use MarkupCarve\Carve\Extension\Output\Raw;
+use MarkupCarve\Carve\Extension\Output\Text;
 
 /**
- * Provisional. A `math` fence as `<div class="math display">\[…\]</div>`, the delimiters KaTeX and MathJax read.
+ * A `math` fence as `<div class="math display">\[…\]</div>`, the delimiters KaTeX and MathJax read.
  */
 final class MathBlock
 {
     /**
      * @param string $language Fence language that marks a display-math block.
-     * @param (\Closure(string, bool): string)|null $build Server-side math for static mode (C2-X-052).
+     * @param (\Closure(string, bool): string)|null $build Server-side math for static mode (C2-X-052); its HTML is written
+     *   unchanged (C2-X-086).
      */
     public static function bundle(string $language = 'math', ?Closure $build = null): Bundle
     {
-        $open = static function (Node $node, RenderHost $host): string {
-            $attrs = $node->f['attrs'] ?? null;
-            $role = $attrs instanceof Attrs && NodeAttributes::authored($attrs, 'role') ? [] : [['role', 'math']];
-
-            return '<div' . $host->attributes(NodeAttributes::with($node, ['math', 'display'], $role)) . '>';
-        };
-        $render = static fn (Node $node, RenderHost $host): string => $open($node, $host)
-            . '\\[' . RenderHost::escapeText(FencedRender::source($node)) . '\\]</div>';
-        $static = $build === null ? null : static fn (Node $node, RenderHost $host): string => $open($node, $host)
-            . $build(FencedRender::source($node), true) . '</div>';
+        $render = static fn (TypedNode $node, RenderHost $host): OutputNode => self::open(
+            $node,
+            $host,
+            new Text('\\[' . FencedRender::source($node) . '\\]'),
+        );
+        // C2-X-086: the build output is host HTML the host vouches for.
+        $static = $build === null ? null : static fn (TypedNode $node, RenderHost $host): OutputNode => self::open(
+            $node,
+            $host,
+            new Raw($build(FencedRender::source($node), true)),
+        );
 
         return new Bundle([
             new ExtensionDefinition(
                 'carve.mathBlock',
                 '1',
-                matcher: ['form' => 'fence', 'name' => $language],
-                transform: self::transform(...),
-                renderer: $render,
-                buildTimeRenderer: $static,
+                matcher: new Matcher(ClaimForm::Fence, $language),
+                transform: new ClosureTransform(self::transform(...)),
+                renderer: new ClosureRenderer($render),
+                buildTimeRenderer: $static === null ? null : new ClosureRenderer($static),
+                trustedRaw: $static !== null,
             ),
         ]);
     }
 
-    public static function transform(Claim $claim): ?Node
+    private static function open(TypedNode $node, RenderHost $host, OutputNode $body): Element
     {
-        if ($claim->form !== 'fence') {
-            return null;
+        if (!$node instanceof BlockExtension) {
+            return new Element('div', [], [$body]);
         }
-        $node = new Node('block_extension', []);
-        $node->f['name'] = 'carve.mathBlock';
-        $node->f['version'] = '1';
-        $node->f['payload'] = [['format' => 'application/x-tex', 'value' => PlainText::str($claim->node->f['value'] ?? '')]];
-        $node->f['fallback'] = [FencedRender::bareFallback($claim->node)];
+        $attrs = $node->attrs;
+        $role = AuthorAttrs::value($attrs, 'role') === null ? [['role', 'math']] : [];
+        $decorated = NodeAttributes::with($attrs, ['math', 'display'], $role);
 
-        return $node;
+        return new Element('div', $host->attributes($node->withAttrs($decorated), AttributeMode::Block), [$body]);
+    }
+
+    /**
+     * @internal Called by the extension bundle; hosts use the bundle.
+     */
+    public static function transform(Claim $claim): ?TypedNode
+    {
+        return $claim->form === ClaimForm::Fence ? (new FenceExtension('carve.mathBlock', 'application/x-tex', false))->of($claim) : null;
     }
 }

@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -33,8 +34,8 @@ final class NestedLinkDepthReadBackTest extends TestCase
 
         $this->assertSame([], $result->diagnostics);
         $this->assertTrue(TreeEquality::equal(
-            TreeEncoder::decodedForWriter(Carve::parse($source)),
-            TreeEncoder::decodedForWriter(Carve::parse($result->source)),
+            EngineOracleFixture::load('NestedLinkDepthReadBackTest/trees')[$n],
+            (new ReadonlyInput())->tree(Carve::parse($result->source, null, false)),
         ));
     }
 }

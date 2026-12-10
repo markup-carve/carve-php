@@ -6,11 +6,17 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveRenderError;
+use MarkupCarve\Carve\Extension\Bundle;
+use MarkupCarve\Carve\Extension\CrossReference;
 use MarkupCarve\Carve\Extension\DocumentTransform;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Navigation;
+use MarkupCarve\Carve\Extension\TocListType;
+use MarkupCarve\Carve\Extension\TocPosition;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\RenderError;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -31,7 +37,7 @@ final class NavigationTest extends TestCase
         $source = "= Foo\n\nSee [Foo][] and [other][Foo] and </#Foo>.\n";
         $expected = '<p>See [Foo][] and [other][Foo] and &lt;/#Foo&gt;.</p>';
         foreach ([Navigation::headingNumbers(), Navigation::headingPermalinks()] as $extension) {
-            $html = Carve::render($source, ['profile' => 'comment', 'extensions' => [$extension]]);
+            $html = Carve::render($source, ...Opts::render(['profile' => 'comment', 'extensions' => [$extension]]));
             self::assertStringContainsString($expected, $html);
             self::assertStringNotContainsString('href="#Foo"', $html);
         }
@@ -41,17 +47,17 @@ final class NavigationTest extends TestCase
                 [Navigation::headingPermalinks(), Navigation::headingNumbers()],
             ] as $extensions
         ) {
-            $html = Carve::render("= Foo\n\n> In [Foo][] and </#Foo>.\n", [
+            $html = Carve::render("= Foo\n\n> In [Foo][] and </#Foo>.\n", ...Opts::render([
                 'profile' => 'comment',
                 'extensions' => $extensions,
-            ]);
+            ]));
             self::assertStringContainsString('In [Foo][] and &lt;/#Foo&gt;.', $html);
         }
         foreach (['full', 'article'] as $profile) {
-            $html = Carve::render($source, [
+            $html = Carve::render($source, ...Opts::render([
                 'profile' => $profile,
                 'extensions' => [Navigation::headingNumbers(), Navigation::headingPermalinks()],
-            ]);
+            ]));
             self::assertStringContainsString('<a href="#Foo">Foo</a>', $html);
             self::assertStringContainsString('<a href="#Foo">Section 1 - Foo</a>', $html);
         }
@@ -140,14 +146,14 @@ final class NavigationTest extends TestCase
      */
     private const TOC_RENDERERS = ['carve.toc' => 'standard', 'carve.tocPlacement' => 'standard'];
 
-    private static function html(string $source, ExtensionDefinition ...$extensions): string
+    private static function html(string $source, ExtensionDefinition|Bundle ...$extensions): string
     {
-        return Carve::render($source, ['extensions' => $extensions, 'renderers' => self::TOC_RENDERERS]);
+        return Carve::render($source, ...Opts::render(['extensions' => $extensions, 'renderers' => self::TOC_RENDERERS]));
     }
 
     private static function suffix(string $name, string $text): ExtensionDefinition
     {
-        return new ExtensionDefinition($name, '1', documentTransform: static function (Node $view) use ($text): Node {
+        $transform = static function (Node $view) use ($text): Node {
             $paragraph = $view->children[0] ?? null;
             if ($paragraph !== null && $paragraph->type === 'paragraph') {
                 $node = new Node('text');
@@ -156,26 +162,28 @@ final class NavigationTest extends TestCase
             }
 
             return $view;
-        });
+        };
+
+        return new ExtensionDefinition($name, '1', documentTransform: new EngineViewTransform($transform));
     }
 
     public function testRegisteredTransformsRunInRegistrationOrder(): void
     {
         $options = ['extensions' => [self::suffix('host.first', '1'), self::suffix('host.second', '2')]];
-        $this->assertSame('<p>a12</p>', Carve::render('a', $options));
-        $this->assertSame('<p>a12</p>', Carve::toHtml('a', $options));
-        $this->assertSame('<p>a12</p>', Carve::render(Carve::parse('a'), $options));
-        $this->assertSame('<p>a12</p>', Carve::renderWithDiagnostics('a', $options)->html);
-        $noop = new DocumentTransform('third', static fn (Node $view): Node => $view);
-        $this->assertSame('<p>a12</p>', Carve::renderWithDocumentTransforms('a', [$noop], $options)->html);
-        $failing = new ExtensionDefinition('host.broken', '1', documentTransform: static function (): Node {
+        $this->assertSame('<p>a12</p>', Carve::render('a', ...Opts::render($options)));
+        $this->assertSame('<p>a12</p>', Carve::render('a', ...Opts::render($options)));
+        $this->assertSame('<p>a12</p>', Carve::render(Carve::parse('a'), ...Opts::render($options)));
+        $this->assertSame('<p>a12</p>', Carve::renderWithDiagnostics('a', ...Opts::render($options))->html);
+        $noop = new DocumentTransform('third', new EngineViewTransform(static fn (Node $view): Node => $view));
+        $this->assertSame('<p>a12</p>', Carve::renderWithDocumentTransforms('a', [$noop], ...Opts::render($options))->html);
+        $failing = new ExtensionDefinition('host.broken', '1', documentTransform: new EngineViewTransform(static function (): Node {
             throw new RuntimeException('boom');
-        });
-        $result = Carve::renderWithDiagnostics('a', ['extensions' => [$failing]]);
+        }));
+        $result = Carve::renderWithDiagnostics('a', ...Opts::render(['extensions' => [$failing]]));
         $this->assertSame('<p>a</p>', $result->html);
         $this->assertSame(['extension-transform-failed'], $result->codes());
-        $this->expectException(RenderError::class);
-        Carve::render('a', ['extensions' => [$failing], 'strictLosses' => true]);
+        $this->expectException(CarveRenderError::class);
+        Carve::render('a', ...Opts::render(['extensions' => [$failing], 'strictLosses' => true]));
     }
 
     public function testTheAuthoredTreeAndAPlainRenderStayUnchanged(): void
@@ -183,9 +191,9 @@ final class NavigationTest extends TestCase
         $tree = Carve::parse(self::DOC);
         $before = Carve::encodeTree($tree);
         $extensions = [Navigation::tableOfContents(), Navigation::headingNumbers(), Navigation::headingPermalinks()];
-        Carve::render($tree, ['extensions' => $extensions]);
+        Carve::render(Opts::doc($tree), ...Opts::render(['extensions' => $extensions]));
         $this->assertSame($before, Carve::encodeTree($tree));
-        $this->assertStringNotContainsString('toc', Carve::render(self::DOC));
+        $this->assertStringNotContainsString('toc', Carve::render(Opts::doc(self::DOC)));
     }
 
     public function testTheIssueExample(): void
@@ -226,12 +234,15 @@ final class NavigationTest extends TestCase
             "<nav class=\"toc\" aria-label=\"Table of contents\">\n{$indented}\n</nav>\n<section id=\"Intro\">",
             $html,
         );
-        $this->assertSame($html, Carve::render(self::DOC, [
+        $this->assertSame($html, Carve::render(Opts::doc(self::DOC), ...Opts::render([
             'extensions' => [Navigation::tableOfContents()],
             'renderers' => self::TOC_RENDERERS,
             'mode' => 'static',
-        ]));
-        $result = Carve::renderWithDiagnostics(self::DOC, ['extensions' => [Navigation::tableOfContents()->withoutRenderers()]]);
+        ])));
+        $result = Carve::renderWithDiagnostics(
+            Opts::doc(self::DOC),
+            ...Opts::render(['extensions' => [Navigation::tableOfContents()->withoutRenderers()]]),
+        );
         $this->assertStringStartsWith("<div class=\"toc\">\n{$indented}\n</div>\n", $result->html);
         $this->assertSame(['extension-fallback-rendered'], $result->codes());
         $this->assertSame('<p>text</p>', self::html("text\n", Navigation::tableOfContents()));
@@ -243,7 +254,13 @@ final class NavigationTest extends TestCase
 
     public function testTableOfContentsOptions(): void
     {
-        $toc = Navigation::tableOfContents(minLevel: 2, maxLevel: 2, listType: 'ol', cssClass: 'contents', position: 'bottom');
+        $toc = Navigation::tableOfContents(
+            minLevel: 2,
+            maxLevel: 2,
+            listType: TocListType::Ol,
+            cssClass: 'contents',
+            position: TocPosition::Bottom,
+        );
         // The 0.2 sections close at the end of the document, so the last section holds a table placed at the bottom.
         $this->assertStringEndsWith(
             "    <nav class=\"contents\" aria-label=\"Table of contents\">\n      <ol>\n        <li><a href=\"#Usage\">Usage</a></li>\n"
@@ -255,17 +272,17 @@ final class NavigationTest extends TestCase
             . "  <ul>\n    <li><a href=\"#A\">A</a></li>\n  </ul>\n</details>\n",
             self::html("= A\n", Navigation::tableOfContents(collapsible: true, summary: 'On <this> page', open: true)),
         );
-        $named = Carve::render("= A\n", [
+        $named = Carve::render("= A\n", ...Opts::render([
             'extensions' => [Navigation::tableOfContents()],
             'renderers' => self::TOC_RENDERERS,
             'labels' => ['tocNav' => 'Contents'],
-        ]);
+        ]));
         $this->assertStringStartsWith('<nav class="toc" aria-label="Contents">', $named);
-        $bare = Carve::render("= A\n", [
+        $bare = Carve::render("= A\n", ...Opts::render([
             'extensions' => [Navigation::tableOfContents()],
             'renderers' => self::TOC_RENDERERS,
             'labels' => ['tocNav' => ''],
-        ]);
+        ]));
         $this->assertStringStartsWith('<nav class="toc">', $bare);
     }
 
@@ -297,12 +314,12 @@ final class NavigationTest extends TestCase
     }
 
     /**
-     * @return array<string, array{\Closure(): \MarkupCarve\Carve\Extension\ExtensionDefinition, string, string, string|null}>
+     * @return array<string, array{\Closure(): \MarkupCarve\Carve\Extension\Bundle, string, string, string|null}>
      */
     public static function tocRendererCases(): array
     {
-        $toc = static fn (): ExtensionDefinition => Navigation::tableOfContents();
-        $placement = static fn (): ExtensionDefinition => Navigation::tocPlacement();
+        $toc = static fn (): Bundle => Navigation::tableOfContents();
+        $placement = static fn (): Bundle => Navigation::tocPlacement();
 
         return [
             'toc default' => [$toc, 'carve.toc', "= A\n\n== B\n", null],
@@ -316,7 +333,7 @@ final class NavigationTest extends TestCase
      * carve-js#5309, EXT-117 to EXT-123: without a `renderers` entry the fallback is written and reported in both modes
      * (C2-X-052, C2-X-035); with `standard` the bundled renderer writes the `<nav>`.
      *
-     * @param \Closure(): \MarkupCarve\Carve\Extension\ExtensionDefinition $make
+     * @param \Closure(): \MarkupCarve\Carve\Extension\Bundle $make
      * @param string $name
      * @param string $source
      * @param string|null $mode
@@ -329,18 +346,18 @@ final class NavigationTest extends TestCase
         $sections = "<section id=\"A\">\n  <h1>A</h1>\n  <section id=\"B\">\n    <h2>B</h2>\n  </section>\n</section>";
         $options = ['extensions' => [$make()]] + ($mode === null ? [] : ['mode' => $mode]);
 
-        $fallback = Carve::renderWithDiagnostics($source, $options);
+        $fallback = Carve::renderWithDiagnostics($source, ...Opts::render($options));
         $this->assertSame("<div class=\"toc\">\n{$list}</div>\n{$sections}", $fallback->html);
         $this->assertSame(['extension-fallback-rendered'], $fallback->codes());
 
-        $rendered = Carve::renderWithDiagnostics($source, $options + ['renderers' => [$name => 'standard']]);
+        $rendered = Carve::renderWithDiagnostics($source, ...Opts::render($options + ['renderers' => [$name => 'standard']]));
         $this->assertSame("<nav class=\"toc\" aria-label=\"Table of contents\">\n{$list}</nav>\n{$sections}", $rendered->html);
         $this->assertSame([], $rendered->codes());
     }
 
     public function testTocPlacementFallbackAndCore(): void
     {
-        $fallback = Carve::render("= A\n\n::: toc\n:::\n", ['extensions' => [Navigation::tocPlacement()]]);
+        $fallback = Carve::render("= A\n\n::: toc\n:::\n", ...Opts::render(['extensions' => [Navigation::tocPlacement()]]));
         $this->assertStringContainsString(
             "<div class=\"toc\">\n    <ul>\n      <li><a href=\"#A\">A</a></li>\n    </ul>\n  </div>",
             $fallback,
@@ -388,14 +405,15 @@ final class NavigationTest extends TestCase
         $this->assertStringContainsString('<section id="Deep">', $html);
         $this->assertStringContainsString('<p>See <a href="#Deep">Section 1.1.1 - Deep</a>.</p>', $html);
         $source = "= Title\n\n== A\n\n{.unnumbered}\n== B\n\n> = Quoted\n\n== C\n\nSee </#C> and </#B>.\n";
-        $html = self::html($source, Navigation::headingNumbers(minLevel: 2, label: '§', crossref: 'number'));
+        $html = self::html($source, Navigation::headingNumbers(minLevel: 2, label: '§', crossref: CrossReference::Number));
         $this->assertStringContainsString('<h1>Title</h1>', $html);
         $this->assertStringContainsString('<h2><span class="section-number">1</span> A</h2>', $html);
         $this->assertStringContainsString('<h2 class="unnumbered">B</h2>', $html);
         $this->assertStringContainsString('<h1 id="Quoted">Quoted</h1>', $html);
         $this->assertStringContainsString('<h2><span class="section-number">2</span> C</h2>', $html);
         $this->assertStringContainsString('See <a href="#C">§ 2</a> and <a href="#B">B</a>.', $html);
-        $this->assertStringContainsString('See <a href="#C">C</a>', self::html($source, Navigation::headingNumbers(crossref: 'title')));
+        $titles = self::html($source, Navigation::headingNumbers(crossref: CrossReference::Title));
+        $this->assertStringContainsString('See <a href="#C">C</a>', $titles);
         $this->assertStringContainsString(
             '<li><a href="#A">A</a></li>',
             self::html("= A\n", Navigation::headingNumbers(), Navigation::tableOfContents()),
@@ -430,7 +448,10 @@ final class NavigationTest extends TestCase
                 $tree['children'][1]['children'][$at]['display'] = 'page';
             }
         }
-        $html = Carve::render(Carve::decodeTree((string)json_encode($tree)), ['extensions' => [Navigation::headingNumbers()]]);
+        $html = Carve::render(
+            Carve::decodeTree((string)json_encode($tree)),
+            ...Opts::render(['extensions' => [Navigation::headingNumbers()]]),
+        );
         $this->assertStringNotContainsString('Section 1 - C', $html);
     }
 
@@ -447,7 +468,7 @@ final class NavigationTest extends TestCase
     }
 
     /**
-     * @return array<string, array{\MarkupCarve\Carve\Extension\ExtensionDefinition, string}>
+     * @return array<string, array{\MarkupCarve\Carve\Extension\Bundle, string}>
      */
     public static function headingReferenceReaders(): array
     {
@@ -462,7 +483,7 @@ final class NavigationTest extends TestCase
      * carve#7556, EXT-150 to EXT-152: keys are compared as written.
      */
     #[DataProvider('headingReferenceReaders')]
-    public function testDefinitionInAnotherCaseLeavesTheHeadingReference(ExtensionDefinition $extension, string $attrs): void
+    public function testDefinitionInAnotherCaseLeavesTheHeadingReference(Bundle $extension, string $attrs): void
     {
         $this->assertStringContainsString(
             '<p>See <a href="#Foo"' . $attrs . '>Foo</a> and <a href="https://e.com">foo</a>.</p>',
@@ -474,13 +495,13 @@ final class NavigationTest extends TestCase
      * carve#7571, EXT-153: a key is looked up in the file of the reference, then outward.
      */
     #[DataProvider('headingReferenceReaders')]
-    public function testDefinitionOfAnotherFileLeavesTheHeadingReference(ExtensionDefinition $extension, string $attrs): void
+    public function testDefinitionOfAnotherFileLeavesTheHeadingReference(Bundle $extension, string $attrs): void
     {
         $files = ['own' => "In [Foo][].\n\n[Foo]: #own\n", 'bare' => "Out [Foo][] [Bar][].\n"];
-        $html = Carve::render("= Foo\n\nSee [Foo][].\n\n{{ own }}\n\n{{ bare }}\n\n[Bar]: #bar\n", [
+        $html = Carve::render("= Foo\n\nSee [Foo][].\n\n{{ own }}\n\n{{ bare }}\n\n[Bar]: #bar\n", ...Opts::render([
             'includes' => static fn (array $request): array => ['id' => $request['path'], 'text' => $files[$request['path']]],
             'extensions' => [$extension],
-        ]);
+        ]));
         $link = '<a href="#Foo"' . $attrs . '>Foo</a>';
         $this->assertStringContainsString('<p>See ' . $link . '.</p>', $html);
         $this->assertStringContainsString('<p>In <a href="#own">Foo</a>.</p>', $html);
@@ -489,23 +510,23 @@ final class NavigationTest extends TestCase
 
     public function testSnippetCopyReadsTheDefinitionsOfItsFile(): void
     {
-        $html = Carve::render("= Foo\n\n{{ a }}\n\n{{ \$s }}\n\n[Foo][]\n", [
+        $html = Carve::render("= Foo\n\n{{ a }}\n\n{{ \$s }}\n\n[Foo][]\n", ...Opts::render([
             'includes' => static fn (): array => ['id' => 'a', 'text' => "{\$s}: In [x][Foo].\n\n[Foo]: #Foo\n"],
             'extensions' => [Navigation::headingReference()],
-        ]);
+        ]));
         $this->assertStringContainsString('<p>In <a href="#Foo">x</a>.</p>', $html);
         $this->assertStringContainsString('<p><a href="#Foo" class="heading-ref">Foo</a></p>', $html);
     }
 
     public function testDefinitionAnEarlierTransformAddsDecidesTheReference(): void
     {
-        $add = new ExtensionDefinition('test.define', '1', documentTransform: static function (Node $view): Node {
+        $add = new ExtensionDefinition('test.define', '1', documentTransform: new EngineViewTransform(static function (Node $view): Node {
             $definition = new Node('link_reference_definition');
             $definition->f = ['key' => 'Foo', 'namespace' => 'link', 'href' => '#other'];
             $view->children[] = $definition;
 
             return $view;
-        });
+        }));
         $this->assertStringContainsString(
             '<p>See <a href="#other">Foo</a>.</p>',
             self::html("= Foo\n\nSee [Foo][].\n", $add, Navigation::headingNumbers()),

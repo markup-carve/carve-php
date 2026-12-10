@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
+
 /**
  * The brace block of a node (C2-W-047 to C2-W-050): the id, the classes, the language, the keys.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
@@ -93,23 +97,26 @@ final class BraceBlock
     /**
      * C2-W-048: the brace block of `$node`, or the empty string when there is nothing to write.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param array{mark?: string, preKeys?: array<array{0: string, 1: string}>,
      *     keys?: array<array{0: string, 1: string}>, keysAfterAttrs?: bool, skipClasses?: array<int>,
      *     skipKeys?: array<string>, pipes?: bool} $extra
+     * @param \MarkupCarve\Carve\Writer\NodeRead|null $read The write's read layer; callers not yet moved to it pass none.
      *
      * @return string
      */
-    public static function of(array $node, array $extra = []): string
+    public static function of(Node $node, array $extra = [], ?NodeRead $read = null): string
     {
+        $read ??= new NodeRead();
+        $lang = $read->lang($node);
         // Most nodes carry nothing a block spells.
         if (
-            !isset($node['attrs']) && !isset($node['lang']) && ($extra['mark'] ?? '') === '' && !isset($extra['preKeys'])
+            !$read->hasAttrs($node) && $lang === null && ($extra['mark'] ?? '') === '' && !isset($extra['preKeys'])
             && !isset($extra['keys'])
         ) {
             return '';
         }
-        $parts = self::parts($node, $extra);
+        $parts = self::parts($read, $node, $lang, $extra);
         if (($extra['mark'] ?? '') !== '') {
             array_unshift($parts, $extra['mark']);
         }
@@ -118,41 +125,42 @@ final class BraceBlock
     }
 
     /**
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string|null $lang
      * @param array{mark?: string, preKeys?: array<array{0: string, 1: string}>,
      *     keys?: array<array{0: string, 1: string}>, keysAfterAttrs?: bool, skipClasses?: array<int>,
      *     skipKeys?: array<string>, pipes?: bool} $extra
      *
      * @return array<string>
      */
-    private static function parts(array $node, array $extra): array
+    private static function parts(NodeRead $read, Node $node, ?string $lang, array $extra): array
     {
         $pipes = $extra['pipes'] ?? false;
-        $attrs = is_array($node['attrs'] ?? null) ? $node['attrs'] : [];
-        $parts = self::idPart($attrs, $pipes);
+        $parts = self::idPart($read->attrId($node), $pipes);
         $skip = $extra['skipClasses'] ?? [];
-        foreach (is_array($attrs['classes'] ?? null) ? $attrs['classes'] : [] as $at => $class) {
-            if (!in_array($at, $skip, true) && is_string($class)) {
+        foreach ($read->attrClasses($node) as $at => $class) {
+            if (!in_array($at, $skip, true)) {
                 // C2-W-048: a class the `.name` form cannot hold is a quoted `class` key at its place.
                 $parts[] = self::isName($class) ? '.' . $class : 'class=' . self::quoted($class, $pipes);
             }
         }
-        if (is_string($node['lang'] ?? null)) {
-            $parts[] = ':' . $node['lang'];
+        if ($lang !== null) {
+            $parts[] = ':' . $lang;
         }
 
-        return array_merge($parts, self::orderedKeys($attrs, $extra, $pipes));
+        return array_merge($parts, self::orderedKeys($read->attrKeyValues($node), $extra, $pipes));
     }
 
     /**
-     * @param array<mixed> $attrs
+     * @param array<int, array{string, string}> $pairs
      * @param array{preKeys?: array<array{0: string, 1: string}>, keys?: array<array{0: string, 1: string}>,
      *     keysAfterAttrs?: bool, skipKeys?: array<string>} $extra
      * @param bool $pipes
      *
      * @return array<string>
      */
-    private static function orderedKeys(array $attrs, array $extra, bool $pipes): array
+    private static function orderedKeys(array $pairs, array $extra, bool $pipes): array
     {
         $pre = [];
         foreach ($extra['preKeys'] ?? [] as [$key, $value]) {
@@ -162,7 +170,7 @@ final class BraceBlock
         foreach ($extra['keys'] ?? [] as [$key, $value]) {
             $made[] = self::keyPart($key, $value, $pipes);
         }
-        $kept = self::keys($attrs, $extra['skipKeys'] ?? [], $pipes);
+        $kept = self::keys($pairs, $extra['skipKeys'] ?? [], $pipes);
 
         return ($extra['keysAfterAttrs'] ?? false)
             ? array_merge($pre, $kept, $made)
@@ -170,35 +178,31 @@ final class BraceBlock
     }
 
     /**
-     * @param array<mixed> $attrs
+     * @param string|null $id
      * @param bool $pipes
      *
      * @return array<string>
      */
-    private static function idPart(array $attrs, bool $pipes): array
+    private static function idPart(?string $id, bool $pipes): array
     {
-        if (!is_string($attrs['id'] ?? null)) {
+        if ($id === null) {
             return [];
         }
-        $id = $attrs['id'];
 
         return [self::isName($id) ? '#' . $id : 'id=' . self::quoted($id, $pipes)];
     }
 
     /**
-     * @param array<mixed> $attrs
+     * @param array<int, array{string, string}> $pairs
      * @param array<string> $skip
      * @param bool $pipes
      *
      * @return array<string>
      */
-    private static function keys(array $attrs, array $skip, bool $pipes): array
+    private static function keys(array $pairs, array $skip, bool $pipes): array
     {
         $parts = [];
-        foreach (is_array($attrs['keyValues'] ?? null) ? $attrs['keyValues'] : [] as $pair) {
-            if (!is_array($pair) || !is_string($pair[0] ?? null) || !is_string($pair[1] ?? null)) {
-                continue;
-            }
+        foreach ($pairs as $pair) {
             if (self::isKey($pair[0]) && !in_array($pair[0], $skip, true)) {
                 $parts[] = self::keyPart($pair[0], $pair[1], $pipes);
             }

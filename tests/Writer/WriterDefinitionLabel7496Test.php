@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -66,7 +67,7 @@ final class WriterDefinitionLabel7496Test extends TestCase
     #[DataProvider('importProvider')]
     public function testHtmlReferenceKeepsItsDefinition(string $html, string $source): void
     {
-        $result = Carve::importDocument($html, ['from' => 'html']);
+        $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->diagnostics);
     }
@@ -76,7 +77,7 @@ final class WriterDefinitionLabel7496Test extends TestCase
         $written = Carve::writeWithDiagnostics(Carve::parse($source));
         $this->assertSame([], $written->diagnostics, $source);
         $this->assertTrue(TreeEquality::same(self::tree($source), self::tree($written->source)), $source);
-        $this->assertSame(Carve::toHtml($source), Carve::toHtml(Carve::format($source)), $source);
+        $this->assertSame(Carve::render($source), Carve::render(Carve::format($source)), $source);
     }
 
     /**
@@ -84,7 +85,7 @@ final class WriterDefinitionLabel7496Test extends TestCase
      */
     private static function tree(string $source): array
     {
-        $tree = json_decode(Carve::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
         self::assertIsArray($tree);
         unset($tree['srcByteLength']);
 

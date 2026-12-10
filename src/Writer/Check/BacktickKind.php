@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Writer\Inline;
 
 /**
@@ -65,7 +66,7 @@ final class BacktickKind
                 }
             }
         }
-        Round::addEscapes($w, $added);
+        $w->roundState()->addEscapes($added);
     }
 
     /**
@@ -76,7 +77,7 @@ final class BacktickKind
     {
         $before = null;
         foreach ($nodes as $node) {
-            if ($node->type === 'text') {
+            if ($node->kind === NodeType::Text) {
                 $value = $node->value ?? '';
                 $glued = $before !== null && isset(self::GLUED[$before->type]) && $before->field('attrs') === null;
                 if ($glued && str_starts_with($value, '`')) {
@@ -88,7 +89,7 @@ final class BacktickKind
                 $spelled = Inline::codeSpan($node->value);
                 $start = strlen($bare->text);
                 $bare->spans[] = $start . ':' . ($start + strlen($spelled));
-                $bare->add($node->type === 'raw_inline' ? "{$spelled}\x01" : $spelled, false);
+                $bare->add($node->kind === NodeType::RawInline ? "{$spelled}\x01" : $spelled, false);
             } elseif ($node->isBreak()) {
                 $bare->add("\n", false);
             } else {

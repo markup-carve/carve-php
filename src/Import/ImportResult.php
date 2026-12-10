@@ -4,40 +4,28 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use InvalidArgumentException;
+use JsonSerializable;
+use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\DiagnosticsJson;
+use MarkupCarve\Carve\Json\TreeJsonValue;
 use MarkupCarve\Carve\Json\TreeReader;
-use MarkupCarve\Carve\Node;
 
 /**
- * C2-M-001: the tree of an import, its canonical Carve source and the diagnostics record.
+ * C2-M-001: the tree of an import, its canonical Carve source and the diagnostics record. Not a readonly class: its
+ * `tree` is read on first use (carve-php#5965), which a readonly class cannot unset; every field is readonly.
+ *
+ * @phpstan-import-type DiagnosticJson from \MarkupCarve\Carve\Diagnostics\Diagnostic
  */
-final class ImportResult
+final class ImportResult implements JsonSerializable
 {
-    /**
-     * The nesting the importer encodes the document with.
-     *
-     * @var int
-     */
-    private const JSON_DEPTH = 100000;
+    use DiagnosticsJson;
 
     /**
-     * The document, read back by the tree reader (C2-A-188).
+     * The document, read back by the tree reader (C2-A-188). It is built on its first read.
      */
-    public readonly Node $tree;
-
-    /**
-     * The document in JSON form, without positions. An importer result decodes it on its first read, so the import
-     * never holds it next to `tree` unasked.
-     *
-     * @var array<string, mixed>
-     */
-    public readonly array $document;
-
-    /**
-     * The JSON text `document` is decoded from, until it is.
-     */
-    private ?string $documentJson = null;
+    public readonly Document $tree;
 
     /**
      * The JSON text `tree` is read from on its first read, for a result whose import skipped the tree check.
@@ -45,45 +33,28 @@ final class ImportResult
     private ?string $treeJson = null;
 
     /**
-     * @param \MarkupCarve\Carve\Node|null $tree The document, read back by the tree reader (C2-A-188). Internal: null reads
-     *   it from `$documentJson` on the first read of `tree` (carve-php#5965).
-     * @param array<string, mixed> $document The document in JSON form, without positions.
+     * @internal Built by the importers.
+     *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document|string $tree The document, or its JSON text read on the first
+     *   read of `tree` (carve-php#5965).
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics The importer's entries, then the writer's.
      * @param string $source The canonical source (C2-M-074).
      * @param int $suppressedDiagnostics The losses `maxLosses` held back (C2-H-205).
-     * @param string|null $documentJson Internal: the JSON text of the document, decoded in place of `$document` when
-     *   `document` is first read (carve-php#5627).
-     * @param bool $hasRefusingLoss Whether an unallowed writer loss exists, including a suppressed one.
-     * @param bool $hasUnallowedLoss Whether an unallowed render loss exists, including a suppressed one.
-     *
-     * @throws \InvalidArgumentException
      */
     public function __construct(
-        ?Node $tree,
-        array $document,
+        Document|string $tree,
         public readonly array $diagnostics,
         public readonly string $source,
         public readonly int $suppressedDiagnostics = 0,
-        ?string $documentJson = null,
-        public readonly bool $hasRefusingLoss = false,
-        public readonly bool $hasUnallowedLoss = false,
     ) {
-        if ($tree !== null) {
+        if ($tree instanceof Document) {
             $this->tree = $tree;
-        } elseif ($documentJson !== null) {
-            $this->treeJson = $documentJson;
-            unset($this->tree);
-        } else {
-            throw new InvalidArgumentException('An import result without a tree needs its JSON text');
-        }
-        if ($documentJson === null) {
-            $this->document = $document;
 
             return;
         }
-        $this->documentJson = $documentJson;
+        $this->treeJson = $tree;
         // Unset while uninitialized, the property sends its first read to `__get()`.
-        unset($this->document);
+        unset($this->tree);
     }
 
     /**
@@ -95,40 +66,48 @@ final class ImportResult
     }
 
     /**
+     * The JSON shape of the result (C2-T-076): `tree` as `Carve::encodeTree()` gives it.
+     *
+     * @return array{tree: \stdClass, source: string, diagnostics: array<DiagnosticJson>, suppressedDiagnostics: int}
+     */
+    public function jsonSerialize(): array
+    {
+        return [
+            'tree' => (new TreeJsonValue())->of($this->tree),
+            'source' => $this->source,
+            'diagnostics' => $this->diagnosticsJson(),
+            'suppressedDiagnostics' => $this->suppressedDiagnostics,
+        ];
+    }
+
+    /**
      * @param string $name
      *
-     * @throws \MarkupCarve\Carve\Json\TreeError ! A lazily read tree the reader refuses: an engine defect.
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError ! A lazily read tree the reader refuses: an engine defect.
      *
-     * @return \MarkupCarve\Carve\Node|array<string, mixed>|null
+     * @return \MarkupCarve\Carve\Ast\Generated\Document|null
      */
-    public function __get(string $name): Node|array|null
+    public function __get(string $name): ?Document
     {
         if ($name === 'tree' && $this->treeJson !== null) {
-            $this->tree = TreeReader::read($this->treeJson);
+            $this->tree = TreeReader::document($this->treeJson);
             $this->treeJson = null;
 
             return $this->tree;
         }
-        if ($name !== 'document' || $this->documentJson === null) {
-            // As PHP reports a read of an undeclared property.
-            trigger_error('Undefined property: ' . self::class . '::$' . $name, E_USER_WARNING);
+        // As PHP reports a read of an undeclared property.
+        trigger_error('Undefined property: ' . self::class . '::$' . $name, E_USER_WARNING);
 
-            return null;
-        }
-        $document = json_decode($this->documentJson, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR);
-        $this->document = is_array($document) ? $document : [];
-        $this->documentJson = null;
-
-        return $this->document;
+        return null;
     }
 
     public function __isset(string $name): bool
     {
-        return ($name === 'document' && $this->documentJson !== null) || ($name === 'tree' && $this->treeJson !== null);
+        return $name === 'tree' && $this->treeJson !== null;
     }
 
     /**
-     * The fields as before the lazy `document`, decoded: `unserialize()` restores no unset property.
+     * The fields with the tree read: `unserialize()` restores no unset property.
      *
      * @return array<string, mixed>
      */
@@ -136,12 +115,9 @@ final class ImportResult
     {
         return [
             'tree' => $this->tree,
-            'document' => $this->document,
             'diagnostics' => $this->diagnostics,
             'source' => $this->source,
             'suppressedDiagnostics' => $this->suppressedDiagnostics,
-            'hasRefusingLoss' => $this->hasRefusingLoss,
-            'hasUnallowedLoss' => $this->hasUnallowedLoss,
         ];
     }
 
@@ -151,20 +127,12 @@ final class ImportResult
     public function __unserialize(array $data): void
     {
         $tree = $data['tree'] ?? null;
-        $this->tree = $tree instanceof Node ? $tree : new Node('document', []);
-        // A payload of a result serialized before `__serialize()` holds the undecoded JSON as a private field.
-        $json = $data["\0" . self::class . "\0documentJson"] ?? null;
-        $document = $data['document'] ?? (is_string($json) ? json_decode($json, true, self::JSON_DEPTH, JSON_THROW_ON_ERROR) : []);
-        $this->document = is_array($document) ? $document : [];
+        $this->tree = $tree instanceof Document ? $tree : new Document([], AstVersion::CURRENT);
         $diagnostics = $data['diagnostics'] ?? [];
-        $this->diagnostics = is_array($diagnostics)
-            ? array_filter($diagnostics, static fn (mixed $d): bool => $d instanceof Diagnostic)
-            : [];
+        $this->diagnostics = array_filter((array)$diagnostics, static fn (mixed $d): bool => $d instanceof Diagnostic);
         $source = $data['source'] ?? '';
         $this->source = is_string($source) ? $source : '';
         $suppressed = $data['suppressedDiagnostics'] ?? 0;
         $this->suppressedDiagnostics = is_int($suppressed) ? $suppressed : 0;
-        $this->hasRefusingLoss = ($data['hasRefusingLoss'] ?? false) === true;
-        $this->hasUnallowedLoss = ($data['hasUnallowedLoss'] ?? false) === true;
     }
 }

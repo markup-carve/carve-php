@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -35,7 +36,7 @@ final class RepeatedBareWriteTest extends TestCase
     #[DataProvider('imports')]
     public function testImportsHeadingLookingText(string $from, string $source): void
     {
-        $this->assertSame("\\= Carve 0.2: tooling\n", Carve::importDocument($source, ['from' => $from])->source);
+        $this->assertSame("\\= Carve 0.2: tooling\n", Carve::importDocument($source, ...Opts::import(['from' => $from]))->source);
     }
 
     /**

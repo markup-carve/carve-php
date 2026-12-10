@@ -46,7 +46,7 @@ final class OpenerBehindAttributeLineTest extends TestCase
     {
         $found = [];
         foreach (Linter::lint($source, ['upgrade' => true]) as $diagnostic) {
-            $data = $diagnostic->toArray();
+            $data = $diagnostic->jsonSerialize();
             $found[] = [$data['code'], $data['range']['startOffset'], $data['range']['endOffset']];
         }
 

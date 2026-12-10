@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -62,8 +63,14 @@ final class TaskPairTest extends TestCase
      */
     public function testImportsFromGfmWithTheBareDelimiters(): void
     {
-        $this->assertSame("- \\[x] /b/ [z](/u)\n", Carve::importDocument("- \\[x] *b* [z](/u)\n", ['from' => 'gfm'])->source);
-        $this->assertSame("- \\[x] /b/ w \\[c]\n", Carve::importDocument("- \\[x] *b* w [c]\n", ['from' => 'gfm'])->source);
+        $this->assertSame(
+            "- \\[x] /b/ [z](/u)\n",
+            Carve::importDocument("- \\[x] *b* [z](/u)\n", ...Opts::import(['from' => 'gfm']))->source,
+        );
+        $this->assertSame(
+            "- \\[x] /b/ w \\[c]\n",
+            Carve::importDocument("- \\[x] *b* w [c]\n", ...Opts::import(['from' => 'gfm']))->source,
+        );
     }
 
     private function assertWrites(string $expected, string $source): void

@@ -7,12 +7,14 @@ namespace MarkupCarve\Carve\Test\Json;
 use Closure;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Extension\Navigation;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\ViewCheck;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -144,13 +146,14 @@ final class ViewCheckTest extends TestCase
     private static function view(): array
     {
         $captured = null;
-        $spy = new ExtensionDefinition('x.spy', '1', documentTransform: static function (Node $view) use (&$captured): Node {
+        $transform = static function (Node $view) use (&$captured): Node {
             $captured = Extensions::copy($view);
 
             return $view;
-        });
-        $numbers = Navigation::headingNumbers();
-        Carve::render(self::DOC, ['extensions' => [$numbers, $spy]]);
+        };
+        $spy = new ExtensionDefinition('x.spy', '1', documentTransform: new EngineViewTransform($transform));
+        $numbers = Navigation::headingNumbers()->definitions()[0];
+        Carve::render(Opts::doc(self::DOC), ...Opts::render(['extensions' => [$numbers, $spy]]));
         self::assertInstanceOf(Node::class, $captured);
 
         return [$captured, ['extensions' => [$numbers, $spy, $numbers->name => $numbers->version, $spy->name => $spy->version]]];

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -60,12 +60,12 @@ final class WriterSuppliedTreeEscapeTest extends TestCase
         self::assertSame(self::print($source), self::print($expected));
         // The sidecar keeps spellings such as the digits of an ordered marker, and adds no backslash either.
         $layout = Carve::parseWithLayout($source);
-        self::assertSame(Carve::format($source), Carve::write($layout->tree, $layout->layout));
+        self::assertSame(Carve::format($source), Carve::write($layout->tree, null, $layout->layout));
     }
 
     private static function print(string $source): string
     {
-        return TreeEquality::fingerprint(TreeEncoder::decodedForWriter(Carve::parse($source)));
+        return TreeEquality::fingerprint((new ReadonlyInput())->tree(Carve::parse($source, null, false)));
     }
 
     /**

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -41,7 +42,7 @@ final class DjotWhitespaceLoss7228Test extends TestCase
     #[DataProvider('losses')]
     public function testLoss(string $input, string $source, string $message): void
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         $this->assertSame($source, $result->source);
         $found = array_values(array_filter(
@@ -51,7 +52,7 @@ final class DjotWhitespaceLoss7228Test extends TestCase
         $this->assertCount(1, $found);
         $this->assertSame(
             [$message, 'hint', 'render-loss', 'djot'],
-            [$found[0]->message, $found[0]->severity, $found[0]->channel, $found[0]->foreignType],
+            [$found[0]->message, $found[0]->severity->value, $found[0]->channel->value, $found[0]->foreignType],
         );
     }
 
@@ -70,12 +71,12 @@ final class DjotWhitespaceLoss7228Test extends TestCase
     #[DataProvider('kept')]
     public function testNoLoss(string $input): void
     {
-        $this->assertSame([], Carve::importDocument($input, ['from' => 'djot'])->diagnostics);
+        $this->assertSame([], Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->diagnostics);
     }
 
     public function testTicketTree(): void
     {
-        $result = Carve::importDocument("word\n{}\nnext\n", ['from' => 'djot']);
+        $result = Carve::importDocument("word\n{}\nnext\n", ...Opts::import(['from' => 'djot']));
 
         $this->assertSame("<p>word\nnext</p>", Carve::render($result->source));
     }

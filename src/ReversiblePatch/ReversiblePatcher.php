@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ReversiblePatch;
 
 use Closure;
-use MarkupCarve\Carve\Json\PatchError;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Json\CarvePatchError;
+use MarkupCarve\Carve\Json\PatchErrorReason;
 use MarkupCarve\Carve\Json\TreePatch;
-use MarkupCarve\Carve\Node;
 
 /**
  * Creates and replays reversible tree patches over trees the caller has already checked (C2-T-070 to C2-T-072).
@@ -17,20 +18,20 @@ use MarkupCarve\Carve\Node;
 final class ReversiblePatcher
 {
     /**
-     * @param \Closure(\MarkupCarve\Carve\Node): string $encode `encodeTree`.
-     * @param \Closure(string): \MarkupCarve\Carve\Node $read The tree reader with the caller's extensions.
+     * @param \Closure(\MarkupCarve\Carve\Ast\Generated\Document): string $encode `encodeTree`.
+     * @param \Closure(string): \MarkupCarve\Carve\Ast\Generated\Document $read The tree reader with the caller's extensions.
      */
     public function __construct(private readonly Closure $encode, private readonly Closure $read)
     {
     }
 
-    public function create(Node $before, Node $after): ReversibleTreePatch
+    public function create(Document $before, Document $after): ReversibleTreePatch
     {
         $old = ($this->encode)($before);
         $new = ($this->encode)($after);
         $patch = new ReversibleTreePatch(
-            TreePatch::diff($old, $new),
-            TreePatch::diff($new, $old),
+            TreePatch::operations($old, $new),
+            TreePatch::operations($new, $old),
             TreePatch::fingerprint($old),
             TreePatch::fingerprint($new),
         );
@@ -40,12 +41,12 @@ final class ReversiblePatcher
         return $patch;
     }
 
-    public function apply(Node $tree, ReversibleTreePatch $patch, PatchDirection $direction): Node
+    public function apply(Document $tree, ReversibleTreePatch $patch, PatchDirection $direction): Document
     {
         return $this->replay(($this->encode)($tree), $patch, $direction);
     }
 
-    private function replay(string $json, ReversibleTreePatch $patch, PatchDirection $direction): Node
+    private function replay(string $json, ReversibleTreePatch $patch, PatchDirection $direction): Document
     {
         $forward = $direction === PatchDirection::Forward;
         $input = $forward ? $patch->beforeFingerprint : $patch->afterFingerprint;
@@ -54,10 +55,10 @@ final class ReversiblePatcher
         }
         try {
             $result = TreePatch::apply($json, $patch->operations($direction), null, $this->read);
-        } catch (PatchError $e) {
-            $prefix = str_starts_with($e->reason, 'the result is no tree') ? '/result' : '/' . $direction->value;
+        } catch (CarvePatchError $e) {
+            $prefix = $e->reason === PatchErrorReason::ResultInvalid ? '/result' : '/' . $direction->value;
 
-            throw new CarveReversiblePatchError($prefix . $e->pointer, ReversiblePatchReason::ReplayRefused);
+            throw new CarveReversiblePatchError($prefix . $e->path, ReversiblePatchReason::ReplayRefused);
         }
         if (TreePatch::fingerprint(($this->encode)($result)) !== ($forward ? $patch->afterFingerprint : $patch->beforeFingerprint)) {
             throw new CarveReversiblePatchError(

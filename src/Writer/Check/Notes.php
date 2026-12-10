@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * Internal engine type.
  *
@@ -11,6 +13,10 @@ namespace MarkupCarve\Carve\Writer\Check;
  */
 final class Notes
 {
+    public function __construct(private readonly Check $c)
+    {
+    }
+
     /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $roots
@@ -51,7 +57,7 @@ final class Notes
         $depth = 0;
         $closers = [];
         foreach ($children as $child) {
-            if ($child->type === 'text') {
+            if ($child->kind === NodeType::Text) {
                 $value = $child->value ?? '';
                 for ($at = 0, $n = strlen($value); $at < $n; $at++) {
                     if ($depth === 0 && substr($value, $at, 2) === '^[') {
@@ -86,7 +92,7 @@ final class Notes
     {
         $children = $node->children();
 
-        return $node->type === 'link' && count($children) === 1 && $children[0]->type === 'text'
+        return $node->kind === NodeType::Link && count($children) === 1 && $children[0]->kind === NodeType::Text
             && $children[0]->value === '^';
     }
 
@@ -102,11 +108,11 @@ final class Notes
         $found = [];
         $pending = $roots;
         while (($node = array_pop($pending)) !== null) {
-            if ($node->type === 'inline_footnote') {
-                array_push($found, ...self::earlyNoteOpeners($check, $node));
+            if ($node->kind === NodeType::InlineFootnote) {
+                array_push($found, ...$check->notes()->earlyNoteOpeners($node));
             }
             $children = $node->children();
-            self::priorNoteOpeners($check, $children, $found);
+            $check->notes()->priorNoteOpeners($children, $found);
             array_push($pending, ...$children);
         }
 
@@ -114,15 +120,14 @@ final class Notes
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $found
      */
-    private static function priorNoteOpeners(Check $check, array $children, array &$found): void
+    private function priorNoteOpeners(array $children, array &$found): void
     {
         $open = [];
         foreach ($children as $child) {
-            if ($child->type === 'text') {
+            if ($child->kind === NodeType::Text) {
                 $value = $child->value ?? '';
                 for ($at = 0, $n = strlen($value); $at < $n; $at++) {
                     if (substr($value, $at, 2) === '^[') {
@@ -132,7 +137,7 @@ final class Notes
                         array_pop($open);
                     }
                 }
-            } elseif ($child->type === 'inline_footnote' && self::earlyNoteOpeners($check, $child) !== []) {
+            } elseif ($child->kind === NodeType::InlineFootnote && $this->earlyNoteOpeners($child) !== []) {
                 array_push($found, ...$open);
             }
         }
@@ -141,15 +146,15 @@ final class Notes
     /**
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
-    private static function earlyNoteOpeners(Check $check, Node $node): array
+    private function earlyNoteOpeners(Node $node): array
     {
-        if ($node->type !== 'inline_footnote') {
+        if ($node->kind !== NodeType::InlineFootnote) {
             return [];
         }
         $children = $node->children();
         $hasCaret = false;
         foreach ($children as $child) {
-            if ($child->type !== 'text') {
+            if ($child->kind !== NodeType::Text) {
                 return [];
             }
             $hasCaret = $hasCaret || str_contains($child->value ?? '', '^[');
@@ -157,7 +162,7 @@ final class Notes
         if (!$hasCaret) {
             return [];
         }
-        $open = self::unclosedOpeners($check, $children);
+        $open = $this->unclosedOpeners($children);
         $first = $open[0] ?? null;
         if ($first === null) {
             return [];
@@ -174,19 +179,18 @@ final class Notes
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\Check\Check $check
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
-    private static function unclosedOpeners(Check $check, array $children): array
+    private function unclosedOpeners(array $children): array
     {
         $open = [];
         foreach ($children as $child) {
             $value = $child->value ?? '';
             for ($at = 0, $n = strlen($value); $at < $n; $at++) {
                 $char = $value[$at];
-                if (($char !== '[' && $char !== ']') || Compare::isEscaped($check, $child, $at)) {
+                if (($char !== '[' && $char !== ']') || $this->c->compare()->isEscaped($child, $at)) {
                     continue;
                 }
                 if ($char === '[') {

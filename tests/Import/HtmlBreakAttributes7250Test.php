@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Test\Import;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\ImportTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -18,8 +20,8 @@ final class HtmlBreakAttributes7250Test extends TestCase
 {
     public function testKeepsTheAttributesOfABreakAndReportsThemOnceAtItsAttrs(): void
     {
-        $result = Carve::importHtml('<p>a<br aria-label="KEPT">b</p>');
-        self::assertSame([
+        $result = Carve::importDocument('<p>a<br aria-label="KEPT">b</p>');
+        self::assertSame(Corpus::sorted([
             [
                 'type' => 'paragraph',
                 'children' => [
@@ -28,17 +30,17 @@ final class HtmlBreakAttributes7250Test extends TestCase
                     ['type' => 'text', 'value' => 'b'],
                 ],
             ],
-        ], self::children($result));
+        ]), Corpus::sorted(self::children($result)));
         self::assertSame("a\\\nb\n", $result->source);
         self::assertSame([['field-unspellable', 'warning', 'render-loss', '/children/0/children/1/attrs']], array_map(
-            static fn (Diagnostic $d): array => [$d->code, $d->severity, $d->channel, (string)$d->path],
+            static fn (Diagnostic $d): array => [$d->code, $d->severity->value, $d->channel->value, (string)$d->path],
             $result->diagnostics,
         ));
     }
 
     public function testMapsIdClassAndKeysOfABreakOntoOneAttrs(): void
     {
-        $result = Carve::importHtml('<p>a<br aria-label="K" title="t" id="i" class="c" data-x="x">b</p>');
+        $result = Carve::importDocument('<p>a<br aria-label="K" title="t" id="i" class="c" data-x="x">b</p>');
         // The field order of `attrs` is not part of the tree.
         self::assertEquals(
             ['id' => 'i', 'classes' => ['c'], 'keyValues' => [['aria-label', 'K'], ['title', 't'], ['data-x', 'x']]],
@@ -50,7 +52,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
 
     public function testDropsAnEventHandlerAndKeepsTheHarmlessAttributeBesideIt(): void
     {
-        $result = Carve::importHtml('<p>a<br title="one" onclick="x()">b<br title="two">c</p>');
+        $result = Carve::importDocument('<p>a<br title="one" onclick="x()">b<br title="two">c</p>');
         self::assertSame("a\\\nb\\\nc\n", $result->source);
         self::assertSame([
             ['import-attribute-dropped', 'Attribute onclick dropped: an event handler'],
@@ -78,7 +80,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
     #[DataProvider('containers')]
     public function testLeavesTheBreakAttributeOutWithin(string $html, string $source, string $path): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame($source, $result->source);
         self::assertSame(
             [['field-unspellable', $path]],
@@ -88,7 +90,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
 
     public function testReportsTheAttributesOfACellBreakReadAsASpace(): void
     {
-        $result = Carve::importHtml('<table><tr><td>a<br title="x">b<em>c<br class="z">d</em></td></tr></table>');
+        $result = Carve::importDocument('<table><tr><td>a<br title="x">b<em>c<br class="z">d</em></td></tr></table>');
         self::assertSame("| a b{/c d/} |\n", $result->source);
         self::assertSame([
             ['import-whitespace-normalized', 'HTML table cell line break read as a space'],
@@ -99,7 +101,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
 
     public function testALineBlockKeepsTheAttributesOfAKeptBreakAndReportsThoseOfALineSeparator(): void
     {
-        $result = Carve::importHtml('<div class="line-block" data-carve-line-block=""><p>a<br title="x">b<br id="y"></p></div>');
+        $result = Carve::importDocument('<div class="line-block" data-carve-line-block=""><p>a<br title="x">b<br id="y"></p></div>');
         self::assertSame("::: |\na\nb\\\n:::\n", $result->source);
         self::assertSame(['id' => 'y'], self::children($result)[0]['children'][1]['children'][1]['attrs']);
         self::assertSame([
@@ -110,7 +112,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
 
     public function testReportsTheAttributesOfABreakRemovedAtTheEndOfABlock(): void
     {
-        $result = Carve::importHtml('<p>a<br aria-label="K" class="c"></p>');
+        $result = Carve::importDocument('<p>a<br aria-label="K" class="c"></p>');
         self::assertSame("a\n", $result->source);
         self::assertSame([
             ['import-whitespace-normalized', 'Whitespace at the edge of a block removed'],
@@ -121,7 +123,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
 
     public function testReportsNoCellBreakInsideCodeAsDropped(): void
     {
-        $result = Carve::importHtml('<table><tr><td>a<br title="x"><code>c<br title="y">d</code>b</td></tr></table>');
+        $result = Carve::importDocument('<table><tr><td>a<br title="x"><code>c<br title="y">d</code>b</td></tr></table>');
         self::assertSame(
             [['import-attribute-dropped', 'Attribute title of br dropped']],
             array_values(array_filter(self::messages($result), static fn (array $e): bool => $e[0] === 'import-attribute-dropped')),
@@ -130,14 +132,14 @@ final class HtmlBreakAttributes7250Test extends TestCase
 
     public function testReportsATrimmedBreakAtItsBrAlsoWithWhitespaceBehindIt(): void
     {
-        $result = Carve::importHtml('<p>a<br title="x"> </p>');
+        $result = Carve::importDocument('<p>a<br title="x"> </p>');
         self::assertSame("a\n", $result->source);
         $dropped = array_values(array_filter(
             $result->diagnostics,
             static fn (Diagnostic $d): bool => $d->code === 'import-attribute-dropped',
         ));
         self::assertSame([['Attribute title of br dropped', 'br', 4]], array_map(
-            static fn (Diagnostic $d): array => [$d->message, $d->foreignType, $d->startOffset],
+            static fn (Diagnostic $d): array => [$d->message, $d->foreignType, $d->range?->startOffset],
             $dropped,
         ));
     }
@@ -146,7 +148,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
     {
         self::assertSame(
             [['field-unspellable', '/children/0/children/1/lang']],
-            self::entries(Carve::importHtml('<p>a<br lang="de" dir="rtl">b</p>')),
+            self::entries(Carve::importDocument('<p>a<br lang="de" dir="rtl">b</p>')),
         );
     }
 
@@ -155,7 +157,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
      */
     private static function children(ImportResult $result): array
     {
-        $document = $result->document;
+        $document = ImportTree::array($result);
         self::assertIsArray($document);
 
         return $document['children'];

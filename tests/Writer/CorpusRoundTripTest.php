@@ -16,23 +16,22 @@ final class CorpusRoundTripTest extends TestCase
 {
     public function testCorpusRoundTrip(): void
     {
-        if (Held::has('writer-corpus-roundtrip')) {
-            $this->markTestSkipped('Writer round trip held at candidate 12');
-        }
-        $failed = [];
-        $inputs = WriterGate::corpusInputs(__DIR__ . '/../../spec/conformance');
-        foreach ($inputs as $id => $input) {
-            $why = WriterGate::check($input);
-            if ($why !== null) {
-                $failed[] = $id . ' (write: ' . $why . ')';
+        Held::run('writer-corpus-roundtrip', function (): void {
+            $failed = [];
+            $inputs = WriterGate::corpusInputs(__DIR__ . '/../../spec/conformance');
+            foreach ($inputs as $id => $input) {
+                $why = WriterGate::check($input);
+                if ($why !== null) {
+                    $failed[] = $id . ' (write: ' . $why . ')';
+                }
+                $why = WriterGate::checkFormat($input);
+                if ($why !== null) {
+                    $failed[] = $id . ' (fmt: ' . $why . ')';
+                }
             }
-            $why = WriterGate::checkFormat($input);
-            if ($why !== null) {
-                $failed[] = $id . ' (fmt: ' . $why . ')';
-            }
-        }
 
-        $this->assertGreaterThan(500, count($inputs));
-        $this->assertSame([], $failed);
+            $this->assertGreaterThan(500, count($inputs));
+            $this->assertSame([], $failed);
+        });
     }
 }

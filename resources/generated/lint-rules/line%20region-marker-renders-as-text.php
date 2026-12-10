@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['1c342da1a232fafd'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['1c342da1a232fafd'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['97919864dbf5ce9f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['97919864dbf5ce9f'] = function (stdClass $record) : mixed {
         if (self::truthy(in_array($record->leaf ?? null, self::set(array (
   0 => 'caption',
   1 => 'definition_term',
@@ -35,7 +35,7 @@ return function (): array {
 )), true)) === false) {
             return false;
         }
-        if (self::truthy($functions['1c342da1a232fafd']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line region-marker-renders-as-text']['1c342da1a232fafd']($record)) === false) {
             return false;
         }
         return true;

@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['dd69b0064777dea3'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['dd69b0064777dea3'] = function (stdClass $record) : mixed {
         if (self::truthy(self::startsValue($record->raw_body ?? null, '%%')) === false) {
             return false;
         }
@@ -19,10 +19,10 @@ return function (): array {
         }
         return true;
     };
-    $functions['102d5790f14b8546'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['102d5790f14b8546'] = function (stdClass $record) : mixed {
         return $record->body_start ?? null;
     };
-    $functions['355c3756b4ffbc9f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['355c3756b4ffbc9f'] = function (stdClass $record) : mixed {
         $a = $record->body_start ?? null;
         $b = self::lengthValue($record->raw_body ?? null);
         if ((is_float($a) && is_nan($a)) || (is_float($b) && is_nan($b))) {
@@ -33,7 +33,7 @@ return function (): array {
         $sum += self::integer(self::lengthValue($record->raw_body ?? null));
         return $sum;
     };
-    $functions['b0107a7a64852248'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['b0107a7a64852248'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->raw_body ?? null;
         if (!is_string($a)) {
@@ -48,11 +48,11 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['ccb2c58de19a2be7'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['ccb2c58de19a2be7'] = function (stdClass $record) : mixed {
         if (self::truthy((self::truthy(self::startsValue($record->raw_body ?? null, '|')) || self::truthy(self::startsValue($record->raw_body ?? null, '+')))) === false) {
             return false;
         }
-        if (self::truthy($functions['b0107a7a64852248']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line comment-splits-table-row']['b0107a7a64852248']($record)) === false) {
             return false;
         }
         if (self::truthy(in_array(self::sliceValue($record->raw_body ?? null, (self::integer((self::integer($this->groups['pre'][1] ?? null) - self::integer($record->body_start ?? null))) - self::integer(1)), (self::integer($this->groups['pre'][1] ?? null) - self::integer($record->body_start ?? null)), true), self::set(array (
@@ -63,7 +63,7 @@ return function (): array {
         }
         return true;
     };
-    $functions['33598dd0b7be1308'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['33598dd0b7be1308'] = function (stdClass $record) : mixed {
         $a = $this->groups['pre'][1] ?? null;
         $b = 1;
         return self::integer($a) - self::integer($b);

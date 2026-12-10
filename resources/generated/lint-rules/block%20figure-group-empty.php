@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['e28a9c12589f8c55'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['e28a9c12589f8c55'] = function (stdClass $record) : mixed {
         $list = $this->field('node.children', $record);
         if (!is_array($list)) {
             return 0;
@@ -26,8 +26,8 @@ return function (): array {
 
         return $found;
     };
-    $functions['781c7b98bf211308'] = function (stdClass $record) use (&$functions): mixed {
-        $a = $functions['e28a9c12589f8c55']($record);
+    $functions['781c7b98bf211308'] = function (stdClass $record) : mixed {
+        $a = $this->generatedRuleCache['block figure-group-empty']['e28a9c12589f8c55']($record);
         $b = 0;
         return $a === $b;
     };

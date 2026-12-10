@@ -8,6 +8,7 @@ namespace MarkupCarve\Carve\Merge;
  * Pairs the siblings of a base list with those of one revision: shared host ids first, then signatures unique on both
  * sides, then one repeated signature between unique anchors, then equal-sized runs between anchors.
  *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  * @internal
  */
 final class SiblingMatch
@@ -28,28 +29,27 @@ final class SiblingMatch
     private array $signatures = [];
 
     /**
-     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $base
-     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $revision
+     * @param \MarkupCarve\Carve\Merge\JsonValue $json
+     * @param array<int, Json> $base
+     * @param array<int, Json> $revision
      */
-    private function __construct(private readonly array $base, private readonly array $revision)
-    {
+    public function __construct(
+        private readonly JsonValue $json,
+        private readonly array $base,
+        private readonly array $revision,
+    ) {
+        $this->byIdentity();
+        $this->bySignature();
+        $this->anchoredDuplicates();
+        $this->betweenAnchors();
     }
 
     /**
-     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $base
-     * @param array<null|bool|int|float|string|array<mixed>|\stdClass> $revision
-     *
      * @return array<int, int> Base index to revision index.
      */
-    public static function of(array $base, array $revision): array
+    public function matches(): array
     {
-        $match = new self($base, $revision);
-        $match->byIdentity();
-        $match->bySignature();
-        $match->anchoredDuplicates();
-        $match->betweenAnchors();
-
-        return $match->matches;
+        return $this->matches;
     }
 
     private function pair(int $base, int $revision): void
@@ -62,13 +62,13 @@ final class SiblingMatch
     {
         $byId = [];
         foreach ($this->revision as $at => $value) {
-            $key = JsonValue::id($value);
+            $key = $this->json->id($value);
             if ($key !== null) {
                 $byId[$key] = $at;
             }
         }
         foreach ($this->base as $at => $value) {
-            $key = JsonValue::id($value);
+            $key = $this->json->id($value);
             if ($key !== null && isset($byId[$key])) {
                 $this->pair($at, $byId[$key]);
             }
@@ -79,15 +79,15 @@ final class SiblingMatch
     {
         foreach ($this->revision as $at => $value) {
             if (!isset($this->used[$at])) {
-                $this->signatures[JsonValue::signature($value)][] = $at;
+                $this->signatures[$this->json->signature($value)][] = $at;
             }
         }
-        $baseCounts = JsonValue::signatureCounts($this->base);
+        $baseCounts = $this->json->signatureCounts($this->base);
         foreach ($this->base as $at => $value) {
             if (isset($this->matches[$at])) {
                 continue;
             }
-            $key = JsonValue::signature($value);
+            $key = $this->json->signature($value);
             $indexes = $this->signatures[$key] ?? [];
             if (($baseCounts[$key] ?? 0) === 1 && count($indexes) === 1 && !isset($this->used[$indexes[0]])) {
                 $this->pair($at, $indexes[0]);
@@ -106,7 +106,7 @@ final class SiblingMatch
             if (isset($this->matches[$at])) {
                 continue;
             }
-            $indexes = $this->signatures[JsonValue::signature($value)] ?? [];
+            $indexes = $this->signatures[$this->json->signature($value)] ?? [];
             if (count($indexes) !== 1 || isset($this->used[$indexes[0]])) {
                 continue;
             }

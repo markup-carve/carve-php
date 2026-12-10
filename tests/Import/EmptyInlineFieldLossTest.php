@@ -36,7 +36,7 @@ final class EmptyInlineFieldLossTest extends TestCase
     #[DataProvider('shapes')]
     public function testDroppedEmptyInlineReportsAcceptedAttributeLoss(string $html, array $codes): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
 
         self::assertSame("ab\n", $result->source);
         self::assertSame($codes, $result->codes());

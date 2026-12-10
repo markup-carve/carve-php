@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Conformance;
 
+use BackedEnum;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\OptionError;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -68,10 +70,10 @@ final class LintClauseTest extends TestCase
         $expected = $case['expected'];
         if (isset($expected['refusal'])) {
             try {
-                Carve::lint($source, Corpus::caseOptions($case));
+                Carve::lint($source, Opts::of(Corpus::caseOptions($case)));
                 $this->fail('Expected a lint option refusal.');
-            } catch (OptionError $error) {
-                $this->assertInstanceOf(OptionError::class, $error);
+            } catch (CarveOptionError $error) {
+                $this->assertInstanceOf(CarveOptionError::class, $error);
             }
 
             return;
@@ -80,7 +82,7 @@ final class LintClauseTest extends TestCase
             Corpus::caseOptions($case),
             array_flip(['rules', 'platforms', 'upgrade', 'includes', 'extensions', 'headingIds']),
         );
-        $actual = Carve::lint($source, $options);
+        $actual = Carve::lint($source, Opts::of($options));
         foreach ($actual as $diagnostic) {
             if ($diagnostic->file !== null) {
                 $this->assertNotEmpty($diagnostic->includedBy, $case['id'] . ': ' . $diagnostic->code . ' has no includedBy (C2-T-020)');
@@ -131,13 +133,13 @@ final class LintClauseTest extends TestCase
     private function matchesExpected(Diagnostic $d, array $entry, array $case, string $source): bool
     {
         foreach (['severity', 'channel', 'file', 'path'] as $key) {
-            if (isset($entry[$key]) && $d->$key !== $entry[$key]) {
+            if (isset($entry[$key]) && ($d->$key instanceof BackedEnum ? $d->$key->value : $d->$key) !== $entry[$key]) {
                 return false;
             }
         }
         $text = isset($d->file) ? ($case['files'][$d->file]['text'] ?? $source) : $source;
-        [$line, $column] = self::place($text, $d->startOffset);
-        [$endLine, $endColumn] = self::place($text, $d->endOffset);
+        [$line, $column] = self::place($text, $d->range?->startOffset);
+        [$endLine, $endColumn] = self::place($text, $d->range?->endOffset);
         foreach (compact('line', 'column', 'endLine', 'endColumn') as $key => $value) {
             if (isset($entry[$key]) && $entry[$key] !== $value) {
                 return false;
@@ -169,9 +171,9 @@ final class LintClauseTest extends TestCase
         }
         $sites = [];
         foreach ($d->includedBy as $site) {
-            $text = isset($site['file']) ? ($case['files'][$site['file']]['text'] ?? '') : $source;
-            [$line, $column] = self::place($text, $site['range']['startOffset']);
-            $sites[] = (isset($site['file']) ? ['file' => $site['file']] : []) + ['line' => $line, 'column' => $column];
+            $text = $site->file !== null ? ($case['files'][$site->file]['text'] ?? '') : $source;
+            [$line, $column] = self::place($text, $site->range?->startOffset);
+            $sites[] = ($site->file !== null ? ['file' => $site->file] : []) + ['line' => $line, 'column' => $column];
         }
 
         return $sites;

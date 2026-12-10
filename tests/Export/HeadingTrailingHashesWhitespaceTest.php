@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\MarkdownExporter;
+use MarkupCarve\Carve\Generated\Option\ImportFormat;
 use MarkupCarve\Carve\Import\HubImporter;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -27,7 +29,7 @@ final class HeadingTrailingHashesWhitespaceTest extends TestCase
                         $source = str_repeat('=', $level) . " {$body}{$gap}{$hashes}\n";
                         $markdown = str_repeat('#', $level) . " {$body}{$gap}\\{$hashes}\n";
                         self::assertSame($markdown, $exporter->export(Carve::parse($source))->output, $source);
-                        self::assertSame($source, HubImporter::import($markdown, 'gfm')->source, $source);
+                        self::assertSame($source, HubImporter::import($markdown, ImportFormat::Gfm)->source, $source);
                         $count++;
                     }
                 }
@@ -53,7 +55,7 @@ final class HeadingTrailingHashesWhitespaceTest extends TestCase
         foreach (["a\n# b", "a\r\n# b"] as $value) {
             $tree = [
                 'type' => 'document',
-                'astVersion' => '2.0',
+                'astVersion' => '3.0',
                 'children' => [
                     [
                         'type' => 'heading',
@@ -62,7 +64,7 @@ final class HeadingTrailingHashesWhitespaceTest extends TestCase
                     ],
                 ],
             ];
-            self::assertSame("# a # b\n", (new MarkdownExporter())->export($tree)->output);
+            self::assertSame("# a # b\n", (new MarkdownExporter())->export(Opts::document($tree))->output);
         }
     }
 }

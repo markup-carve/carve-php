@@ -69,6 +69,6 @@ final class DescriptionNestedListTest extends TestCase
     #[DataProvider('cases')]
     public function testMarkerLeftOfDescriptionList(string $src, string $html): void
     {
-        $this->assertSame($html, Carve::toHtml($src));
+        $this->assertSame($html, Carve::render($src));
     }
 }

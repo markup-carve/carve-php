@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -77,7 +78,7 @@ final class EmptyValueInlineTest extends TestCase
     #[DataProvider('shapes')]
     public function testEmptyValueInlineIsDropped(string $html, string $source, array $codes): void
     {
-        $result = Carve::importHtml($html, ['rawHtml' => false]);
+        $result = Carve::importDocument($html, Opts::of(['rawHtml' => false]));
 
         $this->assertSame($source, $result->source);
         $this->assertSame($codes, $result->codes());
@@ -85,7 +86,7 @@ final class EmptyValueInlineTest extends TestCase
 
     public function testEmptyRawSpanIsDroppedWithRawHtmlOn(): void
     {
-        $result = Carve::importHtml('<p>a<span data-carve-raw="html"></span>b</p>', ['rawHtml' => true]);
+        $result = Carve::importDocument('<p>a<span data-carve-raw="html"></span>b</p>', Opts::of(['rawHtml' => true]));
 
         $this->assertSame("ab\n", $result->source);
         $this->assertSame([], $result->codes());

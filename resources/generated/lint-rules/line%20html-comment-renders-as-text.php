@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['caa0b74ae85de33d'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['caa0b74ae85de33d'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['65146a4e9ee3be78'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['65146a4e9ee3be78'] = function (stdClass $record) : mixed {
         if (self::truthy(in_array($record->leaf ?? null, self::set(array (
   0 => 'caption',
   1 => 'definition_term',
@@ -35,7 +35,7 @@ return function (): array {
 )), true)) === false) {
             return false;
         }
-        if (self::truthy($functions['caa0b74ae85de33d']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line html-comment-renders-as-text']['caa0b74ae85de33d']($record)) === false) {
             return false;
         }
         return true;

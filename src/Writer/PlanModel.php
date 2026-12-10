@@ -4,69 +4,103 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * Builds the JavaScript planner's owned leaf units from the spellings recorded by this writer.
  * A source form that cannot be assigned to the tree's marks remains undecided for repair.
  *
  * @phpstan-import-type Place from \MarkupCarve\Carve\Writer\PlanLines
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
  * @internal
  */
 final class PlanModel
 {
     /**
-     * @var array<int, string>
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_SPAN_INLINE_FOOTNOTE = [NodeType::Span, NodeType::InlineFootnote];
+
+    /**
+     * @var array<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const KINDS_EMPHASIS_STRONG = [NodeType::Emphasis, NodeType::Strong];
+
+    /**
+     * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
      */
     private const CONTAINERS = [
-        'emphasis', 'strong', 'underline', 'strike', 'highlight', 'superscript', 'subscript', 'insert', 'delete',
-        'span', 'inline_footnote', 'link', 'inline_extension',
+        NodeType::Emphasis, NodeType::Strong, NodeType::Underline, NodeType::Strike, NodeType::Highlight,
+        NodeType::Superscript, NodeType::Subscript, NodeType::Insert, NodeType::Delete,
+        NodeType::Span, NodeType::InlineFootnote, NodeType::Link, NodeType::InlineExtension,
     ];
 
-    /**
-     * @var array<string, string>
-     */
-    private const BRACED = [
-        'underline' => '_',
-        'strike' => '~',
-        'highlight' => '=',
-        'superscript' => '^',
-        'subscript' => ',',
-        'insert' => '+',
-        'delete' => '-',
-    ];
-
-    /**
-     * @param array<mixed> $node
-     */
-    public static function directBraced(array $node): bool
+    private function __construct(private readonly State $w, private readonly PlanLeaf $leaf)
     {
-        $type = $node['type'] ?? null;
+    }
 
-        return is_string($type) && isset(self::BRACED[$type])
-            && is_array($node['children'] ?? null) && $node['children'] !== [];
+    /**
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     */
+    private static function directBraced(NodeRead $read, Node $node): bool
+    {
+        return self::bracedMark($read->kind($node)) !== null && $read->childList($node) !== [];
+    }
+
+    /**
+     * The mark of a container written as `{x ... x}`.
+     */
+    private static function bracedMark(?NodeType $type): ?string
+    {
+        return match ($type) {
+            NodeType::Underline => '_',
+            NodeType::Strike => '~',
+            NodeType::Highlight => '=',
+            NodeType::Superscript => '^',
+            NodeType::Subscript => ',',
+            NodeType::Insert => '+',
+            NodeType::Delete => '-',
+            default => null,
+        };
     }
 
     /**
      * Inline containers whose marks are determined by the tree, as in `modelInlines()`.
      *
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
      */
-    public static function directContainer(array $node): bool
+    public static function directContainer(Node $node, NodeRead $read): bool
     {
-        $type = $node['type'] ?? null;
+        $type = $read->kind($node);
+        $children = $read->children($node);
 
-        return self::directBraced($node)
-            || $type === 'link'
-            || (is_array($node['children'] ?? null) && in_array($type, ['span', 'inline_footnote'], true))
-            || (is_array($node['children'] ?? null) && $node['children'] !== []
-                && in_array($type, ['emphasis', 'strong'], true))
-            || ($type === 'inline_extension' && is_array($node['children'] ?? null)
-                && is_string($node['name'] ?? null) && !str_contains($node['name'], '.'));
+        return self::directBraced($read, $node)
+            || $type === NodeType::Link
+            || ($children !== null && in_array($type, self::KINDS_SPAN_INLINE_FOOTNOTE, true))
+            || ($children !== null && $children !== [] && in_array($type, self::KINDS_EMPHASIS_STRONG, true))
+            || ($type === NodeType::InlineExtension && $children !== null && self::localExtension($read, $node));
+    }
+
+    /**
+     * An inline extension named without a namespace, written as `:name[...]`.
+     *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     */
+    private static function localExtension(NodeRead $read, Node $node): bool
+    {
+        $name = $read->name($node);
+
+        return $name !== null && !str_contains($name, '.');
     }
 
     /**
      * @param \MarkupCarve\Carve\Writer\State $w
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $flags
      * @param int $start
      * @param int $end
@@ -85,7 +119,9 @@ final class PlanModel
             return;
         }
         $content = $w->planContents[$path] ?? null;
-        if ($content === null) {
+        $given = $nodes;
+        $nodes = $w->read->nodesIn($given);
+        if ($content === null || count($nodes) !== count($given)) {
             $plan->undecided = 'model';
 
             return;
@@ -94,16 +130,16 @@ final class PlanModel
         if (self::coverPlainLeaf($w, $nodes, $path, $end, $flags, $content, $place)) {
             return;
         }
-        $leaf = new PlanLeaf();
-        self::inlines($w, $leaf, $nodes, $path, $flags);
-        self::finishLeaf($w, $leaf, $nodes, $path, $end, $start, $flags, $content, $place);
+        $model = new self($w, new PlanLeaf($w->read));
+        $model->inlines($nodes, $path, $flags);
+        $model->finishLeaf($nodes, $path, $end, $start, $flags, $content, $place);
     }
 
     /**
      * @phpstan-param Place|null $place
      *
      * @param \MarkupCarve\Carve\Writer\State $w
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $content
      * @param array|null $place
      * @param int $flags
@@ -121,7 +157,7 @@ final class PlanModel
     ): bool {
         if (
             $end === Plan::AS_LINE || ($flags & 1) !== 0 || $place === null
-            || $place['line'] || $w->abbreviations !== [] || !self::plainLeaf($nodes, $content)
+            || $place['line'] || $w->abbreviations !== [] || !self::plainLeaf($w->read, $nodes, $content)
         ) {
             return false;
         }
@@ -131,7 +167,7 @@ final class PlanModel
         }
         $plan->leaves++;
         foreach ($nodes as $at => $node) {
-            if (is_array($node) && ($node['type'] ?? null) === 'text') {
+            if ($w->read->is($node, NodeType::Text)) {
                 $plan->covered[$path . '/' . $at] = true;
             }
         }
@@ -142,9 +178,7 @@ final class PlanModel
     /**
      * @phpstan-param Place|null $place
      *
-     * @param \MarkupCarve\Carve\Writer\State $w
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $content
      * @param array|null $place
      * @param int $flags
@@ -152,9 +186,7 @@ final class PlanModel
      * @param int $end
      * @param string $path
      */
-    private static function finishLeaf(
-        State $w,
-        PlanLeaf $leaf,
+    private function finishLeaf(
         array $nodes,
         string $path,
         int $end,
@@ -163,108 +195,105 @@ final class PlanModel
         string $content,
         ?array $place,
     ): void {
-        $plan = $w->plan;
+        $plan = $this->w->plan;
         if ($plan === null) {
             return;
         }
-        self::trimLeafEnd($leaf, $nodes, $path, $end);
-        if ($leaf->undecided === null && $leaf->text() !== $content) {
-            $leaf->undecide('model');
+        $this->trimLeafEnd($this->w->read, $nodes, $path, $end);
+        if ($this->leaf->undecided === null && $this->leaf->text() !== $content) {
+            $this->leaf->undecide('model');
         }
         if ($place === null) {
-            $leaf->undecide('place');
+            $this->leaf->undecide('place');
         }
-        $escaped = $leaf->undecided === null ? PlanResolver::analyze(
-            $leaf,
+        $escaped = $this->leaf->undecided === null ? PlanResolver::analyze(
+            $this->leaf,
             $plan,
             $start,
             $flags,
             $place,
-            $w->abbreviations !== [],
-            $w->labels !== [],
+            $this->w->abbreviations !== [],
+            $this->w->labels !== [],
         ) : [];
         $plan->leaves++;
-        self::recordLeaf($plan, $leaf, $escaped);
-        array_push($plan->respell, ...$leaf->respell);
+        $this->recordLeaf($plan, $escaped);
+        array_push($plan->respell, ...$this->leaf->respell);
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<mixed> $nodes
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $end
      * @param string $path
      */
-    private static function trimLeafEnd(PlanLeaf $leaf, array $nodes, string $path, int $end): void
+    private function trimLeafEnd(NodeRead $read, array $nodes, string $path, int $end): void
     {
         if ($end === Plan::AS_CONTENT) {
-            $last = $nodes[count($nodes) - 1] ?? null;
-            if (is_array($last) && ($last['type'] ?? null) === 'text') {
-                $leaf->trimText(0);
+            $last = $read->kind($nodes[count($nodes) - 1] ?? null);
+            if ($last === NodeType::Text) {
+                $this->leaf->trimText(0);
             } elseif (
-                is_array($last) && ($last['type'] ?? null) === 'hard_break'
-                && ($leaf->codes[count($leaf->codes) - 1] ?? null) === 10
+                $last === NodeType::HardBreak
+                && ($this->leaf->codes[count($this->leaf->codes) - 1] ?? null) === 10
             ) {
-                $leaf->trimLast();
+                $this->leaf->trimLast();
             }
         }
-        if ($end === Plan::AS_LINE && count($leaf->codes) > 0) {
-            if ($leaf->codes[count($leaf->codes) - 1] !== 10) {
-                $leaf->undecide('line end');
+        if ($end === Plan::AS_LINE && count($this->leaf->codes) > 0) {
+            if ($this->leaf->codes[count($this->leaf->codes) - 1] !== 10) {
+                $this->leaf->undecide('line end');
             } else {
-                $leaf->trimLast();
-                $leaf->push(92, PlanLeaf::ATOM, $path, -1);
+                $this->leaf->trimLast();
+                $this->leaf->push(92, PlanLeaf::ATOM, $path, -1);
             }
         }
     }
 
     /**
      * @param \MarkupCarve\Carve\Writer\Plan $plan
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
      * @param array<int, int> $escaped
      */
-    private static function recordLeaf(Plan $plan, PlanLeaf $leaf, array $escaped): void
+    private function recordLeaf(Plan $plan, array $escaped): void
     {
-        if ($leaf->undecided !== null) {
-            $plan->undecided = $leaf->undecided;
-            $before = $leaf->text(max(0, $leaf->where - 16), $leaf->where);
-            $after = $leaf->text($leaf->where, min(count($leaf->codes), $leaf->where + 16));
+        if ($this->leaf->undecided !== null) {
+            $plan->undecided = $this->leaf->undecided;
+            $before = $this->leaf->text(max(0, $this->leaf->where - 16), $this->leaf->where);
+            $after = $this->leaf->text($this->leaf->where, min(count($this->leaf->codes), $this->leaf->where + 16));
             $plan->detail = json_encode($before) . ' | ' . json_encode($after);
         } else {
-            foreach ($leaf->codes as $at => $_) {
-                $owner = $leaf->owners[$at];
-                if ($leaf->kinds[$at] === PlanLeaf::TEXT && $leaf->ownerTypes[$at] === 'text') {
+            foreach ($this->leaf->codes as $at => $_) {
+                $owner = $this->leaf->owners[$at];
+                if ($this->leaf->kinds[$at] === PlanLeaf::TEXT && $this->leaf->ownerIs($at, NodeType::Text)) {
                     $plan->covered[$owner] = true;
                     if (($escaped[$at] ?? 0) !== 0) {
-                        $plan->escapes[$owner][$leaf->offsets[$at]] = true;
+                        $plan->escapes[$owner][$this->leaf->offsets[$at]] = true;
                     }
                 }
             }
-            array_push($plan->lost, ...$leaf->lostValues);
+            array_push($plan->lost, ...$this->leaf->lostValues);
         }
     }
 
     /**
-     * @param array<mixed> $nodes
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $content
      */
-    private static function plainLeaf(array $nodes, string $content): bool
+    private static function plainLeaf(NodeRead $read, array $nodes, string $content): bool
     {
         $offset = 0;
         foreach ($nodes as $index => $node) {
-            if (!is_array($node)) {
-                return false;
-            }
             if ($index % 2 === 1) {
-                if (($node['type'] ?? null) !== 'soft_break' || ($content[$offset] ?? '') !== "\n") {
+                if (!$read->is($node, NodeType::SoftBreak) || ($content[$offset] ?? '') !== "\n") {
                     return false;
                 }
                 $offset++;
 
                 continue;
             }
-            $value = $node['value'] ?? null;
+            $value = $read->value($node);
             if (
-                ($node['type'] ?? null) !== 'text' || !is_string($value)
+                !$read->is($node, NodeType::Text)
                 || preg_match('/^[A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/D', $value) !== 1
                 || substr_compare($content, $value, $offset, strlen($value)) !== 0
             ) {
@@ -277,108 +306,98 @@ final class PlanModel
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\State $w
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $flags
      * @param string $path
      */
-    private static function inlines(State $w, PlanLeaf $leaf, array $nodes, string $path, int $flags): void
+    private function inlines(array $nodes, string $path, int $flags): void
     {
         $count = count($nodes);
-        for ($at = 0; $at < $count && $leaf->undecided === null; $at++) {
+        for ($at = 0; $at < $count && $this->leaf->undecided === null; $at++) {
             $node = $nodes[$at] ?? null;
-            if (!is_array($node)) {
+            if ($node === null) {
                 continue;
             }
             $nodePath = $path . '/' . $at;
-            $part = ($node['type'] ?? null) === 'text' || self::directContainer($node)
-                ? '' : ($w->planParts[$nodePath] ?? null);
+            $part = $this->w->read->is($node, NodeType::Text) || self::directContainer($node, $this->w->read)
+                ? '' : ($this->w->planParts[$nodePath] ?? null);
             if ($part === null) {
-                $leaf->undecide('model');
+                $this->leaf->undecide('model');
 
                 break;
             }
-            $from = count($leaf->codes);
-            self::node($w, $leaf, $node, $nodePath, $part, $flags);
-            $following = $nodes[$at + 1] ?? null;
-            if (
-                ($node['type'] ?? '') === 'text' && is_array($following)
-                && ($following['type'] ?? '') === 'soft_break'
-            ) {
-                $leaf->trimText($from);
+            $from = count($this->leaf->codes);
+            $this->node($node, $nodePath, $part, $flags);
+            if ($this->w->read->is($node, NodeType::Text) && $this->w->read->is($nodes[$at + 1] ?? null, NodeType::SoftBreak)) {
+                $this->leaf->trimText($from);
             }
         }
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\State $w
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param int $flags
      * @param string $part
      * @param string $path
      */
-    private static function node(State $w, PlanLeaf $leaf, array $node, string $path, string $part, int $flags): void
+    private function node(Node $node, string $path, string $part, int $flags): void
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
-        if ($type === 'smart_punctuation' || $type === 'math') {
-            $leaf->nodes[$path] = $node;
+        $type = $this->w->read->kind($node);
+        if ($type === NodeType::SmartPunctuation || $type === NodeType::Math) {
+            $this->leaf->nodes[$path] = $node;
         }
         $handled = match ($type) {
-            'text', 'soft_break', 'hard_break' => self::writeTextOrBreak($w, $leaf, $node, $path, $part, $flags, $type),
-            'underline', 'strike', 'highlight', 'superscript', 'subscript', 'insert', 'delete', 'emphasis', 'strong' =>
-                self::writeBracedOrPair($w, $leaf, $node, $path, $part, $flags, $type),
-            'link' => self::writeLink($w, $leaf, $node, $path, $part, $flags, $type),
-            'span', 'inline_footnote', 'inline_extension' =>
-                self::writeSpanOrExtension($w, $leaf, $node, $path, $part, $flags, $type),
+            NodeType::Text, NodeType::SoftBreak, NodeType::HardBreak =>
+                $this->writeTextOrBreak($node, $path, $part, $flags, $type),
+            NodeType::Underline, NodeType::Strike, NodeType::Highlight, NodeType::Superscript, NodeType::Subscript,
+            NodeType::Insert, NodeType::Delete, NodeType::Emphasis, NodeType::Strong =>
+                $this->writeBracedOrPair($node, $path, $part, $flags, $type),
+            NodeType::Link => $this->writeLink($node, $path, $part, $flags, $type),
+            NodeType::Span, NodeType::InlineFootnote, NodeType::InlineExtension =>
+                $this->writeSpanOrExtension($node, $path, $part, $flags, $type),
             default => false,
         };
-        if ($handled || self::writeGenericContainer($w, $leaf, $node, $path, $part, $flags, $type)) {
+        if ($handled || $this->writeGenericContainer($node, $path, $part, $flags, $type)) {
             return;
         }
-        $leaf->pushString(
+        $this->leaf->pushString(
             $part,
             PlanLeaf::ATOM,
             $path,
             $type,
-            is_string($node['form'] ?? null) ? $node['form'] : null,
+            $this->w->read->form($node),
         );
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\State $w
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<string, mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param int $flags
      * @param string $part
      * @param string $path
      */
-    private static function writeTextOrBreak(
-        State $w,
-        PlanLeaf $leaf,
-        array $node,
+    private function writeTextOrBreak(
+        Node $node,
         string $path,
         string $part,
         int $flags,
-        string $type,
+        NodeType $type,
     ): bool {
-        if ($type === 'text') {
-            $value = is_string($node['value'] ?? null) ? $node['value'] : '';
-            $written = $w->planWrittenEscapes[$path] ?? [];
+        if ($type === NodeType::Text) {
+            $value = $this->w->read->value($node);
+            $written = $this->w->planWrittenEscapes[$path] ?? [];
             $escapes = [];
             foreach ($written as $at => $escaped) {
                 if ($escaped) {
                     $escapes[$at] = true;
                 }
             }
-            $leaf->pushText($value, $path, $escapes);
+            $this->leaf->pushText($value, $path, $escapes);
 
             return true;
         }
-        if ($type === 'soft_break' || $type === 'hard_break') {
-            $leaf->pushString($part, PlanLeaf::ATOM, $path, $type);
+        if ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
+            $this->leaf->pushString($part, PlanLeaf::ATOM, $path, $type);
 
             return true;
         }
@@ -387,45 +406,43 @@ final class PlanModel
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\State $w
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<string, mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param int $flags
      * @param string $part
      * @param string $path
      */
-    private static function writeBracedOrPair(
-        State $w,
-        PlanLeaf $leaf,
-        array $node,
+    private function writeBracedOrPair(
+        Node $node,
         string $path,
         string $part,
         int $flags,
-        string $type,
+        NodeType $type,
     ): bool {
-        $children = $node['children'] ?? null;
-        if (self::directBraced($node) && is_array($children)) {
-            $mark = self::BRACED[$type];
-            $leaf->pushString('{' . $mark, PlanLeaf::OPEN, $path, $type);
-            self::inlines($w, $leaf, $children, $path . '/children', $flags);
-            $leaf->pushString($mark . '}', PlanLeaf::CLOSE, $path, $type);
-            $leaf->pushString(BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0]), PlanLeaf::ATOM, $path, $type);
+        $children = $this->w->read->children($node);
+        $mark = self::bracedMark($type);
+        if ($mark !== null && $children !== null && $children !== []) {
+            $this->leaf->pushString('{' . $mark, PlanLeaf::OPEN, $path, $type);
+            $this->inlines($children, $path . '/children', $flags);
+            $this->leaf->pushString($mark . '}', PlanLeaf::CLOSE, $path, $type);
+            $block = BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0], $this->w->read);
+            $this->leaf->pushString($block, PlanLeaf::ATOM, $path, $type);
 
             return true;
         }
-        if (($type === 'emphasis' || $type === 'strong') && is_array($children) && $children !== []) {
-            $braced = $w->planForms[$path] ?? null;
+        if (($type === NodeType::Emphasis || $type === NodeType::Strong) && $children !== null && $children !== []) {
+            $braced = $this->w->planForms[$path] ?? null;
             if ($braced === null) {
-                $leaf->undecide('model');
+                $this->leaf->undecide('model');
 
                 return true;
             }
-            $mark = $type === 'emphasis' ? '/' : '*';
-            $leaf->pushString($braced ? '{' . $mark : $mark, PlanLeaf::OPEN, $path, $type);
-            self::inlines($w, $leaf, $children, $path . '/children', $flags | ($type === 'emphasis' ? 2 : 4));
-            $leaf->pushString($braced ? $mark . '}' : $mark, PlanLeaf::CLOSE, $path, $type);
-            $leaf->pushString(BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0]), PlanLeaf::ATOM, $path, $type);
+            $mark = $type === NodeType::Emphasis ? '/' : '*';
+            $this->leaf->pushString($braced ? '{' . $mark : $mark, PlanLeaf::OPEN, $path, $type);
+            $this->inlines($children, $path . '/children', $flags | ($type === NodeType::Emphasis ? 2 : 4));
+            $this->leaf->pushString($braced ? $mark . '}' : $mark, PlanLeaf::CLOSE, $path, $type);
+            $block = BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0], $this->w->read);
+            $this->leaf->pushString($block, PlanLeaf::ATOM, $path, $type);
 
             return true;
         }
@@ -434,50 +451,45 @@ final class PlanModel
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\State $w
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<string, mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param int $flags
      * @param string $part
      * @param string $path
      */
-    private static function writeLink(
-        State $w,
-        PlanLeaf $leaf,
-        array $node,
+    private function writeLink(
+        Node $node,
         string $path,
         string $part,
         int $flags,
-        string $type,
+        NodeType $type,
     ): bool {
-        $children = $node['children'] ?? null;
-        if ($type === 'link' && is_array($children)) {
-            $raw = $w->planLinkRaw[$path] ?? null;
-            $tail = $w->planLinkTail[$path] ?? null;
+        $children = $this->w->read->children($node);
+        if ($type === NodeType::Link && $children !== null) {
+            $raw = $this->w->planLinkRaw[$path] ?? null;
+            $tail = $this->w->planLinkTail[$path] ?? null;
             if ($raw !== null) {
-                $leaf->pushString($raw, PlanLeaf::ATOM, $path, $type);
-                self::coverSource($w, $children, $path . '/children');
+                $this->leaf->pushString($raw, PlanLeaf::ATOM, $path, $type);
+                $this->coverSource($children, $path . '/children');
             } elseif ($tail !== null) {
-                $first = $children[0] ?? null;
                 if (
-                    ($flags & 64) === 0 && is_array($first) && ($first['type'] ?? null) === 'text'
-                    && is_string($first['value'] ?? null) && str_starts_with($first['value'], '^')
+                    ($flags & 64) === 0 && self::caretText($this->w->read, $children[0] ?? null)
                 ) {
-                    $leaf->undecide('link caret');
+                    $this->leaf->undecide('link caret');
 
                     return true;
                 }
-                $leaf->pushString('[', PlanLeaf::OPEN, $path, $type);
-                self::inlines($w, $leaf, $children, $path . '/children', $flags | 16);
-                $leaf->pushString(']', PlanLeaf::CLOSE, $path, $type);
-                $leaf->pushString($tail, PlanLeaf::ATOM, $path, $type);
+                $this->leaf->pushString('[', PlanLeaf::OPEN, $path, $type);
+                $this->inlines($children, $path . '/children', $flags | 16);
+                $this->leaf->pushString(']', PlanLeaf::CLOSE, $path, $type);
+                $this->leaf->pushString($tail, PlanLeaf::ATOM, $path, $type);
             } else {
-                $leaf->undecide('model');
+                $this->leaf->undecide('model');
 
                 return true;
             }
-            $leaf->pushString(BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0]), PlanLeaf::ATOM, $path, $type);
+            $block = BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0], $this->w->read);
+            $this->leaf->pushString($block, PlanLeaf::ATOM, $path, $type);
 
             return true;
         }
@@ -486,50 +498,44 @@ final class PlanModel
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\State $w
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<string, mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param int $flags
      * @param string $part
      * @param string $path
      */
-    private static function writeSpanOrExtension(
-        State $w,
-        PlanLeaf $leaf,
-        array $node,
+    private function writeSpanOrExtension(
+        Node $node,
         string $path,
         string $part,
         int $flags,
-        string $type,
+        NodeType $type,
     ): bool {
-        $children = $node['children'] ?? null;
-        if (($type === 'span' || $type === 'inline_footnote') && is_array($children)) {
-            $first = $children[0] ?? null;
+        $children = $this->w->read->children($node);
+        if (($type === NodeType::Span || $type === NodeType::InlineFootnote) && $children !== null) {
             if (
-                $type === 'span' && ($flags & 64) === 0 && is_array($first) && ($first['type'] ?? null) === 'text'
-                && is_string($first['value'] ?? null) && str_starts_with($first['value'], '^')
+                $type === NodeType::Span && ($flags & 64) === 0 && self::caretText($this->w->read, $children[0] ?? null)
             ) {
-                $leaf->undecide('span caret');
+                $this->leaf->undecide('span caret');
 
                 return true;
             }
-            $leaf->pushString($type === 'span' ? '[' : '^[', PlanLeaf::OPEN, $path, $type);
-            self::inlines($w, $leaf, $children, $path . '/children', $flags);
-            $leaf->pushString(']', PlanLeaf::CLOSE, $path, $type);
-            $block = BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0]);
-            $leaf->pushString($type === 'span' && $block === '' ? '{}' : $block, PlanLeaf::ATOM, $path, $type);
+            $this->leaf->pushString($type === NodeType::Span ? '[' : '^[', PlanLeaf::OPEN, $path, $type);
+            $this->inlines($children, $path . '/children', $flags);
+            $this->leaf->pushString(']', PlanLeaf::CLOSE, $path, $type);
+            $block = BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0], $this->w->read);
+            $this->leaf->pushString($type === NodeType::Span && $block === '' ? '{}' : $block, PlanLeaf::ATOM, $path, $type);
 
             return true;
         }
         if (
-            $type === 'inline_extension' && is_array($children) && is_string($node['name'] ?? null)
-            && !str_contains($node['name'], '.')
+            $type === NodeType::InlineExtension && $children !== null && self::localExtension($this->w->read, $node)
         ) {
-            $leaf->pushString(':' . $node['name'] . '[', PlanLeaf::OPEN, $path, $type);
-            self::inlines($w, $leaf, $children, $path . '/children', $flags);
-            $leaf->pushString(']', PlanLeaf::CLOSE, $path, $type);
-            $leaf->pushString(BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0]), PlanLeaf::ATOM, $path, $type);
+            $this->leaf->pushString(':' . $this->w->read->name($node) . '[', PlanLeaf::OPEN, $path, $type);
+            $this->inlines($children, $path . '/children', $flags);
+            $this->leaf->pushString(']', PlanLeaf::CLOSE, $path, $type);
+            $block = BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0], $this->w->read);
+            $this->leaf->pushString($block, PlanLeaf::ATOM, $path, $type);
 
             return true;
         }
@@ -538,35 +544,29 @@ final class PlanModel
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\State $w
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<string, mixed> $node
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\Ast\NodeType|null $type
      * @param int $flags
      * @param string $part
      * @param string $path
      */
-    private static function writeGenericContainer(
-        State $w,
-        PlanLeaf $leaf,
-        array $node,
+    private function writeGenericContainer(
+        Node $node,
         string $path,
         string $part,
         int $flags,
-        string $type,
+        ?NodeType $type,
     ): bool {
-        if (
-            in_array($type, self::CONTAINERS, true) && is_array($node['children'] ?? null)
-            && $node['children'] !== []
-        ) {
+        $children = $this->w->read->childList($node);
+        if ($type !== null && in_array($type, self::CONTAINERS, true) && $children !== []) {
             $innerPath = $path . '/children';
-            $inner = $w->planContents[$innerPath] ?? null;
+            $inner = $this->w->planContents[$innerPath] ?? null;
             $pos = $inner === null ? false : strpos($part, $inner);
             if ($inner !== null && $pos !== false) {
                 $open = substr($part, 0, $pos);
                 $tail = substr($part, $pos + strlen($inner));
                 if ($open !== '' && $tail !== '') {
-                    self::emitGenericContainer($w, $leaf, $node, $node['children'], $path, $innerPath, $flags, $type, $open, $tail);
+                    $this->emitGenericContainer($node, $children, $path, $innerPath, $flags, $type, $open, $tail);
 
                     return true;
                 }
@@ -577,79 +577,82 @@ final class PlanModel
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\State $w
-     * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
-     * @param array<string, mixed> $node
-     * @param array<mixed> $children
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param string $tail
      * @param string $open
-     * @param string $type
+     * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param int $flags
      * @param string $innerPath
      * @param string $path
      */
-    private static function emitGenericContainer(
-        State $w,
-        PlanLeaf $leaf,
-        array $node,
+    private function emitGenericContainer(
+        Node $node,
         array $children,
         string $path,
         string $innerPath,
         int $flags,
-        string $type,
+        NodeType $type,
         string $open,
         string $tail,
     ): void {
-        $leaf->pushString($open, PlanLeaf::OPEN, $path, $type);
+        $this->leaf->pushString($open, PlanLeaf::OPEN, $path, $type);
         $inside = match ($type) {
-            'emphasis' => 2,
-            'strong' => 4,
-            'link' => 16,
-            'inline_footnote' => 64,
+            NodeType::Emphasis => 2,
+            NodeType::Strong => 4,
+            NodeType::Link => 16,
+            NodeType::InlineFootnote => 64,
             default => 0,
         };
-        self::inlines($w, $leaf, $children, $innerPath, $flags | $inside);
-        $block = BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0]);
-        if ($type === 'span' && $block === '') {
+        $this->inlines($children, $innerPath, $flags | $inside);
+        $block = BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0], $this->w->read);
+        if ($type === NodeType::Span && $block === '') {
             $block = '{}';
         }
         if ($block !== '' && str_ends_with($tail, $block)) {
             $tail = substr($tail, 0, -strlen($block));
         }
-        if ($type === 'link' && str_starts_with($tail, ']')) {
-            $leaf->pushString(']', PlanLeaf::CLOSE, $path, $type);
-            $leaf->pushString(substr($tail, 1), PlanLeaf::ATOM, $path, $type);
+        if ($type === NodeType::Link && str_starts_with($tail, ']')) {
+            $this->leaf->pushString(']', PlanLeaf::CLOSE, $path, $type);
+            $this->leaf->pushString(substr($tail, 1), PlanLeaf::ATOM, $path, $type);
         } else {
-            $leaf->pushString($tail, PlanLeaf::CLOSE, $path, $type);
+            $this->leaf->pushString($tail, PlanLeaf::CLOSE, $path, $type);
         }
         if ($block !== '') {
-            $leaf->pushString($block, PlanLeaf::ATOM, $path, $type);
+            $this->leaf->pushString($block, PlanLeaf::ATOM, $path, $type);
         }
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\State $w
-     * @param array<mixed> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param string $path
      */
-    private static function coverSource(State $w, array $nodes, string $path): void
+    private function coverSource(array $nodes, string $path): void
     {
         $pending = [[$nodes, $path]];
         while ($pending !== []) {
             [$list, $parent] = array_pop($pending);
             foreach ($list as $at => $node) {
-                if (!is_array($node)) {
-                    continue;
-                }
                 $here = $parent . '/' . $at;
-                if (($node['type'] ?? null) === 'text' && $w->plan !== null) {
-                    $w->plan->covered[$here] = true;
+                if ($this->w->read->is($node, NodeType::Text) && $this->w->plan !== null) {
+                    $this->w->plan->covered[$here] = true;
                 }
-                $children = $node['children'] ?? null;
-                if (is_array($children)) {
+                $children = $this->w->read->children($node);
+                if ($children !== null) {
                     $pending[] = [$children, $here . '/children'];
                 }
             }
         }
+    }
+
+    /**
+     * A text that starts with `^`, which would read back as a footnote opener after `[`.
+     *
+     * @param \MarkupCarve\Carve\Writer\NodeRead $read
+     * @param \MarkupCarve\Carve\Ast\Node|null $node
+     */
+    private static function caretText(NodeRead $read, ?Node $node): bool
+    {
+        return $read->is($node, NodeType::Text) && str_starts_with($read->value($node), '^');
     }
 }

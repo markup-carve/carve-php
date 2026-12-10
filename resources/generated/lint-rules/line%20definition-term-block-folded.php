@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['db2c55e712a1b1a4'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['db2c55e712a1b1a4'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->leaf ?? null) === ('definition_term'))) === false) {
             return false;
         }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 /**
- * Provisional. Locale quote glyphs for smart typography (`carve.smartQuotes`); the `smartTypography` option still turns
+ * Locale quote glyphs for smart typography (`carve.smartQuotes`); the `smartTypography` option still turns
  * it on. Quote nodes that carry the default glyph of their kind take the locale glyph.
  */
 final class SmartQuotes
@@ -54,30 +54,17 @@ final class SmartQuotes
         ?string $openSingleQuote = null,
         ?string $closeSingleQuote = null,
     ): Bundle {
-        $quotes = self::glyphs($locale);
+        [$exact, $language] = self::keys($locale);
+        $quotes = self::LOCALES[$exact] ?? self::LOCALES[$language] ?? self::LOCALES['en'];
 
         return new Bundle([
-            new ExtensionDefinition('carve.smartQuotes', '1', quotes: [
+            new ExtensionDefinition('carve.smartQuotes', '1', quotes: new QuoteGlyphs(
                 $openDoubleQuote ?? $quotes[0],
                 $closeDoubleQuote ?? $quotes[1],
                 $openSingleQuote ?? $quotes[2],
                 $closeSingleQuote ?? $quotes[3],
-            ], apostrophe: $closeSingleQuote),
+            ), apostrophe: $closeSingleQuote),
         ]);
-    }
-
-    /**
-     * The quote glyphs of a locale (C2-X-075): the exact locale, then its language, then English.
-     *
-     * @param string $locale
-     *
-     * @return array{0: string, 1: string, 2: string, 3: string}
-     */
-    public static function glyphs(string $locale): array
-    {
-        [$exact, $language] = self::keys($locale);
-
-        return self::LOCALES[$exact] ?? self::LOCALES[$language] ?? self::LOCALES['en'];
     }
 
     /**

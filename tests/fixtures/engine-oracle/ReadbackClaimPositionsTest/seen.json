@@ -1,0 +1,16 @@
+{
+    "Intro.\n\n::: item\nx *y*\n:::\n\n> ::: item\n> z\n> :::\n": [
+        [
+            "div:8-26",
+            "paragraph:17-22",
+            "text:17-19",
+            "strong:19-22",
+            "text:20-21"
+        ],
+        [
+            "div:30-48",
+            "paragraph:41-42",
+            "text:41-42"
+        ]
+    ]
+}

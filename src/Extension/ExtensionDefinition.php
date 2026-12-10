@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
-use MarkupCarve\Carve\OptionError;
+use MarkupCarve\Carve\CarveOptionError;
 
 /**
  * The registration of an extension (C2-X-001, C2-X-002, C2-X-033): its qualified name and version, the slots in the
@@ -14,52 +14,79 @@ use MarkupCarve\Carve\OptionError;
  */
 final class ExtensionDefinition
 {
+    public readonly ?ClaimTransform $transform;
+
+    public readonly ?NodeRenderer $renderer;
+
+    public readonly ?NodeRenderer $buildTimeRenderer;
+
+    public readonly ?ViewTransform $documentTransform;
+
+    /**
+     * @var array<string, \MarkupCarve\Carve\Extension\NodeExporter>
+     */
+    public readonly array $exporters;
+
     /**
      * @param string $name
      * @param string $version
      * @param array<string> $slots The slot names in declaration order.
-     * @param array{form: string, name: string}|null $matcher `form` is `div`, `fence`, `inline` or `leaf`.
-     * @param array{name: string, slot: string}|null $parent
-     * @param (\Closure(\MarkupCarve\Carve\Extension\Claim): (\MarkupCarve\Carve\Node|null))|null $transform
-     * @param (\Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string)|null $renderer
-     * @param (\Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string)|null $buildTimeRenderer
-     * @param array<array{0: string, 1: string|null}>|null $semanticKeys Provisional (carve-js#5060): the semantic span keys
-     *   from inside out, each with the attribute a value maps to; holds `abbr`, `time` and `kbd` and replaces their order
-     *   (C2-H-075).
-     * @param array{0: string, 1: string, 2: string, 3: string}|null $quotes Provisional: the opening and closing double, then
-     *   single, quote glyphs that smart typography writes.
-     * @param (\Closure(\MarkupCarve\Carve\Node): \MarkupCarve\Carve\Node)|null $documentTransform C2-X-053: a document
-     *   transform the extension registers; `render()` runs it, in registration order, on the render view.
-     * @param array<string, \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Export\ExportHost): string> $exporters
-     *   Target-specific output of this registered extension. Other targets write its core fallback.
-     * @param string|null $apostrophe Provisional: the glyph of the apostrophe (C2-I-105) while `quotes` is set; `’` when
-     *   it is not given (C2-X-075).
+     * @param \MarkupCarve\Carve\Extension\Matcher|null $matcher The core form and source name this extension claims.
+     * @param \MarkupCarve\Carve\Extension\ParentSlot|null $parent The extension slot that alone may hold this node.
+     * @param \MarkupCarve\Carve\Extension\ClaimTransform|\Closure|null $transform A closure has the shape of
+     *   `ClaimTransform::transform()`.
+     * @param \MarkupCarve\Carve\Extension\NodeRenderer|\Closure|null $renderer A closure has the shape of
+     *   `NodeRenderer::render()`.
+     * @param \MarkupCarve\Carve\Extension\NodeRenderer|\Closure|null $buildTimeRenderer
+     * @param array<\MarkupCarve\Carve\Extension\SemanticKey>|null $semanticKeys C2-X-066: the semantic span keys from
+     *   inside out; holds `abbr`, `time` and `kbd` and replaces their order (C2-H-075).
+     * @param \MarkupCarve\Carve\Extension\QuoteGlyphs|null $quotes C2-X-075: the quote glyphs smart typography writes.
+     * @param \MarkupCarve\Carve\Extension\ViewTransform|\Closure|null $documentTransform C2-X-053: a document transform the
+     *   extension registers; `render()` runs it, in registration order, on the render view. A closure has the shape of
+     *   `ViewTransform::transform()`.
+     * @param array<string, \MarkupCarve\Carve\Extension\NodeExporter|\Closure> $exporters Target-specific output of this
+     *   registered extension; a closure has the shape of `NodeExporter::export()`. Other targets write its core fallback.
+     * @param string|null $apostrophe C2-I-105: the glyph of the apostrophe while `quotes` is set; `’` when it is not
+     *   given (C2-X-075).
+     * @param bool $trustedRaw C2-X-086: the host vouches for the `Raw` output nodes of both renderers.
      */
     public function __construct(
         public readonly string $name,
         public readonly string $version,
         public readonly array $slots = [],
-        public readonly ?array $matcher = null,
-        public readonly ?array $parent = null,
-        public readonly ?Closure $transform = null,
-        public readonly ?Closure $renderer = null,
-        public readonly ?Closure $buildTimeRenderer = null,
+        public readonly ?Matcher $matcher = null,
+        public readonly ?ParentSlot $parent = null,
+        ClaimTransform|Closure|null $transform = null,
+        NodeRenderer|Closure|null $renderer = null,
+        NodeRenderer|Closure|null $buildTimeRenderer = null,
         public readonly ?array $semanticKeys = null,
-        public readonly ?array $quotes = null,
-        public readonly ?Closure $documentTransform = null,
-        public readonly array $exporters = [],
+        public readonly ?QuoteGlyphs $quotes = null,
+        ViewTransform|Closure|null $documentTransform = null,
+        array $exporters = [],
         public readonly ?string $apostrophe = null,
+        public readonly bool $trustedRaw = false,
     ) {
+        $this->transform = $transform instanceof Closure ? new ClosureTransform($transform) : $transform;
+        $this->renderer = self::renderer($renderer, $trustedRaw);
+        $this->buildTimeRenderer = self::renderer($buildTimeRenderer, $trustedRaw);
+        $this->documentTransform = $documentTransform instanceof Closure
+            ? new ClosureViewTransform($documentTransform)
+            : $documentTransform;
+        $this->exporters = array_map(
+            static fn (NodeExporter|Closure $exporter): NodeExporter => $exporter instanceof Closure
+                ? new ClosureExporter($exporter) : $exporter,
+            $exporters,
+        );
     }
 
     /**
      * The same registration with a renderer.
      *
-     * @param \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string $renderer
+     * @param \MarkupCarve\Carve\Extension\NodeRenderer|\Closure $renderer A closure has the shape of `NodeRenderer::render()`.
      *
      * @return self
      */
-    public function withRenderer(Closure $renderer): self
+    public function withRenderer(NodeRenderer|Closure $renderer): self
     {
         return new self(
             $this->name,
@@ -75,6 +102,7 @@ final class ExtensionDefinition
             $this->documentTransform,
             $this->exporters,
             $this->apostrophe,
+            $this->trustedRaw,
         );
     }
 
@@ -95,15 +123,16 @@ final class ExtensionDefinition
             documentTransform: $this->documentTransform,
             exporters: $this->exporters,
             apostrophe: $this->apostrophe,
+            trustedRaw: $this->trustedRaw,
         );
     }
 
     /**
      * Register the renderer used only in static mode (C2-X-052).
      *
-     * @param \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Extension\RenderHost): string $renderer
+     * @param \MarkupCarve\Carve\Extension\NodeRenderer|\Closure $renderer A closure has the shape of `NodeRenderer::render()`.
      */
-    public function withBuildTimeRenderer(Closure $renderer): self
+    public function withBuildTimeRenderer(NodeRenderer|Closure $renderer): self
     {
         return new self(
             $this->name,
@@ -119,21 +148,23 @@ final class ExtensionDefinition
             $this->documentTransform,
             $this->exporters,
             $this->apostrophe,
+            $this->trustedRaw,
         );
     }
 
     /**
      * Register an exporter for one built-in target. Its output is trusted host text.
      *
-     * @param string $target
-     * @param \Closure(\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Export\ExportHost): string $exporter
+     * @param string $target `markdown`, `plain` or `ansi`.
+     * @param \MarkupCarve\Carve\Extension\NodeExporter|\Closure $exporter A closure has the shape of
+     *   `NodeExporter::export()`: it gets the readonly node.
      *
-     * @throws \MarkupCarve\Carve\OptionError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
-    public function withExporter(string $target, Closure $exporter): self
+    public function withExporter(string $target, NodeExporter|Closure $exporter): self
     {
         if (!in_array($target, ['markdown', 'plain', 'ansi'], true)) {
-            throw new OptionError('unknown extension export target ' . $target);
+            throw new CarveOptionError('target', 'unknown extension export target ' . $target);
         }
         $exporters = $this->exporters;
         $exporters[$target] = $exporter;
@@ -152,6 +183,22 @@ final class ExtensionDefinition
             $this->documentTransform,
             $exporters,
             $this->apostrophe,
+            $this->trustedRaw,
         );
+    }
+
+    /**
+     * @phpstan-return ($renderer is null ? null : \MarkupCarve\Carve\Extension\NodeRenderer)
+     */
+    private static function renderer(NodeRenderer|Closure|null $renderer, bool $trustedRaw): ?NodeRenderer
+    {
+        if ($renderer === null || $renderer instanceof TrustedRawRenderer) {
+            return $renderer;
+        }
+        if ($trustedRaw) {
+            return new TrustedRawRenderer($renderer);
+        }
+
+        return $renderer instanceof Closure ? new ClosureRenderer($renderer) : $renderer;
     }
 }

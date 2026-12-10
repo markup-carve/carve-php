@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -36,7 +37,7 @@ final class BlockImageNestedLabelTest extends TestCase
     #[DataProvider('lines')]
     public function testLine(string $source, string $html): void
     {
-        $this->assertSame($html, Carve::toHtml($source));
+        $this->assertSame($html, Carve::render(Opts::doc($source)));
     }
 
     /**
@@ -63,14 +64,15 @@ final class BlockImageNestedLabelTest extends TestCase
     #[DataProvider('roleLines')]
     public function testRoleMatchesInlineParse(string $line): void
     {
-        $paragraph = Carve::parse($line . "\n\n[k]: /u\n\n[^x]: x\n")->children[0] ?? null;
-        while ($paragraph !== null && $paragraph->type !== 'paragraph') {
-            $paragraph = $paragraph->children[0] ?? null;
+        $tree = json_decode(Carve::encodeTree(Carve::parse($line . "\n\n[k]: /u\n\n[^x]: x\n")), true, 512, JSON_THROW_ON_ERROR);
+        $paragraph = $tree['children'][0] ?? null;
+        while (is_array($paragraph) && $paragraph['type'] !== 'paragraph') {
+            $paragraph = $paragraph['children'][0] ?? null;
         }
-        $this->assertNotNull($paragraph);
-        $children = $paragraph->children ?? [];
-        $only = count($children) === 1 && $children[0]->type === 'image';
+        $this->assertIsArray($paragraph);
+        $children = $paragraph['children'] ?? [];
+        $only = count($children) === 1 && $children[0]['type'] === 'image';
 
-        $this->assertSame($only, ($paragraph->f['role'] ?? null) === 'image');
+        $this->assertSame($only, ($paragraph['role'] ?? null) === 'image');
     }
 }

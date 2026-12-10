@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -35,7 +36,7 @@ final class LeadingThematicBreakTest extends TestCase
     #[DataProvider('officialExamples')]
     public function testOfficialLeadingRuleExamples(string $format, string $input, string $source, string $html): void
     {
-        $result = Carve::importDocument($input, ['from' => $format]);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => $format]));
         self::assertSame($source, $result->source);
         self::assertSame($html, Carve::render($result->source));
     }
@@ -65,7 +66,7 @@ final class LeadingThematicBreakTest extends TestCase
     public function testBareFenceNeedsMappingShape(string $body, bool $mapping): void
     {
         foreach (['markdown', 'gfm'] as $format) {
-            $source = Carve::importDocument("---\n" . $body . "\n---\nTail\n", ['from' => $format])->source;
+            $source = Carve::importDocument("---\n" . $body . "\n---\nTail\n", ...Opts::import(['from' => $format]))->source;
             self::assertSame($mapping ? '---' : '***', substr($source, 0, 3), $format . ': ' . $body);
         }
     }
@@ -87,7 +88,7 @@ final class LeadingThematicBreakTest extends TestCase
             $input = $opener . $break . str_replace("\n", $break, $body) . $break . '---' . $break
                 . str_replace("\n", $break, $suffix) . $break;
             foreach (['markdown', 'gfm'] as $format) {
-                $source = Carve::importDocument($input, ['from' => $format])->source;
+                $source = Carve::importDocument($input, ...Opts::import(['from' => $format]))->source;
                 self::assertSame($opener === '---' && $mapping ? '---' : '***', substr($source, 0, 3), $format . ' variant ' . $i);
             }
         }

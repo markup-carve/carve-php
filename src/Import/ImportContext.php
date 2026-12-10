@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\OffsetRange;
+use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\ImportTables;
 use SplObjectStorage;
 
@@ -23,7 +26,7 @@ final class ImportContext
     /**
      * The notes of the footnote section by the id of their item (C2-H-089).
      *
-     * @var array<string, array{item: \MarkupCarve\Carve\Import\HtmlNode, label: string|null, inline: bool}>
+     * @var array<string, \MarkupCarve\Carve\Import\NoteEntry>
      */
     public array $notes = [];
 
@@ -101,6 +104,11 @@ final class ImportContext
     public bool $djotTerminalBreak = false;
 
     /**
+     * A resolved reference use carries its definition's title as `tooltip`, as the Markdown and GFM hub reads it (C2-A-106).
+     */
+    public bool $referenceTooltips = false;
+
+    /**
      * The elements with a reported line break in a value, by object id and attribute name.
      *
      * @var array<int, array<string, \MarkupCarve\Carve\Import\HtmlNode>>
@@ -161,17 +169,16 @@ final class ImportContext
      */
     public function report(HtmlNode $node, string $code, string $message): void
     {
-        $severity = ImportTables::CODES[$code] ?? 'warning';
+        $severity = Severity::from(ImportTables::CODES[$code] ?? Severity::Warning->value);
         $range = $this->reportRanges?->reportRange($node);
         $start = $range['start'] ?? $node->sourceStart;
         $end = $range['end'] ?? $node->sourceEnd;
         $this->diagnostics[] = new Diagnostic(
             $code,
             $severity,
-            'render-loss',
+            Channel::RenderLoss,
             $message,
-            startOffset: $start,
-            endOffset: $start < 0 ? -1 : max($start, $end),
+            range: (new OffsetRange())($start, $end),
             foreignType: $node->tag(),
         );
     }

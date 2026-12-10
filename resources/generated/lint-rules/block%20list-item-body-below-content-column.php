@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['52a94bbb44171875'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['52a94bbb44171875'] = function (stdClass $record) : mixed {
         if (self::truthy((($this->simpleRelatedField($record, 'parent', 'type')) === ('list_item'))) === false) {
             return false;
         }

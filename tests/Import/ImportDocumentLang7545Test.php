@@ -72,20 +72,22 @@ final class ImportDocumentLang7545Test extends TestCase
         self::assertSame([0, "y\n"], [$status, $out]);
     }
 
-    public function testAnotherWriterLossStillRefuses(): void
+    /**
+     * C2-T-034 (carve#7524): another writer loss no longer refuses either; the source is written and the run ends 0.
+     */
+    public function testAnotherWriterLossWritesTheNearestSource(): void
     {
         $html = '<html lang="de"><body><table><tr><th>A</th><th scope="row">B</th></tr><tr><td>1</td><td>2</td></tr></table></body></html>';
         foreach ([[], ['--max-render-losses', '0']] as $args) {
             [$status, $out, $err] = self::import($html, ...$args);
-            self::assertSame([1, ''], [$status, $out]);
-            self::assertStringStartsWith('carve[writer-refused]:', $err);
-            self::assertStringNotContainsString('field-unspellable at /lang', $err);
+            self::assertSame([0, "{body-rows=1 body-header-rows=1}\n| A | B |\n| 1 | 2 |\n"], [$status, $out]);
+            self::assertStringNotContainsString('carve[', $err);
         }
     }
 
     public function testTheLibraryStillCallsItARefusingLoss(): void
     {
-        self::assertTrue(Carve::importHtml('<html lang="de"><body><p>y</p></body></html>')->hasRefusingLoss);
+        self::assertTrue(HtmlImporter::lossFlags(Carve::importDocument('<html lang="de"><body><p>y</p></body></html>'))->refusing);
     }
 
     public function testTheLibxmlParserReportsOnlyADoctypeOfTheInput(): void

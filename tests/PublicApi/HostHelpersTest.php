@@ -5,13 +5,21 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\TableGridRow;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Extension\Output\Fragment;
+use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\RenderHost;
-use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\OptionError;
-use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -24,35 +32,34 @@ final class HostHelpersTest extends TestCase
     {
         $tree = Carve::parse("A :color[#ff8800] @bob *x* `c` \"q\"\\\nend\n");
         $paragraph = $tree->children[0] ?? null;
-        $this->assertInstanceOf(Node::class, $paragraph);
+        $this->assertInstanceOf(Paragraph::class, $paragraph);
         $this->assertSame("A #ff8800 @bob x c \u{201C}q\u{201D} end", Carve::plainText($paragraph));
-        $this->assertSame(Carve::plainText($paragraph), Carve::plainText($paragraph->children ?? []));
+        $this->assertSame(Carve::plainText($paragraph), Carve::plainText($paragraph->children));
         $this->assertSame('', Carve::plainText([]));
     }
 
     public function testPlainTextAgreesWithTheRenderHost(): void
     {
         $seen = [];
-        $renderer = static function (Node $node, RenderHost $host) use (&$seen): string {
-            $fallback = PlainText::nodes($node->f['fallback'] ?? []);
-            $seen[] = [($host->plainText)($fallback), Carve::plainText($fallback)];
+        $renderer = static function (InlineExtension $node, RenderHost $host) use (&$seen): OutputNode {
+            $fallback = $node->fallback ?? [];
+            $seen[] = [$host->plainText($fallback), Carve::plainText($fallback)];
 
-            return '';
+            return new Fragment();
         };
         $definition = new ExtensionDefinition(
             'shop.product',
             '1',
-            matcher: ['form' => 'inline', 'name' => 'product'],
-            transform: static function (Claim $claim): Node {
-                $node = new Node('inline_extension', []);
-                $fallback = $claim->node->children ?? [];
-                $node->f = ['name' => 'shop.product', 'version' => '1', 'props' => [], 'slots' => [], 'fallback' => $fallback];
-
-                return $node;
-            },
+            matcher: new Matcher(ClaimForm::Inline, 'product'),
+            transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
+                children: [],
+                name: 'shop.product',
+                version: '1',
+                fallback: $claim->fallbackInlines(),
+            ),
             renderer: Closure::fromCallable($renderer),
         );
-        Carve::render(":product[SKU-#1 @x *b* :color[#ff8800]]\n", ['extensions' => [$definition]]);
+        Carve::render(":product[SKU-#1 @x *b* :color[#ff8800]]\n", ...Opts::render(['extensions' => [$definition]]));
         $this->assertNotSame([], $seen);
         $this->assertSame([['SKU-#1 @x b #ff8800', 'SKU-#1 @x b #ff8800']], $seen);
     }
@@ -61,9 +68,12 @@ final class HostHelpersTest extends TestCase
     {
         $grid = Carve::tableGrid($this->table("|= a |= b |= c |\n| x | < | y |\n| d | e | ^ |\n"));
         $this->assertSame([['a', 'b', 'c'], ['x', 'x', 'y'], ['d', 'e', 'y']], $this->texts($grid));
-        $this->assertSame(['table_head', 'table_body', 'table_body'], array_map(static fn (array $r): string => $r['group']->type, $grid));
-        $this->assertSame($grid[1]['cells'][0], $grid[1]['cells'][1]);
-        $this->assertSame($grid[1]['cells'][2], $grid[2]['cells'][2]);
+        $this->assertSame(
+            ['table_head', 'table_body', 'table_body'],
+            array_map(static fn (TableGridRow $r): string => $r->group->type()->value, $grid),
+        );
+        $this->assertSame($grid[1]->cells[0], $grid[1]->cells[1]);
+        $this->assertSame($grid[1]->cells[2], $grid[2]->cells[2]);
     }
 
     public function testTableGridFillsARowspan(): void
@@ -88,7 +98,7 @@ final class HostHelpersTest extends TestCase
         $tree = Carve::decodeTree((string)json_encode([
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'table',
@@ -108,7 +118,7 @@ final class HostHelpersTest extends TestCase
             ],
         ]));
         $table = $tree->children[0] ?? null;
-        $this->assertInstanceOf(Node::class, $table);
+        $this->assertInstanceOf(Table::class, $table);
         $this->assertSame([['a', 'a', 'b'], ['a', 'a', 'c'], ['d', 'e', 'f']], $this->texts(Carve::tableGrid($table)));
     }
 
@@ -123,7 +133,7 @@ final class HostHelpersTest extends TestCase
         $grid = function (array ...$rows): array {
             $tree = Carve::decodeTree((string)json_encode([
                 'type' => 'document',
-                'astVersion' => '2.0',
+                'astVersion' => '3.0',
                 'children' => [
                     [
                         'type' => 'table',
@@ -141,7 +151,7 @@ final class HostHelpersTest extends TestCase
                 ],
             ]));
             $table = $tree->children[0] ?? null;
-            $this->assertInstanceOf(Node::class, $table);
+            $this->assertInstanceOf(Table::class, $table);
 
             return $this->texts(Carve::tableGrid($table));
         };
@@ -158,7 +168,7 @@ final class HostHelpersTest extends TestCase
 
     public function testTableGridRefusesAnotherNode(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::tableGrid(Carve::parse("text\n"));
     }
 
@@ -186,31 +196,31 @@ final class HostHelpersTest extends TestCase
 
     public function testSafeCodeFenceRefusesAnotherMarker(): void
     {
-        $this->expectException(OptionError::class);
+        $this->expectException(CarveOptionError::class);
         Carve::safeCodeFence('a', '-');
     }
 
-    private function table(string $source): Node
+    private function table(string $source): Table
     {
         $table = Carve::parse($source)->children[0] ?? null;
-        $this->assertInstanceOf(Node::class, $table);
+        $this->assertInstanceOf(Table::class, $table);
 
         return $table;
     }
 
     /**
      * @param array<int, array{
-     *     row: \MarkupCarve\Carve\Node,
-     *     group: \MarkupCarve\Carve\Node,
-     *     cells: array<int, \MarkupCarve\Carve\Node|null>,
+     *     row: \MarkupCarve\Carve\Ast\Generated\TableRow,
+     *     group: \MarkupCarve\Carve\Ast\Node,
+     *     cells: array<int, \MarkupCarve\Carve\Ast\Generated\TableCell|null>,
      * }> $grid
      *
      * @return array<int, array<int, string|null>>
      */
     private function texts(array $grid): array
     {
-        $text = static fn (?Node $cell): ?string => $cell === null ? null : Carve::plainText($cell->children[0] ?? []);
+        $text = static fn (?TableCell $cell): ?string => $cell === null ? null : Carve::plainText($cell->children[0] ?? []);
 
-        return array_map(static fn (array $row): array => array_map($text, $row['cells']), $grid);
+        return array_map(static fn (TableGridRow $row): array => array_map($text, $row->cells), $grid);
     }
 }

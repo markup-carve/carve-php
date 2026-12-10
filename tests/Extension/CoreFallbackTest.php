@@ -10,7 +10,9 @@ use MarkupCarve\Carve\Extension\Details;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Extension\Spoiler;
 use MarkupCarve\Carve\Extension\Tabs;
+use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Extension\Wikilinks;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -31,7 +33,7 @@ final class CoreFallbackTest extends TestCase
                 "<details>\n  <summary>X</summary>\n  <p>Y <a href=\"z\" class=\"wikilink\" data-wikilink=\"Z\">Z</a>.</p>\n</details>",
             ],
             'tabs' => [
-                ":::: tabs\n::: tab \"A\"\nY :foo[Z].\n:::\n::::\n", Tabs::extensions(true),
+                ":::: tabs\n::: tab \"A\"\nY :foo[Z].\n:::\n::::\n", [Tabs::bundle(TabsMode::Css)],
                 '<div class="tabs" role="group" aria-label="Tabs"><input type="radio" name="tabs-1" id="tabs-1-0" checked>'
                 . '<label for="tabs-1-0">A</label><div class="tab-panel" role="group" aria-label="A">'
                 . '<p>Y <span class="ext-foo">Z</span>.</p></div></div>',
@@ -55,17 +57,17 @@ final class CoreFallbackTest extends TestCase
     #[DataProvider('shapes')]
     public function testClaimsTheBlockWithoutADiagnostic(string $source, array $extensions, string $html): void
     {
-        $result = Carve::renderWithDiagnostics($source, ['extensions' => $extensions]);
+        $result = Carve::renderWithDiagnostics($source, ...Opts::render(['extensions' => $extensions]));
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($html, $result->html);
-        $json = Carve::encodeTree(Carve::parse($source, ['extensions' => $extensions]));
+        $json = Carve::encodeTree(Carve::parse($source, Opts::of(['extensions' => $extensions])));
         $this->assertStringNotContainsString('"inline_extension"', (string)json_encode(self::at($json, '/children/0/fallback')));
     }
 
     public function testAnUnqualifiedInlineExtensionInTheFallbackIsItsCoreSpan(): void
     {
         $extensions = [Details::bundle()];
-        $tree = Carve::parse("::: details \"X\"\nY :foo[Z]{#i .c}.\n:::\n", ['extensions' => $extensions]);
+        $tree = Carve::parse("::: details \"X\"\nY :foo[Z]{#i .c}.\n:::\n", Opts::of(['extensions' => $extensions]));
         $json = Carve::encodeTree($tree);
         $this->assertSame('block_extension', self::at($json, '/children/0/type'));
         $this->assertSame(
@@ -75,7 +77,7 @@ final class CoreFallbackTest extends TestCase
             json_encode(self::at($json, '/children/0/fallback/1')),
         );
         $this->assertSame('inline_extension', self::at($json, '/children/0/slots/body/0/children/1/type'));
-        Carve::validateTree($tree, ['extensions' => $extensions]);
+        Carve::validateTree(Opts::treeInput($tree), ...Opts::tree(['extensions' => $extensions]));
     }
 
     /**

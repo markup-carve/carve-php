@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Resolve;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -58,7 +59,7 @@ final class TableGrid
         $grid->collectRows($table);
         $limit = count($grid->rows);
         if (!$complete && !$grid->marks) {
-            while ($limit > 0 && $grid->rows[$limit - 1][1]->type !== 'table_head') {
+            while ($limit > 0 && $grid->rows[$limit - 1][1]->kind !== NodeType::TableHead) {
                 $limit--;
             }
         }
@@ -87,7 +88,7 @@ final class TableGrid
         $width = 0;
         foreach ($grid->rows as $r => [$row]) {
             foreach ($row->children ?? [] as $cell) {
-                if ($cell->type === 'table_cell') {
+                if ($cell->kind === NodeType::TableCell) {
                     $width = max($width, $grid->occupy($owner, $r, $cell));
                 }
             }
@@ -148,11 +149,11 @@ final class TableGrid
     private function collectRows(Node $table): void
     {
         foreach ($table->children ?? [] as $group) {
-            if ($group->type !== 'table_head' && $group->type !== 'table_body' && $group->type !== 'table_foot') {
+            if ($group->kind !== NodeType::TableHead && $group->kind !== NodeType::TableBody && $group->kind !== NodeType::TableFoot) {
                 continue;
             }
             foreach ($group->children ?? [] as $row) {
-                if ($row->type !== 'table_row') {
+                if ($row->kind !== NodeType::TableRow) {
                     continue;
                 }
                 $this->rows[] = [$row, $group];
@@ -179,10 +180,10 @@ final class TableGrid
         $taken = [];
         $pending = [];
         for ($r = 0; $r < $limit; $r++) {
-            $cells = $this->rows[$r][0]->children ?? [];
+            $cells = array_values($this->rows[$r][0]->children ?? []);
             $c = 0;
             foreach ($cells as $at => $cell) {
-                if ($cell->type !== 'table_cell') {
+                if ($cell->kind !== NodeType::TableCell) {
                     continue;
                 }
                 while (isset($taken[$r][$c])) {
@@ -341,7 +342,7 @@ final class TableGrid
         $joined = [];
         foreach ($this->rows as $r => [$row]) {
             foreach ($row->children ?? [] as $cell) {
-                if ($cell->type !== 'table_cell') {
+                if ($cell->kind !== NodeType::TableCell) {
                     continue;
                 }
                 $id = spl_object_id($cell);

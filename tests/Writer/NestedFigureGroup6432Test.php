@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Cli\ImportCommand;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -35,7 +36,7 @@ final class NestedFigureGroup6432Test extends TestCase
     #[DataProvider('htmlCases')]
     public function testHtmlImportRepairsTheInnerGroup(string $html, string $source, string $report): void
     {
-        $result = Carve::importHtml($html);
+        $result = Carve::importDocument($html);
         self::assertSame([], self::losses($result->diagnostics));
         self::assertSame($source, $result->source);
         [$status, $out, $err] = self::call(['import', '--from', 'html', '-'], $html);
@@ -56,7 +57,7 @@ final class NestedFigureGroup6432Test extends TestCase
         ];
         $tree = [
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'figure_group',
@@ -71,7 +72,7 @@ final class NestedFigureGroup6432Test extends TestCase
                 ],
             ],
         ];
-        $result = Carve::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         self::assertSame([['structure-unspellable', '/children/0/children/0']], self::losses($result->diagnostics));
         [$status, $out, $err] = self::call(['fmt', '--from-ast', '-'], (string)json_encode($tree));
         self::assertSame(1, $status);

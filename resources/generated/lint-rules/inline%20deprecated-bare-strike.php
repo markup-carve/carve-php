@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['1f751c1626d94095'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['1f751c1626d94095'] = function (stdClass $record) : mixed {
         $a = $this->field('text', $record);
         $b = '~';
         return is_array($a) ? in_array($b, $a, true) : (is_string($a) && str_contains($a, $b));

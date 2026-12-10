@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -36,11 +37,11 @@ final class DjotCrLineEndings7278Test extends TestCase
 
     public function testReportsTheBlankSeparatedFootnoteAttributeWithCrOnlyLineEndings(): void
     {
-        $result = Carve::importDocument("{.a}\r\r[^n]: note\r\rx[^n]", ['from' => 'djot']);
+        $result = Carve::importDocument("{.a}\r\r[^n]: note\r\rx[^n]", ...Opts::import(['from' => 'djot']));
 
         self::assertSame("[^n]: note\n\nx[^n]\n", $result->source);
         self::assertSame([['import-attribute-dropped', 1, 0, 4]], array_map(
-            static fn ($d): array => [$d->code, $d->sourceLine, $d->startOffset, $d->endOffset],
+            static fn ($d): array => [$d->code, $d->sourceLine, $d->range?->startOffset, $d->range?->endOffset],
             $result->diagnostics,
         ));
     }
@@ -76,11 +77,11 @@ final class DjotCrLineEndings7278Test extends TestCase
      */
     private static function imported(string $input): array
     {
-        $result = Carve::importDocument($input, ['from' => 'djot']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         return [
             $result->source, array_map(
-                static fn ($d): array => [$d->code, $d->sourceLine, $d->startOffset, $d->endOffset],
+                static fn ($d): array => [$d->code, $d->sourceLine, $d->range?->startOffset, $d->range?->endOffset],
                 $result->diagnostics,
             ),
         ];

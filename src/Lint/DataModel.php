@@ -5,9 +5,46 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\Autolink;
+use MarkupCarve\Carve\Ast\Generated\BlockQuote;
+use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
+use MarkupCarve\Carve\Ast\Generated\CitationGroup;
+use MarkupCarve\Carve\Ast\Generated\Code;
+use MarkupCarve\Carve\Ast\Generated\CodeBlock;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\CriticComment;
+use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
+use MarkupCarve\Carve\Ast\Generated\HardBreak;
+use MarkupCarve\Carve\Ast\Generated\Heading;
+use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
+use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
+use MarkupCarve\Carve\Ast\Generated\Link;
+use MarkupCarve\Carve\Ast\Generated\LiteralInline;
+use MarkupCarve\Carve\Ast\Generated\Math;
+use MarkupCarve\Carve\Ast\Generated\Mention;
+use MarkupCarve\Carve\Ast\Generated\NonBreakingSpace;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Generated\RawInline;
+use MarkupCarve\Carve\Ast\Generated\Ruby;
+use MarkupCarve\Carve\Ast\Generated\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Generated\SoftBreak;
+use MarkupCarve\Carve\Ast\Generated\Symbol;
+use MarkupCarve\Carve\Ast\Generated\Table;
+use MarkupCarve\Carve\Ast\Generated\TableCell;
+use MarkupCarve\Carve\Ast\Generated\Tag;
+use MarkupCarve\Carve\Ast\Generated\Text;
+use MarkupCarve\Carve\Ast\Generated\Xref;
+use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\Option\HeadingIds;
+use MarkupCarve\Carve\Generated\Options as TypedOptions;
+use MarkupCarve\Carve\Include\ResolverBridge;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Writer\HeapPages;
 use stdClass;
@@ -124,36 +161,6 @@ final class DataModel
         '[' => 'bracketShape',
     ];
 
-    /**
-     * @var array<string, string>
-     */
-    private const PLAIN_METHODS = [
-        'text' => 'plainValue',
-        'code' => 'plainValue',
-        'literal_inline' => 'plainValue',
-        'math' => 'plainValue',
-        'soft_break' => 'plainBreak',
-        'hard_break' => 'plainBreak',
-        'non_breaking_space' => 'plainNbsp',
-        'image' => 'plainAlt',
-        'mention' => 'plainMention',
-        'tag' => 'plainTag',
-        'smart_punctuation' => 'plainPunctuation',
-        'autolink' => 'plainAutolink',
-        'caption_number' => 'plainNumber',
-        'abbreviation' => 'plainKey',
-        'symbol' => 'plainEmpty',
-        'ruby' => 'ruby',
-        'footnote_ref' => 'plainEmpty',
-        'inline_footnote' => 'plainEmpty',
-        'xref' => 'plainEmpty',
-        'raw_inline' => 'plainEmpty',
-        'comment' => 'plainEmpty',
-        'critic_comment' => 'plainEmpty',
-        'citation_group' => 'plainEmpty',
-        'inline_extension' => 'plainInlineExtension',
-    ];
-
     public const INLINE_PARENTS = Node::INLINE_PARENTS;
 
     /**
@@ -197,9 +204,9 @@ final class DataModel
      * @param \MarkupCarve\Carve\Lint\Context $context
      * @param \Closure(\stdClass): void $onInline
      * @param \Closure(\stdClass): bool $onBlock Whether the rules keep the record past the call.
-     * @param \Closure(string, string, string, array<string, mixed>, int, int, int): bool $acceptBlock
+     * @param \Closure(string, string, string, \MarkupCarve\Carve\Ast\Node, int, int, int): bool $acceptBlock
      * @param \Closure(string, string): bool $mightUseBlock
-     * @param \Closure(string, array<string, mixed>|null, int, int): bool $mightUseInline
+     * @param \Closure(string, \MarkupCarve\Carve\Ast\Node|null, int, int): bool $mightUseInline
      * @param bool $textRuns
      * @param string $textRunNeedles Necessary characters of every active text-run rule; empty disables the lexical gate.
      * @param bool $plainTableCellGate Whether all active table-cell rules have the known lexical preconditions.
@@ -218,15 +225,11 @@ final class DataModel
         $this->build();
     }
 
-    /**
-     * @param array<string, mixed> $node
-     */
-    public static function imageLine(array $node): bool
+    public static function imageLine(AstNode $node): bool
     {
-        $children = $node['children'] ?? null;
+        $children = Support::kids($node);
 
-        return is_array($children) && count($children) === 1
-            && is_array($children[0] ?? null) && ($children[0]['type'] ?? '') === 'image';
+        return count($children) === 1 && $children[0] instanceof Image;
     }
 
     private static function pathParent(string $path): string
@@ -538,14 +541,14 @@ final class DataModel
             $item = $this->walked($path, $node, $parent, $path === '' ? 0 : ($childCounts[$parent] = ($childCounts[$parent] ?? -1) + 1));
             $parentHolder = $this->holderByPath[$item->parent] ?? null;
             $titled = false;
-            if ($title !== null || isset($item->node['title'])) {
+            if ($title !== null || self::field($item->node, 'title') !== null) {
                 $this->walkTitle($item, $title, $parentHolder, $titled);
             }
             $type = $item->type;
             if ($type === 'table' || $type === 'table_row') {
                 $this->walkRows($item, $rows, $pipeTables);
             }
-            if ($type === 'heading' || $type === 'link' || $type === 'figure_group' || isset($item->node['attrs'])) {
+            if ($type === 'heading' || $type === 'link' || $type === 'figure_group' || self::field($item->node, 'attrs') !== null) {
                 $this->walkIds($item, $seenIds, $numberedPanels, $fragments);
             }
             if ($this->textRuns) {
@@ -555,7 +558,7 @@ final class DataModel
                     unset($openRuns[$item->parent], $pendingRuns[$item->parent]);
                 }
             }
-            if ($parentHolder === null || $parentHolder['inline'] || $type === 'caption' || !empty($item->node['children'])) {
+            if ($parentHolder === null || $parentHolder['inline'] || $type === 'caption' || Support::kids($item->node) !== []) {
                 $this->walkInline($item, $parentHolder, $holderOf);
             }
         }
@@ -593,7 +596,7 @@ final class DataModel
                 $parentHolder = $title['holder'];
             }
         } else {
-            $title = is_array($item->node['title'] ?? null)
+            $title = is_array(self::field($item->node, 'title'))
                 ? ['path' => $item->path . '/title', 'holder' => ['type' => $type, 'inline' => true]] : null;
         }
     }
@@ -633,9 +636,9 @@ final class DataModel
     {
         $type = $item->type;
         // An authored id, then the id generated for a heading.
-        $attrs = $item->node['attrs'] ?? null;
-        $authored = is_array($attrs) ? ($attrs['id'] ?? null) : null;
-        $generated = $type === 'heading' ? ($item->node['generatedId'] ?? null) : null;
+        $attrs = self::field($item->node, 'attrs');
+        $authored = $attrs instanceof Attributes ? $attrs->id : null;
+        $generated = $item->node instanceof Heading ? $item->node->generatedId : null;
         if (is_string($authored) || is_string($generated)) {
             $xref = $type === 'heading' || self::numberedCaption($item->node) || isset($numberedPanels[$item->path]);
             foreach ([$authored, $generated] as $id) {
@@ -662,7 +665,7 @@ final class DataModel
                     'xref' => $xref,
                 ];
                 if ($type === 'heading') {
-                    $record->heading_text = self::plain($item->node['children'] ?? []);
+                    $record->heading_text = self::plain(Support::kids($item->node));
                 }
                 $this->ids[] = $record;
             }
@@ -676,7 +679,7 @@ final class DataModel
     private function trackFragmentOrPanels(WalkedNode $item, array &$numberedPanels, bool &$fragments): void
     {
         $type = $item->type;
-        if ($type === 'link' && str_starts_with(self::str($item->node['href'] ?? null), '#')) {
+        if ($item->node instanceof Link && str_starts_with($item->node->href ?? '', '#')) {
             $fragments = true;
         } elseif ($type === 'figure_group' && self::numberedCaption($item->node)) {
             foreach (self::panelPaths($item->node, $item->path) as $panel) {
@@ -770,7 +773,7 @@ final class DataModel
                     $item->end,
                     substr($c->source, $item->start, $item->end - $item->start),
                 );
-                $inline->has_attrs = isset($item->node['attrs']);
+                $inline->has_attrs = self::field($item->node, 'attrs') !== null;
                 if (isset($c->dataNodeTypes[$type]) || isset($c->dataNodeTypes['*'])) {
                     // The rules that read `node` build it from `nodeSource` on first read (DataRules::field).
                     $inline->nodeSource = $item->node;
@@ -780,7 +783,7 @@ final class DataModel
         } elseif ($parentHolder === null) {
             $this->blockWalked[$item->path] = $item;
         }
-        if (!empty($item->node['children'])) {
+        if (Support::kids($item->node) !== []) {
             if (isset(self::INLINE_HOLDERS[$type])) {
                 // One shared array per holder type; there is one entry per path below a holder.
                 $holderOf[$type] ??= ['type' => $type, 'inline' => isset(self::INLINE_LEAVES[$type])];
@@ -801,9 +804,8 @@ final class DataModel
      */
     private function renderedIds(array $seen): void
     {
-        $options = array_intersect_key($this->context->options, ['includes' => true, 'headingIds' => true]);
         try {
-            $html = Carve::render($this->context->source, $options);
+            $html = Carve::render($this->context->renderable ?? $this->context->source, $this->renderOptions());
         } catch (Throwable) {
             return;
         }
@@ -827,20 +829,34 @@ final class DataModel
     }
 
     /**
+     * The render options of the lint run: its includes and heading ids.
+     */
+    private function renderOptions(): TypedOptions
+    {
+        $includes = $this->context->options['includes'] ?? null;
+        $headingIds = $this->context->options['headingIds'] ?? null;
+
+        return new TypedOptions(
+            headingIds: is_string($headingIds) ? HeadingIds::tryFrom($headingIds) ?? HeadingIds::KeepCase : HeadingIds::KeepCase,
+            includes: is_array($includes) || $includes instanceof Closure ? (new ResolverBridge())->typedIncludes($includes) : null,
+        );
+    }
+
+    /**
      * C2-B-207: the paths of the panels of a figure group, as the resolver finds them.
      *
-     * @param array<mixed> $group
+     * @param \MarkupCarve\Carve\Ast\Node $group
      * @param string $path
      *
      * @return array<string>
      */
-    public static function panelPaths(array $group, string $path): array
+    public static function panelPaths(AstNode $group, string $path): array
     {
         $paths = [];
-        foreach (is_array($group['children'] ?? null) ? $group['children'] : [] as $k => $child) {
-            $type = is_array($child) ? ($child['type'] ?? null) : null;
-            $captioned = in_array($type, ['paragraph', 'code_block', 'block_quote', 'math'], true) && is_array($child['caption'] ?? null);
-            if ($type === 'table' || $captioned) {
+        foreach (Support::kids($group) as $k => $child) {
+            $captioned = ($child instanceof Paragraph || $child instanceof CodeBlock || $child instanceof BlockQuote
+                || $child instanceof Math) && self::field($child, 'caption') !== null;
+            if ($child instanceof Table || $captioned) {
                 $paths[] = $path . '/children/' . $k;
             }
         }
@@ -851,166 +867,92 @@ final class DataModel
     /**
      * C2-B-207: a table, figure, figure group or panel whose caption holds a number mark.
      *
-     * @param mixed $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      *
      * @return bool
      */
-    public static function numberedCaption(mixed $node): bool
+    public static function numberedCaption(AstNode $node): bool
     {
-        $caption = is_array($node) ? ($node['caption'] ?? null) : null;
-        $stack = is_array($caption) ? [$caption] : [];
+        $caption = self::field($node, 'caption');
+        $stack = $caption instanceof AstNode ? [$caption] : [];
         while ($stack !== []) {
             $next = array_pop($stack);
-            if (!is_array($next)) {
-                continue;
-            }
-            if (($next['type'] ?? null) === 'caption_number') {
+            if ($next instanceof CaptionNumber) {
                 return true;
             }
-            foreach (is_array($next['children'] ?? null) ? $next['children'] : [] as $child) {
-                $stack[] = $child;
-            }
+            array_push($stack, ...Support::kids($next));
         }
 
         return false;
     }
 
-    /**
-     * @param array<mixed> $node
-     */
-    private static function ruby(array $node): string
+    private static function ruby(Ruby $node): string
     {
         $out = '';
-        foreach (is_array($node['pairs'] ?? null) ? $node['pairs'] : [] as $pair) {
-            if (is_array($pair)) {
-                $out .= self::plain($pair['base'] ?? []) . '(' . self::plain($pair['annotation'] ?? []) . ')';
-            }
+        foreach ($node->pairs as $pair) {
+            $out .= self::plain($pair->base) . '(' . self::plain($pair->annotation) . ')';
         }
 
         return $out;
     }
 
-    private static function str(mixed $value): string
+    /**
+     * A field of a node by its schema name, null when the node type has no such field.
+     */
+    public static function field(AstNode $node, string $name): mixed
     {
-        return is_string($value) ? $value : '';
+        return property_exists($node, $name) ? $node->{$name} : null;
     }
 
     /**
-     * C2-H-143: the plain text of decoded inline nodes.
+     * C2-H-143: the plain text of inline nodes.
      *
-     * @param mixed $nodes
+     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      *
      * @return string
      */
-    public static function plain(mixed $nodes): string
+    public static function plain(array $nodes): string
     {
         $out = '';
-        foreach (is_array($nodes) ? $nodes : [] as $node) {
-            if (!is_array($node)) {
-                continue;
+        foreach ($nodes as $node) {
+            if ($node instanceof AstNode) {
+                $out .= self::plainOf($node);
             }
-            $type = $node['type'] ?? null;
-            $method = is_string($type) ? (self::PLAIN_METHODS[$type] ?? null) : null;
-            $out .= $method === null ? self::plain($node['children'] ?? []) : self::{$method}($node);
         }
 
         return $out;
     }
 
-    /**
-     * @phpstan-param array<mixed> $node
-     */
-    private static function plainValue(array $node): string
+    private static function plainOf(AstNode $node): string
     {
-        return self::str($node['value'] ?? null);
+        return self::plainLeaf($node) ?? match (true) {
+            $node instanceof Ruby => self::ruby($node),
+            $node instanceof InlineExtension => $node->name === 'index' ? '' : self::plain($node->children),
+            $node instanceof Symbol, $node instanceof FootnoteRef, $node instanceof InlineFootnote, $node instanceof Xref,
+            $node instanceof RawInline, $node instanceof Comment, $node instanceof CriticComment,
+            $node instanceof CitationGroup => '',
+            default => self::plain(Support::kids($node)),
+        };
     }
 
     /**
-     * @phpstan-param array<mixed> $node
+     * The plain text of a leaf that carries its text in a field, or null for any other node.
      */
-    private static function plainBreak(array $node): string
+    private static function plainLeaf(AstNode $node): ?string
     {
-        return ' ';
-    }
-
-    /**
-     * @phpstan-param array<mixed> $node
-     */
-    private static function plainNbsp(array $node): string
-    {
-        return "\u{00A0}";
-    }
-
-    /**
-     * @phpstan-param array<mixed> $node
-     */
-    private static function plainAlt(array $node): string
-    {
-        return self::str($node['alt'] ?? null);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $node
-     */
-    private static function plainMention(array $node): string
-    {
-        return '@' . self::str($node['target'] ?? null);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $node
-     */
-    private static function plainTag(array $node): string
-    {
-        return '#' . self::str($node['name'] ?? null);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $node
-     */
-    private static function plainPunctuation(array $node): string
-    {
-        return self::str($node['glyph'] ?? $node['source'] ?? null);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $node
-     */
-    private static function plainAutolink(array $node): string
-    {
-        return self::str($node['text'] ?? $node['href'] ?? null);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $node
-     */
-    private static function plainNumber(array $node): string
-    {
-        return is_int($node['n'] ?? null) ? (string)$node['n'] : '';
-    }
-
-    /**
-     * @phpstan-param array<mixed> $node
-     */
-    private static function plainKey(array $node): string
-    {
-        return self::str($node['key'] ?? null);
-    }
-
-    /**
-     * @phpstan-param array<mixed> $node
-     */
-    private static function plainEmpty(array $node): string
-    {
-        return '';
-    }
-
-    /**
-     * @phpstan-param array<mixed> $node
-     */
-    private static function plainInlineExtension(array $node): string
-    {
-        return ($node['name'] ?? null) === 'index' ? '' : self::plain($node['children'] ?? []);
+        return match (true) {
+            $node instanceof Text, $node instanceof Code, $node instanceof LiteralInline, $node instanceof Math => $node->value,
+            $node instanceof SoftBreak, $node instanceof HardBreak => ' ',
+            $node instanceof NonBreakingSpace => "\u{00A0}",
+            $node instanceof Image => $node->alt ?? '',
+            $node instanceof Mention => '@' . $node->target,
+            $node instanceof Tag => '#' . $node->name,
+            $node instanceof SmartPunctuation => $node->glyph,
+            $node instanceof Autolink => $node->text ?? $node->href,
+            $node instanceof CaptionNumber => $node->n === null ? '' : (string)$node->n,
+            $node instanceof Abbreviation => $node->key,
+            default => null,
+        };
     }
 
     /**
@@ -1234,36 +1176,16 @@ final class DataModel
 
     /**
      * @param string $path
-     * @param array<string, mixed> $node
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $parent
      * @param int $index
      *
      * @return \MarkupCarve\Carve\Lint\WalkedNode
      */
-    private function walked(string $path, array $node, string $parent, int $index): WalkedNode
+    private function walked(string $path, AstNode $node, string $parent, int $index): WalkedNode
     {
-        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
-        if ($type === 'comment' && ($node['form'] ?? null) === 'block') {
-            $type = 'comment_block';
-        }
-        $pos = $node['pos'] ?? null;
-        if (is_int($pos)) {
-            $start = $pos >> 32;
-            $end = $pos & 0xFFFFFFFF;
-
-            return new WalkedNode(
-                $node,
-                $path,
-                $parent,
-                $index,
-                $type,
-                $start,
-                $end,
-                $this->context->lineOf($start),
-                $this->context->lineOf($end),
-            );
-        }
-        $pos = Support::pos($node, $this->context);
+        $type = $node instanceof Comment && $node->form === CommentForm::Block ? 'comment_block' : $node->type()->value;
+        $pos = Support::pos($node);
 
         return $pos === null
             ? new WalkedNode($node, $path, $parent, $index, $type)
@@ -1273,10 +1195,10 @@ final class DataModel
                 $parent,
                 $index,
                 $type,
-                $pos['startOffset'],
-                $pos['endOffset'],
-                $pos['startLine'],
-                $pos['endLine'],
+                $pos->startOffset,
+                $pos->endOffset,
+                $pos->startLine,
+                $pos->endLine,
             );
     }
 
@@ -1343,7 +1265,7 @@ final class DataModel
     }
 
     /**
-     * @phpstan-return array{array<string, mixed>, array{int, int}|null, int, int, \stdClass}|null
+     * @phpstan-return array{\MarkupCarve\Carve\Ast\Node, array{int, int}|null, int, int, \stdClass}|null
      */
     private function blockStart(WalkedNode $item, bool $needBounds): ?array
     {
@@ -1351,7 +1273,7 @@ final class DataModel
         $node = $item->node;
         $hasPos = $item->startLine > 0;
         if (
-            $this->plainTableCellGate && !$needBounds && ($node['type'] ?? null) === 'table_cell' && !isset($node['span'])
+            $this->plainTableCellGate && !$needBounds && $node instanceof TableCell && $node->span === null
             && $hasPos && $item->end >= $item->start
             && strcspn($c->source, '<>~?{^', $item->start, $item->end - $item->start) === $item->end - $item->start
         ) {
@@ -1367,7 +1289,7 @@ final class DataModel
         }
         [$start, $end] = $hasPos ? [$item->start, $item->end] : $span;
         // The encoder counts lines from the same offsets, so a node's own start line is the line of its start.
-        $included = $span !== null || (is_array($node['pos'] ?? null) && isset($node['pos']['file']));
+        $included = $span !== null || Support::pos($node)?->file !== null;
         $line = $this->lines[($included ? $c->lineOf($start) : $item->startLine) - 1] ?? null;
         if ($line === null) {
             return null;
@@ -1399,18 +1321,18 @@ final class DataModel
     }
 
     /**
-     * @phpstan-param array<mixed> $node
+     * @phpstan-param \MarkupCarve\Carve\Ast\Node $node
      * @phpstan-param array<mixed>|null $span
      *
      * @phpstan-return array{array<string, mixed>, int, string|null, \stdClass|null}
      */
-    private function blockBounds(WalkedNode $item, array $node, ?array $span, int $start, int $end, stdClass $line, int $quotes): array
+    private function blockBounds(WalkedNode $item, AstNode $node, ?array $span, int $start, int $end, stdClass $line, int $quotes): array
     {
         $c = $this->context;
         $type = $item->type;
         $openerText = null;
         $lastLine = null;
-        $opener = $node['attrs'] ?? null ? $this->openerStart($start, $quotes) : $start;
+        $opener = self::field($node, 'attrs') !== null ? $this->openerStart($start, $quotes) : $start;
         $bounds = [
             'type' => $type,
             'path' => $item->path,
@@ -1431,12 +1353,12 @@ final class DataModel
     }
 
     /**
-     * @phpstan-param array<mixed> $node
+     * @phpstan-param \MarkupCarve\Carve\Ast\Node $node
      * @phpstan-param array<mixed>|null $span
      */
     private function blockRecord(
         WalkedNode $item,
-        array $node,
+        AstNode $node,
         ?array $span,
         int $start,
         int $end,
@@ -1476,7 +1398,7 @@ final class DataModel
             item_owner: $itemOwner,
             parent: $parent,
             index: $item->index,
-            attributed: isset($node['attrs']),
+            attributed: self::field($node, 'attrs') !== null,
             image_line: $type === 'paragraph' && self::imageLine($node),
             after_quote_mark: null,
             prev_type: null,
@@ -1487,9 +1409,9 @@ final class DataModel
     }
 
     /**
-     * @phpstan-param array<mixed> $node
+     * @phpstan-param \MarkupCarve\Carve\Ast\Node $node
      */
-    private function decorateBlockRecord(BlockRecord $record, WalkedNode $item, array $node): void
+    private function decorateBlockRecord(BlockRecord $record, WalkedNode $item, AstNode $node): void
     {
         $c = $this->context;
         $type = $item->type;
@@ -1731,11 +1653,13 @@ final class DataModel
         $nextBound = 0;
         $openBounds = [];
         $colon = [];
+        // The source layout records one view of a claimed node; a fallback copy of its source opens no container.
+        $layout = $this->context->layoutEntries;
         $colonBlocks = array_values(array_filter($pathBlocks, static fn (stdClass $block): bool => in_array(
             $block->type,
             ['div', 'directive', 'admonition', 'figure_group', 'line_block'],
             true,
-        )));
+        ) && is_string($block->path) && isset($layout[$block->path])));
         self::orderBlocks($colonBlocks, 'opener_start', false);
         foreach ($colonBlocks as $block) {
             if (

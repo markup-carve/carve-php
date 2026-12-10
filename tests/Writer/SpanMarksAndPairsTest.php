@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -62,7 +63,7 @@ final class SpanMarksAndPairsTest extends TestCase
     #[DataProvider('spans')]
     public function testImportedSpanIsWrittenWithMarks(string $html, string $source, array $losses): void
     {
-        $result = Carve::importDocument($html, ['from' => 'html']);
+        $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
         $this->assertSame($source, $result->source);
         $paths = [];
         foreach ($result->diagnostics as $entry) {
@@ -84,7 +85,7 @@ final class SpanMarksAndPairsTest extends TestCase
         $tree = [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
 
@@ -113,7 +114,7 @@ final class SpanMarksAndPairsTest extends TestCase
 
     public function testOnlyTheCountsWithoutMarksTakeThemInATableThatHoldsMarks(): void
     {
-        $tree = TreeEncoder::decoded(Carve::parse("| a | < | b |\n| c | d | e |\n| f | g | h |\n| i | j |\n"));
+        $tree = (new ReadonlyInput())->tree(Carve::parse("| a | < | b |\n| c | d | e |\n| f | g | h |\n| i | j |\n", null, false));
         $rows = &$tree['children'][0]['children'][0]['children'];
         $rows[1]['children'] = [$rows[1]['children'][0] + ['colspan' => 2], $rows[1]['children'][2]];
         $rows[2]['children'][1] += ['rowspan' => 2];
@@ -135,7 +136,7 @@ final class SpanMarksAndPairsTest extends TestCase
         $table = static fn (int $columns, array $rows): array => [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
                     'type' => 'table',
@@ -200,7 +201,7 @@ final class SpanMarksAndPairsTest extends TestCase
         $tree = [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => $value]]],
             ],
@@ -217,7 +218,7 @@ final class SpanMarksAndPairsTest extends TestCase
         $tree = [
 
             'type' => 'document',
-            'astVersion' => '2.0',
+            'astVersion' => '3.0',
             'children' => [
                 [
 
@@ -247,7 +248,7 @@ final class SpanMarksAndPairsTest extends TestCase
     private function pairFindings(string $source): array
     {
         $codes = [];
-        foreach (Carve::lint($source, ['upgrade' => true]) as $entry) {
+        foreach (Carve::lint($source, Opts::of(['upgrade' => true])) as $entry) {
             if (in_array($entry->code, self::PAIR_RULES, true)) {
                 $codes[] = $entry->code;
             }

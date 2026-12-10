@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['f760188318dd0470'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['f760188318dd0470'] = function (stdClass $record) : mixed {
         static $pattern = null;
         $a = $record->raw_body ?? null;
         if (!is_string($a)) {
@@ -25,21 +25,21 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['f3679b86cfb1c2fb'] = function (stdClass $record) use (&$functions): mixed {
-        return self::truthy($functions['f760188318dd0470']($record)) ? $this->groups['v'][0] ?? null : -1;
+    $functions['f3679b86cfb1c2fb'] = function (stdClass $record) : mixed {
+        return self::truthy($this->generatedRuleCache['line carve-version-unsupported']['f760188318dd0470']($record)) ? $this->groups['v'][0] ?? null : -1;
     };
-    $functions['484891f4a6970caa'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['484891f4a6970caa'] = function (stdClass $record) : mixed {
         $a = $this->variable('numeric_at', $record);
         $b = $this->groups['v'][0] ?? null;
         return $a === $b;
     };
-    $functions['c018e45d0824debd'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['c018e45d0824debd'] = function (stdClass $record) : mixed {
         return $this->groups['v'][0] ?? null;
     };
-    $functions['b1c2dad93caee862'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['b1c2dad93caee862'] = function (stdClass $record) : mixed {
         return $this->groups['v'][1] ?? null;
     };
-    $functions['30645f20fe32c66f'] = function (stdClass $record) use (&$functions): mixed {
+    $functions['30645f20fe32c66f'] = function (stdClass $record) : mixed {
         $encoded = json_encode(Utf8::repair(self::string(self::sliceValue($record->raw_body ?? null, (self::integer($this->groups['v'][0] ?? null) - self::integer($record->body_start ?? null)), (self::integer($this->groups['v'][1] ?? null) - self::integer($record->body_start ?? null)), true))), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         return substr($encoded, 1, -1);
     };
