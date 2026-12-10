@@ -256,7 +256,7 @@ destinations of the last `render()`:
 
 ```php
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
-use MarkupCarve\Carve\Generated\Option\UrlPolicy;
+use MarkupCarve\Carve\Option\UrlPolicy;
 
 $renderer = new ProseMirrorRenderer(urlPolicy: new UrlPolicy(allow: ['https']));
 $renderer->renderSource('[ok](https://a.example) [no](javascript:alert(1))');
