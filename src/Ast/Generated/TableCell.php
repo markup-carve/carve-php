@@ -197,7 +197,7 @@ final readonly class TableCell extends Node implements Attributed
         $this->dir = $dir;
         $this->lang = $lang;
         $this->scope = $scope;
-        $this->headerIds = $this->validateHeaderIds($headerIds);
+        $this->headerIds = $headerIds === null ? null : $this->validateHeaderIds($headerIds);
         parent::__construct($this->validateId($id));
     }
 

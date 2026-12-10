@@ -17,6 +17,7 @@ final class ImageNotePasses
         private readonly InlineContext $ctx,
         private readonly int $depth,
         private readonly int $mode,
+        private readonly ?InlineCloser $closer = null,
     ) {
     }
 
@@ -27,7 +28,7 @@ final class ImageNotePasses
      */
     public function scan(): array
     {
-        $scanner = new Scanner($this->content, $this->ctx, $this->depth, $this->mode);
+        $scanner = (new Scanner($this->content, $this->ctx, $this->depth, $this->mode))->withCloser($this->closer);
         $tokens = $scanner->scan();
         if ($scanner->noteUnclosed || ($scanner->capHit && $scanner->caretInNote)) {
             $scanner = $this->readNotes($scanner, false);
@@ -64,6 +65,7 @@ final class ImageNotePasses
         if (!$passes->settled) {
             // The passes did not settle within their bound: the last one's reading stands.
             return (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $passes->lastImages))
+                ->withCloser($this->closer)
                 ->withCandidates($passes->lastCandidates, $passes->lastTextNotes);
         }
         $images = $passes->images;
@@ -76,7 +78,7 @@ final class ImageNotePasses
         }
         $capped = $first->capHit;
 
-        return (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $images))->withNotePlan(
+        return (new Scanner($this->content, $this->ctx, $this->depth, $this->mode, $images))->withCloser($this->closer)->withNotePlan(
             // Past the cap the passes settled which notes close; the capped closes would add others.
             $capped ? [] : $first->caretCloses,
             $open->caretCloses,

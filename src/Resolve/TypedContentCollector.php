@@ -295,9 +295,13 @@ final class TypedContentCollector
             if (!$row->isRow) {
                 continue;
             }
-            $this->reserveAttrs($row->attrs);
+            if ($row->attrs !== null) {
+                $this->reserveAttrs($row->attrs);
+            }
             foreach ($row->cells as $cell) {
-                $this->reserveAttrs($cell->attrs);
+                if ($cell->attrs !== null) {
+                    $this->reserveAttrs($cell->attrs);
+                }
                 if ($cell->joined) {
                     for ($at = 0, $count = count($cell->lines); $at + 1 < $count; $at += 2) {
                         $this->add($out, $leaf, [$cell->lines[$at], $cell->lines[$at + 1]], Scanner::CELL);

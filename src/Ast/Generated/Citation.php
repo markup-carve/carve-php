@@ -248,7 +248,7 @@ final readonly class Citation extends Node implements Attributed
         }
         $this->prefix = $prefix;
         $this->locator = $locator;
-        $this->suffix = $this->validateSuffix($suffix);
+        $this->suffix = $suffix === null ? null : $this->validateSuffix($suffix);
         $this->mode = $mode;
         if ($number !== null && $number < 0) {
             throw new InvalidArgumentException('Invalid number');
@@ -258,13 +258,7 @@ final readonly class Citation extends Node implements Attributed
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
-        if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
-        }
-        if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
-        }
-        $this->segments = $segments;
+        $this->segments = $segments === null ? null : $this->validateSegments($segments);
         $this->metadata = $metadata;
         $this->dir = $dir;
         $this->lang = $lang;
@@ -709,6 +703,25 @@ final readonly class Citation extends Node implements Attributed
         }
 
         return $suffix;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
+     */
+    private function validateSegments(?array $segments): ?array
+    {
+        if ($segments !== null && !array_is_list($segments)) {
+            throw new InvalidArgumentException('Invalid segments');
+        }
+        if ($segments !== null) {
+            ListValidator::elements($segments, Position::class);
+        }
+
+        return $segments;
     }
 
     private function validateId(?string $id): ?string

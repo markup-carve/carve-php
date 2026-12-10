@@ -22,11 +22,12 @@ use function strlen;
 final class TypedPositions
 {
     /**
-     * Lines the cursor steps over one by one before it searches.
+     * Lines the cursor steps over one by one before it searches: a container closes a few lines below its start, often
+     * more than four, and a step costs a fraction of a search.
      *
      * @var int
      */
-    private const STEPS = 4;
+    private const STEPS = 12;
 
     /**
      * Bytes `scan()` reads past the line it was asked for.
