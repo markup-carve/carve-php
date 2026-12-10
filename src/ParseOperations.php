@@ -593,7 +593,7 @@ trait ParseOperations
             if ($keep) {
                 SnippetExpander::expand($doc, $opts->roundtrip, $opts->extensions === [], $origins);
             }
-            $facts = Resolver::resolve($doc, $source, $opts, $keep, $findings)->facts;
+            $facts = Resolver::resolve($doc, $source, $opts, $keep, $findings, $keep)->facts;
             // Only an abbreviation of the parse or a node of an extension can carry an expansion.
             if (!$keep && ($opts->extensions !== [] || $tally->abbreviation)) {
                 TreeEncoder::limitParsedExpansions($doc, strlen($source));

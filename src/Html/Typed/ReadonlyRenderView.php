@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\ChildListRewriter;
+use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
 use MarkupCarve\Carve\Ast\Generated\CitationGroup;
@@ -27,6 +29,7 @@ use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
 use MarkupCarve\Carve\Extension\ClaimScan;
 use MarkupCarve\Carve\Extension\SlotCopies;
+use MarkupCarve\Carve\Extension\UnresolvedClaim;
 use MarkupCarve\Carve\Extension\View\ViewRewrite;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Options as TypedOptions;
@@ -221,6 +224,10 @@ final class ReadonlyRenderView
         }
         $tree = $parse->parse($source, true)->tree;
 
+        // C2-X-032: the parse resolved the fallback; the render resolves the children and slots a renderer claims.
+        if ($this->rendersAny($tree, $opts)) {
+            return $this->unparsed($tree, $opts);
+        }
         if ($this->takes($opts)) {
             return $this->json($tree, $opts, $source, TypedSources::origin($tree)->snippets ?? true) ?? $this->unparsed($tree, $opts);
         }
@@ -249,6 +256,67 @@ final class ReadonlyRenderView
             : $tree;
 
         return $view === null || $opts->headingShift === 0 ? $view : $this->shiftedView($view, $opts->headingShift);
+    }
+
+    /**
+     * The view of a source parse whose slot copies hold resolve results (`SlotCopies::Resolved`): the children and slots
+     * of each extension node keep the state `parse()` leaves them in, and the render resolves again those a renderer
+     * claims (C2-X-032), so a source hands over the view its parse does.
+     *
+     * @return \MarkupCarve\Carve\Ast\Generated\Document|null Null for the engine path.
+     */
+    public function ofResolvedParse(Document $tree, Options $opts, string $source): ?Document
+    {
+        if ($opts->extensions === []) {
+            return $this->ofParsed($tree, $opts, $source);
+        }
+        $copies = (new ChildListRewriter($this->parseCopies(...)))->document($tree);
+        if (!$this->rendersAny($copies, $opts)) {
+            return $this->ofParsed($copies, $opts, $source);
+        }
+        $view = $this->resolvedAgain($copies, $opts, new TypedViewOrigins(), $opts->roundtrip);
+
+        return $view === null || $opts->headingShift === 0 ? $view : $this->shiftedView($view, $opts->headingShift);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $items
+     * @param \MarkupCarve\Carve\Ast\ChildSlot $slot
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function parseCopies(array $items, ChildSlot $slot): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            // A core inline extension no extension claims has no fallback: its children are its resolved view.
+            $copies = ($item instanceof BlockExtension || $item instanceof InlineExtension)
+                && $item->fallback !== null && ($item->children !== [] || $item->slots !== null);
+            $out[] = $copies
+                ? (new ChildListRewriter($this->unresolved(...), [ChildSlot::Fallback], enter: static fn (): bool => false))->rewrite($item)
+                : $item;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $items
+     * @param \MarkupCarve\Carve\Ast\ChildSlot $slot
+     *
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    private function unresolved(array $items, ChildSlot $slot): array
+    {
+        return array_map(static fn (Node $item): Node => (new UnresolvedClaim($item))->view, $items);
+    }
+
+    /**
+     * Whether a renderer of the options claims an extension node of the tree.
+     */
+    private function rendersAny(Document $tree, Options $opts): bool
+    {
+        return $opts->rendered !== [] && (new TypedExtensionView($opts->rendered))->rendersAny($tree);
     }
 
     /**

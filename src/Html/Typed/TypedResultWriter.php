@@ -8,11 +8,13 @@ use Generator;
 use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\CaptionNumber;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\FootnoteRef;
 use MarkupCarve\Carve\Ast\Generated\Heading;
 use MarkupCarve\Carve\Ast\Generated\Image;
+use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Generated\InlineFootnote;
 use MarkupCarve\Carve\Ast\Generated\Link;
 use MarkupCarve\Carve\Ast\Generated\Math;
@@ -20,6 +22,7 @@ use MarkupCarve\Carve\Ast\Generated\Xref;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Resolve\ResolveResults;
+use WeakMap;
 
 /**
  * Writes the results of a TypedResolution into the nodes of the view it resolved, as the engine's resolve stage
@@ -30,17 +33,33 @@ use MarkupCarve\Carve\Resolve\ResolveResults;
 final class TypedResultWriter
 {
     /**
+     * The extension nodes written with their walked lists already, which the rewriter does not enter again.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true>
+     */
+    private WeakMap $written;
+
+    /**
      * @param \MarkupCarve\Carve\Html\Typed\TypedResolution $resolution
      * @param \MarkupCarve\Carve\Resolve\ResolveResults|null $unvisited Clears the results of a node the resolve did not
      *   visit; null keeps them as the tree holds them.
      */
     public function __construct(private readonly TypedResolution $resolution, private readonly ?ResolveResults $unvisited = null)
     {
+        $this->written = new WeakMap();
     }
 
     public function document(Document $view): Document
     {
-        return (new ChildListRewriter($this->resolvedList(...)))->document($view);
+        return $this->rewriter([])->document($view);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\ChildSlot> $skip
+     */
+    private function rewriter(array $skip): ChildListRewriter
+    {
+        return new ChildListRewriter($this->resolvedList(...), $skip, enter: fn (Node $node): bool => !isset($this->written[$node]));
     }
 
     /**
@@ -85,6 +104,9 @@ final class TypedResultWriter
         if (!$resolution->visited($node)) {
             return $this->unvisited?->cleared($node) ?? $node;
         }
+        if ($node instanceof BlockExtension || $node instanceof InlineExtension) {
+            return $this->extension($node);
+        }
 
         return match (true) {
             $node instanceof FootnoteRef, $node instanceof InlineFootnote => $this->note($node, $resolution->noteNumber($node)),
@@ -93,6 +115,22 @@ final class TypedResultWriter
             $node instanceof Image => $this->image($node),
             default => $this->numbered($node),
         };
+    }
+
+    /**
+     * C2-X-032: only the lists the resolve walked take its results; the other view keeps the results the tree holds.
+     */
+    private function extension(BlockExtension|InlineExtension $node): Node
+    {
+        // A parse clears the results outside the views, so it rewrites every list.
+        $skip = $this->unvisited === null ? $this->resolution->unwalked($node) : [];
+        if ($skip === []) {
+            return $node;
+        }
+        $out = $this->rewriter($skip)->rewrite($node);
+        $this->written[$out] = true;
+
+        return $out;
     }
 
     private function note(FootnoteRef|InlineFootnote $node, ?int $number): FootnoteRef|InlineFootnote

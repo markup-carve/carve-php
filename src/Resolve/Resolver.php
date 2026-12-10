@@ -297,11 +297,27 @@ final class Resolver
      * @param \MarkupCarve\Carve\Options $opts
      * @param bool $keep Keep the walk's lists as Facts for HtmlRenderer::render().
      * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings Where duplicates are reported (C2-B-085, C2-A-039).
+     * @param bool $source `$doc` is the parse of a source this render reads.
      *
      * @return self
      */
-    public static function resolve(Node $doc, ?string $s, Options $opts, bool $keep = false, ?Findings $findings = null): self
-    {
+    public static function resolve(
+        Node $doc,
+        ?string $s,
+        Options $opts,
+        bool $keep = false,
+        ?Findings $findings = null,
+        bool $source = false,
+    ): self {
+        if ($source && $opts->rendered !== [] && $opts->extensions !== []) {
+            // C2-X-032: a source renders as its parse, which reads no renderer and resolves the fallback of an extension
+            // node; the render then resolves the children and slots a renderer claims and keeps the fallback as the
+            // parse left it, as it does for a `parse()` result.
+            $parse = clone $opts;
+            $parse->rendered = [];
+            self::run($doc, $s, $parse, false, null, null);
+        }
+
         return self::run($doc, $s, $opts, $keep, $findings, null);
     }
 

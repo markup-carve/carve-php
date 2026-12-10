@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Generated\Caption;
 use MarkupCarve\Carve\Ast\Generated\CodeBlock;
 use MarkupCarve\Carve\Ast\Generated\InlineExtension;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use WeakMap;
 
@@ -82,6 +84,43 @@ final class TypedExtensionView
         }
 
         return $fence;
+    }
+
+    /**
+     * The lists of `$node` a walk did not enter: its fallback where it was walked through its children and slots, else
+     * those two. A captioned fence is walked through both, and a node with no fallback through its children and slots.
+     *
+     * @return list<\MarkupCarve\Carve\Ast\ChildSlot>
+     */
+    public function unwalked(BlockExtension|InlineExtension $node): array
+    {
+        if ($node->fallback === null || $node instanceof BlockExtension && $this->captionedFence($node)?->caption !== null) {
+            return [];
+        }
+        if (isset($this->slotKids[$node]) || $this->renderer($node) !== null) {
+            return [ChildSlot::Fallback];
+        }
+
+        return [ChildSlot::Children, ChildSlot::Slots];
+    }
+
+    /**
+     * Whether a renderer is registered for an extension node of the tree that holds children or slots, the view a
+     * parse leaves unresolved.
+     */
+    public function rendersAny(Node $tree): bool
+    {
+        foreach ((new NodeWalker($tree))->walk() as $node) {
+            if (
+                ($node instanceof BlockExtension || $node instanceof InlineExtension)
+                && ($node->children !== [] || $node->slots !== null)
+                && $this->renderer($node) !== null
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function isSlotKid(Node $node): bool
