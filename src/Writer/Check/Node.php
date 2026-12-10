@@ -54,6 +54,18 @@ final class Node
     private ?string $print = null;
 
     /**
+     * C2-W-145: the rows of the written tree that take marks, shared by the views below the document view.
+     */
+    private ?SpanMarkRows $marks = null;
+
+    /**
+     * The cells of a marked row with its marks, made on first use.
+     *
+     * @var list<\MarkupCarve\Carve\Writer\Check\Node>|null
+     */
+    private ?array $marked = null;
+
+    /**
      * The read layer the views share; it holds no state of a comparison.
      */
     private static ?NodeRead $reader = null;
@@ -192,9 +204,14 @@ final class Node
     /**
      * The view of a written readonly node at `$path`; `$prints` was made for written nodes.
      */
-    public static function mirrorReadonly(ReadonlyNode $node, ReadbackPrint $prints, string $path = ''): self
-    {
+    public static function mirrorReadonly(
+        ReadonlyNode $node,
+        ReadbackPrint $prints,
+        string $path = '',
+        ?SpanMarkRows $marks = null,
+    ): self {
         $mirror = self::view($node, $prints, $path);
+        $mirror->marks = $marks;
         // A written node's position record is a field, not a read-back offset.
         $mirror->start = null;
         $mirror->end = null;
@@ -231,7 +248,7 @@ final class Node
             if ($field instanceof ReadonlyNode) {
                 $slots[$name] = [
                     $this->prints !== null && $this->prints->written
-                    ? self::mirrorReadonly($field, $this->prints, "{$this->path}/{$name}")
+                    ? self::mirrorReadonly($field, $this->prints, "{$this->path}/{$name}", $this->marks)
                     : self::view($field, $this->prints, $name === 'caption' ? "{$this->path}/caption" : ''),
                 ];
             } elseif (is_array($field) && $field !== [] && array_is_list($field) && $field[0] instanceof ReadonlyNode) {
@@ -241,7 +258,7 @@ final class Node
                 foreach ($field as $at => $child) {
                     if ($child instanceof ReadonlyNode) {
                         $list[] = $written !== null
-                            ? self::mirrorReadonly($child, $written, "{$this->path}/{$name}/{$at}")
+                            ? self::mirrorReadonly($child, $written, "{$this->path}/{$name}/{$at}", $this->marks)
                             : self::view($child, $this->prints);
                     }
                 }
@@ -362,6 +379,35 @@ final class Node
     public function children(): array
     {
         return $this->slot('children') ?? [];
+    }
+
+    /**
+     * The children the comparison reads: the cells of a row with the marks C2-W-145 adds (carve-js `addSpanMarks`), the
+     * children otherwise.
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    public function compared(): array
+    {
+        $cells = $this->marks?->rows[$this->path] ?? null;
+        if ($cells === null || $this->prints === null) {
+            return $this->children();
+        }
+        if ($this->marked === null) {
+            $own = [];
+            foreach ($this->children() as $child) {
+                $own[$child->path] = $child;
+            }
+            $this->marked = [];
+            foreach ($cells as [$cell, $path]) {
+                $child = $own[$path] ?? null;
+                $this->marked[] = $child !== null && $child->read === $cell
+                    ? $child
+                    : self::mirrorReadonly($cell, $this->prints, $path, $this->marks);
+            }
+        }
+
+        return $this->marked;
     }
 
     /**
@@ -511,7 +557,7 @@ final class Node
      */
     public function print(): string
     {
-        return $this->print ??= $this->read !== null && $this->prints !== null
+        return $this->print ??= $this->read !== null && $this->prints !== null && !$this->marks?->holds($this->path)
             ? $this->prints->printNode($this->read)
             : TreeEquality::fingerprint($this->toArray());
     }
@@ -538,9 +584,14 @@ final class Node
             unset($node['pos']);
         }
         foreach ($this->slotLists() as $name => $list) {
+            $list = $name === 'children' ? $this->compared() : $list;
             $node[$name] = $name === 'caption' && count($list) === 1 && $list[0]->path === "{$this->path}/caption"
                 ? $list[0]->toArray()
                 : array_map(static fn (self $child): array => $child->toArray(), $list);
+        }
+        // An empty node list has no slot, but the array form holds it.
+        if ($this->read !== null && !array_key_exists('children', $node) && $this->hasChildren()) {
+            $node['children'] = [];
         }
         if ($position !== null) {
             $node['pos'] = $position;

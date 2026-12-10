@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\AffectedLeaves;
 use MarkupCarve\Carve\Writer\Check\Compare;
 use MarkupCarve\Carve\Writer\Check\Node;
+use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
 use MarkupCarve\Carve\Writer\Check\WriterState;
 
 /**
@@ -366,6 +367,8 @@ trait WriteLocalAndUnspelledRepair
         $document = Node::mirrorReadonly(
             $tree,
             new ReadbackPrint(new ReadonlyInput(kinds: true, positions: $positions, nodeIds: false), written: true),
+            '',
+            SpanMarkRows::of($this->nodeRead, $tree),
         );
         $nodes = $document->children();
         [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children, $options);

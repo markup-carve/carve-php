@@ -306,7 +306,7 @@ trait CompareRules6
                 if ($row->kind !== NodeType::TableRow) {
                     continue;
                 }
-                foreach ($row->children() as $cell) {
+                foreach ($row->compared() as $cell) {
                     if ($cell->field('span') !== null) {
                         return true;
                     }
@@ -390,7 +390,7 @@ trait CompareRules6
         if ($e->kind === NodeType::Table && $this->compareRegrouped($e, $a)) {
             return;
         }
-        $this->compareBlocks($e->children(), $a->children(), $e, $absorbed);
+        $this->compareBlocks($e->compared(), $a->children(), $e, $absorbed);
     }
 
     private function compareSlots(Node $e, Node $a): void
