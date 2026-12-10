@@ -278,17 +278,42 @@ trait CompareRules7
      *
      * @throws \LogicException
      */
-    public static function compareGroup(WriterState $w, Node $document, array $group, string $source, bool $first): Check
-    {
+    public static function compareGroup(
+        WriterState $w,
+        Node $document,
+        array $group,
+        string $source,
+        bool $first,
+        bool $stageB = false,
+        ?Node $parsed = null,
+        bool $rescueRound = false,
+    ): Check {
         $check = new Check($w);
+        $check->stageB = $stageB;
+        $check->rescueRound = $rescueRound;
         $check->source = $source;
-        $parsed = self::parseChunk($w, $source);
+        if ($stageB && $parsed === null) {
+            // The parse of the last comparison goes before the next one is read, so two long parses never stand together.
+            $w->parsed = null;
+        }
+        $parsed ??= self::parseChunk($w, $source);
         $w->parsed = $parsed;
+        if ($stageB && $w->roundState()->groupEqual($group, $parsed->children())) {
+            $check->readsBack = true;
+
+            return $check;
+        }
         if ($check->compare()->escapeTableCloser($w, $group, $parsed)) {
             return $check;
         }
         $check->compare()->compareBlocks($group, $parsed->children(), $document);
         $check->compare()->escapeOpeners($parsed, $first ? 1 : 2);
+        StageBLines::placeOpenedLineEscapes($check);
+        if ($stageB) {
+            // The procedure keeps the result of each comparison but not its parse, which the writer's state holds.
+            $check->parsed = [];
+            $check->around = [];
+        }
         if (
             getenv('CARVE_COUNTER_CHECK') === '1' && $first && count($group) === 1
             && $group[0]->kind === NodeType::Paragraph && count($parsed->children()) === 1

@@ -15,7 +15,8 @@ final class FootnoteLinkRepairTest extends TestCase
     public function testWholeTrialKeepsPriorKindEscapesInsideAFootnote(): void
     {
         $source = "[^n]: {\n`a`{l}[[`]\n- * ]()```[```";
-        $expected = "[^n]: {\n  `a`{l}[[\\`]\n  \\- \\* ]()`[`\n";
+        // C2-W-088 Stage B (carve#7872): no candidate reads back, so the group keeps its authored source.
+        $expected = $source . "\n";
 
         $result = Carve::formatWithDiagnostics($source);
 

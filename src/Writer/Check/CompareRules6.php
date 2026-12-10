@@ -423,6 +423,10 @@ trait CompareRules6
         if ($lead?->kind !== NodeType::Text || !str_starts_with($lead->value ?? '', '[') || !$this->escapeAt($lead, 0)) {
             return false;
         }
+        // C2-W-088 Stage B: the box opener is a reported construct, so every `[` of its leaf block takes the bulk escape.
+        if ($this->c->stageB) {
+            Check::add($this->c->constructs, $this->c->last());
+        }
         $this->c->boxed = $lead;
         $this->c->misaligned = true;
 
@@ -467,7 +471,7 @@ trait CompareRules6
             $outerStop = $this->c->stopNode;
             $this->c->stopNode = null;
             $this->compareInlines($e->children(), $a->children(), $e);
-            if ($this->c->stopNode !== null && $this->c->w->kindRounds) {
+            if (($this->c->stageB && isset(self::LEAF_BLOCKS[$e->type])) || ($this->c->stopNode !== null && $this->c->w->kindRounds)) {
                 $this->c->unheld()->report($a);
             }
             $this->c->stopNode = $outerStop ?? $this->c->stopNode;

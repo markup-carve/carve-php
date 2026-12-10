@@ -150,6 +150,7 @@ final class Smart
             if ($held) {
                 foreach (array_slice($this->c->escapes, $before) as $escape) {
                     Check::add($this->c->behind, $escape);
+                    $this->c->behindOwners[spl_object_id($escape)] = $prior;
                 }
             }
         }
@@ -188,7 +189,7 @@ final class Smart
     /**
      * The bracket of the sigil opener `:name[` at the start of `next` while it is bare, or -1.
      */
-    private function sigilBracket(Node $next): int
+    public function sigilBracket(Node $next): int
     {
         $value = $next->value ?? '';
         if (($value[0] ?? '') !== ':') {

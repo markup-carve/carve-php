@@ -28,10 +28,7 @@ final class WriterClauseCasesTest extends TestCase
      * @var array<string, string>
      */
     private const KNOWN_FAIL = [
-        'CC-1566' => 'C2-W-088 writer escape parity at the new spec pin',
-        'CC-1568' => 'C2-W-088 writer escape parity at the new spec pin',
         'CC-2627' => 'carve#6579 Stage B writer escape',
-        'CC-2637' => 'C2-W-088 capped bracket pairing at the new spec pin',
         'CC-3095' => 'C2-W-088 capped bracket pairing at the new spec pin',
         'CC-3105' => 'C2-W-088 quoted attribute escape at the new spec pin',
         'CC-3119' => 'C2-W-088 star opener at the new spec pin',
@@ -39,7 +36,6 @@ final class WriterClauseCasesTest extends TestCase
         'CC-3123' => 'C2-W-125 backtick pairing at the new spec pin',
         'CC-3295' => 'carve-php#6345 braced emphasis escapes (waits for carve#6579)',
         'CC-3432' => 'carve#6579 Stage B writer escape (carve#7872 kind rescue)',
-        'CC-3439' => 'carve#6579 Stage B writer escape (carve#7900 carve-php line)',
         'CC-3442' => 'carve#6579 Stage B writer escape (carve#7879 kind rescue after the authored fallback)',
         'CC-3453' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
         'CC-3454' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',

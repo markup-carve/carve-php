@@ -19,6 +19,7 @@ final class Respell
 {
     use RespellProbes;
     use RespellCrossings;
+    use RespellStageB;
 
     /**
      * The rounds of one probe: past it, the step runs again in the next round of the writer.
@@ -84,6 +85,9 @@ final class Respell
      */
     public function respell(array $es, int $i): bool
     {
+        if ($this->c->stageB) {
+            return $this->tableRepair($es, $i);
+        }
         $e = $es[$i];
         // A node that the writer reported as lost when it wrote it reads back as something else (C2-W-124).
         if ($this->c->w->isLost($e) || $this->c->compare()->holdsLostBreak($e)) {
@@ -655,8 +659,15 @@ final class Respell
     private function escapeAfter(array $es, int $i): bool
     {
         $next = Compare::textAt($es, $i + 1);
+        if ($next === null || !$this->c->compare()->escapeAt($next, 0)) {
+            return false;
+        }
+        // Stage B drops these when the bare parse reports a kind, whose bulk escape repairs the node (carve#7701).
+        if ($this->c->stageB) {
+            $this->c->behindOwners[spl_object_id($this->c->last())] = $es[$i];
+        }
 
-        return $next !== null && $this->c->compare()->escapeAt($next, 0);
+        return true;
     }
 
     /**

@@ -11,9 +11,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * carve-php#5964, C2-W-125 case five: the repair rounds read the brackets of link text bare in their first round only,
- * then every lone link bracket takes its backslash at once (carve-js `linkFallback`). A document with reference keys
- * keeps the plan rule of #5946 off, so its paragraphs of such links go to the rounds. Outputs are carve-js `next2`.
+ * carve-php#5964, C2-W-125 case five: paragraphs of links whose text holds lone brackets, in documents with reference
+ * keys (the plan rule of #5946 stays off). Under the Stage B escape procedure of carve#6579 the reported lone link
+ * brackets take their backslash in bulk. Outputs are current carve-js.
  */
 final class CaseFiveRoundsTest extends TestCase
 {
@@ -45,8 +45,8 @@ final class CaseFiveRoundsTest extends TestCase
     public static function trees(): array
     {
         return [
-            'a link the bare text breaks' => ["[e\\]\\[f](x)[[`c` [g\\]{h}](x)\n", "[e\\]\\[f](x)[[`c` [g\\]{h}](x)\n"],
-            'an opener inside strong' => ["*\\[a [b\\] c](x)*[b\\]](x)\n\n[r]: /u\n", "*[a [b\\] c](x)*[b\\]](x)\n\n[r]: /u\n"],
+            'a link the bare text breaks' => ["[e\\]\\[f](x)[[`c` [g\\]{h}](x)\n", "[e\\]\\[f](x)\\[\\[`c` [g\\]{h}](x)\n"],
+            'an opener inside strong' => ["*\\[a [b\\] c](x)*[b\\]](x)\n\n[r]: /u\n", "*\\[a [b\\] c](x)*[b\\]](x)\n\n[r]: /u\n"],
         ];
     }
 

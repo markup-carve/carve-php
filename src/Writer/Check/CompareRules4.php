@@ -426,11 +426,8 @@ trait CompareRules4
             }
             $this->c->parsed = $as;
             $this->c->parsedAt = $at->j;
-            if ($this->c->respell()->respell($es, $at->i)) {
-                return $this->stepOver($es, $as, $at);
-            }
 
-            return $this->stepOverLost($e, $es, $as, $at);
+            return $this->c->stageB ? $this->mismatchedStageB($e, $es, $as, $at) : $this->mismatchedNode($e, $es, $as, $at);
         }
         if ($this->isLostCode($es[$at->i + 1] ?? null)) {
             // C2-W-112: the code spans behind this one were written into it and reported.
@@ -497,6 +494,41 @@ trait CompareRules4
         $taken = new Taken($a->start + strlen($own), 0, '');
 
         return $this->loseInto($es, $as, $at, $taken, $a->end);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     */
+    private function mismatchedNode(Node $e, array $es, array $as, Cursor $at): bool
+    {
+        if ($this->c->respell()->respell($es, $at->i)) {
+            return $this->stepOver($es, $as, $at);
+        }
+
+        return $this->stepOverLost($e, $es, $as, $at);
+    }
+
+    /**
+     * A node the writer reported lost is stepped over; a confirmed loss may still be followed by another node in the same parsed text.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     */
+    private function mismatchedStageB(Node $e, array $es, array $as, Cursor $at): bool
+    {
+        if ($this->c->w->isLost($e)) {
+            return $this->stepOver($es, $as, $at) || $this->stepOverLost($e, $es, $as, $at);
+        }
+        $losses = count($this->c->losses);
+        if ($this->c->respell()->respell($es, $at->i)) {
+            return $this->stepOver($es, $as, $at);
+        }
+        if (count($this->c->losses) > $losses && $this->stepOver($es, $as, $at)) {
+            return true;
+        }
+
+        return $this->stepOverLost($e, $es, $as, $at);
     }
 
     /**

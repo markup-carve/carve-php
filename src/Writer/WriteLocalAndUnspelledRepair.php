@@ -389,7 +389,7 @@ trait WriteLocalAndUnspelledRepair
             new ReadbackPrint(new ReadonlyInput(kinds: true, positions: $positions, nodeIds: false), written: true),
         );
         $nodes = $document->children();
-        [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children);
+        [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children, $options);
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         $joined = '';
         $at = 0;
@@ -400,6 +400,7 @@ trait WriteLocalAndUnspelledRepair
         $verbatimIndex = $this->layoutIndex($this->verbatimLayout);
         $authored = $this->authoredSource($layout);
         $sourceBytes = $authored !== null ? strlen($authored) : 0;
+        $blockSpans = $this->blockSpans($layout);
         $planWhy = $this->passesPlanWhy($tree, $layout, $options, $children, $nodes, $authored);
         $charged = 0;
         $rewritten = 0;
@@ -429,7 +430,10 @@ trait WriteLocalAndUnspelledRepair
                 $authored,
                 $planWhy,
             );
-            $w->passes()->writeGroup($document, array_slice($nodes, $first, $last - $first + 1), !$written);
+            $groupNodes = array_slice($nodes, $first, $last - $first + 1);
+            $w->passes()->writeGroup($document, $groupNodes, !$written);
+            $span = [$blockSpans["/children/{$first}"][0] ?? null, $blockSpans["/children/{$last}"][1] ?? null];
+            $this->deferredKindRescue($w, $groupNodes, !$written, $authored, $span);
             $charged = $w->shared->chars;
             $rewritten = $w->shared->rewritten;
             $lost = $lost || $w->lost !== [];
@@ -444,6 +448,105 @@ trait WriteLocalAndUnspelledRepair
         }
 
         return [$joined . substr($bare, $at), $lost, $refused];
+    }
+
+    /**
+     * C2-W-088 (carve#7872): a group the Stage B fallback left with a loss keeps it where its authored source reads back,
+     * which the document write then settles; only where it does not, the deferred kind rescue runs, and a rescue that
+     * reads back takes the losses back.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param string|null $authored
+     * @param array{int|null, int|null} $span The byte span of the group's blocks in the authored source.
+     */
+    private function deferredKindRescue(Check\WriterState $w, array $group, bool $first, ?string $authored, array $span): void
+    {
+        if ($w->lost === []) {
+            $w->deferredRescue = null;
+
+            return;
+        }
+        // The document write settles a loss with the authored leaves first, then the authored group; the kind rescue
+        // waits for both to fail.
+        if ($authored !== null && $this->authoredGroupLines($w, $group, $first, $authored, $span) !== null) {
+            $w->deferredRescue = null;
+
+            return;
+        }
+        if ($w->deferredRescue !== null && $w->passes()->deferredKindRescue($group, $first)) {
+            $w->lossLog = [];
+            $w->lost = [];
+            $w->lostKeys = [];
+        }
+    }
+
+    /**
+     * The lines of the authored source of the group's blocks where they read back as the group (carve-js
+     * `authoredGroupReadsBack`), else null.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param string $authored
+     * @param array{int|null, int|null} $span
+     *
+     * @return list<string>|null
+     */
+    private function authoredGroupLines(Check\WriterState $w, array $group, bool $first, string $authored, array $span): ?array
+    {
+        [$start, $end] = $span;
+        if ($start === null || $end === null || $start < 0 || $end > strlen($authored) || $end <= $start) {
+            return null;
+        }
+        $text = str_replace("\r\n", "\n", substr($authored, $start, $end - $start));
+        // C2-W-016: a CR at a line end has no writer spelling, even in an authored fallback.
+        if (preg_match('/\r[ \t]*(?:\n|$)/', $text) === 1) {
+            return null;
+        }
+        $written = $w->lines;
+        $lines = explode("\n", preg_replace('/\n$/', '', $text) ?? $text);
+        $same = count($lines) === count($written);
+        foreach ($lines as $at => $line) {
+            $lines[$at] = self::authoredLine($line, $same ? $written[$at] : null);
+        }
+        $parsed = Check\Compare::parseChunk($w, ($first ? '' : "\n") . implode("\n", $lines) . "\n");
+
+        return $w->roundState()->groupEqual($group, $parsed->children()) ? $lines : null;
+    }
+
+    /**
+     * An authored line as the fallback writes it: no blank ends it but the one space of a hard break behind an odd run of
+     * backslashes, and where it differs from the written line only in one run of spaces the written line stands.
+     */
+    private static function authoredLine(string $line, ?string $written): string
+    {
+        $core = $written === null ? null : rtrim($written, " \t");
+        if (
+            $written !== null && $core !== null && preg_match('/[ \t]$/', $written) === 1
+            && str_ends_with(rtrim($line, " \t"), $core)
+        ) {
+            return $line;
+        }
+        $trimmed = preg_replace_callback(
+            '/(\\\\*)[ \t]+$/',
+            static fn (array $match): string => strlen($match[1]) % 2 === 0 ? $match[1] : $match[1] . ' ',
+            $line,
+        ) ?? $line;
+        if ($written === null) {
+            return $trimmed;
+        }
+        $mismatch = 0;
+        $length = min(strlen($trimmed), strlen($written));
+        while ($mismatch < $length && $trimmed[$mismatch] === $written[$mismatch]) {
+            $mismatch++;
+        }
+        if ($mismatch === 0) {
+            return $trimmed;
+        }
+
+        return ltrim(substr($trimmed, $mismatch), " \t") === ltrim(substr($written, $mismatch), " \t") ? $written : $trimmed;
     }
 
     private function groupFormAfterGap(string $form, string $between): string

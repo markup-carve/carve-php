@@ -59,8 +59,8 @@ final class SpanCloserDropsOpenerTest extends TestCase
             'star and letter behind a braced strong in link text' => ['[{*\\{*b*}*a}](u)', '[{*\\{*b*}*a}](u)'],
             'star and letter behind a braced strong in an underline' => ['{_{*\\{*b*}*a}_}', '{_{*\\{*b*}*a}_}'],
             'slash and letter behind a braced emphasis in an emphasis' => ['{/{/\\{/b/}/a}/}', '{/{/\\{/b/}\\/a}/}'],
-            'strong ending in a brace and its mark beside stars' => ['{**{*b\\{**}**}', '{*\\*{*b{\\**}**}'],
-            'braced emphasis opener beside escaped stars' => ['{*{/\\*{/ /\\*/}*}', '{*\\{\\/\\*{/ \\/\\*/}*}'],
+            'strong ending in a brace and its mark beside stars' => ['{**{*b\\{**}**}', '{**{*b\\{**}**}'],
+            'braced emphasis opener beside escaped stars' => ['{*{/\\*{/ /\\*/}*}', '{*\\{/\\*{/ /\\*/}*}'],
         ];
     }
 

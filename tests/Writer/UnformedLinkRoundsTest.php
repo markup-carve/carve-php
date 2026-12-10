@@ -10,8 +10,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-W-088, C2-W-125: a construct the parse reads inside a link that did not form is reported (carve#6802), the lone
- * link brackets of the link fallback are no logged trials, and a bracketed node that ends early cuts its list.
+ * C2-W-088, C2-W-125: a construct the parse reads inside a link that did not form is reported (carve#6802), and a
+ * bracketed node that ends early cuts its list. Expected outputs are current carve-js (Stage B, carve#6579).
  */
 final class UnformedLinkRoundsTest extends TestCase
 {
@@ -23,21 +23,30 @@ final class UnformedLinkRoundsTest extends TestCase
         return [
             'footnote reference inside a collapsed label' => [
                 "\\[^[\\` [`[[^]]\\]][]\\[\n",
-                "\\[^[\\` [`[[^]]\\]][]\\[\n",
+                "\\[^[\\` [`[[^]]\\]][][\n",
                 true,
             ],
-            // Under normalize this shape still differs from carve-js, as before this change.
             'note that ends early before text brackets' => [
                 "\\[^[\\`[`[[^]a\\[]][]][\\[\n",
-                "\\[^[\\`[`[[^]a\\[]][]]\\[[\n",
+                "\\[^[\\`[`[[^]a\\[]][]][[\n",
                 false,
             ],
+            // Under normalize the trailing backslash stays, as in carve-js (see the test below).
             'code span inside a collapsed label' => [
                 "\\[^[\\`[`]`[[^]\\[]][]\\[\n",
-                "\\[^[\\`[`]`[[^]\\[]][]\\[\n",
-                true,
+                "\\[^[\\`[`]`[[^]\\[]][][\n",
+                false,
             ],
         ];
+    }
+
+    public function testCodeSpanInsideACollapsedLabelKeepsItsSourceUnderNormalize(): void
+    {
+        $source = "\\[^[\\`[`]`[[^]\\[]][]\\[\n";
+        $written = Carve::formatWithDiagnostics($source, Opts::of(['normalize' => true]));
+
+        self::assertSame($source, $written->source);
+        self::assertSame([], $written->diagnostics);
     }
 
     #[DataProvider('cases')]

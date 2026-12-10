@@ -23,7 +23,7 @@ final class LeafKindEscapesTest extends TestCase
             'definition line after an escaped one' => [" [^1]: n\n[^1]: n\n", "[^1]\\: n\n[^1]\\: n\n"],
             'definition line behind a text line' => [" [^1]: n\nx\n[^1]: n\n", "[^1]\\: n\nx\n[^1]\\: n\n"],
             'every colon of the leaf' => [" [^1]: a:b c: d\nx [a]: y\n", "[^1]\\: a\\:b c\\: d\nx [a]\\: y\n"],
-            'one-line definition with later colons' => [" [^1]: n [^2] : x [^3]:\n", "[^1]\\: n [^2] \\: x [^3]\\:\n"],
+            'one-line definition with later colons' => [" [^1]: n [^2] : x [^3]:\n", "[^1]\\: n [^2] : x [^3]\\:\n"],
             'hard-break first line' => ["[^1]\\: n\\\n[^1]: n\n", "[^1]\\: n\\\n[^1]\\: n\n"],
             'caption pair behind a link' => ["| a |\n^ _e_ [l](u) _e_ Fig\n", "| a |\n^ \\_e_ [l](u) \\_e_ Fig\n"],
             'caption pair behind strong' => ["| a |\n^ _e_ *s* _e_ Fig\n", "| a |\n^ \\_e_ *s* \\_e_ Fig\n"],

@@ -119,7 +119,7 @@ final class WriterState
     public bool $linkFallback = false;
 
     /**
-     * @var array<int, true> Links whose leading caret stays bare behind a text note closer (C2-W-125 case eight).
+     * @var array<int, \MarkupCarve\Carve\Writer\Check\Node> Links whose leading caret stays bare behind a text note closer (C2-W-125 case eight).
      */
     public array $caseEightLinks = [];
 
@@ -205,6 +205,18 @@ final class WriterState
     public ?string $authored = null;
 
     public bool $kindRounds = false;
+
+    /**
+     * C2-W-088 Stage B (carve#6579): the group takes the bare, verify and fallback procedure.
+     */
+    public bool $stageB = true;
+
+    /**
+     * The kind rescue a group defers until its authored-block fallback has failed, with the group's first block.
+     *
+     * @var array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\KindRescue}|null
+     */
+    public ?array $deferredRescue = null;
 
     /**
      * @var array<string, true> The keys of the link definitions of the document (carve-js `linkKeys`).

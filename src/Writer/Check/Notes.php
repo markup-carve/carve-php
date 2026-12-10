@@ -23,13 +23,13 @@ final class Notes
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
-    public static function earlyTextNoteClosers(WriterState $w, array $roots): array
+    public static function earlyTextNoteClosers(WriterState $w, array $roots, bool $allPairs = false): array
     {
         $found = [];
         $pending = $roots;
         while (($node = array_pop($pending)) !== null) {
             $children = $node->children();
-            self::scanTextNoteClosers($w, $children, $found);
+            self::scanTextNoteClosers($w, $children, $found, $allPairs);
             array_push($pending, ...$children);
         }
 
@@ -40,52 +40,62 @@ final class Notes
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $found
+     * @param bool $allPairs Stage B (C2-W-088): every caret pair, not only a lone caret link, takes the case.
      */
-    private static function scanTextNoteClosers(WriterState $w, array $children, array &$found): void
+    private static function scanTextNoteClosers(WriterState $w, array $children, array &$found, bool $allPairs): void
     {
-        $hasCaretLink = false;
-        foreach ($children as $child) {
-            if (self::caretLink($child)) {
-                $hasCaretLink = true;
-
-                break;
-            }
-        }
-        if (!$hasCaretLink) {
+        $pair = static fn (Node $child): bool => $child->kind === NodeType::Link
+            && ($allPairs ? Compare::holdsCaretPair($child) : self::caretLink($child));
+        if (array_filter($children, $pair) === []) {
             return;
         }
-        $depth = 0;
-        $closers = [];
+        // With its closers escaped the note stays open, so each `]` at its own depth closes it early.
+        $scan = new TextNoteScan();
         foreach ($children as $child) {
-            if ($child->kind === NodeType::Text) {
-                $value = $child->value ?? '';
-                for ($at = 0, $n = strlen($value); $at < $n; $at++) {
-                    if ($depth === 0 && substr($value, $at, 2) === '^[') {
-                        $depth = 1;
-                        $closers = [];
-                        $at++;
-                    } elseif ($depth > 0 && $value[$at] === '[') {
-                        $depth++;
-                    } elseif ($depth === 1 && $value[$at] === ']') {
-                        $closers[] = new Escape($child, $at);
-                    } elseif ($depth > 1 && $value[$at] === ']') {
-                        $depth--;
-                    }
-                }
-            } elseif (self::caretLink($child) && $closers !== []) {
-                array_push($found, ...$closers);
-                $form = $child->field('refForm');
-                $raw = $w->recordedRaw($child);
-                if ($form !== 'collapsed' && $form !== 'shortcut' && ($raw === null || str_starts_with($raw, '[^'))) {
-                    $w->caseEightLinks[spl_object_id($child)] = true;
-                }
-                $closers = [];
-                $depth = 0;
-            } elseif (!$child->isBreak()) {
-                $closers = [];
-                $depth = 0;
-            }
+            self::scanTextNoteChild($w, $child, $scan, $found, $pair, $allPairs);
         }
+    }
+
+    /**
+     * A transparent inline node does not end a text-note opener before a later caret pair (Stage B).
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param \MarkupCarve\Carve\Writer\Check\Node $child
+     * @param \MarkupCarve\Carve\Writer\Check\TextNoteScan $scan
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $found
+     * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node): bool $pair
+     * @param bool $allPairs
+     */
+    private static function scanTextNoteChild(WriterState $w, Node $child, TextNoteScan $scan, array &$found, \Closure $pair, bool $allPairs): void
+    {
+        if ($child->kind === NodeType::Text) {
+            $scan->scan($child, $allPairs);
+
+            return;
+        }
+        if ($pair($child) && $scan->closers !== []) {
+            array_push($found, ...$scan->closers);
+            $form = $child->field('refForm');
+            $raw = $w->recordedRaw($child);
+            if ($form !== 'collapsed' && $form !== 'shortcut' && ($raw === null || str_starts_with($raw, '[^'))) {
+                $w->caseEightLinks[spl_object_id($child)] = $child;
+            }
+        } elseif ($allPairs && in_array($child->kind, [NodeType::Strong, NodeType::Emphasis, NodeType::Span], true)) {
+            foreach ($child->children() as $nested) {
+                if ($nested->kind === NodeType::Text) {
+                    $scan->scan($nested, true);
+                }
+            }
+
+            return;
+        } elseif ($allPairs && ($child->kind === NodeType::Code || $child->isBreak())) {
+            $scan->caret = false;
+
+            return;
+        } elseif (!$allPairs && $child->isBreak()) {
+            return;
+        }
+        $scan->reset();
     }
 
     private static function caretLink(Node $node): bool

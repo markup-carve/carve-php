@@ -23,6 +23,11 @@ trait PassesRules1
     public function writeGroup(Node $document, array $group, bool $first): void
     {
         $this->w->group = $group;
+        if ($this->w->stageB) {
+            $this->repairGroupStageB($document, $group, $first);
+
+            return;
+        }
         $early = [];
         foreach (Notes::earlyTextNoteClosers($this->w, $group) as $escape) {
             if (!in_array($escape->at, $this->w->escapesOf($escape->node), true)) {
@@ -575,9 +580,47 @@ trait PassesRules1
             if ($block !== null && $at < $count && Compare::writerEqual($this->w, $group[$at], $block)) {
                 continue;
             }
-            $this->w->lose($group[min($at, $count - 1)], null);
+            $expected = $group[min($at, $count - 1)];
+            $this->w->lose($block === null || !$this->w->stageB ? $expected : $this->unreadNode($expected, $block), null);
 
             return;
         }
+    }
+
+    /**
+     * The first differing child or title node of an unread block, where the loss is reported (carve-js `unreadNode`).
+     */
+    private function unreadNode(Node $expected, Node $actual): Node
+    {
+        $node = $expected;
+        $read = $actual;
+        while ($read !== null && $node->type === $read->type) {
+            $next = $this->firstDiffering($node, $read);
+            if ($next === null) {
+                break;
+            }
+            [$node, $read] = $next;
+        }
+
+        return $node;
+    }
+
+    /**
+     * @return array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node|null}|null
+     */
+    private function firstDiffering(Node $node, Node $read): ?array
+    {
+        $slots = $read->slotLists();
+        foreach ($node->slotLists() as $name => $children) {
+            $readChildren = $slots[$name] ?? [];
+            foreach ($children as $at => $child) {
+                $candidate = $readChildren[$at] ?? null;
+                if ($candidate === null || !Compare::writerEqual($this->w, $child, $candidate)) {
+                    return [$child, $candidate];
+                }
+            }
+        }
+
+        return null;
     }
 }

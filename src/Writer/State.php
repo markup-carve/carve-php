@@ -65,6 +65,12 @@ final class State
     public array $checkForms = [];
 
     /**
+     * @var array<string, true> C2-W-125 case eight as the repair procedure decided it: the paths of the links whose caret
+     *   stays bare.
+     */
+    public array $caseEightLinks = [];
+
+    /**
      * @var array<string, string> A source-spelled reference or link target, keyed by its node path.
      */
     public array $planLinkRaw = [];

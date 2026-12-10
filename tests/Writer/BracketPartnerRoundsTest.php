@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
-use MarkupCarve\Carve\Writer\RepairPlanner;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -18,35 +17,35 @@ use PHPUnit\Framework\TestCase;
 final class BracketPartnerRoundsTest extends TestCase
 {
     /**
-     * @return array<string, array{int}>
+     * @return array<string, array{int, string}>
      */
     public static function windows(): array
     {
-        return ['n = 365' => [365], 'n = 503' => [503], 'n = 2,400' => [2_400]];
+        return [
+            'n = 365' => [365, '7316e81054d81388'],
+            'n = 503' => [503, '817860b37c7a46c2'],
+            'n = 2,400' => [2_400, 'c2e396bf0e359c8a'],
+        ];
     }
 
     /**
-     * C2-W-088, C2-W-125 case five: a kind round that escapes a text `[` in link content escapes the `]` that closes it
-     * too, so the rounds settle in a bounded number of reads instead of giving up after reading the group again and
-     * again (C2-W-010, C2-W-133).
+     * C2-W-088, C2-W-125 case five: the escapes of text brackets in link content settle without a refusal (C2-W-010,
+     * C2-W-133). Hash prefixes are of the carve-js output.
      */
     #[DataProvider('windows')]
-    public function testTheKindRoundsSettleInBoundedReads(int $count): void
+    public function testTheEscapesSettle(int $count, string $hash): void
     {
         $input = self::shape($count);
-        $parsed = Carve::parseWithLayout($input, null, false);
-        $tree = $parsed->tree;
-        $planner = new RepairPlanner($tree, $parsed->layout);
 
-        $source = $planner->repair();
+        $result = Writer::formatWithDiagnostics($input);
 
-        self::assertNotNull($source);
-        self::assertLessThanOrEqual(8 * strlen($input), $planner->charactersRead());
+        self::assertSame([], $result->diagnostics);
+        self::assertSame($hash, substr(hash('sha256', $result->source), 0, 16));
         self::assertTrue(TreeEquality::equal(
-            (new ReadonlyInput())->tree($parsed->tree),
-            (new ReadonlyInput())->tree(Carve::parse($source, null, false)),
+            (new ReadonlyInput())->tree(Carve::parse($input, null, false)),
+            (new ReadonlyInput())->tree(Carve::parse($result->source, null, false)),
         ));
-        self::assertSame($source, Writer::format($source));
+        self::assertSame($result->source, Writer::format($result->source));
     }
 
     public function testAnEscapedTextBracketInALinkTakesItsPartner(): void

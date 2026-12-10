@@ -89,7 +89,7 @@ final class TreeGroupWriter implements GroupWriter
             $map[(int)substr($node->path, strlen('/children/'))] = $at;
         }
         $layout = $this->layoutFor($map);
-        $options = $forms === [] ? $this->options : [...$this->options, '__checkForms' => $forms];
+        $options = $this->groupOptions($w, $group, $forms);
         $key = PlanSession::key([$tree, $escapes, $options, $layout === null ? null : $map]);
         $this->writer->text->group->start();
         try {
@@ -178,7 +178,7 @@ final class TreeGroupWriter implements GroupWriter
         foreach ($group as $at => $node) {
             $map[(int)substr($node->path, strlen('/children/'))] = $at;
         }
-        $options = $forms === [] ? $this->options : [...$this->options, '__checkForms' => $forms];
+        $options = $this->groupOptions($w, $group, $forms);
         $bare = $w->groupBare;
         $known = $bare !== null && $bare[0] === $this && $bare[1] === $tree && $bare[2] === $escapes && $bare[3] === $map
             && $bare[4] === $this->writer->text->writeState() ? [$bare[5], $bare[6]] : null;
@@ -354,6 +354,36 @@ final class TreeGroupWriter implements GroupWriter
      * @param string|null $path
      * @param array<string, string> $roots
      */
+    /**
+     * The write options of the group: the forms the comparison decided and the links case eight leaves bare (C2-W-125).
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param array<string, bool> $forms
+     *
+     * @return array<string, mixed>
+     */
+    private function groupOptions(WriterState $w, array $group, array $forms): array
+    {
+        $options = $forms === [] ? $this->options : [...$this->options, '__checkForms' => $forms];
+        if ($w->caseEightLinks === []) {
+            return $options;
+        }
+        $roots = [];
+        foreach ($group as $at => $node) {
+            $roots[$node->path] = "/children/{$at}";
+        }
+        $links = [];
+        foreach ($w->caseEightLinks as $link) {
+            $path = self::rebased($link->path, $roots);
+            if ($path !== null) {
+                $links[] = $path;
+            }
+        }
+
+        return $links === [] ? $options : [...$options, '__caseEight' => $links];
+    }
+
     private static function rebased(?string $path, array $roots): ?string
     {
         if ($path === null) {

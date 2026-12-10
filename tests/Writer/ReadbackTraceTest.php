@@ -134,7 +134,7 @@ final class ReadbackTraceTest extends TestCase
             $table = "|= Name |= Qty |\n| A | \\^ |\n";
             $input = rtrim($case['input'], "\n") . "\n\n" . $table;
             $expected = rtrim($case['expected']['carve'], "\n") . "\n\n" . $table;
-            self::assertNotSame($expected, Carve::formatWithDiagnostics($input)->source, 'CC-1568 now passes: remove the pin lag');
+            self::assertSame($expected, Carve::formatWithDiagnostics($input)->source);
 
             return;
         }
@@ -244,7 +244,7 @@ final class ReadbackTraceTest extends TestCase
             $source = $case['input'] . ":wiki[Page]\n";
             $result = Carve::formatWithDiagnostics($source, Opts::of(['extensions' => ['carve.wiki']]));
             self::assertSame([], $result->codes());
-            self::assertNotSame($case['expected']['carve'] . ":wiki[Page]\n", $result->source, 'CC-1568 now passes: remove the pin lag');
+            self::assertSame($case['expected']['carve'] . ":wiki[Page]\n", $result->source);
 
             return;
         }

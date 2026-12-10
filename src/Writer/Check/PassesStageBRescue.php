@@ -1,0 +1,485 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer\Check;
+
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Writer\BraceBlock;
+
+/**
+ * C2-W-088 Stage B after a failed verify parse: the reported-openers fallback, the quote-aware and depth-cap rescues and
+ * the kind rescue, a port of carve-js write-repair-stageb.ts `stageBFallback` to `stageBKindRescue`.
+ *
+ * @internal
+ */
+trait PassesStageBRescue
+{
+    /**
+     * C2-I-118: the nesting cap of brackets, beyond which a run's brackets read as text.
+     *
+     * @var int
+     */
+    private static int $depthCap = 200;
+
+    /**
+     * Keeps only reported openers when the complete candidate did not read back.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $document
+     * @param \MarkupCarve\Carve\Writer\Check\Check $bare
+     * @param \MarkupCarve\Carve\Writer\Check\Check $verified
+     * @param \MarkupCarve\Carve\Writer\Check\GroupSnapshot $original
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param int $lossStart
+     * @param \MarkupCarve\Carve\Writer\Check\StageBChoices $choices
+     */
+    private function stageBFallback(
+        Node $document,
+        Check $bare,
+        Check $verified,
+        GroupSnapshot $original,
+        array $group,
+        bool $first,
+        int $lossStart,
+        StageBChoices $choices,
+    ): void {
+        $w = $this->w;
+        $capRuns = self::depthCapRuns(self::groupNodes($group));
+        $verified->kinds()->dropTextBraceRepairs($group);
+        $verifiedKinds = $verified->kinds()->constructKinds($group);
+        $bulk = $this->save();
+        $this->restore($original);
+        $this->dropCaseEightCaret();
+        $verifiedRepairs = $this->placeReportedOpeners($verified, $group, $choices);
+        $this->rewrite($group);
+        $lead = $first && !$w->blankFirst;
+        if ($this->stageBReadsBack($group, $lead)) {
+            $this->finishStageBLint($group, $lead);
+
+            return;
+        }
+        $fallback = $this->stageBCompare($document, $group, $lead, $w->parsed);
+        $fallback->kinds()->dropTextBraceRepairs($group);
+        $fallbackKinds = $fallback->kinds()->constructKinds($group);
+        if ($this->quoteRescued($group, $first, $fallback) || ($capRuns !== [] && $this->depthCapRescued($group, $first, $bulk, $capRuns))) {
+            return;
+        }
+        $fallbackRepairs = [];
+        foreach ($fallback->escapes as $escape) {
+            if (!Check::has($fallback->constructs, $escape)) {
+                $fallbackRepairs[] = $escape;
+            }
+        }
+        $rescue = new KindRescue(
+            $document,
+            $bulk,
+            [...$choices->reported, ...array_values($verified->constructs), ...array_values($fallback->constructs)],
+            [$choices->kinds, $verifiedKinds, $fallbackKinds],
+            [...$verifiedRepairs, ...$fallbackRepairs],
+            self::uniqueNodes([...$verified->forms, ...$fallback->forms]),
+        );
+        if (!$this->kindRescueNowOrLater($group, $first, $rescue)) {
+            $this->reportStageBLosses($group, $bare, $verified, $lossStart);
+        }
+    }
+
+    /**
+     * Rebuilds the reported-openers-only candidate from the bare text: the openers the bare or verify parse reported
+     * and the repairs they asked for, outside the labels of collapsed references. Returns the verify parse's repairs.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Check $verified
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param \MarkupCarve\Carve\Writer\Check\StageBChoices $choices
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    private function placeReportedOpeners(Check $verified, array $group, StageBChoices $choices): array
+    {
+        $labelTexts = self::collapsedReferenceTexts($group);
+        $reported = array_values(array_filter(
+            [...$choices->reported, ...array_values($verified->constructs)],
+            static fn (Escape $escape): bool => !Check::has($choices->moved, $escape),
+        ));
+        $verifiedRepairs = array_values(array_filter(
+            $verified->escapes,
+            static fn (Escape $escape): bool => !Check::has($verified->constructs, $escape)
+                && !isset($labelTexts[spl_object_id($escape->node)]),
+        ));
+        $this->w->roundState()->addEscapes(array_values(array_filter(
+            [...$reported, ...$choices->repairs, ...$verifiedRepairs],
+            static fn (Escape $escape): bool => !isset($labelTexts[spl_object_id($escape->node)])
+                || (($escape->node->value ?? '')[$escape->at] ?? '') !== '[',
+        )));
+
+        return $verifiedRepairs;
+    }
+
+    /**
+     * One bounded candidate for a quoted attribute opener or an opener exposed by the fallback. True when the group is
+     * settled here.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param \MarkupCarve\Carve\Writer\Check\Check $fallback
+     */
+    private function quoteRescued(array $group, bool $first, Check $fallback): bool
+    {
+        if (!str_contains(implode("\n", $this->w->lines), '"')) {
+            return false;
+        }
+        [$found, $quotes] = self::quotedAttributeOpeners(self::groupNodes($group));
+        $added = [...array_values($fallback->constructs), ...$quotes];
+        if (!$found || $added === []) {
+            return false;
+        }
+        $saved = $this->save();
+        $this->w->roundState()->addEscapes($added);
+
+        return $this->verifyRescue($group, $first, $saved);
+    }
+
+    /**
+     * Writes and verifies a rescue candidate once; keeps it where it reads back and restores `saved` otherwise. True
+     * when the group is settled, refused included.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param \MarkupCarve\Carve\Writer\Check\GroupSnapshot $saved
+     */
+    private function verifyRescue(array $group, bool $first, GroupSnapshot $saved): bool
+    {
+        $this->rewrite($group);
+        if (!$this->withinBudget($group)) {
+            return true;
+        }
+        $lead = $first && !$this->w->blankFirst;
+        if ($this->stageBReadsBack($group, $lead)) {
+            $this->finishStageBLint($group, $lead);
+
+            return true;
+        }
+        $this->restore($saved);
+
+        return false;
+    }
+
+    /**
+     * Quote offsets in apparent attribute values with a literal brace opener, in one text scan, and whether any text
+     * has such a value.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     *
+     * @return array{bool, list<\MarkupCarve\Carve\Writer\Check\Escape>}
+     */
+    private static function quotedAttributeOpeners(array $nodes): array
+    {
+        $escapes = [];
+        $found = false;
+        foreach ($nodes as $node) {
+            if ($node->kind !== NodeType::Text) {
+                continue;
+            }
+            $value = $node->value ?? '';
+            for ($at = strpos($value, '{'); $at !== false; $at = strpos($value, '{', $at + 1)) {
+                $quote = self::quoteBeforeValueBrace($value, $at);
+                if ($quote === null) {
+                    continue;
+                }
+                $found = true;
+                if ($quote[1]) {
+                    $escapes[] = new Escape($node, $quote[0]);
+                }
+            }
+        }
+
+        return [$found, $escapes];
+    }
+
+    /**
+     * The quote that opens the apparent value of the key behind the brace at `brace`, and whether a `{` stands in that
+     * value before its closing quote. Each scan stops at the next brace or quote, so brace-run work stays linear.
+     *
+     * @return array{int, bool}|null
+     */
+    private static function quoteBeforeValueBrace(string $value, int $brace): ?array
+    {
+        $at = $brace + 1;
+        $keyStart = $at;
+        $length = strlen($value);
+        $at += strcspn($value, " \t={\"", $at);
+        if (!BraceBlock::isKey(substr($value, $keyStart, $at - $keyStart))) {
+            return null;
+        }
+        $at += strspn($value, " \t", $at);
+        if (($value[$at] ?? '') !== '=') {
+            return null;
+        }
+        $at++;
+        $at += strspn($value, " \t", $at);
+        if (($value[$at] ?? '') !== '"') {
+            return null;
+        }
+        $quote = $at++;
+        $at += strcspn($value, '"{', $at);
+
+        return [$quote, $at < $length && $value[$at] === '{'];
+    }
+
+    /**
+     * C2-W-088: one more candidate for literal bracket runs the reader cuts at C2-I-118.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param \MarkupCarve\Carve\Writer\Check\GroupSnapshot $bulk
+     * @param array<int, array{\MarkupCarve\Carve\Writer\Check\Node, list<int>}> $capRuns
+     */
+    private function depthCapRescued(array $group, bool $first, GroupSnapshot $bulk, array $capRuns): bool
+    {
+        $saved = $this->save();
+        $this->restore($bulk);
+        $changed = false;
+        foreach ($capRuns as $id => [, $offsets]) {
+            $old = $this->w->escapes[$id] ?? [];
+            $merged = array_values(array_unique([...$old, ...$offsets]));
+            sort($merged);
+            if (count($merged) === count($old)) {
+                continue;
+            }
+            $this->w->escapes[$id] = $merged;
+            $changed = true;
+        }
+        if (!$changed) {
+            $this->restore($saved);
+
+            return false;
+        }
+
+        return $this->verifyRescue($group, $first, $saved);
+    }
+
+    /**
+     * The brackets after the first C2-I-118 cap of each unbroken run, by text node.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     *
+     * @return array<int, array{\MarkupCarve\Carve\Writer\Check\Node, list<int>}>
+     */
+    private static function depthCapRuns(array $nodes): array
+    {
+        $runs = [];
+        foreach ($nodes as $node) {
+            if ($node->kind !== NodeType::Text) {
+                continue;
+            }
+            $value = $node->value ?? '';
+            $offsets = [];
+            $length = strlen($value);
+            for ($at = strpos($value, '['); $at !== false && $at < $length; $at = strpos($value, '[', $at)) {
+                $run = strspn($value, '[', $at);
+                for ($extra = $at + self::$depthCap; $extra < $at + $run; $extra++) {
+                    $offsets[] = $extra;
+                }
+                $at += $run;
+            }
+            if ($offsets !== []) {
+                $runs[spl_object_id($node)] = [$node, $offsets];
+            }
+        }
+
+        return $runs;
+    }
+
+    /**
+     * The texts in the labels of collapsed and shortcut references, whose escapes would change the reference key.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     *
+     * @return array<int, true>
+     */
+    private static function collapsedReferenceTexts(array $group): array
+    {
+        $texts = [];
+        $pending = array_map(static fn (Node $node): array => [$node, false], $group);
+        while (($item = array_pop($pending)) !== null) {
+            [$node, $label] = $item;
+            if ($node->kind === NodeType::Text) {
+                if ($label) {
+                    $texts[spl_object_id($node)] = true;
+                }
+
+                continue;
+            }
+            $form = $node->field('refForm');
+            $inside = $label || (($node->kind === NodeType::Link || $node->kind === NodeType::Image)
+                && ($form === 'collapsed' || $form === 'shortcut'));
+            foreach ($node->children() as $child) {
+                $pending[] = [$child, $inside];
+            }
+        }
+
+        return $texts;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    private static function uniqueNodes(array $nodes): array
+    {
+        $seen = [];
+        foreach ($nodes as $node) {
+            $seen[spl_object_id($node)] = $node;
+        }
+
+        return array_values($seen);
+    }
+
+    /**
+     * A form that reads back keeps its bytes (carve#7872): where the authored-block fallback can still take the group,
+     * the kind rescue waits until that fallback has failed. True when the group is settled here.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param \MarkupCarve\Carve\Writer\Check\KindRescue $rescue
+     */
+    private function kindRescueNowOrLater(array $group, bool $first, KindRescue $rescue): bool
+    {
+        if ($this->w->authored === null) {
+            return $this->stageBKindRescue($group, $first, $rescue) !== 'failed';
+        }
+        if (!$rescue->isEmpty()) {
+            $this->w->deferredRescue = [$group[0], $rescue];
+        }
+
+        return false;
+    }
+
+    /**
+     * C2-W-088: the deferred kind rescue of a group whose authored-block fallback did not read back either.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     */
+    public function deferredKindRescue(array $group, bool $first): bool
+    {
+        $deferred = $this->w->deferredRescue;
+        $this->w->deferredRescue = null;
+        if ($deferred === null || $group === [] || $deferred[0] !== $group[0]) {
+            return false;
+        }
+
+        return $this->stageBKindRescue($group, $first, $deferred[1]) === 'kept';
+    }
+
+    /**
+     * C2-W-088: the bulk candidate plus every potential opener of every kind the bare, verify or fallback parse reported
+     * (carve#7872), with the repairs and braced forms those parses asked for. Each failed parse adds what it asks for,
+     * until the candidate reads back or a round asks for nothing new (carve#7876).
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param \MarkupCarve\Carve\Writer\Check\KindRescue $rescue
+     *
+     * @return 'kept'|'refused'|'failed'
+     */
+    private function stageBKindRescue(array $group, bool $first, KindRescue $rescue): string
+    {
+        if ($rescue->isEmpty()) {
+            return 'failed';
+        }
+        $saved = $this->save();
+        // A deferred rescue runs after the losses were reported; the caller takes them back only when it reads back.
+        $this->restoreKeepingLosses($rescue->bulk);
+        $kinds = new Check($this->w);
+        $kinds->stageB = true;
+        $kinds->escapes = self::uniqueEscapes($rescue->reported);
+        $kinds->kinds()->escapeReportedKinds($rescue->kinds);
+        $this->w->roundState()->addEscapes([...$kinds->escapes, ...$rescue->repairs]);
+        foreach ($rescue->forms as $node) {
+            $this->w->roundState()->setForm($node);
+        }
+        $lead = $first && !$this->w->blankFirst;
+        while (true) {
+            $this->rewrite($group);
+            if (!$this->withinBudget($group)) {
+                return 'refused';
+            }
+            if ($this->stageBReadsBack($group, $lead)) {
+                $this->finishStageBLint($group, $lead);
+
+                return 'kept';
+            }
+            $failed = $this->stageBCompare($rescue->document, $group, $lead, $this->w->parsed, true);
+            if (!$this->addRequested($group, $failed)) {
+                break;
+            }
+        }
+        $this->restore($saved);
+
+        return 'failed';
+    }
+
+    /**
+     * Restores the choices of `saved` and keeps the losses reported since.
+     */
+    private function restoreKeepingLosses(GroupSnapshot $saved): void
+    {
+        $losses = $this->w->lossLog;
+        $lost = $this->w->lost;
+        $this->restore($saved);
+        $this->w->lossLog = $losses;
+        $this->w->lost = $lost;
+    }
+
+    /**
+     * Adds the repairs, forms and kinds a failed rescue parse asks for; false where it asks for nothing the candidate
+     * lacks. A kind it reports newly is escaped at every potential opener of its leaf block, as in the first round.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param \MarkupCarve\Carve\Writer\Check\Check $failed
+     */
+    private function addRequested(array $group, Check $failed): bool
+    {
+        $failed->kinds()->dropTextBraceRepairs($group);
+        $kinds = new Check($this->w);
+        $kinds->stageB = true;
+        $kinds->escapes = array_values($failed->constructs);
+        $kinds->kinds()->escapeReportedKinds([$failed->kinds()->constructKinds($group)]);
+        $escapes = [];
+        foreach ([...$kinds->escapes, ...$failed->escapes] as $escape) {
+            $repair = !Check::has($failed->constructs, $escape) || in_array($escape, $kinds->escapes, true);
+            if ($repair && !in_array($escape->at, $this->w->escapesOf($escape->node), true)) {
+                $escapes[] = $escape;
+            }
+        }
+        $forms = [];
+        foreach ($failed->forms as $node) {
+            if (!isset($this->w->forms[spl_object_id($node)])) {
+                $forms[spl_object_id($node)] = $node;
+            }
+        }
+        $this->w->roundState()->addEscapes($escapes);
+        foreach ($forms as $node) {
+            $this->w->roundState()->setForm($node);
+        }
+
+        return $escapes !== [] || $forms !== [];
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $escapes
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    private static function uniqueEscapes(array $escapes): array
+    {
+        $seen = [];
+        foreach ($escapes as $escape) {
+            $seen[spl_object_id($escape)] = $escape;
+        }
+
+        return array_values($seen);
+    }
+}
