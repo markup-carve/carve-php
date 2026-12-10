@@ -144,9 +144,9 @@ final class TypedFigures
     public function figureGroup(FigureGroup $node, int $depth): string
     {
         $children = [];
-        $extensions = $this->inline->extensionRenderer;
+        $extensions = $this->r->extensions();
         foreach ($node->children as $child) {
-            $fence = $child instanceof BlockExtension ? $extensions?->view->captionedFence($child) : null;
+            $fence = $child instanceof BlockExtension ? $extensions->view->captionedFence($child) : null;
             $html = match (true) {
                 ($child instanceof Paragraph || $child instanceof CodeBlock || $child instanceof BlockQuote) && $child->caption !== null
                     => $this->captioned($child, $depth + 1, true),

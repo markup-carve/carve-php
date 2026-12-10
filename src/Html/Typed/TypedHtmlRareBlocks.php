@@ -34,7 +34,7 @@ trait TypedHtmlRareBlocks
      */
     private ?TypedExtensionRenderer $unclaimed = null;
 
-    private function extensions(): TypedExtensionRenderer
+    public function extensions(): TypedExtensionRenderer
     {
         return $this->inline->extensionRenderer
             ?? $this->unclaimed ??= new TypedExtensionRenderer($this, $this->inline, $this->aw, $this->log, $this->figures);
