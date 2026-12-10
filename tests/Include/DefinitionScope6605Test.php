@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Include;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
 use MarkupCarve\Carve\Extension\Extensions;
@@ -43,7 +42,7 @@ final class DefinitionScope6605Test extends TestCase
 HTML;
 
         self::assertSame($expected, Carve::render($source, ...Opts::render($options)));
-        $json = Engine::toJson($source, Opts::of($options));
+        $json = Carve::encodeTree(Carve::parse($source, Opts::of($options)));
         self::assertSame($expected, Carve::render(Carve::decodeTree($json)));
     }
 
@@ -67,7 +66,7 @@ HTML;
 HTML;
 
         self::assertSame($expected, Carve::render($source, ...Opts::render($options)));
-        self::assertSame($expected, Carve::render(Carve::decodeTree(Engine::toJson($source, Opts::of($options)))));
+        self::assertSame($expected, Carve::render(Carve::decodeTree(Carve::encodeTree(Carve::parse($source, Opts::of($options))))));
     }
 
     public function testRepeatedNestedFileUsesNearestIncludingDefinitions(): void
@@ -88,7 +87,7 @@ HTML;
         $expected = "<p>In <a href=\"/a\">Foo</a>.</p>\n<p>In <a href=\"/b\">Foo</a>.</p>";
 
         self::assertSame($expected, Carve::render($source, ...Opts::render($options)));
-        self::assertSame($expected, Carve::render(Carve::decodeTree(Engine::toJson($source, Opts::of($options)))));
+        self::assertSame($expected, Carve::render(Carve::decodeTree(Carve::encodeTree(Carve::parse($source, Opts::of($options))))));
     }
 
     public function testTransformCopyOfIncludedSnippetKeepsSeparateFootnotes(): void

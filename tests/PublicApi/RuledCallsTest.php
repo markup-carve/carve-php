@@ -8,14 +8,13 @@ use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\CarvePatchError;
 use MarkupCarve\Carve\Json\PatchErrorReason;
 use MarkupCarve\Carve\Json\PatchOp;
 use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\PatchValue;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreePatch;
+use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -60,7 +59,7 @@ final class RuledCallsTest extends TestCase
         $read = static function (string $json) use (&$seen): Node {
             $seen = $json;
 
-            return Engine::parse('a');
+            return TreeReader::read(Carve::encodeTree(Carve::parse('a')));
         };
         TreePatch::apply('{"a~b/c":1}', Opts::operations([['op' => 'replace', 'path' => '/a~0b~1c', 'value' => 2]]), null, $read);
         self::assertSame('{"a~b/c":2}', $seen);
@@ -199,6 +198,6 @@ final class RuledCallsTest extends TestCase
 
     private static function bare(string $source): Document
     {
-        return Carve::decodeTree(TreeEncoder::json(Engine::parse($source), null));
+        return Carve::parse($source, null, false);
     }
 }

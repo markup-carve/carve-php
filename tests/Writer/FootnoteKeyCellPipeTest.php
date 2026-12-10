@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -64,7 +63,7 @@ final class FootnoteKeyCellPipeTest extends TestCase
      */
     private static function tree(string $source): array
     {
-        $tree = json_decode(Engine::toJson($source), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
         self::assertIsArray($tree);
 
         return self::strip($tree);

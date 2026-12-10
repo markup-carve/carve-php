@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Ast\Generated\CellParagraph;
+use MarkupCarve\Carve\Ast\Generated\Document;
+use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
 final class WideTableMemoryTest extends TestCase
 {
     public function testPublicParseKeepsEmptyCellsIndependent(): void
     {
-        $first = self::emptyParagraphs(Engine::parse("|||\n"));
-        $again = self::emptyParagraphs(Engine::parse("|||\n"));
+        $first = self::emptyParagraphs(Carve::parse("|||\n"));
+        $again = self::emptyParagraphs(Carve::parse("|||\n"));
         self::assertCount(2, $first);
         self::assertCount(2, $again);
         self::assertNotSame($first[0] ?? null, $first[1] ?? null);
@@ -21,15 +22,15 @@ final class WideTableMemoryTest extends TestCase
     }
 
     /**
-     * @return array<\MarkupCarve\Carve\Node>
+     * @return array<\MarkupCarve\Carve\Ast\Node>
      */
-    private static function emptyParagraphs(Node $root): array
+    private static function emptyParagraphs(Document $root): array
     {
         $found = [];
         $stack = [$root];
         while ($stack !== []) {
             $node = array_pop($stack);
-            if ($node->type === 'cell_paragraph') {
+            if ($node instanceof CellParagraph) {
                 $found[] = $node;
             }
             foreach ($node->children ?? [] as $child) {

@@ -1,0 +1,1985 @@
+{
+    "smart punctuation": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"glyph\":\"“\",\"kind\":\"left_double_quote\",\"pos\":{\"endColumn\":2,\"endLine\":1,\"endOffset\":1,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"source\":\"\\\"\",\"type\":\"smart_punctuation\"},{\"pos\":{\"endColumn\":8,\"endLine\":1,\"endOffset\":7,\"startColumn\":2,\"startLine\":1,\"startOffset\":1},\"type\":\"text\",\"value\":\"Quoted\"},{\"glyph\":\"”\",\"kind\":\"right_double_quote\",\"pos\":{\"endColumn\":9,\"endLine\":1,\"endOffset\":8,\"startColumn\":8,\"startLine\":1,\"startOffset\":7},\"source\":\"\\\"\",\"type\":\"smart_punctuation\"},{\"pos\":{\"endColumn\":10,\"endLine\":1,\"endOffset\":9,\"startColumn\":9,\"startLine\":1,\"startOffset\":8},\"type\":\"text\",\"value\":\" \"},{\"glyph\":\"–\",\"kind\":\"en_dash\",\"pos\":{\"endColumn\":12,\"endLine\":1,\"endOffset\":11,\"startColumn\":10,\"startLine\":1,\"startOffset\":9},\"source\":\"--\",\"type\":\"smart_punctuation\"},{\"pos\":{\"endColumn\":16,\"endLine\":1,\"endOffset\":15,\"startColumn\":12,\"startLine\":1,\"startOffset\":11},\"type\":\"text\",\"value\":\" and\"},{\"glyph\":\"…\",\"kind\":\"ellipsis\",\"pos\":{\"endColumn\":19,\"endLine\":1,\"endOffset\":18,\"startColumn\":16,\"startLine\":1,\"startOffset\":15},\"source\":\"...\",\"type\":\"smart_punctuation\"}],\"pos\":{\"endColumn\":19,\"endLine\":1,\"endOffset\":18,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"paragraph\"}],\"srcByteLength\":18,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "fingerprint": "sha256:0cff285a9c945002e5d315d4fff02f5b40ad92d972af629084fa537b0e167cce",
+        "plain": "“Quoted” – and…",
+        "plain children": "“Quoted” – and…",
+        "envelope": {
+            "astVersion": "3.0",
+            "document": {
+                "type": "document",
+                "astVersion": "3.0",
+                "srcByteLength": 18,
+                "stages": [
+                    "referenceResolution",
+                    "tableAlignment"
+                ],
+                "children": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "smart_punctuation",
+                                "kind": "left_double_quote",
+                                "glyph": "“",
+                                "source": "\"",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 1,
+                                    "endColumn": 2,
+                                    "startOffset": 0,
+                                    "endOffset": 1
+                                }
+                            },
+                            {
+                                "type": "text",
+                                "value": "Quoted",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 2,
+                                    "endColumn": 8,
+                                    "startOffset": 1,
+                                    "endOffset": 7
+                                }
+                            },
+                            {
+                                "type": "smart_punctuation",
+                                "kind": "right_double_quote",
+                                "glyph": "”",
+                                "source": "\"",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 8,
+                                    "endColumn": 9,
+                                    "startOffset": 7,
+                                    "endOffset": 8
+                                }
+                            },
+                            {
+                                "type": "text",
+                                "value": " ",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 9,
+                                    "endColumn": 10,
+                                    "startOffset": 8,
+                                    "endOffset": 9
+                                }
+                            },
+                            {
+                                "type": "smart_punctuation",
+                                "kind": "en_dash",
+                                "glyph": "–",
+                                "source": "--",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 10,
+                                    "endColumn": 12,
+                                    "startOffset": 9,
+                                    "endOffset": 11
+                                }
+                            },
+                            {
+                                "type": "text",
+                                "value": " and",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 12,
+                                    "endColumn": 16,
+                                    "startOffset": 11,
+                                    "endOffset": 15
+                                }
+                            },
+                            {
+                                "type": "smart_punctuation",
+                                "kind": "ellipsis",
+                                "glyph": "…",
+                                "source": "...",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 16,
+                                    "endColumn": 19,
+                                    "startOffset": 15,
+                                    "endOffset": 18
+                                }
+                            }
+                        ],
+                        "pos": {
+                            "startLine": 1,
+                            "endLine": 1,
+                            "startColumn": 1,
+                            "endColumn": 19,
+                            "startOffset": 0,
+                            "endOffset": 18
+                        }
+                    }
+                ]
+            }
+        },
+        "diff": [
+            {
+                "op": "replace",
+                "path": "/children/0/children/0",
+                "value": {
+                    "glyph": "“",
+                    "kind": "left_double_quote",
+                    "pos": {
+                        "endColumn": 2,
+                        "endLine": 1,
+                        "endOffset": 1,
+                        "startColumn": 1,
+                        "startLine": 1,
+                        "startOffset": 0
+                    },
+                    "source": "\"",
+                    "type": "smart_punctuation"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/1",
+                "value": {
+                    "pos": {
+                        "endColumn": 8,
+                        "endLine": 1,
+                        "endOffset": 7,
+                        "startColumn": 2,
+                        "startLine": 1,
+                        "startOffset": 1
+                    },
+                    "type": "text",
+                    "value": "Quoted"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/2",
+                "value": {
+                    "glyph": "”",
+                    "kind": "right_double_quote",
+                    "pos": {
+                        "endColumn": 9,
+                        "endLine": 1,
+                        "endOffset": 8,
+                        "startColumn": 8,
+                        "startLine": 1,
+                        "startOffset": 7
+                    },
+                    "source": "\"",
+                    "type": "smart_punctuation"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/3",
+                "value": {
+                    "pos": {
+                        "endColumn": 10,
+                        "endLine": 1,
+                        "endOffset": 9,
+                        "startColumn": 9,
+                        "startLine": 1,
+                        "startOffset": 8
+                    },
+                    "type": "text",
+                    "value": " "
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/4",
+                "value": {
+                    "glyph": "–",
+                    "kind": "en_dash",
+                    "pos": {
+                        "endColumn": 12,
+                        "endLine": 1,
+                        "endOffset": 11,
+                        "startColumn": 10,
+                        "startLine": 1,
+                        "startOffset": 9
+                    },
+                    "source": "--",
+                    "type": "smart_punctuation"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/5",
+                "value": {
+                    "pos": {
+                        "endColumn": 16,
+                        "endLine": 1,
+                        "endOffset": 15,
+                        "startColumn": 12,
+                        "startLine": 1,
+                        "startOffset": 11
+                    },
+                    "type": "text",
+                    "value": " and"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/6",
+                "value": {
+                    "glyph": "…",
+                    "kind": "ellipsis",
+                    "pos": {
+                        "endColumn": 19,
+                        "endLine": 1,
+                        "endOffset": 18,
+                        "startColumn": 16,
+                        "startLine": 1,
+                        "startOffset": 15
+                    },
+                    "source": "...",
+                    "type": "smart_punctuation"
+                }
+            },
+            {
+                "op": "replace",
+                "path": "/children/0/pos/endColumn",
+                "value": 19
+            },
+            {
+                "op": "replace",
+                "path": "/children/0/pos/endOffset",
+                "value": 18
+            },
+            {
+                "op": "replace",
+                "path": "/srcByteLength",
+                "value": 18
+            }
+        ]
+    },
+    "abbreviation and symbol": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":15,\"endLine\":1,\"endOffset\":14,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"abbreviation_def\"},{\"children\":[{\"expansion\":\"Hyper\",\"key\":\"HTML\",\"namespace\":\"abbr\",\"pos\":{\"endColumn\":5,\"endLine\":3,\"endOffset\":20,\"startColumn\":1,\"startLine\":3,\"startOffset\":16},\"type\":\"abbreviation\"},{\"pos\":{\"endColumn\":6,\"endLine\":3,\"endOffset\":21,\"startColumn\":5,\"startLine\":3,\"startOffset\":20},\"type\":\"text\",\"value\":\" \"},{\"name\":\"smile\",\"pos\":{\"endColumn\":13,\"endLine\":3,\"endOffset\":28,\"startColumn\":6,\"startLine\":3,\"startOffset\":21},\"type\":\"symbol\"},{\"pos\":{\"endColumn\":15,\"endLine\":3,\"endOffset\":30,\"startColumn\":13,\"startLine\":3,\"startOffset\":28},\"type\":\"text\",\"value\":\" x\"}],\"pos\":{\"endColumn\":15,\"endLine\":3,\"endOffset\":30,\"startColumn\":1,\"startLine\":3,\"startOffset\":16},\"type\":\"paragraph\"}],\"srcByteLength\":31,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "fingerprint": "sha256:11675dc0b54fa47b2d245eadff97733fb69a36e03900445c15812af68ec954b0",
+        "plain": "HTML  x",
+        "plain children": "HTML  x",
+        "envelope": {
+            "astVersion": "3.0",
+            "document": {
+                "type": "document",
+                "astVersion": "3.0",
+                "srcByteLength": 31,
+                "stages": [
+                    "referenceResolution",
+                    "tableAlignment"
+                ],
+                "children": [
+                    {
+                        "type": "abbreviation_def",
+                        "key": "HTML",
+                        "namespace": "abbr",
+                        "expansion": "Hyper",
+                        "pos": {
+                            "startLine": 1,
+                            "endLine": 1,
+                            "startColumn": 1,
+                            "endColumn": 15,
+                            "startOffset": 0,
+                            "endOffset": 14
+                        }
+                    },
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "abbreviation",
+                                "key": "HTML",
+                                "namespace": "abbr",
+                                "expansion": "Hyper",
+                                "pos": {
+                                    "startLine": 3,
+                                    "endLine": 3,
+                                    "startColumn": 1,
+                                    "endColumn": 5,
+                                    "startOffset": 16,
+                                    "endOffset": 20
+                                }
+                            },
+                            {
+                                "type": "text",
+                                "value": " ",
+                                "pos": {
+                                    "startLine": 3,
+                                    "endLine": 3,
+                                    "startColumn": 5,
+                                    "endColumn": 6,
+                                    "startOffset": 20,
+                                    "endOffset": 21
+                                }
+                            },
+                            {
+                                "type": "symbol",
+                                "name": "smile",
+                                "pos": {
+                                    "startLine": 3,
+                                    "endLine": 3,
+                                    "startColumn": 6,
+                                    "endColumn": 13,
+                                    "startOffset": 21,
+                                    "endOffset": 28
+                                }
+                            },
+                            {
+                                "type": "text",
+                                "value": " x",
+                                "pos": {
+                                    "startLine": 3,
+                                    "endLine": 3,
+                                    "startColumn": 13,
+                                    "endColumn": 15,
+                                    "startOffset": 28,
+                                    "endOffset": 30
+                                }
+                            }
+                        ],
+                        "pos": {
+                            "startLine": 3,
+                            "endLine": 3,
+                            "startColumn": 1,
+                            "endColumn": 15,
+                            "startOffset": 16,
+                            "endOffset": 30
+                        }
+                    }
+                ]
+            }
+        },
+        "diff": [
+            {
+                "op": "replace",
+                "path": "/children/0",
+                "value": {
+                    "expansion": "Hyper",
+                    "key": "HTML",
+                    "namespace": "abbr",
+                    "pos": {
+                        "endColumn": 15,
+                        "endLine": 1,
+                        "endOffset": 14,
+                        "startColumn": 1,
+                        "startLine": 1,
+                        "startOffset": 0
+                    },
+                    "type": "abbreviation_def"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/1",
+                "value": {
+                    "children": [
+                        {
+                            "expansion": "Hyper",
+                            "key": "HTML",
+                            "namespace": "abbr",
+                            "pos": {
+                                "endColumn": 5,
+                                "endLine": 3,
+                                "endOffset": 20,
+                                "startColumn": 1,
+                                "startLine": 3,
+                                "startOffset": 16
+                            },
+                            "type": "abbreviation"
+                        },
+                        {
+                            "pos": {
+                                "endColumn": 6,
+                                "endLine": 3,
+                                "endOffset": 21,
+                                "startColumn": 5,
+                                "startLine": 3,
+                                "startOffset": 20
+                            },
+                            "type": "text",
+                            "value": " "
+                        },
+                        {
+                            "name": "smile",
+                            "pos": {
+                                "endColumn": 13,
+                                "endLine": 3,
+                                "endOffset": 28,
+                                "startColumn": 6,
+                                "startLine": 3,
+                                "startOffset": 21
+                            },
+                            "type": "symbol"
+                        },
+                        {
+                            "pos": {
+                                "endColumn": 15,
+                                "endLine": 3,
+                                "endOffset": 30,
+                                "startColumn": 13,
+                                "startLine": 3,
+                                "startOffset": 28
+                            },
+                            "type": "text",
+                            "value": " x"
+                        }
+                    ],
+                    "pos": {
+                        "endColumn": 15,
+                        "endLine": 3,
+                        "endOffset": 30,
+                        "startColumn": 1,
+                        "startLine": 3,
+                        "startOffset": 16
+                    },
+                    "type": "paragraph"
+                }
+            },
+            {
+                "op": "replace",
+                "path": "/srcByteLength",
+                "value": 31
+            }
+        ]
+    },
+    "social and code": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"kind\":\"user\",\"pos\":{\"endColumn\":6,\"endLine\":1,\"endOffset\":5,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"target\":\"user\",\"type\":\"mention\"},{\"pos\":{\"endColumn\":7,\"endLine\":1,\"endOffset\":6,\"startColumn\":6,\"startLine\":1,\"startOffset\":5},\"type\":\"text\",\"value\":\" \"},{\"name\":\"tag\",\"pos\":{\"endColumn\":11,\"endLine\":1,\"endOffset\":10,\"startColumn\":7,\"startLine\":1,\"startOffset\":6},\"type\":\"tag\"},{\"pos\":{\"endColumn\":12,\"endLine\":1,\"endOffset\":11,\"startColumn\":11,\"startLine\":1,\"startOffset\":10},\"type\":\"text\",\"value\":\" \"},{\"href\":\"https://x.y\",\"pos\":{\"endColumn\":25,\"endLine\":1,\"endOffset\":24,\"startColumn\":12,\"startLine\":1,\"startOffset\":11},\"type\":\"autolink\"},{\"pos\":{\"endColumn\":26,\"endLine\":1,\"endOffset\":25,\"startColumn\":25,\"startLine\":1,\"startOffset\":24},\"type\":\"text\",\"value\":\" \"},{\"children\":[{\"pos\":{\"endColumn\":31,\"endLine\":1,\"endOffset\":30,\"startColumn\":27,\"startLine\":1,\"startOffset\":26},\"type\":\"text\",\"value\":\"link\"}],\"href\":\"u\",\"pos\":{\"endColumn\":35,\"endLine\":1,\"endOffset\":34,\"startColumn\":26,\"startLine\":1,\"startOffset\":25},\"type\":\"link\"},{\"pos\":{\"endColumn\":36,\"endLine\":1,\"endOffset\":35,\"startColumn\":35,\"startLine\":1,\"startOffset\":34},\"type\":\"text\",\"value\":\" \"},{\"pos\":{\"endColumn\":42,\"endLine\":1,\"endOffset\":41,\"startColumn\":36,\"startLine\":1,\"startOffset\":35},\"type\":\"code\",\"value\":\"code\"},{\"pos\":{\"endColumn\":43,\"endLine\":1,\"endOffset\":42,\"startColumn\":42,\"startLine\":1,\"startOffset\":41},\"type\":\"text\",\"value\":\" \"},{\"display\":false,\"pos\":{\"endColumn\":47,\"endLine\":1,\"endOffset\":46,\"startColumn\":43,\"startLine\":1,\"startOffset\":42},\"type\":\"math\",\"value\":\"m\"}],\"pos\":{\"endColumn\":47,\"endLine\":1,\"endOffset\":46,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"paragraph\"}],\"srcByteLength\":46,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "fingerprint": "sha256:0f93cc2ceb28b34a64e1bce19cfa0d41043128d377dfb219edb1ff38d8add962",
+        "plain": "@user #tag https://x.y link code m",
+        "plain children": "@user #tag https://x.y link code m",
+        "envelope": {
+            "astVersion": "3.0",
+            "document": {
+                "type": "document",
+                "astVersion": "3.0",
+                "srcByteLength": 46,
+                "stages": [
+                    "referenceResolution",
+                    "tableAlignment"
+                ],
+                "children": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "mention",
+                                "target": "user",
+                                "kind": "user",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 1,
+                                    "endColumn": 6,
+                                    "startOffset": 0,
+                                    "endOffset": 5
+                                }
+                            },
+                            {
+                                "type": "text",
+                                "value": " ",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 6,
+                                    "endColumn": 7,
+                                    "startOffset": 5,
+                                    "endOffset": 6
+                                }
+                            },
+                            {
+                                "type": "tag",
+                                "name": "tag",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 7,
+                                    "endColumn": 11,
+                                    "startOffset": 6,
+                                    "endOffset": 10
+                                }
+                            },
+                            {
+                                "type": "text",
+                                "value": " ",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 11,
+                                    "endColumn": 12,
+                                    "startOffset": 10,
+                                    "endOffset": 11
+                                }
+                            },
+                            {
+                                "type": "autolink",
+                                "href": "https://x.y",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 12,
+                                    "endColumn": 25,
+                                    "startOffset": 11,
+                                    "endOffset": 24
+                                }
+                            },
+                            {
+                                "type": "text",
+                                "value": " ",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 25,
+                                    "endColumn": 26,
+                                    "startOffset": 24,
+                                    "endOffset": 25
+                                }
+                            },
+                            {
+                                "type": "link",
+                                "href": "u",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "link",
+                                        "pos": {
+                                            "startLine": 1,
+                                            "endLine": 1,
+                                            "startColumn": 27,
+                                            "endColumn": 31,
+                                            "startOffset": 26,
+                                            "endOffset": 30
+                                        }
+                                    }
+                                ],
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 26,
+                                    "endColumn": 35,
+                                    "startOffset": 25,
+                                    "endOffset": 34
+                                }
+                            },
+                            {
+                                "type": "text",
+                                "value": " ",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 35,
+                                    "endColumn": 36,
+                                    "startOffset": 34,
+                                    "endOffset": 35
+                                }
+                            },
+                            {
+                                "type": "code",
+                                "value": "code",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 36,
+                                    "endColumn": 42,
+                                    "startOffset": 35,
+                                    "endOffset": 41
+                                }
+                            },
+                            {
+                                "type": "text",
+                                "value": " ",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 42,
+                                    "endColumn": 43,
+                                    "startOffset": 41,
+                                    "endOffset": 42
+                                }
+                            },
+                            {
+                                "type": "math",
+                                "display": false,
+                                "value": "m",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 43,
+                                    "endColumn": 47,
+                                    "startOffset": 42,
+                                    "endOffset": 46
+                                }
+                            }
+                        ],
+                        "pos": {
+                            "startLine": 1,
+                            "endLine": 1,
+                            "startColumn": 1,
+                            "endColumn": 47,
+                            "startOffset": 0,
+                            "endOffset": 46
+                        }
+                    }
+                ]
+            }
+        },
+        "diff": [
+            {
+                "op": "replace",
+                "path": "/children/0/children/0",
+                "value": {
+                    "kind": "user",
+                    "pos": {
+                        "endColumn": 6,
+                        "endLine": 1,
+                        "endOffset": 5,
+                        "startColumn": 1,
+                        "startLine": 1,
+                        "startOffset": 0
+                    },
+                    "target": "user",
+                    "type": "mention"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/1",
+                "value": {
+                    "pos": {
+                        "endColumn": 7,
+                        "endLine": 1,
+                        "endOffset": 6,
+                        "startColumn": 6,
+                        "startLine": 1,
+                        "startOffset": 5
+                    },
+                    "type": "text",
+                    "value": " "
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/2",
+                "value": {
+                    "name": "tag",
+                    "pos": {
+                        "endColumn": 11,
+                        "endLine": 1,
+                        "endOffset": 10,
+                        "startColumn": 7,
+                        "startLine": 1,
+                        "startOffset": 6
+                    },
+                    "type": "tag"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/3",
+                "value": {
+                    "pos": {
+                        "endColumn": 12,
+                        "endLine": 1,
+                        "endOffset": 11,
+                        "startColumn": 11,
+                        "startLine": 1,
+                        "startOffset": 10
+                    },
+                    "type": "text",
+                    "value": " "
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/4",
+                "value": {
+                    "href": "https://x.y",
+                    "pos": {
+                        "endColumn": 25,
+                        "endLine": 1,
+                        "endOffset": 24,
+                        "startColumn": 12,
+                        "startLine": 1,
+                        "startOffset": 11
+                    },
+                    "type": "autolink"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/5",
+                "value": {
+                    "pos": {
+                        "endColumn": 26,
+                        "endLine": 1,
+                        "endOffset": 25,
+                        "startColumn": 25,
+                        "startLine": 1,
+                        "startOffset": 24
+                    },
+                    "type": "text",
+                    "value": " "
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/6",
+                "value": {
+                    "children": [
+                        {
+                            "pos": {
+                                "endColumn": 31,
+                                "endLine": 1,
+                                "endOffset": 30,
+                                "startColumn": 27,
+                                "startLine": 1,
+                                "startOffset": 26
+                            },
+                            "type": "text",
+                            "value": "link"
+                        }
+                    ],
+                    "href": "u",
+                    "pos": {
+                        "endColumn": 35,
+                        "endLine": 1,
+                        "endOffset": 34,
+                        "startColumn": 26,
+                        "startLine": 1,
+                        "startOffset": 25
+                    },
+                    "type": "link"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/7",
+                "value": {
+                    "pos": {
+                        "endColumn": 36,
+                        "endLine": 1,
+                        "endOffset": 35,
+                        "startColumn": 35,
+                        "startLine": 1,
+                        "startOffset": 34
+                    },
+                    "type": "text",
+                    "value": " "
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/8",
+                "value": {
+                    "pos": {
+                        "endColumn": 42,
+                        "endLine": 1,
+                        "endOffset": 41,
+                        "startColumn": 36,
+                        "startLine": 1,
+                        "startOffset": 35
+                    },
+                    "type": "code",
+                    "value": "code"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/9",
+                "value": {
+                    "pos": {
+                        "endColumn": 43,
+                        "endLine": 1,
+                        "endOffset": 42,
+                        "startColumn": 42,
+                        "startLine": 1,
+                        "startOffset": 41
+                    },
+                    "type": "text",
+                    "value": " "
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/10",
+                "value": {
+                    "display": false,
+                    "pos": {
+                        "endColumn": 47,
+                        "endLine": 1,
+                        "endOffset": 46,
+                        "startColumn": 43,
+                        "startLine": 1,
+                        "startOffset": 42
+                    },
+                    "type": "math",
+                    "value": "m"
+                }
+            },
+            {
+                "op": "replace",
+                "path": "/children/0/pos/endColumn",
+                "value": 47
+            },
+            {
+                "op": "replace",
+                "path": "/children/0/pos/endOffset",
+                "value": 46
+            },
+            {
+                "op": "replace",
+                "path": "/srcByteLength",
+                "value": 46
+            }
+        ]
+    },
+    "blocks and table": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":7,\"endLine\":1,\"endOffset\":6,\"startColumn\":3,\"startLine\":1,\"startOffset\":2},\"type\":\"text\",\"value\":\"Head\"}],\"generatedId\":\"Head\",\"level\":1,\"pos\":{\"endColumn\":7,\"endLine\":1,\"endOffset\":6,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"heading\"},{\"children\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":11,\"startColumn\":3,\"startLine\":3,\"startOffset\":10},\"type\":\"text\",\"value\":\"a\"}],\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":11,\"startColumn\":3,\"startLine\":3,\"startOffset\":10},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":4,\"endLine\":3,\"endOffset\":11,\"startColumn\":1,\"startLine\":3,\"startOffset\":8},\"type\":\"list_item\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":4,\"endOffset\":15,\"startColumn\":3,\"startLine\":4,\"startOffset\":14},\"type\":\"text\",\"value\":\"b\"}],\"pos\":{\"endColumn\":4,\"endLine\":4,\"endOffset\":15,\"startColumn\":3,\"startLine\":4,\"startOffset\":14},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":4,\"endLine\":4,\"endOffset\":15,\"startColumn\":1,\"startLine\":4,\"startOffset\":12},\"type\":\"list_item\"}],\"marker\":{\"char\":\"-\",\"kind\":\"bullet\"},\"pos\":{\"endColumn\":4,\"endLine\":4,\"endOffset\":15,\"startColumn\":1,\"startLine\":3,\"startOffset\":8},\"spacing\":\"tight\",\"type\":\"list\"},{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":4,\"endLine\":6,\"endOffset\":20,\"startColumn\":3,\"startLine\":6,\"startOffset\":19},\"type\":\"text\",\"value\":\"x\"}],\"pos\":{\"endColumn\":4,\"endLine\":6,\"endOffset\":20,\"startColumn\":3,\"startLine\":6,\"startOffset\":19},\"type\":\"cell_paragraph\"}],\"header\":false,\"pos\":{\"endColumn\":5,\"endLine\":6,\"endOffset\":21,\"startColumn\":2,\"startLine\":6,\"startOffset\":18},\"type\":\"table_cell\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":6,\"endOffset\":24,\"startColumn\":7,\"startLine\":6,\"startOffset\":23},\"type\":\"text\",\"value\":\"y\"}],\"pos\":{\"endColumn\":8,\"endLine\":6,\"endOffset\":24,\"startColumn\":7,\"startLine\":6,\"startOffset\":23},\"type\":\"cell_paragraph\"}],\"header\":false,\"pos\":{\"endColumn\":9,\"endLine\":6,\"endOffset\":25,\"startColumn\":6,\"startLine\":6,\"startOffset\":22},\"type\":\"table_cell\"}],\"pos\":{\"endColumn\":10,\"endLine\":6,\"endOffset\":26,\"startColumn\":1,\"startLine\":6,\"startOffset\":17},\"type\":\"table_row\"}],\"pos\":{\"endColumn\":10,\"endLine\":6,\"endOffset\":26,\"startColumn\":1,\"startLine\":6,\"startOffset\":17},\"type\":\"table_body\"}],\"columns\":[{\"type\":\"table_column\"},{\"type\":\"table_column\"}],\"pos\":{\"endColumn\":10,\"endLine\":6,\"endOffset\":26,\"startColumn\":1,\"startLine\":6,\"startOffset\":17},\"type\":\"table\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":8,\"endLine\":8,\"endOffset\":35,\"startColumn\":3,\"startLine\":8,\"startOffset\":30},\"type\":\"text\",\"value\":\"quote\"}],\"pos\":{\"endColumn\":8,\"endLine\":8,\"endOffset\":35,\"startColumn\":3,\"startLine\":8,\"startOffset\":30},\"type\":\"paragraph\"}],\"pos\":{\"endColumn\":8,\"endLine\":8,\"endOffset\":35,\"startColumn\":1,\"startLine\":8,\"startOffset\":28},\"type\":\"block_quote\"}],\"srcByteLength\":36,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "fingerprint": "sha256:4570cbbc9f4798664454393b421298169e059b54be999924997fd8d4260612d4",
+        "plain": "Headabxyquote",
+        "plain children": "Headabxyquote",
+        "envelope": {
+            "astVersion": "3.0",
+            "document": {
+                "type": "document",
+                "astVersion": "3.0",
+                "srcByteLength": 36,
+                "stages": [
+                    "referenceResolution",
+                    "tableAlignment"
+                ],
+                "children": [
+                    {
+                        "type": "heading",
+                        "level": 1,
+                        "generatedId": "Head",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "Head",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 3,
+                                    "endColumn": 7,
+                                    "startOffset": 2,
+                                    "endOffset": 6
+                                }
+                            }
+                        ],
+                        "pos": {
+                            "startLine": 1,
+                            "endLine": 1,
+                            "startColumn": 1,
+                            "endColumn": 7,
+                            "startOffset": 0,
+                            "endOffset": 6
+                        }
+                    },
+                    {
+                        "type": "list",
+                        "marker": {
+                            "kind": "bullet",
+                            "char": "-"
+                        },
+                        "spacing": "tight",
+                        "children": [
+                            {
+                                "type": "list_item",
+                                "children": [
+                                    {
+                                        "type": "paragraph",
+                                        "children": [
+                                            {
+                                                "type": "text",
+                                                "value": "a",
+                                                "pos": {
+                                                    "startLine": 3,
+                                                    "endLine": 3,
+                                                    "startColumn": 3,
+                                                    "endColumn": 4,
+                                                    "startOffset": 10,
+                                                    "endOffset": 11
+                                                }
+                                            }
+                                        ],
+                                        "pos": {
+                                            "startLine": 3,
+                                            "endLine": 3,
+                                            "startColumn": 3,
+                                            "endColumn": 4,
+                                            "startOffset": 10,
+                                            "endOffset": 11
+                                        }
+                                    }
+                                ],
+                                "pos": {
+                                    "startLine": 3,
+                                    "endLine": 3,
+                                    "startColumn": 1,
+                                    "endColumn": 4,
+                                    "startOffset": 8,
+                                    "endOffset": 11
+                                }
+                            },
+                            {
+                                "type": "list_item",
+                                "children": [
+                                    {
+                                        "type": "paragraph",
+                                        "children": [
+                                            {
+                                                "type": "text",
+                                                "value": "b",
+                                                "pos": {
+                                                    "startLine": 4,
+                                                    "endLine": 4,
+                                                    "startColumn": 3,
+                                                    "endColumn": 4,
+                                                    "startOffset": 14,
+                                                    "endOffset": 15
+                                                }
+                                            }
+                                        ],
+                                        "pos": {
+                                            "startLine": 4,
+                                            "endLine": 4,
+                                            "startColumn": 3,
+                                            "endColumn": 4,
+                                            "startOffset": 14,
+                                            "endOffset": 15
+                                        }
+                                    }
+                                ],
+                                "pos": {
+                                    "startLine": 4,
+                                    "endLine": 4,
+                                    "startColumn": 1,
+                                    "endColumn": 4,
+                                    "startOffset": 12,
+                                    "endOffset": 15
+                                }
+                            }
+                        ],
+                        "pos": {
+                            "startLine": 3,
+                            "endLine": 4,
+                            "startColumn": 1,
+                            "endColumn": 4,
+                            "startOffset": 8,
+                            "endOffset": 15
+                        }
+                    },
+                    {
+                        "type": "table",
+                        "columns": [
+                            {
+                                "type": "table_column"
+                            },
+                            {
+                                "type": "table_column"
+                            }
+                        ],
+                        "children": [
+                            {
+                                "type": "table_body",
+                                "children": [
+                                    {
+                                        "type": "table_row",
+                                        "children": [
+                                            {
+                                                "type": "table_cell",
+                                                "header": false,
+                                                "children": [
+                                                    {
+                                                        "type": "cell_paragraph",
+                                                        "children": [
+                                                            {
+                                                                "type": "text",
+                                                                "value": "x",
+                                                                "pos": {
+                                                                    "startLine": 6,
+                                                                    "endLine": 6,
+                                                                    "startColumn": 3,
+                                                                    "endColumn": 4,
+                                                                    "startOffset": 19,
+                                                                    "endOffset": 20
+                                                                }
+                                                            }
+                                                        ],
+                                                        "pos": {
+                                                            "startLine": 6,
+                                                            "endLine": 6,
+                                                            "startColumn": 3,
+                                                            "endColumn": 4,
+                                                            "startOffset": 19,
+                                                            "endOffset": 20
+                                                        }
+                                                    }
+                                                ],
+                                                "pos": {
+                                                    "startLine": 6,
+                                                    "endLine": 6,
+                                                    "startColumn": 2,
+                                                    "endColumn": 5,
+                                                    "startOffset": 18,
+                                                    "endOffset": 21
+                                                }
+                                            },
+                                            {
+                                                "type": "table_cell",
+                                                "header": false,
+                                                "children": [
+                                                    {
+                                                        "type": "cell_paragraph",
+                                                        "children": [
+                                                            {
+                                                                "type": "text",
+                                                                "value": "y",
+                                                                "pos": {
+                                                                    "startLine": 6,
+                                                                    "endLine": 6,
+                                                                    "startColumn": 7,
+                                                                    "endColumn": 8,
+                                                                    "startOffset": 23,
+                                                                    "endOffset": 24
+                                                                }
+                                                            }
+                                                        ],
+                                                        "pos": {
+                                                            "startLine": 6,
+                                                            "endLine": 6,
+                                                            "startColumn": 7,
+                                                            "endColumn": 8,
+                                                            "startOffset": 23,
+                                                            "endOffset": 24
+                                                        }
+                                                    }
+                                                ],
+                                                "pos": {
+                                                    "startLine": 6,
+                                                    "endLine": 6,
+                                                    "startColumn": 6,
+                                                    "endColumn": 9,
+                                                    "startOffset": 22,
+                                                    "endOffset": 25
+                                                }
+                                            }
+                                        ],
+                                        "pos": {
+                                            "startLine": 6,
+                                            "endLine": 6,
+                                            "startColumn": 1,
+                                            "endColumn": 10,
+                                            "startOffset": 17,
+                                            "endOffset": 26
+                                        }
+                                    }
+                                ],
+                                "pos": {
+                                    "startLine": 6,
+                                    "endLine": 6,
+                                    "startColumn": 1,
+                                    "endColumn": 10,
+                                    "startOffset": 17,
+                                    "endOffset": 26
+                                }
+                            }
+                        ],
+                        "pos": {
+                            "startLine": 6,
+                            "endLine": 6,
+                            "startColumn": 1,
+                            "endColumn": 10,
+                            "startOffset": 17,
+                            "endOffset": 26
+                        }
+                    },
+                    {
+                        "type": "block_quote",
+                        "children": [
+                            {
+                                "type": "paragraph",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "quote",
+                                        "pos": {
+                                            "startLine": 8,
+                                            "endLine": 8,
+                                            "startColumn": 3,
+                                            "endColumn": 8,
+                                            "startOffset": 30,
+                                            "endOffset": 35
+                                        }
+                                    }
+                                ],
+                                "pos": {
+                                    "startLine": 8,
+                                    "endLine": 8,
+                                    "startColumn": 3,
+                                    "endColumn": 8,
+                                    "startOffset": 30,
+                                    "endOffset": 35
+                                }
+                            }
+                        ],
+                        "pos": {
+                            "startLine": 8,
+                            "endLine": 8,
+                            "startColumn": 1,
+                            "endColumn": 8,
+                            "startOffset": 28,
+                            "endOffset": 35
+                        }
+                    }
+                ]
+            }
+        },
+        "diff": [
+            {
+                "op": "replace",
+                "path": "/children/0",
+                "value": {
+                    "children": [
+                        {
+                            "pos": {
+                                "endColumn": 7,
+                                "endLine": 1,
+                                "endOffset": 6,
+                                "startColumn": 3,
+                                "startLine": 1,
+                                "startOffset": 2
+                            },
+                            "type": "text",
+                            "value": "Head"
+                        }
+                    ],
+                    "generatedId": "Head",
+                    "level": 1,
+                    "pos": {
+                        "endColumn": 7,
+                        "endLine": 1,
+                        "endOffset": 6,
+                        "startColumn": 1,
+                        "startLine": 1,
+                        "startOffset": 0
+                    },
+                    "type": "heading"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/1",
+                "value": {
+                    "children": [
+                        {
+                            "children": [
+                                {
+                                    "children": [
+                                        {
+                                            "pos": {
+                                                "endColumn": 4,
+                                                "endLine": 3,
+                                                "endOffset": 11,
+                                                "startColumn": 3,
+                                                "startLine": 3,
+                                                "startOffset": 10
+                                            },
+                                            "type": "text",
+                                            "value": "a"
+                                        }
+                                    ],
+                                    "pos": {
+                                        "endColumn": 4,
+                                        "endLine": 3,
+                                        "endOffset": 11,
+                                        "startColumn": 3,
+                                        "startLine": 3,
+                                        "startOffset": 10
+                                    },
+                                    "type": "paragraph"
+                                }
+                            ],
+                            "pos": {
+                                "endColumn": 4,
+                                "endLine": 3,
+                                "endOffset": 11,
+                                "startColumn": 1,
+                                "startLine": 3,
+                                "startOffset": 8
+                            },
+                            "type": "list_item"
+                        },
+                        {
+                            "children": [
+                                {
+                                    "children": [
+                                        {
+                                            "pos": {
+                                                "endColumn": 4,
+                                                "endLine": 4,
+                                                "endOffset": 15,
+                                                "startColumn": 3,
+                                                "startLine": 4,
+                                                "startOffset": 14
+                                            },
+                                            "type": "text",
+                                            "value": "b"
+                                        }
+                                    ],
+                                    "pos": {
+                                        "endColumn": 4,
+                                        "endLine": 4,
+                                        "endOffset": 15,
+                                        "startColumn": 3,
+                                        "startLine": 4,
+                                        "startOffset": 14
+                                    },
+                                    "type": "paragraph"
+                                }
+                            ],
+                            "pos": {
+                                "endColumn": 4,
+                                "endLine": 4,
+                                "endOffset": 15,
+                                "startColumn": 1,
+                                "startLine": 4,
+                                "startOffset": 12
+                            },
+                            "type": "list_item"
+                        }
+                    ],
+                    "marker": {
+                        "char": "-",
+                        "kind": "bullet"
+                    },
+                    "pos": {
+                        "endColumn": 4,
+                        "endLine": 4,
+                        "endOffset": 15,
+                        "startColumn": 1,
+                        "startLine": 3,
+                        "startOffset": 8
+                    },
+                    "spacing": "tight",
+                    "type": "list"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/2",
+                "value": {
+                    "children": [
+                        {
+                            "children": [
+                                {
+                                    "children": [
+                                        {
+                                            "children": [
+                                                {
+                                                    "children": [
+                                                        {
+                                                            "pos": {
+                                                                "endColumn": 4,
+                                                                "endLine": 6,
+                                                                "endOffset": 20,
+                                                                "startColumn": 3,
+                                                                "startLine": 6,
+                                                                "startOffset": 19
+                                                            },
+                                                            "type": "text",
+                                                            "value": "x"
+                                                        }
+                                                    ],
+                                                    "pos": {
+                                                        "endColumn": 4,
+                                                        "endLine": 6,
+                                                        "endOffset": 20,
+                                                        "startColumn": 3,
+                                                        "startLine": 6,
+                                                        "startOffset": 19
+                                                    },
+                                                    "type": "cell_paragraph"
+                                                }
+                                            ],
+                                            "header": false,
+                                            "pos": {
+                                                "endColumn": 5,
+                                                "endLine": 6,
+                                                "endOffset": 21,
+                                                "startColumn": 2,
+                                                "startLine": 6,
+                                                "startOffset": 18
+                                            },
+                                            "type": "table_cell"
+                                        },
+                                        {
+                                            "children": [
+                                                {
+                                                    "children": [
+                                                        {
+                                                            "pos": {
+                                                                "endColumn": 8,
+                                                                "endLine": 6,
+                                                                "endOffset": 24,
+                                                                "startColumn": 7,
+                                                                "startLine": 6,
+                                                                "startOffset": 23
+                                                            },
+                                                            "type": "text",
+                                                            "value": "y"
+                                                        }
+                                                    ],
+                                                    "pos": {
+                                                        "endColumn": 8,
+                                                        "endLine": 6,
+                                                        "endOffset": 24,
+                                                        "startColumn": 7,
+                                                        "startLine": 6,
+                                                        "startOffset": 23
+                                                    },
+                                                    "type": "cell_paragraph"
+                                                }
+                                            ],
+                                            "header": false,
+                                            "pos": {
+                                                "endColumn": 9,
+                                                "endLine": 6,
+                                                "endOffset": 25,
+                                                "startColumn": 6,
+                                                "startLine": 6,
+                                                "startOffset": 22
+                                            },
+                                            "type": "table_cell"
+                                        }
+                                    ],
+                                    "pos": {
+                                        "endColumn": 10,
+                                        "endLine": 6,
+                                        "endOffset": 26,
+                                        "startColumn": 1,
+                                        "startLine": 6,
+                                        "startOffset": 17
+                                    },
+                                    "type": "table_row"
+                                }
+                            ],
+                            "pos": {
+                                "endColumn": 10,
+                                "endLine": 6,
+                                "endOffset": 26,
+                                "startColumn": 1,
+                                "startLine": 6,
+                                "startOffset": 17
+                            },
+                            "type": "table_body"
+                        }
+                    ],
+                    "columns": [
+                        {
+                            "type": "table_column"
+                        },
+                        {
+                            "type": "table_column"
+                        }
+                    ],
+                    "pos": {
+                        "endColumn": 10,
+                        "endLine": 6,
+                        "endOffset": 26,
+                        "startColumn": 1,
+                        "startLine": 6,
+                        "startOffset": 17
+                    },
+                    "type": "table"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/3",
+                "value": {
+                    "children": [
+                        {
+                            "children": [
+                                {
+                                    "pos": {
+                                        "endColumn": 8,
+                                        "endLine": 8,
+                                        "endOffset": 35,
+                                        "startColumn": 3,
+                                        "startLine": 8,
+                                        "startOffset": 30
+                                    },
+                                    "type": "text",
+                                    "value": "quote"
+                                }
+                            ],
+                            "pos": {
+                                "endColumn": 8,
+                                "endLine": 8,
+                                "endOffset": 35,
+                                "startColumn": 3,
+                                "startLine": 8,
+                                "startOffset": 30
+                            },
+                            "type": "paragraph"
+                        }
+                    ],
+                    "pos": {
+                        "endColumn": 8,
+                        "endLine": 8,
+                        "endOffset": 35,
+                        "startColumn": 1,
+                        "startLine": 8,
+                        "startOffset": 28
+                    },
+                    "type": "block_quote"
+                }
+            },
+            {
+                "op": "replace",
+                "path": "/srcByteLength",
+                "value": 36
+            }
+        ]
+    },
+    "footnote and image": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"pos\":{\"endColumn\":5,\"endLine\":1,\"endOffset\":4,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"text\",\"value\":\"Text\"},{\"key\":\"n\",\"namespace\":\"footnote\",\"number\":1,\"pos\":{\"endColumn\":9,\"endLine\":1,\"endOffset\":8,\"startColumn\":5,\"startLine\":1,\"startOffset\":4},\"type\":\"footnote_ref\"},{\"pos\":{\"endColumn\":10,\"endLine\":1,\"endOffset\":9,\"startColumn\":9,\"startLine\":1,\"startOffset\":8},\"type\":\"text\",\"value\":\" \"},{\"alt\":\"alt\",\"pos\":{\"endColumn\":23,\"endLine\":1,\"endOffset\":22,\"startColumn\":10,\"startLine\":1,\"startOffset\":9},\"src\":\"i.png\",\"type\":\"image\"}],\"pos\":{\"endColumn\":23,\"endLine\":1,\"endOffset\":22,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"paragraph\"},{\"children\":[{\"children\":[{\"pos\":{\"endColumn\":11,\"endLine\":3,\"endOffset\":34,\"startColumn\":7,\"startLine\":3,\"startOffset\":30},\"type\":\"text\",\"value\":\"note\"}],\"pos\":{\"endColumn\":11,\"endLine\":3,\"endOffset\":34,\"startColumn\":7,\"startLine\":3,\"startOffset\":30},\"type\":\"paragraph\"}],\"key\":\"n\",\"namespace\":\"footnote\",\"pos\":{\"endColumn\":11,\"endLine\":3,\"endOffset\":34,\"startColumn\":1,\"startLine\":3,\"startOffset\":24},\"type\":\"footnote\"}],\"srcByteLength\":35,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "fingerprint": "sha256:83975f9d48f066f9268bf9b0e8631940e8a83115dcb71c19918c5fb3b7ea1c65",
+        "plain": "Text altnote",
+        "plain children": "Text altnote",
+        "envelope": {
+            "astVersion": "3.0",
+            "document": {
+                "type": "document",
+                "astVersion": "3.0",
+                "srcByteLength": 35,
+                "stages": [
+                    "referenceResolution",
+                    "tableAlignment"
+                ],
+                "children": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "Text",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 1,
+                                    "endColumn": 5,
+                                    "startOffset": 0,
+                                    "endOffset": 4
+                                }
+                            },
+                            {
+                                "type": "footnote_ref",
+                                "key": "n",
+                                "namespace": "footnote",
+                                "number": 1,
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 5,
+                                    "endColumn": 9,
+                                    "startOffset": 4,
+                                    "endOffset": 8
+                                }
+                            },
+                            {
+                                "type": "text",
+                                "value": " ",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 9,
+                                    "endColumn": 10,
+                                    "startOffset": 8,
+                                    "endOffset": 9
+                                }
+                            },
+                            {
+                                "type": "image",
+                                "src": "i.png",
+                                "alt": "alt",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 10,
+                                    "endColumn": 23,
+                                    "startOffset": 9,
+                                    "endOffset": 22
+                                }
+                            }
+                        ],
+                        "pos": {
+                            "startLine": 1,
+                            "endLine": 1,
+                            "startColumn": 1,
+                            "endColumn": 23,
+                            "startOffset": 0,
+                            "endOffset": 22
+                        }
+                    },
+                    {
+                        "type": "footnote",
+                        "key": "n",
+                        "namespace": "footnote",
+                        "children": [
+                            {
+                                "type": "paragraph",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "note",
+                                        "pos": {
+                                            "startLine": 3,
+                                            "endLine": 3,
+                                            "startColumn": 7,
+                                            "endColumn": 11,
+                                            "startOffset": 30,
+                                            "endOffset": 34
+                                        }
+                                    }
+                                ],
+                                "pos": {
+                                    "startLine": 3,
+                                    "endLine": 3,
+                                    "startColumn": 7,
+                                    "endColumn": 11,
+                                    "startOffset": 30,
+                                    "endOffset": 34
+                                }
+                            }
+                        ],
+                        "pos": {
+                            "startLine": 3,
+                            "endLine": 3,
+                            "startColumn": 1,
+                            "endColumn": 11,
+                            "startOffset": 24,
+                            "endOffset": 34
+                        }
+                    }
+                ]
+            }
+        },
+        "diff": [
+            {
+                "op": "replace",
+                "path": "/children/0/children/0/pos/endColumn",
+                "value": 5
+            },
+            {
+                "op": "replace",
+                "path": "/children/0/children/0/pos/endOffset",
+                "value": 4
+            },
+            {
+                "op": "replace",
+                "path": "/children/0/children/0/value",
+                "value": "Text"
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/1",
+                "value": {
+                    "key": "n",
+                    "namespace": "footnote",
+                    "number": 1,
+                    "pos": {
+                        "endColumn": 9,
+                        "endLine": 1,
+                        "endOffset": 8,
+                        "startColumn": 5,
+                        "startLine": 1,
+                        "startOffset": 4
+                    },
+                    "type": "footnote_ref"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/2",
+                "value": {
+                    "pos": {
+                        "endColumn": 10,
+                        "endLine": 1,
+                        "endOffset": 9,
+                        "startColumn": 9,
+                        "startLine": 1,
+                        "startOffset": 8
+                    },
+                    "type": "text",
+                    "value": " "
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/3",
+                "value": {
+                    "alt": "alt",
+                    "pos": {
+                        "endColumn": 23,
+                        "endLine": 1,
+                        "endOffset": 22,
+                        "startColumn": 10,
+                        "startLine": 1,
+                        "startOffset": 9
+                    },
+                    "src": "i.png",
+                    "type": "image"
+                }
+            },
+            {
+                "op": "replace",
+                "path": "/children/0/pos/endColumn",
+                "value": 23
+            },
+            {
+                "op": "replace",
+                "path": "/children/0/pos/endOffset",
+                "value": 22
+            },
+            {
+                "op": "add",
+                "path": "/children/1",
+                "value": {
+                    "children": [
+                        {
+                            "children": [
+                                {
+                                    "pos": {
+                                        "endColumn": 11,
+                                        "endLine": 3,
+                                        "endOffset": 34,
+                                        "startColumn": 7,
+                                        "startLine": 3,
+                                        "startOffset": 30
+                                    },
+                                    "type": "text",
+                                    "value": "note"
+                                }
+                            ],
+                            "pos": {
+                                "endColumn": 11,
+                                "endLine": 3,
+                                "endOffset": 34,
+                                "startColumn": 7,
+                                "startLine": 3,
+                                "startOffset": 30
+                            },
+                            "type": "paragraph"
+                        }
+                    ],
+                    "key": "n",
+                    "namespace": "footnote",
+                    "pos": {
+                        "endColumn": 11,
+                        "endLine": 3,
+                        "endOffset": 34,
+                        "startColumn": 1,
+                        "startLine": 3,
+                        "startOffset": 24
+                    },
+                    "type": "footnote"
+                }
+            },
+            {
+                "op": "replace",
+                "path": "/srcByteLength",
+                "value": 35
+            }
+        ]
+    },
+    "attributes": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"attrs\":{\"classes\":[\"c\"],\"id\":\"id\",\"keyValues\":[[\"k\",\"v\"]]},\"children\":[{\"pos\":{\"endColumn\":6,\"endLine\":1,\"endOffset\":5,\"startColumn\":2,\"startLine\":1,\"startOffset\":1},\"type\":\"text\",\"value\":\"span\"}],\"pos\":{\"endColumn\":19,\"endLine\":1,\"endOffset\":18,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"span\"},{\"pos\":{\"endColumn\":25,\"endLine\":1,\"endOffset\":24,\"startColumn\":19,\"startLine\":1,\"startOffset\":18},\"type\":\"text\",\"value\":\" _em_ \"},{\"children\":[{\"pos\":{\"endColumn\":32,\"endLine\":1,\"endOffset\":31,\"startColumn\":26,\"startLine\":1,\"startOffset\":25},\"type\":\"text\",\"value\":\"strong\"}],\"pos\":{\"endColumn\":33,\"endLine\":1,\"endOffset\":32,\"startColumn\":25,\"startLine\":1,\"startOffset\":24},\"type\":\"strong\"}],\"pos\":{\"endColumn\":33,\"endLine\":1,\"endOffset\":32,\"startColumn\":1,\"startLine\":1,\"startOffset\":0},\"type\":\"paragraph\"}],\"srcByteLength\":33,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}",
+        "fingerprint": "sha256:72b951a2fccf3233e4926334b6f8570914030771782f9ba840d329e5e88665ae",
+        "plain": "span _em_ strong",
+        "plain children": "span _em_ strong",
+        "envelope": {
+            "astVersion": "3.0",
+            "document": {
+                "type": "document",
+                "astVersion": "3.0",
+                "srcByteLength": 33,
+                "stages": [
+                    "referenceResolution",
+                    "tableAlignment"
+                ],
+                "children": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "span",
+                                "attrs": {
+                                    "id": "id",
+                                    "classes": [
+                                        "c"
+                                    ],
+                                    "keyValues": [
+                                        [
+                                            "k",
+                                            "v"
+                                        ]
+                                    ]
+                                },
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "span",
+                                        "pos": {
+                                            "startLine": 1,
+                                            "endLine": 1,
+                                            "startColumn": 2,
+                                            "endColumn": 6,
+                                            "startOffset": 1,
+                                            "endOffset": 5
+                                        }
+                                    }
+                                ],
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 1,
+                                    "endColumn": 19,
+                                    "startOffset": 0,
+                                    "endOffset": 18
+                                }
+                            },
+                            {
+                                "type": "text",
+                                "value": " _em_ ",
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 19,
+                                    "endColumn": 25,
+                                    "startOffset": 18,
+                                    "endOffset": 24
+                                }
+                            },
+                            {
+                                "type": "strong",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "strong",
+                                        "pos": {
+                                            "startLine": 1,
+                                            "endLine": 1,
+                                            "startColumn": 26,
+                                            "endColumn": 32,
+                                            "startOffset": 25,
+                                            "endOffset": 31
+                                        }
+                                    }
+                                ],
+                                "pos": {
+                                    "startLine": 1,
+                                    "endLine": 1,
+                                    "startColumn": 25,
+                                    "endColumn": 33,
+                                    "startOffset": 24,
+                                    "endOffset": 32
+                                }
+                            }
+                        ],
+                        "pos": {
+                            "startLine": 1,
+                            "endLine": 1,
+                            "startColumn": 1,
+                            "endColumn": 33,
+                            "startOffset": 0,
+                            "endOffset": 32
+                        }
+                    }
+                ]
+            }
+        },
+        "diff": [
+            {
+                "op": "replace",
+                "path": "/children/0/children/0",
+                "value": {
+                    "attrs": {
+                        "classes": [
+                            "c"
+                        ],
+                        "id": "id",
+                        "keyValues": [
+                            [
+                                "k",
+                                "v"
+                            ]
+                        ]
+                    },
+                    "children": [
+                        {
+                            "pos": {
+                                "endColumn": 6,
+                                "endLine": 1,
+                                "endOffset": 5,
+                                "startColumn": 2,
+                                "startLine": 1,
+                                "startOffset": 1
+                            },
+                            "type": "text",
+                            "value": "span"
+                        }
+                    ],
+                    "pos": {
+                        "endColumn": 19,
+                        "endLine": 1,
+                        "endOffset": 18,
+                        "startColumn": 1,
+                        "startLine": 1,
+                        "startOffset": 0
+                    },
+                    "type": "span"
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/1",
+                "value": {
+                    "pos": {
+                        "endColumn": 25,
+                        "endLine": 1,
+                        "endOffset": 24,
+                        "startColumn": 19,
+                        "startLine": 1,
+                        "startOffset": 18
+                    },
+                    "type": "text",
+                    "value": " _em_ "
+                }
+            },
+            {
+                "op": "add",
+                "path": "/children/0/children/2",
+                "value": {
+                    "children": [
+                        {
+                            "pos": {
+                                "endColumn": 32,
+                                "endLine": 1,
+                                "endOffset": 31,
+                                "startColumn": 26,
+                                "startLine": 1,
+                                "startOffset": 25
+                            },
+                            "type": "text",
+                            "value": "strong"
+                        }
+                    ],
+                    "pos": {
+                        "endColumn": 33,
+                        "endLine": 1,
+                        "endOffset": 32,
+                        "startColumn": 25,
+                        "startLine": 1,
+                        "startOffset": 24
+                    },
+                    "type": "strong"
+                }
+            },
+            {
+                "op": "replace",
+                "path": "/children/0/pos/endColumn",
+                "value": 33
+            },
+            {
+                "op": "replace",
+                "path": "/children/0/pos/endOffset",
+                "value": 32
+            },
+            {
+                "op": "replace",
+                "path": "/srcByteLength",
+                "value": 33
+            }
+        ]
+    },
+    "include dependencies": [
+        {
+            "path": "b.crv",
+            "from": null,
+            "file": null,
+            "read": false
+        },
+        {
+            "path": "c.crv",
+            "from": null,
+            "file": null,
+            "read": false
+        }
+    ],
+    "empty document data": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[],\"data\":{},\"type\":\"document\"}",
+        "envelope": "{\"astVersion\":\"3.0\",\"document\":{\"type\":\"document\",\"astVersion\":\"3.0\",\"data\":{},\"children\":[]}}",
+        "refusal": ""
+    },
+    "document data {}": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[],\"data\":{\"x.y\":{}},\"type\":\"document\"}",
+        "envelope": "{\"astVersion\":\"3.0\",\"document\":{\"type\":\"document\",\"astVersion\":\"3.0\",\"data\":{\"x.y\":{}},\"children\":[]}}",
+        "refusal": "data-undeclared at /data/x.y"
+    },
+    "node data {}": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"data\":{\"x.y\":{}},\"type\":\"text\",\"value\":\"t\"}],\"type\":\"paragraph\"}],\"type\":\"document\"}",
+        "envelope": "{\"astVersion\":\"3.0\",\"document\":{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"t\",\"data\":{\"x.y\":{}}}]}]}}",
+        "refusal": "data-undeclared at /children/0/children/0/data/x.y"
+    },
+    "document data {\"a\":{}}": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[],\"data\":{\"x.y\":{\"a\":{}}},\"type\":\"document\"}",
+        "envelope": "{\"astVersion\":\"3.0\",\"document\":{\"type\":\"document\",\"astVersion\":\"3.0\",\"data\":{\"x.y\":{\"a\":{}}},\"children\":[]}}",
+        "refusal": "data-undeclared at /data/x.y"
+    },
+    "node data {\"a\":{}}": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"data\":{\"x.y\":{\"a\":{}}},\"type\":\"text\",\"value\":\"t\"}],\"type\":\"paragraph\"}],\"type\":\"document\"}",
+        "envelope": "{\"astVersion\":\"3.0\",\"document\":{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"t\",\"data\":{\"x.y\":{\"a\":{}}}}]}]}}",
+        "refusal": "data-undeclared at /children/0/children/0/data/x.y"
+    },
+    "document data [{}]": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[],\"data\":{\"x.y\":[{}]},\"type\":\"document\"}",
+        "envelope": "{\"astVersion\":\"3.0\",\"document\":{\"type\":\"document\",\"astVersion\":\"3.0\",\"data\":{\"x.y\":[{}]},\"children\":[]}}",
+        "refusal": "data-undeclared at /data/x.y"
+    },
+    "node data [{}]": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"data\":{\"x.y\":[{}]},\"type\":\"text\",\"value\":\"t\"}],\"type\":\"paragraph\"}],\"type\":\"document\"}",
+        "envelope": "{\"astVersion\":\"3.0\",\"document\":{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"t\",\"data\":{\"x.y\":[{}]}}]}]}}",
+        "refusal": "data-undeclared at /children/0/children/0/data/x.y"
+    },
+    "document data []": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[],\"data\":{\"x.y\":[]},\"type\":\"document\"}",
+        "envelope": "{\"astVersion\":\"3.0\",\"document\":{\"type\":\"document\",\"astVersion\":\"3.0\",\"data\":{\"x.y\":[]},\"children\":[]}}",
+        "refusal": "data-undeclared at /data/x.y"
+    },
+    "node data []": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"data\":{\"x.y\":[]},\"type\":\"text\",\"value\":\"t\"}],\"type\":\"paragraph\"}],\"type\":\"document\"}",
+        "envelope": "{\"astVersion\":\"3.0\",\"document\":{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"t\",\"data\":{\"x.y\":[]}}]}]}}",
+        "refusal": "data-undeclared at /children/0/children/0/data/x.y"
+    },
+    "document data {\"a\":[{\"b\":{}}]}": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[],\"data\":{\"x.y\":{\"a\":[{\"b\":{}}]}},\"type\":\"document\"}",
+        "envelope": "{\"astVersion\":\"3.0\",\"document\":{\"type\":\"document\",\"astVersion\":\"3.0\",\"data\":{\"x.y\":{\"a\":[{\"b\":{}}]}},\"children\":[]}}",
+        "refusal": "data-undeclared at /data/x.y"
+    },
+    "node data {\"a\":[{\"b\":{}}]}": {
+        "tree": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"data\":{\"x.y\":{\"a\":[{\"b\":{}}]}},\"type\":\"text\",\"value\":\"t\"}],\"type\":\"paragraph\"}],\"type\":\"document\"}",
+        "envelope": "{\"astVersion\":\"3.0\",\"document\":{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"t\",\"data\":{\"x.y\":{\"a\":[{\"b\":{}}]}}}]}]}}",
+        "refusal": "data-undeclared at /children/0/children/0/data/x.y"
+    },
+    "without positions": "{\"astVersion\":\"3.0\",\"children\":[{\"children\":[{\"type\":\"text\",\"value\":\"a \"},{\"children\":[{\"type\":\"text\",\"value\":\"b\"}],\"type\":\"strong\"}],\"type\":\"paragraph\"}],\"srcByteLength\":6,\"stages\":[\"referenceResolution\",\"tableAlignment\"],\"type\":\"document\"}"
+}

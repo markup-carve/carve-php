@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Writer\CompareSession;
 use MarkupCarve\Carve\Writer\TextWriteContext;
 use PHPUnit\Framework\TestCase;
@@ -59,7 +58,7 @@ final class CappedWindowReuseTest extends TestCase
 
     private static function tree(string $source): string
     {
-        return (string)json_encode(self::unplaced(json_decode(Engine::toJson($source), true)));
+        return (string)json_encode(self::unplaced(json_decode(Carve::encodeTree(Carve::parse($source)), true)));
     }
 
     private static function unplaced(mixed $value): mixed

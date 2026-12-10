@@ -6,13 +6,11 @@ namespace MarkupCarve\Carve\Test\Html;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
-use MarkupCarve\Carve\Json\TreeEncoder;
-use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Snippet\Expander;
 use MarkupCarve\Carve\Test\Support\Corpus;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -44,18 +42,16 @@ final class TypedRenderViewTest extends TestCase
             }
             Expander::$testLimits = $case['host']['limits'] ?? null;
             try {
-                $engine = self::outcome(static fn (): string => TreeEncoder::renderViewJson(
-                    Engine::renderView(TypedSources::input($doc), $options ?? [], $host),
-                    $case['input'],
-                ));
-                $source = self::outcome(static fn (): string => TreeEncoder::renderViewJson(
-                    Engine::renderView($case['input'], $options ?? [], $host),
-                    $case['input'],
-                ));
+                // Cases added after the engine outputs were recorded have no engine output to compare.
+                $recorded = EngineOracleFixture::load('TypedRenderViewTest/clause-cases')[(string)$id] ?? null;
+                if ($recorded === null) {
+                    continue;
+                }
+                [$engine, $source] = $recorded;
                 $typed = self::outcome(static fn (): string => Carve::renderView($doc, $options, $host)->json());
                 $typedSource = self::outcome(static fn (): string => Carve::renderView($case['input'], $options, $host)->json());
-                self::assertSame($engine, $typed, (string)$id);
-                self::assertSame($source, $typedSource, $id . ' (source)');
+                self::assertSame($engine, hash('sha256', (string)$typed), (string)$id);
+                self::assertSame($source, hash('sha256', (string)$typedSource), $id . ' (source)');
                 $taken += self::outcome(static fn (): ?string => (new ReadonlyRenderView())->of($doc, $options, $host)) === null ? 0 : 1;
             } finally {
                 Expander::$testLimits = null;
@@ -105,14 +101,9 @@ final class TypedRenderViewTest extends TestCase
         $doc = Carve::parse($source);
 
         self::assertNotNull((new ReadonlyRenderView())->of($doc, $options, null));
-        self::assertSame(
-            TreeEncoder::renderViewJson(Engine::renderView(TypedSources::input($doc), $options ?? []), $source),
-            Carve::renderView($doc, $options)->json(),
-        );
-        self::assertSame(
-            TreeEncoder::renderViewJson(Engine::renderView($source, $options ?? []), $source),
-            Carve::renderView($source, $options)->json(),
-        );
+        [$tree, $text] = EngineOracleFixture::load('TypedRenderViewTest/shapes')[$this->dataName()];
+        self::assertSame($tree, hash('sha256', Carve::renderView($doc, $options)->json()));
+        self::assertSame($text, hash('sha256', Carve::renderView($source, $options)->json()));
     }
 
     /**
@@ -134,7 +125,7 @@ final class TypedRenderViewTest extends TestCase
         self::assertSame(['includeExpansion', 'referenceResolution', 'tableAlignment'], $source['stages']);
         self::assertSame(4, $tree['children'][1]['children'][0]['level']);
         self::assertSame(
-            TreeEncoder::renderViewJson(Engine::renderView(TypedSources::input($doc), $render), null),
+            EngineOracleFixture::load('TypedRenderViewTest/engine')['expanded include'],
             Carve::renderView($doc, $render)->json(),
         );
     }
@@ -148,16 +139,11 @@ final class TypedRenderViewTest extends TestCase
         $options = Opts::of(['symbols' => ['foo' => 'bar', 'bar' => 'bar']]);
         $doc = Carve::parse($source);
 
-        self::assertSame(
-            TreeEncoder::renderViewJson(Engine::renderView(TypedSources::input($doc), $options ?? []), $source),
-            (new ReadonlyRenderView())->of($doc, $options, null),
-        );
-        self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), Carve::render($doc, $options));
-        self::assertSame(Engine::render($source, $options ?? []), Carve::render($source, $options));
-        self::assertSame(
-            TreeEncoder::renderViewJson(Engine::renderView($source, $options ?? []), $source),
-            Carve::renderView($source, $options)->json(),
-        );
+        $engine = EngineOracleFixture::load('TypedRenderViewTest/engine')['render symbols'];
+        self::assertSame($engine['view'], (new ReadonlyRenderView())->of($doc, $options, null));
+        self::assertSame($engine['html'], Carve::render($doc, $options));
+        self::assertSame($engine['source html'], Carve::render($source, $options));
+        self::assertSame($engine['source view'], Carve::renderView($source, $options)->json());
         self::assertNotNull((new ReadonlyRenderView())->ofSource($source, $options, null));
     }
 
@@ -167,7 +153,7 @@ final class TypedRenderViewTest extends TestCase
         $doc = Carve::parse($source);
 
         $json = (new ReadonlyRenderView())->of($doc, null, null);
-        self::assertSame(TreeEncoder::renderViewJson(Engine::renderView(TypedSources::input($doc), []), $source), $json);
+        self::assertSame(EngineOracleFixture::load('TypedRenderViewTest/engine')['use in a heading'], $json);
         self::assertStringContainsString('"generatedId":"H-missing"', Carve::renderView($doc)->json());
     }
 

@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Cli\Fixer;
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class SemanticNameFormTest extends TestCase
@@ -15,7 +16,7 @@ final class SemanticNameFormTest extends TestCase
     {
         $source = 'Press :kbd[Tab] and :abbr[HTML]{title="x"}.';
         $findings = array_values(array_filter(
-            Engine::lint($source, ['upgrade' => true]),
+            Carve::lint($source, Opts::of(['upgrade' => true])),
             static fn ($finding): bool => $finding->code === 'deprecated-semantic-name-form',
         ));
         self::assertSame([[6, 15], [20, 31]], array_map(
@@ -30,7 +31,7 @@ final class SemanticNameFormTest extends TestCase
     {
         $source = ':kbd[:var[x]] :cite[doe] :Kbd[Tab] [Tab]{kbd}';
         $findings = array_values(array_filter(
-            Engine::lint($source, ['upgrade' => true]),
+            Carve::lint($source, Opts::of(['upgrade' => true])),
             static fn ($finding): bool => $finding->code === 'deprecated-semantic-name-form',
         ));
         self::assertCount(2, $findings);
@@ -117,7 +118,7 @@ final class SemanticNameFormTest extends TestCase
                         $source = $prefix . ':' . $name . '[' . $body . ']' . $suffix . "\n";
                         $expected = $prefix . '[' . $body . ']{' . $name . '}' . $suffix . "\n";
                         $findings = array_values(array_filter(
-                            Engine::lint($source, ['upgrade' => true]),
+                            Carve::lint($source, Opts::of(['upgrade' => true])),
                             static fn ($finding): bool => $finding->code === 'deprecated-semantic-name-form',
                         ));
                         self::assertCount(1, $findings, $source);

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\Writer;
@@ -41,14 +40,14 @@ final class HostAttributeBraceKind6947Test extends TestCase
         $written = Carve::format($source . "\n");
         self::assertSame($expected . "\n", $written);
         self::assertSame($written, Carve::format($written));
-        $tree = WriterTree::of(Engine::parse($source . "\n"));
-        self::assertTrue(TreeEquality::equal($tree, WriterTree::of(Engine::parse($written))));
+        $tree = WriterTree::of(Carve::parse($source . "\n", null, false));
+        self::assertTrue(TreeEquality::equal($tree, WriterTree::of(Carve::parse($written, null, false))));
     }
 
     #[DataProvider('sources')]
     public function testTreeWrite(string $source, string $expected): void
     {
-        $tree = WriterTree::of(Engine::parse($source . "\n"));
+        $tree = WriterTree::of(Carve::parse($source . "\n", null, false));
         self::assertSame($expected . "\n", Writer::writeWithDiagnostics($tree)->source);
     }
 }

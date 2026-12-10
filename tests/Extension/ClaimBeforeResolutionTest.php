@@ -16,13 +16,12 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Generated\Options;
-use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Writer\ReadbackParse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -41,7 +40,7 @@ final class ClaimBeforeResolutionTest extends TestCase
     public function testTheTransformSeesReferenceLinksUnresolvedOnEveryPath(): void
     {
         $source = "[k]: /url\n\n::: item\n[k][] and [x](/y)\n:::\n";
-        $seen = [];
+        $seen = ['engine' => EngineOracleFixture::load('ClaimBeforeResolutionTest/engine')['unresolved links']];
         foreach ($this->paths() as $name => $run) {
             $run($source, $this->definition($this->hrefs(...)));
             $seen[$name] = $this->taken();
@@ -89,7 +88,7 @@ final class ClaimBeforeResolutionTest extends TestCase
 
             return $out;
         };
-        $seen = [];
+        $seen = ['engine' => EngineOracleFixture::load('ClaimBeforeResolutionTest/engine')['resolved field ' . $this->dataName()]];
         foreach ($this->paths() as $name => $run) {
             $run($source, $this->definition($record));
             $seen[$name] = $this->taken();
@@ -157,8 +156,7 @@ final class ClaimBeforeResolutionTest extends TestCase
         };
         $definition = $this->definition($positions);
 
-        $engine = Carve::encodeTree(TypedTree::fromInternal(Engine::parse($source, ['extensions' => [$definition]], false), null));
-        $engineSeen = $this->taken();
+        [$engine, $engineSeen] = EngineOracleFixture::load('ClaimBeforeResolutionTest/engine')['unpositioned parse'];
         $typed = Carve::encodeTree(Carve::parse($source, new Options(extensions: [$definition]), false));
 
         self::assertSame($engineSeen, $this->taken());
@@ -172,13 +170,12 @@ final class ClaimBeforeResolutionTest extends TestCase
         $source = "[k]: /url\n\n::: item\n[k][] and [x](/y)\n:::\n\n> ::: item\n> [k]\n> :::\n";
         $definition = $this->definition($this->hrefs(...));
 
-        $engine = TypedTree::fromInternal(Engine::parse($source, ['extensions' => [$definition]], false), null);
-        $engineSeen = $this->taken();
+        [$engine, $engineSeen] = EngineOracleFixture::load('ClaimBeforeResolutionTest/engine')['writer read-back'];
         $readBack = (new ReadbackParse([$definition]))->tree($source);
 
         self::assertSame($engineSeen, $this->taken());
         self::assertSame([[null, '/y'], [null]], $engineSeen);
-        self::assertSame(Carve::encodeTree($engine), Carve::encodeTree($readBack));
+        self::assertSame($engine, Carve::encodeTree($readBack));
     }
 
     /**
@@ -199,7 +196,8 @@ final class ClaimBeforeResolutionTest extends TestCase
                 return $transform($div);
             },
         );
-        $engine = Carve::encodeTree(TypedTree::fromInternal(Engine::parse($source, ['extensions' => [$definition]], false), null));
+        $key = 'tree ' . $this->dataName() . ($withoutPositions ? ' rebuilt' : '');
+        $engine = EngineOracleFixture::load('ClaimBeforeResolutionTest/engine')[$key];
         if ($withoutPositions) {
             $engine = (string)preg_replace('/"pos":\{[^}]*\},/', '', $engine);
         }
@@ -216,9 +214,6 @@ final class ClaimBeforeResolutionTest extends TestCase
     private function paths(): array
     {
         return [
-            'engine' => static function (string $source, ExtensionDefinition $definition): void {
-                Engine::parse($source, ['extensions' => [$definition]]);
-            },
             'parse' => static function (string $source, ExtensionDefinition $definition): void {
                 Carve::parse($source, new Options(extensions: [$definition]));
             },

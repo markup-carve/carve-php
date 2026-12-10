@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Layout;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Layout\ArraySlots;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Layout\LayoutReader;
@@ -86,8 +84,8 @@ final class LayoutTest extends TestCase
     #[DataProvider('corpusInputs')]
     public function testC2L012ProducedRecordIsReadAndItsRangesArePositions(string $input): void
     {
-        $result = Engine::parseWithLayout($input);
-        $tree = (new TreeEncoder())->encode($result->tree, $input);
+        $result = Carve::parseWithLayout($input);
+        $tree = json_decode(Carve::encodeTree($result->tree), true, 4096, JSON_THROW_ON_ERROR);
         $record = (new LayoutReader(new ArraySlots($tree)))->json((string)json_encode($result->layout))->toArray();
         $this->assertSame($input, $record['source']);
         foreach ($record['nodes'] as $entry) {
@@ -97,7 +95,7 @@ final class LayoutTest extends TestCase
                 $this->assertSame([$node['pos']['startOffset'], $node['pos']['endOffset']], [$entry['startByte'], $entry['endByte']]);
             }
         }
-        $this->assertEquals(json_decode(Engine::toJson($input), true), $tree, 'C2-L-003: the tree is the same');
+        $this->assertEquals(json_decode(Carve::encodeTree(Carve::parse($input)), true), $tree, 'C2-L-003: the tree is the same');
     }
 
     public function testC2L016ToC2L023FactsTheWriterReads(): void
@@ -121,7 +119,7 @@ final class LayoutTest extends TestCase
         $facts = self::facts("{{ a.crv @lines:\"1-2\" @shift:1 @code }}\n");
         $this->assertSame(['lines' => '"1-2"', 'shift' => '1'], $facts['/children/0']['optionSpelling']);
         $this->assertArrayNotHasKey('optionSpelling', self::facts("{{ a.crv @code }}\n")['/children/0']);
-        $tree = json_decode(Engine::toJson("{{ a.crv @lines:\"1-2\" }}\n"), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("{{ a.crv @lines:\"1-2\" }}\n")), true);
         $this->assertSame(['lines' => '1-2'], $tree['children'][0]['options']);
     }
 

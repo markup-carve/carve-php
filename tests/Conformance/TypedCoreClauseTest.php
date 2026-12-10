@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\HtmlRenderer;
 use MarkupCarve\Carve\Json\CarveTreeError;
@@ -137,7 +136,8 @@ final class TypedCoreClauseTest extends TestCase
             return;
         }
         if (isset($expected['children'])) {
-            $actual = json_decode(Engine::toJson($source, Opts::of(Corpus::parseOptions($options))), true, 4096, JSON_THROW_ON_ERROR);
+            $json = Carve::encodeTree(Carve::parse($source, Opts::of(Corpus::parseOptions($options))));
+            $actual = json_decode($json, true, 4096, JSON_THROW_ON_ERROR);
             if (in_array('C2-N-081', $case['clauses'], true)) {
                 self::assertTrue(TreeEquality::equal($expected['children'], $actual['children']));
             } else {

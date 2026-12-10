@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeDecoder;
+use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
 use PHPUnit\Framework\TestCase;
@@ -93,11 +94,11 @@ final class FastTreeValidatorParityTest extends TestCase
         foreach (glob(dirname(__DIR__, 2) . '/spec/conformance/{*.json,examples/import/*.json}', GLOB_BRACE) ?: [] as $file) {
             $data = json_decode((string)file_get_contents($file), true);
             foreach (self::inputs($data) as $input) {
-                yield Engine::toJson($input);
+                yield Carve::encodeTree(Carve::parse($input));
             }
         }
         foreach (glob(dirname(__DIR__, 2) . '/bench/fixtures/*') ?: [] as $file) {
-            yield Engine::toJson((string)file_get_contents($file));
+            yield Carve::encodeTree(Carve::parse((string)file_get_contents($file)));
         }
     }
 
@@ -142,7 +143,7 @@ final class FastTreeValidatorParityTest extends TestCase
     private static function outcome(callable $read): array
     {
         try {
-            return ['accept', Engine::encodeTree($read())];
+            return ['accept', TreeEncoder::json($read(), null)];
         } catch (CarveTreeError $error) {
             return ['reject', $error->reason, $error->path];
         }

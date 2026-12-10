@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -56,7 +55,7 @@ final class QuotedItemColumnTest extends TestCase
      */
     public function testReadsCodeLinesFromTheQuotedItemColumn(): void
     {
-        $tree = json_decode(Engine::toJson("[^n]: > - ```\n  >       y\n  >       ```\n"), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse("[^n]: > - ```\n  >       y\n  >       ```\n")), true);
 
         $this->assertSame("    y\n", $tree['children'][0]['children'][0]['children'][0]['children'][0]['children'][0]['value']);
     }

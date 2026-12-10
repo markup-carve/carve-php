@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Test\Support\WriterTree;
@@ -19,8 +18,8 @@ final class PinnedRepairRoundTest extends TestCase
     public function testRepairRoundCaseMatchesPinnedBytes(string $id, string $input, string $expected, array $options): void
     {
         $written = Carve::formatWithDiagnostics($input, Opts::of($options));
-        $before = WriterTree::of(Engine::parse($input));
-        $after = WriterTree::of(Engine::parse($written->source));
+        $before = WriterTree::of(Carve::parse($input, null, false));
+        $after = WriterTree::of(Carve::parse($written->source, null, false));
         self::assertSame(TreeEquality::normalize($before), TreeEquality::normalize($after), $id . ' tree');
         if (in_array($id, ['CC-1566', 'CC-1568'], true)) {
             self::assertNotSame($expected, $written->source, $id . ' now passes: remove the pin lag');

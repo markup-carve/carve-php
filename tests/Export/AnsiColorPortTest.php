@@ -7,7 +7,6 @@ namespace MarkupCarve\Carve\Test\Export;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Cli\Command;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\Exports;
 use MarkupCarve\Carve\Output\WriterRegistry;
@@ -31,7 +30,7 @@ final class AnsiColorPortTest extends TestCase
     public function testAnsiColorOptionRequiresBoolean(): void
     {
         $this->expectException(CarveOptionError::class);
-        Exports::run('ansi', Engine::parse('text'), ['useColors' => 'off']);
+        Exports::run('ansi', json_decode(Carve::encodeTree(Carve::parse('text')), true, 512, JSON_THROW_ON_ERROR), ['useColors' => 'off']);
     }
 
     public function testCliNoColorWritesTheSameLayout(): void

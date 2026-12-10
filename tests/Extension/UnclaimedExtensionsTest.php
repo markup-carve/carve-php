@@ -6,11 +6,10 @@ namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -30,14 +29,14 @@ final class UnclaimedExtensionsTest extends TestCase
     public function testASourceNoMatcherReachesTakesTheTypedParseAndTheReadonlyRender(): void
     {
         $options = new Options(extensions: Opts::standard('carve.tabs', 'carve.details', 'carve.wiki'));
-        $engine = Engine::parseWithDiagnostics(self::SOURCE, $options);
+        [$tree, $html] = EngineOracleFixture::load('UnclaimedExtensionsTest/engine')['no matcher'];
 
         self::assertTrue((new TypedParse((new OptionsConverter($options))->toInternalFor(['parse', 'resolve'])))->takes(self::SOURCE));
         $doc = Carve::parse(self::SOURCE, $options);
-        self::assertSame(Carve::encodeTree(TypedSources::typed($engine->tree, self::SOURCE)), Carve::encodeTree($doc));
+        self::assertSame($tree, Carve::encodeTree($doc));
         self::assertNotNull((new ReadonlyHtml())->of($doc, $options, false));
-        self::assertSame(Engine::render(self::SOURCE, $options), Carve::render($doc, $options));
-        self::assertSame(Engine::render(self::SOURCE, $options), Carve::render(self::SOURCE, $options));
+        self::assertSame($html, Carve::render($doc, $options));
+        self::assertSame($html, Carve::render(self::SOURCE, $options));
     }
 
     /**
@@ -67,10 +66,10 @@ final class UnclaimedExtensionsTest extends TestCase
     {
         $options = new Options(extensions: Opts::standard(...$extensions));
         $doc = Carve::parse($source, $options);
-        $engine = Engine::render(TypedSources::input($doc), $options);
+        [$engine, $html] = EngineOracleFixture::load('UnclaimedExtensionsTest/engine')[$this->dataName()];
 
         self::assertSame($readonly ? $engine : null, (new ReadonlyHtml())->of($doc, $options, false));
-        self::assertSame(Engine::render($source, $options), Carve::render($source, $options));
+        self::assertSame($html, Carve::render($source, $options));
         self::assertSame($engine, Carve::render($doc, $options));
     }
 }

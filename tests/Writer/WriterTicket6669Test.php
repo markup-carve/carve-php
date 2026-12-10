@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\WriterTree;
 use MarkupCarve\Carve\Writer\Writer;
@@ -34,8 +34,8 @@ final class WriterTicket6669Test extends TestCase
         self::assertSame($source, $result->source);
         self::assertSame([], $result->diagnostics);
         self::assertTrue(TreeEquality::equal(
-            WriterTree::of(Engine::parse($source)),
-            WriterTree::of(Engine::parse($result->source)),
+            WriterTree::of(Carve::parse($source, null, false)),
+            WriterTree::of(Carve::parse($result->source, null, false)),
         ));
     }
 }

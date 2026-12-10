@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -41,8 +40,8 @@ final class EmptiedBracedOpenerTest extends TestCase
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($source, $result->source);
         $this->assertTrue(TreeEquality::equal(
-            WriterTree::of(Engine::parse($source)),
-            WriterTree::of(Engine::parse($result->source)),
+            WriterTree::of(Carve::parse($source, null, false)),
+            WriterTree::of(Carve::parse($result->source, null, false)),
         ));
     }
 }

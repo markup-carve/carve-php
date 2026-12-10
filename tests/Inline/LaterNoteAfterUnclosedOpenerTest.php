@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
 final class LaterNoteAfterUnclosedOpenerTest extends TestCase
 {
     public function testLaterNoteUsesItsOwnClosingBracket(): void
     {
-        $tree = json_decode(Engine::toJson('^[^[][,^[]'), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse('^[^[][,^[]')), true, 512, JSON_THROW_ON_ERROR);
         $children = $tree['children'][0]['children'];
         self::assertSame(['text', 'inline_footnote', 'text', 'inline_footnote'], array_column($children, 'type'));
         self::assertSame('^[', $children[0]['value']);
@@ -23,7 +23,7 @@ final class LaterNoteAfterUnclosedOpenerTest extends TestCase
     public function testEscapedCaretPairsDoNotDemoteALaterNote(): void
     {
         foreach (['^[^[][,^[a \\[^b]' => 'a [^b'] as $source => $value) {
-            $tree = json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
             $children = $tree['children'][0]['children'];
             self::assertSame(['text', 'inline_footnote', 'text', 'inline_footnote'], array_column($children, 'type'));
             self::assertSame($value, $children[3]['children'][0]['value']);

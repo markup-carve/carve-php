@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -41,7 +43,7 @@ final class GluedSigilBesideLossTest extends TestCase
         $tail = str_contains($node, '[^n]') ? "\n\n[^n]: b" : (str_contains($node, '[r][k]') ? "\n\n[k]: /u" : '');
         $tree = self::withLoss('X' . $node . ' `q` `<b>`{=html}' . $tail, 'X' . $sigil);
 
-        $result = Engine::writeWithDiagnostics($tree);
+        $result = Carve::writeWithDiagnostics(WriterTree::document($tree));
 
         $this->assertSame(['structure-unspellable'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
         $this->assertSame($spelled . ' `q``<b>`{=html}', explode("\n", $result->source)[0]);
@@ -55,7 +57,7 @@ final class GluedSigilBesideLossTest extends TestCase
      */
     private static function withLoss(string $source, string $lead): array
     {
-        $tree = json_decode(Engine::toJson($source), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
         if (!is_array($tree) || !is_array($tree['children'] ?? null) || !is_array($tree['children'][0] ?? null)) {
             self::fail('no first block');
         }
@@ -90,7 +92,7 @@ final class GluedSigilBesideLossTest extends TestCase
     #[DataProvider('imports')]
     public function testGfmImportKeepsTheEscape(string $input, string $expected): void
     {
-        $result = Engine::importDocument($input, ['from' => 'gfm']);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
 
         $this->assertSame($expected, $result->source);
         $this->assertContains('structure-unspellable', array_map(static fn ($d): string => $d->code, $result->diagnostics));
@@ -100,7 +102,7 @@ final class GluedSigilBesideLossTest extends TestCase
     {
         $input = "\$\$x\$\$<b><b>\$5\$`x`\$1\$\$x\$\$y z\n";
 
-        $result = Engine::importDocument($input, ['from' => 'gfm', 'math' => true]);
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm', 'math' => true]));
 
         $this->assertSame("\$\$`x``<b>`{=html}`<b>`{=html}\$5\\\$`x`\$1\\\$\$`x`\$y z\n", $result->source);
     }

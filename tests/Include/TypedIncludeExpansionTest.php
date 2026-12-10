@@ -15,7 +15,6 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\IncludeSite;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\Includes;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
@@ -23,7 +22,7 @@ use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Include\IncludeFailure;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResponse;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -195,10 +194,10 @@ final class TypedIncludeExpansionTest extends TestCase
     {
         $options = self::options($files);
         $typed = Carve::parseWithDiagnostics($source, $options);
-        $engine = Engine::parseWithDiagnostics($source, $options);
+        $engine = EngineOracleFixture::load('TypedIncludeExpansionTest/engine')['parse ' . $this->dataName()];
 
-        self::assertSame(Carve::encodeTree(TypedSources::typed($engine->tree, $source)), Carve::encodeTree($typed->tree));
-        self::assertEquals($engine->diagnostics, $typed->diagnostics);
+        self::assertSame($engine['tree'], Carve::encodeTree($typed->tree));
+        self::assertSame($engine['diagnostics'], json_decode((string)json_encode($typed->diagnostics), true));
     }
 
     /**
@@ -229,7 +228,7 @@ final class TypedIncludeExpansionTest extends TestCase
         self::assertNotNull($html);
         self::assertStringContainsString('<caption>Table 2: Plans<a id="fnref1"', $html);
         self::assertStringContainsString('<figcaption>Listing 1: x</figcaption>', $html);
-        self::assertSame(Engine::render($source, $options), $html);
+        self::assertSame(EngineOracleFixture::load('TypedIncludeExpansionTest/engine')['captioned include'], $html);
     }
 
     /**

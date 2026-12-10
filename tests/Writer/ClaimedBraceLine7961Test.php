@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -46,8 +45,8 @@ final class ClaimedBraceLine7961Test extends TestCase
         $this->assertSame($expected, $first);
         $this->assertSame($first, Carve::format($first));
         $this->assertTrue(TreeEquality::equal(
-            WriterTree::of(Engine::parse($source)),
-            WriterTree::of(Engine::parse($first)),
+            WriterTree::of(Carve::parse($source, null, false)),
+            WriterTree::of(Carve::parse($first, null, false)),
         ));
     }
 }

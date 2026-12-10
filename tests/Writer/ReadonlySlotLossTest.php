@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Details;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\TestCase;
@@ -55,7 +55,7 @@ final class ReadonlySlotLossTest extends TestCase
     public function testAttributeLineFeedInExtensionSlotMatchesArrayWriter(): void
     {
         $source = "::: details \"More\"\nHidden.\n:::\n";
-        $tree = json_decode(Engine::encodeTree(Engine::parse($source, ['extensions' => [Details::bundle()]])), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source, Opts::of(['extensions' => [Details::bundle()]]))), true);
         self::assertIsArray($tree);
         $tree['children'][0]['slots']['body'][0]['attrs'] = ['keyValues' => [['k', "a\nb"]]];
         $document = Carve::decodeTree((string)json_encode($tree));

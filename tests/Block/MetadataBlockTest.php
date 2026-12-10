@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -72,7 +71,7 @@ final class MetadataBlockTest extends TestCase
     #[DataProvider('shapes')]
     public function testTopLevelTypes(string $source, array $types): void
     {
-        $tree = json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
 
         self::assertSame($types, array_column($tree['children'], 'type'));
     }
@@ -329,8 +328,8 @@ final class MetadataBlockTest extends TestCase
     #[DataProvider('openContainersAbove')]
     public function testBelowAnOpenContainer(string $above, ?string $written): void
     {
-        $first = json_decode(Engine::toJson($above), true, 512, JSON_THROW_ON_ERROR);
-        $rest = json_decode(Engine::toJson(" - b\n\n ---yaml\nk: v\n---\n"), true, 512, JSON_THROW_ON_ERROR);
+        $first = json_decode(Carve::encodeTree(Carve::parse($above)), true, 512, JSON_THROW_ON_ERROR);
+        $rest = json_decode(Carve::encodeTree(Carve::parse(" - b\n\n ---yaml\nk: v\n---\n")), true, 512, JSON_THROW_ON_ERROR);
         $children = array_merge($first['children'], $rest['children']);
         $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
         $diagnostics = array_map(static fn ($d): array => [$d->code, $d->path], $result->diagnostics);
@@ -375,7 +374,7 @@ final class MetadataBlockTest extends TestCase
     #[DataProvider('closedContainers')]
     public function testOpenerBelowAClosedContainer(string $source, array $types): void
     {
-        $tree = json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
 
         self::assertSame($types, array_column($tree['children'], 'type'));
     }
@@ -387,7 +386,7 @@ final class MetadataBlockTest extends TestCase
      */
     private static function tree(string $source): mixed
     {
-        $tree = json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
         unset($tree['srcByteLength']);
 
         return Corpus::withoutPositions($tree);
@@ -442,7 +441,7 @@ final class MetadataBlockTest extends TestCase
     {
         $children = [];
         foreach ($fragments as $fragment) {
-            $tree = json_decode(Engine::toJson($fragment), true, 512, JSON_THROW_ON_ERROR);
+            $tree = json_decode(Carve::encodeTree(Carve::parse($fragment)), true, 512, JSON_THROW_ON_ERROR);
             $children = array_merge($children, $tree['children']);
         }
         $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));

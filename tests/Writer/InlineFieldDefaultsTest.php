@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\WriterTree;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -24,7 +26,7 @@ final class InlineFieldDefaultsTest extends TestCase
         ];
         // A mention names its kind; the writer refuses a tree no readonly node holds (carve-php#6658).
         $this->expectException(CarveTreeError::class);
-        Engine::writeWithDiagnostics($tree, null, []);
+        Carve::writeWithDiagnostics(WriterTree::document($tree), Opts::of([]), null);
     }
 
     public function testMentionOfAnotherKindLosesTheKind(): void
@@ -36,6 +38,6 @@ final class InlineFieldDefaultsTest extends TestCase
             ],
         ];
 
-        $this->assertSame(['field-unspellable'], Engine::writeWithDiagnostics($tree, null, [])->codes());
+        $this->assertSame(['field-unspellable'], Carve::writeWithDiagnostics(WriterTree::document($tree), Opts::of([]), null)->codes());
     }
 }
