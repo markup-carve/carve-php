@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
+use WeakMap;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -161,6 +162,34 @@ trait WriteCheckInitialization
     }
 
     /**
+     * C2-W-088: every checked group goes through the Stage B passes, as in carve-js, except a supplied tree whose span
+     * counts C2-W-145 writes with marks: the passes compare the tree without those marks (carve-js adds them first).
+     */
+    private function localLayers(?string $parsed, Node $tree): bool
+    {
+        if ($parsed !== null) {
+            return false;
+        }
+        $this->spanCounts ??= new WeakMap();
+
+        return $this->spanCounts[$tree] ??= $this->holdsSpanCounts($tree);
+    }
+
+    private function holdsSpanCounts(Node $node): bool
+    {
+        if ($this->nodeRead->is($node, NodeType::Table) && (new SpanMarksWalk($this->nodeRead))->implicit($node)) {
+            return true;
+        }
+        foreach ($this->nodeRead->children($node) ?? [] as $child) {
+            if ($this->holdsSpanCounts($child)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
@@ -280,8 +309,7 @@ trait WriteCheckInitialization
         // punctuation in its strings takes no escape decision that could misread.
         // Without the source, a braced opener in the text of its span goes to the rounds as a parse's tree does, and any
         // other tree is read back (C2-W-002).
-        // C2-W-088: a write of a parse goes through the Stage B passes, as every checked group does in carve-js.
-        if ($parsed === null && $unchecked && $this->readsBackUnread($tree, $parsed, $result, $options)) {
+        if ($unchecked && $this->localLayers($parsed, $tree) && $this->readsBackUnread($tree, $parsed, $result, $options)) {
             $procedure = !$this->bareRepeats($tree, $localEscapes, $localOwn, $pairEscapes, $localSpelling, $pairsOnly)
                 ? $this->suppliedProcedure($tree, $layout, $options, $result, $localEscapes, $localOwn, $pairEscapes) : null;
 

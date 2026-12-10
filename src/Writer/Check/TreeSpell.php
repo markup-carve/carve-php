@@ -384,7 +384,9 @@ final class TreeSpell implements Spell
             return false;
         }
 
-        return $div->field('groupLabel') === null && !self::softBreakBelow($div);
+        $fact = $w->groupWriter instanceof TreeGroupWriter ? $w->groupWriter->hardBreakOpener($div, $w->groupFirst) : null;
+
+        return $fact ?? ($div->field('groupLabel') === null && !self::softBreakBelow($div));
     }
 
     private static function softBreakBelow(Node $node): bool

@@ -21,8 +21,8 @@ use MarkupCarve\Carve\Ast\NodeType;
 final class FirstLine
 {
     /**
-     * `Blocks::protectParagraphLead()`, and for content that goes on its first line; a traced write leaves that to the
-     * rounds, and a one-line lead other than text too, which the rounds report with its kind (C2-W-088).
+     * `Blocks::protectParagraphLead()`, and for content that goes on its first line; a traced write leaves every lead to
+     * the rounds, which report it with its kind (C2-W-088), as the bare write of carve-js does.
      *
      * @param string $text
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
@@ -47,7 +47,7 @@ final class FirstLine
         $first = $children[0] ?? null;
         $textFirst = ($first instanceof Node ? $first : null) instanceof ReadonlyText;
         if ($newline === false) {
-            return $lines || $textFirst ? Blocks::protectParagraphLead($text, $children, $head, $path, $idAbove, $context) : $text;
+            return $lines ? Blocks::protectParagraphLead($text, $children, $head, $path, $idAbove, $context) : $text;
         }
         // C2-W-092: a first line that starts with text is tested as it is written (Text::firstLine), and only an
         // attribute or include line starts with a brace, which the text writer tests too. A snippet definition

@@ -26,11 +26,11 @@ final class BracedOpenerInPairWriteTest extends TestCase
             'reproduction 1 of #5863' => ['- \\/ /.{/}b*c{/.{//}^/|', '- / /.{/}b*c{/.{//}^/|'],
             'reproduction 2 of #5863' => ['- } /*}{/{//}//}}', '- } /*}{/{//}//}}'],
             'reproduction 3 of #5863' => ['> ./[{/{^a^}{//}/*z', '> ./[{/{^a^}{//}/*z'],
-            'glued brace of a superscript gives no kind' => ['{{^{,\\{\\{^^}{\\^^', '{{^{,{\\{^^}{^^'],
+            'glued brace of a superscript gives no kind' => ['{{^{,\\{\\{^^}{\\^^', '\\{{^{,{\\{^^}{^^'],
             'empty braced strong behind a node in an emphasis' => ['x /a{^b^}{**} c/', 'x /a{^b^}{**} c/'],
             'braced opener mark before a brace in a strong' => ['*a{*}b*', '*a{*}b*'],
             'brace ending a superscript gives no kind' => ['- {^\\{^}\\^^^\\^{^', '- {^\\{^}^^^^{^'],
-            'brace ending a subscript gives no kind' => ['}{,\\^{,{^\\{,}', '}{,^{,{^\\{,}'],
+            'brace ending a subscript gives no kind' => ['}{,\\^{,{^\\{,}', '}\\{,^{,{^\\{,}'],
         ];
     }
 

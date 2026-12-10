@@ -19,7 +19,7 @@ final class ReportedBracketAndLengtheningTest extends TestCase
         return [
             'reported bracket in note text' => ['\\^[][^]', "^\\[]\\[^]\n"],
             'reported bracket in reference text' => ['[^][^a\\]', "\\[^]\\[^a]\n"],
-            'trial behind strong' => ['.*{*b*\\**}x*z', ".{*\\{*b*}\\**}x*z\n"],
+            'trial behind strong' => ['.*{*b*\\**}x*z', ".{*\\{*b*}**}x*z\n"],
             'unreported bracket beside link' => ['x[[^](/u)', "x[[^](/u)\n"],
             'authored unreported bracket escape' => ['x[\\[^](/u)', "x[[^](/u)\n"],
         ];

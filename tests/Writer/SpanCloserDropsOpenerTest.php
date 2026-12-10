@@ -36,7 +36,7 @@ final class SpanCloserDropsOpenerTest extends TestCase
             'strong ending in a brace and its mark' => ['*{**©*}x*z*z', '*{**©*}x*z*z'],
             'emphasis ending in a brace and its mark' => ['./{//*©/}/./z', './{//*©/}/./z'],
             // carve-js#5464 ruling B keeps the C2-W-125 trial behind strong in the reported kind's round.
-            'braced strong opening with a brace and its mark' => ['.*{*b*\\**}x*z', '.{*\\{*b*}\\**}x*z'],
+            'braced strong opening with a brace and its mark' => ['.*{*b*\\**}x*z', '.{*\\{*b*}**}x*z'],
             'empty braced strong inside a strong' => ['*}/{**}{**{* // /z', '*}/{**}{**{* // /z'],
             'empty braced emphasis inside a strong before a slash' => ['\\``c`* {*{/{//}{/ b/c.**}}', '\\``c`* {*{/{//}{/ b/c.**}}'],
             'text brace before a strong holding an empty braced emphasis' => ['\\``c`* {/*{//} {/  **^*|', '\\``c`* {/*{//} {/  **^*|'],
@@ -49,7 +49,7 @@ final class SpanCloserDropsOpenerTest extends TestCase
             'slash closer text behind an emphasis ending in braces' => ['{/a{\\{/}/}', '{/a{\\{/}/}'],
             'star closer text behind a strong ending in braces' => ['{*a{\\{*}*} b', '{*a{\\{*}*} b'],
             'closer text with nothing past it behind a braced strong' => ['{*\\{*b*}**}', '{*\\{*b*}**}'],
-            'mark and letter behind a braced strong' => ['{*\\{*b*}*a}', '{*\\{*b*}\\*a}'],
+            'mark and letter behind a braced strong' => ['{*\\{*b*}*a}', '{*\\{*b*}*a}'],
             'double brace behind an emphasis in a strong' => ['{*/a/\\{\\{*}', '*/a/{\\{*'],
             // carve-php#6320: the trial behind the node is kept only where the mark could open, as carve-js keeps it.
             'lone star behind a braced strong in a strong' => ['{*{*\\{*b*}**}*}', '{*{*\\{*b*}**}*}'],
@@ -58,7 +58,7 @@ final class SpanCloserDropsOpenerTest extends TestCase
             'lone slash behind a braced emphasis' => ['{/\\{/b/}/', '{/\\{/b/}/'],
             'star and letter behind a braced strong in link text' => ['[{*\\{*b*}*a}](u)', '[{*\\{*b*}*a}](u)'],
             'star and letter behind a braced strong in an underline' => ['{_{*\\{*b*}*a}_}', '{_{*\\{*b*}*a}_}'],
-            'slash and letter behind a braced emphasis in an emphasis' => ['{/{/\\{/b/}/a}/}', '{/{/\\{/b/}\\/a}/}'],
+            'slash and letter behind a braced emphasis in an emphasis' => ['{/{/\\{/b/}/a}/}', '{/{/\\{/b/}/a}/}'],
             'strong ending in a brace and its mark beside stars' => ['{**{*b\\{**}**}', '{**{*b\\{**}**}'],
             'braced emphasis opener beside escaped stars' => ['{*{/\\*{/ /\\*/}*}', '{*\\{/\\*{/ /\\*/}*}'],
         ];

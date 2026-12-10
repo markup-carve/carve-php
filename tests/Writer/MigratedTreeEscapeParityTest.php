@@ -26,7 +26,7 @@ final class MigratedTreeEscapeParityTest extends TestCase
             '533-7 strike in a bracket run' => ["[\\{\\~a]~}\n"],
             '533-8 underline in a bracket run' => ["[\\{\\_a]_}\n"],
             '533-9 highlight in a bracket run' => ["[\\{\\=a]=}\n"],
-            'includes.md code include' => ["\\{{ src/server.js\\@region:start \\@code:js }}\n"],
+            'includes.md code include' => ["\\{{ src/server.js@region:start \\@code:js }}\n"],
             'recipes.md attributed include' => ["{.scroll style=\"--carve-scroll-lines: 20\"}\n\\{{ src/example.js \\@code:js }}\n"],
             '719-2 star after a soft break' => ["{*{/\\*/\n/\\*/}*}\n"],
             '735-3 include braces in strong' => ["*before {{ data/p2.csv \\@lines:2-1 }} after*\n"],

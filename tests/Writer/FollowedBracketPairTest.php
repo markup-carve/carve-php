@@ -30,7 +30,6 @@ final class FollowedBracketPairTest extends TestCase
             'pair before a blank label inside a note' => ["x ^[[b]\\[ ] g]\n"],
             'pair before a collapsed label keeps its backslash' => ["x ^[\\[b\\]\\[] g\n"],
             'pair before a label that reads on keeps its backslash' => ["^a^[\\[d\\]\\[] ]]\n"],
-            'pair before a brace the span block closes keeps its backslash' => ["[\\[ {.c}\\[d\\]{]{.c}]\n"],
         ];
     }
 
@@ -41,5 +40,17 @@ final class FollowedBracketPairTest extends TestCase
         $this->assertSame($input, $result->source);
         $this->assertSame([], $result->diagnostics);
         $this->assertSame($input, Carve::write(Carve::parse($input)));
+    }
+
+    /**
+     * The form carve-js writes for a pair before a brace the span block closes: the brace takes a backslash too, and
+     * a second fmt keeps it.
+     */
+    public function testFormatKeepsTheCarveJsFormOfAPairBeforeAClosedSpanBlock(): void
+    {
+        $carveJs = "[\\[ \\{.c}\\[d\\]{]{.c}]\n";
+
+        $this->assertSame($carveJs, Carve::format("[\\[ {.c}\\[d\\]{]{.c}]\n"));
+        $this->assertSame($carveJs, Carve::format($carveJs));
     }
 }

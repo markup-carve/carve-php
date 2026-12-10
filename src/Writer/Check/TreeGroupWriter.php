@@ -187,6 +187,25 @@ final class TreeGroupWriter implements GroupWriter
     }
 
     /**
+     * The `hardBreakOpener` fact the sidecar records for the div `div` of the group that starts at block `first`, or
+     * null for none (C2-L-034, carve-js `usesHardBreakOpener`).
+     */
+    public function hardBreakOpener(Node $div, int $first): ?bool
+    {
+        if ($this->layout === null || !$this->layoutIsGroup || preg_match('#^/children/(\d+)(.*)$#', $div->path, $m) !== 1) {
+            return null;
+        }
+        $path = '/children/' . ((int)$m[1] - $first) . $m[2];
+        foreach ($this->layout->nodes as $entry) {
+            if ($entry->path === $path) {
+                return $entry->hardBreakOpener;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * @param array<int, int> $map
      *
      * @return \MarkupCarve\Carve\Layout\Layout|null

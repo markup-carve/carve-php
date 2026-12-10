@@ -23,7 +23,7 @@ final class BracedOpenerFormTest extends TestCase
         return [
             'braced opener behind a code span in a strong' => ['*}^.`c`{*a/}*.{//}za\\`', '*}^.`c`{*a/}*.{//}za`'],
             'bare content slash that pairs in an emphasis' => ['1. \\}{/©*}\\/b/}{/', '1. }{/©*}/b/}{/'],
-            'case-one brace before a superscript closer' => ['^}{,,}{^^\\{\\^^} {{,\\}{^', '^}{,,}{^^\\{^^} {{,}{^'],
+            'case-one brace before a superscript closer' => ['^}{,,}{^^\\{\\^^} {{,\\}{^', '^}\\{,,}{^^\\{^^} {{,}{^'],
             'case-one brace behind the same mark' => ['x{^^\\{^^}', 'x{^^\\{^^}'],
         ];
     }

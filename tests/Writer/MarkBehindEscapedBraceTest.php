@@ -30,8 +30,8 @@ final class MarkBehindEscapedBraceTest extends TestCase
             'star run in link text' => ['[{**a\\{***}](u)', '[{**a\\{***}](u)'],
             'slash run behind a spaced mark before a word' => ['{/ /a\\{//b/}', '{/ /a\\{//b/}'],
             // carve-js's probe of the content alone pairs these marks, so they keep the backslash.
-            'slash run behind a spaced mark' => ['{/ /a\\{///}', '{/ \\/a\\{/\\//}'],
-            'slash run before a later slash' => ['{/ /a\\{//x//}', '{/ \\/a\\{/\\/x//}'],
+            'slash run behind a spaced mark' => ['{/ /a\\{///}', '{/ /a\\{///}'],
+            'slash run before a later slash' => ['{/ /a\\{//x//}', '{/ /a\\{//x//}'],
             // carve-php#6332: the replay of the text before a braced node keeps the bare spelling of a traced write.
             'brace before a nested emphasis of slashes' => ['{//\\{/b{{///}/}', '{//\\{/b{{///}/}'],
             'brace before a nested strong of a space' => ['{**\\{*b{{* *}*}', '{**\\{*b{{* *}*}'],
