@@ -279,12 +279,16 @@ final class TreeSpell implements Spell
     public function spelledEnd(WriterState $w, Node $node, int $from, int $bytes, int $flags): int
     {
         $value = $node->value ?? '';
-        $escapes = array_flip($w->escapesOf($node));
+        $escapes = $w->escapesOf($node);
+        $count = count($escapes);
+        $next = $w->firstEscapeFrom($node, $from);
         $rest = $bytes;
         $cursor = [0, false, ''];
         $valueLength = strlen($value);
         for ($at = $from; $rest > 0 && $at < $valueLength; $at++) {
-            $rest -= 1 + (isset($escapes[$at]) || self::alwaysEscaped($value, $at, $flags, $cursor) ? 1 : 0);
+            $asked = $next < $count && $escapes[$next] === $at;
+            $next += $asked ? 1 : 0;
+            $rest -= 1 + ($asked || self::alwaysEscaped($value, $at, $flags, $cursor) ? 1 : 0);
         }
 
         return $rest === 0 ? $at : -1;
