@@ -717,6 +717,10 @@ final class Expander
             $wrapper->start = $use->start;
             $wrapper->end = $use->end;
             $wrapper->treePos = $use->treePos;
+            // A tree converted from readonly nodes holds the position unpacked.
+            if (isset($use->layout['pos'])) {
+                $wrapper->layout['pos'] = $use->layout['pos'];
+            }
             if ($use->file !== $definition->file) {
                 $wrapper->layout['lineFile'] = $use->file ?? '';
             }

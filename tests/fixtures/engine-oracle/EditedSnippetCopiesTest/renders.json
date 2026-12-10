@@ -1,0 +1,60 @@
+{
+    "ticket: metadata on the copy": [
+        "<template data-carve-snippets>{$x}: Hello</template>\n<p data-carve-snippet=\"1:block:$x\">Hello</p>",
+        []
+    ],
+    "metadata on the copy, parsed": [
+        "<template data-carve-snippets>{$x}: Hello</template>\n<p data-carve-snippet=\"1:block:$x\">Hello</p>",
+        []
+    ],
+    "metadata on the copy, decoded": [
+        "<template data-carve-snippets>{$x}: Hello</template>\n<p data-carve-snippet=\"1:block:$x\">Hello</p>",
+        []
+    ],
+    "lang on the copy": [
+        "<template data-carve-snippets>{$x}: Hello</template>\n<p lang=\"de\" data-carve-snippet=\"1:block:$x\">Hello</p>",
+        []
+    ],
+    "text inside the copy": [
+        "<template data-carve-snippets>{$x}: Hello</template>\n<p data-carve-snippet=\"1:block:$x\">Hello!</p>",
+        []
+    ],
+    "second copy": [
+        "<template data-carve-snippets>{$x}: Hello</template>\n<p data-carve-snippet=\"1:block:$x\">Hello</p>\n<p data-carve-snippet=\"2:block:$x\">Hello</p>",
+        []
+    ],
+    "copy in a list item": [
+        "<template data-carve-snippets>{$x}: Hello</template>\n<ul data-carve-tight>\n  <li><p data-carve-snippet=\"1:block:$x\">Hello</p></li>\n  <li><p lang=\"de\" data-carve-snippet=\"2:block:$x\">Hello</p></li>\n</ul>",
+        []
+    ],
+    "copy in a quote": [
+        "<template data-carve-snippets>{$x}: Hello</template>\n<blockquote><p data-carve-snippet=\"1:block:$x\">Hello</p></blockquote>",
+        []
+    ],
+    "copy with attributes": [
+        "<template data-carve-snippets>{$x .c}: Hello</template>\n<p class=\"c\" lang=\"de\" data-carve-snippet=\"1:block:$x\">Hello</p>",
+        []
+    ],
+    "inline span edited": [
+        "<template data-carve-snippets>{$x}: Hello</template>\n<p>Say <span lang=\"de\">Hello</span> and <span data-carve-snippet=\"2:inline:$x\">Hello</span>.</p>",
+        []
+    ],
+    "include holding a use, edited": [
+        "<template data-carve-snippets>{$x}: Hello</template>\n<p>See <span data-carve-snippet=\"1:inline:$x\">Hello</span>.</p>",
+        [
+            [
+                "include-expanded-roundtrip",
+                "/children/1"
+            ]
+        ]
+    ],
+    "include holding a use, content edited": [
+        "<template data-carve-snippets>{$x}: Hello</template>\n<p lang=\"de\">See <span data-carve-snippet=\"1:inline:$x\">Hello</span>.</p>",
+        [
+            [
+                "include-expanded-roundtrip",
+                "/children/1"
+            ]
+        ]
+    ]
+}

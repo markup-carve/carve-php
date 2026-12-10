@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Document;
 use MarkupCarve\Carve\Ast\Generated\Footnote;
@@ -186,7 +187,7 @@ final class ReadonlyTransforms
         $views = new ReadonlyRenderView();
         $view = $views->ofResolvedParse($parsed->tree, $this->opts, $source);
         $this->usesExpanded = $this->holdsUses($parsed->tree);
-        $run = $view === null ? null : $this->applied($view, $all);
+        $run = $view === null ? null : $this->applied($view, $all, $views->expansion);
         if ($run === null) {
             return null;
         }
@@ -230,7 +231,7 @@ final class ReadonlyTransforms
                 $views->expansion?->carriers?->along($views->encoded, $view);
             }
         }
-        $run = $view === null ? null : $this->applied($view, $all);
+        $run = $view === null ? null : $this->applied($view, $all, $views->expansion);
         if ($run === null) {
             return null;
         }
@@ -257,10 +258,11 @@ final class ReadonlyTransforms
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $view
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $all
+     * @param \MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets|null $expansion The expansion of the view's copies.
      *
      * @return array{\MarkupCarve\Carve\Ast\Generated\Document|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>}|null
      */
-    private function applied(Document $view, array $all): ?array
+    private function applied(Document $view, array $all, ?TypedMarkdownSnippets $expansion): ?array
     {
         // C2-N-053: a scoped transform looks a key up in the file of its use (EXT-153). A snippet copy reads the scopes
         // around its definition's file, which only the engine path keeps when an include defines keys of its own.
@@ -269,7 +271,7 @@ final class ReadonlyTransforms
         }
         $this->replayed = $all;
         try {
-            return $this->apply($view, $all);
+            return $this->apply($view, $all, $this->usesExpanded ? $expansion?->carriers : null);
         } catch (UnsupportedNode) {
             return null;
         }
@@ -506,17 +508,19 @@ final class ReadonlyTransforms
      *
      * @param \MarkupCarve\Carve\Ast\Generated\Document $view
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
+     * @param \MarkupCarve\Carve\Html\Typed\TypedCopyCarriers|null $carriers The carriers of the view's copies.
      *
      * @return array{\MarkupCarve\Carve\Ast\Generated\Document|null, array<\MarkupCarve\Carve\Diagnostics\Diagnostic>}
      *   The final view, or null when no transform changed it, and the failures.
      */
-    private function apply(Document $view, array $transforms): array
+    private function apply(Document $view, array $transforms, ?TypedCopyCarriers $carriers): array
     {
         $changedView = false;
         $entries = [];
         $beforeIds = null;
         $this->unexpanded = new TypedUnexpandedSnippets($view);
         $this->snippetNodes = false;
+        $follow = $carriers?->follower();
         foreach ($transforms as $i => $transform) {
             try {
                 $changed = $this->run($i, $transform, $view);
@@ -524,7 +528,7 @@ final class ReadonlyTransforms
                     continue;
                 }
                 $beforeIds ??= $this->authoredIds($view);
-                $afterIds = $this->authoredIds($changed);
+                $afterIds = $this->authoredIds($changed, $follow);
                 $snippetNodes = $this->walkedSnippetNodes;
                 foreach ($afterIds as $id => $count) {
                     if ($count > 1 && $count > ($beforeIds[$id] ?? 0)) {
@@ -617,9 +621,12 @@ final class ReadonlyTransforms
     /**
      * How often each authored id occurs in the nodes the render walks.
      *
+     * @param \MarkupCarve\Carve\Ast\Generated\Document $doc
+     * @param (\Closure(object): void)|null $visit Takes each node of the walk.
+     *
      * @return array<string, int>
      */
-    private function authoredIds(Document $doc): array
+    private function authoredIds(Document $doc, ?Closure $visit = null): array
     {
         $counts = [];
         // Metadata, which this walk does not enter, may hold a use too.
@@ -627,6 +634,9 @@ final class ReadonlyTransforms
         $pending = $doc->children;
         while ($pending !== []) {
             $node = array_pop($pending);
+            if ($visit !== null) {
+                $visit($node);
+            }
             // C2-N-090: a definition renders nothing, so its ids take no place; a use is written as its spelling.
             if ($node instanceof SnippetDefinition || $node instanceof SnippetUse) {
                 $this->walkedSnippetNodes = true;
