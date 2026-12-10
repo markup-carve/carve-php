@@ -40,7 +40,11 @@ with the ten operations most hosts use. Hosts still on 0.1 first follow the
    `Merge\MergeError` and `SourcePatch\SourcePatchError` gain the `Carve` prefix. `reason` is a backed enum of
    codes, `$pointer` is `$path`, and the prose moves to the message. `ImportLimitError` no longer extends
    `ImportInputError`, and `Import\Bbcode\BbcodeInputTooLargeError` is gone. The
-   [error table in docs/migration.md](docs/migration.md#errors) lists every change.
+   [error table in docs/migration.md](docs/migration.md#errors) lists every change. The extension factories
+   (`Extension\Name::create()`, `FencedRender::bundle()`, `Navigation::externalLinks()`,
+   `Transforms::tabNormalize()`) refuse a bad option with `CarveOptionError` instead of a plain
+   `InvalidArgumentException` (which it still extends): `option` is the extension's configuration name and `path`
+   points at the key, as `/color_swatch/colour`.
 8. **Diagnostics.** `Diagnostic::$severity` is a `Severity` enum (`Error`, `Warning`, `Hint`, `Info`),
    `$channel` a `Channel` enum, and `$fidelity` and `$confidence` are `Fidelity` and `Confidence` enums, all from
    `MarkupCarve\Carve\Diagnostics`. Compare with the case (`$d->channel === Channel::RenderLoss`) or read `->value`

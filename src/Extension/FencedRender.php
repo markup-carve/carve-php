@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Generated\BlockExtension;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
@@ -40,7 +40,7 @@ final class FencedRender
      * @param (\Closure(string): string)|null $build Diagram source in, self-contained HTML out, for static mode; written
      *   unchanged (C2-X-086).
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return \MarkupCarve\Carve\Extension\Bundle
      */
@@ -56,7 +56,7 @@ final class FencedRender
     ): Bundle {
         $words = array_values(array_filter(is_string($language) ? [$language] : $language, static fn (string $w): bool => $w !== ''));
         if ($words === []) {
-            throw new InvalidArgumentException('fencedRender requires at least one non-empty language word');
+            throw new CarveOptionError('fenced_render', 'fencedRender requires at least one non-empty language word', below: '/language');
         }
         $cssClass ??= $words[0];
         $tag ??= $contentMode === FenceContent::Json ? 'div' : 'pre';
