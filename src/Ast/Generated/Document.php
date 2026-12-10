@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast\Generated;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Enum\DocumentStage;
@@ -121,7 +122,7 @@ final readonly class Document extends Node
      */
     public function __construct(
         array $children,
-        string $astVersion,
+        string $astVersion = AstVersion::CURRENT,
         ?int $srcByteLength = null,
         ?array $extensions = null,
         ?array $stages = null,
