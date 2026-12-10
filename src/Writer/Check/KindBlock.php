@@ -23,7 +23,7 @@ final class KindBlock
     public array $places = [];
 
     /**
-     * @var array<int, array<int, array{int, int}>> Per text leaf, the run `[start, end)` of each hyphen by its offset.
+     * @var array<int, array{list<int>, list<int>}> Per text leaf, the starts and ends of its hyphen runs, in order.
      */
     private array $hyphenRuns = [];
 
@@ -35,17 +35,35 @@ final class KindBlock
      */
     public function hyphenRun(int $index, string $value, int $at): array
     {
-        if (!isset($this->hyphenRuns[$index])) {
-            $runs = [];
-            for ($start = strpos($value, '-'); $start !== false; $start = strpos($value, '-', $end)) {
-                $end = $start + strspn($value, '-', $start);
-                for ($k = $start; $k < $end; $k++) {
-                    $runs[$k] = [$start, $end];
-                }
+        [$starts, $ends] = $this->hyphenRuns[$index] ??= $this->runsOf($value);
+        $low = 0;
+        $high = count($starts);
+        while ($low < $high) {
+            $middle = ($low + $high) >> 1;
+            if ($starts[$middle] <= $at) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
             }
-            $this->hyphenRuns[$index] = $runs;
+        }
+        $run = $low - 1;
+
+        return $run >= 0 && $at < $ends[$run] ? [$starts[$run], $ends[$run]] : [$at, $at + 1];
+    }
+
+    /**
+     * @return array{list<int>, list<int>}
+     */
+    private function runsOf(string $value): array
+    {
+        $starts = [];
+        $ends = [];
+        for ($start = strpos($value, '-'); $start !== false; $start = strpos($value, '-', $end)) {
+            $end = $start + strspn($value, '-', $start);
+            $starts[] = $start;
+            $ends[] = $end;
         }
 
-        return $this->hyphenRuns[$index][$at] ?? [$at, $at + 1];
+        return [$starts, $ends];
     }
 }
