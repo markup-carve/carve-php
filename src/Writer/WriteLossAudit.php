@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Document;
@@ -470,9 +471,8 @@ trait WriteLossAudit
         $type = Kinds::of($expected);
         $name = $type->value ?? '';
         $kept = $this->keptChildren($expected, $path, $lost);
-        $pruned = $this->nodeRead->children($expected) === null ? $expected
-            : $this->nodeRead->withChildren($expected, array_values($kept));
-        if ($read !== null && $this->readEqual($pruned, $read)) {
+        $pruned = $this->pruned($expected, $kept);
+        if ($read !== null && $pruned !== null && $this->readEqual($pruned, $read)) {
             return;
         }
         if ($read === null || !isset(self::UNREAD_CONTAINERS[$name]) || $this->nodeRead->kind($read) !== $type) {
@@ -501,6 +501,25 @@ trait WriteLossAudit
             return;
         }
         $this->unreadChildren($kept, $readChildren, $lost, $below, $w, $detectExtra);
+    }
+
+    /**
+     * `$node` without its lost children; null where its kind cannot hold the rest, as a snippet definition whose only
+     * child is lost.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<string, \MarkupCarve\Carve\Ast\Node> $kept
+     */
+    private function pruned(Node $node, array $kept): ?Node
+    {
+        if ($this->nodeRead->children($node) === null) {
+            return $node;
+        }
+        try {
+            return $this->nodeRead->withChildren($node, array_values($kept));
+        } catch (InvalidArgumentException) {
+            return null;
+        }
     }
 
     /**
