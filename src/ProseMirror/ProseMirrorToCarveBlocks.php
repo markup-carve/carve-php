@@ -229,11 +229,18 @@ trait ProseMirrorToCarveBlocks
                 );
             }
 
-            $node = $toTree($pm, [
-                'position' => $position,
-                'blocks' => fn (array $content): array => $this->typedBlocks($content, $pointer),
-                'inlines' => fn (array $content): array => $this->typedInlines($content, $pointer),
-            ]);
+            $previous = $this->activeMappingCall;
+            $call = ++$this->nextMappingCall;
+            $this->activeMappingCall = $call;
+            try {
+                $node = $toTree($pm, [
+                    'position' => $position,
+                    'blocks' => fn (array $content): array => $this->typedBlocks($content, $pointer),
+                    'inlines' => fn (array $content): array => $this->typedInlines($content, $pointer),
+                ]);
+            } finally {
+                $this->activeMappingCall = $previous;
+            }
             if (
                 !$node instanceof Node || ($position === 'block'
                     ? !$node instanceof BlockContent : !$node instanceof InlineContent)
@@ -244,7 +251,9 @@ trait ProseMirrorToCarveBlocks
                 );
             }
 
-            $this->json->forget($node);
+            if (($this->helperCalls[$node] ?? null) !== $call) {
+                $this->json->forget($node);
+            }
             $encoded = $this->json->node($node);
             $this->restoreCallbackPointers($node, $encoded);
             if ($position === 'block') {

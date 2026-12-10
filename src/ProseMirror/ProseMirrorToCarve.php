@@ -137,9 +137,13 @@ final class ProseMirrorToCarve
     private TreeJson $json;
 
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, true>
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, int>
      */
-    private WeakMap $callbackPointers;
+    private WeakMap $helperCalls;
+
+    private int $activeMappingCall = 0;
+
+    private int $nextMappingCall = 0;
 
     /**
      * Callback blocks available to the typed child helper during the current save.
@@ -156,7 +160,7 @@ final class ProseMirrorToCarve
         $this->mapping = Kit::mapping($mapping);
         $this->named = new NamedAtoms();
         $this->json = new TreeJson();
-        $this->callbackPointers = new WeakMap();
+        $this->helperCalls = new WeakMap();
     }
 
     /**
@@ -393,10 +397,10 @@ final class ProseMirrorToCarve
             if (!$node instanceof Node || !$node instanceof BlockContent) {
                 throw new CarveOptionError('mapping', 'blocks helper must produce block nodes');
             }
-            if (isset($this->callbackPointers[$node])) {
+            if (isset($this->helperCalls[$node])) {
                 $node = clone $node;
             }
-            $this->callbackPointers[$node] = true;
+            $this->helperCalls[$node] = $this->activeMappingCall;
             $this->json->remember($node, $child);
             $out[] = $node;
         }
@@ -444,10 +448,10 @@ final class ProseMirrorToCarve
             if (!$node instanceof InlineContent) {
                 throw new CarveOptionError('mapping', 'inlines helper must produce inline nodes');
             }
-            if (isset($this->callbackPointers[$node])) {
+            if (isset($this->helperCalls[$node])) {
                 $node = clone $node;
             }
-            $this->callbackPointers[$node] = true;
+            $this->helperCalls[$node] = $this->activeMappingCall;
             $this->json->remember($node, $child);
             $out[] = $node;
         }
@@ -465,7 +469,7 @@ final class ProseMirrorToCarve
      */
     private function restoreCallbackPointers(Node $node, array &$encoded): void
     {
-        if (isset($this->callbackPointers[$node])) {
+        if (isset($this->helperCalls[$node])) {
             $encoded = $this->json->node($node);
 
             return;

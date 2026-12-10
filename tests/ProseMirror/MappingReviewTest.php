@@ -174,4 +174,57 @@ final class MappingReviewTest extends TestCase
         self::assertSame('/content/0/content/0', $pointers['/children/0/children/0']);
         self::assertSame('/content/1/content/0', $pointers['/children/1/children/0']);
     }
+
+    public function testPassThroughBlockKeepsChildPointer(): void
+    {
+        $mapping = [
+            'nodes' => [
+                'host' => MappingEntry::custom(
+                    toTree: static fn (array $pm, array $helpers): Node => $helpers['blocks']($pm['content'])[0],
+                ),
+            ],
+        ];
+        $doc = [
+            'type' => 'doc',
+            'content' => [
+                [
+
+                    'type' => 'host',
+                    'content' => [
+                        ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'kept']]],
+                    ],
+                ],
+            ],
+        ];
+
+        $pointers = (new ProseMirrorToCarve($mapping))->toTreeWithOrigins($doc)->pointers;
+        self::assertSame('/content/0/content/0', $pointers['/children/0']);
+        self::assertSame('/content/0/content/0/content/0', $pointers['/children/0/children/0']);
+    }
+
+    public function testPassThroughInlineKeepsChildPointer(): void
+    {
+        $mapping = [
+            'nodes' => [
+                'host' => MappingEntry::custom(
+                    toTree: static fn (array $pm, array $helpers): Node => $helpers['inlines']($pm['content'])[0],
+                ),
+            ],
+        ];
+        $doc = [
+            'type' => 'doc',
+            'content' => [
+                [
+
+                    'type' => 'paragraph',
+                    'content' => [
+                        ['type' => 'host', 'content' => [['type' => 'text', 'text' => 'kept']]],
+                    ],
+                ],
+            ],
+        ];
+
+        $pointers = (new ProseMirrorToCarve($mapping))->toTreeWithOrigins($doc)->pointers;
+        self::assertSame('/content/0/content/0/content/0', $pointers['/children/0/children/0']);
+    }
 }
