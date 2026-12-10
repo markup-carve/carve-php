@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use MarkupCarve\Carve\Test\Support\Opts;
-use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -98,13 +98,13 @@ final class WriterReadBackShapesTest extends TestCase
             self::assertSame($expected . "\n", $result->source);
             self::assertSame([], $result->diagnostics);
         }
-        $tree = json_decode(Engine::toJson($source), true, 512, JSON_THROW_ON_ERROR);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true, 512, JSON_THROW_ON_ERROR);
         $written = Carve::writeWithDiagnostics(Opts::doc($tree));
         self::assertSame($expected . "\n", $written->source);
         self::assertSame([], $written->diagnostics);
         self::assertTrue(TreeEquality::equal(
-            WriterTree::of(Engine::parse($source)),
-            WriterTree::of(Engine::parse($written->source)),
+            EngineOracleFixture::load('WriterReadBackShapesTest/trees')[$source],
+            (new ReadonlyInput())->tree(Carve::parse($written->source, null, false)),
         ));
     }
 

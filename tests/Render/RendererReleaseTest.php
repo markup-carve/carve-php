@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Html\HtmlRenderer;
-use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 use WeakReference;
 
@@ -18,12 +16,12 @@ final class RendererReleaseTest extends TestCase
     public function testRenderReleasesTheTree(): void
     {
         $source = "# H\n\nUse *a*, [b](https://example.com) and a note.[^n]\n\n[^n]: Note.\n\n| a | b |\n\n- x\n";
-        $doc = Engine::parse($source);
+        $doc = Carve::parse($source);
         $ref = WeakReference::create($doc);
         $gc = gc_enabled();
         gc_disable();
         try {
-            [$html] = HtmlRenderer::renderWithLog($doc, Options::from([], ['parse', 'resolve', 'render']), $source);
+            $html = Carve::render($doc);
             unset($doc);
 
             self::assertStringContainsString('<table>', $html);

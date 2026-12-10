@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Option\PhpRender;
 use MarkupCarve\Carve\Generated\Option\RenderProfile;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -46,9 +45,15 @@ final class TypedExtensionFallbackTest extends TestCase
         $html = (new TypedHtmlRenderer($internal))->render($doc);
 
         self::assertNotNull($html);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options ?? []), $html);
+        self::assertSame(
+            EngineOracleFixture::load('TypedExtensionFallbackTest/html')[$this->dataName()],
+            $html,
+        );
         self::assertSame($html, Carve::render($doc, $options));
         $host = new PhpRender(xhtml: true);
-        self::assertSame(Engine::render(TypedSources::input($doc), $options ?? [], $host), Carve::render($doc, $options, $host));
+        self::assertSame(
+            EngineOracleFixture::load('TypedExtensionFallbackTest/xhtml')[$this->dataName()],
+            Carve::render($doc, $options, $host),
+        );
     }
 }

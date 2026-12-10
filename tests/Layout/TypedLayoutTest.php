@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Layout;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -46,19 +46,19 @@ final class TypedLayoutTest extends TestCase
     #[DataProvider('sources')]
     public function testTypedLayoutEqualsTheEngineLayout(string $source): void
     {
-        $engine = Engine::parseWithLayout($source, []);
+        $engine = EngineOracleFixture::load('TypedLayoutTest/parses')[$source];
         $typed = Carve::parseWithLayout($source);
 
-        $this->assertSame($engine->layout, $typed->layout->toArray());
-        $this->assertSame(TypedTree::json(TypedTree::fromInternal($engine->tree, $source)), TypedTree::json($typed->tree));
-        $this->assertEquals($engine->diagnostics, $typed->diagnostics);
+        $this->assertSame($engine['layout'], $typed->layout->toArray());
+        $this->assertSame($engine['tree'], TypedTree::json($typed->tree));
+        $this->assertSame($engine['diagnostics'], json_decode(json_encode($typed->diagnostics, JSON_THROW_ON_ERROR), true));
     }
 
     public function testATreeWithoutPositionsTakesTheEnginePath(): void
     {
         $typed = Carve::parseWithLayout("> a\n", positions: false);
 
-        $this->assertSame(Engine::parseWithLayout("> a\n", [])->layout, $typed->layout->toArray());
+        $this->assertSame(EngineOracleFixture::load('TypedLayoutTest/layouts')["> a\n"], $typed->layout->toArray());
         $this->assertNull($typed->tree->children[0]->pos);
     }
 }

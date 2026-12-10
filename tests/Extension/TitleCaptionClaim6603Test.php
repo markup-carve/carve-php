@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
@@ -31,7 +30,7 @@ HTML;
         $options = ['extensions' => [Spoiler::bundle()]];
 
         self::assertSame($expected, Carve::render($source, ...Opts::render($options)));
-        $json = Engine::toJson($source, Opts::of($options));
+        $json = Carve::encodeTree(Carve::parse($source, Opts::of($options)));
         self::assertSame(4, substr_count($json, '"name":"carve.spoiler"'));
         self::assertSame($expected, Carve::render(Carve::decodeTree($json, ...Opts::tree($options)), ...Opts::render($options)));
     }

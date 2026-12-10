@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Ast\Generated\Paragraph;
 use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -19,6 +18,7 @@ use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Generated\Options;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -55,8 +55,9 @@ final class TypedClaimPositionsTest extends TestCase
     {
         $options = new Options(extensions: $this->definitions());
         $this->seen = [];
-        $engine = Engine::render($source, $options);
-        $expected = $this->taken();
+        $recorded = EngineOracleFixture::load('TypedClaimPositionsTest/renders')[$source];
+        $engine = $recorded['html'];
+        $expected = $recorded['seen'];
 
         self::assertSame($engine, Carve::render($source, $options));
         self::assertSame($expected, $this->taken());

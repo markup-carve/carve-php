@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedTree;
-use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -18,9 +18,10 @@ class TypedTreeArrayFormTest extends TestCase
 {
     public function testOpaqueValuesNumbersAndEmptyObjectsMatchTheJsonText(): void
     {
-        $engine = Engine::decodeTree((string)file_get_contents(dirname(__DIR__) . '/fixtures/typed-tree-array-form.json'));
+        $json = (string)file_get_contents(dirname(__DIR__) . '/fixtures/typed-tree-array-form.json');
+        $expected = self::viaJson(EngineOracleFixture::load('TypedTreeArrayFormTest/trees')['typed-tree-array-form.json']);
 
-        $this->assertSame(serialize(self::viaJson($engine, null)), serialize(TypedTree::fromInternal($engine, null)));
+        $this->assertSame(serialize($expected), serialize(Carve::decodeTree($json)));
     }
 
     public function testEveryClauseInputMatchesTheJsonText(): void
@@ -32,18 +33,14 @@ class TypedTreeArrayFormTest extends TestCase
             if (!is_string($source)) {
                 continue;
             }
-            try {
-                $engine = Engine::parse($source, $case['options'] ?? []);
-            } catch (CarveOptionError) {
-                // A render or write option the parse call refuses.
-                continue;
-            }
-            foreach ([$source, null] as $positions) {
-                $this->assertSame(
-                    serialize(self::viaJson($engine, $positions)),
-                    serialize(TypedTree::fromInternal($engine, $positions)),
-                    $case['id'],
-                );
+            foreach ([true, false] as $positions) {
+                try {
+                    $typed = Carve::parse($source, Opts::of($case['options'] ?? []), $positions);
+                } catch (CarveOptionError) {
+                    // A render or write option the parse call refuses.
+                    continue 2;
+                }
+                $this->assertTrue(self::viaJson(Carve::encodeTree($typed)) == $typed, $case['id']);
                 $compared++;
             }
         }
@@ -52,22 +49,22 @@ class TypedTreeArrayFormTest extends TestCase
 
     public function testMalformedUtf8BecomesTheReplacementCharacter(): void
     {
-        $engine = Engine::parse("hello world\n");
-        $engine->children[0]->children[0]->f['value'] = "bad \xC3 byte";
+        $source = "bad \xC3 byte\n";
+        $expected = self::viaJson(EngineOracleFixture::load('TypedTreeArrayFormTest/trees')['malformed']);
 
-        $this->assertSame(serialize(self::viaJson($engine, null)), serialize(TypedTree::fromInternal($engine, null)));
+        $this->assertSame(serialize($expected), serialize(Carve::parse($source, null, false)));
     }
 
     public function testConsumedTreeMatchesTheJsonText(): void
     {
         $source = "# Title {#t}\n\nSome *strong* text[^1] and a [link](/x \"T\").\n\n[^1]: Note.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n";
-        $expected = self::viaJson(Engine::parse($source), null);
+        $expected = self::viaJson(EngineOracleFixture::load('TypedTreeArrayFormTest/trees')[$source]);
 
-        $this->assertSame(serialize($expected), serialize(TypedTree::consumeInternal(Engine::parse($source))));
+        $this->assertSame(serialize($expected), serialize(Carve::parse($source, null, false)));
     }
 
-    private static function viaJson(Node $engine, ?string $source): object
+    private static function viaJson(string $json): object
     {
-        return TypedTree::document(json_decode(TreeEncoder::json($engine, $source), false, 4096, JSON_THROW_ON_ERROR));
+        return TypedTree::document(json_decode($json, false, 4096, JSON_THROW_ON_ERROR));
     }
 }

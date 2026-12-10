@@ -1,0 +1,108 @@
+{
+    "{$s}: [^n]\n\n{{ $s }} and {{ $s }}.\n\n[^n]: Note\n": {
+        "html": "<p>[^n] and [^n].</p>",
+        "diagnostics": [
+            {
+                "code": "profile-construct-degraded",
+                "severity": "warning",
+                "channel": "render-loss",
+                "message": "Degraded a construct the profile \"comment\" does not allow: footnote_ref.",
+                "path": "/children/0/children/0",
+                "range": {
+                    "startOffset": 6,
+                    "endOffset": 10
+                }
+            },
+            {
+                "code": "profile-construct-degraded",
+                "severity": "warning",
+                "channel": "render-loss",
+                "message": "Degraded a construct the profile \"comment\" does not allow: footnote_ref.",
+                "path": "/children/0/children/0",
+                "range": {
+                    "startOffset": 6,
+                    "endOffset": 10
+                }
+            },
+            {
+                "code": "profile-construct-degraded",
+                "severity": "warning",
+                "channel": "render-loss",
+                "message": "Degraded a construct the profile \"comment\" does not allow: footnote.",
+                "path": "/children/2",
+                "range": {
+                    "startOffset": 36,
+                    "endOffset": 46
+                }
+            }
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "{$s}: x[^n] y\n\n{{ $s }} [^m] {{ $s }}.\n\n[^n]: Note\n": {
+        "html": "<p>x[^n] y [^m] x[^n] y.</p>",
+        "diagnostics": [
+            {
+                "code": "profile-construct-degraded",
+                "severity": "warning",
+                "channel": "render-loss",
+                "message": "Degraded a construct the profile \"comment\" does not allow: footnote_ref.",
+                "path": "/children/0/children/1",
+                "range": {
+                    "startOffset": 7,
+                    "endOffset": 11
+                }
+            },
+            {
+                "code": "profile-construct-degraded",
+                "severity": "warning",
+                "channel": "render-loss",
+                "message": "Degraded a construct the profile \"comment\" does not allow: footnote_ref.",
+                "path": "/children/1/children/2",
+                "range": {
+                    "startOffset": 24,
+                    "endOffset": 28
+                }
+            },
+            {
+                "code": "profile-construct-degraded",
+                "severity": "warning",
+                "channel": "render-loss",
+                "message": "Degraded a construct the profile \"comment\" does not allow: footnote_ref.",
+                "path": "/children/0/children/1",
+                "range": {
+                    "startOffset": 7,
+                    "endOffset": 11
+                }
+            },
+            {
+                "code": "profile-construct-degraded",
+                "severity": "warning",
+                "channel": "render-loss",
+                "message": "Degraded a construct the profile \"comment\" does not allow: footnote.",
+                "path": "/children/2",
+                "range": {
+                    "startOffset": 40,
+                    "endOffset": 50
+                }
+            }
+        ],
+        "suppressedDiagnostics": 0
+    },
+    "{$s}: [^n] [bad](javascript:alert(1))\n\n{{ $s }}\n\n[^n]: N\n": {
+        "html": "<p><a id=\"fnref1\" href=\"#fn1\" role=\"doc-noteref\"><sup>1</sup></a> <a href=\"\">bad</a></p>\n<section role=\"doc-endnotes\" aria-label=\"Footnotes\">\n  <hr>\n  <ol>\n    <li id=\"fn1\">\n      <p>N<a href=\"#fnref1\" role=\"doc-backlink\" aria-label=\"Back to reference\">↩</a></p>\n    </li>\n  </ol>\n</section>",
+        "diagnostics": [
+            {
+                "code": "destination-denied",
+                "severity": "error",
+                "channel": "render-loss",
+                "message": "Blanked a denied destination scheme",
+                "path": "/children/0/children/2/href",
+                "range": {
+                    "startOffset": 17,
+                    "endOffset": 36
+                }
+            }
+        ],
+        "suppressedDiagnostics": 0
+    }
+}

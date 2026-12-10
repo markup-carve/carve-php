@@ -15,7 +15,6 @@ use MarkupCarve\Carve\Ast\Generated\Text;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
@@ -37,6 +36,7 @@ use MarkupCarve\Carve\Generated\Option\RenderMode;
 use MarkupCarve\Carve\Generated\Option\Social;
 use MarkupCarve\Carve\Generated\Options;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
@@ -387,9 +387,9 @@ final class TypedCallbacksTest extends TestCase
         $result = Carve::renderWithDiagnostics($source, $options);
         $typed = $calls;
         $calls = ['transform' => 0, 'render' => 0, 'mention' => 0];
-        $engine = Engine::renderWithDiagnostics($source, $options);
+        [$engineHtml, $calls] = EngineOracleFixture::load('TypedCallbacksTest/renders')[$social ? 'loss with a mention resolver' : 'loss'];
 
-        self::assertSame($engine->html, $result->html);
+        self::assertSame($engineHtml, $result->html);
         self::assertCount(1, $result->diagnostics);
         self::assertSame($calls, $typed);
         self::assertSame(['transform' => 1, 'render' => 1, 'mention' => $social ? 1 : 0], $typed);
@@ -417,13 +417,13 @@ final class TypedCallbacksTest extends TestCase
         $result = Carve::renderWithDiagnostics("- a :product[x]\n", $options);
         $typed = $calls;
         $calls = ['transform' => 0, 'render' => 0];
-        $engine = Engine::renderWithDiagnostics("- a :product[x]\n", $options);
+        [$engineHtml, $engineDiagnostics, $calls] = EngineOracleFixture::load('TypedCallbacksTest/renders')['loss in a list'];
 
         self::assertSame(['transform' => 1, 'render' => 1], $typed);
         self::assertSame($calls, $typed);
-        self::assertSame($engine->html, $result->html);
+        self::assertSame($engineHtml, $result->html);
         self::assertSame(
-            array_map(static fn ($d): array => $d->jsonSerialize(), $engine->diagnostics),
+            $engineDiagnostics,
             array_map(static fn ($d): array => $d->jsonSerialize(), $result->diagnostics),
         );
         self::assertSame('extension-renderer-failed', $result->diagnostics[0]->code);
@@ -476,14 +476,14 @@ final class TypedCallbacksTest extends TestCase
         $result = Carve::$operation($source, $options);
         $typed = $calls;
         $calls = ['block' => 0, 'inline' => 0];
-        $engine = Engine::$operation($source, $options);
+        [$engine, $calls] = EngineOracleFixture::load('TypedCallbacksTest/renders')['claim fallback ' . $operation];
 
         self::assertSame(['block' => 1, 'inline' => 0], $typed);
         self::assertSame($calls, $typed);
         if ($operation === 'parseWithDiagnostics') {
-            self::assertSame(Engine::encodeTree($engine->tree), Carve::encodeTree($result->tree));
+            self::assertSame($engine, Carve::encodeTree($result->tree));
         } else {
-            self::assertSame(is_string($engine) ? $engine : $engine->html, is_string($result) ? $result : $result->html);
+            self::assertSame($engine, is_string($result) ? $result : $result->html);
         }
     }
 
@@ -531,8 +531,9 @@ final class TypedCallbacksTest extends TestCase
         $html = Carve::render($source, $options);
         $typed = $calls;
         $calls = [];
+        [$engineHtml, $calls] = EngineOracleFixture::load('TypedCallbacksTest/renders')['nested claims'];
 
-        self::assertSame(Engine::render($source, $options), $html);
+        self::assertSame($engineHtml, $html);
         self::assertSame(['outer', 'outer', 'inner'], $typed);
         self::assertSame(['outer', 'inner', 'outer'], $calls);
     }
@@ -598,8 +599,9 @@ final class TypedCallbacksTest extends TestCase
         $html = Carve::render($source, $options);
         $typed = $calls;
         $calls = [];
+        [$engineHtml, $calls] = EngineOracleFixture::load('TypedCallbacksTest/renders')['claims in different orders'];
 
-        self::assertSame(Engine::render($source, $options), $html);
+        self::assertSame($engineHtml, $html);
         self::assertStringContainsString('<o><i><p>inside</p></i></o>', $html);
         self::assertSame(['outer', 'outside', 'bad', 'inside'], $typed);
         self::assertSame(['outer', 'inside', 'outside', 'bad'], $calls);

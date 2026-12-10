@@ -1,0 +1,1492 @@
+{
+    "| a \\| %% c\nc": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 13,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "| a |"
+                    },
+                    {
+                        "type": "comment",
+                        "form": "line",
+                        "value": "c"
+                    },
+                    {
+                        "type": "soft_break"
+                    },
+                    {
+                        "type": "text",
+                        "value": "c"
+                    }
+                ]
+            }
+        ]
+    },
+    "> | a \\| %% c\n> c": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 17,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "block_quote",
+                "children": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "| a |"
+                            },
+                            {
+                                "type": "comment",
+                                "form": "line",
+                                "value": "c"
+                            },
+                            {
+                                "type": "soft_break"
+                            },
+                            {
+                                "type": "text",
+                                "value": "c"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "- | a \\| %% c\n  c": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 17,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "list",
+                "marker": {
+                    "kind": "bullet",
+                    "char": "-"
+                },
+                "spacing": "tight",
+                "children": [
+                    {
+                        "type": "list_item",
+                        "children": [
+                            {
+                                "type": "paragraph",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "| a |"
+                                    },
+                                    {
+                                        "type": "comment",
+                                        "form": "line",
+                                        "value": "c"
+                                    },
+                                    {
+                                        "type": "soft_break"
+                                    },
+                                    {
+                                        "type": "text",
+                                        "value": "c"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "a ---- b": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 8,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "a "
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "en_dash",
+                        "source": "--",
+                        "glyph": "–"
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "en_dash",
+                        "source": "--",
+                        "glyph": "–"
+                    },
+                    {
+                        "type": "text",
+                        "value": " b"
+                    }
+                ]
+            }
+        ]
+    },
+    "a ----- b": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 9,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "a "
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "em_dash",
+                        "source": "---",
+                        "glyph": "—"
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "en_dash",
+                        "source": "--",
+                        "glyph": "–"
+                    },
+                    {
+                        "type": "text",
+                        "value": " b"
+                    }
+                ]
+            }
+        ]
+    },
+    "x ![{/x\\[^[^[][l]b]": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 19,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "x ![{/x["
+                    },
+                    {
+                        "type": "inline_footnote",
+                        "number": 1,
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "^"
+                            },
+                            {
+                                "type": "link",
+                                "key": "l",
+                                "namespace": "link",
+                                "refForm": "full",
+                                "children": []
+                            },
+                            {
+                                "type": "text",
+                                "value": "b"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "{+--}x": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 6,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "{+"
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "en_dash",
+                        "source": "--",
+                        "glyph": "–"
+                    },
+                    {
+                        "type": "text",
+                        "value": "}x"
+                    }
+                ]
+            }
+        ]
+    },
+    "{++d-+--}": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 9,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "{++d-+"
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "en_dash",
+                        "source": "--",
+                        "glyph": "–"
+                    },
+                    {
+                        "type": "text",
+                        "value": "}"
+                    }
+                ]
+            }
+        ]
+    },
+    "a \\+- b": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 7,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "a +- b"
+                    }
+                ]
+            }
+        ]
+    },
+    "a {==} b": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 8,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "a {==} b"
+                    }
+                ]
+            }
+        ]
+    },
+    "a {++} b": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 8,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "a {++} b"
+                    }
+                ]
+            }
+        ]
+    },
+    "*[ ][]*": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 7,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "strong",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "[ ][]"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "*[][]*": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 6,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "strong",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "[][]"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "*[*b*][^x]": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 10,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "*["
+                    },
+                    {
+                        "type": "strong",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "b"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "]"
+                    },
+                    {
+                        "type": "footnote_ref",
+                        "key": "x",
+                        "namespace": "footnote"
+                    }
+                ]
+            }
+        ]
+    },
+    "*(*b*) c": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 8,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "*("
+                    },
+                    {
+                        "type": "strong",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "b"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": ") c"
+                    }
+                ]
+            }
+        ]
+    },
+    "[\\[][l][m]": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 10,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "link",
+                        "key": "l",
+                        "namespace": "link",
+                        "refForm": "full",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "["
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "[m]"
+                    }
+                ]
+            }
+        ]
+    },
+    "[\\[][][m]": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 9,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "link",
+                        "key": "\\[",
+                        "namespace": "link",
+                        "refForm": "collapsed",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "["
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "[m]"
+                    }
+                ]
+            }
+        ]
+    },
+    "\\- ```x*b*{k=\"`\"}`": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 18,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "- ```x*b*{k=\"`\"}`"
+                    }
+                ]
+            }
+        ]
+    },
+    "*{+!/[b{k=\"`\"}`-]/": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 18,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "*{+!"
+                    },
+                    {
+                        "type": "emphasis",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "[b{k=\"`\"}`-]"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "`=} +}=}`\\{k=`}": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 15,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "code",
+                        "value": "=} +}=}"
+                    },
+                    {
+                        "type": "text",
+                        "value": "{k=`}"
+                    }
+                ]
+            }
+        ]
+    },
+    "{/\\/y *x/*/}": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 12,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "emphasis",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "/y "
+                            },
+                            {
+                                "type": "strong",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "x/"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "e {*\\/{/\\/*/}*}": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 15,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "e "
+                    },
+                    {
+                        "type": "strong",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "/"
+                            },
+                            {
+                                "type": "emphasis",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "/*"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "{-{--}-}": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 8,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "delete",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "{"
+                            },
+                            {
+                                "type": "smart_punctuation",
+                                "kind": "en_dash",
+                                "source": "--",
+                                "glyph": "–"
+                            },
+                            {
+                                "type": "text",
+                                "value": "}"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "{-{--}--}": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 9,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "delete",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "{"
+                            },
+                            {
+                                "type": "smart_punctuation",
+                                "kind": "en_dash",
+                                "source": "--",
+                                "glyph": "–"
+                            },
+                            {
+                                "type": "text",
+                                "value": "}-"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "\\- ]```{#i}*x{k=\"`\"}=}*{k=\"`\"}": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 30,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "- ]```{#i}"
+                    },
+                    {
+                        "type": "strong",
+                        "attrs": {
+                            "keyValues": [
+                                [
+                                    "k",
+                                    "`"
+                                ]
+                            ]
+                        },
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "x{k=\"`\"}=}"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "*b*\\{k=\"`\"}\\`": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 13,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "strong",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "b"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "{k="
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "left_double_quote",
+                        "source": "\"",
+                        "glyph": "“"
+                    },
+                    {
+                        "type": "code",
+                        "value": "\"}\\"
+                    }
+                ]
+            }
+        ]
+    },
+    "*b*\\{k=\"`\"}x`": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 13,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "strong",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "b"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "{k="
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "left_double_quote",
+                        "source": "\"",
+                        "glyph": "“"
+                    },
+                    {
+                        "type": "code",
+                        "value": "\"}x"
+                    }
+                ]
+            }
+        ]
+    },
+    "[a](u)\\{k=\"`\"}`": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 15,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "link",
+                        "href": "u",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "a"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "{k="
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "left_double_quote",
+                        "source": "\"",
+                        "glyph": "“"
+                    },
+                    {
+                        "type": "code",
+                        "value": "\"}"
+                    }
+                ]
+            }
+        ]
+    },
+    "$m$\\{k=\"`\"}` z": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 14,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "$m${k="
+                    },
+                    {
+                        "type": "smart_punctuation",
+                        "kind": "left_double_quote",
+                        "source": "\"",
+                        "glyph": "“"
+                    },
+                    {
+                        "type": "code",
+                        "value": "\"}"
+                    },
+                    {
+                        "type": "text",
+                        "value": " z"
+                    }
+                ]
+            }
+        ]
+    },
+    "\\# a\n- c": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 8,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "# a"
+                    },
+                    {
+                        "type": "soft_break"
+                    },
+                    {
+                        "type": "text",
+                        "value": "- c"
+                    }
+                ]
+            }
+        ]
+    },
+    "\\| a |\n- c": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 10,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "| a |"
+                    },
+                    {
+                        "type": "soft_break"
+                    },
+                    {
+                        "type": "text",
+                        "value": "- c"
+                    }
+                ]
+            }
+        ]
+    },
+    "\\- a\n1. c": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 9,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "- a"
+                    },
+                    {
+                        "type": "soft_break"
+                    },
+                    {
+                        "type": "text",
+                        "value": "1. c"
+                    }
+                ]
+            }
+        ]
+    },
+    "\\| a |\n# c": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 10,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "| a |"
+                    },
+                    {
+                        "type": "soft_break"
+                    },
+                    {
+                        "type": "text",
+                        "value": "# c"
+                    }
+                ]
+            }
+        ]
+    },
+    "\\# a\nc": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 6,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "# a"
+                    },
+                    {
+                        "type": "soft_break"
+                    },
+                    {
+                        "type": "text",
+                        "value": "c"
+                    }
+                ]
+            }
+        ]
+    },
+    "\\> a\n- c": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 8,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "> a"
+                    },
+                    {
+                        "type": "soft_break"
+                    },
+                    {
+                        "type": "text",
+                        "value": "- c"
+                    }
+                ]
+            }
+        ]
+    },
+    "{+{,,}}+}": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 9,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "insert",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "{,,}}"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "{-{^^}-}": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 8,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "delete",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "{^^}"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "*{.c}(*": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 7,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "strong",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "{.c}("
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "{++! {=+}": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 9,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "insert",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "+! {="
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "\\| %% c-|\n\\| %% c-|": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 19,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "|"
+                    },
+                    {
+                        "type": "comment",
+                        "form": "line",
+                        "value": "c-|"
+                    },
+                    {
+                        "type": "soft_break"
+                    },
+                    {
+                        "type": "text",
+                        "value": "|"
+                    },
+                    {
+                        "type": "comment",
+                        "form": "line",
+                        "value": "c-|"
+                    }
+                ]
+            }
+        ]
+    },
+    "x\n\\| %% c-|": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 11,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "text",
+                        "value": "x"
+                    },
+                    {
+                        "type": "soft_break"
+                    },
+                    {
+                        "type": "text",
+                        "value": "|"
+                    },
+                    {
+                        "type": "comment",
+                        "form": "line",
+                        "value": "c-|"
+                    }
+                ]
+            }
+        ]
+    },
+    "> \\| a %% c|\n> \\| %% |": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 22,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "block_quote",
+                "children": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "| a"
+                            },
+                            {
+                                "type": "comment",
+                                "form": "line",
+                                "value": "c|"
+                            },
+                            {
+                                "type": "soft_break"
+                            },
+                            {
+                                "type": "text",
+                                "value": "|"
+                            },
+                            {
+                                "type": "comment",
+                                "form": "line",
+                                "value": "|"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "{*{ *}[*[*]": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 11,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "strong",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "{ "
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "["
+                    },
+                    {
+                        "type": "strong",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "["
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "]"
+                    }
+                ]
+            }
+        ]
+    },
+    "{/{ /}[/[/]": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 11,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "emphasis",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "{ "
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "["
+                    },
+                    {
+                        "type": "emphasis",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "["
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "]"
+                    }
+                ]
+            }
+        ]
+    },
+    "- \\{^{^^{^^}^^}^}": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 17,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "list",
+                "marker": {
+                    "kind": "bullet",
+                    "char": "-"
+                },
+                "spacing": "tight",
+                "children": [
+                    {
+                        "type": "list_item",
+                        "children": [
+                            {
+                                "type": "paragraph",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "{^"
+                                    },
+                                    {
+                                        "type": "superscript",
+                                        "children": [
+                                            {
+                                                "type": "text",
+                                                "value": "^{^^}^"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "text",
+                                        "value": "^}"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "{^{^^}{,^{^[,}^}{^]\\{}[^}^}": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 27,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "superscript",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "{^^}"
+                            },
+                            {
+                                "type": "subscript",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "^{^["
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "type": "superscript",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "]{}["
+                            }
+                        ]
+                    },
+                    {
+                        "type": "text",
+                        "value": "^}"
+                    }
+                ]
+            }
+        ]
+    }
+}

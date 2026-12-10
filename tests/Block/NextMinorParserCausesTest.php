@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
-use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Ast\Generated\Comment;
+use MarkupCarve\Carve\Ast\Generated\LineBlock;
+use MarkupCarve\Carve\Ast\Generated\Paragraph;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -102,12 +105,13 @@ final class NextMinorParserCausesTest extends TestCase
     #[DataProvider('lineBlocks')]
     public function testLineBlockChildren(string $source, array $expected): void
     {
-        $block = self::first(Engine::parse($source), 'line_block');
+        $walker = new NodeWalker(Carve::parse($source));
+        $block = self::first($walker, LineBlock::class);
         $this->assertNotNull($block);
         $children = array_map(
-            static fn (Node $node): string => $node->type === 'comment' && is_string($node->f['value'] ?? null)
-                ? 'comment:' . $node->f['value'] : $node->type,
-            $block->children ?? [],
+            static fn (Node $node): string => $node instanceof Comment
+                ? 'comment:' . $node->value : $node->type()->value,
+            $walker->children($block),
         );
         $this->assertSame($expected, $children);
     }
@@ -117,22 +121,20 @@ final class NextMinorParserCausesTest extends TestCase
      */
     public function testLaterSemanticKeyWinsOffSpans(): void
     {
-        $paragraph = self::first(Engine::parse("{abbr=a ABBR=b}{abbr=c}\npara\n"), 'paragraph');
-        $attrs = $paragraph?->f['attrs'] ?? null;
-        $this->assertInstanceOf(Attrs::class, $attrs);
-        $this->assertSame([['abbr', 'c']], $attrs->pairs);
+        $paragraph = self::first(new NodeWalker(Carve::parse("{abbr=a ABBR=b}{abbr=c}\npara\n")), Paragraph::class);
+        $attrs = $paragraph instanceof Paragraph ? $paragraph->attrs : null;
+        $this->assertInstanceOf(Attributes::class, $attrs);
+        $this->assertSame([['abbr', 'c']], $attrs->keyValues);
     }
 
-    private static function first(Node $node, string $type): ?Node
+    /**
+     * @param \MarkupCarve\Carve\Ast\NodeWalker $walker
+     * @param class-string<\MarkupCarve\Carve\Ast\Node> $type
+     */
+    private static function first(NodeWalker $walker, string $type): ?Node
     {
-        if ($node->type === $type) {
+        foreach ($walker->filter($type) as $node) {
             return $node;
-        }
-        foreach ($node->children ?? [] as $child) {
-            $found = self::first($child, $type);
-            if ($found !== null) {
-                return $found;
-            }
         }
 
         return null;

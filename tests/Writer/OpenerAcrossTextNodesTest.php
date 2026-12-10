@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -68,7 +67,7 @@ final class OpenerAcrossTextNodesTest extends TestCase
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
         $this->assertSame([], $result->diagnostics);
-        $read = TreeEncoder::decoded(Engine::parse($source));
+        $read = json_decode(Carve::encodeTree(Carve::parse($source, null, false)), true, 4096, JSON_THROW_ON_ERROR);
         $this->assertSame(self::shape([$block]), self::shape(is_array($read['children'] ?? null) ? $read['children'] : []));
     }
 

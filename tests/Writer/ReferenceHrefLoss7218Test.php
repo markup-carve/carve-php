@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\TestCase;
@@ -255,7 +255,7 @@ final class ReferenceHrefLoss7218Test extends TestCase
      */
     private static function tree(string $source): array
     {
-        $tree = json_decode(Engine::toJson($source), true);
+        $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
         self::assertIsArray($tree);
 
         return $tree;

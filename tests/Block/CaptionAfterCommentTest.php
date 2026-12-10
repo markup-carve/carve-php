@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -35,17 +35,17 @@ final class CaptionAfterCommentTest extends TestCase
     #[DataProvider('sources')]
     public function testTheCommentStaysWhereTheBlockTakesIt(string $source, array $types): void
     {
-        $doc = Engine::parse($source);
+        $doc = Carve::parse($source);
 
-        $this->assertSame($types, array_map(static fn ($node): string => $node->type, $doc->children ?? []));
-        $this->assertArrayHasKey('caption', $doc->children[0]->f ?? []);
+        $this->assertSame($types, array_map(static fn ($node): string => $node->type()->value, $doc->children));
+        $this->assertTrue(property_exists($doc->children[0], 'caption') && $doc->children[0]->caption !== null);
     }
 
     public function testTheIncludeRendersAndFormatKeepsTheComment(): void
     {
         $source = "{{ v.py @code }}\n%% note\n^ Listing\n";
 
-        $this->assertSame("<p>{{ v.py @code }}</p>\n<p>Listing</p>", Engine::toHtml($source));
-        $this->assertSame("{{ v.py @code }}\n^ Listing\n\n%% note\n", Engine::format($source));
+        $this->assertSame("<p>{{ v.py @code }}</p>\n<p>Listing</p>", Carve::render($source));
+        $this->assertSame("{{ v.py @code }}\n^ Listing\n\n%% note\n", Carve::format($source));
     }
 }

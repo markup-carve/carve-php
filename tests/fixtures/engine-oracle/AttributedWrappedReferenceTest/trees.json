@@ -1,0 +1,165 @@
+{
+    "[a][no\npe]{.c #i}\n": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 18,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "link",
+                        "key": "no pe",
+                        "namespace": "link",
+                        "attrs": {
+                            "id": "i",
+                            "classes": [
+                                "c"
+                            ]
+                        },
+                        "refForm": "full",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "a"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "[no\npe][]{.c #i}\n": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 17,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "paragraph",
+                "children": [
+                    {
+                        "type": "link",
+                        "key": "no pe",
+                        "namespace": "link",
+                        "attrs": {
+                            "id": "i",
+                            "classes": [
+                                "c"
+                            ]
+                        },
+                        "refForm": "collapsed",
+                        "children": [
+                            {
+                                "type": "text",
+                                "value": "no"
+                            },
+                            {
+                                "type": "soft_break"
+                            },
+                            {
+                                "type": "text",
+                                "value": "pe"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "> [a][no\n> pe]{.c #i}\n": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 22,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "block_quote",
+                "children": [
+                    {
+                        "type": "paragraph",
+                        "children": [
+                            {
+                                "type": "link",
+                                "key": "no pe",
+                                "namespace": "link",
+                                "attrs": {
+                                    "id": "i",
+                                    "classes": [
+                                        "c"
+                                    ]
+                                },
+                                "refForm": "full",
+                                "children": [
+                                    {
+                                        "type": "text",
+                                        "value": "a"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "- [a][no\n  pe]{.c #i}\n": {
+        "type": "document",
+        "astVersion": "3.0",
+        "srcByteLength": 22,
+        "stages": [
+            "referenceResolution",
+            "tableAlignment"
+        ],
+        "children": [
+            {
+                "type": "list",
+                "marker": {
+                    "kind": "bullet",
+                    "char": "-"
+                },
+                "spacing": "tight",
+                "children": [
+                    {
+                        "type": "list_item",
+                        "children": [
+                            {
+                                "type": "paragraph",
+                                "children": [
+                                    {
+                                        "type": "link",
+                                        "key": "no pe",
+                                        "namespace": "link",
+                                        "attrs": {
+                                            "id": "i",
+                                            "classes": [
+                                                "c"
+                                            ]
+                                        },
+                                        "refForm": "full",
+                                        "children": [
+                                            {
+                                                "type": "text",
+                                                "value": "a"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -46,13 +46,13 @@ final class LineBlockLazyInterrupterTest extends TestCase
     #[DataProvider('sources')]
     public function testTheStanzaEndsBeforeAnInterrupter(string $source, string $expected): void
     {
-        $this->assertSame($expected, Engine::toHtml($source));
+        $this->assertSame($expected, Carve::render($source));
     }
 
     public function testACommentAfterTheStanzaIsKept(): void
     {
-        $doc = Engine::parse("- ::: |\n  a\n\n%% c\n");
-        $types = array_map(static fn ($node): string => $node->type, $doc->children ?? []);
+        $doc = Carve::parse("- ::: |\n  a\n\n%% c\n");
+        $types = array_map(static fn ($node): string => $node->type()->value, $doc->children);
 
         $this->assertSame(['list', 'comment'], $types);
     }

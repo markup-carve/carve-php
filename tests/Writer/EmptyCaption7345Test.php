@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\Opts;
-use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\TestCase;
 
 final class EmptyCaption7345Test extends TestCase
@@ -48,7 +47,7 @@ final class EmptyCaption7345Test extends TestCase
             $container = intdiv($variant % 20, 4);
             $sibling = $variant % 4;
             $source = self::variantSource($host, $number, $container, $sibling);
-            $tree = WriterTree::of(Engine::parse($source));
+            $tree = (new ReadonlyInput())->tree(Carve::parse($source, null, false));
             $baseline = Carve::writeWithDiagnostics(Opts::doc($tree));
             self::assertSame([], self::losses($baseline->diagnostics), $source);
             $type = ['paragraph', 'code_block', 'table', 'block_quote', 'figure_group'][$host];
@@ -67,7 +66,7 @@ final class EmptyCaption7345Test extends TestCase
     public function testEmptyCaptionDoesNotChangeClosedListEnding(): void
     {
         $source = "- a\n\n  ```\n  x\n  ```\n---son\n";
-        $tree = WriterTree::of(Engine::parse($source));
+        $tree = (new ReadonlyInput())->tree(Carve::parse($source, null, false));
         $path = ['children', 0, 'children', 0, 'children', 1];
         $written = Carve::writeWithDiagnostics(Opts::doc(self::withEmptyCaption($tree, $path)));
 

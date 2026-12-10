@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -88,7 +88,7 @@ final class LineEndBlanksRoundTest extends TestCase
         $layout = Carve::parseWithLayout($source)->layout->toArray();
         $layout['nodes'] = array_map($moved, (array)$layout['nodes']);
         $text = ['type' => 'text', 'value' => ' '];
-        $tree = WriterTree::of(Engine::parse($source));
+        $tree = (new ReadonlyInput())->tree(Carve::parse($source, null, false));
         $paragraph = (array)((array)$tree['children'])[0];
         $inlines = (array)$paragraph['children'];
         array_splice($inlines, 3, 0, [$text]);

@@ -8,8 +8,8 @@ use BackedEnum;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Block\BlockParser;
 use MarkupCarve\Carve\Block\TypedTreeSink;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TreeEncoder;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -51,27 +51,41 @@ final class TypedParseParityTest extends TestCase
 
     private function assertParity(string $id, string $source): void
     {
-        $public = Engine::parseWithDiagnostics($source);
         $sink = new TypedTreeSink($source);
         (new BlockParser($sink))->parse($source);
         self::assertNotNull($sink->root, $id);
 
-        $expected = json_decode(TreeEncoder::json($public->tree, $source), true);
         $actual = $this->encode($sink->root);
-        $this->sortKeys($expected);
         $this->sortKeys($actual);
-        self::assertSame($expected, $actual, $id);
+        $diagnostics = $sink->findings->finish($sink->root);
+        // Inputs a later spec pin adds have no engine record; the public parse is their oracle.
+        $expected = EngineOracleFixture::load('TypedParseParityTest/parses')[sha1($source)] ?? self::publicParse($source);
+        self::assertSame($expected['tree'], sha1((string)json_encode($actual, JSON_THROW_ON_ERROR)), $id);
 
         // The facade caps parse findings; the typed collector reports them all.
-        $diagnostics = $sink->findings->finish($sink->root);
         if (count($diagnostics) > 100) {
-            $diagnostics = array_slice($diagnostics, 0, count($public->diagnostics));
+            $diagnostics = array_slice($diagnostics, 0, count($expected['diagnostics']));
         }
         self::assertSame(
-            array_map(static fn ($entry): array => $entry->jsonSerialize(), $public->diagnostics),
+            $expected['diagnostics'],
             array_map(static fn ($entry): array => $entry->jsonSerialize(), $diagnostics),
             $id,
         );
+    }
+
+    /**
+     * @return array{tree: string, diagnostics: array<mixed>}
+     */
+    private static function publicParse(string $source): array
+    {
+        $public = Carve::parseWithDiagnostics($source);
+        $tree = json_decode(Carve::encodeTree($public->tree), true);
+        self::sortTree($tree);
+
+        return [
+            'tree' => sha1((string)json_encode($tree, JSON_THROW_ON_ERROR)),
+            'diagnostics' => array_map(static fn ($entry): array => $entry->jsonSerialize(), $public->diagnostics),
+        ];
     }
 
     /**
@@ -123,6 +137,11 @@ final class TypedParseParityTest extends TestCase
 
     private function sortKeys(mixed &$value): void
     {
+        self::sortTree($value);
+    }
+
+    private static function sortTree(mixed &$value): void
+    {
         if (!is_array($value)) {
             return;
         }
@@ -130,7 +149,7 @@ final class TypedParseParityTest extends TestCase
             ksort($value);
         }
         foreach ($value as &$item) {
-            $this->sortKeys($item);
+            self::sortTree($item);
         }
     }
 }

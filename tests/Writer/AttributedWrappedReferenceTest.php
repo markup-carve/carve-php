@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -38,8 +39,8 @@ final class AttributedWrappedReferenceTest extends TestCase
         self::assertSame($expected, $formatted->source);
         self::assertSame($expected, Writer::format($expected));
         self::assertTrue(TreeEquality::equal(
-            WriterTree::of(Engine::parse($source)),
-            WriterTree::of(Engine::parse($expected)),
+            EngineOracleFixture::load('AttributedWrappedReferenceTest/trees')[$source],
+            (new ReadonlyInput())->tree(Carve::parse($expected, null, false)),
         ));
     }
 }

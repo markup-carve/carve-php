@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Ast\Generated\Abbreviation;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Node;
 use PHPUnit\Framework\TestCase;
@@ -14,19 +15,19 @@ final class AbbreviationExpansionBudgetTest extends TestCase
     public function testParsedTreeOmitsCopiesBeyondTheBudget(): void
     {
         $source = '*[A]: ' . str_repeat('x', 100000) . "\n\n" . str_repeat('A ', 12);
-        $document = Engine::parse($source);
+        $document = Carve::parse($source);
         self::assertNotNull($document->children);
         $paragraph = $document->children[1];
         self::assertNotNull($paragraph->children);
         $uses = array_values(array_filter(
             $paragraph->children,
-            static fn (Node $node): bool => $node->type === 'abbreviation',
+            static fn (object $node): bool => $node instanceof Abbreviation,
         ));
         self::assertCount(12, $uses);
         foreach ($uses as $index => $use) {
-            self::assertSame($index < 10, isset($use->f['expansion']));
+            self::assertSame($index < 10, isset($use->expansion));
         }
-        self::assertSame(Engine::toHtml($source), Engine::render($document));
+        self::assertSame(Carve::render($source), Carve::render($document));
     }
 
     public function testEncoderBudgetsExtensionChildrenOutsideTheResolutionView(): void
@@ -91,7 +92,7 @@ final class AbbreviationExpansionBudgetTest extends TestCase
         foreach ([8, 16, 32] as $kilobytes) {
             $uses = $kilobytes * 256;
             $source = '*[A]: ' . str_repeat('x', $uses * 2) . "\n\n" . str_repeat('A ', $uses);
-            $json = Engine::toJson($source);
+            $json = Carve::encodeTree(Carve::parse($source));
             self::assertLessThanOrEqual(
                 1000000 + 100 * strlen($source),
                 strlen($json),

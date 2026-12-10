@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Block;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
-use MarkupCarve\Carve\Json\TypedSources;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -80,16 +79,16 @@ final class TypedShortBlocksTest extends TestCase
     #[DataProvider('sources')]
     public function testTypedParseMatchesTheEngineParse(string $source): void
     {
-        $engine = TypedSources::typed(Engine::parseWithDiagnostics($source)->tree, $source);
+        $engine = EngineOracleFixture::load('TypedShortBlocksTest/trees')[$this->dataName()];
 
-        self::assertSame(Carve::encodeTree($engine), Carve::encodeTree(Carve::parse($source)));
+        self::assertSame($engine, Carve::encodeTree(Carve::parse($source)));
     }
 
     #[DataProvider('sources')]
     public function testTypedParseWithoutPositionsMatchesTheEngineParse(string $source): void
     {
-        $engine = TypedSources::typed(Engine::parseWithDiagnostics($source)->tree, null);
+        $engine = EngineOracleFixture::load('TypedShortBlocksTest/trees-without-positions')[$this->dataName()];
 
-        self::assertSame(Carve::encodeTree($engine), Carve::encodeTree(Carve::parse($source, positions: false)));
+        self::assertSame($engine, Carve::encodeTree(Carve::parse($source, positions: false)));
     }
 }

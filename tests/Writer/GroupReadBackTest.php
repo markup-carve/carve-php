@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TreeEquality;
-use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -73,8 +73,8 @@ final class GroupReadBackTest extends TestCase
         $out = Carve::format($source);
 
         self::assertTrue(TreeEquality::equal(
-            WriterTree::of(Engine::parse($source)),
-            WriterTree::of(Engine::parse($out)),
+            EngineOracleFixture::load('GroupReadBackTest/trees')[$source],
+            (new ReadonlyInput())->tree(Carve::parse($out, null, false)),
         ));
         self::assertSame($out, Carve::format($out));
     }

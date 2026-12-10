@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Inline;
 
-use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Test\Support\Linearity;
@@ -48,7 +48,7 @@ final class PlainLinesTest extends TestCase
     #[DataProvider('shapes')]
     public function testNodesMatchTheScanner(string $source, string $path, array $expected): void
     {
-        $node = Engine::parse($source);
+        $node = Carve::parse($source);
         foreach (array_slice(explode('/', $path), 1) as $step) {
             if ($step !== 'children') {
                 $children = $node->children ?? [];
@@ -57,8 +57,9 @@ final class PlainLinesTest extends TestCase
         }
         $actual = [];
         foreach ($node->children ?? [] as $n) {
-            $value = $n->f['value'] ?? null;
-            $actual[] = trim($n->type . ' ' . (is_string($value) ? $value : '')) . ' ' . $n->start . '-' . $n->end;
+            $value = $n->value ?? null;
+            $actual[] = trim($n->type()->value . ' ' . (is_string($value) ? $value : ''))
+                . ' ' . $n->pos?->startOffset . '-' . $n->pos?->endOffset;
         }
 
         $this->assertSame($expected, $actual);
