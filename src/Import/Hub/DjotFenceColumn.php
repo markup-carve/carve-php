@@ -34,11 +34,10 @@ final class DjotFenceColumn
      */
     public function restore(CodeBlock|RawBlock $code, array $lines, int $start, int $consumed, Closure $source): void
     {
-        $opener = $this->prefixWidth($lines, $start, $source);
-        if ($opener === null) {
+        $fence = $this->contentColumn($lines, $start, $source);
+        if ($fence === null) {
             return;
         }
-        $fence = $opener + strspn($lines[$start], ' ');
         $content = explode("\n", $code->getContent());
         $changed = false;
         foreach ($content as $at => $text) {
@@ -69,19 +68,18 @@ final class DjotFenceColumn
      */
     private function keptText(array $lines, int $line, Closure $source, int $fence, string $text): ?string
     {
-        $prefix = $this->prefixWidth($lines, $line, $source);
+        $first = $this->contentColumn($lines, $line, $source);
         $raw = $this->sourceLines[$source($line)] ?? null;
-        if ($prefix === null || $raw === null) {
+        if ($first === null || $raw === null) {
             return null;
         }
-        $first = $prefix + strspn($raw, " \t", $prefix);
         $from = min($fence, $first);
-        if ($from < $prefix && strspn($raw, " \t", $from) < $prefix - $from) {
+        // djot.js gives back every column past the fence, quote markers included (carve-php#7111).
+        if (strspn($raw, " \t>", $from) < $first - $from) {
             return null;
         }
-        $kept = substr($raw, $from);
 
-        return ltrim($kept, " \t") === ltrim($text, " \t") ? $kept : null;
+        return ltrim(substr($raw, $first), " \t") === ltrim($text, " \t") ? substr($raw, $from) : null;
     }
 
     /**
@@ -132,7 +130,7 @@ final class DjotFenceColumn
         $content = explode("\n", $block->getContent());
         $kept = [];
         $previous = $source($start);
-        $column = ($this->prefixWidth($lines, $start, $source) ?? 0) + strspn($lines[$start], ' ');
+        $column = $this->contentColumn($lines, $start, $source) ?? strspn($lines[$start], ' ');
         foreach ($content as $at => $text) {
             $line = $start + 1 + $at;
             if ($line >= $start + $consumed) {
@@ -192,12 +190,11 @@ final class DjotFenceColumn
     public function keepOwnedBlankLines(CodeBlock|RawBlock $block, array $lines, int $start, int $last, Closure $source): void
     {
         $at = $source($last);
-        $prefix = $this->prefixWidth($lines, $last, $source);
-        $opener = $this->prefixWidth($lines, $start, $source);
-        if ($last !== count($lines) - 1 || $at < 0 || $prefix === null || $opener === null) {
+        $prefix = $this->contentColumn($lines, $last, $source);
+        $column = $this->contentColumn($lines, $start, $source);
+        if ($last !== count($lines) - 1 || $at < 0 || $prefix === null || $column === null) {
             return;
         }
-        $column = $opener + strspn($lines[$start], ' ');
         $quotes = substr_count(substr($this->sourceLines[$at], 0, $prefix), '>');
         $blank = '/\A[ \t]*+(?:>[ \t]*+){' . $quotes . '}\z/';
         $tail = '';
@@ -209,20 +206,21 @@ final class DjotFenceColumn
     }
 
     /**
-     * How many source columns the body line `$line` lost to its container prefix, null where unknown.
+     * The source column of the body line's first non-space, null where the line is not the tail of its source line.
+     * A quote line moved to its source column (DjotQuoteColumns) carries white space its source holds as markers.
      *
      * @param array<string> $lines
      * @param int $line
      * @param \Closure(int): int $source
      */
-    private function prefixWidth(array $lines, int $line, Closure $source): ?int
+    private function contentColumn(array $lines, int $line, Closure $source): ?int
     {
-        $body = $lines[$line] ?? null;
+        $content = ltrim($lines[$line] ?? '', " \t");
         $raw = $this->sourceLines[$source($line)] ?? null;
-        if ($body === null || $raw === null || !str_ends_with(strtr($raw, "\t", ' '), strtr($body, "\t", ' '))) {
+        if (!isset($lines[$line]) || $raw === null || !str_ends_with(strtr($raw, "\t", ' '), strtr($content, "\t", ' '))) {
             return null;
         }
 
-        return strlen($raw) - strlen($body);
+        return strlen($raw) - strlen($content);
     }
 }
