@@ -696,7 +696,6 @@ final class DiffRenderer
             && isset($old['children'], $next['children'])
         ) {
             if (str_starts_with($after, '<figure') || str_starts_with($after, '<img')) {
-                // A lone image has no text to mark inline, so a change to its inlines replaces the block.
                 return self::equal($old['children'], $next['children'])
                     ? $this->captionDiff($after, $old, $next) : $this->markup->replaced($before, $after);
             }
@@ -789,18 +788,14 @@ final class DiffRenderer
     private function listDiff(array $old, array $next, string $html): string
     {
         $out = [];
-        $marker = $next['marker'] ?? null;
-        $ordinal = $marker !== null && $marker['kind'] === 'ordered' ? $marker['start'] ?? 1 : null;
+        $ordered = ($next['marker']['kind'] ?? '') === 'ordered';
+        $ordinal = $next['marker']['start'] ?? 1;
         $removed = false;
         foreach (self::align($old['children'] ?? [], $next['children'] ?? []) as $step) {
             $item = $this->listItemStep($step, $old, $next);
             $removed = $removed || !isset($step['next']);
-            if ($ordinal !== null && isset($step['next'])) {
-                // C2-H-219: a deleted `<li>` still takes a number, so a later live item states its after-list ordinal.
-                $item = $removed ? preg_replace('/^<li\b(?![^>]*\bvalue=)/', '<li value="' . $ordinal . '"', $item, 1) ?? $item : $item;
-                $ordinal++;
-            }
-            $out[] = $item;
+            $out[] = $ordered && $removed && isset($step['next']) ? $this->markup->liveOrdinal($item, $ordinal) : $item;
+            $ordinal += isset($step['next']) ? 1 : 0;
         }
         $first = strpos($html, '<li');
         $end = strrpos($html, '</li>');
@@ -875,9 +870,8 @@ final class DiffRenderer
 
         // As render() lays out an item holding blocks: the lead where render puts it, the closing tag on its own line.
         $content = $this->markup->indent($content, 1);
-        $content = preg_match('~^<li\b[^>]*>\n~', $after) ? "\n" . $content : ltrim($content, ' ');
 
-        return $this->markup->withInside($after, $content . "\n");
+        return $this->markup->withInside($after, (preg_match('~^<li\b[^>]*>\n~', $after) ? "\n" . $content : ltrim($content, ' ')) . "\n");
     }
 
     /**
@@ -938,13 +932,7 @@ final class DiffRenderer
                 fn (string $row): string => $this->markup->indent($row, 2),
                 $rows,
             )) . "\n  </" . $tag . '>';
-            // A callback: the rows are text, and `$1` in a cell is not a backreference.
-            $html = $b !== null ? (preg_replace_callback(
-                '~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s',
-                static fn (): string => $replacement,
-                $html,
-                1,
-            ) ?? $html)
+            $html = $b !== null ? $this->markup->replaceFirst('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $html, $replacement)
                 : $this->insertTableGroup($html, $type, $replacement);
         }
 
@@ -1009,12 +997,10 @@ final class DiffRenderer
     {
         $before = isset($step['old']) ? $this->rowHtml($old, $a, $step['old'], true) : '';
         $after = isset($step['next']) ? $this->rowHtml($next, $b, $step['next'], false) : '';
-        // An equal row whose links now resolve elsewhere (a changed definition) is paired like any other row.
-        $same = $step['kind'] === 'same';
-        if ($same && $this->markup->inert($before) === $this->markup->inert($after)) {
-            return $after;
-        }
-        if ($same && $this->markup->inert($this->rowHtml($old, $a, $step['old'], false, true)) === $this->markup->inert($after)) {
+        if (
+            $step['kind'] === 'same' && ($this->markup->inert($before) === $this->markup->inert($after)
+            || $this->markup->inert($this->rowHtml($old, $a, $step['old'], false, true)) === $this->markup->inert($after))
+        ) {
             return $after;
         }
         if (isset($step['old'], $step['next'])) {

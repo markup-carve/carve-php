@@ -132,4 +132,20 @@ final readonly class DiffMarkup
     {
         return $this->withInside($after, $this->mark('old', $this->inside($before)) . $this->mark('new', $this->inside($after)));
     }
+
+    /**
+     * C2-H-219: a deleted `<li>` still takes a number, so a later live item states its after-list ordinal.
+     */
+    public function liveOrdinal(string $item, int $ordinal): string
+    {
+        return preg_replace('/^<li\b(?![^>]*\bvalue=)/', '<li value="' . $ordinal . '"', $item, 1) ?? $item;
+    }
+
+    /**
+     * The first match of `$pattern` replaced by `$text` taken literally, so a `$1` in it is not a backreference.
+     */
+    public function replaceFirst(string $pattern, string $html, string $text): string
+    {
+        return preg_replace_callback($pattern, static fn (): string => $text, $html, 1) ?? $html;
+    }
 }
