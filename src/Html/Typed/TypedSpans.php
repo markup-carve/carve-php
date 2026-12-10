@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 use MarkupCarve\Carve\Ast\Generated\Abbreviation;
 use MarkupCarve\Carve\Ast\Generated\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Generated\Span;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
@@ -36,6 +37,12 @@ final class TypedSpans
     private int $derivedBudget = 0;
 
     private bool $budgetReported = false;
+
+    /**
+     * Set while text is built that the render does not write (the degraded blocks a diff compares), which draws
+     * nothing on the budget.
+     */
+    public bool $uncharged = false;
 
     /**
      * Every loss sends the render to the engine path (TypedHtmlRenderer::strict()).
@@ -193,12 +200,16 @@ final class TypedSpans
     /**
      * C2-H-201: whether derived text fits the budget, which it then draws on; the first overrun is reported, and the
      * caller writes the text the derived text stands for. The engine charges every snippet copy before the render, so
-     * in a document that defines a snippet an overrun is the engine path's.
+     * in a document that defines a snippet an overrun is the engine path's. `$at` names the node the report is on
+     * when it is not the one being written.
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function fits(int $cost): bool
+    public function fits(int $cost, ?Node $at = null): bool
     {
+        if ($this->uncharged) {
+            return true;
+        }
         if ($cost <= $this->derivedRemaining) {
             $this->derivedRemaining -= $cost;
 
@@ -209,7 +220,7 @@ final class TypedSpans
         }
         if (!$this->budgetReported) {
             $this->budgetReported = true;
-            $this->inline->log->loss('derived-text-budget', 'warning', ['budget' => $this->derivedBudget]);
+            $this->inline->log->loss('derived-text-budget', 'warning', ['budget' => $this->derivedBudget], at: $at);
         }
 
         return false;

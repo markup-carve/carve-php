@@ -259,8 +259,15 @@ final class TypedDegrade
         if ($this->profile->reportedSilently($node) || !$this->r->visible($node)) {
             return null;
         }
+        // The render already charged this text where it wrote it.
+        $this->inline->spans->uncharged = true;
+        try {
+            $parts = $this->lineParts($node);
+        } finally {
+            $this->inline->spans->uncharged = false;
+        }
         $out = [];
-        foreach ($this->lineParts($node) as $lines) {
+        foreach ($parts as $lines) {
             $children = [];
             foreach ($lines as $line) {
                 if ($children !== []) {
@@ -313,7 +320,7 @@ final class TypedDegrade
             return $out;
         }
         foreach ($caption->children as $block) {
-            $out[] = [$this->plain->of($this->inlinesOf($block))];
+            $out[] = [$this->inlineText($this->inlinesOf($block))];
         }
 
         return $out;
@@ -364,7 +371,7 @@ final class TypedDegrade
             $node instanceof Paragraph, $node instanceof DefinitionTerm, $node instanceof CellParagraph,
             $node instanceof Line, $node instanceof LeafExtension => $this->inlineText($node->children),
             $node instanceof Div, $node instanceof Admonition, $node instanceof Directive => implode(' ', array_filter(
-                [$this->plain->of($node->title ?? []), $this->joined($node->children)],
+                [$this->inlineText($node->title ?? []), $this->joined($node->children)],
                 static fn (string $part): bool => $part !== '',
             )),
             $node instanceof Heading => str_repeat('#', $this->r->level($node)) . ' ' . $this->inlineText($node->children),
@@ -436,7 +443,7 @@ final class TypedDegrade
             }
             $caption = $block instanceof DefinitionList ? null : $this->captionOf($block);
             foreach ($caption === null ? [] : $caption->children as $para) {
-                $text = $this->plain->of($this->inlinesOf($para));
+                $text = $this->inlineText($this->inlinesOf($para));
                 if ($text !== '') {
                     $parts[] = $text;
                 }
