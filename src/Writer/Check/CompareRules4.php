@@ -475,10 +475,11 @@ trait CompareRules4
         $this->compareInline($e, $a);
         array_pop($this->c->around);
         // C2-W-125: a content that read on or ended early was repaired inside; behind it the parse is read again next round.
-        if ($this->c->changes() > $asked && isset(self::BRACKETED[$e->type]) && $this->extentDiffers($e, $a)) {
+        // A cut set inside, or before this node, holds anyway: only spell `e` when its extent decides the cut.
+        $this->c->cut = $this->c->cut || $outer;
+        if (!$this->c->cut && $this->c->changes() > $asked && isset(self::BRACKETED[$e->type]) && $this->extentDiffers($e, $a)) {
             $this->c->cut = true;
         }
-        $this->c->cut = $this->c->cut || $outer;
         $at->i++;
         $at->j++;
 
