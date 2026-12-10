@@ -376,7 +376,13 @@ final class TypedContentCollector
     {
         $this->refs = [];
         $notes = [];
-        $this->walk($nodes, $notes);
+        foreach ($nodes as $node) {
+            if ($node instanceof InlineBuilder) {
+                $this->walk($nodes, $notes);
+
+                break;
+            }
+        }
 
         return $notes;
     }

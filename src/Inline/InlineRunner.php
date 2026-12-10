@@ -297,11 +297,27 @@ final class InlineRunner
 
             return [$closer === null ? $ctx->text($t, $start, $end) : $closer->text($t, $start, $end)];
         }
-        [$scanner, $tokens] = (new ImageNotePasses($content, $ctx, $depth, $mode))->scan();
+        $passes = (new ImageNotePasses($content, $ctx, $depth, $mode))->scan();
+        $scanner = $passes[0];
         // Handed over whole: `Delimiters::run()` frees each token as it reads it only while no list here holds it.
-        $items = Delimiters::run($scanner, array_splice($tokens, 0), $depth);
+        $items = Delimiters::run($scanner, self::take($passes[1]), $depth);
 
         return (new Finisher($scanner, $ctx, $closer))->build($items, -1, true);
+    }
+
+    /**
+     * The list, with no reference to it left here.
+     *
+     * @param array<int, array<mixed>> $list
+     *
+     * @return array<int, array<mixed>>
+     */
+    private static function take(array &$list): array
+    {
+        $taken = $list;
+        $list = [];
+
+        return $taken;
     }
 
     /**
