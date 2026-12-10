@@ -32,14 +32,6 @@ final class TypedPositions
      */
     private const SCAN_AHEAD = 4096;
 
-    /**
-     * The longest line prefix checked for non-ASCII bytes; a longer one takes the encoder, whose checkpoints keep a
-     * long line linear.
-     *
-     * @var int
-     */
-    private const ASCII_PREFIX = 512;
-
     private ?TreeEncoder $encoder = null;
 
     private bool $ascii;
@@ -47,7 +39,7 @@ final class TypedPositions
     /**
      * The bytes 0x80 to 0xFF, set in a source that holds any of them.
      */
-    private string $high = '';
+    private string $highBytes = '';
 
     /**
      * Line starts found so far, in order; the last entry is the start of the last line found.
@@ -55,6 +47,13 @@ final class TypedPositions
      * @var array<int, int>
      */
     private array $lineStarts = [0];
+
+    /**
+     * Per line seen so far, the offset of its first byte 0x80 to 0xFF, or of its end.
+     *
+     * @var array<int, int>
+     */
+    private array $highs = [];
 
     /**
      * Whether `$lineStarts` already holds every line of the source.
@@ -86,7 +85,7 @@ final class TypedPositions
     ) {
         $this->ascii = preg_match('/[\x80-\xFF]/', $source) === 0;
         if (!$this->ascii) {
-            $this->high = implode('', array_map(chr(...), range(0x80, 0xFF)));
+            $this->highBytes = implode('', array_map(chr(...), range(0x80, 0xFF)));
         }
         $this->lineTo = $this->nextLineStart(0);
     }
@@ -118,7 +117,7 @@ final class TypedPositions
             $this->seek($end);
         }
         $endFrom = $this->lineFrom;
-        if (!$this->ascii && (!$this->asciiPrefix($startFrom, $start) || !$this->asciiPrefix($endFrom, $end))) {
+        if (!$this->ascii && ($start > $this->high($startLine, $startFrom) || $end > $this->high($this->line, $endFrom))) {
             return $this->encoded($start, $end);
         }
 
@@ -133,13 +132,19 @@ final class TypedPositions
     }
 
     /**
-     * Whether a line holds only ASCII bytes from its start to `$offset`, so the byte count is the column.
+     * The offset of the first non-ASCII byte of a line, or of its end: up to there the byte count is the column. Each
+     * line is scanned once, however many positions it holds.
      */
-    private function asciiPrefix(int $lineStart, int $offset): bool
+    private function high(int $line, int $lineStart): int
     {
-        $length = $offset - $lineStart;
+        return $this->highs[$line] ??= $lineStart + strcspn($this->source, $this->highBytes, $lineStart, $this->lineLength($line));
+    }
 
-        return $length <= self::ASCII_PREFIX && strcspn($this->source, $this->high, $lineStart, $length) === $length;
+    private function lineLength(int $line): int
+    {
+        $next = $this->lineStarts[$line + 1] ?? null;
+
+        return $next === null ? strlen($this->source) - $this->lineStarts[$line] : $next - $this->lineStarts[$line];
     }
 
     /**
