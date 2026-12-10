@@ -207,7 +207,7 @@ final class TreeSpell implements Spell
         [$list, $forms] = $this->writtenInput($w, $nodes, $flags);
         $state = new State([], false, false, $w->text, $w->compare);
         $state->checkForms = $forms;
-        $state->caseEightLinks = self::caseEightPaths($w, $paths);
+        $state->caseEightLinks = $this->caseEightPaths($w, $paths);
         $state->repairTrace = new RepairTrace($escapes, false);
         $c = new Context();
         $c->counts = Inline::counts($list);
@@ -406,7 +406,7 @@ final class TreeSpell implements Spell
      *
      * @return array<string, true>
      */
-    private static function caseEightPaths(WriterState $w, array $paths): array
+    private function caseEightPaths(WriterState $w, array $paths): array
     {
         $links = [];
         foreach ($w->caseEightLinks as $link) {

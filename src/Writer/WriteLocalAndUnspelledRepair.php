@@ -526,7 +526,7 @@ trait WriteLocalAndUnspelledRepair
         $lines = explode("\n", preg_replace('/\n$/', '', $text) ?? $text);
         $same = count($lines) === count($written);
         foreach ($lines as $at => $line) {
-            $lines[$at] = self::authoredLine($line, $same ? $written[$at] : null);
+            $lines[$at] = $this->authoredLine($line, $same ? $written[$at] : null);
         }
         $parsed = Compare::parseChunk($w, ($first ? '' : "\n") . implode("\n", $lines) . "\n");
 
@@ -537,7 +537,7 @@ trait WriteLocalAndUnspelledRepair
      * An authored line as the fallback writes it: no blank ends it but the one space of a hard break behind an odd run of
      * backslashes, and where it differs from the written line only in one run of spaces the written line stands.
      */
-    private static function authoredLine(string $line, ?string $written): string
+    private function authoredLine(string $line, ?string $written): string
     {
         $core = $written === null ? null : rtrim($written, " \t");
         if (
@@ -546,11 +546,9 @@ trait WriteLocalAndUnspelledRepair
         ) {
             return $line;
         }
-        $trimmed = preg_replace_callback(
-            '/(\\\\*)[ \t]+$/',
-            static fn (array $match): string => strlen($match[1]) % 2 === 0 ? $match[1] : $match[1] . ' ',
-            $line,
-        ) ?? $line;
+        // Trailing blanks go, but one stays after an odd backslash run, which escapes it.
+        $even = preg_replace('/(?<!\\\\)((?:\\\\\\\\)*)[ \t]+$/', '$1', $line) ?? $line;
+        $trimmed = preg_replace('/\\\\[ \t]+$/', '\\\\ ', $even) ?? $even;
         if ($written === null) {
             return $trimmed;
         }

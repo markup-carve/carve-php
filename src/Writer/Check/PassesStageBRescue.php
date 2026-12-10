@@ -20,7 +20,7 @@ trait PassesStageBRescue
      *
      * @var int
      */
-    private static int $depthCap = 200;
+    private const DEPTH_CAP = 200;
 
     /**
      * Keeps only reported openers when the complete candidate did not read back.
@@ -45,7 +45,7 @@ trait PassesStageBRescue
         StageBChoices $choices,
     ): void {
         $w = $this->w;
-        $capRuns = self::depthCapRuns(self::groupNodes($group));
+        $capRuns = $this->depthCapRuns(self::groupNodes($group));
         $verified->kinds()->dropTextBraceRepairs($group);
         $verifiedKinds = $verified->kinds()->constructKinds($group);
         $bulk = $this->save();
@@ -80,7 +80,7 @@ trait PassesStageBRescue
             [...$choices->reported, ...array_values($verified->constructs), ...array_values($fallback->constructs)],
             [$choices->kinds, $verifiedKinds, $fallbackKinds],
             [...$verifiedRepairs, ...$fallbackRepairs],
-            self::uniqueNodes([...$verified->forms, ...$fallback->forms]),
+            $this->uniqueNodes([...$verified->forms, ...$fallback->forms]),
         );
         if (!$this->kindRescueNowOrLater($group, $first, $rescue)) {
             $this->reportStageBLosses($group, $bare, $verified, $lossStart);
@@ -99,7 +99,7 @@ trait PassesStageBRescue
      */
     private function placeReportedOpeners(Check $verified, array $group, StageBChoices $choices): array
     {
-        $labelTexts = self::collapsedReferenceTexts($group);
+        $labelTexts = $this->collapsedReferenceTexts($group);
         $reported = array_values(array_filter(
             [...$choices->reported, ...array_values($verified->constructs)],
             static fn (Escape $escape): bool => !Check::has($choices->moved, $escape),
@@ -131,7 +131,7 @@ trait PassesStageBRescue
         if (!str_contains(implode("\n", $this->w->lines), '"')) {
             return false;
         }
-        [$found, $quotes] = self::quotedAttributeOpeners(self::groupNodes($group));
+        [$found, $quotes] = $this->quotedAttributeOpeners(self::groupNodes($group));
         $added = [...array_values($fallback->constructs), ...$quotes];
         if (!$found || $added === []) {
             return false;
@@ -175,7 +175,7 @@ trait PassesStageBRescue
      *
      * @return array{bool, list<\MarkupCarve\Carve\Writer\Check\Escape>}
      */
-    private static function quotedAttributeOpeners(array $nodes): array
+    private function quotedAttributeOpeners(array $nodes): array
     {
         $escapes = [];
         $found = false;
@@ -185,7 +185,7 @@ trait PassesStageBRescue
             }
             $value = $node->value ?? '';
             for ($at = strpos($value, '{'); $at !== false; $at = strpos($value, '{', $at + 1)) {
-                $quote = self::quoteBeforeValueBrace($value, $at);
+                $quote = $this->quoteBeforeValueBrace($value, $at);
                 if ($quote === null) {
                     continue;
                 }
@@ -205,7 +205,7 @@ trait PassesStageBRescue
      *
      * @return array{int, bool}|null
      */
-    private static function quoteBeforeValueBrace(string $value, int $brace): ?array
+    private function quoteBeforeValueBrace(string $value, int $brace): ?array
     {
         $at = $brace + 1;
         $keyStart = $at;
@@ -268,7 +268,7 @@ trait PassesStageBRescue
      *
      * @return array<int, array{\MarkupCarve\Carve\Writer\Check\Node, list<int>}>
      */
-    private static function depthCapRuns(array $nodes): array
+    private function depthCapRuns(array $nodes): array
     {
         $runs = [];
         foreach ($nodes as $node) {
@@ -280,7 +280,7 @@ trait PassesStageBRescue
             $length = strlen($value);
             for ($at = strpos($value, '['); $at !== false && $at < $length; $at = strpos($value, '[', $at)) {
                 $run = strspn($value, '[', $at);
-                for ($extra = $at + self::$depthCap; $extra < $at + $run; $extra++) {
+                for ($extra = $at + self::DEPTH_CAP; $extra < $at + $run; $extra++) {
                     $offsets[] = $extra;
                 }
                 $at += $run;
@@ -300,10 +300,13 @@ trait PassesStageBRescue
      *
      * @return array<int, true>
      */
-    private static function collapsedReferenceTexts(array $group): array
+    private function collapsedReferenceTexts(array $group): array
     {
         $texts = [];
-        $pending = array_map(static fn (Node $node): array => [$node, false], $group);
+        $pending = [];
+        foreach ($group as $root) {
+            $pending[] = [$root, false];
+        }
         while (($item = array_pop($pending)) !== null) {
             [$node, $label] = $item;
             if ($node->kind === NodeType::Text) {
@@ -329,7 +332,7 @@ trait PassesStageBRescue
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>
      */
-    private static function uniqueNodes(array $nodes): array
+    private function uniqueNodes(array $nodes): array
     {
         $seen = [];
         foreach ($nodes as $node) {
@@ -397,7 +400,7 @@ trait PassesStageBRescue
         $this->restoreKeepingLosses($rescue->bulk);
         $kinds = new Check($this->w);
         $kinds->stageB = true;
-        $kinds->escapes = self::uniqueEscapes($rescue->reported);
+        $kinds->escapes = $this->uniqueEscapes($rescue->reported);
         $kinds->kinds()->escapeReportedKinds($rescue->kinds);
         $this->w->roundState()->addEscapes([...$kinds->escapes, ...$rescue->repairs]);
         foreach ($rescue->forms as $node) {
@@ -476,7 +479,7 @@ trait PassesStageBRescue
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
-    private static function uniqueEscapes(array $escapes): array
+    private function uniqueEscapes(array $escapes): array
     {
         $seen = [];
         foreach ($escapes as $escape) {

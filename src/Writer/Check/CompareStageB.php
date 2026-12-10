@@ -85,12 +85,12 @@ trait CompareStageB
      */
     private function escapeFreedClosers(Node $text, string $mark, array $added): void
     {
-        $before = array_flip(self::ownerClosers(
+        $before = array_flip($this->ownerClosers(
             $text->value ?? '',
             $mark,
             fn (int $at): bool => $this->isEscaped($text, $at) && !isset($added[$at]),
         ));
-        foreach (self::ownerClosers($text->value ?? '', $mark, fn (int $at): bool => $this->isEscaped($text, $at)) as $at) {
+        foreach ($this->ownerClosers($text->value ?? '', $mark, fn (int $at): bool => $this->isEscaped($text, $at)) as $at) {
             if (!isset($before[$at]) && $this->escapeAt($text, $at)) {
                 Check::add($this->c->closers, $this->c->last());
             }
@@ -106,7 +106,7 @@ trait CompareStageB
      *
      * @return list<int>
      */
-    private static function ownerClosers(string $value, string $mark, Closure $escaped): array
+    private function ownerClosers(string $value, string $mark, Closure $escaped): array
     {
         $closers = [];
         $depth = 0;
@@ -137,7 +137,10 @@ trait CompareStageB
         if ($this->c->escapes === []) {
             return;
         }
-        $pending = array_map(static fn (Node $node): array => [$node, []], $roots);
+        $pending = [];
+        foreach ($roots as $root) {
+            $pending[] = [$root, []];
+        }
         while (($task = array_pop($pending)) !== null) {
             [$node, $marks] = $task;
             if ($node->kind === NodeType::Text) {

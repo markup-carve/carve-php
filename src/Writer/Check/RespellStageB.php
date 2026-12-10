@@ -233,7 +233,7 @@ trait RespellStageB
         if ($mark === null || $mark === ']' || $root === $owner) {
             return false;
         }
-        foreach (self::textsIn([$root]) as $text) {
+        foreach ($this->textsIn([$root]) as $text) {
             $value = $text->value ?? '';
             for ($at = strpos($value, $mark); $at !== false; $at = strpos($value, $mark, $at + 1)) {
                 if ($this->c->compare()->escapeAt($text, $at)) {
@@ -253,10 +253,10 @@ trait RespellStageB
         if (!isset(Compare::CLOSING_MARKS[$root->type])) {
             return false;
         }
-        foreach (array_reverse(self::textsIn($root->children())) as $text) {
+        foreach (array_reverse($this->textsIn($root->children())) as $text) {
             $value = $text->value ?? '';
             for ($at = strrpos($value, '{'); $at !== false; $at = $at > 0 ? strrpos(substr($value, 0, $at), '{') : false) {
-                if (($this->c->rescueRound || self::braceOpens($value, $at)) && $this->c->compare()->escapeAt($text, $at)) {
+                if (($this->c->rescueRound || $this->braceOpens($value, $at)) && $this->c->compare()->escapeAt($text, $at)) {
                     return $this->bareRow();
                 }
             }
@@ -280,7 +280,7 @@ trait RespellStageB
     /**
      * A brace that starts a braced opener or an attribute block, so it can read on past the closer behind it.
      */
-    private static function braceOpens(string $value, int $at): bool
+    private function braceOpens(string $value, int $at): bool
     {
         $next = $value[$at + 1] ?? '';
 
@@ -295,7 +295,7 @@ trait RespellStageB
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>
      */
-    private static function textsIn(array $roots): array
+    private function textsIn(array $roots): array
     {
         $texts = [];
         $pending = array_reverse($roots);
@@ -327,7 +327,7 @@ trait RespellStageB
         // A rescue round looks at the parse of this node only and also reaches a node that reads on.
         $parsed = $c->rescueRound ? array_slice($c->parsed, $c->parsedAt, 1) : $this->parsedOnLines($es, $i);
         $after = Compare::textAt($es, $i + 1);
-        if (!$c->rescueRound && $after !== null && ($after->value[0] ?? '') !== '}' && self::stageBReadsOn($node, $after)) {
+        if (!$c->rescueRound && $after !== null && ($after->value[0] ?? '') !== '}' && $this->stageBReadsOn($node, $after)) {
             return false;
         }
         foreach ($parsed as $read) {
@@ -342,7 +342,7 @@ trait RespellStageB
     /**
      * Whether the text `next` reads on into the end of the spelling of `node` (carve-js `readsOn`).
      */
-    private static function stageBReadsOn(Node $node, Node $next): bool
+    private function stageBReadsOn(Node $node, Node $next): bool
     {
         $value = $next->value ?? '';
         if ($node->field('attrs') !== null) {
@@ -411,15 +411,15 @@ trait RespellStageB
 
         return array_values(array_filter(
             $c->parsed,
-            static fn (Node $node): bool => $node->line === null
-                || ($node->line <= $end && self::endLine($node, $source) >= $start),
+            fn (Node $node): bool => $node->line === null
+                || ($node->line <= $end && $this->endLine($node, $source) >= $start),
         ));
     }
 
     /**
      * The line where `node` of the parse of `source` ends.
      */
-    private static function endLine(Node $node, string $source): int
+    private function endLine(Node $node, string $source): int
     {
         $line = $node->line ?? 0;
         if ($node->start === null || $node->end === null || $node->end <= $node->start) {

@@ -27,13 +27,15 @@ trait PassesStageBLosses
         foreach ($group as $node) {
             $this->w->roundState()->refuseLeafLines($node, 0);
         }
-        $surviving = self::firstOfRepeatedBreaks($group);
+        $surviving = $this->firstOfRepeatedBreaks($group);
         $parsed = $this->w->parsed?->children() ?? [];
         $this->reportCollapsedInlines($group, $parsed, $surviving);
-        $losses = array_values(array_filter(
-            $verified->losses !== [] ? $verified->losses : $bare->losses,
-            static fn (array $loss): bool => !isset($surviving[spl_object_id($loss[0])]),
-        ));
+        $losses = [];
+        foreach ($verified->losses !== [] ? $verified->losses : $bare->losses as $loss) {
+            if (!isset($surviving[spl_object_id($loss[0])])) {
+                $losses[] = $loss;
+            }
+        }
         $losses = $this->narrowStageBLosses($group, $losses);
         foreach ($losses as [$node, $field]) {
             $this->w->lose($node, $field);
@@ -52,7 +54,7 @@ trait PassesStageBLosses
      *
      * @return list<array{list<\MarkupCarve\Carve\Writer\Check\Node>, list<\MarkupCarve\Carve\Writer\Check\Node>}>
      */
-    private static function slotPairs(Node $tree, Node $read): array
+    private function slotPairs(Node $tree, Node $read): array
     {
         $readSlots = $read->slotLists();
         $pairs = [];
@@ -69,7 +71,7 @@ trait PassesStageBLosses
      *
      * @return list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node}>
      */
-    private static function zipNodes(array $expected, array $actual): array
+    private function zipNodes(array $expected, array $actual): array
     {
         $pairs = [];
         for ($at = 0, $n = min(count($expected), count($actual)); $at < $n; $at++) {
@@ -87,15 +89,15 @@ trait PassesStageBLosses
      */
     private function reportBacktickLosses(array $expected, array $actual): void
     {
-        $pending = self::zipNodes($expected, $actual);
+        $pending = $this->zipNodes($expected, $actual);
         while (($pair = array_pop($pending)) !== null) {
             [$tree, $read] = $pair;
             if ($tree->type !== $read->type) {
                 continue;
             }
-            foreach (self::slotPairs($tree, $read) as [$children, $readChildren]) {
+            foreach ($this->slotPairs($tree, $read) as [$children, $readChildren]) {
                 $this->reportBacktickSlot($children, $readChildren);
-                array_push($pending, ...self::zipNodes($children, $readChildren));
+                array_push($pending, ...$this->zipNodes($children, $readChildren));
             }
         }
     }
@@ -108,12 +110,12 @@ trait PassesStageBLosses
      */
     private function reportBacktickSlot(array $expected, array $actual): void
     {
-        $spans = array_values(array_filter($expected, self::isBacktickSpan(...)));
+        $spans = array_values(array_filter($expected, $this->isBacktickSpan(...)));
         if (count($spans) < 2) {
             return;
         }
         $at = 0;
-        foreach (array_filter($actual, self::isBacktickSpan(...)) as $read) {
+        foreach (array_filter($actual, $this->isBacktickSpan(...)) as $read) {
             $match = $at;
             while (isset($spans[$match]) && $spans[$match]->type !== $read->type) {
                 $match++;
@@ -130,7 +132,7 @@ trait PassesStageBLosses
         }
     }
 
-    private static function isBacktickSpan(Node $node): bool
+    private function isBacktickSpan(Node $node): bool
     {
         return in_array($node->kind, [NodeType::Code, NodeType::Math, NodeType::RawInline, NodeType::LiteralInline], true)
             && $node->value !== null;
@@ -155,7 +157,7 @@ trait PassesStageBLosses
             }
         }
         $wrappers = [];
-        $lostNodes = array_map(static fn (array $loss): Node => $loss[0], $losses);
+        $lostNodes = array_column($losses, 0);
         foreach ($this->w->lossLog as [$lost]) {
             $lostNodes[] = $lost;
         }
@@ -165,10 +167,14 @@ trait PassesStageBLosses
             }
         }
 
-        return array_values(array_filter(
-            $losses,
-            static fn (array $loss): bool => $loss[1] !== null || !isset($wrappers[spl_object_id($loss[0])]),
-        ));
+        $kept = [];
+        foreach ($losses as $loss) {
+            if ($loss[1] !== null || !isset($wrappers[spl_object_id($loss[0])])) {
+                $kept[] = $loss;
+            }
+        }
+
+        return $kept;
     }
 
     /**
@@ -178,7 +184,7 @@ trait PassesStageBLosses
      *
      * @return array<int, true>
      */
-    private static function firstOfRepeatedBreaks(array $group): array
+    private function firstOfRepeatedBreaks(array $group): array
     {
         $found = [];
         $pending = $group;
@@ -205,19 +211,19 @@ trait PassesStageBLosses
      */
     private function reportCollapsedInlines(array $expected, array $actual, array $surviving): void
     {
-        $pending = self::zipNodes($expected, $actual);
+        $pending = $this->zipNodes($expected, $actual);
         while (($pair = array_pop($pending)) !== null) {
             [$tree, $read] = $pair;
             if ($tree->type !== $read->type) {
                 continue;
             }
-            foreach (self::slotPairs($tree, $read) as [$children, $readChildren]) {
+            foreach ($this->slotPairs($tree, $read) as [$children, $readChildren]) {
                 if (count($children) > 1 && count($readChildren) === 1 && $readChildren[0]->kind === NodeType::Text) {
                     $this->reportCollapsedSlot($tree, $children, $surviving);
 
                     continue;
                 }
-                array_push($pending, ...self::zipNodes($children, $readChildren));
+                array_push($pending, ...$this->zipNodes($children, $readChildren));
             }
         }
     }
@@ -235,7 +241,7 @@ trait PassesStageBLosses
         $fields = false;
         foreach ($children as $child) {
             $allText = $allText && $child->kind === NodeType::Text;
-            $fields = $fields || self::hasTextFields($child);
+            $fields = $fields || $this->hasTextFields($child);
         }
         if ($allText && $fields) {
             $this->loseCollapsedTexts($owner, $children);
@@ -262,7 +268,7 @@ trait PassesStageBLosses
     {
         $leading = $children[0];
         $rest = array_slice($children, 1);
-        $restFields = array_filter($rest, self::hasTextFields(...));
+        $restFields = array_filter($rest, $this->hasTextFields(...));
         if (($leading->value ?? '') !== '' && trim($leading->value ?? '') === '' && $restFields !== []) {
             $this->w->lose($leading, 'value');
             foreach ($restFields as $child) {
@@ -277,7 +283,7 @@ trait PassesStageBLosses
     /**
      * Adjacent text with incompatible fields coalesces to one node on readback.
      */
-    private static function hasTextFields(Node $node): bool
+    private function hasTextFields(Node $node): bool
     {
         if ($node->kind !== NodeType::Text) {
             return false;

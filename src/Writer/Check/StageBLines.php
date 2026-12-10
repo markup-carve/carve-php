@@ -16,7 +16,7 @@ final class StageBLines
      * Places the escapes the opened lines asked for. They wait for the line openers of the round, which a repair
      * placed on the same text first would keep from the line.
      */
-    public static function placeOpenedLineEscapes(Check $c): void
+    public function placeOpenedLineEscapes(Check $c): void
     {
         foreach ($c->openedLines as [$escape, $construct]) {
             if ($c->compare()->escapeAt($escape->node, $escape->at) && $construct) {

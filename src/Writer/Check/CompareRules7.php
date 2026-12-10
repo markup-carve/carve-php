@@ -307,7 +307,7 @@ trait CompareRules7
         }
         $check->compare()->compareBlocks($group, $parsed->children(), $document);
         $check->compare()->escapeOpeners($parsed, $first ? 1 : 2);
-        StageBLines::placeOpenedLineEscapes($check);
+        (new StageBLines())->placeOpenedLineEscapes($check);
         if (
             getenv('CARVE_COUNTER_CHECK') === '1' && $first && count($group) === 1
             && $group[0]->kind === NodeType::Paragraph && count($parsed->children()) === 1

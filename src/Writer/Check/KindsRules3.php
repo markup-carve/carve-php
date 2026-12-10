@@ -90,7 +90,7 @@ trait KindsRules3
         $c->escapes = array_values(array_filter(
             $c->escapes,
             fn (Escape $escape): bool => Check::has($c->constructs, $escape) || !$this->unclaimedBraceLine($escape)
-                || !self::readAsSameText($context, $escape->node),
+                || !$this->readAsSameText($context, $escape->node),
         ));
     }
 
@@ -108,10 +108,10 @@ trait KindsRules3
      *
      * @phpstan-param BraceContext|null $context
      *
-     * @param array|null $context
+     * @param array<string, array<int, array{int, int}|array{int, array<int, int>}|true>>|null $context
      * @param \MarkupCarve\Carve\Writer\Check\Node $text
      */
-    private static function readAsSameText(?array $context, Node $text): bool
+    private function readAsSameText(?array $context, Node $text): bool
     {
         $located = $context['starts'][spl_object_id($text)] ?? null;
         if ($context === null || $located === null) {

@@ -1537,12 +1537,6 @@ parameters:
 			path: ../../src/Writer/Check/Round.php
 
 		-
-			message: '#^Parameter \#2 \$ranges of static method MarkupCarve\\Carve\\Writer\\Check\\Unheld\:\:writtenTexts\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Writer/Check/Unheld.php
-
-		-
 			message: '#^Binary operation "\<\<" between mixed and 32 results in an error\.$#'
 			identifier: binaryOp.invalid
 			count: 1

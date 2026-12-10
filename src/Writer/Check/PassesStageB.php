@@ -194,7 +194,7 @@ trait PassesStageB
     private function stageBBareChoices(Check $bare, array $group): StageBChoices
     {
         if ($bare->constructs !== []) {
-            self::dropBehind($bare);
+            $this->dropBehind($bare);
         }
         // A mismatch in an earlier line can ask for a later attribute-shaped line even when the bare parse still holds
         // its brace as text. Such a line reports no kind and needs no repair of its own.
@@ -238,7 +238,7 @@ trait PassesStageB
         if (!$caseEight && !$bare->earlyCloser) {
             return $moved;
         }
-        $splitNotes = self::splitTextNoteOpeners($group);
+        $splitNotes = $this->splitTextNoteOpeners($group);
         foreach ($bare->constructs as $id => $escape) {
             $value = $escape->node->value ?? '';
             if (($value[$escape->at] ?? '') !== '[') {
@@ -306,7 +306,7 @@ trait PassesStageB
         if ($caseEight === []) {
             return $stray;
         }
-        $noteTexts = self::textsInsideNotes($group);
+        $noteTexts = $this->textsInsideNotes($group);
         foreach ($bare->closers as $id => $escape) {
             if (isset($noteTexts[spl_object_id($escape->node)])) {
                 continue;
@@ -328,7 +328,7 @@ trait PassesStageB
      * (carve#7701); a kind reported elsewhere leaves the node missing, so its case-six escape stays. A backtick behind a
      * reported backtick opener keeps its escape too (C2-W-088, C2-W-125).
      */
-    private static function dropBehind(Check $check): void
+    private function dropBehind(Check $check): void
     {
         $ticks = false;
         $reportedIn = [];
@@ -339,7 +339,7 @@ trait PassesStageB
         $kept = [];
         foreach ($check->escapes as $escape) {
             $owner = $check->behindOwners[spl_object_id($escape)] ?? null;
-            if ($owner === null || ($ticks && $escape->isTick()) || !self::holdsText($owner, $reportedIn)) {
+            if ($owner === null || ($ticks && $escape->isTick()) || !$this->holdsText($owner, $reportedIn)) {
                 $kept[] = $escape;
 
                 continue;
@@ -355,7 +355,7 @@ trait PassesStageB
      * @param \MarkupCarve\Carve\Writer\Check\Node $root
      * @param array<int, true> $texts
      */
-    private static function holdsText(Node $root, array $texts): bool
+    private function holdsText(Node $root, array $texts): bool
     {
         $pending = [$root];
         while (($node = array_pop($pending)) !== null) {
@@ -385,7 +385,7 @@ trait PassesStageB
             }
             $value = $node->value ?? '';
             for ($at = strpos($value, '%%'); $at !== false; $at = strpos($value, '%%', $at + 2)) {
-                if ($at > 0 && ($value[$at - 1] === ' ' || $value[$at - 1] === "\t") && !self::escapedAt($value, $at)) {
+                if ($at > 0 && ($value[$at - 1] === ' ' || $value[$at - 1] === "\t") && !$this->escapedAt($value, $at)) {
                     $check->escapes[] = new Escape($node, $at);
                 }
             }
@@ -395,7 +395,7 @@ trait PassesStageB
     /**
      * Whether an odd run of backslashes stands before `at` in `value`.
      */
-    private static function escapedAt(string $value, int $at): bool
+    private function escapedAt(string $value, int $at): bool
     {
         $run = 0;
         while ($at - $run - 1 >= 0 && $value[$at - $run - 1] === '\\') {
@@ -412,10 +412,13 @@ trait PassesStageB
      *
      * @return array<int, true>
      */
-    private static function textsInsideNotes(array $group): array
+    private function textsInsideNotes(array $group): array
     {
         $texts = [];
-        $pending = array_map(static fn (Node $node): array => [$node, false], $group);
+        $pending = [];
+        foreach ($group as $root) {
+            $pending[] = [$root, false];
+        }
         while (($item = array_pop($pending)) !== null) {
             [$node, $inside] = $item;
             if ($node->kind === NodeType::Text) {
@@ -440,7 +443,7 @@ trait PassesStageB
      *
      * @return array<int, true>
      */
-    private static function splitTextNoteOpeners(array $roots): array
+    private function splitTextNoteOpeners(array $roots): array
     {
         $found = [];
         $pending = $roots;

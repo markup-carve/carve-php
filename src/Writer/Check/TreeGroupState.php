@@ -153,7 +153,7 @@ final class TreeGroupState
 
     private function bracedPair(Node $pair, int $flags): bool
     {
-        return PairForm::bracedAnyway($pair, ($flags & Spell::IN_EMPHASIS) !== 0, ($flags & Spell::IN_STRONG) !== 0)
+        return (new PairForm())->bracedAnyway($pair, ($flags & Spell::IN_EMPHASIS) !== 0, ($flags & Spell::IN_STRONG) !== 0)
             || ($this->w->forms[spl_object_id($pair)] ?? 0) > 0;
     }
 
@@ -371,7 +371,7 @@ final class TreeGroupState
     {
         if ($node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong) {
             $id = spl_object_id($node);
-            $anyway = PairForm::bracedAnyway($node, isset($open['emphasis']), isset($open['strong']));
+            $anyway = (new PairForm())->bracedAnyway($node, isset($open['emphasis']), isset($open['strong']));
             if ($anyway && !isset($this->w->bracedAnyway[$id])) {
                 $this->w->bracedAnyway[$id] = true;
                 $this->w->shared->held[] = $node;
@@ -400,7 +400,7 @@ final class TreeGroupState
     {
         if ($node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong) {
             $id = spl_object_id($node);
-            $anyway = PairForm::bracedAnyway($node, isset($open['emphasis']), isset($open['strong']));
+            $anyway = (new PairForm())->bracedAnyway($node, isset($open['emphasis']), isset($open['strong']));
             if ($anyway && $note && !isset($this->w->bracedAnyway[$id])) {
                 $this->w->bracedAnyway[$id] = true;
                 $this->w->shared->held[] = $node;
