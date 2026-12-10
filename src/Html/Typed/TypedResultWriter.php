@@ -122,7 +122,8 @@ final class TypedResultWriter
      */
     private function extension(BlockExtension|InlineExtension $node): Node
     {
-        $skip = $this->resolution->unwalked($node);
+        // A parse clears the results outside the views, so it rewrites every list.
+        $skip = $this->unvisited === null ? $this->resolution->unwalked($node) : [];
         if ($skip === []) {
             return $node;
         }
