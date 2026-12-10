@@ -188,13 +188,11 @@ trait InlineRules2
             // Neighbor fields stay on Context because every inline node reads them.
             // C2-W-099, C2-I-114: the hyphen and dot runs a text continues.
             $c->hyphensBefore = $text ? $hyphens : 0;
-            $c->hyphenAfter = $text && $following instanceof AstNode
-                && $following instanceof ReadonlyText
-                && str_starts_with($this->read->value($following), '-');
+            $c->hyphenAfter = $text && $following instanceof ReadonlyText && str_starts_with($following->value, '-');
             $c->lastInContent = $text && $following === null;
             $c->dotsBefore = $text ? $dots : 0;
             $c->dotsAfter = $text ? $dotsAhead[$at + 1] ?? 0 : 0;
-            if ($text && $this->read->string($node, 'value') === '') {
+            if ($node instanceof ReadonlyText && $node->value === '') {
                 $this->loseLoneEmptyText($nodes, $at, $path);
             }
         }
