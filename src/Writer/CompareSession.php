@@ -562,7 +562,8 @@ final class CompareSession
      *     source: string,
      *     text: array<int, int>,
      *     paths: array<int, string>,
-     *     nodes: array<int, array{string, string, int, int}>
+     *     nodes: array<int, array{string, string, int, int}>,
+     *     ranges?: array<string, array{int, int}>
      * } $candidate
      * @param \MarkupCarve\Carve\Ast\Generated\Document $read `read()` of the candidate's source.
      * @param array<string, mixed> $expected
@@ -589,6 +590,7 @@ final class CompareSession
         $openers = [];
         $attached = [];
         $this->readNodes($read, $candidate, $actual, $openers, $expected, $lines, $attached);
+        (new ClaimedBraceLines($this->read, $attached, $candidate['ranges'] ?? [], $openers))->report($expected);
         $moved = [];
         foreach ($candidate['nodes'] as [$path, $type, $start, $end]) {
             $key = $type . "\0" . $start;
