@@ -12,8 +12,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-W-125 (carve#6592): once a content closed early and its closer took the backslash, the round asks nothing behind
- * it; the outer contents that closed one level early read as written again in the next round. Outputs match carve-js.
+ * C2-W-125 (carve#6592): a superscript chain whose contents close early behind a reported brace kind. The Stage B
+ * escape procedure (carve#6579) keeps the tree; outputs match carve-js.
  */
 final class ClosedEarlyCutTest extends TestCase
 {
@@ -24,7 +24,7 @@ final class ClosedEarlyCutTest extends TestCase
     {
         yield 'superscript chain behind a reported brace kind' => [
             '{^^\{^{\{^\{\^^}{^{^\{^\^}^}^}^^}^}',
-            '{^\^\{\^{\{\^\{\^^}{^{^\{\^\^}^}^}\^^}\^}',
+            '{^^\{^{\{^\{^^}{^{^\{^\^}^}^}^^}^}',
         ];
     }
 

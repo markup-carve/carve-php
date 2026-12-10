@@ -184,9 +184,34 @@ trait CompareRules4
         if (self::treesEqual($expected, $actual) || self::sourceCoreEquivalent($expected, $actual)) {
             return true;
         }
+        // The array copy of a long group is large, so it is only built where standard data can make a difference.
+        if (!self::holdsStandardData($expected)) {
+            return false;
+        }
         $plain = self::withoutStandardData($expected->toArray());
 
         return $plain !== null && TreeEquality::fingerprint($plain) === $actual->print();
+    }
+
+    /**
+     * Whether a node at or below `root` holds data in a standard namespace.
+     */
+    private static function holdsStandardData(Node $root): bool
+    {
+        $pending = [$root];
+        while (($node = array_pop($pending)) !== null) {
+            $data = $node->field('data');
+            if (is_array($data) && array_intersect_key($data, self::IGNORED_DATA) !== []) {
+                return true;
+            }
+            foreach ($node->slotLists() as $list) {
+                foreach ($list as $child) {
+                    $pending[] = $child;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -426,11 +451,8 @@ trait CompareRules4
             }
             $this->c->parsed = $as;
             $this->c->parsedAt = $at->j;
-            if ($this->c->respell()->respell($es, $at->i)) {
-                return $this->stepOver($es, $as, $at);
-            }
 
-            return $this->stepOverLost($e, $es, $as, $at);
+            return $this->c->stageB ? $this->mismatchedStageB($e, $es, $as, $at) : $this->mismatchedNode($e, $es, $as, $at);
         }
         if ($this->isLostCode($es[$at->i + 1] ?? null)) {
             // C2-W-112: the code spans behind this one were written into it and reported.
@@ -497,6 +519,45 @@ trait CompareRules4
         $taken = new Taken($a->start + strlen($own), 0, '');
 
         return $this->loseInto($es, $as, $at, $taken, $a->end);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Node $e
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
+     */
+    private function mismatchedNode(Node $e, array $es, array $as, Cursor $at): bool
+    {
+        if ($this->c->respell()->respell($es, $at->i)) {
+            return $this->stepOver($es, $as, $at);
+        }
+
+        return $this->stepOverLost($e, $es, $as, $at);
+    }
+
+    /**
+     * A node the writer reported lost is stepped over; a confirmed loss may still be followed by another node in the same parsed text.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $e
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
+     */
+    private function mismatchedStageB(Node $e, array $es, array $as, Cursor $at): bool
+    {
+        if ($this->c->w->isLost($e)) {
+            return $this->stepOver($es, $as, $at) || $this->stepOverLost($e, $es, $as, $at);
+        }
+        $losses = count($this->c->losses);
+        if ($this->c->respell()->respell($es, $at->i)) {
+            return $this->stepOver($es, $as, $at);
+        }
+        if (count($this->c->losses) > $losses && $this->stepOver($es, $as, $at)) {
+            return true;
+        }
+
+        return $this->stepOverLost($e, $es, $as, $at);
     }
 
     /**

@@ -88,8 +88,8 @@ final class StaticKindCheckTest extends TestCase
 
     public function testItemLinePastTheDepthCapTakesNoKindRoundBelow64Kb(): void
     {
-        // carve-php#5624: as above 64 KB and in the spec model, the list marker the escaped lines leave in their
-        // paragraph keeps no backslash, so the written page is a fixed point at every size.
+        // carve-php#5624: the written page is a fixed point at every size. The list marker the escaped lines leave in
+        // their paragraph takes its line kind, as carve-js writes it (carve#6579 Stage B).
         $open = [];
         for ($k = 0; $k < 210; $k++) {
             $open[] = str_repeat(':', 213 - $k);
@@ -97,7 +97,7 @@ final class StaticKindCheckTest extends TestCase
         $source = implode("\n", [...$open, '- item', '', ...array_reverse($open)]) . "\n";
         $written = Carve::format($source);
 
-        $this->assertSame('- item', explode("\n", $written)[210]);
+        $this->assertSame('\\- item', explode("\n", $written)[210]);
         $this->assertSame($written, Carve::format($written));
     }
 }

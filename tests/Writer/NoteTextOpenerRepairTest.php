@@ -12,7 +12,7 @@ final class NoteTextOpenerRepairTest extends TestCase
     public function testTextNoteOpenersAndLoneContentBracketRepairTogether(): void
     {
         $source = "^[^[,^[^[[^\\[]]]\n";
-        $expected = "^\\[^\\[,^[^\\[[^[]]]\n";
+        $expected = $source;
 
         self::assertSame($expected, Carve::format($source));
         self::assertSame($expected, Carve::format($expected));

@@ -277,11 +277,7 @@ trait CompareRules3
                 return $this->matchCharacters($e, $a, $at, $es, $owner);
             }
             // The parse read a character of the text as markup, such as a backslash before punctuation (C2-W-097).
-            if (!$this->escapeAt($e, $at->vi + $k)) {
-                $this->differingCharacter($e, $other, $at, $k);
-            } elseif ($at->vi + $k === 0) {
-                $this->markLengthening($es, $at->i);
-            }
+            $this->repairMismatchedCharacter($e, $other, $at, $es, $owner, $k);
 
             return false;
         }
@@ -298,6 +294,29 @@ trait CompareRules3
     /**
      * C2-I-089: a footnote reference shape in a note reads as its source, its backslashes too, so its bracket takes one.
      */
+
+    /**
+     * The first mismatch behind the shared text prefix takes its repair.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $e
+     * @param string $other
+     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     * @param int $k
+     */
+    private function repairMismatchedCharacter(Node $e, string $other, Cursor $at, array $es, Node $owner, int $k): void
+    {
+        if ($this->c->stageB && $this->earlierBraceRepair($es, $at->i, $at->vi + $k)) {
+            return;
+        }
+        if (!$this->escapeAt($e, $this->caseOneBraceAt($owner, $e, $at->vi + $k))) {
+            $this->differingCharacter($e, $other, $at, $k);
+        } elseif ($at->vi + $k === 0) {
+            $this->markLengthening($es, $at->i);
+        }
+    }
+
     private function differingCharacter(Node $e, string $other, Cursor $at, int $k): void
     {
         if (($other[$at->aj + $k] ?? '') !== '\\' || !$this->escapeNoteReference($e, $at->vi + $k)) {
@@ -352,6 +371,7 @@ trait CompareRules3
             && $this->escapeAt($here, 0)
         ) {
             Check::add($this->c->behind, $this->c->last());
+            $this->c->behindOwners[spl_object_id($this->c->last())] = $es[$at->i - 1];
 
             return false;
         }
@@ -423,10 +443,53 @@ trait CompareRules3
             $this->c->parsed = $as;
             $this->c->parsedAt = $at->j;
 
-            return $this->c->respell()->respell($es, $at->i) && $this->stepOver($es, $as, $at);
+            return $this->c->stageB
+                ? $this->unformedStageB($es, $as, $at)
+                : $this->c->respell()->respell($es, $at->i) && $this->stepOver($es, $as, $at);
         }
 
         return false;
+    }
+
+    /**
+     * The atom behind the text did not form: a node the writer reported lost is stepped over, and the atom whose spelling
+     * the parse split between text and another construct owns the loss.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
+     */
+    private function unformedStageB(array $es, array $as, Cursor $at): bool
+    {
+        $node = $es[$at->i];
+        $parsed = $as[$at->j] ?? null;
+        $fragment = $parsed?->kind === NodeType::Text ? substr($parsed->value ?? '', $at->aj) : '';
+        if ($this->c->w->isLost($node)) {
+            return $this->stepOver($es, $as, $at);
+        }
+        $losses = count($this->c->losses);
+        if ($this->c->respell()->respell($es, $at->i)) {
+            return $this->stepOver($es, $as, $at);
+        }
+        if ($this->splitAtomLoss($node, $fragment)) {
+            return false;
+        }
+
+        return count($this->c->losses) > $losses && $this->stepOver($es, $as, $at);
+    }
+
+    private function splitAtomLoss(Node $node, string $fragment): bool
+    {
+        if ($node->kind === NodeType::Text || $fragment === '') {
+            return false;
+        }
+        $spelled = $this->c->w->spell->inlines($this->c->w, [$node], $this->c->flags);
+        if (!str_starts_with($spelled, $fragment) && !str_starts_with($fragment, $spelled)) {
+            return false;
+        }
+        $this->c->losses[] = [$node, null];
+
+        return true;
     }
 
     /**

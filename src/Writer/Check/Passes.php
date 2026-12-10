@@ -16,6 +16,9 @@ final class Passes
 {
     use PassesRules1;
     use PassesRules2;
+    use PassesStageB;
+    use PassesStageBRescue;
+    use PassesStageBLosses;
 
     /**
      * @var int The rounds of one pass at most (carve-js `history.rounds > 8192`).

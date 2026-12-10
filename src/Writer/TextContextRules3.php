@@ -361,7 +361,7 @@ trait TextContextRules3
         if ($c->blockDepth >= Tables::BLOCK_DEPTH && !$c->inQuote && rtrim($line, " \t") === '+') {
             return 0;
         }
-        if (Text::anyLine($value, $line, $eol, $c->last === -1, $next === 10)) {
+        if (Text::anyLine($value, $line, $eol, $c->last === -1, $next === 10 || $c->attributed)) {
             $c->openedLine = $line;
             $c->behindMarker = Text::markerLineOpeners($line, $c);
 

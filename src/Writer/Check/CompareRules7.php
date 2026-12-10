@@ -9,6 +9,8 @@ use LogicException;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
+ * @phpstan-import-type OpenerStarts from \MarkupCarve\Carve\Writer\Check\Compare
+ *
  * @internal
  */
 trait CompareRules7
@@ -16,9 +18,11 @@ trait CompareRules7
     /**
      * Escapes the opener of each line of the paragraph `e`, written at `place`, at which the parse has a block.
      *
+     * @phpstan-param OpenerStarts $starts
+     *
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param int $place
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, int>} $starts
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
      */
     private function escapeOpenerLines(Node $e, int $place, array $starts): void
     {
@@ -37,11 +41,13 @@ trait CompareRules7
     }
 
     /**
+     * @phpstan-param OpenerStarts $starts
+     *
      * @param \MarkupCarve\Carve\Writer\Check\Node|null $node
      * @param int $line
      * @param int $firstLine
      * @param int $place
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, int>} $starts
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
      */
     private function escapeNestedOpener(
         ?Node $node,
@@ -73,10 +79,12 @@ trait CompareRules7
     /**
      * The walk of `escapeOpenerLines` over the inlines `nodes`: each line break moves to the next line.
      *
+     * @phpstan-param OpenerStarts $starts
+     *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param int $firstLine
      * @param int $line
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, int>} $starts
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node|null): void $nested
      */
@@ -96,7 +104,10 @@ trait CompareRules7
                 continue;
             }
             $line++;
-            $opens = self::opensOn($starts, $line, $firstLine) && self::hasOpenerShape($nodes, $at + 1);
+            $opens = (
+                $this->opensOn($starts, $line, $firstLine) || self::laterDivFence($starts, $line, $nodes[$at + 1] ?? null)
+                || $this->interruptsAsLine($starts, $line, $nodes, $at + 1)
+            ) && self::hasOpenerShape($nodes, $at + 1);
             if ($opens && !$this->isPending($nodes[$at + 1] ?? null)) {
                 $this->escapeLineStart($nodes, $at + 1, $e);
             }
@@ -105,20 +116,63 @@ trait CompareRules7
     }
 
     /**
-     * Whether the parse starts a block on `line` of a paragraph whose first line is `first`.
+     * Whether the parse starts a block on `line` of a paragraph whose first line is `first`. A paragraph there opens
+     * nothing where its container holds the first line too, unless it stands below the first div, whose later colon
+     * fences take their escape in this round. A line led by a bracket there is no potential opener (C2-W-088).
      *
-     * @param array{paragraphs: array<int, true>, columns: array<int, array<int, true>>, containers: array<int, int>} $starts
+     * @phpstan-param OpenerStarts $starts
+     *
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
      * @param int $first
      * @param int $line
      */
-    private static function opensOn(array $starts, int $line, int $first): bool
+    private function opensOn(array $starts, int $line, int $first): bool
     {
         if (isset($starts['columns'][$line])) {
             return true;
         }
-        $container = $starts['containers'][$line] ?? null;
+        $start = $starts['containers'][$line] ?? null;
+        if ($start === null) {
+            return false;
+        }
+        $belowDiv = $starts['firstDiv'] > $first && $line > $starts['firstDiv'];
+        if ($start[0] <= $first && !$belowDiv) {
+            return false;
+        }
 
-        return $container !== null && $container > $first;
+        return (($this->c->w->lines[$line] ?? '')[$start[1]] ?? '') !== '[';
+    }
+
+    /**
+     * C2-W-092: a line of a line block has no opener of its own; it is one only where it would interrupt the paragraph
+     * the tree holds.
+     *
+     * @phpstan-param OpenerStarts $starts
+     *
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
+     * @param int $line
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param int $from
+     */
+    private function interruptsAsLine(array $starts, int $line, array $nodes, int $from): bool
+    {
+        return isset($starts['lineBlockLines'][$line]) && self::hasOpenerShape($nodes, $from)
+            && $this->interruptsParagraph($nodes, $from);
+    }
+
+    /**
+     * A colon fence line at or below the first div of the parse is escaped in the same round as the div's opener
+     * (carve#7936).
+     *
+     * @phpstan-param OpenerStarts $starts
+     *
+     * @param array<string, array<int, array<int, int|true>|true>|int> $starts
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $node
+     * @param int $line
+     */
+    private static function laterDivFence(array $starts, int $line, ?Node $node): bool
+    {
+        return $line >= $starts['firstDiv'] && $node?->kind === NodeType::Text && str_starts_with($node->value ?? '', ':::');
     }
 
     /**
@@ -130,7 +184,7 @@ trait CompareRules7
         if (!$this->c->misaligned) {
             return;
         }
-        $starts = ['paragraphs' => [], 'columns' => [], 'containers' => []];
+        $starts = ['paragraphs' => [], 'columns' => [], 'containers' => [], 'firstDiv' => PHP_INT_MAX, 'lineBlockLines' => []];
         self::readStarts($parsed, $offset, $starts);
         foreach ($this->c->w->starts as [$node, $place]) {
             if ($node->field('attrs') === null && $node->field('lang') === null) {
@@ -157,8 +211,13 @@ trait CompareRules7
                 ? $absorbed
                 : count($es) - $at > count($as) - $read && $this->c->w->isLost($es[$at + 1]);
             if (!$this->compareBlock($es[$at], $as[$read++], $takes)) {
-                return false;
+                if ($as[$read - 1]->kind !== NodeType::Paragraph) {
+                    $this->repairOpenedLine($es[$at]->children(), $es[$at], $as[$read - 1]);
+                }
+
+                return $this->resumeLeafLine($es[$at], $as, $read - 1);
             }
+            $this->resumeEndedLeaf($es[$at], $as, $read - 1);
             // Such lost blocks take no block of the parse, so the blocks behind them meet their own parse (C2-B-137).
             $esCount = count($es);
             $asCount = count($as);
@@ -274,21 +333,44 @@ trait CompareRules7
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
+     * @param bool $rescueRound
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $parsed
+     * @param bool $stageB
      * @param string $source
      *
      * @throws \LogicException
      */
-    public static function compareGroup(WriterState $w, Node $document, array $group, string $source, bool $first): Check
-    {
+    public static function compareGroup(
+        WriterState $w,
+        Node $document,
+        array $group,
+        string $source,
+        bool $first,
+        bool $stageB = false,
+        ?Node $parsed = null,
+        bool $rescueRound = false,
+    ): Check {
         $check = new Check($w);
+        $check->stageB = $stageB;
+        $check->rescueRound = $rescueRound;
         $check->source = $source;
-        $parsed = self::parseChunk($w, $source);
+        if ($parsed === null) {
+            // The previous parse is not needed past this point, and a long group holds two full trees otherwise.
+            $w->parsed = null;
+            $parsed = self::parseChunk($w, $source);
+        }
         $w->parsed = $parsed;
+        if ($stageB && $w->roundState()->groupEqual($group, $parsed->children())) {
+            $check->readsBack = true;
+
+            return $check;
+        }
         if ($check->compare()->escapeTableCloser($w, $group, $parsed)) {
             return $check;
         }
         $check->compare()->compareBlocks($group, $parsed->children(), $document);
         $check->compare()->escapeOpeners($parsed, $first ? 1 : 2);
+        (new StageBLines())->placeOpenedLineEscapes($check);
         if (
             getenv('CARVE_COUNTER_CHECK') === '1' && $first && count($group) === 1
             && $group[0]->kind === NodeType::Paragraph && count($parsed->children()) === 1

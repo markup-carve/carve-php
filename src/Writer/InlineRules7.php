@@ -310,7 +310,8 @@ trait InlineRules7
         $inner = $this->inside($children, $path . '/children', $c);
         // C2-W-125 case five: a caret at the start of link text would read as a footnote reference.
         if (
-            $this->noteDepth === 0 && !isset($this->caseEightLinks[$path]) && !$this->keyIsContent($node)
+            $this->noteDepth === 0 && !isset($this->caseEightLinks[$path]) && !isset($this->w->caseEightLinks[$path])
+            && !$this->keyIsContent($node)
             && $this->leadsWithCaretText($children)
             && str_starts_with($this->w->repairTrace?->decode($inner)['source'] ?? $inner, '^')
         ) {

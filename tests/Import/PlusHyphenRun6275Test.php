@@ -21,7 +21,7 @@ final class PlusHyphenRun6275Test extends TestCase
     public static function gfmCases(): array
     {
         return [
-            'reproduction' => ["a +--+ b and x+--y\n", "a \\+-\\-\\+ b and x\\+-\\-y\n", '<p>a +--+ b and x+--y</p>'],
+            'reproduction' => ["a +--+ b and x+--y\n", "a \\+-\\-+ b and x\\+-\\-y\n", '<p>a +--+ b and x+--y</p>'],
             'longer run' => ["x+---y\n", "x\\+-\\--y\n", '<p>x+---y</p>'],
             'strong' => ["**+--**\n", "*\\+-\\-*\n", '<p><strong>+--</strong></p>'],
             'link' => ["[+--](u)\n", "[\\+-\\-](u)\n", '<p><a href="u">+--</a></p>'],
@@ -43,7 +43,7 @@ final class PlusHyphenRun6275Test extends TestCase
     public function testHtmlImportReadsBack(): void
     {
         $source = Carve::importDocument('<p>a +--+ b</p>')->source;
-        self::assertSame("a \\+-\\-\\+ b\n", $source);
+        self::assertSame("a \\+-\\-+ b\n", $source);
         self::assertSame('<p>a +--+ b</p>', Carve::render($source));
     }
 

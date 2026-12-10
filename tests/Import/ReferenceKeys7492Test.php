@@ -123,9 +123,9 @@ final class ReferenceKeys7492Test extends TestCase
     public static function djotProvider(): array
     {
         return [
-            'a full reference' => ['[t][a %% b]', "\\[t]\\[a \\%% b]\n"],
-            'a full image' => ['![t][a %% b]', "!\\[t]\\[a \\%% b]\n"],
-            'a collapsed reference' => ['[a %% b][] x', "\\[a \\%% b]\\[] x\n"],
+            'a full reference' => ['[t][a %% b]', "\\[t][a \\%% b]\n"],
+            'a full image' => ['![t][a %% b]', "!\\[t][a \\%% b]\n"],
+            'a collapsed reference' => ['[a %% b][] x', "\\[a \\%% b][] x\n"],
             'a collapsed image' => ['![a %% b][] x', "![a %% b][] x\n"],
         ];
     }

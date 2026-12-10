@@ -538,6 +538,7 @@ trait WriteUnspelledGroupChecks
 
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param array<string, mixed> $options
      *
      * @return array{
      *     array<string, true>,
@@ -545,10 +546,16 @@ trait WriteUnspelledGroupChecks
      *     \MarkupCarve\Carve\Writer\ReadbackScope
      * }
      */
-    private function passesScope(array $children): array
+    private function passesScope(array $children, array $options): array
     {
-        // carve-js `prepareDocumentWriter`: each group reads with the document's definitions in scope.
+        // carve-js `prepareDocumentWriter`: each group reads with the document's definitions in scope, and a nested
+        // write, as of an extension body, with the keys of its document too.
         $linkKeys = [];
+        foreach (is_array($options['linkKeys'] ?? null) ? $options['linkKeys'] : [] as $key => $on) {
+            if ($on === true) {
+                $linkKeys[(string)$key] = true;
+            }
+        }
         $abbreviations = [];
         foreach ($children as $child) {
             if ($this->nodeRead->is($child, NodeType::LinkReferenceDefinition) && $this->nodeRead->string($child, 'key') !== null) {

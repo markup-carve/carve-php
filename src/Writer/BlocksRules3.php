@@ -125,8 +125,10 @@ trait BlocksRules3
             $indent = str_repeat(' ', $this->leadColumns($prefix)) . $indent;
         }
         $this->w->lead = ($this->w->lead ?? $prefix) . $mark;
+        $attributed = $read->is($node, NodeType::Paragraph) && BraceBlock::of($node) !== '';
         $c = $this->context($children, $mark === '', $prefix);
         $c->headingHost = $type === 'heading';
+        $c->attributed = $attributed;
         $outer = $this->w->takeSmartRun();
         $text = $this->inline->content($children, $path . '/children', $c, -1);
         if (Inline::endsInLoneEmptyText($children)) {
@@ -139,6 +141,7 @@ trait BlocksRules3
             if ($kind !== null) {
                 $c = $this->context($children, true, $prefix);
                 $c->headingHost = $type === 'heading';
+                $c->attributed = $attributed;
                 $c->kinds = [$kind => true];
                 $text = $this->inline->content($children, $path . '/children', $c, -1);
                 $protected = FirstLine::lead($text, $children, $this->w->lead, $path, true, $idAbove, $this->w->text);

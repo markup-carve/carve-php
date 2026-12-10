@@ -57,7 +57,7 @@ final class ProbeGlueTest extends TestCase
             ],
         ];
 
-        $this->assertSame('{*\\` *}*\\`b\\*+*', self::repaired($paragraph));
+        $this->assertSame('{*\\` *}{*\\`b*+*}', self::repaired($paragraph));
     }
 
     /**

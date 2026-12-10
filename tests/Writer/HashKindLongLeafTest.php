@@ -14,7 +14,7 @@ final class HashKindLongLeafTest extends TestCase
     public function testRepeatedSiblingTagsKeepTheSecondBraceBare(): void
     {
         $source = rtrim(str_repeat('{\\#a#} {#z} ', 200));
-        $expected = str_repeat('\\{\\#a\\#} \\{\\#z} ', 199) . '\\{\\#a\\#} {\\#z}' . "\n";
+        $expected = str_repeat('\\{\\#a#} {\\#z} ', 199) . '\\{\\#a#} {\\#z}' . "\n";
 
         $written = Carve::format($source);
         self::assertSame($expected, $written);

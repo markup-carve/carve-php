@@ -207,6 +207,7 @@ final class TreeSpell implements Spell
         [$list, $forms] = $this->writtenInput($w, $nodes, $flags);
         $state = new State([], false, false, $w->text, $w->compare);
         $state->checkForms = $forms;
+        $state->caseEightLinks = $this->caseEightPaths($w, $paths);
         $state->repairTrace = new RepairTrace($escapes, false);
         $c = new Context();
         $c->counts = Inline::counts($list);
@@ -383,7 +384,9 @@ final class TreeSpell implements Spell
             return false;
         }
 
-        return $div->field('groupLabel') === null && !self::softBreakBelow($div);
+        $fact = $w->groupWriter instanceof TreeGroupWriter ? $w->groupWriter->hardBreakOpener($div, $w->groupFirst) : null;
+
+        return $fact ?? ($div->field('groupLabel') === null && !self::softBreakBelow($div));
     }
 
     private static function softBreakBelow(Node $node): bool
@@ -395,6 +398,29 @@ final class TreeSpell implements Spell
         }
 
         return false;
+    }
+
+    /**
+     * The list paths of the links whose caret case eight leaves bare (C2-W-125).
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param array<int, list<string>> $paths
+     *
+     * @return array<string, true>
+     */
+    private function caseEightPaths(WriterState $w, array $paths): array
+    {
+        $links = [];
+        foreach ($w->caseEightLinks as $link) {
+            $text = $link->children()[0] ?? null;
+            foreach ($text === null ? [] : $paths[spl_object_id($text)] ?? [] as $path) {
+                if (str_ends_with($path, '/children/0')) {
+                    $links[substr($path, 0, -strlen('/children/0'))] = true;
+                }
+            }
+        }
+
+        return $links;
     }
 
     /**
