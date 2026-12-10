@@ -44,7 +44,7 @@ final class NestedPairEdgeMarkTest extends TestCase
         $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame([], $result->codes());
-        $this->assertSame("*b \\*/\\*/*\n", $result->source);
+        $this->assertSame("{*b \\*/\\*/*}\n", $result->source);
     }
 
     #[DataProvider('trees')]

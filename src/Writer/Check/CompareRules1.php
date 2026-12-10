@@ -230,7 +230,7 @@ trait CompareRules1
             return $asked;
         }
 
-        return in_array($at, $this->c->w->escapesOf($node), true);
+        return $this->c->w->hasEscape($node, $at);
     }
 
     /**

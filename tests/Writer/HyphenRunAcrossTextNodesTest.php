@@ -26,11 +26,11 @@ final class HyphenRunAcrossTextNodesTest extends TestCase
         return [
             'a run ending one node and starting the next' => [[$t('a -'), $t('-:')], "a -\\-:\n"],
             'two single hyphens' => [[$t('-'), $t('-')], "-\\-\n"],
-            'one and two hyphens' => [[$t('-'), $t('--')], "-\\--\n"],
+            'one and two hyphens' => [[$t('-'), $t('--')], "\\-\\--\n"],
             'four single hyphens' => [[$t('-'), $t('-'), $t('-'), $t('-')], "-\\--\\-\n"],
             'two and three hyphens' => [[$t('x--'), $t('--y')], "x-\\--\\-y\n"],
             'a split run before an em dash' => [[$t('-'), $t('--'), $em, $t('-a')], "-\\-\\----\\-a\n"],
-            'a split run after an en dash' => [[$t('x'), $en, $t('--'), $t('---a')], "x--\\--\\--\\-a\n"],
+            'a split run after an en dash' => [[$t('x'), $en, $t('--'), $t('---a')], "x--\\-\\-\\--\\-a\n"],
             'a run between two en dashes' => [[$t('x'), $en, $t('--'), $en], "x--\\-\\---\n"],
             'three hyphens opening the line' => [[$t('---')], "-\\--\n"],
             'four hyphens opening the line' => [[$t('----x')], "-\\--\\-x\n"],

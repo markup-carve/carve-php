@@ -30,7 +30,7 @@ final class AttributeLineFollowerKinds6180Test extends TestCase
             'second heading' => [['{loose}', '# a', '# b'], "\\{loose}\n\\# a\n\\# b\n"],
             'one heading' => [['{loose}', '# a'], "\\{loose}\n# a\n"],
             'second definition' => [['{.x}', '[a]: /u', '[a]: /u'], "\\{.x}\n\\[a]: /u\n\\[a]: /u\n"],
-            'quote' => [['{loose}', '> a', '> b'], "\\{loose}\n> a\n> b\n"],
+            'quote' => [['{loose}', '> a', '> b'], "\\{loose}\n\\> a\n\\> b\n"],
         ];
     }
 

@@ -108,13 +108,15 @@ trait KindsRules2
         if ($value === '') {
             return $cursor;
         }
-        for ($start = strpos($source, $value, $cursor); $start !== false; $start = strpos($source, $value, $start + 1)) {
+        $first = strpos($source, $value, $cursor);
+        for ($start = $first; $start !== false; $start = strpos($source, $value, $start + 1)) {
             if (!self::inRange($inert, $start)) {
                 return $start;
             }
         }
 
-        return -1;
+        // Every place is in a span the parse formed, which can be one it read out of this text itself.
+        return $first === false ? -1 : $first;
     }
 
     /**

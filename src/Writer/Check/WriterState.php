@@ -311,6 +311,32 @@ final class WriterState
     }
 
     /**
+     * The index in `escapesOf($node)`, which stays ascending, of the first escape at or after `$from` (carve-js
+     * `firstFrom`).
+     */
+    public function firstEscapeFrom(Node $node, int $from): int
+    {
+        $offsets = $this->escapes[spl_object_id($node)] ?? [];
+        $low = 0;
+        $high = count($offsets);
+        while ($low < $high) {
+            $middle = ($low + $high) >> 1;
+            if ($offsets[$middle] < $from) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        return $low;
+    }
+
+    public function hasEscape(Node $node, int $at): bool
+    {
+        return ($this->escapes[spl_object_id($node)][$this->firstEscapeFrom($node, $at)] ?? null) === $at;
+    }
+
+    /**
      * C2-W-011, C2-W-117: records that `node`, or its field `field`, could not be written. One entry per node.
      */
     public function lose(Node $node, ?string $field): void

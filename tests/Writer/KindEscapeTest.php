@@ -52,10 +52,9 @@ final class KindEscapeTest extends TestCase
             ],
         ];
 
-        self::assertSame(
-            Carve::write(Opts::doc($tree($text('{^a^} {^b')))),
-            Carve::write(Opts::doc($tree($text('{^a^} '), $text('{'), $text('^b')))),
-        );
+        // carve#6579 ruling B: each write is the carve-js one; split over text nodes, the bare parse reports `{^` once.
+        self::assertSame("\\{^a^} \\{^b\n", Carve::write(Opts::doc($tree($text('{^a^} {^b')))));
+        self::assertSame("\\{^a^} {^b\n", Carve::write(Opts::doc($tree($text('{^a^} '), $text('{'), $text('^b')))));
     }
 
     public function testABalancedLinkKeepsTheReportedEscapesOnly(): void

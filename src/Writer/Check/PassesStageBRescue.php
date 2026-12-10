@@ -469,7 +469,8 @@ trait PassesStageBRescue
                 $escapes[] = $escape;
             }
         }
-        foreach ($this->laterClosers($failed) as $escape) {
+        $chains = new BracketChains($failed);
+        foreach ([...$this->laterClosers($failed), ...$chains->laterClosers(), ...$chains->cappedOpeners($group, $escapes)] as $escape) {
             if (!in_array($escape->at, $this->w->escapesOf($escape->node), true)) {
                 $escapes[] = $escape;
             }
