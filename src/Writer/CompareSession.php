@@ -590,7 +590,7 @@ final class CompareSession
         $openers = [];
         $attached = [];
         $this->readNodes($read, $candidate, $actual, $openers, $expected, $lines, $attached);
-        ClaimedBraceLines::report($this->read, $expected, $attached, $candidate['ranges'] ?? [], $openers);
+        (new ClaimedBraceLines($this->read, $attached, $candidate['ranges'] ?? [], $openers))->report($expected);
         $moved = [];
         foreach ($candidate['nodes'] as [$path, $type, $start, $end]) {
             $key = $type . "\0" . $start;

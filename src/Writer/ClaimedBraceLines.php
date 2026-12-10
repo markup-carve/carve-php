@@ -21,36 +21,37 @@ use MarkupCarve\Carve\Block\LineShapes;
 final class ClaimedBraceLines
 {
     /**
-     * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param array<int, true> $attached The start of each block the read gave attributes.
-     * @param array<string, array{int, int}> $ranges The candidate range of each text, by path.
-     * @param array<string, array<int, true>> $openers
+     * @var array<int, true> The start of each block the read gave attributes.
      */
-    private function __construct(
-        private readonly NodeRead $read,
-        private readonly array $attached,
-        private readonly array $ranges,
-        private array &$openers,
-    ) {
-    }
+    private array $attached = [];
 
     /**
      * @param \MarkupCarve\Carve\Writer\NodeRead $read
-     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $expected
      * @param array<string, true> $attached The keys of the read nodes that hold attributes, `type\0start`.
-     * @param array<string, array{int, int}> $ranges
+     * @param array<string, array{int, int}> $ranges The candidate range of each text, by path.
      * @param array<string, array<int, true>> $openers
      */
-    public static function report(NodeRead $read, Node|array $expected, array $attached, array $ranges, array &$openers): void
-    {
-        if ($attached === [] || $ranges === []) {
-            return;
-        }
-        $starts = [];
+    public function __construct(
+        private readonly NodeRead $read,
+        array $attached,
+        private readonly array $ranges,
+        private array &$openers,
+    ) {
         foreach ($attached as $key => $_) {
-            $starts[(int)substr($key, (int)strpos($key, "\0") + 1)] = true;
+            $this->attached[(int)substr($key, (int)strpos($key, "\0") + 1)] = true;
         }
-        (new self($read, $starts, $ranges, $openers))->visit($expected, '');
+    }
+
+    /**
+     * Reports the line-start braces of each paragraph of `expected` whose claimed brace lines the read took.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node|array<DecodedValue> $expected
+     */
+    public function report(Node|array $expected): void
+    {
+        if ($this->attached !== [] && $this->ranges !== []) {
+            $this->visit($expected, '');
+        }
     }
 
     /**
