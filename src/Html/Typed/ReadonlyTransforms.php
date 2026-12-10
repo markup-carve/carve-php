@@ -169,7 +169,7 @@ final class ReadonlyTransforms
     private function fromParsed(ReadonlyHtml $html, ParseResult $parsed, string $source, array $all, ?OwnLines $ownLines): ?RenderResult
     {
         $views = new ReadonlyRenderView();
-        $view = $views->ofParsed($parsed->tree, $this->opts, $source);
+        $view = $views->ofResolvedParse($parsed->tree, $this->opts, $source);
         $run = $view === null ? null : $this->applied($view, $all);
         if ($run === null) {
             return null;
@@ -420,7 +420,8 @@ final class ReadonlyTransforms
     }
 
     /**
-     * An unchanged `parse()` result resolved with the heading ids of the options is its own render view.
+     * An unchanged `parse()` result resolved with the heading ids of the options is its own render view, unless a
+     * renderer of the options claims one of its extension nodes.
      */
     private function unchanged(Document $doc): ?Document
     {
@@ -430,6 +431,8 @@ final class ReadonlyTransforms
             || $origin->snippets || ($origin->source !== null && $this->tooLong($origin->source))
             // C2-H-208: the view of a shifted render holds the shifted headings.
             || $this->opts->headingShift !== 0
+            // C2-X-032: the parse resolved the fallback of a node whose slots the render resolves.
+            || $this->extensionView?->rendersAny($doc) === true
         ) {
             return null;
         }

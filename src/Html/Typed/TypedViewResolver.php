@@ -227,7 +227,7 @@ final class TypedViewResolver
         $this->visited = new WeakMap();
         $this->headings = new WeakMap();
         $this->scopes = new WeakMap();
-        $this->resolution = new TypedResolution($this->results, $this->o->parseIds, $this->visited);
+        $this->resolution = new TypedResolution($this->results, $this->o->parseIds, $this->visited, $this->extensionView);
         $quotes = $this->o->smartTypography ? $this->o->quotes : null;
         // Results not derived yet read as unresolved, as the engine clears them before it resolves again.
         $this->plain = new TypedPlainText(false, $quotes, resolution: $this->resolution);
