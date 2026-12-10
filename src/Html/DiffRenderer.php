@@ -57,6 +57,10 @@ final class DiffRenderer
 
     private DiffDefinitions $nextDefinitions;
 
+    private DiffFragmentTargets $oldTargets;
+
+    private DiffFragmentTargets $nextTargets;
+
     /**
      * Hold both render views and the options for this diff call.
      *
@@ -66,9 +70,18 @@ final class DiffRenderer
      * @param array<mixed> $old
      * @param array<mixed> $next
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Node $oldView The view `$old` was read from, whose targets its fragments keep.
+     * @param \MarkupCarve\Carve\Node $nextView
      */
-    private function __construct(private array $old, private array $next, private array $options)
-    {
+    private function __construct(
+        private array $old,
+        private array $next,
+        private array $options,
+        Node $oldView,
+        Node $nextView,
+    ) {
+        $this->oldTargets = new DiffFragmentTargets($oldView);
+        $this->nextTargets = new DiffFragmentTargets($nextView);
         $this->markup = new DiffMarkup();
         $this->oldDefinitions = new DiffDefinitions($old);
         $this->nextDefinitions = new DiffDefinitions($next);
@@ -83,12 +96,12 @@ final class DiffRenderer
      */
     public static function render(Node $before, Node $after, array $options): string
     {
-        $old = self::readView($before, $options);
-        $next = self::readView($after, $options);
+        $old = self::readView($before, $options, $oldView);
+        $next = self::readView($after, $options, $nextView);
         if (self::equal($old, $next)) {
             return Engine::render($after, $options);
         }
-        $diff = new self($old, $next, $options);
+        $diff = new self($old, $next, $options, $oldView, $nextView);
         $html = $diff->documentSteps($old['children'] ?? [], $next['children'] ?? []);
         $notes = $diff->diffNotes();
         if ($notes !== '') {
@@ -101,14 +114,17 @@ final class DiffRenderer
     /**
      * Read the resolved view and validate the recursive slots consumed by the diff.
      *
+     * @param-out \MarkupCarve\Carve\Node $view
+     *
      * @phpstan-return DiffNode
      *
      * @param \MarkupCarve\Carve\Node $source
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Node|null $view Set to the view itself, without its origins.
      *
      * @return array<mixed>
      */
-    private static function readView(Node $source, array $options): array
+    private static function readView(Node $source, array $options, ?Node &$view = null): array
     {
         $view = Engine::renderView($source, $options);
         // The render view's `origin` is not an interchange field, and HTML never reads it.
@@ -340,7 +356,8 @@ final class DiffRenderer
         if ($inner) {
             $options['sections'] = false;
         }
-        $html = $this->markup->withoutNotes(Engine::render($doc, $options));
+        $targets = $deleted || $oldLive ? $this->oldTargets : $this->nextTargets;
+        $html = $this->markup->withoutNotes(Engine::render($doc, $options, fragment: $targets));
 
         return $deleted ? $this->markup->inert($html) : $html;
     }
