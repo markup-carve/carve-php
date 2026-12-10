@@ -31,8 +31,6 @@ use MarkupCarve\Carve\Html\Typed\TypedPlainText;
  * the end of the document.
  *
  * @internal
- *
- * @phpstan-import-type CslItem from \MarkupCarve\Carve\Extension\Citations
  */
 final readonly class CitationsTransform implements ScopedViewTransform
 {
@@ -42,7 +40,7 @@ final readonly class CitationsTransform implements ScopedViewTransform
 
     /**
      * @param string $mode `numbered` or `author-date`.
-     * @param array<CslItem>|null $bibliography An external CSL-JSON pool (decoded); when given, each use gets an id and
+     * @param array<mixed>|null $bibliography An external CSL-JSON pool (decoded); when given, each use gets an id and
      *   each listed entry back-links to its uses.
      */
     public function __construct(private string $mode, private ?array $bibliography)
@@ -288,7 +286,7 @@ final readonly class CitationsTransform implements ScopedViewTransform
             return false;
         });
         foreach ($this->bibliography ?? [] as $csl) {
-            if (is_string($csl['id'] ?? null) && !isset($entries[$csl['id']])) {
+            if (is_array($csl) && is_string($csl['id'] ?? null) && !isset($entries[$csl['id']])) {
                 $entries[$csl['id']] = CitationEntry::fromCsl($csl);
             }
         }

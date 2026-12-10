@@ -12,8 +12,6 @@ use MarkupCarve\Carve\Ast\Generated\Text;
  * author and year the author-date mode labels it with.
  *
  * @internal
- *
- * @phpstan-import-type CslValue from \MarkupCarve\Carve\Extension\Citations
  */
 final readonly class CitationEntry
 {
@@ -34,7 +32,7 @@ final readonly class CitationEntry
     /**
      * The fixed template of 0.1: `Family, Given (Year). Title.`, with missing parts and their separators left out.
      *
-     * @param array<string, CslValue> $csl
+     * @param array<mixed> $csl
      */
     public static function fromCsl(array $csl): self
     {

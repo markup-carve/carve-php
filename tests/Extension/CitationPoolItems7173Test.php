@@ -10,7 +10,7 @@ use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
- * carve-php#7173: a CSL pool from a configuration file is decoded JSON; an item that is no CSL object is skipped.
+ * carve-php#7173: a CSL pool from a configuration file is decoded JSON; an item that is no CSL item is skipped.
  */
 final class CitationPoolItems7173Test extends TestCase
 {
@@ -21,6 +21,7 @@ final class CitationPoolItems7173Test extends TestCase
                 'not an item',
                 3,
                 null,
+                (object)['id' => 'b', 'title' => 'An object.'],
                 ['title' => 'No id.'],
                 ['id' => 'a', 'author' => [['family' => 'Doe', 'given' => 'J.']], 'issued' => ['date-parts' => [[2020]]], 'title' => 'A'],
             ],
@@ -33,5 +34,6 @@ final class CitationPoolItems7173Test extends TestCase
 
         $this->assertStringContainsString('<li id="ref-a">Doe, J. (2020). A. <a href="#cite-a-1" class="ref-backref">', $result->html);
         $this->assertStringNotContainsString('No id.', $result->html);
+        $this->assertStringNotContainsString('An object.', $result->html);
     }
 }
