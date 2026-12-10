@@ -53,6 +53,10 @@ trait PassesStageBRescue
         $this->dropCaseEightCaret();
         $verifiedRepairs = $this->placeReportedOpeners($verified, $group, $choices);
         $this->rewrite($group);
+        // C2-W-133: the fallback's write is charged like every other one before it is parsed.
+        if (!$this->withinBudget($group)) {
+            return;
+        }
         $lead = $first && !$w->blankFirst;
         if ($this->stageBReadsBack($group, $lead)) {
             $this->finishStageBLint($group, $lead);
