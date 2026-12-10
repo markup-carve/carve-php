@@ -160,7 +160,9 @@ final readonly class TypedParse
             // A claim in an included file, which the scan of the source does not see, hands its transform a positioned
             // node as the engine does (C2-A-138): such a parse reads positions and drops them after the claims.
             $placed = !$positions && $this->claimPositions && $includes && $this->options->extensions !== [];
-            $expander = $includes ? new TypedExpander($this->options, $positions || $placed, $this->options->headingIds, $this->renderQuotes) : null;
+            $expander = $includes
+                ? new TypedExpander($this->options, $positions || $placed, $this->options->headingIds, $this->renderQuotes)
+                : null;
             $claimScope = !$positions && !$placed && $this->claimPositions ? $this->claimScope($source) : null;
             $sink = new TypedTreeSink(
                 $source,

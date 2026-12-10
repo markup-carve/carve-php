@@ -97,8 +97,8 @@ final class TypedResolver
      * @param \MarkupCarve\Carve\Generated\Option\HeadingIds $headingIds
      * @param int $sourceLength
      * @param array<string, string> $symbols
-     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs of the render the parse runs in: heading ids and keys are made from
-     *   the plain text that render writes (C2-H-143).
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs of the render the
+     *   parse runs in: heading ids and keys are made from the plain text that render writes (C2-H-143).
      */
     public function __construct(
         private TypedLeafFactory $leaves,
