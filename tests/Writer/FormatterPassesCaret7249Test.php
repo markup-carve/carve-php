@@ -28,4 +28,13 @@ final class FormatterPassesCaret7249Test extends TestCase
         self::assertSame(str_repeat("\\^ c\n", $lines), $result->source);
         self::assertSame([], $result->diagnostics);
     }
+
+    public function testStableEscapedQuoteLinesSettleBeforeFurtherPasses(): void
+    {
+        $source = str_repeat("\\> x\n", 13108);
+        $result = Carve::formatWithDiagnostics($source);
+
+        self::assertSame($source, $result->source);
+        self::assertSame([], $result->diagnostics);
+    }
 }

@@ -431,10 +431,10 @@ trait WriteCheckInitialization
         ?array $groups,
         array $marked,
     ): ?WriteResult {
-        // C2-W-146: an independently escaped caret line can settle with the first local write and one read-back.
+        // A stable local form or independently escaped caret line settles with one read-back.
         if (
             $parsed !== null && $result->diagnostics === [] && !$undecided && !$risk
-            && $this->onlyLineCaretEscapes($parsed, $result->source)
+            && ($parsed === $result->source || $this->onlyLineCaretEscapes($parsed, $result->source))
         ) {
             if ($this->readsBack($result->source, $this->trimmedPrint($tree, $layout, $options), $options)) {
                 return $result;
