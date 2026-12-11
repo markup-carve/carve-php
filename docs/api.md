@@ -2526,13 +2526,14 @@ Fields: `int $line`, `int $column`.
 
 ### `MarkupCarve\Carve\Include\RegionError`
 
-Enum. Why an include region selects nothing (C2-N-041); the value is the reason of `include-region-invalid`.
+Enum. Why an include region selects nothing (C2-N-041). `message()` is the reason text of `include-region-invalid`, the text carve-js `includeRegion()` gives as `reason`.
 
 Fields: `string $name`, `string $value`.
 
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
+- `message(): string`
 
 ### `MarkupCarve\Carve\Include\IncludeRegion`
 

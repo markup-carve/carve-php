@@ -7777,10 +7777,11 @@
         "traits": [],
         "backing": "string",
         "constants": [
-            "case Malformed = \"has a malformed or unmatched marker in the file\"",
-            "case Missing = \"is not opened in the file\""
+            "case Malformed = \"malformed\"",
+            "case Missing = \"missing\""
         ],
         "methods": [
+            "message(): string",
             "static cases(): array",
             "static from(string|int $value): static",
             "static tryFrom(string|int $value): ?static"

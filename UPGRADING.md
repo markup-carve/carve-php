@@ -99,15 +99,18 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
    `Channel::ImportLoss`, which no entry used, is gone.
 9. **Result records.** `positionOf()` returns a `SourcePosition`, `selectIncludeRegion($source, $name, $mode)` is
    `includeRegion($text, $name, $code)` as in carve-js and returns an `IncludeRegion` (`ok`, `text`, `start`, `end`,
-   `reason`) instead of null, `tableGrid()` takes an `Ast\Node\Table` (another node is a `TypeError`, no longer a
-   `CarveOptionError`) and returns `TableGridRow` objects whose `group` is a `TableHead`, `TableBody` or `TableFoot`,
-   `safeCodeFence($content, '~')` is `safeCodeFence($content, FenceMarker::Tilde)` with `Export\FenceMarker`
-   (the default stays the backtick), `migrateTree()` returns a `MigrationResult` and `diffTree()` returns `PatchOperation` objects. Read fields as properties instead of array keys.
+   `reason`) instead of null, `tableGrid()` returns `TableGridRow` objects, `migrateTree()` returns a
+   `MigrationResult` and `diffTree()` returns `PatchOperation` objects. Read fields as properties instead of array keys.
+   The region `reason` is an `Include\RegionError` backed by the codes `malformed` and `missing`; `->message()` gives
+   the reason text. `tableGrid()` takes an `Ast\Node\Table` (another node is a `TypeError`, no longer a
+   `CarveOptionError`), and a row's `group` is a `TableHead`, `TableBody` or `TableFoot`. The fence marker of
+   `safeCodeFence()` is an `Export\FenceMarker`: `safeCodeFence($content, '~')` becomes
+   `safeCodeFence($content, FenceMarker::Tilde)`, and the default stays the backtick.
    A patch operation holds its value as a `PatchValue` (JSON text). `applyPatch()` and `ReversibleTreePatch` take
    only `PatchOperation` objects: read a stored patch with `PatchOperationReader::fromJson()`. Every public reader
    takes JSON text only: `(new SourcePatchReader())->read($array)` is `->fromJson($json)`,
-   `ReversibleTreePatchReader::fromArray()` is gone (use `fromJson()`), and `ReversibleTreePatchReader::direction($text)`
-   is `PatchDirection::tryFrom($text)`. `decodeTree()` and
+   `ReversibleTreePatchReader::fromArray()` is gone (use `fromJson()`), and
+   `ReversibleTreePatchReader::direction($text)` is `PatchDirection::tryFrom($text)`. `decodeTree()` and
    `validateTree()` take the annotation sidecar as `(new AnnotationRangesReader())->fromJson($json)`;
    `AnnotationRanges::check()` is gone.
    `tryRenderHtmlStreaming()` and `StreamOutcome` are gone: 0.2 has no streaming renderer, so call `render()` and
@@ -122,9 +125,9 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
 11. **Include resolvers.** `IncludeResolver::resolve()` takes an `IncludeRequest` (`path`, `budget`, `options` as the
     tree's `IncludeNodeOptions`, `section`, `from`) and returns an `IncludeResponse` (`text` and `id`, or a `failure`
     from `IncludeFailure`). `Includes` takes the resolver object itself, or a closure of the same shape, instead of an
-    array callback. `FileResolver::forRoot()` gives a typed resolver and is its only public entry: `FileResolver::closure()`, the
-    array form, is gone (it type-checked as an `Includes` closure and failed at run time).
-    Replace `new Includes(FileResolver::closure($root))` with `new Includes(FileResolver::forRoot($root))`.
+    array callback. `FileResolver::forRoot()` gives a typed resolver and is its only public entry:
+    `FileResolver::closure()`, the array form, is gone (it type-checked as an `Includes` closure and failed at run
+    time). Replace `new Includes(FileResolver::closure($root))` with `new Includes(FileResolver::forRoot($root))`.
 12. **Editor changes.** `EditorSession::update()` takes a list of `Ast\EditorChange` (`from`, `to`, `insert`) instead
     of arrays.
 13. **Editor snapshots.** `EditorSession::snapshot()` and `update()` return an `Ast\EditorSnapshot` instead of an
