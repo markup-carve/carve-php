@@ -179,7 +179,8 @@ final class ListTable
         $title = $node->slots?->items['caption'] ?? [];
         $children = [new TextOut("\n" . $pad)];
         if ($title !== []) {
-            array_push($children, new TextOut('  '), new Element('caption', [], [$host->inlines($title)]), new TextOut("\n" . $pad));
+            $caption = new Element('caption', [], [$host->inlines((new ContentKinds($title))->inlines())]);
+            array_push($children, new TextOut('  '), $caption, new TextOut("\n" . $pad));
         }
         $consumed = ['header-rows', 'header-cols', 'footer-rows', 'aligns', 'valigns', 'widths'];
         $table = new ListTableData(

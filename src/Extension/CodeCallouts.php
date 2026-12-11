@@ -109,7 +109,8 @@ final class CodeCallouts
             }
             preg_match(self::ITEM, $head->value, $m);
             $first = $head->withValue((string)preg_replace(self::ITEM, '', $head->value));
-            $items[] = new Element('li', [new Attribute('value', $m[1] ?? '')], [$host->inlines([$first, ...array_slice($line, 1)])]);
+            $text = $host->inlines((new ContentKinds([$first, ...array_slice($line, 1)]))->inlines());
+            $items[] = new Element('li', [new Attribute('value', $m[1] ?? '')], [$text]);
         }
         $attributes = $host->attributes($node->withAttrs(AuthorAttrs::withClass($node->attrs, 'callouts')), AttributeMode::Block);
 

@@ -100,7 +100,7 @@ final class Details
     public static function container(Element $head, OutputNode $inner, array $body, RenderHost $host): Element
     {
         $pad = str_repeat('  ', $host->blockDepth);
-        $blocks = $host->blocks($body, $host->blockDepth + 1);
+        $blocks = $host->blocks((new ContentKinds($body))->blocks(), $host->blockDepth + 1);
         $children = [new Text("\n" . $pad . '  '), $inner];
         if ($blocks->nodes !== []) {
             $children[] = new Text("\n");
@@ -142,7 +142,7 @@ final class Details
 
         return self::container(
             new Element('details', [...$open, ...self::attrs($node, $node->attrs, $host, $base)]),
-            new Element('summary', [], [$summary === [] ? new Text($label) : $host->inlines($summary)]),
+            new Element('summary', [], [$summary === [] ? new Text($label) : $host->inlines((new ContentKinds($summary))->inlines())]),
             $slots['body'] ?? [],
             $host,
         );

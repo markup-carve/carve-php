@@ -153,7 +153,7 @@ final class Citations
     private static function render(TypedNode $node, RenderHost $host, string $mode): OutputNode
     {
         if (!$node instanceof InlineExtension) {
-            return $host->inlines(self::fallbackOf($node));
+            return $host->inlines((new ContentKinds(self::fallbackOf($node)))->inlines());
         }
         $refs = (new Props($node->props))->citationRefs();
         if ($refs === null) {

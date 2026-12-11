@@ -50,11 +50,12 @@ final readonly class TabsRenderer implements NodeRenderer
                 $input[] = new Attribute('checked', true);
             }
             $controls[] = new Element('input', $input);
-            $controls[] = new Element('label', [new Attribute('for', $id)], [$title === [] ? new Text($label) : $host->inlines($title)]);
+            $text = $title === [] ? new Text($label) : $host->inlines((new ContentKinds($title))->inlines());
+            $controls[] = new Element('label', [new Attribute('for', $id)], [$text]);
             $panels[] = new Element(
                 'div',
                 [new Attribute('class', 'tab-panel'), new Attribute('role', 'group'), new Attribute('aria-label', $label)],
-                [$host->blocks($this->slot($tab, 'body'))],
+                [$host->blocks((new ContentKinds($this->slot($tab, 'body')))->blocks())],
             );
         }
 
@@ -91,7 +92,8 @@ final readonly class TabsRenderer implements NodeRenderer
             if (!$active) {
                 $button[] = new Attribute('tabindex', '-1');
             }
-            $controls[] = new Element('button', $button, [$title === [] ? new Text($label) : $host->inlines($title)]);
+            $text = $title === [] ? new Text($label) : $host->inlines((new ContentKinds($title))->inlines());
+            $controls[] = new Element('button', $button, [$text]);
             $panelAttributes = [
                 new Attribute('class', 'tab-panel'),
                 new Attribute('role', 'tabpanel'),
@@ -101,7 +103,7 @@ final readonly class TabsRenderer implements NodeRenderer
             if (!$active) {
                 $panelAttributes[] = new Attribute('hidden', true);
             }
-            $panels[] = new Element('div', $panelAttributes, [$host->blocks($this->slot($tab, 'body'))]);
+            $panels[] = new Element('div', $panelAttributes, [$host->blocks((new ContentKinds($this->slot($tab, 'body')))->blocks())]);
         }
 
         return $this->wrapper($node, $host, 'tablist', [...$controls, ...$panels]);
@@ -139,10 +141,10 @@ final readonly class TabsRenderer implements NodeRenderer
         $sections = [];
         foreach ($this->tabsOf($node) as $at => $tab) {
             $title = $this->slot($tab, 'title');
-            $label = $title === [] ? new Text('Tab ' . ($at + 1)) : $host->inlines($title);
+            $label = $title === [] ? new Text('Tab ' . ($at + 1)) : $host->inlines((new ContentKinds($title))->inlines());
             $sections[] = new Element('section', [new Attribute('class', 'tabs-panel')], [
                 new Element('h3', [new Attribute('class', 'tabs-label')], [$label]),
-                $host->blocks($this->slot($tab, 'body')),
+                $host->blocks((new ContentKinds($this->slot($tab, 'body')))->blocks()),
             ]);
         }
 

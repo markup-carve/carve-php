@@ -263,6 +263,17 @@ These changes land with the freeze of the extension host in 0.2.1.
       new DefaultAttributes(NodeType::Heading, new Attributes(classes: ['h'], keyValues: [['data-a', '1']])),
   );
   ```
+- **`RenderHost::blocks()` and `inlines()` refuse the wrong kind.** `blocks()` takes a `list<BlockContent>` and
+  `inlines()` a `list<InlineContent>`. In 0.2.0 they dropped a node of the other kind without a word; now it throws
+  `CarveOptionError` whose `path` points at the node (`/blocks/1`). Pass the nodes of the kind you mean:
+
+  ```php
+  // Before: the inline title node was dropped silently
+  $host->blocks([...$node->children, $titleText]);
+
+  // After
+  new Fragment([$host->blocks($node->children), $host->inlines([$titleText])]);
+  ```
 - **`Ast\Enum\CitationMode` is `Ast\Enum\CitationForm`.** The AST field `Citation::$mode` (`AuthorInText`,
   `SuppressAuthor`) keeps its cases under the new name, so it no longer shares a short name with the render style
   `Extension\CitationMode` (`Numbered`, `AuthorDate`) that `Citations::bundle()` takes:

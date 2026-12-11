@@ -73,7 +73,7 @@ final class Glossary
         if (!$node instanceof InlineExtension) {
             return new Fragment();
         }
-        $text = $host->inlines($node->slots->items['text'] ?? []);
+        $text = $host->inlines((new ContentKinds($node->slots->items['text'] ?? []))->inlines());
         $href = (new Props($node->props))->string('href');
         // The glossary target wins over an authored `href`, so the link has one.
         if ($href !== null) {

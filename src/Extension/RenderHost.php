@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Extension;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Output\Content;
 use MarkupCarve\Carve\Option\RenderMode;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -45,28 +46,50 @@ final readonly class RenderHost
     /**
      * A block child list the core renders at `$depth` with all of its checks.
      *
-     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param list<\MarkupCarve\Carve\Ast\BlockContent> $nodes
      * @param int $depth
      *
      * @return \MarkupCarve\Carve\Extension\Output\Content
      */
     public function blocks(array $nodes, int $depth = 0): Content
     {
-        $blocks = array_filter($nodes, static fn (object $node): bool => $node instanceof BlockContent);
+        $this->refuseOther($nodes, BlockContent::class, 'blocks');
 
-        return new Content(array_values($blocks), true, $depth);
+        return new Content($nodes, true, $depth);
     }
 
     /**
      * An inline child list the core renders with all of its checks.
      *
-     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     * @param list<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      *
      * @return \MarkupCarve\Carve\Extension\Output\Content
      */
     public function inlines(array $nodes): Content
     {
-        return new Content(array_values(array_filter($nodes, static fn (object $node): bool => $node instanceof InlineContent)), false);
+        $this->refuseOther($nodes, InlineContent::class, 'inlines');
+
+        return new Content($nodes, false);
+    }
+
+    /**
+     * A host may hand any list despite the documented type; a node of the other kind is refused, not dropped.
+     *
+     * @param array<object> $nodes
+     * @param class-string $kind
+     * @param string $call
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     */
+    private function refuseOther(array $nodes, string $kind, string $call): void
+    {
+        foreach ($nodes as $at => $node) {
+            if (!is_a($node, $kind)) {
+                $type = $node instanceof Node ? $node->type()->value : $node::class;
+
+                throw new CarveOptionError($call, sprintf('a %s node cannot render in %s()', $type, $call), below: '/' . $at);
+            }
+        }
     }
 
     /**
