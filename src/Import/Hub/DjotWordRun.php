@@ -200,7 +200,7 @@ final class DjotWordRun
         while ($at > 0) {
             $index = $at - 1;
             $char = $text[$index];
-            if (preg_match('/\s$/u', substr($text, 0, $at)) === 1) {
+            if ($char === ' ' || ctype_space($char) || $this->unicodeSpaceEndingAt($text, $at)) {
                 break;
             }
             if (!isset($escaped[$index]) && ($char === '}' || str_contains("\"'[`>|]", $char))) {
@@ -231,6 +231,19 @@ final class DjotWordRun
         }
 
         return $at;
+    }
+
+    private function unicodeSpaceEndingAt(string $text, int $at): bool
+    {
+        if (ord($text[$at - 1]) < 128) {
+            return false;
+        }
+        $start = $at - 1;
+        while ($start > 0 && (ord($text[$start]) & 0xC0) === 0x80) {
+            $start--;
+        }
+
+        return preg_match('/^\s$/u', substr($text, $start, $at - $start)) === 1;
     }
 
     private function moveRunSuffix(Node $parent, Span $span, int $taken): void

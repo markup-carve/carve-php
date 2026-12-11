@@ -444,7 +444,7 @@ final class DjotInlineParser extends InlineParser
         while ($at > 0) {
             $char = $text[$at - 1];
             if (
-                ctype_space($char) || preg_match('/\s$/u', substr($text, 0, $at)) === 1
+                ctype_space($char) || $this->unicodeSpaceEndingAt($text, $at)
                 || str_contains("\"'[`>|]", $char)
             ) {
                 break;
@@ -459,6 +459,19 @@ final class DjotInlineParser extends InlineParser
         }
 
         return $at;
+    }
+
+    private function unicodeSpaceEndingAt(string $text, int $at): bool
+    {
+        if (ord($text[$at - 1]) < 128) {
+            return false;
+        }
+        $start = $at - 1;
+        while ($start > 0 && (ord($text[$start]) & 0xC0) === 0x80) {
+            $start--;
+        }
+
+        return preg_match('/^\s$/u', substr($text, $start, $at - $start)) === 1;
     }
 
     private function hasOddKeys(string $text, int $pos): bool
