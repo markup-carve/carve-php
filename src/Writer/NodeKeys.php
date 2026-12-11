@@ -6,12 +6,10 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use UnitEnum;
-use WeakMap;
 
 /**
  * Memo keys of AST nodes: the content of a subtree without node positions, which the writer does not read on the tree
- * it writes, so a subtree spelled the same at another place takes the same key. Nodes are readonly, so each key is
- * kept for as long as its node lives.
+ * it writes, so a subtree spelled the same at another place takes the same key.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -32,21 +30,23 @@ final class NodeKeys
     private const KEYED = "\0node";
 
     /**
-     * @var \WeakMap<object, string>
+     * The keys of the objects one call reached, by object id, so a shared subtree is keyed once. Kept for that call
+     * alone: a write keys large trees, and a key per node kept for the whole write outgrows the memory it may use.
+     *
+     * @var array<int, string>
      */
-    private WeakMap $keys;
-
-    public function __construct()
-    {
-        $this->keys = new WeakMap();
-    }
+    private array $keys = [];
 
     /**
      * The binary key of an AST object and everything inside it.
      */
     public function of(object $object): string
     {
-        return $this->keys[$object] ??= $this->key($object);
+        try {
+            return $this->cached($object);
+        } finally {
+            $this->keys = [];
+        }
     }
 
     /**
@@ -58,12 +58,31 @@ final class NodeKeys
      */
     public function inputs(array $inputs): array
     {
+        try {
+            return $this->replaced($inputs);
+        } finally {
+            $this->keys = [];
+        }
+    }
+
+    /**
+     * @param array<array-key, DecodedValue> $inputs
+     *
+     * @return array<array-key, DecodedValue>
+     */
+    private function replaced(array $inputs): array
+    {
         $out = [];
         foreach ($inputs as $at => $item) {
-            $out[$at] = $item instanceof Node ? [self::KEYED, $this->of($item)] : (is_array($item) ? $this->inputs($item) : $item);
+            $out[$at] = $item instanceof Node ? [self::KEYED, $this->cached($item)] : (is_array($item) ? $this->replaced($item) : $item);
         }
 
         return $out;
+    }
+
+    private function cached(object $object): string
+    {
+        return $this->keys[spl_object_id($object)] ??= $this->key($object);
     }
 
     private function key(object $object): string
@@ -118,6 +137,6 @@ final class NodeKeys
             return 'x' . spl_object_id($value);
         }
 
-        return 'o' . $this->of($value);
+        return 'o' . $this->cached($value);
     }
 }

@@ -83,6 +83,13 @@ final class InlineCloser implements InlineLeaves
     /**
      * Set in a parse that writes positions only inside claimable nodes; read inline, as this runs once per node.
      */
+    /**
+     * The builder types that take `$textPositions`.
+     *
+     * @var array<string, true>
+     */
+    private const TEXT_TYPES = ['text' => true, 'soft_break' => true];
+
     private ?ClaimScope $scope;
 
     /**
@@ -150,7 +157,8 @@ final class InlineCloser implements InlineLeaves
             $closed[] = $child;
         }
 
-        $pos = $node->start < 0 || $this->positions === null ? null : $this->positions->typedPosition($node->start, $node->end);
+        $positions = isset(self::TEXT_TYPES[$node->type]) ? $this->textPositions : $this->positions;
+        $pos = $node->start < 0 || $positions === null ? null : $positions->typedPosition($node->start, $node->end);
 
         return $this->closed($node, null, $pos, $closed);
     }
