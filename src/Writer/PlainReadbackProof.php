@@ -26,6 +26,8 @@ use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
+use ReflectionClass;
+use ReflectionProperty;
 
 /**
  * A small closed grammar whose canonical spelling has one readback. The proof deliberately rejects any source whose
@@ -37,12 +39,12 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
  */
 final class PlainReadbackProof
 {
-    private NodeRead $read;
-
-    public function __construct()
-    {
-        $this->read = new NodeRead();
-    }
+    /**
+     * Declared public fields of each typed node class.
+     *
+     * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, list<\ReflectionProperty>>
+     */
+    private array $properties = [];
 
     public function proves(Document $tree, string $source): bool
     {
@@ -250,8 +252,13 @@ final class PlainReadbackProof
      */
     private function plain(Node $node, array $fields): bool
     {
-        foreach ($this->read->fieldNames($node) as $field) {
-            if ($field !== 'type' && !in_array($field, $fields, true)) {
+        $class = $node::class;
+        $this->properties[$class] ??= (new ReflectionClass($class))->getProperties(ReflectionProperty::IS_PUBLIC);
+        foreach ($this->properties[$class] as $property) {
+            if (
+                !in_array($property->getName(), $fields, true)
+                && (!$property->isInitialized($node) || $property->getValue($node) !== null)
+            ) {
                 return false;
             }
         }
