@@ -256,9 +256,7 @@ Fields: `string $name`, `string $value`.
 
 ### `MarkupCarve\Carve\Option\StandardRenderer`
 
-Class. A standard extension renderer, optionally configured with a mode or locale.
-
-Fields: `?string $mode`, `?string $locale`.
+Class. The standard renderer of a catalog extension registered by name (C2-T-010). A render mode or locale is an argument of the extension's bundle: `Tabs::bundle(TabsMode::Aria)`, `CodeGroup::bundle(TabsMode::Aria)`, `Citations::bundle(CitationMode::AuthorDate)`, `SmartQuotes::bundle('de')`.
 
 ### `MarkupCarve\Carve\Option\UrlPolicy`
 
@@ -3303,6 +3301,10 @@ Class. What a matcher receives for the core node it claims (C2-X-007, C2-X-009, 
 - `divAttrs(?Attributes $attrs): ?Attributes`: C2-X-024: the attributes of a named div without its name class.
 - `fallbackInlines(bool $bare = false): array`: The claimed inline content as a fallback can hold it: each core inline extension in it, at any depth, becomes the span the renderer writes for it (C2-X-022, C2-A-124). Empty for a claim of another form. `$bare` writes the span with only its `ext-NAME` class, as the glossary term of 0.1 does.
 
+### `MarkupCarve\Carve\Extension\ClaimName`
+
+Class. The claim names of the standard extensions, the keys of `Option\Renderers` and of a host renderer that replaces a standard one (C2-T-010, `data/extensions.json`). `Name` lists the catalog factories under their configuration names.
+
 ### `MarkupCarve\Carve\Extension\ClaimTransform`
 
 Interface. C2-X-005 to C2-X-016: turns the core node a matcher claims into an extension node, or declines with null.
@@ -3455,7 +3457,7 @@ Enum. The chip shape of `ColorSwatch::bundle()`.
 
 Class. The standard extensions `carve.tabs` and `carve.tab` (C2-X-039 to C2-X-048).
 
-- `static bundle(?TabsMode $mode = null): Bundle`: The registrations of `carve.tab` and `carve.tabs`; a mode adds the tabs renderer, null keeps the fallback.
+- `static bundle(TabsMode $mode = \MarkupCarve\Carve\Extension\TabsMode::Css): Bundle`: The registrations of `carve.tab` and `carve.tabs` with the tabs renderer in `$mode`; the static channel writes every panel. `Tabs::bundle()->withoutRenderers()` keeps the fallback.
 
 ### `MarkupCarve\Carve\Extension\DocumentTransform`
 

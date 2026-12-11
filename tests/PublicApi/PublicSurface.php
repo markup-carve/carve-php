@@ -320,6 +320,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Extension\ExtensionProvider' => 'extension',
         'MarkupCarve\Carve\Extension\ExtensionDefinition' => 'extension',
         'MarkupCarve\Carve\Extension\Claim' => 'extension',
+        'MarkupCarve\Carve\Extension\ClaimName' => 'extension',
         'MarkupCarve\Carve\Extension\ClaimTransform' => 'extension',
         'MarkupCarve\Carve\Extension\NodeExporter' => 'extension',
         'MarkupCarve\Carve\Extension\NodeRenderer' => 'extension',

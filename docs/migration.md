@@ -215,8 +215,8 @@ $document = Carve::decodeTree($json, new Options()); // a readonly Document
 | `['adapter' => 'tiptap']` | `Adapter::Tiptap` |
 | `['platforms' => ['github']]` | `platforms: [Platform::Github]` |
 | `['rules' => ['x' => 'off']]` | `rules: ['x' => RuleState::Off]`; a boolean is refused |
-| `['renderers' => ['carve.tabs' => ['standard' => ['mode' => 'aria']]]]` | `renderers: new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')])` |
-| `['renderers' => ['carve.toc' => 'standard']]` | `renderers: new Renderers(['carve.toc' => new StandardRenderer()])` |
+| `['renderers' => ['carve.tabs' => ['standard' => ['mode' => 'aria']]]]` | `extensions: [Tabs::bundle(TabsMode::Aria)]`; likewise `CodeGroup::bundle(TabsMode::Aria)`, `Citations::bundle(CitationMode::AuthorDate)`, `SmartQuotes::bundle('de')` |
+| `['renderers' => ['carve.toc' => 'standard']]` | `renderers: new Renderers([ClaimName::TOC => new StandardRenderer()])` |
 | `['includes' => ['resolver' => $r, 'depth' => 4]]` | `includes: new Includes($r, depth: 4)`; `$r` is an `IncludeResolver` or a closure from `IncludeRequest` to `IncludeResponse` |
 | `['urlPolicy' => ['deny' => ['javascript']]]` | `urlPolicy: new UrlPolicy(deny: ['javascript'])` |
 | `['extensions' => ['carve.tabs']]` | `extensions: [Tabs::bundle()]`, a bundle such as `Details::bundle()`, or a catalog name such as `Name::Details`; a string is refused |
@@ -516,7 +516,7 @@ typed values instead of arrays and strings.
 | `Navigation::headingPermalinks()`, `headingNumbers()`, `headingReference()`, `externalLinks()`, `linkPolicy()`, `autolink()`, `tableOfContents()`, `tocPlacement()` returning an `ExtensionDefinition` | each returns a `Bundle`; pass it in `extensions` as before |
 | `headingNumbers(crossref: 'number-title')` | `crossref: CrossReference::NumberTitle` (`Number`, `NumberTitle`, `Title`) |
 | `tableOfContents(listType: 'ol', position: 'bottom')` | `listType: TocListType::Ol, position: TocPosition::Bottom` |
-| `Tabs::extensions(true, 'aria')`, `Tabs::extensions()` | `Tabs::bundle(TabsMode::Aria)`, `Tabs::bundle()` (claims only, no renderer) |
+| `Tabs::extensions(true, 'aria')`, `Tabs::extensions()` | `Tabs::bundle(TabsMode::Aria)`, `Tabs::bundle()->withoutRenderers()` (claims only, no renderer) |
 | `CodeGroup::bundle('aria')` | `CodeGroup::bundle(TabsMode::Aria)` |
 | `ColorSwatch::bundle('after', 'round')` | `ColorSwatch::bundle(SwatchPosition::After, SwatchShape::Round)` |
 | `Name::...->create($options)` returning a list | returns one `Bundle`; drop the `...` spread in `extensions`. A configuration value for an enum parameter is its case value (`'list_type' => 'ol'`) |

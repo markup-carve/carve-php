@@ -676,7 +676,8 @@ final readonly class Options extends OptionSelection
     }
 
     /**
-     * A standard extension by name; with a standard `carve.cite` renderer, citations take the renderer's mode.
+     * A standard extension by name; with a standard `carve.cite` renderer, citations run their transform on the
+     * definition, as the catalog row does (C2-X-058).
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
@@ -686,7 +687,7 @@ final readonly class Options extends OptionSelection
     {
         $renderer = $this->renderers->byName[Citations::CITE] ?? null;
         if ($name === Name::Citations && $renderer instanceof StandardRenderer) {
-            return Citations::standardDefinitions(CitationMode::tryFrom($renderer->mode ?? '') ?? CitationMode::Numbered);
+            return Citations::standardDefinitions(CitationMode::Numbered);
         }
         try {
             return [$name->create()];

@@ -34,6 +34,6 @@ extensions) and `php-collective/djot`, both optional (see the [library guide](RE
 `Include\FileResolver::forRoot($root)` (or a closure from `IncludeRequest` to `IncludeResponse`) and the lowered limits `depth`, `bytes` and `maxDiagnostics` (include failures kept, at most 100).
 
 Extensions are passed as `ExtensionDefinition` or `ExtensionProvider` objects in the `extensions` option.
-`Extension\Tabs::bundle()` gives the standard tabs claims. Register `carve.tabs` by name and pass
-`renderers: new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')])` for accessible tab controls; the default `css`
-mode uses radio controls. `Tabs::bundle(TabsMode::Aria)` registers that renderer directly.
+`Extension\Tabs::bundle()` registers the standard tabs claims with their renderer; the default `TabsMode::Css` writes
+radio controls, `Tabs::bundle(TabsMode::Aria)` accessible tab controls. A render mode or locale is an argument of the
+extension's bundle; `renderers` keys standard and host renderers by the claim names of `Extension\ClaimName`.

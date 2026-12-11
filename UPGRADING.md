@@ -164,6 +164,23 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
     In 0.2.0 `children` was empty. A reference or footnote inside a spoiler now resolves on every path, from source,
     from a parsed tree and from a decoded tree, and a spoiler nested in a spoiler renders as a spoiler. A host
     renderer for `carve.spoiler` that read `fallback` reads `children` instead.
+19. **Render modes.** A render mode or locale is an argument of the extension's bundle; `StandardRenderer` takes no
+    arguments and only gives a catalog extension registered by name its standard renderer. `Tabs::bundle()` now
+    includes the tabs renderer in `TabsMode::Css`; `Tabs::bundle()->withoutRenderers()` keeps the fallback. Renderer
+    keys are the constants of `Extension\ClaimName` (`ClaimName::TABS`, `ClaimName::TOC`, ...).
+
+    ```php
+    // Before
+    new Options(extensions: [Tabs::bundle()], renderers: new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')]));
+    new Options(extensions: [Name::SmartQuotes], renderers: new Renderers(['carve.smartQuotes' => new StandardRenderer(locale: 'de')]));
+    // After
+    new Options(extensions: [Tabs::bundle(TabsMode::Aria)]);
+    new Options(extensions: [SmartQuotes::bundle('de')]);
+    ```
+
+    `CodeGroup::bundle(TabsMode::Aria)` replaces the `carve.codeGroup` mode. For an author-date style, register
+    `Citations::bundle(CitationMode::AuthorDate)` and pass its `transforms()` to `renderWithDocumentTransforms()`;
+    `Name::Citations` with `new Renderers([ClaimName::CITE => new StandardRenderer()])` stays the numbered style.
 
 ## Source ranges, codes and the layout argument (carve#8042)
 

@@ -120,28 +120,15 @@ final class OptionArrays
     }
 
     /**
-     * @return array<string, \MarkupCarve\Carve\Extension\NodeRenderer|Closure|string|array{standard: array{mode: string}|array{locale: string}}>
+     * @return array<string, \MarkupCarve\Carve\Extension\NodeRenderer|Closure|string>
      */
     public function renderers(Renderers $renderers): array
     {
         $out = [];
         foreach ($renderers->byName as $name => $renderer) {
-            $out[$name] = $renderer instanceof StandardRenderer ? $this->standardRenderer($renderer) : $renderer;
+            $out[$name] = $renderer instanceof StandardRenderer ? 'standard' : $renderer;
         }
 
         return $out;
-    }
-
-    /** @return string|array{standard: array{mode: string}|array{locale: string}} */
-    private function standardRenderer(StandardRenderer $renderer): string|array
-    {
-        if ($renderer->mode !== null) {
-            return ['standard' => ['mode' => $renderer->mode]];
-        }
-        if ($renderer->locale !== null) {
-            return ['standard' => ['locale' => $renderer->locale]];
-        }
-
-        return 'standard';
     }
 }

@@ -11,27 +11,31 @@ has any. `Bundle::merge(...)` combines bundles, and two claims of one name fail 
 Every name of the catalog can also be passed as a string in `extensions`. A name with a matcher, as
 `carve.codeGroup` or `carve.fencedRender.d2`, writes its fallback without a renderer. A name marked `transform`
 (C2-X-072), as `carve.headingPermalinks` or `carve.toc`, runs its document transform with its default options.
-Named `carve.tabs` accepts a host renderer option:
+`Tabs::bundle()` registers `carve.tab` and `carve.tabs` with the tabs renderer; its `TabsMode` argument picks the
+output:
 
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Tabs;
-use MarkupCarve\Carve\Option\Renderers;
-use MarkupCarve\Carve\Option\StandardRenderer;
+use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Options;
 
 $source = ":::: tabs\n::: tab \"First\"\nHello.\n:::\n::::\n";
-Carve::render($source, new Options(
-    extensions: [Tabs::bundle()],
-    renderers: new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')]),
-));
+Carve::render($source, new Options(extensions: [Tabs::bundle(TabsMode::Aria)]));
 ```
 
-`mode` defaults to `css`; `aria` writes a tablist with buttons and named panels. Both modes keep authored
-`role`, `aria-label` and `aria-labelledby` on the wrapper before generated defaults.
+`TabsMode::Css`, the default, writes radio controls; `TabsMode::Aria` writes a tablist with buttons and named panels.
+Both modes keep authored `role`, `aria-label` and `aria-labelledby` on the wrapper before generated defaults.
+`Tabs::bundle()->withoutRenderers()` registers the claims only, so each tab group writes its fallback.
+`CodeGroup::bundle(TabsMode::Aria)` switches code groups the same way.
 
-Named `carve.smartQuotes` takes `locale`, one of the 20 locales of its row with `en` the default, for the quote
-glyphs of smart typography: `new Renderers(['carve.smartQuotes' => new StandardRenderer(locale: 'de')])` (C2-X-075).
+`SmartQuotes::bundle('de')` takes one of the 20 locales of its row, `en` by default, for the quote glyphs of smart
+typography (C2-X-075). `Citations::bundle(CitationMode::AuthorDate)` picks the citation style (see
+[citations](#glossary-index-and-citations)). A render mode or locale is always a bundle argument; `StandardRenderer` takes none.
+
+`Option\Renderers` is keyed by claim name. `Extension\ClaimName` holds the name of every standard claim
+(`ClaimName::TOC` is `carve.toc`), so `new Renderers([ClaimName::TOC => new StandardRenderer()])` gives a named
+catalog extension its standard renderer and `new Renderers([ClaimName::TABS => $myRenderer])` replaces one.
 
 On the command line, `--extensions` registers named standard extensions on `render`, `ast`, `lint` and `fmt`, and
 `render` gives each its standard renderer; `--extension-options` sets the renderer options (C2-T-010):

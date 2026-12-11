@@ -149,15 +149,15 @@ final class TypedOptionsStageBTest extends TestCase
 
     public function testRendererAndPhpImportCompanionsValidateTheirOwnFields(): void
     {
-        $renderers = new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')]);
-        self::assertSame(['carve.tabs' => ['standard' => ['mode' => 'aria']]], (new OptionArrays())->renderers($renderers));
+        $renderers = new Renderers(['carve.toc' => new StandardRenderer()]);
+        self::assertSame(['carve.toc' => 'standard'], (new OptionArrays())->renderers($renderers));
         self::assertSame(ImportFormat::Markdown, (new PhpImport(
             from: ImportFormat::Markdown,
             preserveHeadingIds: ['published-id'],
         ))->from);
 
         try {
-            new Renderers(['carve.tabs' => new StandardRenderer(mode: 'invalid')]);
+            new Renderers(['carve.unknown' => new StandardRenderer()]);
             self::fail('expected an invalid renderer refusal');
         } catch (CarveOptionError $error) {
             self::assertSame('/renderers', $error->path);
