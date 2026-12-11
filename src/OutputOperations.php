@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
-use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Extension\Extensions;
@@ -26,8 +25,6 @@ use MarkupCarve\Carve\Inline\LinkKeysByFile;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
-use MarkupCarve\Carve\Layout\SidecarReader;
-use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\Option\ImportFormat;
@@ -42,7 +39,6 @@ use MarkupCarve\Carve\Writer\WriteResult;
 use function array_key_exists;
 use function count;
 use function in_array;
-use function is_array;
 use function is_string;
 
 /**
@@ -234,60 +230,6 @@ trait OutputOperations
         }
 
         return $out;
-    }
-
-    /**
-     * C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
-     * A successful call returns the canonical Carve source string.
-     *
-     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree A tree, or the decoded AST JSON of `toJson()`.
-     * @param \MarkupCarve\Carve\Layout\Layout|array<string, mixed>|null $layout The sidecar (C2-L-046), read and refused as
-     *   C2-L-058 says; null writes the defaults (C2-L-015).
-     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
-     *
-     * @return string
-     */
-    public static function write(Node|array $tree, Layout|array|null $layout = null, TypedOptions|array $options = []): string
-    {
-        $input = $options instanceof TypedOptions ? (new OptionsConverter($options))->toFormatArray() : self::normalize($options);
-        $tree = self::writerTree($tree);
-
-        return Writer::write($tree, self::sidecar($tree, $layout), $input);
-    }
-
-    /**
-     * `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
-     *
-     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|array<string, mixed>|null $layout
-     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
-     *
-     * @return \MarkupCarve\Carve\Writer\WriteResult
-     */
-    public static function writeWithDiagnostics(
-        Node|array $tree,
-        Layout|array|null $layout = null,
-        TypedOptions|array $options = [],
-    ): WriteResult {
-        $input = $options instanceof TypedOptions ? (new OptionsConverter($options))->toFormatArray() : self::normalize($options);
-        $tree = self::writerTree($tree);
-
-        return Writer::writeWithDiagnostics($tree, self::sidecar($tree, $layout), $input);
-    }
-
-    /**
-     * C2-W-001: the write calls read a supplied sidecar against the tree they write.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|array<mixed>|null $layout
-     */
-    private static function sidecar(Document $tree, Layout|array|null $layout): ?Layout
-    {
-        $reader = new SidecarReader(new TreeSlots($tree));
-
-        return is_array($layout)
-            ? $reader->json((string)json_encode($layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))
-            : $reader->read($layout);
     }
 
     /**
