@@ -347,8 +347,10 @@ trait WriteCandidateAndSourceRules
         $previous = null;
         foreach ($children as $child) {
             // A brace before a pair can change the pair's first form in the Stage B comparison.
-            if ($previous instanceof ReadonlyText && str_ends_with($previous->value, '{')
-                && ($child instanceof Emphasis || $child instanceof Strong)) {
+            if (
+                $previous instanceof ReadonlyText && str_ends_with($previous->value, '{')
+                && ($child instanceof Emphasis || $child instanceof Strong)
+            ) {
                 return true;
             }
             if (isset(self::PAIRED_CLASSES[$child::class])) {
