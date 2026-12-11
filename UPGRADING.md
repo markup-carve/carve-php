@@ -416,3 +416,13 @@ These changes land with the freeze of the extension host in 0.2.1.
   (C2-T-074, C2-T-075).
 - `Carve::smartTypographyTree()` returns a copy of a tree with literal Unicode punctuation in its prose text
   (C2-T-061).
+
+### ProseMirror attribute and mark reports
+
+`MappingEntry::declared()` and `MappingEntry::custom()` now take an `ignoredAttributes` list. Declare view-only editor attributes there; duplicate names and names also kept in `attributes` are option errors. For example, before an editor's `textStyle` mark reported its `fontSize` as an undeclared attribute. Now it can declare the omission explicitly:
+
+```php
+$entry = MappingEntry::declared(Placement::Inline, 'text-style', ['color'], ignoredAttributes: ['fontSize']);
+```
+
+`ProseMirrorToCarve::ignoredAttributes()` and `ProseMirrorTree::$ignoredAttributes` return `IgnoredAttribute` objects. Change `$finding['type']` to `$finding->nodeType` and `$finding['value']` to `$finding->value->json` (JSON text). `carveTypeFor('tableHeader')` now returns `NodeType::TableCell` instead of `'table_cell'`; `proseMirrorNames()` has `NodeType` values too. The default bridge maps Tiptap `strike` and `link` marks, and it emits each mark type only once on a text range.

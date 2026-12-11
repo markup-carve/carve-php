@@ -56,11 +56,14 @@ trait ProseMirrorRendererNodes
      */
     private function mappedMarks(array $pm, MappingEntry $entry, string $position, array $marks): array
     {
-        if ($position === 'inline' && !array_key_exists('marks', $pm) && ($entry->marks || $entry->content || isset($pm['content']))) {
+        if ($position !== 'inline') {
+            return $pm;
+        }
+        if ($entry->marks || $entry->content || isset($pm['content'])) {
             return $this->withMarks($pm, $marks);
         }
 
-        return $pm;
+        return isset($pm['marks']) ? $this->withMarks($pm, []) : $pm;
     }
 
     /**
@@ -154,9 +157,24 @@ trait ProseMirrorRendererNodes
      */
     private function withMarks(array $pm, array $marks): array
     {
-        if ($marks !== []) {
-            $pm['marks'] = $marks;
+        if (!isset($pm['marks'])) {
+            if ($marks !== []) {
+                $pm['marks'] = $marks;
+            }
+
+            return $pm;
         }
+        $seen = [];
+        $unique = [];
+        foreach ([...Kit::nodes($pm['marks']), ...$marks] as $mark) {
+            $type = Kit::str($mark['type'] ?? null);
+            if (strlen($type) === 0 || isset($seen[$type])) {
+                continue;
+            }
+            $seen[$type] = true;
+            $unique[] = $mark;
+        }
+        $pm['marks'] = $unique;
 
         return $pm;
     }

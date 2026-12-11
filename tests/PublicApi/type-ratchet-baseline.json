@@ -1,6 +1,6 @@
 {
     "source": {
-        "mixed": 2255,
+        "mixed": 2253,
         "undocumented_array": 515,
         "static_methods": 2650,
         "static_properties": 51,
@@ -8,7 +8,7 @@
         "files_over_800_lines": 15
     },
     "public": {
-        "mixed": 13,
+        "mixed": 12,
         "undocumented_array": 0,
         "static_methods": 101,
         "static_properties": 0

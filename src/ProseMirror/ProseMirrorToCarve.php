@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\CarveTreeError;
@@ -116,7 +117,7 @@ final class ProseMirrorToCarve
     private const STOCK = ['link' => ['target' => '_blank', 'rel' => 'noopener noreferrer nofollow']];
 
     /**
-     * @var array<array{path: string, type: string, attribute: string, value: mixed}>
+     * @var list<\MarkupCarve\Carve\ProseMirror\IgnoredAttribute>
      */
     private array $ignored = [];
 
@@ -186,7 +187,7 @@ final class ProseMirrorToCarve
      * The attributes the last `toTree()` or `convert()` did not read, each with the JSON pointer of its node or mark in
      * the saved document. A host that must not lose editor state can refuse a save when this is not empty.
      *
-     * @return array<array{path: string, type: string, attribute: string, value: mixed}>
+     * @return list<\MarkupCarve\Carve\ProseMirror\IgnoredAttribute>
      */
     public function ignoredAttributes(): array
     {
@@ -197,7 +198,7 @@ final class ProseMirrorToCarve
      * The Carve tree type of a ProseMirror node or mark name of the kit, or null when the kit does not map it.
      * `carveBlock` and `carveInline` carry a whole node of any type and give null.
      */
-    public static function carveTypeFor(string $proseMirrorName): ?string
+    public static function carveTypeFor(string $proseMirrorName): ?NodeType
     {
         return self::proseMirrorNames()[$proseMirrorName] ?? null;
     }
@@ -205,7 +206,7 @@ final class ProseMirrorToCarve
     /**
      * Every ProseMirror node and mark name the kit maps to one Carve tree type, as name => tree type.
      *
-     * @return array<string, string>
+     * @return array<string, \MarkupCarve\Carve\Ast\NodeType>
      */
     public static function proseMirrorNames(): array
     {
@@ -219,7 +220,7 @@ final class ProseMirrorToCarve
             $out[$name] = $tree;
         }
 
-        return $out + [
+        $out += [
             'codeBlock' => 'code_block',
             'horizontalRule' => 'thematic_break',
             'bulletList' => 'list',
@@ -241,6 +242,8 @@ final class ProseMirrorToCarve
             'carveMath' => 'math',
             'carveFootnoteRef' => 'footnote_ref',
         ];
+
+        return array_map(NodeType::from(...), $out);
     }
 
     /**
@@ -382,7 +385,7 @@ final class ProseMirrorToCarve
     {
         $saved = $this->savedTree($doc);
 
-        return new ProseMirrorTree($this->read($saved['tree']), $saved['origins'], $saved['pointers']);
+        return new ProseMirrorTree($this->read($saved['tree']), $saved['origins'], $saved['pointers'], $this->ignored);
     }
 
     /**

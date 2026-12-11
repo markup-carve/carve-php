@@ -16,11 +16,13 @@ final readonly class ProseMirrorTree
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param array<int|null> $origins
      * @param array<string, string> $pointers
+     * @param list<\MarkupCarve\Carve\ProseMirror\IgnoredAttribute> $ignoredAttributes
      */
     public function __construct(
         public Document $tree,
         public array $origins,
         public array $pointers,
+        public array $ignoredAttributes,
     ) {
     }
 }
