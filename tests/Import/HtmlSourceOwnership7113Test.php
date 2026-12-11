@@ -62,6 +62,14 @@ final class HtmlSourceOwnership7113Test extends TestCase
             '<html><body onclick=x>x</body><!doctype x></html>', 'import-attribute-dropped', 'body', 6, 30,
         ];
 
+        yield 'body closer before bogus processing instruction' => [
+            '<html><body onclick=b>x</body></html><?pi>', 'import-attribute-dropped', 'body', 6, 30,
+        ];
+
+        yield 'body closer before bogus declaration' => [
+            '<html><body onclick=b>x</body></html><!x>', 'import-attribute-dropped', 'body', 6, 30,
+        ];
+
         yield 'duplicate body closer follows reference importer' => [
             '<html><body onclick=x>x</body></body></html>', 'import-attribute-dropped', 'body', 6, 37,
         ];
@@ -77,6 +85,32 @@ final class HtmlSourceOwnership7113Test extends TestCase
         yield 'foreign font breakout' => [
             '<svg><font color=red><script><p onclick=x></script></font></svg><p onclick=y>ok</p>',
             'import-attribute-dropped', 'p', 64, 83,
+        ];
+
+        yield 'MathML annotation without HTML encoding breaks out' => [
+            '<math onclick=m><annotation-xml><p onclick=x>X</annotation-xml></math><p onclick=y>Y</p>',
+            'import-attribute-dropped', 'p', 32, 70,
+        ];
+
+        yield 'MathML annotation plain encoding breaks out' => [
+            '<math onclick=m><annotation-xml encoding="text/plain"><div onclick=x>X</annotation-xml></math><div onclick=y>Y</div>',
+            'import-attribute-dropped', 'div', 54, 116,
+        ];
+
+        yield 'MathML annotation HTML encoding keeps foreign parent' => [
+            '<math onclick=m><annotation-xml encoding="text/html"><p onclick=x>X</p></annotation-xml></math><p onclick=y>Y</p>',
+            'import-attribute-dropped', 'p', 95, 113,
+        ];
+
+        yield 'MathML annotation uses first encoding attribute' => [
+            '<math><annotation-xml encoding=text/plain encoding=text/html><p onclick=x>X</annotation-xml></math><p onclick=y>Y</p>',
+            'import-attribute-dropped', 'p', 61, 99,
+        ];
+
+        yield 'MathML annotation ignores encoding text in another attribute' => [
+            '<math><annotation-xml data-x=" encoding=text/html" encoding=text/plain><p onclick=x>X'
+                . '</annotation-xml></math><p onclick=y>Y</p>',
+            'import-attribute-dropped', 'p', 71, 109,
         ];
 
         yield 'foreign non-breakout' => ['<svg><section>x</section></svg>', 'import-element-dropped', 'svg', 0, 31];
