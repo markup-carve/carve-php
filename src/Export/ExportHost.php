@@ -12,11 +12,11 @@ use Closure;
 final class ExportHost
 {
     /**
-     * @param string $target
+     * @param \MarkupCarve\Carve\Export\ExportTarget $target
      * @param \Closure(): string $fallback
      */
     public function __construct(
-        public readonly string $target,
+        public readonly ExportTarget $target,
         private readonly Closure $fallback,
     ) {
     }

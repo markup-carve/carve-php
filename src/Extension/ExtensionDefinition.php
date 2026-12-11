@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use Closure;
 use MarkupCarve\Carve\CarveOptionError;
-use function in_array;
+use MarkupCarve\Carve\Export\ExportTarget;
 
 /**
  * The registration of an extension (C2-X-001, C2-X-002, C2-X-033): its qualified name and version, the slots in the
@@ -46,10 +46,13 @@ final class ExtensionDefinition
      *   extension registers; `render()` runs it, in registration order, on the render view. A closure has the shape of
      *   `ViewTransform::transform()`.
      * @param array<string, \MarkupCarve\Carve\Extension\NodeExporter|\Closure> $exporters Target-specific output of this
-     *   registered extension; a closure has the shape of `NodeExporter::export()`. Other targets write its core fallback.
+     *   registered extension, keyed by an `ExportTarget` value; a closure has the shape of `NodeExporter::export()`.
+     *   Other targets write its core fallback.
      * @param string|null $apostrophe C2-I-105: the glyph of the apostrophe while `quotes` is set; `’` when it is not
      *   given (C2-X-075).
      * @param bool $trustedRaw C2-X-086: the host vouches for the `Raw` output nodes of both renderers.
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     public function __construct(
         public readonly string $name,
@@ -73,6 +76,11 @@ final class ExtensionDefinition
         $this->documentTransform = $documentTransform instanceof Closure
             ? new ClosureViewTransform($documentTransform)
             : $documentTransform;
+        foreach (array_keys($exporters) as $target) {
+            if (ExportTarget::tryFrom((string)$target) === null) {
+                throw new CarveOptionError('exporters', 'unknown export target ' . $target, below: '/' . $target);
+            }
+        }
         $this->exporters = array_map(
             static fn (NodeExporter|Closure $exporter): NodeExporter => $exporter instanceof Closure
                 ? new ClosureExporter($exporter) : $exporter,
@@ -154,21 +162,16 @@ final class ExtensionDefinition
     }
 
     /**
-     * Register an exporter for one built-in target. Its output is trusted host text.
+     * Register an exporter for one export target. Its output is trusted host text.
      *
-     * @param string $target `markdown`, `plain` or `ansi`.
+     * @param \MarkupCarve\Carve\Export\ExportTarget $target
      * @param \MarkupCarve\Carve\Extension\NodeExporter|\Closure $exporter A closure has the shape of
      *   `NodeExporter::export()`: it gets the readonly node.
-     *
-     * @throws \MarkupCarve\Carve\CarveOptionError
      */
-    public function withExporter(string $target, NodeExporter|Closure $exporter): self
+    public function withExporter(ExportTarget $target, NodeExporter|Closure $exporter): self
     {
-        if (!in_array($target, ['markdown', 'plain', 'ansi'], true)) {
-            throw new CarveOptionError('target', 'unknown extension export target ' . $target);
-        }
         $exporters = $this->exporters;
-        $exporters[$target] = $exporter;
+        $exporters[$target->value] = $exporter;
 
         return new self(
             $this->name,

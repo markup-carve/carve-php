@@ -263,9 +263,9 @@ Options: `smartTypography` (default `true`: the glyph of smart punctuation; `fal
 `strictLosses` (throw `Export\CarveExportError` with the `diagnostics` instead of returning a result that lost
 something) and `urlPolicy` (`['deny' => [...]]` or `['allow' => [...]]`; a denied destination is written empty and
 reported). `extensions` accepts the same registrations and bundles as `parse`. A registration can use
-`withExporter('markdown', $callback)`, `withExporter('plain', $callback)` or `withExporter('ansi', $callback)`.
-The callback receives the resolved readonly extension node and an `Export\ExportHost`; `$host->target` names the
-current target and `$host->fallback()` writes the node's core fallback through that target. An object implementing
+`withExporter(ExportTarget::Markdown, $callback)`, `ExportTarget::Plain` or `ExportTarget::Ansi` (the
+`Export\ExportTarget` enum). The callback receives the resolved readonly extension node and an `Export\ExportHost`;
+`$host->target` is the `ExportTarget` being written and `$host->fallback()` writes the node's core fallback through that target. An object implementing
 `Extension\NodeExporter` (`export(Node $node, ExportHost $host): string`) works in place of the closure. Its returned text replaces
 the fallback for that target. A target without a callback still writes the core fallback. An unknown option
 throws `CarveOptionError`.
@@ -410,6 +410,9 @@ $tree = Carve::parse("a\n\nb\n");
 assert(Carve::writeTo('html', $tree, null, $registry) === "<p>a</p>\n<p>b</p>");
 assert(Carve::writeTo('count', $tree, null, $registry) === '2');
 ```
+
+The `target` of `writeTo()` and of a registry stays a string, since a host may register its own targets; the
+built-in export targets are the values of `Export\ExportTarget`, which only the engine's exporters may register.
 
 ## Host helpers
 

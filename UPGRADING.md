@@ -206,6 +206,19 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
     new Options(labels: new Labels(endnotes: 'Notes', extensions: ['carve.details' => 'More']));
     $label = $host->labels->tabsGroup;
     ```
+22. **Export targets.** `ExtensionDefinition::withExporter()` takes an `Export\ExportTarget` case (`Markdown`, `Plain`,
+    `Ansi`) instead of a string, and `ExportHost::$target` is that case. The `exporters` constructor argument stays
+    keyed by the target value and refuses an unknown key with `CarveOptionError`. `Carve::writeTo()` keeps a string
+    target, because hosts register their own targets on a `WriterRegistry`.
+
+    ```php
+    // Before
+    $definition->withExporter('markdown', $exporter);
+    if ($host->target === 'ansi') { /* ... */ }
+    // After
+    $definition->withExporter(ExportTarget::Markdown, $exporter);
+    if ($host->target === ExportTarget::Ansi) { /* ... */ }
+    ```
 
 ## Source ranges, codes and the layout argument (carve#8042)
 

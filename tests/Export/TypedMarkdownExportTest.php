@@ -12,6 +12,7 @@ use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportHost;
+use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownExport;
@@ -267,10 +268,10 @@ final class TypedMarkdownExportTest extends TestCase
             transform: $transform,
         );
         $typed = $definition->withExporter(
-            'markdown',
+            ExportTarget::Markdown,
             static fn (InlineExtension $node, ExportHost $host): string => '[[' . $node->name . '|' . $host->fallback() . ']]',
         );
-        $object = $definition->withExporter('markdown', new class implements NodeExporter {
+        $object = $definition->withExporter(ExportTarget::Markdown, new class implements NodeExporter {
             public function export(TypedNode $node, ExportHost $host): string
             {
                 return 'object';

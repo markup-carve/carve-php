@@ -302,7 +302,9 @@ final class Exporter
             return $fallback();
         }
 
-        return $exporter->export((new TypedNodeMap($this->texts))->typed($node), new ExportHost($this->target, $fallback));
+        $host = new ExportHost(ExportTarget::from($this->target), $fallback);
+
+        return $exporter->export((new TypedNodeMap($this->texts))->typed($node), $host);
     }
 
     /**

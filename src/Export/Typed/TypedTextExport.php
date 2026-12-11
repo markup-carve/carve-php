@@ -45,6 +45,7 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\AnsiText;
+use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\ExportText;
 use MarkupCarve\Carve\Html\Typed\TypedIncludeText;
 use MarkupCarve\Carve\Option\HeadingIds;
@@ -132,7 +133,7 @@ final class TypedTextExport
             $losses->standIns($copies);
             $scan = $this->scan($doc, $nodes);
         }
-        $this->exporters = new TypedExporters($this->o, $this->target->value);
+        $this->exporters = new TypedExporters($this->o, ExportTarget::from($this->target->value));
         $this->inline = new TypedTextInlines($this->o, $this->target, $doc, $scan->footnotes, $losses, $nodes, $this->exporters);
         $this->inline->abbreviationDefs = $scan->abbreviationDefs;
         if ($uses || $scan->snippetDefinitions || $nodes->extensions) {

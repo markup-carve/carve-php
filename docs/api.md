@@ -3295,7 +3295,7 @@ Class. The registration of an extension (C2-X-001, C2-X-002, C2-X-033): its qual
 - `withRenderer(NodeRenderer|Closure $renderer): ExtensionDefinition`: The same registration with a renderer.
 - `withoutRenderers(): ExtensionDefinition`: The same registration without its renderers, so its nodes write the fallback (C2-X-035).
 - `withBuildTimeRenderer(NodeRenderer|Closure $renderer): ExtensionDefinition`: Register the renderer used only in static mode (C2-X-052).
-- `withExporter(string $target, NodeExporter|Closure $exporter): ExtensionDefinition`: Register an exporter for one built-in target. Its output is trusted host text.
+- `withExporter(ExportTarget $target, NodeExporter|Closure $exporter): ExtensionDefinition`: Register an exporter for one export target. Its output is trusted host text.
 
 ### `MarkupCarve\Carve\Extension\Claim`
 
@@ -3660,6 +3660,14 @@ Enum. The configuration names of the extensions a host can switch on, as the fra
 Class. The current target's core fallback writer for a registered extension.
 
 - `fallback(): string`
+
+### `MarkupCarve\Carve\Export\ExportTarget`
+
+Enum. The export targets of the engine (carve-js `ExportTarget`): an extension registers an exporter for one with `ExtensionDefinition::withExporter()`, and `ExportHost::$target` names the one being written.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
 
 ### `MarkupCarve\Carve\Extension\ImgFence`
 

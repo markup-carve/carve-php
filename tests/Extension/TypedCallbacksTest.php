@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\ExportHost;
+use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Extension\AttributeMode;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClosureRenderer;
@@ -116,7 +117,7 @@ final class TypedCallbacksTest extends TestCase
                 fallback: [$claim->typedNode()],
             ),
         ))->withExporter(
-            'markdown',
+            ExportTarget::Markdown,
             static fn (BlockExtension $node, ExportHost $host): string => 'CARD ' . count($node->fallback ?? []) . "\n",
         );
         $tree = Carve::parse("::: card\nx\n:::\n", new Options(extensions: [$definition]));
@@ -314,7 +315,7 @@ final class TypedCallbacksTest extends TestCase
                 version: '1',
                 fallback: [$claim->typedNode()],
             ),
-        ))->withExporter('markdown', static function (BlockExtension $node, ExportHost $host) use (&$lines): string {
+        ))->withExporter(ExportTarget::Markdown, static function (BlockExtension $node, ExportHost $host) use (&$lines): string {
             $lines[] = $node->pos?->startLine;
 
             return "CARD\n";

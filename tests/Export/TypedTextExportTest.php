@@ -12,6 +12,7 @@ use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportHost;
+use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedTextExport;
@@ -211,8 +212,8 @@ final class TypedTextExportTest extends TestCase
         };
         $matcher = new Matcher(InlineExtensionForm::Inline, 'wiki');
         $definition = (new ExtensionDefinition('x.wiki', '1', matcher: $matcher, transform: $transform))
-            ->withExporter('plain', static fn (InlineExtension $node, ExportHost $host): string => '[[' . $host->fallback() . ']]')
-            ->withExporter('ansi', static fn (InlineExtension $node, ExportHost $host): string => $host->target);
+            ->withExporter(ExportTarget::Plain, static fn (InlineExtension $node, ExportHost $host): string => '[[' . $host->fallback() . ']]')
+            ->withExporter(ExportTarget::Ansi, static fn (InlineExtension $node, ExportHost $host): string => $host->target->value);
         $options = new Options(extensions: [$definition]);
         $doc = Carve::parse("See :wiki[the *page*].\n", $options);
 
