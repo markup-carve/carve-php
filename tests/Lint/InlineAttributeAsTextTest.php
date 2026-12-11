@@ -21,6 +21,8 @@ final class InlineAttributeAsTextTest extends TestCase
             'nested link destination' => ['[a [b](u)](/dest/[span]{#café}/x](y))', []],
             'editorial comment boundary' => ['{# [x #}]{#café}', []],
             'code boundary' => ['`[x`]{#café}', []],
+            'formed attribute value' => ['*x*{title="["} ]{#?}', []],
+            'formed attribute value in quote' => ['> *x*{title="["} ]{#?}', []],
             'nested link host' => ['[a [b](u)](dest){#café}', ['inline-attribute-as-text']],
             'bracket across lines' => ["[first\nsecond]{#café}", ['inline-attribute-as-text']],
             'empty attribute block' => ['[a]{}', []],

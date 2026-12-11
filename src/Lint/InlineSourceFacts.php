@@ -138,6 +138,9 @@ final class InlineSourceFacts
                 continue;
             }
             $type = $node->type()->value;
+            if (($node->attrs ?? null) !== null) {
+                $this->attributeMasks($source, $bounds, $masks);
+            }
             if (isset(self::OPAQUE[$type])) {
                 $masks[] = $bounds;
             } elseif ($type === 'link') {
@@ -160,6 +163,27 @@ final class InlineSourceFacts
         }
 
         return [$masks, $maxEnds];
+    }
+
+    /**
+     * Mask the parsed attribute suffix of a node without masking its content.
+     *
+     * @param array{int, int} $bounds
+     * @param array<int, array{int, int}> $masks
+     */
+    private function attributeMasks(string $source, array $bounds, array &$masks): void
+    {
+        $end = $bounds[1];
+        $raw = substr($source, $bounds[0], $end - $bounds[0]);
+        $length = strlen($raw);
+        for ($at = strrpos($raw, '{'); $at !== false; ) {
+            $start = $bounds[0] + $at;
+            if (AttributeParser::read($source, $start, $end, new Attrs(), false) === $end) {
+                $masks[] = [$start, $end];
+                $end = $start;
+            }
+            $at = $at > 0 ? strrpos($raw, '{', $at - $length - 1) : false;
+        }
     }
 
     /**
