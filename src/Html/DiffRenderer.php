@@ -909,12 +909,27 @@ final class DiffRenderer
         $tag = match ($type) {
             'table_head' => 'thead', 'table_foot' => 'tfoot', default => 'tbody',
         };
-        if (!preg_match('~<' . $tag . '\\b[^>]*>(.*?)</' . $tag . '>~s', $html, $section)) {
+        $sectionStart = strpos($html, '<' . $tag);
+        if ($sectionStart === false) {
             return [];
         }
-        preg_match_all('~<tr\\b[^>]*>.*?</tr>~s', $section[1], $rows);
+        $openingEnd = strpos($html, '>', $sectionStart);
+        $sectionEnd = $openingEnd === false ? false : strpos($html, '</' . $tag . '>', $openingEnd);
+        if ($openingEnd === false || $sectionEnd === false) {
+            return [];
+        }
+        $rows = [];
+        $at = $openingEnd + 1;
+        while (($start = strpos($html, '<tr', $at)) !== false && $start < $sectionEnd) {
+            $end = strpos($html, '</tr>', $start);
+            if ($end === false || $end > $sectionEnd) {
+                break;
+            }
+            $rows[] = substr($html, $start, $end + 5 - $start);
+            $at = $end + 5;
+        }
 
-        return $rows[0];
+        return $rows;
     }
 
     /**
