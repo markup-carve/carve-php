@@ -9,7 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
- * A field loss belongs to a text node only while that node survives readback in its slot.
+ * An empty text node that leaves its slot has a structural loss, not a field loss.
  *
  * @internal
  */
@@ -25,7 +25,7 @@ trait WriteTextFieldShape
             $end = strrpos($entry->path, '/');
             $path = $end === false ? '' : substr($entry->path, 0, $end);
             $node = $this->nodeAt($tree, $path);
-            if ($node instanceof Text) {
+            if ($node instanceof Text && $node->value === '') {
                 $candidates[$at] = [$path, $node];
             }
         }
@@ -46,7 +46,7 @@ trait WriteTextFieldShape
             }
             [$ownerPath, $ownerNode] = $owner;
             $entry = $diagnostics[$at];
-            $type = $this->nodeRead->kind($ownerNode)?->value ?? 'node';
+            $type = $ownerNode->type()->value;
             $diagnostics[$at] = new Diagnostic(
                 'structure-unspellable',
                 $entry->severity,
