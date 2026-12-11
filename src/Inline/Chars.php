@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
-use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\UnicodeTables;
 use function count;
 use function ord;
 use function strlen;
@@ -127,7 +127,7 @@ final class Chars
             return $cp >= 0 && (($cp >= 0x30 && $cp <= 0x39) || (($cp | 0x20) >= 0x61 && ($cp | 0x20) <= 0x7A));
         }
 
-        return self::inRanges($cp, Tables::UNICODE_WORD_RANGES);
+        return self::inRanges($cp, UnicodeTables::UNICODE_WORD_RANGES);
     }
 
     /**
@@ -159,7 +159,7 @@ final class Chars
             return true;
         }
 
-        return self::inRanges($cp, Tables::UNICODE_MARK_RANGES);
+        return self::inRanges($cp, UnicodeTables::UNICODE_MARK_RANGES);
     }
 
     /**
@@ -200,7 +200,7 @@ final class Chars
         for ($i = 0, $n = strlen($body); $i < $n;) {
             $cp = self::at($body, $i);
             if (
-                $cp < 0x20 || ($cp >= 0x7F && $cp <= 0x9F) || self::inRanges($cp, Tables::UNICODE_FORMAT_RANGES)
+                $cp < 0x20 || ($cp >= 0x7F && $cp <= 0x9F) || self::inRanges($cp, UnicodeTables::UNICODE_FORMAT_RANGES)
                 || self::isUnicodeWhiteSpace($cp)
             ) {
                 return true;

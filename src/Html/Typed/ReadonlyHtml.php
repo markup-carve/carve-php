@@ -43,6 +43,7 @@ use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Html\RenderLoss;
+use MarkupCarve\Carve\Html\SimpleParagraph;
 use MarkupCarve\Carve\Json\ParseOrigin;
 use MarkupCarve\Carve\Json\TypedDepth;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -332,6 +333,15 @@ final class ReadonlyHtml
         $this->assess = $assess;
         $opts = $this->options($options, $host);
         $this->refuseTooLong($source, $opts);
+        if (
+            $host === null && $assess === null && !str_contains($source, '|')
+            && ($options === null || (new OptionsConverter($options))->isUnselected())
+        ) {
+            $plain = (new SimpleParagraph())->render($source);
+            if ($plain !== null) {
+                return new RenderResult($plain, []);
+            }
+        }
         $renderer = new TypedHtmlRenderer($opts);
         $claims = new ClaimLog();
         $parse = $this->sourceParse($opts, $source, claimLog: $claims);
@@ -490,7 +500,7 @@ final class ReadonlyHtml
         bool $lossless,
     ): array {
         $ownLines = $this->ownLines($renderer->o, $lossless);
-        $parsed = $parse->parse($source, $positions, $ownLines);
+        $parsed = $parse->parse($source, $positions, $ownLines, findings: $lossless);
         if ($this->assess !== null) {
             ($this->assess)($parsed->tree);
             $this->assess = null;

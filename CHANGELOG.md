@@ -21,6 +21,9 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - `ProseMirror\MappingEntry::declared()` and the `MappingEntry` constructor take a `Placement` case (`Placement::Inline` or `Placement::Block`) instead of a placement string, so an invalid placement fails when the entry is built (#7270).
 - The `ListNodeMarkerBullet`, `ListNodeMarkerOrdered` and `MetadataValue*` constructors no longer take a `kind` argument, and their `withKind()` is removed. The `kind` property and the AST JSON are unchanged (#7269).
 - `Node::nodeId()` is removed; read `$node->id`.
+- `ProseMirrorToCarve::ignoredAttributes()` and `ProseMirrorTree::$ignoredAttributes` return `IgnoredAttribute` records (`path`, `nodeType`, `attribute`, `value`) instead of arrays; read `$entry->nodeType` and `$entry->value->json` instead of the former array keys (carve#8042, #7287).
+- `ProseMirror\ProseMirrorToCarve::carveTypeFor()` returns a `NodeType` case instead of a type string, and `proseMirrorNames()` maps to `NodeType` cases (carve#8042, #7287).
+- Invalid public input that used to throw `InvalidArgumentException` now throws `CarveOptionError` with the argument name and path: an empty `RecordCode`, an invalid ProseMirror document or mapping, and a mismatched prior tree path in the editor session. Catch `CarveException` or `CarveOptionError` (#7284).
 - The typed API replaces the 0.2.0 engine tree and option arrays (#6658). Every step is in UPGRADING.md and `docs/migration.md`:
   - `parse()`, `decodeTree()`, `applyPatch()` and the result records return a readonly `Ast\Node\Document`; change a tree with `with...()` copies and walk it with `NodeWalker` (#6664, #6672).
   - Option arrays and `Options::from()` are gone; the PHP-only switches move to `PhpRender` and `PhpImport` (#6664). The option value objects have no `toArray()`, and `StandardRenderer` has no `toLegacy()` (#7184).
@@ -39,11 +42,18 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 - A list marker without the quote mark below a quoted list in a description or footnote stays a lazy line of the quoted item instead of ending the description or footnote (C2-B-020).
 - Lint warns when a snippet contributes to a generated heading id; `carve fix` pins a safe id and updates its references (C2-N-097).
+- Snippet lint also checks headings inside a paragraph or code block caption (C2-N-097, #7285).
 - HTML import refuses unknown or retired options, including `alignmentClasses` and `maxDiagnostics`, instead of silently ignoring them. Calls with a misspelled option now fail; use `maxLosses` for the diagnostic cap. Djot import accepts `preserveHeadingIds`, ProseMirror JSON accepts encoding flags, the CLI omits invented coordinates on source-less trees, and Markdown import exposes abbreviation switches.
 
 ### Improvements
 
 - New calls: `Carve::mergeTree()`, `createSourcePatch()`, `applySourcePatch()`, `formatSourcePatch()` and `carve merge` (C2-T-065, #6680); `createReversibleTreePatch()`, `applyReversibleTreePatch()` and `summarizeTreeChanges()` (#6689); `assessTablePreservation()` and `renderWithTablePreservation()` (#6685); `smartTypographyTree()` (C2-T-061, #6791); `renderView()` (#6642), `renderDiff()` (#6647), `prepareLint()` (#6656) and `parse(..., positions: false)` (#6678).
+- ProseMirror mapping entries declare `ignoredAttributes`; an ignored editor value is reported as an `IgnoredAttribute` record on the bridge and on `ProseMirrorTree`, and repeated marks on one text range are merged (carve#8042, #7287).
+- A render in a fresh process loads far fewer classes: a plain 2 KiB document loads 10 source files instead of 120 (#7262).
+- Render without diagnostics no longer builds the parse findings it discards (#7294).
+- Import of Markdown, GFM, Djot and HTML no longer re-reads documents with fenced code and many links, and walks the GFM census without generators (#7295).
+- A cold render of tables and of the conformance document costs less: the library table case runs at about 0.3 times the 0.2.0 instructions, and cold renders of footnotes, links, lists and included documents cost less too (#7297, #7304, #7305, #7306, #7307).
+- ProseMirror `convert()` proves safe table and list output without a full read-back, so list documents convert at 0.2.0 cost (#7296).
 - `CarveEngine` keeps validated options for repeated calls (#6678). `Diagnostic::knownCode()` gives the catalog case of a code (#6905).
 - `carve lint --llms` writes a rule-grouped summary of the findings (C2-T-062), and `-h` and `-V` are `--help` and `--version` on every command (#6903).
 - Reading a tree the caller built, which every export of a ProseMirror bridge tree or decoded AST does, is 1.5 to 1.8 times faster: a schema-driven fast path checks the common node shapes and falls back to the full schema check for the rest.

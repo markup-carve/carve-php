@@ -44,6 +44,19 @@ final readonly class NodeWalker
     }
 
     /**
+     * The nodes `walk()` yields, collected eagerly: one call per node instead of a generator frame per depth level.
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node>
+     */
+    public function all(): array
+    {
+        $nodes = [];
+        $this->collect($this->root, $nodes);
+
+        return $nodes;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Ast\NodeType|class-string<\MarkupCarve\Carve\Ast\Node> $filter
      *
      * @return \Generator<\MarkupCarve\Carve\Ast\Node>
@@ -74,6 +87,87 @@ final readonly class NodeWalker
     {
         yield $node;
         yield from $this->slotNodes($node, true);
+    }
+
+    /**
+     * `visit()` without generators, in the same order and with the same errors.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function collect(Node $node, array &$nodes): void
+    {
+        $nodes[] = $node;
+        foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $path) {
+            if ($path === 'slots.*' && ($node instanceof BlockExtension || $node instanceof InlineExtension)) {
+                foreach ($this->extensionSlotNodes($node, true) as $inside) {
+                    $nodes[] = $inside;
+                }
+
+                continue;
+            }
+            $this->collectAt($node, explode('.', $path), $nodes);
+        }
+    }
+
+    /**
+     * @template TValue
+     *
+     * @param object|array<array-key, TValue> $value
+     * @param list<string> $parts
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     *
+     * @throws \LogicException When a generated node is missing a declared slot.
+     */
+    private function collectAt(object|array $value, array $parts, array &$nodes): void
+    {
+        if ($parts === []) {
+            $this->collectNodes($value, $nodes);
+
+            return;
+        }
+        $part = array_shift($parts);
+        if ($part === '*') {
+            foreach ($this->members($value) as $member) {
+                $this->collectAt($member, $parts, $nodes);
+            }
+
+            return;
+        }
+        if (is_object($value) && !property_exists($value, $part)) {
+            throw new LogicException(sprintf('Missing AST slot %s on %s', $part, $value::class));
+        }
+        $next = is_array($value) ? ($value[$part] ?? null) : $value->{$part};
+        if (is_object($next) || is_array($next)) {
+            $this->collectAt($next, $parts, $nodes);
+        }
+    }
+
+    /**
+     * @template TValue
+     *
+     * @param object|array<array-key, TValue> $value
+     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     */
+    private function collectNodes(object|array $value, array &$nodes): void
+    {
+        if ($value instanceof Node) {
+            $this->collect($value, $nodes);
+
+            return;
+        }
+        if (is_array($value) && array_is_list($value)) {
+            foreach ($value as $member) {
+                if (is_object($member) || is_array($member)) {
+                    $this->collectNodes($member, $nodes);
+                }
+            }
+
+            return;
+        }
+        foreach ($this->members($value) as $member) {
+            $this->collectNodes($member, $nodes);
+        }
     }
 
     /**

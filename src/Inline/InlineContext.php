@@ -94,7 +94,7 @@ final class InlineContext implements InlineLeaves
             return null;
         }
         $length = max(0, $end - $start);
-        if (strcspn($s, Scanner::SPECIALS, $start, $length) !== $length) {
+        if (strcspn($s, InlineSyntax::SPECIALS, $start, $length) !== $length) {
             return null;
         }
         $value = substr($s, $start, $length);

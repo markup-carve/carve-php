@@ -91,7 +91,12 @@ trait OutputOperations
         }
         self::checkRenderInput($source, $opts);
         $unselected = $options === [] || ($options instanceof TypedOptions && (new OptionsConverter($options))->isUnselected());
-        if ($unselected && $opts->extensions === [] && !$opts->xhtml && !$opts->stripAuthoredStyle) {
+        // A colon opener is outside CoreLayout's block subset. Avoid loading that reader for a source it will refuse.
+        if (
+            $unselected && $opts->extensions === [] && !$opts->xhtml && !$opts->stripAuthoredStyle
+            && (ltrim($source, " \t\r\n")[0] ?? '') !== ':'
+            && !str_contains($source, '^') && !str_contains($source, '<')
+        ) {
             $html = CoreLayout::render($source);
             if ($html !== null) {
                 return $html;
@@ -114,7 +119,9 @@ trait OutputOperations
             SnippetExpander::expand($doc, $opts->roundtrip, $opts->extensions === []);
             // The resolve hands its lists to the renderer, which then skips its own walk of the tree.
             $facts = Resolver::resolve($doc, $source, $opts, true, source: true)->facts;
-            HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
+            if ($opts->headingShift !== 0) {
+                HeadingShift::apply($doc, $opts->headingShift, $opts->rendered);
+            }
         } finally {
             if ($gc) {
                 gc_enable();

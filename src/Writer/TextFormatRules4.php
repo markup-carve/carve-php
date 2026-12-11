@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\UnicodeTables;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -450,7 +451,7 @@ trait TextFormatRules4
      */
     public static function endsNoName(int $cp): bool
     {
-        return $cp >= 0x80 && (Chars::isWord($cp) || Chars::inRanges($cp, Tables::UNICODE_MARK_RANGES));
+        return $cp >= 0x80 && (Chars::isWord($cp) || Chars::inRanges($cp, UnicodeTables::UNICODE_MARK_RANGES));
     }
 
     protected static function isLetterOrNumber(int $cp): bool

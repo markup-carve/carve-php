@@ -3,6 +3,7 @@
 
 declare(strict_types=1);
 
+use MarkupCarve\Carve\Cli\ColdRenderCommand;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Cli\ImportCommand;
 
@@ -13,6 +14,26 @@ $args = array_slice($argv, 1);
 // Import skips the general command class, which it does not need and which costs a cold call more to compile.
 if (($args[0] ?? null) === 'import' && !in_array('--version', $args, true) && !in_array('--help', $args, true)) {
     exit(ImportCommand::main(array_slice($args, 1), STDIN, STDOUT, STDERR));
+}
+
+// Command words take precedence over a same-named file in the general parser.
+if (
+    count($args) === 1
+    && !in_array($args[0], ['render', 'ast', 'diagnostics', 'lint', 'fix', 'flatten', 'fmt', 'migrate-ast', 'merge', 'import'], true)
+    && ($args[0][0] ?? '-') !== '-'
+    && is_file($args[0])
+) {
+    $source = @file_get_contents($args[0]);
+    // Keep source with both includes and complex inline or continuation syntax on the general command's typed path.
+    if (
+        $source !== false
+        && !(str_contains($source, '{{') && (str_contains($source, '^') || str_contains($source, '<') || str_contains($source, '+')))
+    ) {
+        $cold = (new ColdRenderCommand())->tryFile($args[0], $source, STDOUT);
+        if ($cold !== null) {
+            exit($cold);
+        }
+    }
 }
 
 exit(Command::main($args, STDIN, STDOUT, STDERR));

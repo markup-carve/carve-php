@@ -90,10 +90,16 @@ final readonly class TypedParse
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines Filled with the own lines of captioned blocks.
      * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope The link keys and abbreviations of an outer document,
      *   in place of the source's own (`Engine::parseInScope()`).
+     * @param bool $findings Whether the caller reads the diagnostics; a render that reports none skips them.
      */
-    public function parse(string $source, bool $positions, ?OwnLines $ownLines = null, ?ReadbackScope $scope = null): ParseResult
-    {
-        return $this->run($source, $positions, null, $ownLines, $scope);
+    public function parse(
+        string $source,
+        bool $positions,
+        ?OwnLines $ownLines = null,
+        ?ReadbackScope $scope = null,
+        bool $findings = true,
+    ): ParseResult {
+        return $this->run($source, $positions, null, $ownLines, $scope, findings: $findings);
     }
 
     /**
@@ -164,6 +170,7 @@ final readonly class TypedParse
         ?OwnLines $ownLines = null,
         ?ReadbackScope $scope = null,
         bool $textPositions = true,
+        bool $findings = true,
     ): ParseResult {
         // C2-H-062: a render of the tree writes the own line of a captioned block, which only the parse sees.
         $ownLines ??= $positions ? new OwnLines() : null;
@@ -191,6 +198,7 @@ final readonly class TypedParse
                 claimScope: $claimScope,
                 quotes: $this->renderQuotes,
                 textPositions: $textPositions,
+                findingsRead: $findings,
             );
             $parser = new BlockParser($sink);
             $parser->parse($source);
@@ -203,7 +211,7 @@ final readonly class TypedParse
             $snippets = $sink->hasSnippetDefinition || str_contains($source, '{{');
             $claims = $this->claims($source, $sink, $expander);
             $claimed = $claims === null ? null : $this->claimed($doc, $claims);
-            $entries = $this->entries($sink, $doc, $claims, $claimed);
+            $entries = $findings ? $this->entries($sink, $doc, $claims, $claimed) : [];
             $doc = $claimed ?? $doc;
             if ($placed || $claimScope !== null && $this->slotCopies === SlotCopies::Unresolved) {
                 // A parse gives its tree as the engine parse does: the positions were for the claim transforms only.

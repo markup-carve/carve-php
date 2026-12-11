@@ -20,6 +20,7 @@ require_once $root . '/scripts/LintRuleGenerator.php';
 $lintFiles = LintRuleGenerator::generateFiles($root . '/spec/data');
 $files = [
     $target => TableGenerator::generate($root . '/spec/data'),
+    $root . '/src/Generated/UnicodeTables.php' => TableGenerator::generateUnicode($root . '/spec/data'),
     $root . '/src/Generated/ImportTables.php' => ImportTableGenerator::generate($root . '/spec/data'),
     $root . '/src/Generated/WriterTables.php' => WriterTableGenerator::generate($root . '/spec/data'),
     ...array_combine(

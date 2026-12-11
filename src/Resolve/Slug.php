@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Resolve;
 
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\UnicodeTables;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Option\HeadingIds;
 use Normalizer;
@@ -72,7 +73,7 @@ final class Slug
         }
 
         // C2-H-148: anchored, one character, constant time.
-        return Chars::inRanges(Chars::at($slug, 0), Tables::UNICODE_NUMBER_RANGES) ? 's-' . $slug : $slug;
+        return Chars::inRanges(Chars::at($slug, 0), UnicodeTables::UNICODE_NUMBER_RANGES) ? 's-' . $slug : $slug;
     }
 
     /**

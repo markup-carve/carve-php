@@ -9,12 +9,15 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Extension\Bundle;
+use MarkupCarve\Carve\Html\SourceRoute;
 use MarkupCarve\Carve\Include\ArrayFileResolver;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as TypedOptions;
+use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -116,15 +119,29 @@ trait CommandOutput
                 array_push($transforms, ...$extension->transforms());
             }
         }
-        $typed = new CliOptions($options, CliOptions::RENDER);
-        // Without bundle transforms this is the same render; that entry also reads includes on the readonly path.
-        $result = $transforms === []
-            ? Carve::renderWithDiagnostics($input, $typed->options, $typed->host)
-            : Carve::renderWithDocumentTransforms($input, $transforms, $typed->options, $typed->host);
-        $losses = array_values(array_filter(
-            $result->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
-        ));
+        $strict = (bool)($parsed['values']['strict'] ?? false);
+        $result = null;
+        if (
+            is_string($input) && (new SourceRoute())->cliAllowed(
+                $input,
+                array_keys($options),
+                array_key_exists('includes', $parsed['options']),
+                $file,
+                array_key_exists('include-root', $parsed['values']),
+            )
+        ) {
+            $plain = (new SourceRoute())->cliPlain($input, $strict);
+            $result = $plain === null ? Engine::renderWithDiagnostics($input, $options, parseEntries: $strict)
+                : new RenderResult($plain, []);
+        }
+        if ($result === null) {
+            $typed = new CliOptions($options, CliOptions::RENDER);
+            // Without bundle transforms this is the same render; that entry also reads includes on the readonly path.
+            $result = $transforms === []
+                ? Carve::renderWithDiagnostics($input, $typed->options, $typed->host)
+                : Carve::renderWithDocumentTransforms($input, $transforms, $typed->options, $typed->host);
+        }
+        $losses = array_values(array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss));
         $strictLoss = ($options['strictLosses'] ?? false)
             && ($losses !== [] || ($result->suppressedDiagnostics > 0 && $result->html === ''));
         if ($strictLoss) {
@@ -138,7 +155,7 @@ trait CommandOutput
         $record['suppressed'] = $result->suppressedDiagnostics;
 
         return [
-            $strictLoss || (($parsed['values']['strict'] ?? false) && $result->diagnostics !== []) ? 1 : 0, $record,
+            $strictLoss || ($strict && $result->diagnostics !== []) ? 1 : 0, $record,
             isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
         ];
     }

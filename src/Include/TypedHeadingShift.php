@@ -10,7 +10,7 @@ use MarkupCarve\Carve\Block\TypedFrameBuilder;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
-use MarkupCarve\Carve\Inline\Scanner;
+use MarkupCarve\Carve\Inline\InlineSyntax;
 use MarkupCarve\Carve\Resolve\PlainText;
 use function is_int;
 use function is_string;
@@ -138,7 +138,7 @@ final readonly class TypedHeadingShift
         if ($frame->level === $value || $entry->leaves === null) {
             return;
         }
-        $mode = $entry->builder->hardBreaks ? Scanner::HARD_BREAKS : 0;
+        $mode = $entry->builder->hardBreaks ? InlineSyntax::HARD_BREAKS : 0;
         $text = PlainText::of($entry->leaves->parseInline($frame->spans, $mode));
         $code = DiagnosticCode::IncludeHeadingClamp;
         $message = Message::fill($code->value, ['text' => $text, 'level' => $frame->level]);

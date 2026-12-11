@@ -29,6 +29,10 @@ final class DjotNestedItemOwnership
      */
     public static function restore(ListBlock $list, array $lines, int $start, int $consumed, ListParser $markers): void
     {
+        // Only a closed fence moves a paragraph, and every fence line holds three backticks or tildes.
+        if (preg_grep('/`{3}|~{3}/', array_slice($lines, $start, $consumed)) === []) {
+            return;
+        }
         $base = strspn($lines[$start], " \t");
         $first = $markers->parseListItemMarker(ltrim($lines[$start], " \t"));
         if ($first === null) {

@@ -309,6 +309,7 @@ trait WriteCheckInitialization
             $risk,
             $undecided,
             $depthCapSeen,
+            $localEscapes,
         );
         if ($settled !== null) {
             return $settled;
@@ -660,6 +661,11 @@ trait WriteCheckInitialization
     private function hasBracketCapRisk(string $source): bool
     {
         if (substr_count($source, '[') < Tables::INLINE_DEPTH) {
+            return false;
+        }
+        // Inline content ends at a blank line, so the cap needs that many brackets inside one block.
+        $blocks = preg_split('/\n[ \t]*\n/', $source) ?: [$source];
+        if (max(array_map(static fn (string $block): int => substr_count($block, '['), $blocks)) < Tables::INLINE_DEPTH) {
             return false;
         }
         $depth = 0;
