@@ -200,6 +200,17 @@ trait WriteCheckInitialization
         $localRanges = $this->localRanges;
         $localOwn = $this->localOwn;
         $localSpelling = $this->localSpelling;
+        $localSourceForm = $this->localSourceForm(
+            $tree,
+            $parsed,
+            $result,
+            $localEscapes,
+            $pairEscapes,
+            $risk,
+            $undecided,
+            $depthCapSeen,
+            isset($options['extensions']),
+        );
         $cellTicks = $this->cellTicks;
         // C2-I-060: a brace glued before the opener of a node takes the node's mark, so the bare form never reads back,
         // and its backslash gives no kind (C2-W-088). A local write whose only escapes are such braces needs no kind
@@ -211,7 +222,18 @@ trait WriteCheckInitialization
         // C2-W-088: the backslashes a row's pairing across a pipe gives were placed as the first round places them;
         // where that form reads back, the procedure ends there.
         $marked = $this->localMarks($result, [$localEscapes, $localDecided, $pairEscapes, $localOwn]);
-        $early = $this->earlyReadBack($result, $tree, $layout, $options, $parsed, $undecided, $risk, $groups, $marked);
+        $early = $this->earlyReadBack(
+            $result,
+            $tree,
+            $layout,
+            $options,
+            $parsed,
+            $undecided,
+            $risk,
+            $groups,
+            $marked,
+            $localSourceForm,
+        );
         if ($early !== null) {
             return $early;
         }
@@ -358,7 +380,16 @@ trait WriteCheckInitialization
         $spans = null;
         if (getenv('CARVE_LEGACY_REPAIR') === false) {
             $localForm = $this->localForm($localRanges, $result->source, $removed, $localSpelling !== null);
-            $repaired = $this->passesResult($tree, $layout, $options, $parsed, $removed, $plainBare, $localForm);
+            $repaired = $this->passesResult(
+                $tree,
+                $layout,
+                $options,
+                $parsed,
+                $removed,
+                $plainBare,
+                $localForm,
+                $localSourceForm,
+            );
             if ($repaired instanceof WriteResult) {
                 return $repaired;
             }
@@ -419,6 +450,7 @@ trait WriteCheckInitialization
      * @param bool $risk
      * @param array<int, array{int, int, int, int, bool}>|null $groups The group ranges of the local write.
      * @param array<string, mixed> $marked The paths of the local write's escapes and decisions.
+     * @param array{string, array<int, GroupRange>, array<int, true>}|null $localSourceForm
      */
     private function earlyReadBack(
         WriteResult $result,
@@ -430,7 +462,12 @@ trait WriteCheckInitialization
         bool $risk,
         ?array $groups,
         array $marked,
+        ?array $localSourceForm,
     ): ?WriteResult {
+        $certified = $this->certifiedSourceResult($tree, $layout, $options, $parsed, $localSourceForm);
+        if ($certified !== null) {
+            return $certified;
+        }
         // A stable plain paragraph or independently escaped caret line settles with one read-back.
         if (
             $parsed !== null && $result->diagnostics === [] && !$undecided && !$risk
