@@ -13,9 +13,25 @@ trait SeparatedStarText
 {
     private function separatedStarText(string $before, string $after, string $first, string $last): bool
     {
-        return preg_match('/[\p{L}\p{N}]\s*$/uD', $before) === 1
-            && preg_match('/^\s*[\p{L}\p{N}]/u', $after) === 1
-            && preg_match('/^\s/u', $first) !== 1
-            && preg_match('/\s$/uD', $last) !== 1;
+        $before = MarkdownSyntax::clean($before);
+        $after = MarkdownSyntax::clean($after);
+        $first = MarkdownSyntax::clean($first);
+        $last = MarkdownSyntax::clean($last);
+        if ($before === '' || $after === '' || $first === '' || $last === '') {
+            return false;
+        }
+        if (preg_match('/^[\p{L}\p{N}]/u', $first) === 1 && preg_match('/[\p{L}\p{N}]$/uD', $last) === 1) {
+            return true;
+        }
+
+        return MarkdownSyntax::flanks(
+            MarkdownSyntax::charBefore($before, strlen($before)),
+            MarkdownSyntax::charAt($first, 0),
+            true,
+        ) && MarkdownSyntax::flanks(
+            MarkdownSyntax::charBefore($last, strlen($last)),
+            MarkdownSyntax::charAt($after, 0),
+            false,
+        );
     }
 }
