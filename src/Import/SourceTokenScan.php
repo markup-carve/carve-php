@@ -190,7 +190,7 @@ final class SourceTokenScan
             $previous = $at;
             [$source, $offset] = $match[0];
             $at = $offset + strlen($source);
-            if ($offset > $previous) {
+            if ($this->pendingForeignCloseStart !== null && $offset > $previous) {
                 $this->pendingForeignCloseStart = null;
             }
             if ($this->consumesRaw($source)) {
@@ -273,12 +273,15 @@ final class SourceTokenScan
     {
         $this->tokens[$tag] ??= [];
         $positions = &$this->tokens[$tag];
-        $index = intdiv(count($positions), 4);
+        $index = count($positions) >> 2;
         $selfClosed = $tag[0] === '#' || isset(VoidElements::ALL[$tag])
             || ((in_array($tag, ['svg', 'math'], true)
                 || ($this->foreignCount > 0 && !$this->isHtmlTextContext())) && preg_match('/\/\s*>$/', $source) === 1);
         $implicitEnd = $selfClosed ? $end : $inputEnd;
-        array_push($positions, $start, $end, $implicitEnd, $implicitEnd);
+        $positions[] = $start;
+        $positions[] = $end;
+        $positions[] = $implicitEnd;
+        $positions[] = $implicitEnd;
         unset($positions);
         if ($selfClosed) {
             return;
