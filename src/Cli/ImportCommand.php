@@ -182,9 +182,21 @@ final class ImportCommand
      */
     private static function importInput(string $input, ImportFormat $from, array &$options): ImportResult
     {
-        $math = self::dialectFlag($options, 'math', $from);
-        $highlight = self::dialectFlag($options, 'highlight', $from);
-        $superscript = self::dialectFlag($options, 'superscript', $from);
+        $flags = ['math' => false, 'highlight' => false, 'superscript' => false];
+        foreach (array_keys($flags) as $name) {
+            if (!array_key_exists($name, $options)) {
+                continue;
+            }
+            $value = $options[$name];
+            if (!is_bool($value)) {
+                throw new UsageError('option ' . $name . ': not a boolean');
+            }
+            if (!in_array($from, self::MARKDOWN_FORMATS, true)) {
+                throw new UsageError('option ' . $name . ': Markdown or GFM only');
+            }
+            $flags[$name] = $value;
+            unset($options[$name]);
+        }
         $abbreviations = $options['abbreviations'] ?? $from === ImportFormat::Gfm;
         if (!is_bool($abbreviations)) {
             throw new UsageError('option abbreviations: not a boolean');
@@ -213,33 +225,11 @@ final class ImportCommand
                 $from,
                 $options,
                 checksTree: false,
-                math: $math,
-                highlight: $highlight,
-                superscript: $superscript,
+                math: $flags['math'],
+                highlight: $flags['highlight'],
+                superscript: $flags['superscript'],
                 abbreviations: $abbreviations,
             );
-    }
-
-    /**
-     * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Option\ImportFormat $from
-     * @param string $name
-     *
-     * @throws \MarkupCarve\Carve\Cli\UsageError
-     */
-    private static function dialectFlag(array &$options, string $name, ImportFormat $from): bool
-    {
-        $present = array_key_exists($name, $options);
-        $value = $present ? $options[$name] : false;
-        if (!is_bool($value)) {
-            throw new UsageError('option ' . $name . ': not a boolean');
-        }
-        if ($present && !in_array($from, self::MARKDOWN_FORMATS, true)) {
-            throw new UsageError('option ' . $name . ': Markdown or GFM only');
-        }
-        unset($options[$name]);
-
-        return $value;
     }
 
     private static function validatePaths(?string $output, ?string $report): void

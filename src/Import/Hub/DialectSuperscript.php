@@ -44,14 +44,14 @@ final class DialectSuperscript
 
                 continue;
             }
-            self::rewrite($run);
+            $this->rewrite($run);
             $run = [];
             if ($child instanceof DialectBoundary) {
                 $child->detach();
                 $split = true;
             }
         }
-        self::rewrite($run);
+        $this->rewrite($run);
         if ($split) {
             AdjacentTextMerger::mergeChildNodes($parent);
         }
@@ -60,7 +60,7 @@ final class DialectSuperscript
     /**
      * @param array<\League\CommonMark\Node\Inline\Text> $run
      */
-    private static function rewrite(array $run): void
+    private function rewrite(array $run): void
     {
         if ($run === []) {
             return;

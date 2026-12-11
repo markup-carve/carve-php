@@ -15,8 +15,6 @@ use League\CommonMark\Extension\Footnote\Node\Footnote;
 use League\CommonMark\Extension\Footnote\Node\FootnoteBackref;
 use League\CommonMark\Extension\Footnote\Node\FootnoteContainer;
 use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
-use League\CommonMark\Extension\Highlight\Mark;
-use League\CommonMark\Extension\Highlight\MarkRenderer;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\Extension\TaskList\TaskListItemMarker;
 use League\CommonMark\Extension\TaskList\TaskListItemMarkerRenderer;
@@ -204,7 +202,7 @@ final class MarkdownHtml
             $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsedEarly'], 21);
             $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsed'], -10);
         }
-        self::addOptInDialect($environment, $highlight, $superscript);
+        (new OptInDialect())->register($environment, $highlight, $superscript, self::PRIORITY);
         $chains = $gfm ? new CappedQuoteChains() : null;
         if ($chains !== null) {
             $environment->addEventListener(DocumentParsedEvent::class, [$chains, 'apply']);
@@ -265,21 +263,6 @@ final class MarkdownHtml
         $environment->addRenderer(DirectiveLabel::class, $directives);
 
         return $environment;
-    }
-
-    private static function addOptInDialect(Environment $environment, bool $highlight, bool $superscript): void
-    {
-        if ($highlight || $superscript) {
-            $environment->addInlineParser(new DialectBoundaryParser(), self::PRIORITY);
-        }
-        if ($highlight) {
-            $environment->addEventListener(DocumentParsedEvent::class, [new DialectHighlight(), 'apply'], self::PRIORITY);
-            $environment->addRenderer(Mark::class, new MarkRenderer());
-        }
-        if ($superscript) {
-            $environment->addEventListener(DocumentParsedEvent::class, [new DialectSuperscript(), 'apply'], self::PRIORITY);
-            $environment->addRenderer(DialectSuperscriptNode::class, new DialectSuperscriptRenderer());
-        }
     }
 
     private static function addControlUrl(Environment $environment, string $input): void
