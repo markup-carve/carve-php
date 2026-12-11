@@ -239,7 +239,7 @@ final class SourceTokenScan
             }
             if (
                 $this->paragraphCount > 0 && $this->foreignCount === 0
-                && !$this->hasOpen('select') && isset(self::PARAGRAPH_BREAKOUT[$tag])
+                && isset(self::PARAGRAPH_BREAKOUT[$tag]) && !$this->hasOpen('select')
             ) {
                 $this->closeParagraph($offset);
             }
@@ -380,7 +380,10 @@ final class SourceTokenScan
 
     private function closeForeign(string $tag, string $source, int $offset): void
     {
-        if ($this->foreignCount === 0 || (!isset(self::FOREIGN_BREAKOUT[$tag]) && !$this->fontBreaksForeign($tag, $source))) {
+        if (
+            $this->foreignCount === 0 || $this->foreignNamespace() === null
+            || (!isset(self::FOREIGN_BREAKOUT[$tag]) && !$this->fontBreaksForeign($tag, $source))
+        ) {
             return;
         }
         $closeStart = $this->pendingForeignCloseStart ?? $offset;
