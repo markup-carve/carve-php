@@ -23,7 +23,7 @@ final class LostOnlyChildTest extends TestCase
     {
         $result = Carve::writeWithDiagnostics(self::withLang(Carve::parse("{\$x}: Hello\n\n{{ \$x }}\n")));
 
-        self::assertSame("{\$x}: Hello\n\n{{ \$x }}\n", $result->source);
+        self::assertSame("{\$x}: Hello{:de}\n\n{{ \$x }}\n", $result->source);
         self::assertCount(1, $result->diagnostics);
         self::assertStringStartsWith('/children/0', (string)$result->diagnostics[0]->path);
     }
@@ -34,10 +34,10 @@ final class LostOnlyChildTest extends TestCase
         $result = Carve::renderWithDocumentTransforms("{\$x}: Hello\n\n{{ \$x }}\n", [$edit], new Options(roundtrip: true));
 
         self::assertSame(
-            "<template data-carve-snippets>{\$x}: Hello</template>\n<p data-carve-snippet=\"1:block:\$x\">Hello</p>",
+            "<template data-carve-snippets>{\$x}: Hello{:de}</template>\n<p data-carve-snippet=\"1:block:\$x\">Hello</p>",
             $result->html,
         );
-        self::assertSame([['structure-unspellable', '/children/0']], self::shape($result->diagnostics));
+        self::assertSame([['field-unspellable', '/children/0']], self::shape($result->diagnostics));
     }
 
     private static function withLang(Document $doc): Document
