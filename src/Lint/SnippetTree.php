@@ -251,17 +251,17 @@ final class SnippetTree
      */
     public function nodeFields(Node $node): array
     {
-        return $this->nodeFields[$node::class] ??= self::declaredNodeFields($node);
+        return $this->nodeFields[$node::class] ??= $this->declaredNodeFields($node);
     }
 
     /**
      * @return array<int, string>
      */
-    private static function declaredNodeFields(Node $node): array
+    private function declaredNodeFields(Node $node): array
     {
         $fields = [];
         foreach ((new ReflectionObject($node))->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
-            if (!$property->isStatic() && self::mayHoldNodes($property->getType())) {
+            if (!$property->isStatic() && $this->mayHoldNodes($property->getType())) {
                 $fields[] = $property->getName();
             }
         }
@@ -274,7 +274,7 @@ final class SnippetTree
         return array_values($fields);
     }
 
-    private static function mayHoldNodes(?ReflectionType $type): bool
+    private function mayHoldNodes(?ReflectionType $type): bool
     {
         if (!$type instanceof ReflectionNamedType) {
             return true;

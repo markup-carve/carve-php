@@ -42,6 +42,8 @@ use MarkupCarve\Carve\Writer\HeapPages;
  * the control comments of C2-B-215 and C2-B-216.
  *
  * @internal
+ *
+ * @phpstan-import-type ParserFact from \MarkupCarve\Carve\Layout\SourceFacts
  */
 final class Linter
 {
@@ -133,21 +135,12 @@ final class Linter
         $options = self::typedOptions($typedOptions);
         self::validate($options);
 
-        return new PreparedLint(self::parse($source, $options), $source, $typedOptions);
+        return new PreparedLint(self::typedParse($options)->withLayout($source), $source, $typedOptions);
     }
 
     /**
-     * The typed parse with positions and the source-layout record.
+     * The typed parse with positions that gives the source-layout record.
      *
-     * @param string $source
-     * @param array<string, mixed> $options
-     */
-    private static function parse(string $source, array $options): LayoutResult
-    {
-        return self::typedParse($options)->withLayout($source);
-    }
-
-    /**
      * @param array<string, mixed> $options
      */
     private static function typedParse(array $options): TypedParse
@@ -209,7 +202,7 @@ final class Linter
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return array<int, array<string, ParserFact>>
      */
     private static function layoutNodes(LayoutResult|LayoutEntries $parsed): array
     {

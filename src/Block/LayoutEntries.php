@@ -17,14 +17,8 @@ final readonly class LayoutEntries
 {
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
-     * @param array{
-     *     version: int,
-     *     encoding: string,
-     *     source: string,
-     *     lineEndings: string,
-     *     bom: bool,
-     *     nodes: array<int, array<string, ParserFact>>,
-     * } $record Each entry holds the fields `LayoutNode::jsonSerialize()` gives, in that order.
+     * @param array{nodes: array<int, array<string, ParserFact>>} $record The layout record. Each entry holds the fields
+     *   `LayoutNode::jsonSerialize()` gives, in that order.
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      * @param int $suppressedDiagnostics
      */

@@ -428,17 +428,12 @@ final class Standard
 
     private static function rendererBundle(string $name, string $standardMode): ?Bundle
     {
-        $method = self::RENDERER_BUNDLES[$name] ?? (str_starts_with($name, self::FENCED) ? 'fencedBundle' : null);
-        if ($method === null) {
-            return null;
+        $method = self::RENDERER_BUNDLES[$name] ?? null;
+        if ($method !== null) {
+            return self::$bundles[$method . "\0" . $standardMode] ??= self::{$method}($standardMode);
         }
 
-        return self::$bundles[$method . "\0" . $standardMode] ??= self::{$method}($standardMode);
-    }
-
-    private static function fencedBundle(string $mode): Bundle
-    {
-        return FencedRender::presets();
+        return str_starts_with($name, self::FENCED) ? self::$bundles[self::FENCED] ??= FencedRender::presets() : null;
     }
 
     private static function imgFenceBundle(string $mode): Bundle
