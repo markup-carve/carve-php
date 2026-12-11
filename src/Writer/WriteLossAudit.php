@@ -318,19 +318,19 @@ trait WriteLossAudit
     }
 
     /**
-     * A text node that reads back with its value and structure intact, but without its language, has lost a field,
-     * even if the group repair first reported the whole node. This is the writer loss classification of C2-W-117.
+     * A text node that reads back with its value and structure intact, but without one of its fields, has lost that
+     * field, even if the group repair first reported the whole node (C2-W-117).
      *
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param \MarkupCarve\Carve\Ast\Node $tree
      */
-    private function withUnspelledTextLanguage(WriteResult $written, Node $tree): WriteResult
+    private function withUnspelledTextField(WriteResult $written, Node $tree): WriteResult
     {
         $candidates = [];
         foreach ($written->diagnostics as $at => $entry) {
             $node = $entry->code === 'structure-unspellable' && $entry->path !== null
                 ? $this->nodeAt($tree, $entry->path) : null;
-            if ($node instanceof Text && $node->lang !== null) {
+            if ($node instanceof Text) {
                 $candidates[$at] = $node;
             }
         }
@@ -342,24 +342,44 @@ trait WriteLossAudit
         foreach ($candidates as $at => $node) {
             $entry = $diagnostics[$at];
             $other = $this->nodeAt($read, (string)$entry->path);
-            if (
-                !$other instanceof Text || $other->lang !== null || $node->value !== $other->value
-                || $node->attrs != $other->attrs || $node->dir !== $other->dir || $node->id !== $other->id
-            ) {
+            if (!$other instanceof Text) {
+                continue;
+            }
+            $field = $this->unspelledTextField($node, $other);
+            if ($field === null) {
                 continue;
             }
             $diagnostics[$at] = new Diagnostic(
                 'field-unspellable',
                 $entry->severity,
                 $entry->channel,
-                'Carve source cannot spell the lang field of a text node here',
-                $entry->path . '/lang',
+                'Carve source cannot spell the ' . $field . ' field of a text node here',
+                $entry->path . '/' . $field,
                 $entry->range,
                 $entry->file,
             );
         }
 
         return new WriteResult($written->source, $diagnostics);
+    }
+
+    private function unspelledTextField(Text $expected, Text $read): ?string
+    {
+        if ($expected->value !== $read->value) {
+            return null;
+        }
+        $changed = null;
+        foreach (['attrs', 'data', 'metadata', 'dir', 'lang', 'id'] as $field) {
+            if ($expected->$field == $read->$field) {
+                continue;
+            }
+            if ($changed !== null || $expected->$field === null || $read->$field !== null) {
+                return null;
+            }
+            $changed = $field;
+        }
+
+        return $changed;
     }
 
     /**
