@@ -190,7 +190,11 @@ final class ImportContext
     private function sourceStartWithinAncestors(HtmlNode $node, int $start): bool
     {
         for ($parent = $node->parent; $parent !== null; $parent = $parent->parent) {
-            if ($parent->sourceStart >= 0 && $start < $parent->sourceStart) {
+            if (
+                $parent->sourceStart >= 0
+                && $start < $parent->sourceStart
+                && !in_array($parent->tag(), ['html', 'head', 'body'], true)
+            ) {
                 return false;
             }
             if ($parent->sourceEnd >= 0 && $start >= $parent->sourceEnd) {
@@ -248,6 +252,9 @@ final class ImportContext
             $close = $parent->sourceCloseStart >= 0 ? $parent->sourceCloseStart : $parent->sourceEnd;
             if ($close >= $start) {
                 $end = min($end ?? $close, $close);
+            }
+            if ($parent->sourceCloseStart >= $start) {
+                break;
             }
             $current = $parent;
         }
