@@ -57,9 +57,7 @@ final class ImportFixturesTest extends TestCase
      *
      * @var array<string, string>
      */
-    public const SUPERSEDED = [
-        'test-html-c0df670900' => 'carve#8042: expects success for the misspelled core label key tabGroup',
-    ];
+    public const SUPERSEDED = [];
 
     /**
      * Rows whose expected tree pins carve-js's document-level import provenance, which the import README leaves out of
@@ -234,6 +232,7 @@ final class ImportFixturesTest extends TestCase
             'import-limit' => [ImportLimitError::class],
             'option-invalid' => [CarveOptionError::class],
             'render-loss' => [CarveRenderError::class],
+            'usage' => [CarveOptionError::class],
         ];
         $matches = array_filter($classes[$expected['refusal'] ?? ''] ?? [], static fn (string $class): bool => $error instanceof $class);
         if ($matches !== []) {
