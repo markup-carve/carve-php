@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Render;
 
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -55,6 +56,7 @@ final class DiffEngineFallbackBatchTest extends TestCase
             'list' => ["- x\n", "- ::: note \"t\"\n  b\n  :::\n"],
             'description' => [":: t\n: x\n", ":: t\n: ::: note \"t\"\n  b\n  :::\n"],
             'task name' => ["- [ ] a\n", "- [ ] a\n\n  ::: note \"t\"\n  b\n  :::\n"],
+            'unchanged task' => ["- [ ] old\n\n  ```\n  x\n  ```\n", "- [ ] old\n\n  ```\n  x\n  ```\n\nadded\n"],
             'table' => ["a\n", "|= H |\n| X |\n"],
             'code' => ["a\n", "```\ncode\n```\n"],
             'caption' => ["a\n", "x\n^ cap\n"],
@@ -81,6 +83,34 @@ final class DiffEngineFallbackBatchTest extends TestCase
             '<p><del class="carve-diff">x</del><ins class="carve-diff">t b</ins></p>',
             self::engine("x\n", "::: note \"t\"\nb\n:::\n", ['profile' => 'comment']),
         );
+    }
+
+    public function testAnUnchangedMultiblockDescriptionKeepsItsIndent(): void
+    {
+        $before = ":: old\n: d\n\n  ```\n  x\n  ```\n";
+        $after = ":: new\n: d\n\n  ```\n  x\n  ```\n";
+
+        self::assertSame(Carve::renderDiff(Carve::parse($before), Carve::parse($after)), self::engine($before, $after, []));
+    }
+
+    public function testTaskNameWithoutSourcePositions(): void
+    {
+        $before = self::withoutPositions("- [ ] a\n");
+        $after = self::withoutPositions("- [ ] a\n\n  ::: note \"t\"\n  b\n  :::\n");
+        $options = new Options(profile: RenderProfile::Comment);
+
+        self::assertSame(
+            Carve::renderDiff($before, $after, $options),
+            Engine::renderDiff(TypedSources::internal($before), TypedSources::internal($after), ['profile' => 'comment']),
+        );
+    }
+
+    private static function withoutPositions(string $source): Document
+    {
+        $json = preg_replace('/,"pos":\{[^}]*\}/', '', Carve::encodeTree(Carve::parse($source)));
+        self::assertIsString($json);
+
+        return Carve::decodeTree($json);
     }
 
     /**

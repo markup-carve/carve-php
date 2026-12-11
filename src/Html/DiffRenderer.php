@@ -715,8 +715,8 @@ final class DiffRenderer
         }
         $old = $step['old'];
         $next = $step['next'];
-        $before = $this->fragment($old, true, inner: $inner);
-        $after = $this->fragment($next, inner: $inner);
+        $before = $this->fragment($old, true, inner: $inner, taskNames: !$inner && $old['type'] === 'list');
+        $after = $this->fragment($next, inner: $inner, taskNames: !$inner && $next['type'] === 'list');
         if ($step['kind'] === 'same' && $this->markup->inert($before) === $this->markup->inert($after)) {
             return $after;
         }
@@ -1266,10 +1266,7 @@ final class DiffRenderer
             $items[] = $this->definitionStep($step, $old, $next);
         }
 
-        return $this->markup->withInside($html, "\n" . implode("\n", array_map(
-            fn (string $item): string => $this->markup->indent($item, 1),
-            $items,
-        )) . "\n");
+        return $this->markup->withInside($html, "\n  " . implode("\n  ", $items) . "\n");
     }
 
     /**
@@ -1292,14 +1289,16 @@ final class DiffRenderer
         if ($step['kind'] === 'old' || $step['kind'] === 'new') {
             $target = $step['kind'] === 'old' ? $before : $after;
 
-            return $a !== null && $a['type'] === 'definition_term' || $b !== null && $b['type'] === 'definition_term'
-                ? $this->markup->withInside($target, $this->markup->mark($step['kind'], $this->markup->inside($target)))
-                : (new DiffWholeItem($this->markup))->mark(
-                    $step['kind'],
-                    ($step[$step['kind'] === 'old' ? 'old' : 'next']['children'] ?? []),
-                    $target,
-                    $this->fragment(...),
-                );
+            if ($a !== null && $a['type'] === 'definition_term' || $b !== null && $b['type'] === 'definition_term') {
+                return $this->markup->withInside($target, $this->markup->mark($step['kind'], $this->markup->inside($target)));
+            }
+
+            return $this->descriptionLayout((new DiffWholeItem($this->markup))->mark(
+                $step['kind'],
+                ($step[$step['kind'] === 'old' ? 'old' : 'next']['children'] ?? []),
+                $target,
+                $this->fragment(...),
+            ));
         }
         if ($step['kind'] === 'same' && $this->markup->inert($before) === $this->markup->inert($after)) {
             return $after;
@@ -1325,7 +1324,7 @@ final class DiffRenderer
     private function pairedDefinition(array $a, array $b, string $before, string $after): string
     {
         if ($b['type'] === 'definition_description') {
-            return $this->nestedItem($a['children'] ?? [], $b['children'] ?? [], $after, false);
+            return $this->descriptionLayout($this->nestedItem($a['children'] ?? [], $b['children'] ?? [], $after, false));
         }
         $left = $a['type'] === 'definition_term' ? ($a['children'] ?? []) : ($a['children'][0]['children'] ?? null);
         $right = $b['type'] === 'definition_term' ? ($b['children'] ?? []) : ($b['children'][0]['children'] ?? null);
@@ -1333,6 +1332,13 @@ final class DiffRenderer
         return $left !== null && $right !== null && !str_contains($after, '<p')
             ? $this->markup->withInside($after, $this->inlineSteps($left, $right))
             : $this->markup->pairInside($before, $after);
+    }
+
+    private function descriptionLayout(string $html): string
+    {
+        $indented = $this->markup->indent($html, 1);
+
+        return str_starts_with($indented, '  ') ? substr($indented, 2) : $indented;
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\EngineOptions;
+use MarkupCarve\Carve\Json\TreeDecoder;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
@@ -33,7 +34,7 @@ final readonly class DiffTaskLabels
         $taskName = new TaskName(EngineOptions::from($options, ['render']));
         $pending = [$view];
         while (($node = array_pop($pending)) !== null) {
-            if ($node->type === 'list_item' && isset($node->f['task']) && $node->start >= 0) {
+            if ($node->type === 'list_item' && isset($node->f['task'])) {
                 $names[self::nodeKey($node)] = self::name($node, $taskName);
             }
             array_push($pending, ...array_reverse(Walk::kids($node)));
@@ -58,7 +59,7 @@ final readonly class DiffTaskLabels
             $at = array_pop($pending);
             if ($at['type'] === 'list_item' && isset($at['task'])) {
                 $key = self::arrayKey($at);
-                $names[] = $key === null ? null : ($this->names[$key] ?? null);
+                $names[] = $this->names[$key] ?? null;
             }
             array_push($pending, ...array_reverse($at['children'] ?? []));
         }
@@ -94,6 +95,15 @@ final readonly class DiffTaskLabels
 
     private static function nodeKey(Node $node): string
     {
+        if ($node->start < 0) {
+            $first = $node->children[0] ?? null;
+            $task = $node->f['task'] ?? null;
+            $mark = is_array($task) && is_string($task['mark'] ?? null) ? $task['mark'] : '';
+
+            return 'text:' . $mark . ':'
+                . ($first?->type === 'paragraph' ? PlainText::written($first->children ?? []) : '');
+        }
+
         return $node->start . ':' . $node->end . ':' . ($node->file ?? '');
     }
 
@@ -102,11 +112,16 @@ final readonly class DiffTaskLabels
      *
      * @param array<mixed> $node
      */
-    private static function arrayKey(array $node): ?string
+    private static function arrayKey(array $node): string
     {
         $pos = $node['pos'] ?? null;
         if (!is_array($pos) || !is_int($pos['startOffset'] ?? null) || !is_int($pos['endOffset'] ?? null)) {
-            return null;
+            $first = $node['children'][0] ?? null;
+            $paragraph = is_array($first) && $first['type'] === 'paragraph'
+                ? TreeDecoder::fromArray($first) : null;
+
+            return 'text:' . ($node['task']['mark'] ?? '') . ':'
+                . ($paragraph === null ? '' : PlainText::written($paragraph->children ?? []));
         }
 
         return $pos['startOffset'] . ':' . $pos['endOffset'] . ':' . ($pos['file'] ?? '');
