@@ -18,6 +18,7 @@ final class ColdRenderParityTest extends TestCase
     public static function sources(): array
     {
         return [
+            'empty source' => ['', "\n"],
             'literal paragraph' => ["x x \n", "<p>x x</p>\n"],
             'code spans' => ["`a``b` `` x ` y ``\n", "<p><code>a``b</code> <code> x ` y </code></p>\n"],
             'plus continuation' => [
