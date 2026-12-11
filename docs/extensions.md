@@ -71,7 +71,8 @@ $html = Carve::renderWithDocumentTransforms($source, $all->transforms(), new Opt
 `Extension\Name` is a string-backed enum of the names a configuration file uses for these extensions, the names the
 Laravel, Symfony, Tempest and CakePHP adapters accept. `create()` builds the bundle of one name from its options.
 An option is snake_case and binds to the factory parameter of the same name in camelCase, so `css_class` is
-`$cssClass`; an unknown option or one of the wrong type throws `InvalidArgumentException`.
+`$cssClass`; an unknown option or one of the wrong type throws `CarveOptionError`, with `option` the name and `path`
+the key (`/color_swatch/colour`).
 
 ```php
 use MarkupCarve\Carve\Carve;

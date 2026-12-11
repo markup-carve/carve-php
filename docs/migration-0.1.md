@@ -10,9 +10,10 @@ together with the version bump.
 
 The main change of shape: 0.1 built a configured `CarveConverter` object and called methods on it; 0.2 has static
 calls on `MarkupCarve\Carve\Carve` that each take one validated `Options` object, or a `CarveEngine` that keeps one.
-Keep the options where you kept the converter. The tables below name options by their key, as in
-`['profile' => 'article']`; since the typed API, pass them as `new Options(profile: RenderProfile::Article)` and the
-PHP-only keys through `PhpRender` and `PhpImport` (the [typed API guide](migration.md) lists every call).
+Keep the options where you kept the converter. The calls below use the typed API: `Options` takes the spec options
+as named arguments (`new Options(profile: RenderProfile::Article)`), and the PHP-only switches go through `PhpRender`
+and `PhpImport` (the [typed API guide](migration.md) lists every call). `Options`, `PhpRender` and `PhpImport` are in
+`MarkupCarve\Carve` and `MarkupCarve\Carve\Option`.
 
 ## Converter and rendering
 
@@ -20,7 +21,7 @@ PHP-only keys through `PhpRender` and `PhpImport` (the [typed API guide](migrati
 |---|---|
 | `new CarveConverter(...)`, `CarveConverter::create(...)` | none; pass the settings as `$options` to each call |
 | `$converter->convert($source)` | `Carve::render($source, $options)` |
-| `$converter->convertWithReport($source, $strict, $max)` | `Carve::renderWithDiagnostics($source, ['strictLosses' => $strict, 'maxLosses' => $max])`; `suppressedDiagnostics` counts the entries past the cap |
+| `$converter->convertWithReport($source, $strict, $max)` | `Carve::renderWithDiagnostics($source, new Options(strictLosses: $strict, maxLosses: $max))`; `suppressedDiagnostics` counts the entries past the cap |
 | `$converter->convertWithReport(...)->toArray()` | `Carve::renderWithDiagnostics(...)->jsonSerialize()`; the array has `html`, `diagnostics`, and `suppressedDiagnostics` |
 | `$converter->parse($source)` | `Carve::parse($source, $options)` |
 | `$converter->render($document)` | `Carve::render($tree, $options)` |
@@ -28,8 +29,8 @@ PHP-only keys through `PhpRender` and `PhpImport` (the [typed API guide](migrati
 | `$converter->parseWithSourceLayout($source)` | `Carve::parseWithLayout($source)` |
 | `$converter->convertFile($path)`, `parseFile($path)` | gone: read the file, pass `includes` with `FileResolver::forRoot(dirname($path))` |
 | `$converter->setProfile($profile)`, `getProfile()` | option `profile`: `full`, `article`, `comment`, `minimal` |
-| `new CarveConverter(xhtml: true)` | `Carve::render($source, ['xhtml' => true])`; the CLI keeps `-x` and `--xhtml` |
-| `$converter->setSafeMode(...)`, `SafeMode` | option `profile` plus `urlPolicy`; strict style filtering is `stripAuthoredStyle => true`; raw HTML is off unless `rawHtml` |
+| `new CarveConverter(xhtml: true)` | `Carve::render($source, $options, new PhpRender(xhtml: true))`; the CLI keeps `-x` and `--xhtml` |
+| `$converter->setSafeMode(...)`, `SafeMode` | option `profile` plus `urlPolicy`; strict style filtering is `new PhpRender(stripAuthoredStyle: true)`; raw HTML is off unless `rawHtml` |
 | `$converter->setRenderMode($mode)`, `getRenderMode()` | option `mode`: `interactive` or `static` |
 | `SmartTypographyMode` | option `smartTypography` (on by default); locale quotes through `Extension\SmartQuotes` |
 | `$converter->getWarnings()`, `hasWarnings()`, `clearWarnings()` | `parseWithDiagnostics()->diagnostics`, `renderWithDiagnostics()->diagnostics`; reference findings such as an undefined `[text][missing]` come only from `Carve::lint()` (`unresolved-reference-link`, C2-W-107, C2-W-113, C2-T-025) |
@@ -60,7 +61,7 @@ fragment with inserted and deleted content marked by `<ins class="carve-diff">` 
 
 | 0.1 | 0.2 |
 |---|---|
-| `CarveConverter::toCarve($source, $alignTables)` | `Carve::format($source, ['alignTables' => $alignTables])` |
+| `CarveConverter::toCarve($source, $alignTables)` | `Carve::format($source, new Options(alignTables: $alignTables))` |
 | `CarveConverter::carve()` with `->convert($source)` | `Carve::format($source)`, or `Carve::write($tree)` for a tree |
 | `toCarvePatch()` | `Carve::formatSourcePatch($source, $options)`: the exact `format()` output as a version 2 source patch |
 | `stampCarve()` | gone |
@@ -71,8 +72,8 @@ fragment with inserted and deleted content marked by `<ins class="carve-diff">` 
 |---|---|
 | `CarveConverter::markdown()`, `MarkdownRenderer` | `(new Export\MarkdownExporter())->export($tree)`, or `Carve::writeTo('markdown', $tree)` |
 | `CarveConverter::plainText()`, `PlainTextRenderer` | `(new Export\PlainTextExporter())->export($tree)`, or `Carve::writeTo('plain', $tree)` |
-| `CarveConverter::ansi()`, `AnsiRenderer` | `(new Export\AnsiExporter())->export($tree)`, or `Carve::writeTo('ansi', $tree)`; `setUseColors(false)` becomes `['useColors' => false]` |
-| the export cap `maxRenderLosses` | `['maxLosses' => $max]` on the three exports: the first losses stay in `diagnostics`, `suppressedDiagnostics` counts the rest, the output does not change, and `strictLosses` counts every loss |
+| `CarveConverter::ansi()`, `AnsiRenderer` | `(new Export\AnsiExporter())->export($tree)`, or `Carve::writeTo('ansi', $tree)`; `setUseColors(false)` becomes `new Export\AnsiExporter(useColors: false)` |
+| the export cap `maxRenderLosses` | `new Options(maxLosses: $max)` on the three exports: the first losses stay in `diagnostics`, `suppressedDiagnostics` counts the rest, the output does not change, and `strictLosses` counts every loss |
 | `RendererInterface`, `RenderTarget`, `RenderTargetInterface` | `Output\OutputWriter`, registered on `Carve::writers()` |
 | `TableLayout::expand()` | `Carve::tableGrid($table)` |
 | `StringUtil::findSafeCodeFence()` | `Carve::safeCodeFence($content)` |
@@ -109,12 +110,12 @@ The bridge keeps its class names and moves to the schema of the 0.2 Tiptap kit i
 |---|---|
 | `new IncludeExpander($resolver, ...)`, `->transform($document)` | option `includes` on `parse`, `render`, `lint` |
 | `IncludeResolverInterface::resolve($path, IncludeContext $context)` | `Include\IncludeResolver::resolve(IncludeRequest $request): IncludeResponse`: `path`, `from`, `options`, `section`, `budget` |
-| `ResolvedInclude` | the array `['text' => ..., 'id' => ...]`, or `['error' => 'not-found']` and the other causes |
+| `ResolvedInclude` | `Include\IncludeResponse`: `text` and `id`, or a `failure` from `Include\IncludeFailure` (`NotFound` and the other causes) |
 | `new FilesystemIncludeResolver($root)` | `Include\FileResolver::forRoot($root)` (absolute root) |
 | `$expander->getDependencies()` | `Carve::includeDependencies($tree)` |
 | `$expander->getWarnings()` | the `include-*` entries of `parseWithDiagnostics()` |
 | `$expander->getSuppressedWarnings()` | `suppressedDiagnostics` on the result of `Carve::parseWithDiagnostics()`: the include failures past the cap of 100 (C2-T-024); on `renderWithDiagnostics()` it also counts capped render losses |
-| `$converter->toHtmlWithIncludes(...)`, `renderIncluded(...)` (host helpers) | `Carve::render($source, ['includes' => $resolver])` |
+| `$converter->toHtmlWithIncludes(...)`, `renderIncluded(...)` (host helpers) | `Carve::render($source, new Options(includes: new Includes($resolver)))` |
 | `IncludeExpander::includeSitesForPosition()` | gone: a node from an included file carries `pos.file` |
 | `IncludeExpander::selectIncludeRegion($source, $name, $mode)` | `Carve::includeRegion($text, $name, $mode === 'code')`, an `Include\IncludeRegion` (`ok`, `text`, `start`, `end`, `reason`) instead of null |
 
@@ -122,22 +123,22 @@ The bridge keeps its class names and moves to the schema of the 0.2 Tiptap kit i
 
 | 0.1 | 0.2 |
 |---|---|
-| `(new DocumentLinter())->lint($source, $options)` | `Carve::lint($source, ['rules' => [...], 'platforms' => [...]])` |
-| `(new IncludeLinter())->lint($source, $options, $resolver, $path)` | `Carve::lint($source, ['includes' => ['resolver' => $resolver, 'file' => $path]])` |
+| `(new DocumentLinter())->lint($source, $options)` | `Carve::lint($source, new Options(rules: ['rule-name' => RuleState::On], platforms: [Platform::Github]))` |
+| `(new IncludeLinter())->lint($source, $options, $resolver, $path)` | `Carve::lint($source, new Options(includes: new Includes($resolver, file: $path)))` |
 | `ReferenceLinter` | rules of `Carve::lint()` |
 | `ReferenceLinter::rewriteCaseOnlyReferences()` | No direct rewrite API; use `Carve::lint()` for reference findings and apply a host source edit after reviewing the target |
 | `MarkdownHabitLinter::knownPlatforms()` | Use the published platform ids in the lint options data; pass the selected ids as `platforms` to `Carve::lint()` |
 | `LintWarning`, `SourceOffsets` | `Diagnostics\Diagnostic` with byte offsets and a tree path |
 
-To find text that 0.1 or Djot read differently (a bare `_x_` pair, a 0.1 cell alignment prefix, a `---` break, a code span padded with a space on each side, whose spaces 0.2 keeps), lint with `['upgrade' => true]` (`carve lint --upgrade`). These notices also
+To find text that 0.1 or Djot read differently (a bare `_x_` pair, a 0.1 cell alignment prefix, a `---` break, a code span padded with a space on each side, whose spaces 0.2 keeps), lint with `new Options(upgrade: true)` (`carve lint --upgrade`). These notices also
 run for a document whose line-1 frontmatter declares `carve: 0.1` and stay off for a 0.2 document. `carve fix` keeps the same
 gate: it rewrites them only under `--upgrade`, in such a document, or when `--rules` turns them on. A padded code span
 (`code-span-padding-kept`) has no fix: often no 0.2 spelling keeps its 0.1 value, so check its spaces by hand.
 
 ## Import
 
-Pass the 0.1 HTML importer's `maxNodes` budget as `Carve::importDocument($html, ['from' => 'html', 'maxNodes' => $limit])`. An exceeded budget throws `Import\ImportLimitError` with
-`$option === ImportLimitOption::MaxNodes` and the budget in `$limit`. The 0.1 `maxDepth` budget is `['maxDepth' => $limit]` on the same call (HTML only): an element
+Pass the 0.1 HTML importer's `maxNodes` budget as `Carve::importDocument($html, new Options(maxNodes: $limit))`. An exceeded budget throws `Import\ImportLimitError` with
+`$option === ImportLimitOption::MaxNodes` and the budget in `$limit`. The 0.1 `maxDepth` budget is `new Options(maxDepth: $limit)` on the same call (HTML only): an element
 nested deeper than the limit, the body's top level being 1, throws `ImportLimitError` with `$option === ImportLimitOption::MaxDepth` before
 conversion. HTML `colspan` above 1,000 is clamped to 1,000 before table allocation, as in 0.1.
 
@@ -146,22 +147,22 @@ conversion. HTML `colspan` above 1,000 is clamped to 1,000 before table allocati
 | `(new HtmlToCarve())->convert($html)` | `Carve::importDocument($html)->source` |
 | `convertWithReport($html)`, `convertWithFidelityReport($html)` | `Carve::importDocument($html)->diagnostics` |
 | `convertToAst($html)` | `Carve::importDocument($html)->tree` |
-| `(new MarkdownToCarve())->convert($md)` | `Carve::importDocument($md, ['from' => 'markdown', 'abbreviations' => true])->source` preserves the 0.1 abbreviation default; fresh 0.2 Markdown imports default to false (`'gfm'` defaults to true) |
-| `MarkdownToCarve` options `fencedDivs`, `attributes`, `inlineFootnotes`, `abbreviations` | Pass the same boolean options to `Carve::importDocument()` with `from` set to `markdown` or `gfm`. The first three default to false; `abbreviations` defaults to false for Markdown and true for GFM. |
-| `MarkdownToCarve::preserveHeadingIds()` or `DjotToCarve::preserveHeadingIds()` with `MapIds` | `Carve::importDocument($source, ['from' => 'gfm', 'preserveHeadingIds' => $ids])` (also `markdown` or `djot`): one id per heading in document order; each id the renderer would not generate becomes the heading's authored id, and a list of another length throws `ImportInputError` |
+| `(new MarkdownToCarve())->convert($md)` | `Carve::importDocument($md, null, new PhpImport(from: ImportFormat::Markdown, abbreviations: true))->source` preserves the 0.1 abbreviation default; fresh 0.2 Markdown imports default to false (`ImportFormat::Gfm` defaults to true) |
+| `MarkdownToCarve` options `fencedDivs`, `attributes`, `inlineFootnotes`, `abbreviations` | Pass the same booleans to `new PhpImport(...)`, the third argument of `Carve::importDocument()`, with `from` set to `ImportFormat::Markdown` or `ImportFormat::Gfm`. The first three default to false; `abbreviations` defaults to false for Markdown and true for GFM. |
+| `MarkdownToCarve::preserveHeadingIds()` or `DjotToCarve::preserveHeadingIds()` with `MapIds` | `Carve::importDocument($source, null, new PhpImport(from: ImportFormat::Gfm, preserveHeadingIds: $ids))` (also `Markdown` or `Djot`): one id per heading in document order; each id the renderer would not generate becomes the heading's authored id, and a list of another length throws `ImportInputError` |
 | `carve migrate --from markdown --directory SRC --output DST` | `carve import --from gfm --directory SRC --output DST`; writes converted `.crv` files, copies assets, checks links, and writes `migration-report.json` |
-| `DjotToCarve::convert($djot)` | `Carve::importDocument($djot, ['from' => 'djot'])->source` |
-| `HtmlToCarve` option `maxDiagnostics` (default 1000) | `maxLosses` (default 100) on `Carve::importDocument()`; inspect `suppressedDiagnostics` for losses past the cap. The old name is refused. |
+| `DjotToCarve::convert($djot)` | `Carve::importDocument($djot, null, new PhpImport(from: ImportFormat::Djot))->source` |
+| `HtmlToCarve` option `maxDiagnostics` (default 1000) | `new Options(maxLosses: $max)` (default 100) on `Carve::importDocument()`; inspect `suppressedDiagnostics` for losses past the cap. The old name is refused. |
 | `HtmlToCarve` option `alignmentClasses` | `Carve::importDocument($html, new Options(), new PhpImport(alignmentClasses: ['center' => 'text-center']))`; recognized `text-align` values outside table cells append the chosen class. Invalid keys or class names throw `CarveOptionError`. |
 | `HtmlToCarve::convertToAstWithReport($html)` | `Carve::importDocument($html)`: read `tree` and `diagnostics` from the same `ImportResult` |
 | `HtmlToCarve::convertFile($path)` | `Carve::importDocument(file_get_contents($path))->source`; read the file in the host |
-| `MarkdownToCarve::convertFile($path)`, `convertFileAndSave($path, $target)` | Read with `file_get_contents()`, import with `['from' => 'markdown', 'abbreviations' => true]`, and write `->source` with `file_put_contents()` in the host |
+| `MarkdownToCarve::convertFile($path)`, `convertFileAndSave($path, $target)` | Read with `file_get_contents()`, import with `new PhpImport(from: ImportFormat::Markdown, abbreviations: true)`, and write `->source` with `file_put_contents()` in the host |
 | `MarkdownToCarve::hadDamagedCarrierMarkers()`, `authoredDestinations()`, `fragmentFixup()` | No direct 0.2 method; inspect `ImportResult->diagnostics` and the imported `tree`, then apply any host-specific fixup to the source |
-| `BbcodeToCarve::convert($bbcode)` | `Carve::importDocument($bbcode, ['from' => 'bbcode'])->source`; the tree and the findings are on the same `ImportResult`. An unclosed tag stays literal text, and a dropped style or quote field is reported with its byte range in the input. |
+| `BbcodeToCarve::convert($bbcode)` | `Carve::importDocument($bbcode, null, new PhpImport(from: ImportFormat::Bbcode))->source`; the tree and the findings are on the same `ImportResult`. An unclosed tag stays literal text, and a dropped style or quote field is reported with its byte range in the input. |
 | `MigrationResult`, `MigrationDiagnostic` | `ImportResult` and its diagnostics |
 
 Markdown and GFM import keep dollar math literal by default, as the 0.1 converter did. To import `$x$` and `$$`
-blocks as math, pass `['from' => 'gfm', 'math' => true]` (or use `'markdown'`). Currency such as `$5-$10` stays text.
+blocks as math, pass `new PhpImport(from: ImportFormat::Gfm, math: true)` (or `ImportFormat::Markdown`). Currency such as `$5-$10` stays text.
 
 Djot import reports each attribute block of a footnote definition, which Carve cannot hold, as `import-attribute-dropped`
 with the byte range of the attribute line in the Djot source, where 0.1 reported `djot-footnote-definition-attributes-dropped`.
@@ -308,7 +309,7 @@ row of the specification's
   is an image with alt `a{% ] %}b` in 0.2.
 - **An indented reference definition is text** (C2-B-081). Outside a container, a definition starts at column 0. With
   two spaces before `[a]: https://e.com/@mark`, 0.1 read a definition; 0.2 reads text, and
-  `lint(['platforms' => ['github']])` reports `platform-mention-token` at 1:22.
+  `lint($source, new Options(platforms: [Platform::Github]))` reports `platform-mention-token` at 1:22.
 - **A definition-shaped lazy line below an item column stays item text** (C2-B-024). After `- - a`, a footnote, link or
   abbreviation definition indented by one space was registered in 0.1; in 0.2 it continues the open paragraph, and a
   later reference to it stays unresolved.

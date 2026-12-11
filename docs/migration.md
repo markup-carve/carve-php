@@ -222,7 +222,7 @@ $document = Carve::decodeTree($json, new Options()); // a readonly Document
 | `['extensions' => ['carve.tabs']]` | `extensions: [Tabs::bundle()]`, a bundle such as `Details::bundle()`, or a catalog name such as `Name::Details`; a string is refused |
 | `['social' => [...]]` | `social: new Social(...)`; resolvers are `SocialResolver` objects or closures from `SocialRequest` to `?string`, `context` is a `JsonValue` |
 | `['xhtml' => true]`, `['stripAuthoredStyle' => true]` | `new PhpRender(xhtml: true, stripAuthoredStyle: true)`, the third argument of the render calls |
-| `['from' => 'gfm']` | `new PhpImport(from: ImportFormat::Gfm)`, the third argument of `importHtml()` and `importDocument()` |
+| `['from' => 'gfm']` | `new PhpImport(from: ImportFormat::Gfm)`, the third argument of `importDocument()` (`importHtml()` is gone) |
 | `['maxNodes' => 5000]`, `['maxDepth' => 64]` | `new Options(maxNodes: 5000, maxDepth: 64)`; HTML only, another format refuses them with `unread-option` |
 | `['useColors' => false]` (ANSI export) | `new AnsiExporter(useColors: false)` |
 | `Options::from($array)` | removed; build `Options` directly. `Options::defaults()` gives the defaults |
