@@ -290,6 +290,24 @@ These changes land with the freeze of the extension host in 0.2.1.
   // After
   ImgFence::bundle('svg');
   ```
+- **Typed AST constructors throw `Ast\CarveNodeError`.** A value outside the schema (`new Heading([], 0)`), a list
+  element of the wrong kind and fields that contradict each other used to throw a bare `InvalidArgumentException`.
+  They now throw `Ast\CarveNodeError`, which implements `CarveException` and still extends
+  `InvalidArgumentException`, so existing catches keep working. `owner` names the refusing class and `field` the
+  field (empty for the value as a whole); the message is unchanged. `NodeWalker` throws it for an undeclared
+  extension slot.
+
+  ```php
+  // Before
+  try { new Heading([], 0); } catch (InvalidArgumentException $e) { /* "Invalid level" */ }
+
+  // After
+  try {
+      new Heading([], 0);
+  } catch (CarveNodeError $e) {
+      [$e->owner, $e->field]; // [Heading::class, 'level']
+  }
+  ```
 - **`Ast\Enum\CitationMode` is `Ast\Enum\CitationForm`.** The AST field `Citation::$mode` (`AuthorInText`,
   `SuppressAuthor`) keeps its cases under the new name, so it no longer shares a short name with the render style
   `Extension\CitationMode` (`Numbered`, `AuthorDate`) that `Citations::bundle()` takes:

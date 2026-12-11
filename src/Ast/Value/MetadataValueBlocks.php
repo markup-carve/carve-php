@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Value;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
@@ -74,23 +74,23 @@ final readonly class MetadataValueBlocks extends MetadataValue
      * @param string $kind
      * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $value
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(string $kind, array $value)
     {
         if ($kind !== 'blocks') {
-            throw new InvalidArgumentException('Invalid kind');
+            throw new CarveNodeError(self::class, 'kind', 'Invalid kind');
         }
         $this->kind = $kind;
         if (!array_is_list($value)) {
-            throw new InvalidArgumentException('Invalid value');
+            throw new CarveNodeError(self::class, 'value', 'Invalid value');
         }
         foreach ($value as $item) {
             if (
                 !isset(self::VALUE_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
             ) {
-                ListValidator::elements([$item], BlockContent::class, [
+                ListValidator::elements(self::class, 'value', [$item], BlockContent::class, [
                     NodeType::Admonition,
                     NodeType::BlockExtension,
                     NodeType::BlockQuote,

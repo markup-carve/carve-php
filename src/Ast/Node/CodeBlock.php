@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Node;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockNode;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\InlineContent;
@@ -113,7 +113,7 @@ final readonly class CodeBlock extends BlockNode implements Attributed
      * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(
         string $value,
@@ -134,7 +134,7 @@ final readonly class CodeBlock extends BlockNode implements Attributed
         $this->caption = $caption;
         $this->syntax = $syntax;
         if ($title !== null && !array_is_list($title)) {
-            throw new InvalidArgumentException('Invalid title');
+            throw new CarveNodeError(self::class, 'title', 'Invalid title');
         }
         if ($title !== null) {
             foreach ($title as $item) {
@@ -142,7 +142,7 @@ final readonly class CodeBlock extends BlockNode implements Attributed
                     !isset(self::TITLE_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
                 ) {
-                    ListValidator::elements([$item], InlineContent::class, [
+                    ListValidator::elements(self::class, 'title', [$item], InlineContent::class, [
                         NodeType::Abbreviation,
                         NodeType::Autolink,
                         NodeType::CaptionNumber,
@@ -190,17 +190,17 @@ final readonly class CodeBlock extends BlockNode implements Attributed
         $this->data = $data;
         $this->pos = $pos;
         if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
+            throw new CarveNodeError(self::class, 'segments', 'Invalid segments');
         }
         if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
+            ListValidator::elements(self::class, 'segments', $segments, Position::class);
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
         $this->dir = $dir;
         $this->lang = $lang;
         if ($id !== null && $id === '') {
-            throw new InvalidArgumentException('Invalid id');
+            throw new CarveNodeError(self::class, 'id', 'Invalid id');
         }
         parent::__construct($id);
     }

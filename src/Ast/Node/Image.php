@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Node;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
@@ -114,7 +114,7 @@ final readonly class Image extends InlineNode implements Attributed
      * @param array<int, \MarkupCarve\Carve\Ast\Node>|null $longDescription
      * @param string|null $id
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(
         ?string $src = null,
@@ -143,7 +143,7 @@ final readonly class Image extends InlineNode implements Attributed
         $this->targetKind = $targetKind;
         $this->key = $key;
         if ($namespace !== null && $namespace !== 'link') {
-            throw new InvalidArgumentException('Invalid namespace');
+            throw new CarveNodeError(self::class, 'namespace', 'Invalid namespace');
         }
         $this->namespace = $namespace;
         $this->resourceId = $resourceId;
@@ -151,10 +151,10 @@ final readonly class Image extends InlineNode implements Attributed
         $this->data = $data;
         $this->pos = $pos;
         if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
+            throw new CarveNodeError(self::class, 'segments', 'Invalid segments');
         }
         if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
+            ListValidator::elements(self::class, 'segments', $segments, Position::class);
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
@@ -162,7 +162,7 @@ final readonly class Image extends InlineNode implements Attributed
         $this->lang = $lang;
         $this->refForm = $refForm;
         if ($longDescription !== null && !array_is_list($longDescription)) {
-            throw new InvalidArgumentException('Invalid longDescription');
+            throw new CarveNodeError(self::class, 'longDescription', 'Invalid longDescription');
         }
         if ($longDescription !== null) {
             foreach ($longDescription as $item) {
@@ -170,7 +170,7 @@ final readonly class Image extends InlineNode implements Attributed
                     !isset(self::LONG_DESCRIPTION_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
                 ) {
-                    ListValidator::elements([$item], Node::class, [
+                    ListValidator::elements(self::class, 'longDescription', [$item], Node::class, [
                         NodeType::Admonition,
                         NodeType::BlockExtension,
                         NodeType::BlockQuote,
@@ -198,7 +198,7 @@ final readonly class Image extends InlineNode implements Attributed
         }
         $this->longDescription = $longDescription;
         if ($id !== null && $id === '') {
-            throw new InvalidArgumentException('Invalid id');
+            throw new CarveNodeError(self::class, 'id', 'Invalid id');
         }
         parent::__construct($id);
         $this->validateRelations();
@@ -207,22 +207,22 @@ final readonly class Image extends InlineNode implements Attributed
     private function validateRelations(): void
     {
         if ($this->key !== null && $this->namespace === null) {
-            throw new InvalidArgumentException('Missing namespace for key');
+            throw new CarveNodeError(self::class, 'namespace', 'Missing namespace for key');
         }
         if ($this->key !== null && $this->refForm === null) {
-            throw new InvalidArgumentException('Missing refForm for key');
+            throw new CarveNodeError(self::class, 'refForm', 'Missing refForm for key');
         }
         if ($this->namespace !== null && $this->key === null) {
-            throw new InvalidArgumentException('Missing key for namespace');
+            throw new CarveNodeError(self::class, 'key', 'Missing key for namespace');
         }
         if ($this->refForm !== null && $this->key === null) {
-            throw new InvalidArgumentException('Missing key for refForm');
+            throw new CarveNodeError(self::class, 'key', 'Missing key for refForm');
         }
         if (
             ($this->decorative === true && $this->alt !== null)
             || ($this->alt === null && $this->decorative === false)
         ) {
-            throw new InvalidArgumentException('Image alt and decorative are inconsistent');
+            throw new CarveNodeError(self::class, 'alt', 'Image alt and decorative are inconsistent');
         }
     }
 

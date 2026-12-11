@@ -22,7 +22,7 @@ final readonly class CarveStyleRootNamedStyles
      */
     public function __construct(array $items)
     {
-        ListValidator::map($items, CarveStyleRootNamedStylesItem::class, null, 0, 9223372036854775807);
+        ListValidator::map(self::class, $items, CarveStyleRootNamedStylesItem::class, null, 0, 9223372036854775807);
         $this->items = $items;
     }
 }

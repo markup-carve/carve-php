@@ -2928,6 +2928,12 @@ Class.
 
 Fields: `array $diagnostics`.
 
+### `MarkupCarve\Carve\Ast\CarveNodeError`
+
+Class. A value a typed AST constructor refuses: a field outside the schema or fields that contradict each other. It still extends `InvalidArgumentException`, so a catch of that keeps working.
+
+Fields: `string $owner`, `string $field`.
+
 ### `MarkupCarve\Carve\Writer\CarveWriteError`
 
 Class. C2-W-134: a `format` or `write` call that returns only source and whose writer reported a loss.

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Value;
 
-use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
@@ -108,23 +108,23 @@ final readonly class MetadataValueInlines extends MetadataValue
      * @param string $kind
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $value
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(string $kind, array $value)
     {
         if ($kind !== 'inlines') {
-            throw new InvalidArgumentException('Invalid kind');
+            throw new CarveNodeError(self::class, 'kind', 'Invalid kind');
         }
         $this->kind = $kind;
         if (!array_is_list($value)) {
-            throw new InvalidArgumentException('Invalid value');
+            throw new CarveNodeError(self::class, 'value', 'Invalid value');
         }
         foreach ($value as $item) {
             if (
                 !isset(self::VALUE_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
             ) {
-                ListValidator::elements([$item], InlineContent::class, [
+                ListValidator::elements(self::class, 'value', [$item], InlineContent::class, [
                     NodeType::Abbreviation,
                     NodeType::Autolink,
                     NodeType::CaptionNumber,

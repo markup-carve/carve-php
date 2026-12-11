@@ -374,6 +374,7 @@ carve-js (`EditorChangeError`) spell them.
 | `Import\ImportLimitError extends ImportInputError`, `limit` `'nodes'` or `'depth'` | `Import\ImportLimitError` on its own: `from`, `option` (`Import\ImportLimitOption::MaxNodes` or `MaxDepth`) and `limit`, the integer budget. Catch both import errors where 0.2.0 caught `ImportInputError` |
 | `Import\Bbcode\BbcodeInputTooLargeError` | `ImportInputError` with `from` `ImportFormat::Bbcode` and `reason` `ImportInputReason::InputTooLong` |
 | `InvalidArgumentException` from `new Diagnostics\ByteRange()` | `CarveOptionError` with `option` `range` and `path` `/range/startOffset` or `/range/endOffset` (it still extends `InvalidArgumentException`) |
+| `InvalidArgumentException` from a typed AST constructor (`new Heading([], 0)`) and from `NodeWalker` | `Ast\CarveNodeError` (still an `InvalidArgumentException`) with `owner` (the refusing class) and `field` (empty for the value as a whole) |
 
 ```php
 use MarkupCarve\Carve\Carve;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Value;
 
-use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
@@ -169,7 +169,7 @@ final readonly class MetadataRootBibliography
      * @param string|null $doi
      * @param string|null $issued
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(
         ?array $title = null,
@@ -180,7 +180,7 @@ final readonly class MetadataRootBibliography
         ?string $url = null,
     ) {
         if ($title !== null && !array_is_list($title)) {
-            throw new InvalidArgumentException('Invalid title');
+            throw new CarveNodeError(self::class, 'title', 'Invalid title');
         }
         if ($title !== null) {
             foreach ($title as $item) {
@@ -188,7 +188,7 @@ final readonly class MetadataRootBibliography
                     !isset(self::TITLE_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
                 ) {
-                    ListValidator::elements([$item], InlineContent::class, [
+                    ListValidator::elements(self::class, 'title', [$item], InlineContent::class, [
                         NodeType::Abbreviation,
                         NodeType::Autolink,
                         NodeType::CaptionNumber,
@@ -232,7 +232,7 @@ final readonly class MetadataRootBibliography
         }
         $this->title = $title;
         if ($containerTitle !== null && !array_is_list($containerTitle)) {
-            throw new InvalidArgumentException('Invalid containerTitle');
+            throw new CarveNodeError(self::class, 'containerTitle', 'Invalid containerTitle');
         }
         if ($containerTitle !== null) {
             foreach ($containerTitle as $item) {
@@ -240,7 +240,7 @@ final readonly class MetadataRootBibliography
                     !isset(self::CONTAINER_TITLE_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
                 ) {
-                    ListValidator::elements([$item], InlineContent::class, [
+                    ListValidator::elements(self::class, 'containerTitle', [$item], InlineContent::class, [
                         NodeType::Abbreviation,
                         NodeType::Autolink,
                         NodeType::CaptionNumber,
@@ -373,17 +373,17 @@ final readonly class MetadataRootBibliography
     /**
      * @param array<int, string>|null $authors
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      *
      * @return list<string>|null
      */
     private function validateAuthors(?array $authors): ?array
     {
         if ($authors !== null && !array_is_list($authors)) {
-            throw new InvalidArgumentException('Invalid authors');
+            throw new CarveNodeError(self::class, 'authors', 'Invalid authors');
         }
         if ($authors !== null) {
-            ListValidator::elements($authors, 'string');
+            ListValidator::elements(self::class, 'authors', $authors, 'string');
         }
 
         return $authors;

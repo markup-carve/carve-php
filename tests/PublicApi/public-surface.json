@@ -48,6 +48,28 @@
         "methods": [],
         "properties": []
     },
+    "MarkupCarve\\Carve\\Ast\\CarveNodeError": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": "InvalidArgumentException",
+        "interfaces": [
+            "MarkupCarve\\Carve\\CarveException",
+            "Stringable",
+            "Throwable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $owner, string $field, string $message)"
+        ],
+        "properties": [
+            "readonly string $field",
+            "readonly string $owner"
+        ]
+    },
     "MarkupCarve\\Carve\\Ast\\EditorChange": {
         "kind": "class",
         "modifiers": [

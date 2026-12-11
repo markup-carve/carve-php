@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Value;
 
-use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -205,33 +205,33 @@ final readonly class NodeSlots
     /**
      * @param array<string, array<int, \MarkupCarve\Carve\Ast\Node>> $items
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(array $items)
     {
         if ($items === []) {
-            throw new InvalidArgumentException('Extension slots cannot be empty');
+            throw new CarveNodeError(self::class, '', 'Extension slots cannot be empty');
         }
         foreach ($items as $name => $nodes) {
             if (!preg_match('/^[a-z][a-z0-9_]*$/D', $name) || !array_is_list($nodes)) {
-                throw new InvalidArgumentException('Invalid extension slot');
+                throw new CarveNodeError(self::class, (string)$name, 'Invalid extension slot');
             }
-            ListValidator::elements($nodes, Node::class, self::BLOCK_TYPES);
+            ListValidator::elements(self::class, (string)$name, $nodes, Node::class, self::BLOCK_TYPES);
         }
         $this->items = $items;
     }
 
     public function assertInline(): void
     {
-        foreach ($this->items as $nodes) {
-            ListValidator::elements($nodes, Node::class, self::INLINE_TYPES, SnippetMode::Block);
+        foreach ($this->items as $name => $nodes) {
+            ListValidator::elements(self::class, (string)$name, $nodes, Node::class, self::INLINE_TYPES, SnippetMode::Block);
         }
     }
 
     public function assertBlock(): void
     {
-        foreach ($this->items as $nodes) {
-            ListValidator::elements($nodes, Node::class, self::BLOCK_TYPES);
+        foreach ($this->items as $name => $nodes) {
+            ListValidator::elements(self::class, (string)$name, $nodes, Node::class, self::BLOCK_TYPES);
         }
     }
 
@@ -239,9 +239,9 @@ final readonly class NodeSlots
     {
         foreach ($this->items as $name => $nodes) {
             if ($name === 'title') {
-                ListValidator::elements($nodes, Node::class, self::TAB_TITLE_TYPES, SnippetMode::Block);
+                ListValidator::elements(self::class, (string)$name, $nodes, Node::class, self::TAB_TITLE_TYPES, SnippetMode::Block);
             } else {
-                ListValidator::elements($nodes, Node::class, self::TAB_BODY_TYPES, SnippetMode::Inline);
+                ListValidator::elements(self::class, (string)$name, $nodes, Node::class, self::TAB_BODY_TYPES, SnippetMode::Inline);
             }
         }
     }

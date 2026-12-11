@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Value;
 
-use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\OrderedDelimiter;
 use MarkupCarve\Carve\Ast\Enum\OrderedStyle;
 
@@ -31,19 +31,19 @@ final readonly class ListNodeMarkerOrdered extends ListNodeMarker
         ?int $start = null,
     ) {
         if ($kind !== 'ordered') {
-            throw new InvalidArgumentException('Invalid kind');
+            throw new CarveNodeError(self::class, 'kind', 'Invalid kind');
         }
         $this->kind = $kind;
         $this->style = $style;
         $this->delimiter = $delimiter;
         if ($start !== null && $start === 1) {
-            throw new InvalidArgumentException('Invalid start');
+            throw new CarveNodeError(self::class, 'start', 'Invalid start');
         }
         if ($start !== null && $start < 0) {
-            throw new InvalidArgumentException('Invalid start');
+            throw new CarveNodeError(self::class, 'start', 'Invalid start');
         }
         if ($start !== null && $start > 999999999) {
-            throw new InvalidArgumentException('Invalid start');
+            throw new CarveNodeError(self::class, 'start', 'Invalid start');
         }
         $this->start = $start;
     }

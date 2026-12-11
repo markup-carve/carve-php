@@ -256,6 +256,7 @@ final class PublicSurface
         'MarkupCarve\Carve\OptionErrorReason' => 'error',
         'MarkupCarve\Carve\CarveInputError' => 'error',
         'MarkupCarve\Carve\CarveRenderError' => 'error',
+        'MarkupCarve\Carve\Ast\CarveNodeError' => 'error',
         'MarkupCarve\Carve\Writer\CarveWriteError' => 'error',
         'MarkupCarve\Carve\Json\CarveTreeError' => 'error',
         'MarkupCarve\Carve\Json\TreeErrorReason' => 'error',
