@@ -15,6 +15,27 @@ final class ImpliedHeadRange7119Test extends TestCase
         self::assertSame([6, 23], $head);
     }
 
+    public function testAnExplicitAncestorClosePrecedesLaterSiblings(): void
+    {
+        $prefixes = ['<html>', '<html lang=en>', '<!doctype html><html>'];
+        $tags = ['title', 'style', 'template', 'noframes'];
+        $siblings = ['', '<p>z</p>', '<div>z</div>'];
+        foreach ($prefixes as $prefix) {
+            foreach ($tags as $tag) {
+                foreach ($siblings as $sibling) {
+                    $head = $prefix . '<' . $tag . '>x</' . $tag . '>';
+                    $input = $head . '</html>' . $sibling;
+                    self::assertSame([strlen($prefix), strlen($head)], $this->headRange($input), $input);
+                }
+            }
+        }
+    }
+
+    public function testAnEarlierSourceSiblingCannotReverseTheRange(): void
+    {
+        self::assertSame([14, 30], $this->headRange('<html></head> <title>x</title>'));
+    }
+
     public function testHeadChildrenAcross648PrefixesAndSiblings(): void
     {
         $tags = ['title', 'style', 'template', 'noframes'];

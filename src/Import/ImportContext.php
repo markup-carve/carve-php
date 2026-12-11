@@ -187,9 +187,26 @@ final class ImportContext
         return null;
     }
 
-    private function impliedEnd(HtmlNode $node): ?int
+    private function nextSourceStart(HtmlNode $node, int $after): ?int
+    {
+        if ($node->sourceStart >= $after) {
+            return $node->sourceStart;
+        }
+        $next = null;
+        foreach ($node->children as $child) {
+            $candidate = $this->nextSourceStart($child, $after);
+            if ($candidate !== null) {
+                $next = min($next ?? $candidate, $candidate);
+            }
+        }
+
+        return $next;
+    }
+
+    private function impliedEnd(HtmlNode $node, int $start): ?int
     {
         $current = $node;
+        $end = null;
         while ($current->parent !== null) {
             $parent = $current->parent;
             $found = false;
@@ -199,21 +216,19 @@ final class ImportContext
 
                     continue;
                 }
-                $start = $found ? $this->firstSourceStart($sibling) : null;
-                if ($start !== null) {
-                    return $start;
+                $candidate = $found ? $this->nextSourceStart($sibling, $start) : null;
+                if ($candidate !== null) {
+                    $end = min($end ?? $candidate, $candidate);
                 }
             }
-            if ($parent->sourceCloseStart >= 0) {
-                return $parent->sourceCloseStart;
-            }
-            if ($parent->sourceEnd >= 0) {
-                return $parent->sourceEnd;
+            $close = $parent->sourceCloseStart >= 0 ? $parent->sourceCloseStart : $parent->sourceEnd;
+            if ($close >= $start) {
+                $end = min($end ?? $close, $close);
             }
             $current = $parent;
         }
 
-        return null;
+        return $end;
     }
 
     /**
@@ -227,7 +242,7 @@ final class ImportContext
         $end = $range['end'] ?? $node->sourceEnd;
         if ($start < 0 && $node->isElement()) {
             $start = $this->firstSourceStart($node) ?? $start;
-            $end = $this->impliedEnd($node) ?? $end;
+            $end = $this->impliedEnd($node, $start) ?? $end;
         }
         $this->diagnostics[] = new Diagnostic(
             new RecordCode(
