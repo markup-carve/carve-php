@@ -1183,6 +1183,7 @@
         "constants": [],
         "methods": [
             "__construct(MarkupCarve\\Carve\\Ast\\Node $root)",
+            "all(): array",
             "children(MarkupCarve\\Carve\\Ast\\Node $node): array",
             "filter(MarkupCarve\\Carve\\Ast\\NodeType|string $filter): Generator",
             "walk(): Generator"
