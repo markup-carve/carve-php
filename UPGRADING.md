@@ -181,6 +181,17 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
     `CodeGroup::bundle(TabsMode::Aria)` replaces the `carve.codeGroup` mode. For an author-date style, register
     `Citations::bundle(CitationMode::AuthorDate)` and pass its `transforms()` to `renderWithDocumentTransforms()`;
     `Name::Citations` with `new Renderers([ClaimName::CITE => new StandardRenderer()])` stays the numbered style.
+20. **Allowed losses and rule names.** `Options::$allowLosses` is a list of `Diagnostics\DiagnosticCode` cases; a
+    string or a code outside the render-loss channel throws `CarveOptionError`. `rules` stays keyed by rule name,
+    and an unknown name now throws `CarveOptionError` (`invalid rule <name>`) when `Options` is built instead of at
+    the first lint call.
+
+    ```php
+    // Before
+    new Options(allowLosses: ['destination-denied']);
+    // After
+    new Options(allowLosses: [DiagnosticCode::DestinationDenied]);
+    ```
 
 ## Source ranges, codes and the layout argument (carve#8042)
 

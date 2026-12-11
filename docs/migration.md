@@ -214,7 +214,8 @@ $document = Carve::decodeTree($json, new Options()); // a readonly Document
 | `['mode' => 'static']`, `['softBreak' => 'br']` | `RenderMode::Static`, `SoftBreak::Br` |
 | `['adapter' => 'tiptap']` | `Adapter::Tiptap` |
 | `['platforms' => ['github']]` | `platforms: [Platform::Github]` |
-| `['rules' => ['x' => 'off']]` | `rules: ['x' => RuleState::Off]`; a boolean is refused |
+| `['rules' => ['x' => 'off']]` | `rules: ['x' => RuleState::Off]`; a boolean or an unknown rule name is refused when `Options` is built |
+| `['allowLosses' => ['destination-denied']]` | `allowLosses: [DiagnosticCode::DestinationDenied]`; a string or a code of another channel is refused |
 | `['renderers' => ['carve.tabs' => ['standard' => ['mode' => 'aria']]]]` | `extensions: [Tabs::bundle(TabsMode::Aria)]`; likewise `CodeGroup::bundle(TabsMode::Aria)`, `Citations::bundle(CitationMode::AuthorDate)`, `SmartQuotes::bundle('de')` |
 | `['renderers' => ['carve.toc' => 'standard']]` | `renderers: new Renderers([ClaimName::TOC => new StandardRenderer()])` |
 | `['includes' => ['resolver' => $r, 'depth' => 4]]` | `includes: new Includes($r, depth: 4)`; `$r` is an `IncludeResolver` or a closure from `IncludeRequest` to `IncludeResponse` |

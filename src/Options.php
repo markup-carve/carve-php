@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve;
 
 use Closure;
 use InvalidArgumentException;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -43,7 +45,9 @@ final readonly class Options extends OptionSelection
     public bool $alignTables;
 
     /**
-     * @var list<string>
+     * C2-H-204: the render-loss codes left out of the loss record.
+     *
+     * @var list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode>
      */
     public array $allowLosses;
 
@@ -123,7 +127,7 @@ final readonly class Options extends OptionSelection
     /**
      * @param \MarkupCarve\Carve\Option\Adapter|\MarkupCarve\Carve\Option\OptionDefault $adapter
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $alignTables
-     * @param list<string>|\MarkupCarve\Carve\Option\OptionDefault $allowLosses
+     * @param list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode>|\MarkupCarve\Carve\Option\OptionDefault $allowLosses
      * @param \MarkupCarve\Carve\Option\CodeBlockRenderer|\Closure|\MarkupCarve\Carve\Option\OptionDefault|null $codeBlockRenderer
      * @param list<ExtensionRegistration>|\MarkupCarve\Carve\Option\OptionDefault $extensions
      * @param \MarkupCarve\Carve\Option\Includes|\MarkupCarve\Carve\Option\OptionDefault|null $includes
@@ -232,7 +236,7 @@ final readonly class Options extends OptionSelection
     /**
      * @param \MarkupCarve\Carve\Option\Adapter|\MarkupCarve\Carve\Option\OptionDefault $adapter
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $alignTables
-     * @param list<string>|\MarkupCarve\Carve\Option\OptionDefault $allowLosses
+     * @param list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode>|\MarkupCarve\Carve\Option\OptionDefault $allowLosses
      * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, string> $labels
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $strictLosses
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $normalize
@@ -257,7 +261,7 @@ final readonly class Options extends OptionSelection
     ): void {
         $this->adapter = $adapter === OptionDefault::Unset ? Adapter::Generic : $adapter;
         $this->alignTables = $alignTables === OptionDefault::Unset ? false : $alignTables;
-        $this->allowLosses = $allowLosses === OptionDefault::Unset ? [] : $allowLosses;
+        $this->allowLosses = $allowLosses === OptionDefault::Unset ? [] : $this->lossCodes($allowLosses);
         $this->labels = $labels === OptionDefault::Unset ? Tables::OPTIONS['labels']['default'] : $labels;
         $this->listTable = $listTable === OptionDefault::Unset ? false : $listTable;
         $this->maxLosses = $maxLosses === OptionDefault::Unset ? 100 : $maxLosses;
@@ -457,7 +461,7 @@ final readonly class Options extends OptionSelection
     }
 
     /**
-     * @return list<string>|\MarkupCarve\Carve\Option\OptionDefault
+     * @return list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode>|\MarkupCarve\Carve\Option\OptionDefault
      */
     private function copyAllowLosses(): OptionDefault|array
     {
@@ -669,7 +673,32 @@ final readonly class Options extends OptionSelection
             if (!$state instanceof RuleState) {
                 throw new CarveOptionError('rules', 'a rule is on or off');
             }
+            if (!isset(Tables::LINT_CATALOG[$name])) {
+                throw new CarveOptionError('rules', 'invalid rule ' . $name);
+            }
             $out[(string)$name] = $state;
+        }
+
+        return $out;
+    }
+
+    /**
+     * The list type is not checked at run time; only a render-loss code can be allowed (C2-H-204).
+     *
+     * @param array<array-key, object|scalar|null> $codes
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode>
+     */
+    private function lossCodes(array $codes): array
+    {
+        $out = [];
+        foreach ($codes as $code) {
+            if (!$code instanceof DiagnosticCode || (Tables::DIAGNOSTICS[$code->value][1] ?? null) !== Channel::RenderLoss->value) {
+                throw new CarveOptionError('allowLosses', 'a render-loss DiagnosticCode is expected');
+            }
+            $out[] = $code;
         }
 
         return $out;

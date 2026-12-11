@@ -8,6 +8,7 @@ use BackedEnum;
 use Closure;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
@@ -92,7 +93,7 @@ final class CliOptions
         return new TypedOptions(
             adapter: $this->enum('adapter', Adapter::class),
             alignTables: $this->bool('alignTables'),
-            allowLosses: $this->strings('allowLosses'),
+            allowLosses: $this->lossCodes(),
             codeBlockRenderer: $this->codeBlockRenderer(),
             extensions: isset($this->raw['extensions']) ? array_values($validated->extensions) : OptionDefault::Unset,
             headingIds: $this->enum('headingIds', HeadingIds::class),
@@ -250,6 +251,18 @@ final class CliOptions
         }
 
         return array_values(array_filter($this->map($name), is_string(...)));
+    }
+
+    /**
+     * The codes were checked as render-loss codes with the option array.
+     *
+     * @return \MarkupCarve\Carve\Option\OptionDefault|list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode>
+     */
+    private function lossCodes(): OptionDefault|array
+    {
+        $codes = $this->strings('allowLosses');
+
+        return $codes === OptionDefault::Unset ? $codes : array_map(DiagnosticCode::from(...), $codes);
     }
 
     /**

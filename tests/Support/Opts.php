@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
@@ -455,12 +456,25 @@ final class Opts
                 static fn ($state): mixed => is_string($state) ? RuleState::from($state) : $state,
                 (array)$value,
             ),
+            'allowLosses' => self::lossCodes($value),
             'includes' => self::includes($value),
             'renderers' => self::renderers((array)$value),
             'social' => self::social((array)$value),
             'urlPolicy' => new UrlPolicy(...(array)$value),
             default => $value,
         };
+    }
+
+    /**
+     * The codes as `DiagnosticCode` cases; a string that names none stays, so `Options` refuses it.
+     */
+    private static function lossCodes(mixed $value): mixed
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+
+        return array_map(static fn ($code): mixed => is_string($code) ? DiagnosticCode::tryFrom($code) ?? $code : $code, $value);
     }
 
     private static function includes(mixed $value): ?Includes
