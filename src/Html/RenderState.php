@@ -288,7 +288,7 @@ final class RenderState
             $this->placingDirective = null;
         }
         $body = Walk::bodyRanges($doc, $this->pos, $this->end);
-        $body = BodyNoteRanges::withoutDefinitions($body, $this->nodes, $this->end);
+        $body = (new BodyNoteRanges($this->nodes, $this->end))->withoutDefinitions($body);
         $this->allAdmonitionIds($body);
         $this->allRefs($body);
         $this->nodes = [];

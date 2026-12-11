@@ -11,23 +11,29 @@ use MarkupCarve\Carve\Ast\NodeType;
  *
  * @internal
  */
-final class BodyNoteRanges
+final readonly class BodyNoteRanges
 {
+    /**
+     * @param array<int, \MarkupCarve\Carve\Node> $nodes
+     * @param array<int, int> $end
+     */
+    public function __construct(private array $nodes, private array $end)
+    {
+    }
+
     /**
      * The body's intervals with every included file's footnote definitions removed.
      *
      * @param array<array{0: int, 1: int}> $body
-     * @param array<int, \MarkupCarve\Carve\Node> $nodes
-     * @param array<int, int> $end
      *
      * @return array<array{0: int, 1: int}>
      */
-    public static function withoutDefinitions(array $body, array $nodes, array $end): array
+    public function withoutDefinitions(array $body): array
     {
         $definitions = [];
-        foreach ($nodes as $at => $node) {
+        foreach ($this->nodes as $at => $node) {
             if ($node->kind === NodeType::Footnote) {
-                $definitions[] = [$at, $end[$at]];
+                $definitions[] = [$at, $this->end[$at]];
             }
         }
         $out = [];
