@@ -51,9 +51,9 @@ trait WriteBareSettledGroups
                 $groupEscapes += $byBlock[$block] ?? [];
             }
             if (
-                $groupEscapes === [] && (!str_contains($text, '^')
+                !str_contains($text, '^')
                 || ($first === $last && isset($children[$first])
-                    && $this->nodeRead->kind($children[$first]) === NodeType::CodeBlock))
+                    && $this->nodeRead->kind($children[$first]) === NodeType::CodeBlock)
             ) {
                 $settled[$first] = true;
             } elseif (
