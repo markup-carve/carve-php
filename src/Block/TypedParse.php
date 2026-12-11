@@ -106,6 +106,18 @@ final readonly class TypedParse
      */
     public function withLayout(string $source, bool $positions = true, bool $textPositions = true): LayoutResult
     {
+        $parsed = $this->withLayoutEntries($source, $textPositions);
+        $record = (new LayoutDecoder())->built($parsed->record);
+        $tree = $positions ? $parsed->tree : $this->unplaced($parsed->tree);
+
+        return new LayoutResult($tree, $record, $parsed->diagnostics, $parsed->suppressedDiagnostics);
+    }
+
+    /**
+     * `withLayout()` with positions, for a caller that reads the layout entries as arrays (carve-php#7243).
+     */
+    public function withLayoutEntries(string $source, bool $textPositions = true): LayoutEntries
+    {
         $facts = new LayoutFacts();
         // The walk holds the whole tree; a collector run there finds no garbage, as in the parse.
         $gc = gc_enabled();
@@ -119,10 +131,7 @@ final readonly class TypedParse
             }
         }
 
-        $record = (new LayoutDecoder())->built($layout);
-        $tree = $positions ? $parsed->tree : $this->unplaced($parsed->tree);
-
-        return new LayoutResult($tree, $record, $parsed->diagnostics, $parsed->suppressedDiagnostics);
+        return new LayoutEntries($parsed->tree, $layout, $parsed->diagnostics, $parsed->suppressedDiagnostics);
     }
 
     /**

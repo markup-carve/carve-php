@@ -88,14 +88,29 @@ final class Standard
     ];
 
     /**
+     * Definitions and renderer bundles hold readonly objects only, so one built list serves every call: options
+     * conversion asks for them several times per extension (carve-php#7242).
+     *
+     * @var array{definitions: array<string, array<\MarkupCarve\Carve\Extension\ExtensionDefinition>>,
+     *     bundles: array<string, \MarkupCarve\Carve\Extension\Bundle>}
+     */
+    private static array $built = ['definitions' => [], 'bundles' => []];
+
+    /**
      * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition>|null
      */
     public static function definitions(string $name): ?array
     {
+        if (isset(self::$built['definitions'][$name])) {
+            return self::$built['definitions'][$name];
+        }
         $method = self::DEFINITION_METHODS[$name] ?? null;
 
         /** @var array<\MarkupCarve\Carve\Extension\ExtensionDefinition>|null $definitions */
         $definitions = $method !== null ? self::{$method}($name) : (str_starts_with($name, self::FENCED) ? self::fenced($name) : null);
+        if ($definitions !== null) {
+            self::$built['definitions'][$name] = $definitions;
+        }
 
         return $definitions;
     }
@@ -351,7 +366,7 @@ final class Standard
      */
     private static function fenced(string $name): ?array
     {
-        foreach (FencedRender::presets()->definitions() as $definition) {
+        foreach (self::rendererBundle(self::FENCED, '')?->definitions() ?? [] as $definition) {
             if ($definition->name === $name) {
                 return [$definition->withoutRenderers()];
             }
@@ -410,8 +425,11 @@ final class Standard
     private static function rendererBundle(string $name, string $standardMode): ?Bundle
     {
         $method = self::RENDERER_BUNDLES[$name] ?? null;
+        if ($method !== null) {
+            return self::$built['bundles'][$method . "\0" . $standardMode] ??= self::{$method}($standardMode);
+        }
 
-        return $method !== null ? self::{$method}($standardMode) : (str_starts_with($name, self::FENCED) ? FencedRender::presets() : null);
+        return str_starts_with($name, self::FENCED) ? self::$built['bundles'][self::FENCED] ??= FencedRender::presets() : null;
     }
 
     private static function imgFenceBundle(string $mode): Bundle

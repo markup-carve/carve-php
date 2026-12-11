@@ -92,39 +92,68 @@ trait TypedChildren
      */
     private function childrenOf(object $node): array
     {
-        if ($node instanceof Text || $node instanceof SoftBreak) {
-            return [$node->attrs, []];
-        }
-        if ($node instanceof Paragraph) {
-            return [$node->attrs, $node->caption === null ? $node->children : [...$node->children, $node->caption]];
-        }
-        if (
-            $node instanceof Emphasis || $node instanceof Strong || $node instanceof Link
-            || $node instanceof Heading || $node instanceof ListNode || $node instanceof ListItem
-            || $node instanceof TableHead || $node instanceof TableBody || $node instanceof TableFoot
-            || $node instanceof TableRow || $node instanceof TableCell || $node instanceof CellParagraph
-            || $node instanceof Footnote || $node instanceof InlineFootnote || $node instanceof Delete || $node instanceof Insert
-            || $node instanceof Highlight || $node instanceof Strike || $node instanceof Subscript
-            || $node instanceof Superscript || $node instanceof Underline || $node instanceof Span || $node instanceof SmallCaps
-            || $node instanceof LineBlock || $node instanceof Line || $node instanceof Caption
-            || $node instanceof DefinitionList || $node instanceof DefinitionTerm || $node instanceof DefinitionDescription
-        ) {
-            return [$node->attrs, $node->children];
-        }
-        if (
-            $node instanceof Code || $node instanceof FootnoteRef
-            || $node instanceof HardBreak || $node instanceof SmartPunctuation || $node instanceof Comment
-            || $node instanceof ThematicBreak || $node instanceof LinkReferenceDefinition
-            || $node instanceof TableColumn || $node instanceof RawBlock || $node instanceof RawInline
-            || $node instanceof Frontmatter || $node instanceof Mention || $node instanceof Tag || $node instanceof Symbol
-            || $node instanceof Autolink || $node instanceof Math
-            || $node instanceof NonBreakingSpace || $node instanceof LiteralInline || $node instanceof CriticComment
-            || $node instanceof CaptionNumber || $node instanceof Xref || $node instanceof Abbreviation || $node instanceof AbbreviationDef
-        ) {
-            return [$node->attrs, []];
-        }
-
-        return $this->captionedChildren($node);
+        // Every node class is final, so a match on its name stands for an instanceof chain, which ran up to 55 failed
+        // checks per visited node.
+        return match ($node::class) {
+            Emphasis::class,
+            Strong::class,
+            Link::class,
+            Heading::class,
+            ListNode::class,
+            ListItem::class,
+            TableHead::class,
+            TableBody::class,
+            TableFoot::class,
+            TableRow::class,
+            TableCell::class,
+            CellParagraph::class,
+            Footnote::class,
+            InlineFootnote::class,
+            Delete::class,
+            Insert::class,
+            Highlight::class,
+            Strike::class,
+            Subscript::class,
+            Superscript::class,
+            Underline::class,
+            Span::class,
+            SmallCaps::class,
+            LineBlock::class,
+            Line::class,
+            Caption::class,
+            DefinitionList::class,
+            DefinitionTerm::class,
+            DefinitionDescription::class,
+                => [$node->attrs, $node->children],
+            Text::class,
+            SoftBreak::class,
+            Code::class,
+            FootnoteRef::class,
+            HardBreak::class,
+            SmartPunctuation::class,
+            Comment::class,
+            ThematicBreak::class,
+            LinkReferenceDefinition::class,
+            TableColumn::class,
+            RawBlock::class,
+            RawInline::class,
+            Frontmatter::class,
+            Mention::class,
+            Tag::class,
+            Symbol::class,
+            Autolink::class,
+            Math::class,
+            NonBreakingSpace::class,
+            LiteralInline::class,
+            CriticComment::class,
+            CaptionNumber::class,
+            Xref::class,
+            Abbreviation::class,
+            AbbreviationDef::class,
+                => [$node->attrs, []],
+            Paragraph::class => [$node->attrs, $node->caption === null ? $node->children : [...$node->children, $node->caption]],
+            default => $this->captionedChildren($node),
+        };
     }
 
     /**
