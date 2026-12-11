@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Node;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\BlockNode;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -113,7 +113,7 @@ final readonly class IncludeNode extends BlockNode implements Attributed
      * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(
         string $path,
@@ -136,18 +136,18 @@ final readonly class IncludeNode extends BlockNode implements Attributed
         $this->section = $section;
         $this->options = $options;
         if ($invalid !== null && !array_is_list($invalid)) {
-            throw new InvalidArgumentException('Invalid invalid');
+            throw new CarveNodeError(self::class, 'invalid', 'Invalid invalid');
         }
         if ($invalid !== null && count($invalid) < 1) {
-            throw new InvalidArgumentException('Invalid invalid');
+            throw new CarveNodeError(self::class, 'invalid', 'Invalid invalid');
         }
         if ($invalid !== null) {
-            ListValidator::elements($invalid, 'string', [], null, null, null, '~^@~uD');
+            ListValidator::elements(self::class, 'invalid', $invalid, 'string', [], null, null, null, '~^@~uD');
         }
         $this->invalid = $invalid;
         $this->file = $file;
         if ($children !== null && !array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
+            throw new CarveNodeError(self::class, 'children', 'Invalid children');
         }
         if ($children !== null) {
             foreach ($children as $item) {
@@ -155,7 +155,7 @@ final readonly class IncludeNode extends BlockNode implements Attributed
                     !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
                 ) {
-                    ListValidator::elements([$item], BlockContent::class, [
+                    ListValidator::elements(self::class, 'children', [$item], BlockContent::class, [
                         NodeType::Frontmatter,
                         NodeType::Admonition,
                         NodeType::BlockExtension,
@@ -202,10 +202,10 @@ final readonly class IncludeNode extends BlockNode implements Attributed
     private function validateRelations(): void
     {
         if ($this->children !== null && $this->file === null) {
-            throw new InvalidArgumentException('Missing file for children');
+            throw new CarveNodeError(self::class, 'file', 'Missing file for children');
         }
         if ($this->caption !== null && ($this->options === null || $this->options->code === null)) {
-            throw new InvalidArgumentException('A captioned include requires a code option');
+            throw new CarveNodeError(self::class, 'options', 'A captioned include requires a code option');
         }
     }
 
@@ -562,17 +562,17 @@ final readonly class IncludeNode extends BlockNode implements Attributed
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      *
      * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
      */
     private function validateSegments(?array $segments): ?array
     {
         if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
+            throw new CarveNodeError(self::class, 'segments', 'Invalid segments');
         }
         if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
+            ListValidator::elements(self::class, 'segments', $segments, Position::class);
         }
 
         return $segments;
@@ -581,7 +581,7 @@ final readonly class IncludeNode extends BlockNode implements Attributed
     private function validateId(?string $id): ?string
     {
         if ($id !== null && $id === '') {
-            throw new InvalidArgumentException('Invalid id');
+            throw new CarveNodeError(self::class, 'id', 'Invalid id');
         }
 
         return $id;

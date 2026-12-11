@@ -9,11 +9,14 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Extension\StandardChoice;
+use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
@@ -385,8 +388,9 @@ final class Opts
     }
 
     /**
-     * The engine's standard extension names as typed entries: the definitions the name enables, once each, and
-     * `carve.cite` with a standard renderer as `Name::Citations`, which takes the renderer's mode.
+     * The engine's standard extension names as typed entries: the definitions the name enables, once each;
+     * `carve.cite` with a standard renderer as `Name::Citations`, and a name with a standard renderer option
+     * (`mode`, `locale`) as its configured bundle, as a typed host writes it (C2-T-010).
      *
      * @param array<string, mixed> $map
      *
@@ -398,12 +402,14 @@ final class Opts
             return $map;
         }
         $renderers = is_array($map['renderers'] ?? null) ? $map['renderers'] : [];
-        $standardCite = isset($renderers[Citations::CITE]) && !is_object($renderers[Citations::CITE]);
         $list = [];
         $fromCatalog = [];
         foreach ($map['extensions'] as $item) {
-            if ($item === Citations::CITE && $standardCite) {
+            $setting = is_string($item) ? self::rendererSetting($item, $renderers[$item] ?? null) : null;
+            if ($item === Citations::CITE && ($renderers[$item] ?? null) === 'standard') {
                 $list[] = Name::Citations;
+            } elseif ($setting !== null) {
+                array_push($list, ...$setting);
             } elseif (is_string($item)) {
                 foreach (Standard::definitions($item) ?? [] as $definition) {
                     if (!isset($fromCatalog[$definition->name])) {
@@ -420,6 +426,24 @@ final class Opts
         return $map;
     }
 
+    /**
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     *
+     * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition>|null
+     */
+    private static function rendererSetting(string $name, mixed $renderer): ?array
+    {
+        if (!is_array($renderer) || !is_array($renderer['standard'] ?? null)) {
+            return null;
+        }
+        $mode = $renderer['standard']['mode'] ?? null;
+        $locale = $renderer['standard']['locale'] ?? null;
+        $choice = count($renderer['standard']) === 1 && is_string($mode ?? $locale)
+            ? new StandardChoice(is_string($mode) ? $mode : null, is_string($locale) ? $locale : null) : null;
+
+        return $choice?->definitions($name) ?? throw new CarveOptionError('renderers', 'invalid renderer ' . $name);
+    }
+
     private static function value(string $name, mixed $value): mixed
     {
         return match ($name) {
@@ -433,12 +457,33 @@ final class Opts
                 static fn ($state): mixed => is_string($state) ? RuleState::from($state) : $state,
                 (array)$value,
             ),
+            default => self::objectValue($name, $value),
+        };
+    }
+
+    private static function objectValue(string $name, mixed $value): mixed
+    {
+        return match ($name) {
+            'allowLosses' => self::lossCodes($value),
+            'labels' => (new OptionArrays())->labelsOf((array)$value),
             'includes' => self::includes($value),
             'renderers' => self::renderers((array)$value),
             'social' => self::social((array)$value),
             'urlPolicy' => new UrlPolicy(...(array)$value),
             default => $value,
         };
+    }
+
+    /**
+     * The codes as `DiagnosticCode` cases; a string that names none stays, so `Options` refuses it.
+     */
+    private static function lossCodes(mixed $value): mixed
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+
+        return array_map(static fn ($code): mixed => is_string($code) ? DiagnosticCode::tryFrom($code) ?? $code : $code, $value);
     }
 
     private static function includes(mixed $value): ?Includes
@@ -479,9 +524,7 @@ final class Opts
         foreach ($value as $name => $renderer) {
             if ($renderer === 'standard') {
                 $byName[$name] = new StandardRenderer();
-            } elseif (is_array($renderer) && is_array($renderer['standard'] ?? null)) {
-                $byName[$name] = new StandardRenderer(...$renderer['standard']);
-            } else {
+            } elseif (self::rendererSetting((string)$name, $renderer) === null) {
                 $byName[$name] = $renderer;
             }
         }

@@ -30,8 +30,8 @@ final class LayoutShape
      */
     private const ENTRY = [
         'path' => false,
-        'startByte' => false,
-        'endByte' => false,
+        'startOffset' => false,
+        'endOffset' => false,
         'markerRaw' => false,
         'openerRaw' => false,
         'closerRaw' => false,
@@ -61,7 +61,7 @@ final class LayoutShape
     /**
      * @var array<string>
      */
-    private const REQUIRED_ENTRY = ['path', 'startByte', 'endByte'];
+    private const REQUIRED_ENTRY = ['path', 'startOffset', 'endOffset'];
 
     /**
      * @var array<string>

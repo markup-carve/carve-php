@@ -61,9 +61,9 @@ final class SourcePlanner
         foreach (is_array($layout['nodes'] ?? null) ? $layout['nodes'] : [] as $entry) {
             if (
                 is_array($entry) && is_string($entry['path'] ?? null)
-                && is_int($entry['startByte'] ?? null) && is_int($entry['endByte'] ?? null)
+                && is_int($entry['startOffset'] ?? null) && is_int($entry['endOffset'] ?? null)
             ) {
-                $this->ranges[$entry['path']] = [$entry['startByte'], $entry['endByte']];
+                $this->ranges[$entry['path']] = [$entry['startOffset'], $entry['endOffset']];
             }
         }
         $this->baseChildren = $this->children($base);

@@ -11,6 +11,6 @@ enum ContinuationStyle: string
 {
     case Lazy = 'lazy';
     case Indent = 'indent';
-    case MarkerLine = 'marker_line';
+    case MarkerLine = 'marker-line';
     case None = 'none';
 }

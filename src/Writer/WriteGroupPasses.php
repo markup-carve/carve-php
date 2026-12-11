@@ -235,7 +235,9 @@ trait WriteGroupPasses
             // A control comment reads the lines of the whole source around it (`ControlLines::keepAbove()`).
             $key = str_contains($text, 'carve-lint-')
                 ? null
-                : md5(serialize([$this->nodeRead->childList($sub), $this->facts($subLayout), $subSeed, $text]));
+                : md5(serialize([
+                    $this->text->nodeKeys->inputs($this->nodeRead->childList($sub)), $this->facts($subLayout), $subSeed, $text,
+                ]));
             $form = $key !== null && array_key_exists($key, $forms)
                 ? $forms[$key]
                 : $this->groupRepair($sub, $subLayout, $options, $subSeed, $text);
@@ -535,6 +537,14 @@ trait WriteGroupPasses
     private function readsBackUnread(Node $tree, ?string $parsed, WriteResult $result, array $options): bool
     {
         if ($parsed === null && !$this->hasBracedCloserRisk($tree) && !$this->hasPairMarkRisk($tree)) {
+            if (
+                $result->diagnostics === [] && !$this->lossReported && $this->lossTarget === null
+                && $options === [] && $tree instanceof Document
+                && (new PlainReadbackProof())->proves($tree, $result->source)
+            ) {
+                return true;
+            }
+
             // No punctuation in a supplied tree's strings proves nothing: a shortcut link whose text is not its key misreads.
             return $result->diagnostics !== [] || $this->lossReported || !$this->comparable($tree)
                 || $this->readsBackAsTree($tree, $result->source, $options) || !$this->readerAccepts($tree, $options);

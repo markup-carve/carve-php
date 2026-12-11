@@ -28,7 +28,7 @@ final class SnippetFindingPathsTest extends TestCase
         foreach (Carve::renderWithDiagnostics($source, ...Opts::render($options))->diagnostics as $entry) {
             $at = $entry->range;
             $range = $at === null ? null : substr($source, $at->startOffset, $at->endOffset - $at->startOffset);
-            $out[] = [$entry->code, $entry->path, $range];
+            $out[] = [$entry->code->value, $entry->path, $range];
         }
 
         return $out;
@@ -83,7 +83,7 @@ final class SnippetFindingPathsTest extends TestCase
             ],
         ]));
         $diagnostics = Carve::renderWithDiagnostics($tree)->diagnostics;
-        self::assertSame('snippet-unresolved', $diagnostics[0]->code);
+        self::assertSame('snippet-unresolved', $diagnostics[0]->code->value);
         self::assertSame('/children/0/children/1', $diagnostics[0]->path);
     }
 
@@ -93,7 +93,7 @@ final class SnippetFindingPathsTest extends TestCase
         $includes = [
             'resolver' => static fn (array $request): array => isset($files[$request['path']])
                 ? ['text' => $files[$request['path']], 'id' => $request['path']]
-                : ['error' => 'not_found'],
+                : ['error' => 'not-found'],
         ];
         $source = "hello javascript:a\n\n{{ c.crv }}\n\n{{ \$v }} javascript:a\n";
         $diagnostics = Carve::renderWithDiagnostics($source, ...Opts::render(['includes' => $includes]))->diagnostics;
@@ -156,7 +156,7 @@ final class SnippetFindingPathsTest extends TestCase
                 foreach (array_slice(explode('/', (string)$entry->path), 1) as $step) {
                     $node = is_array($node) ? ($node[$step] ?? null) : null;
                 }
-                self::assertNotNull($node, $source . ' ' . $entry->code . ' ' . $entry->path);
+                self::assertNotNull($node, $source . ' ' . $entry->code->value . ' ' . $entry->path);
             }
         }
     }

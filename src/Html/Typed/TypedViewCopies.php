@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Message;
@@ -55,6 +56,8 @@ final class TypedViewCopies
      */
     private ?array $nodes = null;
 
+    private ?Document $view = null;
+
     public function __construct(private readonly Document $tree)
     {
         $this->authored = new WeakMap();
@@ -98,9 +101,17 @@ final class TypedViewCopies
     {
         $authored = $this->authored;
         $rebuilt = $this->rebuilt;
-        $mapped = array_values(array_map(static function (RenderLoss $loss) use ($authored, $rebuilt): RenderLoss {
+        $inCopy = $this->copiedNodes($doc);
+        $mapped = array_values(array_map(static function (RenderLoss $loss) use ($authored, $rebuilt, $inCopy): RenderLoss {
             // The paths hold a rebuilt container as its authored form, so a loss on the container names that form.
             $node = $loss->at === null ? null : $authored[$loss->at] ?? $rebuilt[$loss->at] ?? null;
+
+            // An edited node inside a copy stands for no authored node. The engine cannot give it a path or range.
+            $at = $loss->at;
+            $pos = $at !== null && property_exists($at, 'pos') ? $at->pos : null;
+            if ($node === null && $at !== null && isset($inCopy[spl_object_id($at)]) && $pos === null) {
+                return $loss->locatedAt(new Text(''));
+            }
 
             return $node === null ? $loss : $loss->locatedAt($node);
         }, $counted));
@@ -122,6 +133,7 @@ final class TypedViewCopies
 
     private function map(TypedMarkdownSnippets $expansion, Document $expanded, Document $view): void
     {
+        $this->view = $view;
         $at = 0;
         foreach ((new NodeWalker($expanded))->walk() as $node) {
             $this->index[spl_object_id($node)] = $at++;
@@ -140,6 +152,128 @@ final class TypedViewCopies
             }
         }
         $this->pair($this->tree, $expanded, new NodeWalker($this->tree), new NodeWalker($expanded));
+    }
+
+    /**
+     * The nodes still inside a copy after a transform rewrote its containers. Pairing stops where the transform
+     * changed the shape, so unrelated inserted nodes never inherit an authored location.
+     *
+     * @return array<int, true>
+     */
+    private function copiedNodes(Document $doc): array
+    {
+        $inside = [];
+        if ($this->view === null) {
+            return $inside;
+        }
+        $walker = new NodeWalker($doc);
+        $pending = [[$this->view, $doc]];
+        while ($pending !== []) {
+            [$before, $after] = array_pop($pending);
+            if ($before::class !== $after::class) {
+                continue;
+            }
+            $copy = ($this->authored[$before] ?? null) instanceof SnippetUse;
+            if ($copy) {
+                foreach ((new NodeWalker($after))->walk() as $descendant) {
+                    $inside[spl_object_id($descendant)] = true;
+                }
+
+                continue;
+            }
+            $oldChildren = $walker->children($before);
+            $newChildren = $walker->children($after);
+            array_push($pending, ...$this->pairedChildren($oldChildren, $newChildren));
+        }
+
+        return $inside;
+    }
+
+    /**
+     * Match nodes a transform kept by identity, then rewritten containers that retain a child identity.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node> $before
+     * @param list<\MarkupCarve\Carve\Ast\Node> $after
+     *
+     * @return list<array{\MarkupCarve\Carve\Ast\Node, \MarkupCarve\Carve\Ast\Node}>
+     */
+    private function pairedChildren(array $before, array $after): array
+    {
+        $pairs = [];
+        $used = [];
+        $unmatched = [];
+        $byIdentity = [];
+        foreach ($after as $at => $new) {
+            $byIdentity[spl_object_id($new)] ??= $at;
+        }
+        foreach ($before as $old) {
+            $at = $byIdentity[spl_object_id($old)] ?? null;
+            if ($at === null) {
+                $unmatched[] = $old;
+
+                continue;
+            }
+            $used[$at] = true;
+            $pairs[] = [$old, $after[$at]];
+        }
+        if ($unmatched === []) {
+            return $pairs;
+        }
+        $descendants = $this->descendantPositions($after);
+        foreach ($unmatched as $old) {
+            $match = $this->sharedDescendantPosition($old, $after, $descendants, $used);
+            if ($match !== null) {
+                $used[$match] = true;
+                $pairs[] = [$old, $after[$match]];
+            }
+        }
+
+        return $pairs;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     *
+     * @return array<int, array<int, true>>
+     */
+    private function descendantPositions(array $nodes): array
+    {
+        $positions = [];
+        foreach ($nodes as $at => $root) {
+            foreach ((new NodeWalker($root))->walk() as $node) {
+                if ($node !== $root) {
+                    $positions[spl_object_id($node)][$at] = true;
+                }
+            }
+        }
+
+        return $positions;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $old
+     * @param list<\MarkupCarve\Carve\Ast\Node> $after
+     * @param array<int, array<int, true>> $descendants
+     * @param array<int, true> $used
+     */
+    private function sharedDescendantPosition(Node $old, array $after, array $descendants, array $used): ?int
+    {
+        $matches = [];
+        foreach ((new NodeWalker($old))->walk() as $node) {
+            if ($node === $old) {
+                continue;
+            }
+            foreach ($descendants[spl_object_id($node)] ?? [] as $at => $_) {
+                if (!isset($used[$at]) && $old::class === $after[$at]::class) {
+                    $matches[$at] = true;
+                    if (count($matches) > 1) {
+                        return null;
+                    }
+                }
+            }
+        }
+
+        return array_key_first($matches);
     }
 
     /**

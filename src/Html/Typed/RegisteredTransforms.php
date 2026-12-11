@@ -30,6 +30,14 @@ final class RegisteredTransforms
         if ($options === null || $options->extensions === []) {
             return false;
         }
+        // The engine options hold these same definitions; the render converts the options itself when none transforms.
+        $transforms = false;
+        foreach ($options->extensions as $extension) {
+            $transforms = $transforms || $extension->documentTransform !== null;
+        }
+        if (!$transforms) {
+            return false;
+        }
         foreach ((new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])->extensions as $extension) {
             if ($extension->documentTransform !== null) {
                 return true;

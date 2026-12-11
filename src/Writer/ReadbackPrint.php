@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
 use WeakMap;
 
 /**
@@ -58,7 +59,7 @@ final class ReadbackPrint
     /**
      * `fieldOrder()` by node class, whether the node holds a `key`, and whether its table has span marks.
      *
-     * @var array<class-string, array<int, array<int, array{string, array<string, string>}>>>
+     * @var array<class-string, array<int, array<int, array{string, array<string, string>, array<string, true>}>>>
      */
     private static array $orders = [];
 
@@ -71,8 +72,18 @@ final class ReadbackPrint
      * @param \MarkupCarve\Carve\Writer\ReadonlyInput $arrays
      * @param bool $written Whether the nodes printed are written nodes, whose array form is their whole field set.
      */
-    public function __construct(private ReadonlyInput $arrays, public readonly bool $written = false)
-    {
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\ReadonlyInput $arrays
+     * @param bool $written
+     * @param \MarkupCarve\Carve\Writer\Check\SpanMarkRows|null $marks C2-W-145: the rows of the written tree the Stage B
+     *   passes compare with marks, shared by every view these prints make.
+     */
+    public function __construct(
+        private ReadonlyInput $arrays,
+        public readonly bool $written = false,
+        public readonly ?SpanMarkRows $marks = null,
+    ) {
         $this->prints = new WeakMap();
         $this->parts = new WeakMap();
         $this->context = hash_init('xxh128');
@@ -161,15 +172,14 @@ final class ReadbackPrint
      */
     private function fields(Node $node, bool $spanMarks): array
     {
-        // Generated nodes hold public properties only, so the cast keys them by name, without access checks.
-        $all = (array)$node;
-        $hasKey = isset($all['key']);
-        [$type, $order] = self::$orders[$node::class][(int)$hasKey][(int)$spanMarks]
-            ??= $this->fieldOrder($node->type()->value, array_keys($all), $hasKey, $spanMarks);
+        // Generated nodes hold public properties only; the order names the ones equality keeps, so no other is read.
+        $hasKey = isset($node->key);
+        [$type, $order, $omitEmpty] = self::$orders[$node::class][(int)$hasKey][(int)$spanMarks]
+            ??= $this->fieldOrder($node->type()->value, array_keys(get_object_vars($node)), $hasKey, $spanMarks);
         $kept = [];
         foreach ($order as $name => $_) {
-            $value = $name === 'type' ? $type : $all[$name];
-            if ($value === null || (isset(TreeEncoder::OMIT_EMPTY[$name]) && $this->arrays->value($value) === [])) {
+            $value = $name === 'type' ? $type : $node->{$name};
+            if ($value === null || (isset($omitEmpty[$name]) && $this->arrays->value($value) === [])) {
                 continue;
             }
             $kept[$name] = $value;
@@ -182,14 +192,15 @@ final class ReadbackPrint
     }
 
     /**
-     * The fields `fields()` can keep for a node class, in the sorted order of the fingerprint, each with its spelling.
+     * The fields `fields()` can keep for a node class, in the sorted order of the fingerprint, each with its spelling,
+     * and those of them a fingerprint leaves out when empty.
      *
      * @param string $type
      * @param array<int|string> $names
      * @param bool $hasKey
      * @param bool $spanMarks
      *
-     * @return array{string, array<string, string>} The node type and the names.
+     * @return array{string, array<string, string>, array<string, true>} The node type, the names and the omitted ones.
      */
     private function fieldOrder(string $type, array $names, bool $hasKey, bool $spanMarks): array
     {
@@ -201,7 +212,7 @@ final class ReadbackPrint
         }
         ksort($kept);
 
-        return [$type, $kept];
+        return [$type, $kept, array_intersect_key(TreeEncoder::OMIT_EMPTY, $kept)];
     }
 
     private function node(Node $node, bool $spanMarks): void

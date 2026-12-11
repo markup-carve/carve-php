@@ -11,7 +11,7 @@ final class TableCellBlankFactsTest extends TestCase
 {
     public function testTableCellBlocksHaveNoBlankCounts(): void
     {
-        $layout = Carve::parseWithLayout("| a |\n^ Table\n")->layout->toArray();
+        $layout = Carve::parseWithLayout("| a |\n^ Table\n")->layout->jsonSerialize();
         $wrong = array_values(array_filter($layout['nodes'], self::hasBadBlankFacts(...)));
         self::assertSame([], $wrong);
     }

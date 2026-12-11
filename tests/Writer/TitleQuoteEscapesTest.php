@@ -20,7 +20,7 @@ final class TitleQuoteEscapesTest extends TestCase
         $html = '<aside class="admonition note"><p class="admonition-title"><a href="/x" title="t">l</a></p><p>b</p></aside>';
         $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
         self::assertSame("::: note \"[l](/x \\\"t\\\")\"\nb\n:::\n", $result->source);
-        self::assertSame(['structure-unspellable'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        self::assertSame(['structure-unspellable'], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
         self::assertSame($result->source, Carve::format((string)$result->source));
     }
 
@@ -70,7 +70,7 @@ final class TitleQuoteEscapesTest extends TestCase
     {
         $result = Carve::writeWithDiagnostics(Opts::doc(self::titled($source, $title)));
         self::assertSame($expected, $result->source);
-        self::assertSame([$code], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        self::assertSame([$code], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
     }
 
     /**
@@ -177,6 +177,6 @@ final class TitleQuoteEscapesTest extends TestCase
      */
     private static function entries(array $diagnostics): array
     {
-        return array_map(static fn ($d): array => [$d->code, $d->path], $diagnostics);
+        return array_map(static fn ($d): array => [$d->code->value, $d->path], $diagnostics);
     }
 }

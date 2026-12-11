@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Diagnostics\TypedNodePaths;
 use MarkupCarve\Carve\EngineOptions as Options;
@@ -87,7 +88,9 @@ final class TypedRenderLosses
             [$start, $end] = $this->range($source, $loss);
             $file = $loss->file ?? $this->position($node)?->file;
             $out[] = new Diagnostic(
-                $loss->code,
+                new RecordCode(
+                    $loss->code,
+                ),
                 $this->o->strictLosses ? Severity::Error : Severity::from($loss->severity),
                 Channel::RenderLoss,
                 $loss->message,

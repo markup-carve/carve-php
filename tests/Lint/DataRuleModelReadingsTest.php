@@ -43,7 +43,7 @@ final class DataRuleModelReadingsTest extends TestCase
         try {
             $found = [];
             foreach (Carve::lint($source) as $finding) {
-                if ($finding->code === $code) {
+                if ($finding->code->value === $code) {
                     $found[] = [$finding->range?->startOffset, $finding->range?->endOffset];
                 }
             }

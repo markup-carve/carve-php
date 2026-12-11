@@ -109,10 +109,12 @@ final class InlineSourceFacts
             if (!isset(self::TEXT_LEAVES[$line->leaf])) {
                 continue;
             }
-            for ($i = 0, $length = strlen($scan); $i < $length; $i++) {
+            // Jumps from bracket to bracket: a loop over every byte of every text line cost lint about 5% (carve-php#7243).
+            $length = strlen($scan);
+            for ($i = strcspn($scan, '[]'); $i < $length; $i += 1 + strcspn($scan, '[]', $i + 1)) {
                 if ($scan[$i] === '[') {
                     $opens[] = $line->start + $i;
-                } elseif ($scan[$i] === ']' && $opens !== []) {
+                } elseif ($opens !== []) {
                     array_pop($opens);
                     if (($scan[$i + 1] ?? '') === '{') {
                         $line->unformed_bracket_pair_ends[] = $line->start + $i + 1;

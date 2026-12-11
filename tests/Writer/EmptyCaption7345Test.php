@@ -160,6 +160,6 @@ final class EmptyCaption7345Test extends TestCase
      */
     private static function losses(array $diagnostics): array
     {
-        return array_map(static fn ($diagnostic): string => $diagnostic->code . ' ' . $diagnostic->path, $diagnostics);
+        return array_map(static fn ($diagnostic): string => $diagnostic->code->value . ' ' . $diagnostic->path, $diagnostics);
     }
 }

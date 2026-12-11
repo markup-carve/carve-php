@@ -65,7 +65,7 @@ final class CorpusTest extends TestCase
             $resolver = static function (array $request) use ($files): array {
                 $file = $files[$request['path']] ?? null;
                 if ($file === null) {
-                    return ['error' => 'not_found'];
+                    return ['error' => 'not-found'];
                 }
                 $text = $file['text'] ?? hex2bin(str_replace(' ', '', $file['bytes'] ?? ''));
 
@@ -116,7 +116,7 @@ final class CorpusTest extends TestCase
     {
         $this->gate($example['id'], function () use ($example): void {
             $this->assertTree($example['expected']['tree'], $example['input'], $example['options']);
-            $codes = array_map(static fn (Diagnostic $d): string => $d->code, Carve::lint($example['input']));
+            $codes = array_map(static fn (Diagnostic $d): string => $d->code->value, Carve::lint($example['input']));
             foreach ($example['expected']['diagnostics'] ?? [] as $diagnostic) {
                 $this->assertContains(is_string($diagnostic) ? $diagnostic : $diagnostic['code'], $codes);
             }
@@ -230,7 +230,7 @@ final class CorpusTest extends TestCase
         if (isset($expected['diagnostics']) && !isset(self::HELD_LINT[$example['id']])) {
             $codes = Carve::renderWithDiagnostics(Opts::doc($example['input']), ...Opts::render($example['options']))->codes();
             foreach (Carve::lint($example['input']) as $finding) {
-                $codes[] = $finding->code;
+                $codes[] = $finding->code->value;
             }
             $this->assertDiagnostics($expected['diagnostics'], $codes);
         }

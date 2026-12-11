@@ -32,7 +32,7 @@ final readonly class $name
     /**
      * @param array<string, DataValue> \$items
      *
-     * @throws \\InvalidArgumentException
+     * @throws \\MarkupCarve\\Carve\\Ast\\CarveNodeError
      */
     public function __construct(array \$items)
     {
@@ -44,7 +44,7 @@ final readonly class $name
                 default => \$value instanceof JsonValue,
             };
             if (!\$valid) {
-                throw new \\InvalidArgumentException('Invalid namespaced data');
+                throw new \\MarkupCarve\\Carve\\Ast\\CarveNodeError(self::class, \$key, 'Invalid namespaced data');
             }
         }
         \$this->items = \$items;

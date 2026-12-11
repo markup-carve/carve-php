@@ -101,7 +101,7 @@ final class BacktickKindRoundsTest extends TestCase
         $result = Writer::writeBlocksWithDiagnostics($tree);
 
         $this->assertSame("/\n  \\` `\n", $result->source);
-        $this->assertSame(['field-unspellable'], array_map(fn ($d) => $d->code, $result->diagnostics));
+        $this->assertSame(['field-unspellable'], array_map(fn ($d) => $d->code->value, $result->diagnostics));
     }
 
     /**

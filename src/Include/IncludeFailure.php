@@ -9,9 +9,9 @@ namespace MarkupCarve\Carve\Include;
  */
 enum IncludeFailure: string
 {
-    case OutsideRoot = 'outside_root';
-    case NotFound = 'not_found';
+    case OutsideRoot = 'outside-root';
+    case NotFound = 'not-found';
     case Unreadable = 'unreadable';
-    case NonText = 'non_text';
-    case SizeExceeded = 'size_exceeded';
+    case NonText = 'non-text';
+    case SizeExceeded = 'size-exceeded';
 }

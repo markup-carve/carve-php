@@ -41,8 +41,8 @@ MARKDOWN;
                 ['structure-unspellable', '/children/2/children/1/children/0/children/3/children/0/children/3'],
             ],
             array_values(array_map(
-                static fn ($diagnostic): array => [$diagnostic->code, $diagnostic->path],
-                array_filter($result->diagnostics, static fn ($diagnostic): bool => str_contains($diagnostic->code, 'unspellable')),
+                static fn ($diagnostic): array => [$diagnostic->code->value, $diagnostic->path],
+                array_filter($result->diagnostics, static fn ($diagnostic): bool => str_contains($diagnostic->code->value, 'unspellable')),
             )),
         );
     }

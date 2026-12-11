@@ -162,7 +162,7 @@ final class MergeSourcePatchCasesTest extends TestCase
             $case['sourceBytes'],
             Carve::sourceFingerprint('fixture target'),
             array_map(
-                static fn (array $e): SourceEdit => new SourceEdit($e['startByte'], $e['endByte'], $e['replacement']),
+                static fn (array $e): SourceEdit => new SourceEdit($e['startOffset'], $e['endOffset'], $e['replacement']),
                 $case['edits'],
             ),
         );

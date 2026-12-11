@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
@@ -11,7 +13,6 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Output\Element;
@@ -81,28 +82,28 @@ final class TypedClaimPositionsTest extends TestCase
             new ExtensionDefinition(
                 'm.item',
                 '1',
-                matcher: new Matcher(ClaimForm::Div, 'item'),
+                matcher: new Matcher(BlockExtensionForm::Div, 'item'),
                 transform: $block('m.item'),
                 renderer: $renderer,
             ),
             new ExtensionDefinition(
                 'm.fig',
                 '1',
-                matcher: new Matcher(ClaimForm::Fence, 'fig'),
+                matcher: new Matcher(BlockExtensionForm::Fence, 'fig'),
                 transform: $block('m.fig'),
                 renderer: $renderer,
             ),
             new ExtensionDefinition(
                 'm.leaf',
                 '1',
-                matcher: new Matcher(ClaimForm::Leaf, 'lf'),
+                matcher: new Matcher(BlockExtensionForm::Leaf, 'lf'),
                 transform: $block('m.leaf'),
                 renderer: $renderer,
             ),
             new ExtensionDefinition(
                 'm.p',
                 '1',
-                matcher: new Matcher(ClaimForm::Inline, 'p'),
+                matcher: new Matcher(InlineExtensionForm::Inline, 'p'),
                 transform: function (Claim $claim): InlineExtension {
                     $this->seen[] = $this->positions($claim);
 

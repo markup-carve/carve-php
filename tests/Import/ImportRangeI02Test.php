@@ -22,7 +22,7 @@ final class ImportRangeI02Test extends TestCase
     {
         $html = '<div onclick="x"/>text</div>';
         $result = HtmlImporter::import($html);
-        $drop = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'import-attribute-dropped'));
+        $drop = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'import-attribute-dropped'));
         self::assertCount(1, $drop);
         self::assertSame([0, strlen($html)], [$drop[0]->range?->startOffset, $drop[0]->range?->endOffset]);
     }
@@ -31,7 +31,7 @@ final class ImportRangeI02Test extends TestCase
     {
         $html = '<p onclick=x>one<div>two</div></p>';
         $result = HtmlImporter::import($html);
-        $drop = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'import-attribute-dropped'));
+        $drop = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'import-attribute-dropped'));
         self::assertCount(1, $drop);
         self::assertSame([0, strpos($html, '<div>')], [$drop[0]->range?->startOffset, $drop[0]->range?->endOffset]);
     }
@@ -40,7 +40,7 @@ final class ImportRangeI02Test extends TestCase
     {
         $html = '<p onclick=x>hello';
         $result = HtmlImporter::import($html);
-        $drop = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'import-attribute-dropped'));
+        $drop = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'import-attribute-dropped'));
         self::assertCount(1, $drop);
         self::assertSame([0, strlen($html)], [$drop[0]->range?->startOffset, $drop[0]->range?->endOffset]);
     }
@@ -49,7 +49,7 @@ final class ImportRangeI02Test extends TestCase
     {
         $html = '<p><span onclick=x>hello</p>';
         $result = HtmlImporter::import($html);
-        $drop = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'import-attribute-dropped'));
+        $drop = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'import-attribute-dropped'));
         self::assertCount(1, $drop);
         self::assertSame([3, strpos($html, '</p>')], [$drop[0]->range?->startOffset, $drop[0]->range?->endOffset]);
     }

@@ -56,6 +56,6 @@ final class HtmlEmptyItem7157Test extends TestCase
         $result = Carve::importDocument('<ul><li><ul></ul></li></ul>', ...Opts::import(['from' => 'html']));
 
         $this->assertSame("- %%\n", $result->source);
-        $this->assertSame(['import-structure-repaired'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        $this->assertSame(['import-structure-repaired'], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
     }
 }

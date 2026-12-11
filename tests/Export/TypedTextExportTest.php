@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
@@ -11,12 +12,11 @@ use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportHost;
+use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedTextExport;
-use MarkupCarve\Carve\Export\Typed\TypedTextTarget;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Option\HeadingIds;
@@ -48,7 +48,7 @@ final class TypedTextExportTest extends TestCase
             } catch (Throwable) {
                 continue;
             }
-            foreach (TypedTextTarget::cases() as $target) {
+            foreach ([ExportTarget::Plain, ExportTarget::Ansi] as $target) {
                 $typed = (new TypedExports())->text($doc, null, $target);
                 self::assertNotNull($typed, $target->value . ' ' . $id);
                 if ($this->assertEngineExportDigest($typed, $target->value . ' ' . $id)) {
@@ -66,7 +66,7 @@ final class TypedTextExportTest extends TestCase
     {
         $doc = Carve::parse("Some *strong* text.\n");
 
-        self::assertSame("Some strong text.\n", (new TypedTextExport(EngineOptions::from([]), TypedTextTarget::Plain))->export($doc));
+        self::assertSame("Some strong text.\n", (new TypedTextExport(EngineOptions::from([]), ExportTarget::Plain))->export($doc));
     }
 
     /**
@@ -89,8 +89,8 @@ final class TypedTextExportTest extends TestCase
     public function testThePublicExportersReadTheReadonlyNodes(string $source, ?Options $options): void
     {
         $doc = Carve::parse($source);
-        $plain = (new TypedExports())->text($doc, $options, TypedTextTarget::Plain);
-        $ansi = (new TypedExports())->text($doc, $options, TypedTextTarget::Ansi);
+        $plain = (new TypedExports())->text($doc, $options, ExportTarget::Plain);
+        $ansi = (new TypedExports())->text($doc, $options, ExportTarget::Ansi);
 
         self::assertNotNull($plain);
         self::assertNotNull($ansi);
@@ -111,16 +111,16 @@ final class TypedTextExportTest extends TestCase
     {
         $raw = Carve::parse("```=html\n<b>x</b>\n```\n");
 
-        $plain = (new TypedExports())->text($raw, null, TypedTextTarget::Plain);
+        $plain = (new TypedExports())->text($raw, null, ExportTarget::Plain);
         self::assertNotNull($plain);
         self::assertSame(['raw-format-dropped'], $plain->codes());
         self::assertSame($this->engineExport()['diagnostics'], self::exportJson($plain)['diagnostics']);
         self::assertSame(['raw-format-dropped'], (new PlainTextExporter())->export($raw)->codes());
-        self::assertNotNull((new TypedExports())->text($raw, null, TypedTextTarget::Ansi));
+        self::assertNotNull((new TypedExports())->text($raw, null, ExportTarget::Ansi));
 
         $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessage('option headingShift: not read by the plain export');
-        (new TypedExports())->text($raw, new Options(headingShift: 1), TypedTextTarget::Plain);
+        (new TypedExports())->text($raw, new Options(headingShift: 1), ExportTarget::Plain);
     }
 
     /**
@@ -130,7 +130,7 @@ final class TypedTextExportTest extends TestCase
     {
         $doc = Carve::decodeTree(Carve::encodeTree(Carve::parse("Some text.\n")));
 
-        self::assertSame("Some text.\n", (new TypedExports())->text($doc, null, TypedTextTarget::Plain)?->output);
+        self::assertSame("Some text.\n", (new TypedExports())->text($doc, null, ExportTarget::Plain)?->output);
         self::assertSame("Some text.\n", (new PlainTextExporter())->write($doc));
     }
 
@@ -142,7 +142,7 @@ final class TypedTextExportTest extends TestCase
         foreach (HeadingIds::cases() as $mode) {
             $doc = Carve::parse("# Héllo\n\nSee </#Hello> and [Héllo][].\n", new Options(headingIds: $mode));
 
-            $typed = (new TypedExports())->text($doc, null, TypedTextTarget::Plain);
+            $typed = (new TypedExports())->text($doc, null, ExportTarget::Plain);
 
             self::assertNotNull($typed, $mode->value);
             self::assertSame($this->engineExport($mode->value)['output'], $typed->output, $mode->value);
@@ -174,7 +174,7 @@ final class TypedTextExportTest extends TestCase
     public function testOutputAndLossesMatchTheEnginePath(string $source, ?Options $options): void
     {
         $doc = Carve::parse($source);
-        foreach (TypedTextTarget::cases() as $target) {
+        foreach ([ExportTarget::Plain, ExportTarget::Ansi] as $target) {
             $typed = (new TypedExports())->text($doc, $options, $target);
 
             self::assertNotNull($typed);
@@ -190,10 +190,10 @@ final class TypedTextExportTest extends TestCase
         $doc = Carve::parse("Some `raw`{=html} text.\n");
 
         try {
-            (new TypedExports())->text($doc, new Options(strictLosses: true), TypedTextTarget::Plain);
+            (new TypedExports())->text($doc, new Options(strictLosses: true), ExportTarget::Plain);
             self::fail('no export error');
         } catch (CarveExportError $error) {
-            self::assertSame(['raw-format-dropped'], array_map(static fn ($d): string => $d->code, $error->diagnostics));
+            self::assertSame(['raw-format-dropped'], array_map(static fn ($d): string => $d->code->value, $error->diagnostics));
         }
     }
 
@@ -209,9 +209,10 @@ final class TypedTextExportTest extends TestCase
                 ? new InlineExtension([], 'x.wiki', '1', fallback: $core->children)
                 : null;
         };
-        $definition = (new ExtensionDefinition('x.wiki', '1', matcher: new Matcher(ClaimForm::Inline, 'wiki'), transform: $transform))
-            ->withExporter('plain', static fn (InlineExtension $node, ExportHost $host): string => '[[' . $host->fallback() . ']]')
-            ->withExporter('ansi', static fn (InlineExtension $node, ExportHost $host): string => $host->target);
+        $matcher = new Matcher(InlineExtensionForm::Inline, 'wiki');
+        $definition = (new ExtensionDefinition('x.wiki', '1', matcher: $matcher, transform: $transform))
+            ->withExporter(ExportTarget::Plain, static fn (InlineExtension $n, ExportHost $host): string => '[[' . $host->fallback() . ']]')
+            ->withExporter(ExportTarget::Ansi, static fn (InlineExtension $node, ExportHost $host): string => $host->target->value);
         $options = new Options(extensions: [$definition]);
         $doc = Carve::parse("See :wiki[the *page*].\n", $options);
 
@@ -219,7 +220,7 @@ final class TypedTextExportTest extends TestCase
         self::assertSame("See ansi.\n", (new AnsiExporter(false))->write($doc, $options));
         self::assertSame(
             $this->engineExport()['output'],
-            (new TypedExports())->text($doc, $options, TypedTextTarget::Plain)?->output,
+            (new TypedExports())->text($doc, $options, ExportTarget::Plain)?->output,
         );
     }
 }

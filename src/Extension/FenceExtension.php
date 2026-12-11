@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Value\BlockExtensionPayloadItem;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
+use function is_string;
 
 /**
  * The extension node of a claimed fence whose body is its payload, with the fence as its fallback (C2-X-016).
@@ -25,6 +27,18 @@ final readonly class FenceExtension
      */
     public function __construct(private string $name, private string $format, private bool $language = true)
     {
+    }
+
+    /**
+     * The fence body of a node this class built, without its final line break, as the client libraries read it.
+     */
+    public static function source(Node $node): string
+    {
+        $item = $node instanceof BlockExtension ? $node->payload[0] ?? null : null;
+        $value = $item === null ? null : json_decode($item->value->json, false, 512, JSON_THROW_ON_ERROR);
+        $value = is_string($value) ? $value : '';
+
+        return str_ends_with($value, "\n") ? substr($value, 0, -1) : $value;
     }
 
     public function of(Claim $claim): ?BlockExtension

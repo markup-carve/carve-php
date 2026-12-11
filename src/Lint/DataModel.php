@@ -615,10 +615,10 @@ final class DataModel
             } else {
                 // A row a continuation joined has no `pos` (C2-A-158); its layout entry gives the span.
                 $entry = $c->layoutEntries[$item->path] ?? null;
-                if (is_int($entry['startByte'] ?? null) && is_int($entry['endByte'] ?? null)) {
+                if (is_int($entry['startOffset'] ?? null) && is_int($entry['endOffset'] ?? null)) {
                     $rows[] = [
-                        $c->lineOf($entry['startByte']) - 1,
-                        $c->lineOf(max($entry['startByte'], $entry['endByte'] - 1)) - 1,
+                        $c->lineOf($entry['startOffset']) - 1,
+                        $c->lineOf(max($entry['startOffset'], $entry['endOffset'] - 1)) - 1,
                         $item->path,
                     ];
                 }
@@ -1282,8 +1282,8 @@ final class DataModel
         // C2-W-140: every block has a record; a row a continuation joined has no `pos` (C2-A-158), so its layout gives the span.
         $entry = $hasPos ? null : ($c->layoutEntries[$item->path] ?? null);
         /** @var array{0: int, 1: int}|null $span */
-        $span = is_int($entry['startByte'] ?? null) && is_int($entry['endByte'] ?? null)
-            ? [$entry['startByte'], $entry['endByte']] : null;
+        $span = is_int($entry['startOffset'] ?? null) && is_int($entry['endOffset'] ?? null)
+            ? [$entry['startOffset'], $entry['endOffset']] : null;
         if (!$hasPos && $span === null) {
             return null;
         }

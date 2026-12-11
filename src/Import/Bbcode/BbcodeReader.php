@@ -8,6 +8,7 @@ use LogicException;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
@@ -186,7 +187,9 @@ final class BbcodeReader
         $this->unknownChanges[] = new UnknownTagChange($name, $depth);
         $this->unknown[$name] = $depth + 1;
         $this->diagnostics[] = new Diagnostic(
-            'import-element-mapped',
+            new RecordCode(
+                'import-element-mapped',
+            ),
             Severity::Warning,
             Channel::RenderLoss,
             'BBCode tag [' . $name . '] has no counterpart; its content is kept',
@@ -199,7 +202,9 @@ final class BbcodeReader
         $end = (int)strpos($this->input, ']', $tag->start) + 1;
         $offsets = $this->offsets ??= new InputOffsets($this->input, $this->original);
         $this->diagnostics[] = new Diagnostic(
-            'import-attribute-dropped',
+            new RecordCode(
+                'import-attribute-dropped',
+            ),
             Severity::Warning,
             Channel::RenderLoss,
             $message,
@@ -302,7 +307,9 @@ final class BbcodeReader
     {
         $offsets = $this->offsets ??= new InputOffsets($this->input, $this->original);
         $this->diagnostics[] = new Diagnostic(
-            'import-element-mapped',
+            new RecordCode(
+                'import-element-mapped',
+            ),
             Severity::Warning,
             Channel::RenderLoss,
             'BBCode [' . $tag->name . '] inside an inline tag is flattened; its text is kept',

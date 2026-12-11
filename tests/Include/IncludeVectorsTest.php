@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Include;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Include\FileResolver;
+use MarkupCarve\Carve\Include\ArrayFileResolver;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -124,7 +124,7 @@ final class IncludeVectorsTest extends TestCase
             default => static function (array $request) use ($files, $kind): array {
                 $path = $kind === 'virtual-ids' ? preg_replace('~^\./~', '', $request['path']) : $request['path'];
 
-                return isset($files[$path]) ? ['text' => $files[$path], 'id' => $path] : ['error' => 'not_found'];
+                return isset($files[$path]) ? ['text' => $files[$path], 'id' => $path] : ['error' => 'not-found'];
             },
         };
 
@@ -162,7 +162,7 @@ final class IncludeVectorsTest extends TestCase
             }
         }
 
-        return [$entry, $files, FileResolver::closure($root), $file, $tmp];
+        return [$entry, $files, ArrayFileResolver::closure($root), $file, $tmp];
     }
 
     private static function replaceTmp(mixed $value, ?string $tmp): mixed
@@ -189,7 +189,7 @@ final class IncludeVectorsTest extends TestCase
     {
         $out = [];
         foreach ($diagnostics as $diagnostic) {
-            $row = ['code' => $diagnostic->code];
+            $row = ['code' => $diagnostic->code->value];
             if ($diagnostic->file !== null) {
                 $row['file'] = $diagnostic->file;
             }
@@ -288,7 +288,7 @@ final class IncludeVectorsTest extends TestCase
             $line = substr_count($before, "\n") + 1;
             $at = strrpos($before, "\n");
             $column = mb_strlen($at === false ? $before : substr($before, $at + 1), 'UTF-8') + 1;
-            $row = ['code' => $diagnostic->code];
+            $row = ['code' => $diagnostic->code->value];
             if ($diagnostic->file !== null) {
                 $row['file'] = $diagnostic->file;
             }

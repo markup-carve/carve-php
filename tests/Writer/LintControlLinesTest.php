@@ -125,7 +125,7 @@ final class LintControlLinesTest extends TestCase
         $found = [];
         foreach (Carve::lint($source) as $entry) {
             if ($entry->channel->value !== 'parse') {
-                $found[$entry->code] = ($found[$entry->code] ?? 0) + 1;
+                $found[$entry->code->value] = ($found[$entry->code->value] ?? 0) + 1;
             }
         }
         ksort($found);

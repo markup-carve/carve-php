@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Layout\LayoutNode;
 
@@ -334,7 +335,7 @@ final class State
     public function refuseRepair(string $path): void
     {
         $message = 'Writer repair stopped for this block group';
-        $this->losses[] = new Diagnostic('writer-refused', Severity::Warning, Channel::RenderLoss, $message, $path);
+        $this->losses[] = new Diagnostic(new RecordCode('writer-refused'), Severity::Warning, Channel::RenderLoss, $message, $path);
     }
 
     /**
@@ -371,7 +372,7 @@ final class State
             ? "Carve source cannot spell a $type node here"
             : "Carve source cannot spell the $field field of a $type node here";
         $code = $field === null ? 'structure-unspellable' : 'field-unspellable';
-        $this->losses[] = new Diagnostic($code, Severity::Warning, Channel::RenderLoss, $message, $where);
+        $this->losses[] = new Diagnostic(new RecordCode($code), Severity::Warning, Channel::RenderLoss, $message, $where);
     }
 
     /**
@@ -384,7 +385,9 @@ final class State
     public function loseUnknownAlt(string $path): void
     {
         $this->losses[] = new Diagnostic(
-            'image-alt-unknown',
+            new RecordCode(
+                'image-alt-unknown',
+            ),
             Severity::Warning,
             Channel::RenderLoss,
             'Carve source cannot spell an unknown alt text; the image is written with an empty one',
@@ -402,7 +405,9 @@ final class State
     public function loseUnknownSrc(string $path): void
     {
         $this->losses[] = new Diagnostic(
-            'image-src-unknown',
+            new RecordCode(
+                'image-src-unknown',
+            ),
             Severity::Warning,
             Channel::RenderLoss,
             'Carve source cannot spell an image without a destination; the image is written with an empty one',

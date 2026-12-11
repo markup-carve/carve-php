@@ -109,6 +109,7 @@ trait WriteLossAndStandaloneChecks
         $this->text->suppliedTree = $supplied;
         $records = [];
         $this->lossyRanges = null;
+        $this->localRanges = null;
         try {
             if ($this->inGroups || !$risk) {
                 $this->keepLossyRanges = !$this->inGroups;
@@ -122,6 +123,7 @@ trait WriteLossAndStandaloneChecks
         }
         if ($records !== []) {
             $this->lossyRanges = $records[0];
+            $this->localRanges = $records[0];
         }
         $this->firstUndecided ??= $local[2];
 
@@ -358,10 +360,10 @@ trait WriteLossAndStandaloneChecks
                 continue;
             }
             $at = (int)$match[1];
-            if ($at >= $count || isset($spans[$at]) || $entry->startByte === null || $entry->endByte === null) {
+            if ($at >= $count || isset($spans[$at]) || $entry->startOffset === null || $entry->endOffset === null) {
                 return null;
             }
-            $spans[$at] = [$entry->startByte, $entry->endByte];
+            $spans[$at] = [$entry->startOffset, $entry->endOffset];
         }
         if (count($spans) !== $count) {
             return null;
@@ -505,7 +507,9 @@ trait WriteLossAndStandaloneChecks
             $authored = $this->authoredGroup($subLayout);
             $key = str_contains($text, 'carve-lint-')
                 ? null
-                : md5(serialize([$this->nodeRead->childList($sub), $this->facts($subLayout), $text, $authored]));
+                : md5(serialize([
+                    $this->text->nodeKeys->inputs($this->nodeRead->childList($sub)), $this->facts($subLayout), $text, $authored,
+                ]));
             $groupParsed = $parsed && $authored !== null ? $authored . "\n" : null;
             $verbatim = $this->verbatimLayout === null ? null : $this->remapRange($this->verbatimLayout, $verbatimIndex, $first, $last);
             $form = $key !== null && array_key_exists($key, $forms)
@@ -535,11 +539,11 @@ trait WriteLossAndStandaloneChecks
         $to = null;
         foreach ($layout === null ? [] : $layout->nodes as $entry) {
             if (
-                preg_match('~^/children/\d+$~', $entry->path) === 1 && $entry->startByte !== null
-                && $entry->endByte !== null
+                preg_match('~^/children/\d+$~', $entry->path) === 1 && $entry->startOffset !== null
+                && $entry->endOffset !== null
             ) {
-                $from = min($from ?? $entry->startByte, $entry->startByte);
-                $to = max($to ?? $entry->endByte, $entry->endByte);
+                $from = min($from ?? $entry->startOffset, $entry->startOffset);
+                $to = max($to ?? $entry->endOffset, $entry->endOffset);
             }
         }
 

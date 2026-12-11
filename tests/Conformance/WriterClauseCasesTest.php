@@ -8,7 +8,10 @@ use BackedEnum;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
+use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
@@ -206,7 +209,7 @@ final class WriterClauseCasesTest extends TestCase
             $out[] = 'diagnostics: expected ' . count($listed) . ' entries, got '
                 . json_encode(array_map(self::summary(...), $actual));
         }
-        $codes = array_map(static fn (Diagnostic $d): string => $d->code, $actual);
+        $codes = array_map(static fn (Diagnostic $d): string => $d->code->value, $actual);
         foreach ($expected['notReported'] ?? [] as $code) {
             if (in_array($code, $codes, true)) {
                 $out[] = 'reported ' . $code;
@@ -244,7 +247,7 @@ final class WriterClauseCasesTest extends TestCase
     {
         foreach ($entry as $field => $value) {
             $actual = $diagnostic->{$field};
-            if (($actual instanceof BackedEnum ? $actual->value : $actual) !== $value) {
+            if (($actual instanceof BackedEnum || $actual instanceof RecordCode ? $actual->value : $actual) !== $value) {
                 return false;
             }
         }
@@ -260,7 +263,7 @@ final class WriterClauseCasesTest extends TestCase
     private static function summary(Diagnostic $diagnostic): array
     {
         return [
-            'code' => $diagnostic->code,
+            'code' => $diagnostic->code->value,
             'severity' => $diagnostic->severity->value,
             'channel' => $diagnostic->channel->value,
             'path' => $diagnostic->path,
@@ -268,14 +271,16 @@ final class WriterClauseCasesTest extends TestCase
     }
 
     /**
-     * The sidecar as the JSON a host stores, which the write calls read (C2-W-001).
+     * The sidecar read from the JSON a host stores; the write calls check it again (C2-W-001).
      *
      * @param array<string, mixed> $case
      */
-    private static function layout(array $case): ?string
+    private static function layout(array $case): ?Layout
     {
         $layout = $case['layout'] ?? null;
 
-        return is_array($layout) ? (string)json_encode($layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : null;
+        return is_array($layout)
+            ? (new LayoutReader())->fromJson((string)json_encode($layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))
+            : null;
     }
 }

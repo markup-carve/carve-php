@@ -572,15 +572,15 @@ trait RepairPlannerRules1
         }
         $base = null;
         foreach ($layout->nodes as $entry) {
-            if ($entry->startByte !== null) {
-                $base = min($base ?? $entry->startByte, $entry->startByte);
+            if ($entry->startOffset !== null) {
+                $base = min($base ?? $entry->startOffset, $entry->startOffset);
             }
         }
         $nodes = [];
         foreach ($layout->nodes as $entry) {
             $nodes[] = $entry->withByteRange(
-                $entry->startByte === null ? null : $entry->startByte - (int)$base,
-                $entry->endByte === null ? null : $entry->endByte - (int)$base,
+                $entry->startOffset === null ? null : $entry->startOffset - (int)$base,
+                $entry->endOffset === null ? null : $entry->endOffset - (int)$base,
             );
         }
 

@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Writer\Kinds;
 use MarkupCarve\Carve\Writer\NodeRead;
@@ -141,7 +142,9 @@ final class CaptionRoles
         $imageOnly = is_array($children) && count($children) === 1 && Kinds::name($children[0] ?? null) === 'image';
         if (!$imageOnly) {
             $this->losses[] = new Diagnostic(
-                'field-unspellable',
+                new RecordCode(
+                    'field-unspellable',
+                ),
                 Severity::Warning,
                 Channel::RenderLoss,
                 'Carve source cannot spell the role field of a paragraph node here',

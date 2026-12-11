@@ -46,7 +46,7 @@ final class EntryOrder
         $out = [];
         foreach ($entries as $entry) {
             $key = implode("\0", [
-                $entry->code,
+                $entry->code->value,
                 $entry->severity->value,
                 $entry->channel->value,
                 $entry->message,
@@ -102,7 +102,7 @@ final class EntryOrder
         }
 
         return count($aStarts) <=> count($bStarts)
-            ?: strcmp($a->code, $b->code) <=> 0
+            ?: strcmp($a->code->value, $b->code->value) <=> 0
             ?: ($a->range->endOffset ?? 0) <=> ($b->range->endOffset ?? 0);
     }
 }

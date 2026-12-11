@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableColumn;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Block\LayoutEntries;
 use MarkupCarve\Carve\Block\PlusEventStore;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveOptionError;
@@ -28,6 +29,7 @@ use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\Option\Platform;
 use MarkupCarve\Carve\Option\RuleState;
@@ -132,25 +134,23 @@ final class Linter
         $options = self::typedOptions($typedOptions);
         self::validate($options);
 
-        return new PreparedLint(self::parse($source, $options), $source, $typedOptions);
+        return new PreparedLint(self::typedParse($options)->withLayout($source), $source, $typedOptions);
     }
 
     /**
-     * The typed parse with positions and the source-layout record.
+     * The typed parse with positions that gives the source-layout record.
      *
-     * @param string $source
      * @param array<string, mixed> $options
      */
-    private static function parse(string $source, array $options): LayoutResult
+    private static function typedParse(array $options): TypedParse
     {
         $parseOptions = array_intersect_key($options, ['extensions' => true, 'headingIds' => true]);
-        $parse = new TypedParse(
+
+        return new TypedParse(
             Options::from($parseOptions, ['parse', 'resolve']),
             claimPositions: true,
             slotCopies: SlotCopies::Resolved,
         );
-
-        return $parse->withLayout($source);
     }
 
     /**
@@ -211,7 +211,7 @@ final class Linter
         foreach ($entries as $entry) {
             if (
                 is_array($entry) && is_string($entry['path'] ?? null)
-                && is_int($entry['startByte'] ?? null) && is_int($entry['endByte'] ?? null)
+                && is_int($entry['startOffset'] ?? null) && is_int($entry['endOffset'] ?? null)
             ) {
                 $byPath[$entry['path']] = $entry;
             }
@@ -230,7 +230,9 @@ final class Linter
      */
     private static function lintRun(string $source, array $options, array &$parseDiagnostics, ?LayoutResult $prepared): array
     {
-        $parsed = $prepared ?? self::parse($source, $options);
+        // The entries are read as arrays: decoding them into layout nodes only to serialize them again costs a parse
+        // about a tenth of its time (carve-php#7243).
+        $parsed = $prepared ?? self::typedParse($options)->withLayoutEntries($source);
         // A refused extension transform is a render loss, not a lint finding (carve-js lints the same way).
         $parseDiagnostics = array_values(array_filter(
             $parsed->diagnostics,
@@ -238,10 +240,7 @@ final class Linter
         ));
         $document = $parsed->tree;
         $options['upgrade'] = ($options['upgrade'] ?? false) === true || self::declaresBelow02($document);
-        $layoutNodes = [];
-        foreach ($parsed->layout->nodes as $node) {
-            $layoutNodes[] = $node->toArray();
-        }
+        $layoutNodes = $parsed instanceof LayoutEntries ? $parsed->record['nodes'] : (new LayoutDecoder())->entries($parsed->layout);
         $rawRefs = [];
         foreach ($layoutNodes as $entry) {
             if (isset($entry['rawRef'])) {
@@ -319,8 +318,11 @@ final class Linter
             return $findings;
         }
 
-        return array_values(array_filter($findings, static fn (Diagnostic $entry): bool => $entry->code !== 'unused-footnote-definition'
-            || !isset($used[($entry->file ?? '') . "\0" . ($entry->range->startOffset ?? -1)])));
+        return array_values(array_filter(
+            $findings,
+            static fn (Diagnostic $entry): bool => $entry->code->value !== 'unused-footnote-definition'
+            || !isset($used[($entry->file ?? '') . "\0" . ($entry->range->startOffset ?? -1)]),
+        ));
     }
 
     /**

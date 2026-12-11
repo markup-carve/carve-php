@@ -13,16 +13,16 @@ final readonly class EditorToken implements JsonSerializable
 {
     public function __construct(
         public EditorTokenRole $role,
-        public int $startByte,
-        public int $endByte,
+        public int $startOffset,
+        public int $endOffset,
     ) {
     }
 
     /**
-     * @return array{role: string, startByte: int, endByte: int}
+     * @return array{role: string, startOffset: int, endOffset: int}
      */
     public function jsonSerialize(): array
     {
-        return ['role' => $this->role->value, 'startByte' => $this->startByte, 'endByte' => $this->endByte];
+        return ['role' => $this->role->value, 'startOffset' => $this->startOffset, 'endOffset' => $this->endOffset];
     }
 }

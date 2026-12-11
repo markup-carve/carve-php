@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Div;
@@ -48,7 +49,7 @@ final class ListTable
                 'carve.listTable',
                 '1',
                 ['rows', 'caption'],
-                matcher: new Matcher(ClaimForm::Div, 'list-table'),
+                matcher: new Matcher(BlockExtensionForm::Div, 'list-table'),
                 transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer(self::render(...)),
                 buildTimeRenderer: new ClosureRenderer(self::render(...)),
@@ -56,13 +57,10 @@ final class ListTable
         ]);
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function transform(Claim $claim): ?BlockExtension
+    private static function transform(Claim $claim): ?BlockExtension
     {
         $div = $claim->typedNode();
-        if ($claim->form !== ClaimForm::Div || !$div instanceof Div) {
+        if ($claim->form !== BlockExtensionForm::Div || !$div instanceof Div) {
             return null;
         }
         $list = self::tableList($div->children);
@@ -152,10 +150,7 @@ final class ListTable
         return $text->value === '^' || $text->value === '<' ? $text->value : null;
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function render(TypedNode $node, RenderHost $host): OutputNode
+    private static function render(TypedNode $node, RenderHost $host): OutputNode
     {
         if (!$node instanceof BlockExtension) {
             return new Fragment();
@@ -178,7 +173,8 @@ final class ListTable
         $title = $node->slots?->items['caption'] ?? [];
         $children = [new TextOut("\n" . $pad)];
         if ($title !== []) {
-            array_push($children, new TextOut('  '), new Element('caption', [], [$host->inlines($title)]), new TextOut("\n" . $pad));
+            $caption = new Element('caption', [], [$host->inlines((new ContentKinds($title))->inlines())]);
+            array_push($children, new TextOut('  '), $caption, new TextOut("\n" . $pad));
         }
         $consumed = ['header-rows', 'header-cols', 'footer-rows', 'aligns', 'valigns', 'widths'];
         $table = new ListTableData(

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Html;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
@@ -107,7 +107,7 @@ final class ReadonlyClaimReachTest extends TestCase
         $definition = new ExtensionDefinition(
             'shop.note',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'note'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'note'),
             transform: static function (Claim $claim): InlineExtension {
                 $node = $claim->typedNode();
                 $children = $node instanceof InlineExtension ? $node->children : [];

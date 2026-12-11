@@ -41,7 +41,7 @@ final class MultilineMarkdownStrongPathTest extends TestCase
                 putenv($mode);
                 $paths = [];
                 foreach (Carve::lint($source) as $finding) {
-                    if ($finding->code === 'markdown-strong-double-star') {
+                    if ($finding->code->value === 'markdown-strong-double-star') {
                         $paths[] = $finding->path;
                     }
                 }

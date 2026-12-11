@@ -46,7 +46,7 @@ final class StrictLossRefusal7720Test extends TestCase
             Carve::importDocument($input, ...Opts::import(['strictLosses' => true] + $options));
             $this->fail('expected CarveRenderError');
         } catch (CarveRenderError $error) {
-            $this->assertSame($codes, array_map(static fn ($d): string => $d->code, $error->diagnostics));
+            $this->assertSame($codes, array_map(static fn ($d): string => $d->code->value, $error->diagnostics));
             foreach ($error->diagnostics as $diagnostic) {
                 $this->assertSame('error', $diagnostic->severity->value);
             }

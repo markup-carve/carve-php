@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use BackedEnum;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -27,7 +28,9 @@ trait NodeReadInline
      */
     public function str(?Node $node, string $field): string
     {
-        return $this->stringOf($node->{$field} ?? null) ?? '';
+        $value = $node->{$field} ?? null;
+
+        return is_string($value) ? $value : ($value instanceof BackedEnum ? (string)$value->value : '');
     }
 
     /**

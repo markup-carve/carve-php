@@ -19,6 +19,7 @@ use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
@@ -339,7 +340,9 @@ final class ReadonlyTransforms
     private function parseEntries(array $diagnostics): array
     {
         return array_map(static fn (Diagnostic $d): Diagnostic => $d->path === null || $d->path === '' ? $d : new Diagnostic(
-            $d->code,
+            new RecordCode(
+                $d->code->value,
+            ),
             $d->severity,
             $d->channel,
             $d->message,
@@ -544,7 +547,9 @@ final class ReadonlyTransforms
                 throw $refused;
             } catch (Throwable) {
                 $entries[] = new Diagnostic(
-                    'extension-transform-failed',
+                    new RecordCode(
+                        'extension-transform-failed',
+                    ),
                     Severity::Warning,
                     Channel::RenderLoss,
                     'Document transform failed: ' . $transform->name . '.',

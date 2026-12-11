@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Writer\FlatSlots;
 use MarkupCarve\Carve\Writer\LineEndBlanks;
@@ -40,7 +41,7 @@ final class CopyResults
         if ($flat === null) {
             return null;
         }
-        $lost = [new Diagnostic('write-loss', Severity::Warning, Channel::RenderLoss, 'lost', '/children/0/children/0')];
+        $lost = [new Diagnostic(new RecordCode('write-loss'), Severity::Warning, Channel::RenderLoss, 'lost', '/children/0/children/0')];
 
         return [self::array($flat->children), self::losses($flat->losses([])), self::losses($flat->losses($lost))];
     }
@@ -96,7 +97,7 @@ final class CopyResults
      */
     private static function losses(array $losses): array
     {
-        return array_map(static fn (Diagnostic $loss): array => [$loss->code, $loss->path, $loss->message], $losses);
+        return array_map(static fn (Diagnostic $loss): array => [$loss->code->value, $loss->path, $loss->message], $losses);
     }
 
     /**

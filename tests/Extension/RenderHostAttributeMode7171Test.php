@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\AttributeMode;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Output\Element;
@@ -49,7 +49,7 @@ final class RenderHostAttributeMode7171Test extends TestCase
         $definition = new ExtensionDefinition(
             'shop.card',
             '1',
-            matcher: new Matcher(ClaimForm::Div, 'card'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'card'),
             transform: static function (Claim $claim): ?BlockExtension {
                 $core = $claim->typedNode();
 

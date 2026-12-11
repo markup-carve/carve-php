@@ -102,7 +102,10 @@ final class LintParity6907Test extends TestCase
     #[DataProvider('fenceMessages')]
     public function testFenceTitleMessage(string $source, int $variant, string $text): void
     {
-        $found = array_values(array_filter(Carve::lint($source), static fn (Diagnostic $d): bool => $d->code === 'fence-title-syntax'));
+        $found = array_values(array_filter(
+            Carve::lint($source),
+            static fn (Diagnostic $d): bool => $d->code->value === 'fence-title-syntax',
+        ));
 
         self::assertCount(1, $found);
         self::assertStringContainsString($text, $found[0]->message, 'message ' . $variant);
@@ -162,7 +165,7 @@ final class LintParity6907Test extends TestCase
         }
 
         return array_map(
-            static fn (Diagnostic $d): array => [$d->code, $d->file ?? '', $d->range?->startOffset, $d->range?->endOffset],
+            static fn (Diagnostic $d): array => [$d->code->value, $d->file ?? '', $d->range?->startOffset, $d->range?->endOffset],
             Carve::lint($source, Opts::of($options)),
         );
     }

@@ -10,10 +10,14 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\Counter;
+use MarkupCarve\Carve\Writer\Check\GroupPassMemo;
+use MarkupCarve\Carve\Writer\Check\Node as CheckNode;
+use MarkupCarve\Carve\Writer\Check\PlanWhy;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -79,14 +83,18 @@ trait WriteUnspelledGroupChecks
             $type = $node->type;
             $diagnostics[] = $field === null
                 ? new Diagnostic(
-                    'structure-unspellable',
+                    new RecordCode(
+                        'structure-unspellable',
+                    ),
                     Severity::Warning,
                     Channel::RenderLoss,
                     "Carve source cannot spell a $type node here",
                     $node->path,
                 )
                 : new Diagnostic(
-                    'field-unspellable',
+                    new RecordCode(
+                        'field-unspellable',
+                    ),
                     Severity::Warning,
                     Channel::RenderLoss,
                     "Carve source cannot spell the $field field of a $type node here",
@@ -591,18 +599,26 @@ trait WriteUnspelledGroupChecks
         array $children,
         array $nodes,
         ?string $authored,
-    ): ?string {
-        if ($authored === null || count($nodes) !== 1 || !Counter::modeledTree($nodes[0])) {
-            return null;
-        }
-        $plan = new Plan();
-        PlanPlaces::note($plan, $children, '/children', true);
-        if ($plan->undecided !== null) {
-            return null;
-        }
-        $planned = $this->writeInternal($tree, $layout, $options + ['__plan' => $plan], null);
+    ): PlanWhy {
+        $why = new PlanWhy(function () use ($tree, $layout, $options, $children, $nodes, $authored): ?string {
+            if ($authored === null || count($nodes) !== 1 || !Counter::modeledTree($nodes[0])) {
+                return null;
+            }
+            $plan = new Plan();
+            PlanPlaces::note($plan, $children, '/children', true);
+            if ($plan->undecided !== null) {
+                return null;
+            }
+            $planned = $this->writeInternal($tree, $layout, $options + ['__plan' => $plan], null);
 
-        return PlanReason::forGroup($plan, $children, '/children', $planned);
+            return PlanReason::forGroup($plan, $children, '/children', $planned);
+        });
+        // A recorded check keeps the plan write among its records, so it is written there as before.
+        if ($this->captured !== null) {
+            $why->reason();
+        }
+
+        return $why;
     }
 
     /**
@@ -620,7 +636,7 @@ trait WriteUnspelledGroupChecks
      * @param array<string, string> $abbreviations
      * @param \MarkupCarve\Carve\Writer\ReadbackScope $foldedScope
      * @param array<string, mixed> $parseOptions
-     * @param string|null $planWhy
+     * @param \MarkupCarve\Carve\Writer\Check\PlanWhy $planWhy
      * @param string|null $authored
      */
     private function passesGroupState(
@@ -639,7 +655,7 @@ trait WriteUnspelledGroupChecks
         ReadbackScope $foldedScope,
         array $parseOptions,
         ?string $authored,
-        ?string $planWhy,
+        PlanWhy $planWhy,
     ): WriterState {
         $w = new WriterState(new TreeSpell(), $this->text, $this->compare);
         $w->shared->chars = $charged;
@@ -660,5 +676,52 @@ trait WriteUnspelledGroupChecks
         $w->planWhy = $planWhy;
 
         return $w;
+    }
+
+    /**
+     * The memo of the group passes of one write; it keeps passes only where `plain` holds (no layout, no extensions and
+     * no authored source) and there is no verbatim layout.
+     */
+    private function groupPassMemo(bool $plain): GroupPassMemo
+    {
+        return new GroupPassMemo($plain && $this->verbatimLayout === null);
+    }
+
+    /**
+     * Runs the Stage B pass of a group into `w`, or replays the pass `memo` kept for the same group, and returns the
+     * lines `deferredKindRescue()` gives.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\GroupPassMemo $memo
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param \MarkupCarve\Carve\Writer\Check\Node $document
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param array{int, int, bool} $at The index of the group's first block, the length of its bare form and whether it
+     *   is written first.
+     * @param string|null $authored
+     * @param array{int|null, int|null} $span
+     *
+     * @return list<string>|null
+     */
+    private function passGroup(
+        GroupPassMemo $memo,
+        WriterState $w,
+        CheckNode $document,
+        array $group,
+        array $at,
+        ?string $authored,
+        array $span,
+    ): ?array {
+        [$index, $bytes, $lead] = $at;
+        $chars = $w->shared->chars;
+        $rewritten = $w->shared->rewritten;
+        $key = $memo->key($group, $lead, $index, $bytes);
+        if ($memo->replay($key, $w)) {
+            return null;
+        }
+        $w->passes()->writeGroup($document, $group, $lead);
+        $lines = $this->deferredKindRescue($w, $group, $lead, $authored, $span);
+        $memo->record($key, $w, $chars, $rewritten);
+
+        return $lines;
     }
 }

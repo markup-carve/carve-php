@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 
 /**
  * The claim site of the typed claim pass: the claimed node is readonly already, and handed over unresolved.
@@ -30,10 +31,7 @@ final readonly class TypedClaimSite implements ClaimSite
         return $div instanceof Div ? $this->pass->divName($div) : null;
     }
 
-    /**
-     * @return array<string, string>
-     */
-    public function divSource(Node $div, string $name): array
+    public function divSource(Node $div, string $name): BlockExtensionSource
     {
         return $this->pass->divSource($this->claimed->original($div), $name);
     }

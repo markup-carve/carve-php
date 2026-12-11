@@ -26,7 +26,7 @@ final class UnicodeWhitespaceOpenerTest extends TestCase
     public function testNextLineIsNotEcmaWhitespace(): void
     {
         $source = "\\[a]: \u{0085}/u\n\n[a][]";
-        $codes = array_map(static fn ($finding): string => $finding->code, Carve::lint($source));
+        $codes = array_map(static fn ($finding): string => $finding->code->value, Carve::lint($source));
 
         self::assertNotContains('unclosed-inline-emphasis', $codes);
     }
@@ -34,7 +34,7 @@ final class UnicodeWhitespaceOpenerTest extends TestCase
     public function testAnyCharacterClassStillMatchesNextLine(): void
     {
         $codes = array_map(
-            static fn ($finding): string => $finding->code,
+            static fn ($finding): string => $finding->code->value,
             Carve::lint("{% if x\u{0085} %}"),
         );
 
@@ -47,7 +47,7 @@ final class UnicodeWhitespaceOpenerTest extends TestCase
         $source = "\\[a]: {$space}/u\n\n[a][]";
         $findings = array_values(array_filter(
             Carve::lint($source),
-            static fn ($finding): bool => $finding->code === 'unclosed-inline-emphasis',
+            static fn ($finding): bool => $finding->code->value === 'unclosed-inline-emphasis',
         ));
 
         self::assertCount(1, $findings);

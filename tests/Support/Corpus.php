@@ -83,7 +83,7 @@ final class Corpus
             $includes['resolver'] = static function (array $request) use ($files): array {
                 $file = $files[$request['path']] ?? null;
                 if ($file === null) {
-                    return ['error' => 'not_found'];
+                    return ['error' => 'not-found'];
                 }
                 if (isset($file['error'])) {
                     return ['error' => $file['error']];

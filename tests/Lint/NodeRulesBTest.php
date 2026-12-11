@@ -651,9 +651,9 @@ final class NodeRulesBTest extends TestCase
     {
         $out = [];
         foreach (Carve::lint($source, Opts::of($options)) as $diagnostic) {
-            if ($diagnostic->code === $code) {
+            if ($diagnostic->code->value === $code) {
                 $out[] = [
-                    $diagnostic->code,
+                    $diagnostic->code->value,
                     $diagnostic->path ?? '',
                     $diagnostic->range?->startOffset,
                     $diagnostic->range?->endOffset,

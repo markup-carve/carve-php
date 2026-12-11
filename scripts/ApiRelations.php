@@ -47,7 +47,7 @@ final class ApiRelations
                     continue;
                 }
                 $body .= "        if (\$this->$field !== null && \$this->$other === null) {\n"
-                    . "            throw new \\InvalidArgumentException('Missing $other for $field');\n        }\n";
+                    . "            throw new \\MarkupCarve\\Carve\\Ast\\CarveNodeError(self::class, '$other', 'Missing $other for $field');\n        }\n";
             }
         }
 
@@ -77,7 +77,7 @@ final class ApiRelations
     {
         return <<<'PHP'
         if ($this->caption !== null && ($this->options === null || $this->options->code === null)) {
-            throw new \InvalidArgumentException('A captioned include requires a code option');
+            throw new \MarkupCarve\Carve\Ast\CarveNodeError(self::class, 'options', 'A captioned include requires a code option');
         }
 PHP
             . "\n";
@@ -88,7 +88,7 @@ PHP
         return <<<'PHP'
         if (($this->decorative === true && $this->alt !== null)
             || ($this->alt === null && $this->decorative === false)) {
-            throw new \InvalidArgumentException('Image alt and decorative are inconsistent');
+            throw new \MarkupCarve\Carve\Ast\CarveNodeError(self::class, 'alt', 'Image alt and decorative are inconsistent');
         }
 PHP
             . "\n";
@@ -98,7 +98,7 @@ PHP
     {
         return <<<'PHP'
         if (!$this->display && ($this->number !== null || $this->numberPrefix !== null)) {
-            throw new \InvalidArgumentException('Inline math cannot have a number');
+            throw new \MarkupCarve\Carve\Ast\CarveNodeError(self::class, 'number', 'Inline math cannot have a number');
         }
 PHP
             . "\n";
@@ -108,7 +108,7 @@ PHP
     {
         return <<<'PHP'
         if (str_contains($this->name, '.') && ($this->fallback === null || $this->version === null)) {
-            throw new \InvalidArgumentException('Namespaced extension requires fallback and version');
+            throw new \MarkupCarve\Carve\Ast\CarveNodeError(self::class, 'fallback', 'Namespaced extension requires fallback and version');
         }
 PHP
             . "\n";
@@ -126,11 +126,11 @@ PHP
                 if ($primary) {
                     ++$count;
                 } elseif (!$child instanceof SoftBreak && !$child instanceof Comment) {
-                    throw new \InvalidArgumentException('Invalid paragraph role child');
+                    throw new \MarkupCarve\Carve\Ast\CarveNodeError(self::class, 'children', 'Invalid paragraph role child');
                 }
             }
             if ($count !== 1) {
-                throw new \InvalidArgumentException('Paragraph role requires one primary child');
+                throw new \MarkupCarve\Carve\Ast\CarveNodeError(self::class, 'children', 'Paragraph role requires one primary child');
             }
         }
 PHP
@@ -143,27 +143,27 @@ PHP
         if ($this->name === 'carve.tabs' || $this->name === 'carve.tab') {
             if ($this->version !== '1' || $this->children !== [] || $this->slots === null
                 || ($this->props !== null && !$this->props->isEmptyObject())) {
-                throw new \InvalidArgumentException('Invalid tabs extension');
+                throw new \MarkupCarve\Carve\Ast\CarveNodeError(self::class, '', 'Invalid tabs extension');
             }
             $slots = $this->slots->items;
             if ($this->name === 'carve.tabs') {
                 if ($this->source !== null && ($this->source->form !== \MarkupCarve\Carve\Ast\Enum\BlockExtensionForm::Div || $this->source->name !== 'tabs')) {
-                    throw new \InvalidArgumentException('Invalid tabs source');
+                    throw new \MarkupCarve\Carve\Ast\CarveNodeError(self::class, 'source', 'Invalid tabs source');
                 }
                 if (array_keys($slots) !== ['tabs'] || $slots['tabs'] === []) {
-                    throw new \InvalidArgumentException('Tabs need a nonempty tabs slot');
+                    throw new \MarkupCarve\Carve\Ast\CarveNodeError(self::class, 'slots', 'Tabs need a nonempty tabs slot');
                 }
                 foreach ($slots['tabs'] as $tab) {
                     if (!$tab instanceof BlockExtension || $tab->name !== 'carve.tab') {
-                        throw new \InvalidArgumentException('Tabs slot contains a non-tab');
+                        throw new \MarkupCarve\Carve\Ast\CarveNodeError(self::class, 'slots', 'Tabs slot contains a non-tab');
                     }
                 }
             } else {
                 if ($this->source !== null && ($this->source->form !== \MarkupCarve\Carve\Ast\Enum\BlockExtensionForm::Div || $this->source->name !== 'tab')) {
-                    throw new \InvalidArgumentException('Invalid tab source');
+                    throw new \MarkupCarve\Carve\Ast\CarveNodeError(self::class, 'source', 'Invalid tab source');
                 }
                 if (!isset($slots['body']) || array_diff(array_keys($slots), ['body', 'title']) !== []) {
-                    throw new \InvalidArgumentException('Tab needs body slot');
+                    throw new \MarkupCarve\Carve\Ast\CarveNodeError(self::class, 'slots', 'Tab needs body slot');
                 }
             }
         }

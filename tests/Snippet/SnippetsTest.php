@@ -42,7 +42,7 @@ final class SnippetsTest extends TestCase
             $options = $mode === null ? [] : ['headingIds' => $mode];
             $found = array_values(array_filter(
                 Carve::lint($source, Opts::of($options)),
-                static fn (Diagnostic $entry): bool => $entry->code === 'snippet-in-heading-id',
+                static fn (Diagnostic $entry): bool => $entry->code->value === 'snippet-in-heading-id',
             ));
             self::assertCount($reports ? 1 : 0, $found, $heading);
             if ($reports) {
@@ -59,7 +59,7 @@ final class SnippetsTest extends TestCase
             . "::: note\n= Div {{ \$v }}\n:::\n\n[^n]: = Note {{ \$v }}\n";
         $found = array_values(array_filter(
             Carve::lint($source),
-            static fn (Diagnostic $entry): bool => $entry->code === 'snippet-in-heading-id',
+            static fn (Diagnostic $entry): bool => $entry->code->value === 'snippet-in-heading-id',
         ));
         self::assertSame([
             '/children/2/children/0', '/children/3/children/0/children/0',
@@ -87,9 +87,9 @@ final class SnippetsTest extends TestCase
         $source = "{#i}\n{.k}\n{\$v .c}: X\n";
         $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
         $this->assertSame('paragraph', $tree['children'][0]['type']);
-        $found = array_filter(Carve::lint($source), static fn (Diagnostic $entry): bool => str_starts_with($entry->code, 'snippet'));
+        $found = array_filter(Carve::lint($source), static fn (Diagnostic $entry): bool => str_starts_with($entry->code->value, 'snippet'));
         $this->assertSame([['snippet-definition-id', 10, 18]], array_map(
-            static fn (Diagnostic $entry): array => [$entry->code, $entry->range?->startOffset, $entry->range?->endOffset],
+            static fn (Diagnostic $entry): array => [$entry->code->value, $entry->range?->startOffset, $entry->range?->endOffset],
             array_values($found),
         ));
     }
@@ -97,7 +97,7 @@ final class SnippetsTest extends TestCase
     public function testC2B236AMarkerIdUnderAnAttributeLineIsReportedAtTheMarker(): void
     {
         $this->assertSame([['snippet-definition-id', 5, 13]], array_map(
-            static fn (Diagnostic $entry): array => [$entry->code, $entry->range?->startOffset, $entry->range?->endOffset],
+            static fn (Diagnostic $entry): array => [$entry->code->value, $entry->range?->startOffset, $entry->range?->endOffset],
             Carve::lint("{.k}\n{\$v #x}: a\n"),
         ));
     }
@@ -372,7 +372,7 @@ final class SnippetsTest extends TestCase
             "{{ child.crv }}\n\n{{ \$x }}\n",
             Opts::of(['includes' => self::files(['child.crv' => "{\$x}: X\n\n{\$y}: Y\n"])]),
         );
-        $unused = array_values(array_filter($found, static fn (Diagnostic $entry): bool => $entry->code === 'unused-snippet'));
+        $unused = array_values(array_filter($found, static fn (Diagnostic $entry): bool => $entry->code->value === 'unused-snippet'));
         $messages = array_map(static fn (Diagnostic $entry): string => $entry->message, $unused);
         $this->assertSame(['Snippet "$y" is defined but never used.'], $messages);
     }
@@ -422,7 +422,7 @@ final class SnippetsTest extends TestCase
         $found = Carve::lint("{\$x}: A\n\n{{ c.crv }}\n", Opts::of(['includes' => self::files(['c.crv' => "{\$x}: B\n"])]));
         $this->assertSame(
             [['unused-snippet', null], ['duplicate-snippet', 'c.crv']],
-            array_map(static fn (Diagnostic $entry): array => [$entry->code, $entry->file], $found),
+            array_map(static fn (Diagnostic $entry): array => [$entry->code->value, $entry->file], $found),
         );
     }
 
@@ -526,7 +526,7 @@ final class SnippetsTest extends TestCase
     private static function files(array $files): Closure
     {
         return static fn (array $request): array => isset($files[$request['path']])
-            ? ['text' => $files[$request['path']], 'id' => $request['path']] : ['error' => 'not_found'];
+            ? ['text' => $files[$request['path']], 'id' => $request['path']] : ['error' => 'not-found'];
     }
 
     private static function paragraph(string $text): Paragraph
@@ -613,6 +613,6 @@ final class SnippetsTest extends TestCase
      */
     private static function codes(array $diagnostics): array
     {
-        return array_map(static fn (Diagnostic $entry): string => $entry->code, $diagnostics);
+        return array_map(static fn (Diagnostic $entry): string => $entry->code->value, $diagnostics);
     }
 }

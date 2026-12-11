@@ -14,7 +14,7 @@ final class HtmlRowspanRange6853Test extends TestCase
         $result = Carve::importDocument('<table><tbody><td rowspan="2">x</td></tbody></table>');
         $repairs = [];
         foreach ($result->diagnostics as $entry) {
-            if ($entry->code === 'import-structure-repaired') {
+            if ($entry->code->value === 'import-structure-repaired') {
                 $repairs[] = $entry;
             }
         }
@@ -34,7 +34,7 @@ final class HtmlRowspanRange6853Test extends TestCase
         $result = Carve::importDocument('<table><tbody><td rowspan="3">x</td><tr><td>y</td></tr></tbody></table>');
         $repairs = [];
         foreach ($result->diagnostics as $entry) {
-            if ($entry->code === 'import-structure-repaired') {
+            if ($entry->code->value === 'import-structure-repaired') {
                 $repairs[] = $entry;
             }
         }
@@ -54,7 +54,7 @@ final class HtmlRowspanRange6853Test extends TestCase
         $result = Carve::importDocument('<tr></tr><table><tbody><td rowspan="2">x</td></tbody></table>');
         $repairs = [];
         foreach ($result->diagnostics as $entry) {
-            if ($entry->code === 'import-structure-repaired') {
+            if ($entry->code->value === 'import-structure-repaired') {
                 $repairs[] = $entry;
             }
         }
@@ -74,7 +74,7 @@ final class HtmlRowspanRange6853Test extends TestCase
         $result = Carve::importDocument('<tr></tr><table><td rowspan="2">x</td></table>');
         $repairs = [];
         foreach ($result->diagnostics as $entry) {
-            if ($entry->code === 'import-structure-repaired') {
+            if ($entry->code->value === 'import-structure-repaired') {
                 $repairs[] = $entry;
             }
         }
@@ -89,7 +89,7 @@ final class HtmlRowspanRange6853Test extends TestCase
         $result = Carve::importDocument($html);
         $repairs = [];
         foreach ($result->diagnostics as $entry) {
-            if ($entry->code === 'import-structure-repaired') {
+            if ($entry->code->value === 'import-structure-repaired') {
                 $repairs[] = $entry;
             }
         }

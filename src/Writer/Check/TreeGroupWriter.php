@@ -90,7 +90,7 @@ final class TreeGroupWriter implements GroupWriter
         }
         $layout = $this->layoutFor($map);
         $options = $this->groupOptions($w, $group, $forms);
-        $key = PlanSession::key([$tree, $escapes, $options, $layout === null ? null : $map]);
+        $key = PlanSession::key([$tree, $escapes, $options, $layout === null ? null : $map], $this->writer->text->nodeKeys);
         $this->writer->text->group->start();
         try {
             $candidate = $plain ? null : $this->writer->rangeCandidate($tree, $layout, $options, $escapes);

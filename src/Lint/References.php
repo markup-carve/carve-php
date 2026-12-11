@@ -125,7 +125,7 @@ final class References
      */
     public function kept(Diagnostic $entry): bool
     {
-        return $this->keeps($entry->code, $entry->file ?? '', $entry->range->startOffset ?? -1, '');
+        return $this->keeps($entry->code->value, $entry->file ?? '', $entry->range->startOffset ?? -1, '');
     }
 
     /**

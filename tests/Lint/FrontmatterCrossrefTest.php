@@ -57,8 +57,8 @@ final class FrontmatterCrossrefTest extends TestCase
         try {
             $codes = [];
             foreach (Carve::lint($source) as $finding) {
-                if ($finding->code === 'frontmatter-crossref' || $finding->code === 'broken-crossref') {
-                    $codes[] = $finding->code;
+                if ($finding->code->value === 'frontmatter-crossref' || $finding->code->value === 'broken-crossref') {
+                    $codes[] = $finding->code->value;
                 }
             }
             self::assertSame($expected, $codes);

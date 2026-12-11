@@ -13,7 +13,10 @@ final class Next2DiagnosticCasesTest extends TestCase
     {
         $html = '<script>"<p>"</script><p onclick="go()">x</p>';
         $result = Carve::importDocument($html);
-        $losses = array_values(array_filter($result->diagnostics, static fn ($entry): bool => $entry->code === 'import-attribute-dropped'));
+        $losses = array_values(array_filter(
+            $result->diagnostics,
+            static fn ($entry): bool => $entry->code->value === 'import-attribute-dropped',
+        ));
         self::assertCount(1, $losses);
         self::assertSame(strpos($html, '<p onclick'), $losses[0]->range?->startOffset);
     }
@@ -40,7 +43,7 @@ final class Next2DiagnosticCasesTest extends TestCase
             foreach ($case['expected']['diagnostics'] ?? [] as $expected) {
                 $matches = array_values(array_filter(
                     $result->diagnostics,
-                    static fn ($entry): bool => $entry->code === $expected['code'],
+                    static fn ($entry): bool => $entry->code->value === $expected['code'],
                 ));
                 self::assertCount(1, $matches, $case['id']);
                 $prefix = substr($case['html'], 0, $matches[0]->range?->startOffset);

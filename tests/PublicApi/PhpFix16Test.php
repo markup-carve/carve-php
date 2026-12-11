@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Output\Element;
@@ -34,7 +35,7 @@ final class PhpFix16Test extends TestCase
             'suppressedDiagnostics' => 0,
         ], Carve::renderWithDiagnostics('Hello')->jsonSerialize());
 
-        $result = new RenderResult('x', [new Diagnostic('sample', Severity::Warning, Channel::Parse, 'sample message')], 2);
+        $result = new RenderResult('x', [new Diagnostic(new RecordCode('sample'), Severity::Warning, Channel::Parse, 'sample message')], 2);
         $this->assertSame([
             'html' => 'x',
             'diagnostics' => [['code' => 'sample', 'severity' => 'warning', 'channel' => 'parse', 'message' => 'sample message']],
@@ -100,7 +101,7 @@ final class PhpFix16Test extends TestCase
         $findings = Carve::lint("{{ part.crv }}\n", Opts::of(['includes' => ['resolver' => $resolver, 'file' => 'main.crv']]));
 
         $this->assertCount(1, $findings);
-        $this->assertSame('duplicate-id', $findings[0]->code);
+        $this->assertSame('duplicate-id', $findings[0]->code->value);
         $this->assertSame('part.crv', $findings[0]->file);
         $this->assertSame('/children/0/children/1', $findings[0]->path);
         $this->assertSame(9, $findings[0]->range?->startOffset);
@@ -112,7 +113,7 @@ final class PhpFix16Test extends TestCase
         return new ExtensionDefinition(
             'media.embed',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'embed'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'embed'),
             transform: static function (Claim $claim): InlineExtension {
                 $core = $claim->typedNode();
 

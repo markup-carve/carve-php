@@ -7,14 +7,12 @@ namespace MarkupCarve\Carve\ProseMirror;
 use Closure;
 
 /**
- * One checked entry of the `mapping` option: declared (`as` set) or a pair of callbacks (`as` null).
- *
- * @internal
+ * One entry of the ProseMirror mapping: a declared span or div, or callbacks for a custom node.
  */
 final class MappingEntry
 {
     /**
-     * @param string|null $as `span` or `div`; null for a callback entry.
+     * @param \MarkupCarve\Carve\ProseMirror\Placement|null $as Null for a callback entry.
      * @param string $class
      * @param array<string>|null $attributes The attributes a declared entry keeps; null for a callback entry, which reads them all.
      * @param bool $content Whether a declared node has content; without it the node is an atom.
@@ -24,7 +22,7 @@ final class MappingEntry
      * @param bool $marks Whether a mapped inline atom inherits surrounding marks.
      */
     public function __construct(
-        public readonly ?string $as,
+        public readonly ?Placement $as,
         public readonly string $class = '',
         public readonly ?array $attributes = null,
         public readonly bool $content = false,
@@ -33,5 +31,33 @@ final class MappingEntry
         public readonly bool $carve = false,
         public readonly bool $marks = false,
     ) {
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\ProseMirror\Placement $as
+     * @param string $class
+     * @param list<string> $attributes
+     * @param bool $marks
+     * @param bool $carve
+     * @param bool $content
+     */
+    public static function declared(
+        Placement $as,
+        string $class,
+        array $attributes = [],
+        bool $content = false,
+        bool $carve = false,
+        bool $marks = false,
+    ): self {
+        return new self($as, $class, $attributes, $content, carve: $carve, marks: $marks);
+    }
+
+    public static function custom(
+        ?Closure $toTree = null,
+        ?Closure $fromTree = null,
+        bool $carve = false,
+        bool $marks = false,
+    ): self {
+        return new self(null, toTree: $toTree, fromTree: $fromTree, carve: $carve, marks: $marks);
     }
 }

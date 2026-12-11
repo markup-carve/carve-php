@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\Heading;
@@ -15,7 +16,6 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
@@ -155,7 +155,7 @@ final class ReadonlyTransformsTest extends TestCase
         $definition = new ExtensionDefinition(
             'shop.product',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'product'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'product'),
             transform: static function (Claim $claim) use (&$calls): InlineExtension {
                 $calls++;
 

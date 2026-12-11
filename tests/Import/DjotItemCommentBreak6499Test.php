@@ -54,7 +54,7 @@ final class DjotItemCommentBreak6499Test extends TestCase
         $result = Carve::importDocument($djot, ...Opts::import(['from' => 'djot']));
         $this->assertSame($expected, $result->source);
         $actual = array_map(
-            static fn ($entry): array => [$entry->code, $entry->sourceLine, $entry->message],
+            static fn ($entry): array => [$entry->code->value, $entry->sourceLine, $entry->message],
             $result->diagnostics,
         );
         $this->assertSame($diagnostics, $actual);

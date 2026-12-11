@@ -8,9 +8,10 @@ use MarkupCarve\Carve\Ast\EditorSession;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Table;
-use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\TreeTypography;
 use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\Export\CodeFence;
+use MarkupCarve\Carve\Export\FenceMarker;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\OptionsConverter;
@@ -35,7 +36,7 @@ use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTreeCheck;
 use MarkupCarve\Carve\Layout\Layout;
-use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Layout\SidecarReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Merge\MergeResult;
 use MarkupCarve\Carve\Option\HeadingIds;
@@ -69,18 +70,18 @@ use function is_string;
 final class Carve
 {
     /**
-     * The specification this engine implements, and the commit of markup-carve/carve it pins.
+     * The specification version this engine implements, `version` of carve-js `SPEC_VERSION`.
      *
-     * @var array{version: string, commit: string}
+     * @var string
      */
-    public const SPEC_VERSION = Tables::SPEC_VERSION;
+    public const SPEC_VERSION = Tables::SPEC_VERSION['version'];
 
     /**
-     * The node types of the pinned tree schema: those a document holds as blocks, and those a paragraph holds.
+     * The commit of markup-carve/carve the engine pins, `commit` of carve-js `SPEC_VERSION`.
      *
-     * @var array{block: list<\MarkupCarve\Carve\Ast\NodeType>, inline: list<\MarkupCarve\Carve\Ast\NodeType>}
+     * @var string
      */
-    public const NODE_TYPES = ['block' => NodeType::BLOCK, 'inline' => NodeType::INLINE];
+    public const SPEC_COMMIT = Tables::SPEC_VERSION['commit'];
 
     private static ?EngineOptions $defaultParseOptions = null;
 
@@ -328,10 +329,10 @@ final class Carve
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Options|null $options
-     * @param \MarkupCarve\Carve\Layout\Layout|string|null $layout The source-layout sidecar, typed or as JSON; a record
-     *   C2-L-058 refuses throws `CarveLayoutError` and nothing is written. Null writes the defaults (C2-L-015).
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout The source-layout sidecar (`LayoutReader::fromJson()` reads its
+     *   JSON); a record C2-L-058 refuses throws `CarveLayoutError` and nothing is written. Null writes the defaults (C2-L-015).
      */
-    public static function write(Document $tree, ?TypedOptions $options = null, Layout|string|null $layout = null): string
+    public static function write(Document $tree, ?TypedOptions $options = null, ?Layout $layout = null): string
     {
         return Writer::write($tree, self::sidecar($tree, $layout), (new OptionsConverter($options))->toFormatArray());
     }
@@ -341,22 +342,19 @@ final class Carve
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Options|null $options
-     * @param \MarkupCarve\Carve\Layout\Layout|string|null $layout As for `write()`.
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout As for `write()`.
      */
-    public static function writeWithDiagnostics(
-        Document $tree,
-        ?TypedOptions $options = null,
-        Layout|string|null $layout = null,
-    ): WriteResult {
+    public static function writeWithDiagnostics(Document $tree, ?TypedOptions $options = null, ?Layout $layout = null): WriteResult
+    {
         return Writer::writeWithDiagnostics($tree, self::sidecar($tree, $layout), (new OptionsConverter($options))->toFormatArray());
     }
 
     /**
      * C2-W-001: the write calls read a supplied sidecar against the tree they write.
      */
-    private static function sidecar(Document $tree, Layout|string|null $layout): ?Layout
+    private static function sidecar(Document $tree, ?Layout $layout): ?Layout
     {
-        return $layout === null ? null : (new LayoutReader(new TreeSlots($tree)))->read($layout);
+        return $layout === null ? null : (new SidecarReader(new TreeSlots($tree)))->read($layout);
     }
 
     /**
@@ -655,25 +653,19 @@ final class Carve
      * in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A spanning cell
      * fills every slot it covers and a slot no cell reaches is null.
      *
-     * @throws \MarkupCarve\Carve\CarveOptionError For a node that is not a table.
-     *
      * @return array<int, \MarkupCarve\Carve\Ast\TableGridRow>
      */
-    public static function tableGrid(TypedNode $table): array
+    public static function tableGrid(Table $table): array
     {
-        if (!$table instanceof Table) {
-            throw new CarveOptionError('table', 'not a table node but ' . $table->type()->value);
-        }
-
         return (new TypedTableGrid())->expand($table);
     }
 
     /**
      * The code fence of `$marker` (three at least) longer than every run of it opening a line of `$content`.
      */
-    public static function safeCodeFence(string $content, string $marker = '`'): string
+    public static function safeCodeFence(string $content, FenceMarker $marker = FenceMarker::Backtick): string
     {
-        return Engine::safeCodeFence($content, $marker);
+        return CodeFence::safe($content, $marker->value);
     }
 
     /**

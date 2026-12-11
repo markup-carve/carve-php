@@ -21,7 +21,7 @@ final class EmptyCriticCommentTest extends TestCase
         $this->assertSame("a{##}b\n", $result->source);
         $this->assertSame(
             ['structure-unspellable /children/0/children/1'],
-            array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics),
+            array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics),
         );
     }
 
@@ -34,7 +34,7 @@ final class EmptyCriticCommentTest extends TestCase
         $this->assertSame("a{/{##}/}b\n", $result->source);
         $this->assertSame(
             ['structure-unspellable /children/0/children/1/children/0'],
-            array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics),
+            array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics),
         );
     }
 }

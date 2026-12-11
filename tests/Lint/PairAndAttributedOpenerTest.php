@@ -58,7 +58,7 @@ final class PairAndAttributedOpenerTest extends TestCase
             try {
                 $findings = array_values(array_filter(
                     Carve::lint($source, Opts::of($options)),
-                    static fn ($finding): bool => $finding->code === $rule,
+                    static fn ($finding): bool => $finding->code->value === $rule,
                 ));
                 self::assertSame($reported, $findings !== [], $mode . ': ' . $family . ': ' . $source);
             } finally {

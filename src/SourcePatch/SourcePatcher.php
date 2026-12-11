@@ -7,11 +7,13 @@ namespace MarkupCarve\Carve\SourcePatch;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Layout\LayoutErrorReason;
-use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Layout\SidecarReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\Options;
@@ -52,7 +54,7 @@ final class SourcePatcher
             return $this->ready($this->patch($snapshot->source, $target, []));
         }
         try {
-            $layout = $snapshot->layout->toArray();
+            $layout = $snapshot->layout->jsonSerialize();
             $planner = new SourcePlanner($snapshot->source, $base, $targetTree, $target, $layout, $options, $this->identity, $this->units);
             $edits = $planner->edits();
         } catch (CarveWriteError $e) {
@@ -127,14 +129,15 @@ final class SourcePatcher
     {
         Carve::validateTree($snapshot->tree, $options);
         $tree = $this->encoded($snapshot->tree);
-        $layout = $snapshot->layout->toArray();
+        $layout = $snapshot->layout->jsonSerialize();
         $json = (string)json_encode($snapshot->layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        (new LayoutReader(new TreeSlots($snapshot->tree)))->json($json);
+        (new SidecarReader(new TreeSlots($snapshot->tree)))->json($json);
         if ($snapshot->layout->bytes() !== $snapshot->source) {
             throw new CarveLayoutError('/source', LayoutErrorReason::TreeMismatch, 'does not describe the snapshot source');
         }
         $parsed = Carve::parseWithLayout($snapshot->source, $options);
-        if (!TreeEquality::equal($this->encoded($parsed->tree), $this->identity->free($tree)) || $parsed->layout->toArray() !== $layout) {
+        $sameTree = TreeEquality::equal($this->encoded($parsed->tree), $this->identity->free($tree));
+        if (!$sameTree || $parsed->layout->jsonSerialize() !== $layout) {
             throw new CarveLayoutError('', LayoutErrorReason::TreeMismatch, 'does not describe the snapshot tree and source');
         }
     }
@@ -158,7 +161,11 @@ final class SourcePatcher
 
     private function refused(string $message): SourcePatchResult
     {
-        return new SourcePatchResult(SourcePatchStatus::Unresolved, null, [new SourcePatchDiagnostic('writer-refused', '', $message)]);
+        return new SourcePatchResult(
+            SourcePatchStatus::Unresolved,
+            null,
+            [new SourcePatchDiagnostic(new RecordCode(DiagnosticCode::WriterRefused), '', $message)],
+        );
     }
 
     /**
@@ -177,8 +184,7 @@ final class SourcePatcher
             $entry->code,
             $entry->path ?? '',
             $entry->message,
-            $entry->range?->startOffset,
-            $entry->range?->endOffset,
+            $entry->range,
         );
     }
 }

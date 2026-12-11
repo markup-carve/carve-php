@@ -36,9 +36,6 @@ trait CompareRules4
      */
     private function recordCappedRun(Node $e, int $from, int $end, int $shift): void
     {
-        if ($this->c->w->planWhy !== 'depth cap') {
-            return;
-        }
         $value = $e->value ?? '';
         $stop = $end < 0 ? strlen($value) : $end;
         $at = $from;

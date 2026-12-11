@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Extension\View\DefaultAttributes;
+use MarkupCarve\Carve\Extension\View\DefaultAttributesTransform;
 use MarkupCarve\Carve\Extension\View\InlineFootnotesToParentheses;
 use MarkupCarve\Carve\Extension\View\TabNormalize;
 
@@ -16,16 +16,14 @@ use MarkupCarve\Carve\Extension\View\TabNormalize;
 final class Transforms
 {
     /**
-     * Default attributes per node type, merged under the authored ones: `class` adds classes, `id` sets a missing id,
-     * any other key a missing pair.
-     *
-     * @param array<string, array<string, string>> $defaults Node type to its default attributes.
-     *
-     * @return \MarkupCarve\Carve\Extension\Bundle
+     * Default attributes per node type, merged under the authored ones: each class is added, the id sets a missing id,
+     * each key-value pair a missing key. Entries for one type apply in the order given.
      */
-    public static function defaultAttributes(array $defaults): Bundle
+    public static function defaultAttributes(DefaultAttributes ...$defaults): Bundle
     {
-        return new Bundle([], [new DocumentTransform('carve.defaultAttributes', new DefaultAttributes($defaults))]);
+        $transform = new DefaultAttributesTransform(array_values($defaults));
+
+        return new Bundle([], [new DocumentTransform('carve.defaultAttributes', $transform)]);
     }
 
     /**

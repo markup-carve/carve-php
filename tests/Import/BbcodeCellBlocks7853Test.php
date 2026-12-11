@@ -71,6 +71,6 @@ final class BbcodeCellBlocks7853Test extends TestCase
      */
     private static function losses(array $diagnostics): array
     {
-        return array_map(static fn (Diagnostic $d): array => [$d->code, $d->path], $diagnostics);
+        return array_map(static fn (Diagnostic $d): array => [$d->code->value, $d->path], $diagnostics);
     }
 }

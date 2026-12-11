@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Diagnostics\ByteRange;
 use function is_array;
 
 /**
@@ -44,7 +45,7 @@ final class TypedDependencies
     {
         if ($node instanceof IncludeNode) {
             $pos = $this->ranges ? $node->pos : null;
-            $range = $pos === null ? null : new IncludeRange($pos->startOffset, $pos->endOffset);
+            $range = $pos === null ? null : new ByteRange($pos->startOffset, $pos->endOffset);
             $this->out[] = new IncludeDependency($node->path, $from, $node->file, $node->file !== null, $range);
             $from = $node->file ?? $from;
         }

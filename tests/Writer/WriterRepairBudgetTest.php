@@ -27,7 +27,7 @@ final class WriterRepairBudgetTest extends TestCase
             $state->refuseRepair('/children/0');
         }
 
-        self::assertSame('writer-refused', $state->losses[0]->code);
+        self::assertSame('writer-refused', $state->losses[0]->code->value);
         self::assertSame('render-loss', $state->losses[0]->channel->value);
         self::assertSame('/children/0', $state->losses[0]->path);
     }
@@ -89,6 +89,6 @@ final class WriterRepairBudgetTest extends TestCase
         $result = Carve::formatWithDiagnostics($case['input'], Opts::of($case['options']));
 
         self::assertSame($case['expected']['carve'], $result->source);
-        self::assertNotContains('writer-refused', array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        self::assertNotContains('writer-refused', array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
     }
 }

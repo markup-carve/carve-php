@@ -67,12 +67,14 @@ final class IncludeRegionTest extends TestCase
         );
     }
 
-    public function testTheReasonIsTheCarveJsText(): void
+    public function testTheReasonIsACodeAndItsMessageTheCarveJsText(): void
     {
-        $this->assertSame('is not opened in the file', Carve::includeRegion('', 'r')->reason?->value);
+        $this->assertSame('missing', Carve::includeRegion('', 'r')->reason?->value);
+        $this->assertSame('is not opened in the file', Carve::includeRegion('', 'r')->reason?->message());
+        $this->assertSame('malformed', Carve::includeRegion("%% #region r\n", 'r')->reason?->value);
         $this->assertSame(
             'has a malformed or unmatched marker in the file',
-            Carve::includeRegion("%% #region r\n", 'r')->reason?->value,
+            Carve::includeRegion("%% #region r\n", 'r')->reason?->message(),
         );
     }
 }

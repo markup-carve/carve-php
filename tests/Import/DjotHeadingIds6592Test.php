@@ -113,6 +113,6 @@ final class DjotHeadingIds6592Test extends TestCase
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 
         self::assertSame($expected, $result->source);
-        self::assertSame($codes, array_map(static fn (Diagnostic $entry): string => $entry->code, $result->diagnostics));
+        self::assertSame($codes, array_map(static fn (Diagnostic $entry): string => $entry->code->value, $result->diagnostics));
     }
 }

@@ -32,7 +32,7 @@ final class ImportLossDedupe
     {
         $this->losses = $writerLosses;
         foreach ($writerLosses as $loss) {
-            $this->seen[$loss->code . ' ' . $loss->path] = true;
+            $this->seen[$loss->code->value . ' ' . $loss->path] = true;
         }
     }
 
@@ -42,7 +42,7 @@ final class ImportLossDedupe
     public function append(array $more): void
     {
         foreach ($more as $loss) {
-            $key = $loss->code . ' ' . $loss->path;
+            $key = $loss->code->value . ' ' . $loss->path;
             if (isset($this->seen[$key])) {
                 continue;
             }

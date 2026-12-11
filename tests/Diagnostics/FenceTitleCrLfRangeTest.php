@@ -27,7 +27,7 @@ final class FenceTitleCrLfRangeTest extends TestCase
     {
         $findings = array_values(array_filter(
             Carve::parseWithDiagnostics($source)->diagnostics,
-            static fn ($finding): bool => $finding->code === 'fence-title-syntax',
+            static fn ($finding): bool => $finding->code->value === 'fence-title-syntax',
         ));
 
         self::assertCount(1, $findings);

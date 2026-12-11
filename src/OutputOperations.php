@@ -26,7 +26,7 @@ use MarkupCarve\Carve\Inline\LinkKeysByFile;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
-use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Layout\SidecarReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Merge\JsonValue;
@@ -283,7 +283,7 @@ trait OutputOperations
      */
     private static function sidecar(Document $tree, Layout|array|null $layout): ?Layout
     {
-        $reader = new LayoutReader(new TreeSlots($tree));
+        $reader = new SidecarReader(new TreeSlots($tree));
 
         return is_array($layout)
             ? $reader->json((string)json_encode($layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))

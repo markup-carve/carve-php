@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Preservation;
 
+use JsonSerializable;
+
 /**
  * C2-T-074: the table preservation report of one target. It is never complete: the matrix covers table structure only.
  */
-final class TablePreservationReport
+final class TablePreservationReport implements JsonSerializable
 {
     /**
      * @var string
@@ -54,11 +56,11 @@ final class TablePreservationReport
      *   diagnostics: array<array{code: string, path: string, field: string, reason: string}>, totalDiagnostics: int,
      *   truncated: bool, maxDiagnostics: int}
      */
-    public function toArray(): array
+    public function jsonSerialize(): array
     {
         $diagnostics = [];
         foreach ($this->diagnostics as $finding) {
-            $diagnostics[] = $finding->toArray();
+            $diagnostics[] = $finding->jsonSerialize();
         }
 
         return [

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Node;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Enum\TableAlign;
@@ -116,7 +116,7 @@ final readonly class TableCell extends Node implements Attributed
      * @param array<int, string>|null $headerIds
      * @param string|null $id
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(
         array $children,
@@ -138,14 +138,14 @@ final readonly class TableCell extends Node implements Attributed
         ?string $id = null,
     ) {
         if (!array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
+            throw new CarveNodeError(self::class, 'children', 'Invalid children');
         }
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
             ) {
-                ListValidator::elements([$item], Node::class, [
+                ListValidator::elements(self::class, 'children', [$item], Node::class, [
                     NodeType::Admonition,
                     NodeType::BlockExtension,
                     NodeType::BlockQuote,
@@ -174,11 +174,11 @@ final readonly class TableCell extends Node implements Attributed
         $this->header = $header;
         $this->span = $span;
         if ($colspan !== null && $colspan < 1) {
-            throw new InvalidArgumentException('Invalid colspan');
+            throw new CarveNodeError(self::class, 'colspan', 'Invalid colspan');
         }
         $this->colspan = $colspan;
         if ($rowspan !== null && $rowspan < 1) {
-            throw new InvalidArgumentException('Invalid rowspan');
+            throw new CarveNodeError(self::class, 'rowspan', 'Invalid rowspan');
         }
         $this->rowspan = $rowspan;
         $this->align = $align;
@@ -187,10 +187,10 @@ final readonly class TableCell extends Node implements Attributed
         $this->data = $data;
         $this->pos = $pos;
         if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
+            throw new CarveNodeError(self::class, 'segments', 'Invalid segments');
         }
         if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
+            ListValidator::elements(self::class, 'segments', $segments, Position::class);
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
@@ -630,17 +630,17 @@ final readonly class TableCell extends Node implements Attributed
     /**
      * @param array<int, string>|null $headerIds
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      *
      * @return list<string>|null
      */
     private function validateHeaderIds(?array $headerIds): ?array
     {
         if ($headerIds !== null && !array_is_list($headerIds)) {
-            throw new InvalidArgumentException('Invalid headerIds');
+            throw new CarveNodeError(self::class, 'headerIds', 'Invalid headerIds');
         }
         if ($headerIds !== null) {
-            ListValidator::elements($headerIds, 'string');
+            ListValidator::elements(self::class, 'headerIds', $headerIds, 'string');
         }
 
         return $headerIds;
@@ -649,7 +649,7 @@ final readonly class TableCell extends Node implements Attributed
     private function validateId(?string $id): ?string
     {
         if ($id !== null && $id === '') {
-            throw new InvalidArgumentException('Invalid id');
+            throw new CarveNodeError(self::class, 'id', 'Invalid id');
         }
 
         return $id;

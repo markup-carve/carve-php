@@ -96,7 +96,7 @@ final class Candidate16Test extends TestCase
 
     public function testIncludeDiagnosticsCap(): void
     {
-        $resolver = static fn (array $request): array => ['error' => 'not_found'];
+        $resolver = static fn (array $request): array => ['error' => 'not-found'];
         $source = "{{ \"a\" }}\n\n{{ \"b\" }}\n\n{{ \"c\" }}\n";
         $result = Carve::parseWithDiagnostics($source, Opts::of(['includes' => ['resolver' => $resolver, 'maxDiagnostics' => 1]]));
         self::assertSame(['include-not-found'], $result->codes());
@@ -107,7 +107,7 @@ final class Candidate16Test extends TestCase
 
     public function testIncludeDiagnosticsCapHoldsForLayout(): void
     {
-        $resolver = static fn (array $request): array => ['error' => 'not_found'];
+        $resolver = static fn (array $request): array => ['error' => 'not-found'];
         $result = Carve::parseWithLayout(
             "{{ \"a\" }}\n\n{{ \"b\" }}\n",
             Opts::of(['includes' => ['resolver' => $resolver, 'maxDiagnostics' => 1]]),

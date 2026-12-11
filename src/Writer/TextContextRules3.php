@@ -363,7 +363,7 @@ trait TextContextRules3
         }
         if (Text::anyLine($value, $line, $eol, $c->last === -1, $next === 10 || $c->attributed)) {
             $c->openedLine = $line;
-            $c->behindMarker = Text::markerLineOpeners($line, $c);
+            $c->behindMarker = $this->markerLineOpeners($line, $c);
 
             return 0;
         }
@@ -381,7 +381,7 @@ trait TextContextRules3
         }
         $mark = $this->lineMark($line, $eol, $c);
         if ($mark >= 0 && $mark < strlen($line) - 1) {
-            $c->behindMarker = Text::nestedOpeners($line, $mark, $c);
+            $c->behindMarker = $this->nestedOpeners($line, $mark, $c);
         }
 
         return $mark;

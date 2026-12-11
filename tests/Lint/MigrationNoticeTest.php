@@ -71,7 +71,7 @@ final class MigrationNoticeTest extends TestCase
 
     public function testOtherRulesKeepTheirDefaults(): void
     {
-        $codes = array_map(static fn ($d): string => $d->code, Carve::lint("# a #\n"));
+        $codes = array_map(static fn ($d): string => $d->code->value, Carve::lint("# a #\n"));
         $this->assertContains('heading-closing-hashes', $codes);
     }
 
@@ -104,7 +104,7 @@ final class MigrationNoticeTest extends TestCase
     private static function reports(string $source, array $options): bool
     {
         foreach (Carve::lint($source, Opts::of($options)) as $d) {
-            if ($d->code === 'deprecated-indented-line-under-heading') {
+            if ($d->code->value === 'deprecated-indented-line-under-heading') {
                 return true;
             }
         }

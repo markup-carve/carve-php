@@ -43,7 +43,7 @@ final class InlineDirUnspellableTest extends TestCase
     public function testDirOnInlineIsReportedUnspellable(string $html, string $path): void
     {
         $result = HtmlImporter::import($html);
-        $lost = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'field-unspellable'));
+        $lost = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'field-unspellable'));
         $this->assertSame([$path], array_map(static fn ($d): ?string => $d->path, $lost));
     }
 
@@ -86,7 +86,7 @@ final class InlineDirUnspellableTest extends TestCase
             ],
         ];
         $result = Carve::writeWithDiagnostics(Opts::doc($tree));
-        $lost = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'field-unspellable'));
+        $lost = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'field-unspellable'));
         $this->assertSame(['/children/0/slots/s/0/children/0/dir'], array_map(static fn ($d): ?string => $d->path, $lost));
     }
 }

@@ -6,9 +6,14 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\CarveTreeError;
+use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTree;
@@ -18,12 +23,16 @@ use MarkupCarve\Carve\Writer\Writer;
 use MarkupCarve\Carve\Writer\WriteResult;
 use TypeError;
 use ValueError;
+use WeakMap;
 
 /**
  * Carve from ProseMirror JSON in the schema of the carve-grammars Tiptap kit (`tiptap/tree.js`).
  *
  * `toTree()` builds the 0.2 tree, `convert()` writes its readonly nodes with `Carve::write()`. A ProseMirror node or mark with no
  * Carve node in the kit or the `mapping` option is an error, not a skip.
+ *
+ * @phpstan-type CallbackTree array<array-key, mixed>
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  */
 final class ProseMirrorToCarve
 {
@@ -119,12 +128,27 @@ final class ProseMirrorToCarve
      */
     private array $mapping;
 
-    /**
-     * @var array<string, string>
-     */
-    private array $pointers = [];
+    private PointerLog $pointers;
 
     private NamedAtoms $named;
+
+    private TreeJson $json;
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, int>
+     */
+    private WeakMap $helperCalls;
+
+    private int $activeMappingCall = 0;
+
+    private int $nextMappingCall = 0;
+
+    /**
+     * Callback blocks available to the typed child helper during the current save.
+     *
+     * @var array<string, \MarkupCarve\Carve\Ast\BlockContent>
+     */
+    private array $mappedBlocks = [];
 
     /**
      * @param array<string, mixed>|null $mapping The host's own ProseMirror nodes and marks (docs/prosemirror.md).
@@ -133,6 +157,9 @@ final class ProseMirrorToCarve
     {
         $this->mapping = Kit::mapping($mapping);
         $this->named = new NamedAtoms();
+        $this->json = new TreeJson();
+        $this->helperCalls = new WeakMap();
+        $this->pointers = new PointerLog();
     }
 
     /**
@@ -142,10 +169,11 @@ final class ProseMirrorToCarve
      */
     public function pointerFor(string $treePath): ?string
     {
+        $pointers = $this->pointers->map();
         $at = $treePath;
         while (true) {
-            if (array_key_exists($at, $this->pointers)) {
-                return $this->pointers[$at];
+            if (array_key_exists($at, $pointers)) {
+                return $pointers[$at];
             }
             if ($at === '') {
                 return null;
@@ -225,9 +253,13 @@ final class ProseMirrorToCarve
      */
     public function convert(array|string $doc, ?TypedOptions $options = null): string
     {
-        $tree = Kit::map($this->withRoles($this->savedTree($doc)['tree']));
+        $tree = $this->saved($doc)['tree'];
+        $this->withRoles($tree);
         $document = $this->readonly($tree);
         if ($document !== null) {
+            // Released before the write, so the writer does not run next to the array tree.
+            $tree = [];
+
             return Carve::write($document, $options);
         }
         $written = $this->unholdable($tree, $options);
@@ -247,10 +279,15 @@ final class ProseMirrorToCarve
      */
     public function convertWithDiagnostics(array|string $doc, ?TypedOptions $options = null): WriteResult
     {
-        $tree = Kit::map($this->withRoles($this->savedTree($doc)['tree']));
+        $tree = $this->saved($doc)['tree'];
+        $this->withRoles($tree);
         $document = $this->readonly($tree);
+        if ($document === null) {
+            return $this->unholdable($tree, $options);
+        }
+        $tree = [];
 
-        return $document !== null ? Carve::writeWithDiagnostics($document, $options) : $this->unholdable($tree, $options);
+        return Carve::writeWithDiagnostics($document, $options);
     }
 
     /**
@@ -294,23 +331,34 @@ final class ProseMirrorToCarve
      * The tree with the role on every paragraph that its content gives on read-back (C2-B-157, C2-B-158). The saved
      * tree leaves `role` as the editor kit does; the source must not lose it.
      *
-     * @param array<mixed> $node
-     * @param bool $add False to only recompute a role the paragraph already carries.
-     *
-     * @return array<mixed>
+     * @param array<string, mixed> $tree The document, updated in place so it is never held twice.
      */
-    private function withRoles(array $node, bool $add = true): array
+    private function withRoles(array &$tree): void
     {
-        foreach ($node as $key => $value) {
+        foreach ($tree as &$value) {
             if (is_array($value)) {
-                $node[$key] = $this->withRoles($value, $add);
+                $this->rolesBelow($value);
             }
         }
-        if (($node['type'] ?? null) !== 'paragraph' || (!$add && !array_key_exists('role', $node))) {
-            return $node;
-        }
+        unset($value);
+    }
 
-        return $this->withRole($node);
+    /**
+     * @phpstan-param CallbackTree $node
+     *
+     * @param array<array-key, array|bool|float|int|string|null|object> $node
+     */
+    private function rolesBelow(array &$node): void
+    {
+        foreach ($node as &$value) {
+            if (is_array($value)) {
+                $this->rolesBelow($value);
+            }
+        }
+        unset($value);
+        if (($node['type'] ?? null) === 'paragraph') {
+            $node = $this->withRole($node);
+        }
     }
 
     /**
@@ -320,7 +368,9 @@ final class ProseMirrorToCarve
      */
     public function toTree(array|string $doc): Document
     {
-        return $this->read($this->savedTree($doc)['tree']);
+        $tree = $this->saved($doc)['tree'];
+
+        return $this->read($tree);
     }
 
     /**
@@ -336,11 +386,171 @@ final class ProseMirrorToCarve
     }
 
     /**
-     * @param array<string, mixed> $tree
+     * @param-out array<array-key, DecodedValue> $tree
+     *
+     * @param array<string, mixed> $tree Consumed into the checked readonly document.
      */
-    private function read(array $tree): Document
+    private function read(array &$tree): Document
     {
-        return TreeReader::document(Kit::encode($tree));
+        return (new TreeReader())->documentFromArray($tree);
+    }
+
+    /**
+     * @param array<array-key, mixed> $content
+     * @param string $pointer
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     *
+     * @return list<\MarkupCarve\Carve\Ast\BlockContent>
+     */
+    private function typedBlocks(array $content, string $pointer): array
+    {
+        $out = [];
+        foreach ($this->blocks(Kit::nodes($content), $pointer) as $child) {
+            $path = $child['$pointer'] ?? null;
+            if (is_string($path) && isset($this->mappedBlocks[$path])) {
+                $node = $this->mappedBlocks[$path];
+            } else {
+                $prepared = $child;
+                $this->reuseMappedDescendants($prepared);
+                $node = TypedTree::fromEncoded(Kit::map($prepared));
+            }
+            if (is_string($path)) {
+                unset($this->mappedBlocks[$path]);
+            }
+            if (!$node instanceof Node || !$node instanceof BlockContent) {
+                throw new CarveOptionError('mapping', 'blocks helper must produce block nodes');
+            }
+            if (isset($this->helperCalls[$node])) {
+                $node = clone $node;
+            }
+            $this->helperCalls[$node] = $this->activeMappingCall;
+            $this->json->remember($node, $child);
+            $out[] = $node;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Reuse callback nodes inside a built-in container before decoding that container.
+     *
+     * @phpstan-param CallbackTree $fields
+     *
+     * @param array<array-key, array|bool|float|int|string|null|object> $fields
+     */
+    private function reuseMappedDescendants(array &$fields): void
+    {
+        foreach ($fields as $key => &$value) {
+            if (!is_array($value) || isset(TreeDepth::OPAQUE_FIELDS[$key]) || in_array($key, ['attrs', 'pos', 'metadata'], true)) {
+                continue;
+            }
+            $path = $value['$pointer'] ?? null;
+            if (is_string($value['type'] ?? null) && is_string($path) && isset($this->mappedBlocks[$path])) {
+                $value = $this->mappedBlocks[$path];
+                unset($this->mappedBlocks[$path]);
+
+                continue;
+            }
+            $this->reuseMappedDescendants($value);
+        }
+    }
+
+    /**
+     * @param array<array-key, mixed> $content
+     * @param string $pointer
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     *
+     * @return list<\MarkupCarve\Carve\Ast\InlineContent>
+     */
+    private function typedInlines(array $content, string $pointer): array
+    {
+        $out = [];
+        foreach ($this->inlines(Kit::nodes($content), $pointer) as $child) {
+            $node = TypedTree::fromEncoded($child);
+            if (!$node instanceof InlineContent) {
+                throw new CarveOptionError('mapping', 'inlines helper must produce inline nodes');
+            }
+            if (isset($this->helperCalls[$node])) {
+                $node = clone $node;
+            }
+            $this->helperCalls[$node] = $this->activeMappingCall;
+            $this->json->remember($node, $child);
+            $out[] = $node;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Keep JSON pointers for typed children supplied by a callback helper.
+     *
+     * @phpstan-param CallbackTree $encoded
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<array-key, array|bool|float|int|string|null|object> $encoded
+     */
+    private function restoreCallbackPointers(Node $node, array &$encoded): void
+    {
+        if (isset($this->helperCalls[$node])) {
+            $encoded = $this->json->node($node);
+
+            return;
+        }
+        foreach (get_object_vars($node) as $field => $value) {
+            if ($value instanceof Node && is_array($encoded[$field] ?? null)) {
+                $this->restoreCallbackPointers($value, $encoded[$field]);
+            } elseif (is_array($value) && is_array($encoded[$field] ?? null)) {
+                $this->restoreCallbackItems($value, $encoded[$field]);
+            } elseif (is_object($value) && is_array($encoded[$field] ?? null)) {
+                $this->restoreCallbackValueObject($value, $encoded[$field]);
+            }
+        }
+    }
+
+    /**
+     * @phpstan-param CallbackTree $encoded
+     * @phpstan-param CallbackTree $nodes
+     *
+     * @param array<array-key, array|bool|float|int|string|null|object> $nodes
+     * @param array<array-key, array|bool|float|int|string|null|object> $encoded
+     */
+    private function restoreCallbackItems(array $nodes, array &$encoded): void
+    {
+        foreach ($nodes as $key => $node) {
+            if ($node instanceof Node && is_array($encoded[$key] ?? null)) {
+                $this->restoreCallbackPointers($node, $encoded[$key]);
+            } elseif (is_array($node) && is_array($encoded[$key] ?? null)) {
+                $this->restoreCallbackItems($node, $encoded[$key]);
+            } elseif (is_object($node) && is_array($encoded[$key] ?? null)) {
+                $this->restoreCallbackValueObject($node, $encoded[$key]);
+            }
+        }
+    }
+
+    /**
+     * Restore helper origins inside typed value objects such as metadata.
+     *
+     * @phpstan-param CallbackTree $encoded
+     *
+     * @param object $value
+     * @param array<array-key, array|bool|float|int|string|null|object> $encoded
+     */
+    private function restoreCallbackValueObject(object $value, array &$encoded): void
+    {
+        foreach (get_object_vars($value) as $field => $child) {
+            if (!is_array($encoded[$field] ?? null)) {
+                continue;
+            }
+            if ($child instanceof Node) {
+                $this->restoreCallbackPointers($child, $encoded[$field]);
+            } elseif (is_array($child)) {
+                $this->restoreCallbackItems($child, $encoded[$field]);
+            } elseif (is_object($child)) {
+                $this->restoreCallbackValueObject($child, $encoded[$field]);
+            }
+        }
     }
 
     /**
@@ -352,11 +562,23 @@ final class ProseMirrorToCarve
      *
      * @param array<string, mixed>|string $doc
      *
-     * @throws \InvalidArgumentException
-     *
      * @return array{tree: array<string, mixed>, origins: array<int|null>, pointers: array<string, string>}
      */
     public function savedTree(array|string $doc): array
+    {
+        return $this->saved($doc) + ['pointers' => $this->pointers->map()];
+    }
+
+    /**
+     * `savedTree()` with the pointers left in `$this->pointers`.
+     *
+     * @param array<string, mixed>|string $doc
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return array{tree: array<string, mixed>, origins: array<int|null>}
+     */
+    private function saved(array|string $doc): array
     {
         if (is_string($doc)) {
             $doc = Kit::decode($doc);
@@ -364,6 +586,7 @@ final class ProseMirrorToCarve
         if (!is_array($doc) || ($doc['type'] ?? null) !== 'doc') {
             throw new InvalidArgumentException('ProseMirrorToCarve expects a ProseMirror doc node');
         }
+        $this->mappedBlocks = [];
         $children = [];
         $origins = [];
         foreach (self::content($doc) as $at => $pm) {
@@ -383,50 +606,61 @@ final class ProseMirrorToCarve
             $tree[$key] = $value;
         }
         $tree['children'] = $children;
+        unset($children);
         $tree['$pointer'] = '';
-        // A loaded role stays in `carve` after an edit; the content decides it. A paragraph without one stays as the kit saves it.
-        $tree = $this->withRoles($tree, false);
-        $this->pointers = [];
-        $tree = $this->strip($tree, '');
+        $this->pointers = new PointerLog();
+        $this->mappedBlocks = [];
+        $this->strip($tree, '');
         $this->ignored = [];
         $this->collectIgnored(Kit::map($doc), '');
 
-        return ['tree' => $tree, 'origins' => $origins, 'pointers' => $this->pointers];
+        return ['tree' => $tree, 'origins' => $origins];
     }
 
     /**
      * Moves each node's `$pointer` into `$this->pointers` under its tree path.
      *
-     * @param array<string, mixed> $node
+     * @param array<string, mixed> $node Updated in place, so the tree is never held twice.
      * @param string $path
-     *
-     * @return array<string, mixed>
      */
-    private function strip(array $node, string $path): array
+    private function strip(array &$node, string $path): void
     {
+        // The role can remove blank children, so update it before assigning child paths.
+        if (($node['type'] ?? null) === 'paragraph' && array_key_exists('role', $node)) {
+            $node = Kit::map($this->withRole($node));
+        }
         if (array_key_exists('$pointer', $node)) {
-            $this->pointers[$path] = Kit::str($node['$pointer']);
+            $this->pointers->add($path, Kit::str($node['$pointer']));
             unset($node['$pointer']);
         }
-        foreach ($node as $key => $value) {
-            if (!is_array($value)) {
-                continue;
+        foreach ($node as $key => &$value) {
+            if (is_array($value) && !isset(TreeDepth::OPAQUE_FIELDS[$key]) && !in_array($key, ['attrs', 'pos'], true)) {
+                $this->stripValue($value, $path . '/' . $key);
             }
-            if (!array_is_list($value)) {
-                if (is_string($value['type'] ?? null)) {
-                    $node[$key] = $this->strip($value, $path . '/' . $key);
-                }
-
-                continue;
-            }
-            foreach ($value as $index => $item) {
-                if (is_array($item) && is_string($item['type'] ?? null)) {
-                    $value[$index] = $this->strip($item, $path . '/' . $key . '/' . $index);
-                }
-            }
-            $node[$key] = $value;
         }
+        unset($value);
+    }
 
-        return $node;
+    /**
+     * Descend through value objects represented as arrays until a typed node carries an editor pointer.
+     *
+     * @phpstan-param CallbackTree $value
+     *
+     * @param array<array-key, array|bool|float|int|string|null|object> $value
+     * @param string $path
+     */
+    private function stripValue(array &$value, string $path): void
+    {
+        if (is_string($value['type'] ?? null)) {
+            $this->strip($value, $path);
+
+            return;
+        }
+        foreach ($value as $key => &$child) {
+            if (is_array($child)) {
+                $this->stripValue($child, $path . '/' . $key);
+            }
+        }
+        unset($child);
     }
 }

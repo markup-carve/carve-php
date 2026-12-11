@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Option\PhpImport;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Import\ImportInputError;
 use MarkupCarve\Carve\Include\FileResolver;
+use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Output\OutputWriter;
 
@@ -40,12 +41,12 @@ $tree = Carve::parse("# T\n\n{{ part.crv }}\n", $includes);
 check($tree->type()->value === 'document', 'parse');
 check(Carve::parseWithDiagnostics("{#a}\nx\n\n{#a}\ny\n")->codes() === ['duplicate-id'], 'parseWithDiagnostics');
 $layout = Carve::parseWithLayout("- a\n");
-check(Carve::write($layout->tree, null, (string)json_encode($layout->layout)) === "- a\n", 'parseWithLayout, write with the sidecar');
+check(Carve::write($layout->tree, null, (new LayoutReader())->fromJson((string)json_encode($layout->layout))) === "- a\n", 'parseWithLayout, LayoutReader, write with the sidecar');
 check(str_contains(Carve::render($tree), '<p>Part.</p>'), 'render tree');
 check(Carve::render("a\n") === '<p>a</p>', 'render source');
 check(Carve::renderWithDiagnostics('{{ x.crv }}')->codes() === ['include-no-resolver', 'include-unresolved'], 'renderWithDiagnostics');
 check(json_decode(Carve::encodeTree(Carve::parse("a\n")), true, 512, JSON_THROW_ON_ERROR)['type'] === 'document', 'encodeTree');
-check(Carve::lint("{#a}\nx\n\n{#a}\ny\n")[0]->code === 'duplicate-id', 'lint');
+check(Carve::lint("{#a}\nx\n\n{#a}\ny\n")[0]->code->value === 'duplicate-id', 'lint');
 check(Carve::includeDependencies($tree)[0]->read === true, 'includeDependencies');
 check(Carve::format("a  \nb\n") === "a\nb\n", 'format');
 check(Carve::formatWithDiagnostics("a\n")->diagnostics === [], 'formatWithDiagnostics');
@@ -79,7 +80,7 @@ $after = Carve::applyPatch($before, $patch, Carve::treeFingerprint($before));
 check(Carve::diffTree($after, Carve::parse("a c\n")) === [], 'diffTree, applyPatch, treeFingerprint');
 check(str_starts_with(Carve::sourceFingerprint('abc'), 'sha256:ba7816bf'), 'sourceFingerprint');
 check(Carve::headingId('A b') === 'A-b', 'headingId');
-check(Carve::SPEC_VERSION['version'] === '0.2' && in_array(NodeType::Text, Carve::NODE_TYPES['inline'], true), 'SPEC_VERSION, NODE_TYPES');
+check(Carve::SPEC_VERSION === '0.2' && strlen(Carve::SPEC_COMMIT) === 40 && in_array(NodeType::Text, NodeType::INLINE, true), 'SPEC_VERSION, SPEC_COMMIT, NodeType::INLINE');
 check(Carve::version() !== '', 'version');
 $registry = Carve::writers()->register(new class implements OutputWriter {
     public function target(): string

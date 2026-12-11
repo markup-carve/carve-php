@@ -16,11 +16,6 @@ use stdClass;
  */
 final class SemanticTree
 {
-    /**
-     * @var array<string, array<string>>|null
-     */
-    private static ?array $slots = null;
-
     public function __construct(private readonly JsonValue $json = new JsonValue())
     {
     }
@@ -212,16 +207,6 @@ final class SemanticTree
      */
     private function slots(): array
     {
-        if (self::$slots === null) {
-            $file = dirname(__DIR__, 2) . '/spec/data/node-slots.json';
-            $data = json_decode((string)file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
-            $nodes = is_array($data) && is_array($data['nodes'] ?? null) ? $data['nodes'] : [];
-            self::$slots = [];
-            foreach ($nodes as $type => $paths) {
-                self::$slots[(string)$type] = is_array($paths) ? array_values(array_filter($paths, 'is_string')) : [];
-            }
-        }
-
-        return self::$slots;
+        return Tables::NODE_SLOT_PATHS;
     }
 }

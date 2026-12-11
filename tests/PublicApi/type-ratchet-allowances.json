@@ -8,6 +8,8 @@
         "MarkupCarve\\Carve\\Carve::applyReversibleTreePatch": "Facade call restored from main (carve-php#6786); accepted by the coordinator decision of 2026-12-07.",
         "MarkupCarve\\Carve\\Carve::summarizeTreeChanges": "Facade call restored from main (carve-php#6786); accepted by the coordinator decision of 2026-12-07.",
         "MarkupCarve\\Carve\\Carve::assessTablePreservation": "Facade call restored from main (carve-php#6786); accepted by the coordinator decision of 2026-12-07.",
-        "MarkupCarve\\Carve\\Carve::renderWithTablePreservation": "Facade call restored from main (carve-php#6786); accepted by the coordinator decision of 2026-12-07."
+        "MarkupCarve\\Carve\\Carve::renderWithTablePreservation": "Facade call restored from main (carve-php#6786); accepted by the coordinator decision of 2026-12-07.",
+        "MarkupCarve\\Carve\\ProseMirror\\MappingEntry::declared": "Typed factory for declared ProseMirror entries, required by carve-php#7229.",
+        "MarkupCarve\\Carve\\ProseMirror\\MappingEntry::custom": "Typed factory for callback ProseMirror entries, required by carve-php#7229."
     }
 }

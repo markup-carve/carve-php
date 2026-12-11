@@ -274,7 +274,7 @@ final class ImportCommand
             return max(1, self::writeReport($result, $display, $input, $report, $err));
         }
         if ($losses !== [] || HtmlImporter::lossFlags($result)->refusesSource) {
-            $named = array_map(static fn (Diagnostic $d): string => $d->code . ' at ' . ($d->path ?: '/'), $losses);
+            $named = array_map(static fn (Diagnostic $d): string => $d->code->value . ' at ' . ($d->path ?: '/'), $losses);
             $reason = $named === [] ? 'a writer-refused loss was suppressed' : implode(', ', $named);
             self::fail($err, 'writer-refused', $display . ': ' . $reason, 1);
             self::writeDiagnostics($result, $display, $input, $err);
@@ -357,7 +357,7 @@ final class ImportCommand
                 [$line, $column] = Command::location($input[1], $at, $position);
                 $where .= ':' . $line . ':' . $column;
             }
-            fwrite($err, $where . ': ' . $entry->severity->value . ' ' . $entry->code . ' ' . $entry->message . "\n");
+            fwrite($err, $where . ': ' . $entry->severity->value . ' ' . $entry->code->value . ' ' . $entry->message . "\n");
         }
     }
 

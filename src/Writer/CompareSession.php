@@ -211,18 +211,21 @@ final class CompareSession
      * @param bool $keep Keep the read-back of a long source too, which the caller reads again.
      * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope The scope of the whole document a group reads in; an
      *   array under the `scope` option (`linkKeys`, `abbreviations`, `folded`) gives it too.
+     * @param bool $printed Only its print is read: a parse is then left without positions and is not kept.
      */
-    public function read(string $source, array $options = [], bool $keep = false, ?ReadbackScope $scope = null): Document
-    {
+    public function read(
+        string $source,
+        array $options = [],
+        bool $keep = false,
+        ?ReadbackScope $scope = null,
+        bool $printed = false,
+    ): Document {
         $scope ??= $this->optionScope($options['scope'] ?? null);
         $memo = !isset($options['extensions']) && $scope === null && $this->memo !== null;
-        $known = $memo ? $this->known($source) : null;
+        $known = ($memo ? $this->known($source) : null) ?? $this->unscopedRead($source, $options, $scope)
+            ?? ($printed && !$keep && $scope === null && !isset($options['extensions']) ? $this->unpositioned($source) : null);
         if ($known !== null) {
             return $known;
-        }
-        $unscoped = $this->unscopedRead($source, $options, $scope);
-        if ($unscoped !== null) {
-            return $unscoped;
         }
         // A long typed parse spreads its tree over pages its garbage shares; the free ones go back on both sides, or
         // the writer's next long tree takes new chunks (FormatPeakMemoryTest).
@@ -409,14 +412,15 @@ final class CompareSession
      *
      * @param string $source
      * @param array<string, mixed> $options The writer options; only `extensions` is read.
+     * @param bool $textPositions Whether texts and soft breaks carry them too; the tree a format writes needs none.
      */
-    public function readWithLayout(string $source, array $options = []): LayoutResult
+    public function readWithLayout(string $source, array $options = [], bool $textPositions = true): LayoutResult
     {
         if (!isset($options['extensions'])) {
             $this->parseOptions ??= Options::from([], ['parse', 'resolve']);
             $parse = new TypedParse($this->parseOptions);
             if ($parse->takesLayout($source)) {
-                return $parse->withLayout($source);
+                return $parse->withLayout($source, textPositions: $textPositions);
             }
         }
 

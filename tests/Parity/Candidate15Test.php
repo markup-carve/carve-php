@@ -26,7 +26,7 @@ final class Candidate15Test extends TestCase
         $source = "-{.x} {.x\n     .y}\n  # h";
         $findings = array_values(array_filter(
             Carve::lint($source),
-            static fn ($d): bool => $d->code === 'block-marker-as-text',
+            static fn ($d): bool => $d->code->value === 'block-marker-as-text',
         ));
         self::assertCount(1, $findings);
         self::assertSame([6, 9], [$findings[0]->range?->startOffset, $findings[0]->range?->endOffset]);
@@ -35,7 +35,7 @@ final class Candidate15Test extends TestCase
     public function testEscapedEmphasisIsNotAnOpener(): void
     {
         self::assertNotContains('unclosed-inline-emphasis', array_map(
-            static fn ($d): string => $d->code,
+            static fn ($d): string => $d->code->value,
             Carve::lint('a\\*b'),
         ));
     }
@@ -44,7 +44,7 @@ final class Candidate15Test extends TestCase
     {
         $findings = Carve::lint('{{ "a" }}');
         self::assertSame(['include-no-resolver', 'parse', 0, 9], [
-            $findings[0]->code, $findings[0]->channel->value, $findings[0]->range?->startOffset, $findings[0]->range?->endOffset,
+            $findings[0]->code->value, $findings[0]->channel->value, $findings[0]->range?->startOffset, $findings[0]->range?->endOffset,
         ]);
     }
 
@@ -53,7 +53,7 @@ final class Candidate15Test extends TestCase
         $source = "$`x\u{2066}y`\n";
         $findings = array_values(array_filter(
             Carve::lint($source),
-            static fn ($d): bool => $d->code === 'bidi-control-in-source',
+            static fn ($d): bool => $d->code->value === 'bidi-control-in-source',
         ));
         self::assertCount(1, $findings);
         self::assertSame([3, 6], [$findings[0]->range?->startOffset, $findings[0]->range?->endOffset]);
@@ -77,7 +77,7 @@ final class Candidate15Test extends TestCase
             $expected = $case['expected']['diagnostics'][0];
             $found = array_values(array_filter(
                 Carve::lint($case['input'], Opts::of(Corpus::caseOptions($case))),
-                static fn ($d): bool => $d->code === $expected['code'],
+                static fn ($d): bool => $d->code->value === $expected['code'],
             ));
             self::assertNotEmpty($found, $id);
             $prefix = substr($case['input'], 0, $found[0]->range?->startOffset);

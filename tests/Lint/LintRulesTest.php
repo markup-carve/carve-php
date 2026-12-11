@@ -182,10 +182,10 @@ final class LintRulesTest extends TestCase
     public function testC2N085IncludedFilesAreLinted(string $source, array $files, string $code, array $expected): void
     {
         $resolver = static fn (array $r): array => isset($files[$r['path']]) ? ['text' => $files[$r['path']], 'id' => $r['path']]
-            : ['error' => 'not_found'];
+            : ['error' => 'not-found'];
         $found = [];
         foreach (Carve::lint($source, Opts::of(['includes' => $resolver])) as $d) {
-            if ($d->code === $code && $d->file !== null) {
+            if ($d->code->value === $code && $d->file !== null) {
                 $found[] = [$d->file, $d->range?->startOffset, $d->range?->endOffset, $d->path];
             }
         }
@@ -203,8 +203,8 @@ final class LintRulesTest extends TestCase
     {
         $out = [];
         foreach (Carve::lint($source, Opts::of($options)) as $d) {
-            if ($d->code === $id) {
-                $out[] = [$d->code, $d->path, $d->range?->startOffset, $d->range?->endOffset, $d->message];
+            if ($d->code->value === $id) {
+                $out[] = [$d->code->value, $d->path, $d->range?->startOffset, $d->range?->endOffset, $d->message];
             }
         }
 
@@ -219,6 +219,6 @@ final class LintRulesTest extends TestCase
      */
     private static function codes(string $source, array $options = []): array
     {
-        return array_map(static fn (Diagnostic $d): string => $d->code, Carve::lint($source, Opts::of($options)));
+        return array_map(static fn (Diagnostic $d): string => $d->code->value, Carve::lint($source, Opts::of($options)));
     }
 }

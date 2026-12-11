@@ -42,6 +42,21 @@ final class Snippets
     ];
 
     /**
+     * The blocks that hold inlines or text only, so no heading is below them.
+     *
+     * @var array<string, true>
+     */
+    private const NO_HEADING_BELOW = [
+        NodeType::Heading->value => true,
+        NodeType::Paragraph->value => true,
+        NodeType::CodeBlock->value => true,
+        NodeType::Comment->value => true,
+        NodeType::RawBlock->value => true,
+        NodeType::ThematicBreak->value => true,
+        NodeType::LineBlock->value => true,
+    ];
+
+    /**
      * The findings of the snippet rules on `$document`, as arguments of Context::report().
      *
      * @param \MarkupCarve\Carve\Ast\Node\Document $document
@@ -97,13 +112,17 @@ final class Snippets
                 $out[] = ['snippet-in-heading-id', $use->pos->startOffset, $use->pos->endOffset, $path, ['name' => $use->name]];
             }
         }
+        if (isset(self::NO_HEADING_BELOW[$node->type()->value])) {
+            return;
+        }
         foreach (Support::kids($node) as $index => $child) {
             self::headingIds($tree, $child, $path . '/children/' . $index, $out);
         }
-        foreach ((array)$node as $key => $value) {
+        foreach ($tree->nodeFields($node) as $key) {
             if ($key === 'children') {
                 continue;
             }
+            $value = $node->{$key};
             if ($value instanceof AstNode) {
                 self::headingIds($tree, $value, $path . '/' . $key, $out);
             } elseif (is_array($value) && array_is_list($value)) {

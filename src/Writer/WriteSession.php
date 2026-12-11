@@ -30,10 +30,13 @@ use MarkupCarve\Carve\Layout\Layout;
 final class WriteSession
 {
     use WriteAuthoredReferences;
+    use WriteAuthoredLeafLines;
     use WriteReferenceAndAttributeChecks;
     use WriteCheckInitialization;
+    use WriteLineCaretEscapes;
     use WriteKindAndLegacyChecks;
     use WriteLocalAndUnspelledRepair;
+    use WriteBareSettledGroups;
     use WriteUnspelledGroupChecks;
     use WriteGroupPasses;
     use WriteBareEscapeChecks;
@@ -41,6 +44,7 @@ final class WriteSession
     use WriteGroupReadback;
     use WriteCandidateAndSourceRules;
     use WriteLossAudit;
+    use WriteTextFieldShape;
     use WriteWrappedLinkTicks;
 
     public readonly TextWriteContext $text;
@@ -227,6 +231,13 @@ final class WriteSession
      * @var array{string, array<int, array{int, int, int, int, bool}>|null}|null
      */
     private ?array $lossyRanges = null;
+
+    /**
+     * The source and group ranges of the last `firstWrite()`, which the Stage B passes settle groups from.
+     *
+     * @var array{string, array<int, array{int, int, int, int, bool}>|null}|null
+     */
+    private ?array $localRanges = null;
 
     /**
      * Whether the current check writes the groups of `checkedGroups()` alone.

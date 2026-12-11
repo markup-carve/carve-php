@@ -44,7 +44,7 @@ final class DataRuleLookupsAndLayoutTest extends TestCase
         try {
             $found = [];
             foreach (Carve::lint($source) as $finding) {
-                if ($finding->code === $code) {
+                if ($finding->code->value === $code) {
                     $found[] = [$finding->range?->startOffset, $finding->range?->endOffset];
                 }
             }
@@ -61,7 +61,7 @@ final class DataRuleLookupsAndLayoutTest extends TestCase
         try {
             $paths = [];
             foreach (Carve::lint("- a\n\n b") as $finding) {
-                if ($finding->code === 'list-item-body-below-content-column') {
+                if ($finding->code->value === 'list-item-body-below-content-column') {
                     $paths[] = $finding->path;
                 }
             }

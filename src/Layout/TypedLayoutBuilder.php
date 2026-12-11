@@ -21,7 +21,6 @@ use function strlen;
  *
  * @phpstan-import-type Fact from \MarkupCarve\Carve\Layout\LayoutFacts
  * @phpstan-import-type ParserFact from \MarkupCarve\Carve\Layout\SourceFacts
- * @phpstan-type FieldValue mixed
  *
  * @internal
  */
@@ -51,7 +50,7 @@ final class TypedLayoutBuilder
     public function build(Document $root): array
     {
         $this->out->plusLines((new PlusEventStore())->of($root));
-        $this->walk($root, $this->fields($root), '', null, 0, false);
+        $this->walk($root, '', null, 0, false);
 
         return $this->out->record();
     }
@@ -60,40 +59,39 @@ final class TypedLayoutBuilder
      * C2-L-011: a node before the nodes inside it, the slots in the order title, children, caption, then the others.
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
-     * @param array<string, FieldValue> $fields The properties of `$node`.
      * @param string $path
      * @param array{0: int, 1: int}|null $blanks The floor and the limit of the blank lines around a block, or null.
      * @param int $quotes The open quotes of `>` lines.
      * @param bool $inCaption
      */
-    private function walk(Node $node, array $fields, string $path, ?array $blanks, int $quotes, bool $inCaption): void
+    private function walk(Node $node, string $path, ?array $blanks, int $quotes, bool $inCaption): void
     {
         $kind = $node->type();
-        $pos = $this->position($fields);
+        $pos = $this->position($node);
         $start = $pos === null ? ($node instanceof Document ? 0 : -1) : $pos->startOffset;
         $end = $pos === null ? -1 : $pos->endOffset;
         $facts = $this->facts->of($node, $kind, $pos);
-        $children = $this->nodes($fields, 'children');
+        $children = $this->nodes($node, 'children');
         $this->entry($kind, $start, $end, $facts, $children, $path, $blanks, $quotes);
         if ($kind === NodeType::BlockQuote && ($facts['fenced'] ?? null) === false) {
             $quotes++;
         }
         $inner = $inCaption || $kind === NodeType::Caption;
         $parent = [$kind, $start, $end];
-        if (isset($fields['title'])) {
-            $this->list($this->nodes($fields, 'title') ?? [], $path . '/title', $parent, $quotes, false, $inner);
+        if (isset($node->title)) {
+            $this->list($this->nodes($node, 'title') ?? [], $path . '/title', $parent, $quotes, false, $inner);
         }
         // C2-N-082: the blocks of an expanded include have no entries.
         if ($children !== null && $kind !== NodeType::IncludeNode) {
             $blocks = !$inner && isset(SourceFacts::BLOCK_PARENTS[$kind->value]);
             $this->list($children, $path . '/children', $parent, $quotes, $blocks, $inner);
         }
-        $caption = $fields['caption'] ?? null;
+        $caption = $node->caption ?? null;
         if ($caption instanceof Node) {
             $this->caption($caption, $path, $inCaption ? null : [max(0, $start), $blanks[1] ?? -1], $quotes);
         }
-        if (isset($fields['short']) || isset($fields['slots'])) {
-            $this->later($fields, $path, $parent, $quotes, $inner);
+        if (isset($node->short) || isset($node->slots)) {
+            $this->later($node, $path, $parent, $quotes, $inner);
         }
     }
 
@@ -108,25 +106,25 @@ final class TypedLayoutBuilder
         if ($around !== null && $around[1] < 0) {
             $around[1] = strlen($this->out->lines->s);
         }
-        $this->walk($caption, $this->fields($caption), $path . '/caption', $around, $quotes, true);
+        $this->walk($caption, $path . '/caption', $around, $quotes, true);
     }
 
     /**
      * The `short` list and the named slots of an extension (C2-X-020), after the caption.
      *
-     * @param array<string, FieldValue> $fields
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param array{0: \MarkupCarve\Carve\Ast\NodeType, 1: int, 2: int} $parent
      * @param bool $inner
      * @param int $quotes
      */
-    private function later(array $fields, string $path, array $parent, int $quotes, bool $inner): void
+    private function later(Node $node, string $path, array $parent, int $quotes, bool $inner): void
     {
-        $short = $this->nodes($fields, 'short');
+        $short = $this->nodes($node, 'short');
         if ($short !== null) {
             $this->list($short, $path . '/short', $parent, $quotes, false, true);
         }
-        $slots = $fields['slots'] ?? null;
+        $slots = $node->slots ?? null;
         if (!$slots instanceof NodeSlots) {
             return;
         }
@@ -151,8 +149,6 @@ final class TypedLayoutBuilder
         $limit = $parentEnd >= 0 && $parentKind !== NodeType::Document && $parentKind !== NodeType::BlockQuote
             ? $parentEnd : strlen($this->out->lines->s);
         $previousEnd = max(0, $parentStart);
-        // The fields of the next node, when its start was needed for the blank lines of the node before it.
-        $ahead = null;
         foreach ($list as $i => $child) {
             // Text and soft breaks, most of an inline list, have no entry and nothing inside.
             if ($child instanceof Text || $child instanceof SoftBreak) {
@@ -160,27 +156,17 @@ final class TypedLayoutBuilder
                 if ($end >= 0) {
                     $previousEnd = $end;
                 }
-                $ahead = null;
 
                 continue;
             }
-            $here = $ahead ?? $this->fields($child);
-            $ahead = null;
             $around = null;
             if ($blocks || (!$inCaption && isset(SourceFacts::OWN_BLANKS[$child->type()->value]))) {
                 $next = $list[$i + 1] ?? null;
-                if ($next instanceof Text || $next instanceof SoftBreak) {
-                    $nextStart = $next->pos->startOffset ?? -1;
-                } elseif ($next !== null) {
-                    $ahead = $this->fields($next);
-                    $nextStart = $this->position($ahead)->startOffset ?? -1;
-                } else {
-                    $nextStart = -1;
-                }
+                $nextStart = $next === null ? -1 : $this->position($next)->startOffset ?? -1;
                 $around = [$previousEnd, $nextStart >= 0 ? $nextStart : $limit];
             }
-            $this->walk($child, $here, $path . '/' . $i, $around, $quotes, $inCaption);
-            $pos = $this->position($here);
+            $this->walk($child, $path . '/' . $i, $around, $quotes, $inCaption);
+            $pos = $this->position($child);
             if ($pos !== null && $pos->endOffset >= 0) {
                 $previousEnd = $pos->endOffset;
             }
@@ -213,7 +199,7 @@ final class TypedLayoutBuilder
         $cell = [];
         if ($kind === NodeType::TableCell && isset($children[0])) {
             $para = $children[0];
-            $cell = $this->facts->of($para, $para->type(), $this->textPosition($para) ?? $this->position($this->fields($para)));
+            $cell = $this->facts->of($para, $para->type(), $this->position($para));
         }
         $paragraphAt = null;
         if (isset(SourceFacts::CONTENT_COLUMN[$kind->value])) {
@@ -232,12 +218,11 @@ final class TypedLayoutBuilder
             if ($child instanceof Text || $child instanceof SoftBreak) {
                 continue;
             }
-            $fields = $this->fields($child);
-            $pos = $this->position($fields);
+            $pos = $this->position($child);
             if ($child->type() === NodeType::Paragraph && $pos !== null && $pos->startOffset <= $offset && $offset < $pos->endOffset) {
                 return true;
             }
-            if ($this->paragraphIn($this->nodes($fields, 'children') ?? [], $offset)) {
+            if ($this->paragraphIn($this->nodes($child, 'children') ?? [], $offset)) {
                 return true;
             }
         }
@@ -245,45 +230,21 @@ final class TypedLayoutBuilder
         return false;
     }
 
-    /**
-     * @return array<string, FieldValue>
-     */
-    private function fields(Node $node): array
+    private function position(Node $node): ?Position
     {
-        // Generated nodes hold public properties only, so the cast keys them by name; it skips get_object_vars()'s
-        // access checks.
-        /** @var array<string, FieldValue> $fields */
-        $fields = (array)$node;
-
-        return $fields;
-    }
-
-    private function textPosition(Node $node): ?Position
-    {
-        return $node instanceof Text || $node instanceof SoftBreak ? $node->pos : null;
-    }
-
-    /**
-     * @param array<string, FieldValue> $fields
-     */
-    private function position(array $fields): ?Position
-    {
-        $pos = $fields['pos'] ?? null;
+        $pos = $node->pos ?? null;
 
         return $pos instanceof Position ? $pos : null;
     }
 
     /**
-     * A node list of the node's fields: the generated constructors admit nodes only.
-     *
-     * @param array<string, FieldValue> $fields
-     * @param string $name
+     * A node list of a node field: the generated constructors admit nodes only.
      *
      * @return array<int, \MarkupCarve\Carve\Ast\Node>|null
      */
-    private function nodes(array $fields, string $name): ?array
+    private function nodes(Node $node, string $field): ?array
     {
-        $list = $fields[$name] ?? null;
+        $list = $node->{$field} ?? null;
         if (!is_array($list)) {
             return null;
         }

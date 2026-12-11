@@ -65,7 +65,7 @@ trait LintTail
                 }
             }
             foreach ($byLine[$line] ?? [] as $diagnostic) {
-                if (!self::suppressed($diagnostic->code, $line, $controls, $state)) {
+                if (!self::suppressed($diagnostic->code->value, $line, $controls, $state)) {
                     $out[] = $diagnostic;
                 }
             }

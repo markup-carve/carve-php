@@ -34,10 +34,10 @@ final class FixSpecials
     public function edit(Diagnostic $entry): ?array
     {
         $range = $entry->range;
-        if ($entry->file !== null || $range === null || !isset($this->fixable[$entry->code])) {
+        if ($entry->file !== null || $range === null || !isset($this->fixable[$entry->code->value])) {
             return null;
         }
-        if ($entry->code === 'plus-attach') {
+        if ($entry->code->value === 'plus-attach') {
             $this->plus ??= (new PlusAttachFix())->edits($this->source);
             $edit = $this->plus[$range->startOffset] ?? null;
 

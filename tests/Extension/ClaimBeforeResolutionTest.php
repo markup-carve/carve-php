@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Div;
@@ -17,7 +18,6 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Options;
@@ -188,7 +188,7 @@ final class ClaimBeforeResolutionTest extends TestCase
         $definition = new ExtensionDefinition(
             'm.item',
             '1',
-            matcher: new Matcher(ClaimForm::Div, 'item'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'item'),
             transform: static function (Claim $claim) use ($transform): BlockExtension {
                 $div = $claim->typedNode();
                 self::assertInstanceOf(Div::class, $div);
@@ -245,7 +245,7 @@ final class ClaimBeforeResolutionTest extends TestCase
         return new ExtensionDefinition(
             'm.item',
             '1',
-            matcher: new Matcher(ClaimForm::Div, 'item'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'item'),
             transform: function (Claim $claim) use ($record): BlockExtension {
                 $div = $claim->typedNode();
                 self::assertInstanceOf(Div::class, $div);

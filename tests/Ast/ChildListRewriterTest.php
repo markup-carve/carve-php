@@ -218,11 +218,11 @@ final class ChildListRewriterTest extends TestCase
 
     public function testMetadataValuesAreVisitedInKeyOrderAndKeepTheirStoredOrder(): void
     {
-        $map = new MetadataValueMap('map', new MetadataValueMapValue([
-            'b' => new MetadataValueInlines('inlines', [new Text('b')]),
-            'a' => new MetadataValueBlocks('blocks', [new Paragraph([new Text('a')])]),
+        $map = new MetadataValueMap(new MetadataValueMapValue([
+            'b' => new MetadataValueInlines([new Text('b')]),
+            'a' => new MetadataValueBlocks([new Paragraph([new Text('a')])]),
         ]));
-        $fields = new MetadataRootFields(['z' => new MetadataValueList('list', [$map])]);
+        $fields = new MetadataRootFields(['z' => new MetadataValueList([$map])]);
         $seen = [];
         $rewriter = new ChildListRewriter(static function (array $nodes, ChildSlot $slot) use (&$seen): array {
             if ($nodes !== []) {
@@ -437,7 +437,7 @@ final class ChildListRewriterTest extends TestCase
             'metadata.fields.*' => [
                 ChildSlot::MetadataFields, self::inlinePair(...),
                 static fn (Node $a, Node $b): Node => $host(new MetadataRoot(
-                    fields: new MetadataRootFields(['k' => new MetadataValueInlines('inlines', [$a, $b])]),
+                    fields: new MetadataRootFields(['k' => new MetadataValueInlines([$a, $b])]),
                 )),
                 static fn (Node $n): array => self::cast(
                     self::cast($read($n)->fields, MetadataRootFields::class)->items['k'],

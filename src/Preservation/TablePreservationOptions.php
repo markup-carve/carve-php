@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Preservation;
 
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Option\PhpRender;
 
 /**
@@ -30,21 +29,5 @@ final readonly class TablePreservationOptions
         if ($maxDiagnostics < 0) {
             throw new CarveOptionError('maxDiagnostics', 'not a count');
         }
-    }
-
-    /**
-     * @internal The engine's array form.
-     *
-     * @return array<string, int|bool>
-     */
-    public function toArray(): array
-    {
-        $out = ['maxDiagnostics' => $this->maxDiagnostics, 'strictPreservation' => $this->strictPreservation];
-        $out += $this->render === null ? [] : (new OptionArrays())->phpRender($this->render);
-        if ($this->useColors !== null) {
-            $out['useColors'] = $this->useColors;
-        }
-
-        return $out;
     }
 }

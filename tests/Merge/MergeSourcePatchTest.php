@@ -267,25 +267,25 @@ final class MergeSourcePatchTest extends TestCase
         $result = Carve::createSourcePatch(self::snapshot($source), self::tree($target));
         $this->assertSame(SourcePatchStatus::Unresolved, $result->status);
         $this->assertNull($result->patch);
-        $this->assertSame('structure-unspellable', $result->diagnostics[0]->code);
+        $this->assertSame('structure-unspellable', $result->diagnostics[0]->code->value);
     }
 
     public function testPatchJsonRefusesUnknownFields(): void
     {
         try {
-            (new SourcePatchReader())->read([
+            (new SourcePatchReader())->fromJson((string)json_encode([
                 'version' => 2,
                 'sourceFingerprint' => '',
                 'sourceBytes' => 0,
                 'targetTreeFingerprint' => '',
                 'edits' => [],
                 'extra' => 1,
-            ]);
+            ]));
             $this->fail('expected refusal');
         } catch (CarveSourcePatchError $e) {
             $this->assertSame('/extra', $e->path);
         }
-        $patch = (new SourcePatchReader())->read(json_decode((string)json_encode(Carve::formatSourcePatch('a')->patch), true));
+        $patch = (new SourcePatchReader())->fromJson((string)json_encode(Carve::formatSourcePatch('a')->patch));
         $this->assertSame("a\n", Carve::applySourcePatch('a', $patch));
     }
 }

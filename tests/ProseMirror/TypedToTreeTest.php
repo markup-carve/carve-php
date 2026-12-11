@@ -40,6 +40,7 @@ final class TypedToTreeTest extends TestCase
     #[DataProvider('documents')]
     public function testTheTreeIsTheSavedTreeReadBack(array $doc, ?array $mapping): void
     {
+        $mapping = $mapping === null ? null : DeclaredMappings::fromFixture($mapping);
         $saved = (new ProseMirrorToCarve(mapping: $mapping))->savedTree($doc);
         $typed = (new ProseMirrorToCarve(mapping: $mapping))->toTreeWithOrigins($doc);
 

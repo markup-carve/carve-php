@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Fidelity;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
@@ -74,7 +75,9 @@ final class DjotNoteAttributes
             $text = $lines[$sourceLine - 1] ?? '';
             $lineStart = $lineStarts[$sourceLine - 1];
             $out[] = new Diagnostic(
-                'import-attribute-dropped',
+                new RecordCode(
+                    'import-attribute-dropped',
+                ),
                 Severity::Warning,
                 Channel::RenderLoss,
                 self::MESSAGE,

@@ -28,7 +28,7 @@ final class ProfileContainerNestingTest extends TestCase
         $result = Carve::renderWithDiagnostics(Opts::doc($pastBound), ...Opts::render(['profile' => 'minimal']));
         self::assertSame("<ul>\n  <li>a\n    <ul>\n      <li>b\n        <p>- c</p>\n      </li>\n    </ul>\n  </li>\n</ul>", $result->html);
         self::assertCount(1, $result->diagnostics);
-        self::assertSame('profile-construct-degraded', $result->diagnostics[0]->code);
+        self::assertSame('profile-construct-degraded', $result->diagnostics[0]->code->value);
         self::assertStringContainsString('exceeds the nesting limit', $result->diagnostics[0]->message);
     }
 

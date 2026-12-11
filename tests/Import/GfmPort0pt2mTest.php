@@ -192,7 +192,7 @@ final class GfmPort0pt2mTest extends TestCase
             $this->assertSame($html, Carve::render($source, ...Opts::render(['sections' => false])));
             $this->assertSame([], array_values(array_filter(
                 $imported->diagnostics,
-                static fn ($diagnostic): bool => $diagnostic->code === 'markdown-link',
+                static fn ($diagnostic): bool => $diagnostic->code->value === 'markdown-link',
             )));
         }
     }

@@ -70,7 +70,7 @@ final class DjotSiteFrontmatter6407Test extends TestCase
         self::assertStringStartsWith("---\ntitle: page\n---\n\n[^n]: note\n", $result->source);
         self::assertSame(
             [['import-attribute-dropped', 4]],
-            array_map(static fn ($d): array => [$d->code, $d->sourceLine], $result->diagnostics),
+            array_map(static fn ($d): array => [$d->code->value, $d->sourceLine], $result->diagnostics),
         );
     }
 

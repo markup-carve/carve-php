@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\EngineOptions as Options;
@@ -26,6 +27,7 @@ use MarkupCarve\Carve\Html\RenderState;
 use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Include\Expander;
+use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Resolve\Facts;
@@ -212,7 +214,15 @@ final class Exporter
                 }
                 $severity = Severity::from($severity);
                 $range = (new OffsetRange())($start, $end);
-                $diagnostics[] = new Diagnostic($code, $severity, Channel::RenderLoss, $message, $path, $range, $node?->file);
+                $diagnostics[] = new Diagnostic(
+                    new RecordCode($code),
+                    $severity,
+                    Channel::RenderLoss,
+                    $message,
+                    $path,
+                    $range,
+                    $node?->file,
+                );
             }
         }
         // C2-H-205: the cap keeps the first losses and changes no output; strictLosses counts the suppressed ones too.
@@ -301,9 +311,9 @@ final class Exporter
             return $fallback();
         }
 
-        $host = new ExportHost($this->target, $fallback, $this->texts);
+        $host = new ExportHost(ExportTarget::from($this->target), $fallback);
 
-        return $exporter->export($host->typedMap()->typed($node), $host);
+        return $exporter->export((new TypedNodeMap($this->texts))->typed($node), $host);
     }
 
     /**

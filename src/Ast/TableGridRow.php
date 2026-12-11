@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast;
 
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableFoot;
+use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 
 /**
@@ -14,12 +17,12 @@ final readonly class TableGridRow
 {
     /**
      * @param \MarkupCarve\Carve\Ast\Node\TableRow $row
-     * @param \MarkupCarve\Carve\Ast\Node $group The `table_head`, `table_body` or `table_foot` the row is in.
+     * @param \MarkupCarve\Carve\Ast\Node\TableHead|\MarkupCarve\Carve\Ast\Node\TableBody|\MarkupCarve\Carve\Ast\Node\TableFoot $group
      * @param array<int, \MarkupCarve\Carve\Ast\Node\TableCell|null> $cells
      */
     public function __construct(
         public TableRow $row,
-        public Node $group,
+        public TableHead|TableBody|TableFoot $group,
         public array $cells,
     ) {
     }

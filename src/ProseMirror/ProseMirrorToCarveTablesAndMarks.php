@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\CarveOptionError;
 
 /**
  * A cohesive part of the ProseMirror to Carve converter.
@@ -425,7 +427,10 @@ trait ProseMirrorToCarveTablesAndMarks
             $id = count($nodes);
             $host = $this->mapping['nodes'][Kit::str($leaf['pm']['type'] ?? null)] ?? null;
             $node = $host !== null ? $this->saveMapped($leaf['pm'], $host, 'inline', $leaf['pointer']) : $this->leaf($leaf['pm']);
-            $nodes[] = $this->tag($node, $leaf['pointer']);
+            if (!array_key_exists('$pointer', $node)) {
+                $node['$pointer'] = $leaf['pointer'];
+            }
+            $nodes[] = $node;
             $kids[$stack === [] ? -1 : $stack[count($stack) - 1]['id']][] = $id;
         }
 
@@ -456,18 +461,17 @@ trait ProseMirrorToCarveTablesAndMarks
             if (is_string($type) && isset(self::NAMED[$type]) && $this->isNameless($pm)) {
                 continue;
             }
-            $kept = array_filter(
-                Kit::nodes($pm['marks'] ?? null),
-                static fn (array $mark): bool => ($mark['type'] ?? null) !== 'code',
-            );
-            $marks = array_values($kept);
-            $leaves[] = [
-                'pm' => $pm,
-                'pointer' => $pointer,
-                'marks' => $marks,
-                'markPointers' => array_map(static fn (int $index): string => $pointer . '/marks/' . $index, array_keys($kept)),
-                'keys' => array_map($this->markKey(...), $marks),
-            ];
+            $marks = [];
+            $markPointers = [];
+            $keys = [];
+            foreach (Kit::nodes($pm['marks'] ?? null) as $index => $mark) {
+                if (($mark['type'] ?? null) !== 'code') {
+                    $marks[] = $mark;
+                    $markPointers[] = $pointer . '/marks/' . $index;
+                    $keys[] = $this->markKey($mark);
+                }
+            }
+            $leaves[] = ['pm' => $pm, 'pointer' => $pointer, 'marks' => $marks, 'markPointers' => $markPointers, 'keys' => $keys];
         }
 
         return $leaves;
@@ -496,6 +500,9 @@ trait ProseMirrorToCarveTablesAndMarks
             if (!in_array($key, $opened, true)) {
                 $fresh[] = ['mark' => $mark, 'order' => $order, 'key' => $key];
             }
+        }
+        if (count($fresh) < 2) {
+            return $fresh;
         }
         $depth = static function (array $entry): float {
             $depth = Kit::carveOf($entry['mark'])['$depth'] ?? null;
@@ -566,6 +573,7 @@ trait ProseMirrorToCarveTablesAndMarks
      * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
      *
      * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<string, mixed>
      */
@@ -582,7 +590,18 @@ trait ProseMirrorToCarveTablesAndMarks
             ));
         }
 
-        return array_merge(Kit::map($toTree($mark)), ['children' => []]);
+        $node = $toTree($mark);
+        if (!$node instanceof InlineContent || !is_array(get_object_vars($node)['children'] ?? null)) {
+            throw new CarveOptionError(
+                'mapping',
+                sprintf(
+                    'toTree for mark "%s" must return a typed inline container node, not an array or leaf',
+                    Kit::str($mark['type'] ?? null),
+                ),
+            );
+        }
+
+        return array_merge($this->json->node($node), ['children' => []]);
     }
 
     /**

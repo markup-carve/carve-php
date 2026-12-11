@@ -66,7 +66,7 @@ final class LintIncludePathsTest extends TestCase
             : null;
         $found = array_filter(
             Carve::lint($source, Opts::of(['includes' => $resolver])),
-            static fn (Diagnostic $d): bool => $d->code === $code,
+            static fn (Diagnostic $d): bool => $d->code->value === $code,
         );
 
         return array_values($found);

@@ -161,6 +161,7 @@ final class ReadonlyRenderView
             foreach ($writer->replaced($resolved, $doc) as $from => $to) {
                 $origins?->carry($from, $to);
                 $carriers?->carry($from, $to);
+                $this->expansion?->standIns()->carry($from, $to);
             }
         }
 

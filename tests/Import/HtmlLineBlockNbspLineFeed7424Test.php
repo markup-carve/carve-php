@@ -44,7 +44,7 @@ final class HtmlLineBlockNbspLineFeed7424Test extends TestCase
                         $lineFeed = Carve::importDocument($before . "\n" . $after);
 
                         self::assertSame(Carve::importDocument($before . '<br>' . $after)->source, $lineFeed->source, $before);
-                        self::assertNotContains('structure-unspellable', array_column($lineFeed->diagnostics, 'code'), $before);
+                        self::assertNotContains('structure-unspellable', $lineFeed->codes(), $before);
                         $count++;
                     }
                 }

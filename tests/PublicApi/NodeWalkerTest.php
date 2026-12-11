@@ -68,8 +68,8 @@ final class NodeWalkerTest extends TestCase
             astVersion: '3.0',
             extensions: [new DocumentExtensionsItem('example.card', false, '1', ['first', 'second'])],
             metadata: new MetadataRoot(fields: new MetadataRootFields([
-                'z' => new MetadataValueInlines('inlines', [new Text('z')]),
-                'a' => new MetadataValueInlines('inlines', [new Text('a')]),
+                'z' => new MetadataValueInlines([new Text('z')]),
+                'a' => new MetadataValueInlines([new Text('a')]),
             ])),
         );
 

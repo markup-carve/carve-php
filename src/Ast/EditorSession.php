@@ -233,7 +233,7 @@ final class EditorSession
             if ($old->path === '') {
                 continue;
             }
-            $range = $this->shiftedRange($old->startByte, $old->endByte, $changes);
+            $range = $this->shiftedRange($old->startOffset, $old->endOffset, $changes);
             if ($range !== null) {
                 $signature = $this->signatures[$old->path] ?? '';
                 $previousByRange[$signature . ':' . $range[0] . ':' . $range[1]][] = $old->path;
@@ -245,7 +245,7 @@ final class EditorSession
         foreach ($nodes as $node) {
             $path = $node->path;
             $id = $path === '' ? ($this->ids[$path] ?? null) : null;
-            $candidates = $previousByRange[$signatures[$path] . ':' . $node->startByte . ':' . $node->endByte] ?? [];
+            $candidates = $previousByRange[$signatures[$path] . ':' . $node->startOffset . ':' . $node->endOffset] ?? [];
             if ($id === null && count($candidates) === 1) {
                 $id = $this->ids[$candidates[0]] ?? null;
             }

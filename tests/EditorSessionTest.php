@@ -22,7 +22,7 @@ final class EditorSessionTest extends TestCase
         $tokens = [];
         foreach ($nodes as $node) {
             foreach ($node->tokens as $token) {
-                $tokens[] = [$token->role->value, substr($source, $token->startByte, $token->endByte - $token->startByte)];
+                $tokens[] = [$token->role->value, substr($source, $token->startOffset, $token->endOffset - $token->startOffset)];
             }
         }
         self::assertContains(['attribute', '{#hero}'], $tokens);
@@ -84,7 +84,7 @@ final class EditorSessionTest extends TestCase
         self::assertTrue($after->reusedPreviousTree);
         self::assertLessThan(strlen($after->source), $after->parsedSourceBytes);
         self::assertSame(Carve::encodeTree(Carve::parse($after->source)), Carve::encodeTree($after->tree));
-        self::assertSame(Carve::parseWithLayout($after->source)->layout->toArray(), $after->layout->toArray());
+        self::assertSame(Carve::parseWithLayout($after->source)->layout->jsonSerialize(), $after->layout->jsonSerialize());
     }
 
     public function testUntouchedNodesKeepIdentityWhenMoved(): void
@@ -136,7 +136,7 @@ final class EditorSessionTest extends TestCase
             $after = $session->update([new EditorChange(7, $end, 'paragraph ' . $index)]);
             self::assertTrue($after->reusedPreviousTree);
             self::assertSame(Carve::encodeTree(Carve::parse($after->source)), Carve::encodeTree($after->tree));
-            self::assertSame(Carve::parseWithLayout($after->source)->layout->toArray(), $after->layout->toArray());
+            self::assertSame(Carve::parseWithLayout($after->source)->layout->jsonSerialize(), $after->layout->jsonSerialize());
         }
     }
 

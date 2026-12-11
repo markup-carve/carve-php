@@ -97,12 +97,12 @@ final class BbcodeImport7670Test extends TestCase
         $quote = Carve::importDocument('[quote=name=Alice extra=lost]x[/quote]', null, new PhpImport(ImportFormat::Bbcode));
         $this->assertSame("> x\n^ Alice\n", $quote->source);
         $this->assertCount(1, $quote->diagnostics);
-        $this->assertSame('import-attribute-dropped', $quote->diagnostics[0]->code);
+        $this->assertSame('import-attribute-dropped', $quote->diagnostics[0]->code->value);
         $this->assertSame('Dropped unsupported quote field extra', $quote->diagnostics[0]->message);
         $this->assertSame([0, 29], [$quote->diagnostics[0]->range?->startOffset, $quote->diagnostics[0]->range?->endOffset]);
 
         $unknown = Carve::importDocument('[widget]x[/widget]', null, new PhpImport(ImportFormat::Bbcode));
-        $this->assertSame('import-element-mapped', $unknown->diagnostics[0]->code);
+        $this->assertSame('import-element-mapped', $unknown->diagnostics[0]->code->value);
         $this->assertSame('bbcode:widget', $unknown->diagnostics[0]->foreignType);
         $this->assertNull($unknown->diagnostics[0]->range);
     }

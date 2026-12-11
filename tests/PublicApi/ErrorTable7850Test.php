@@ -127,11 +127,11 @@ final class ErrorTable7850Test extends TestCase
             'unknown field' => [$patch + ['edits' => [], 'extra' => 1], '/extra', SourcePatchErrorReason::InvalidPatch],
             'version no count' => [['version' => 'two'] + $patch + ['edits' => []], '/version', SourcePatchErrorReason::UnsupportedVersion],
             'start no count' => [
-                $patch + ['edits' => [['startByte' => -1.5, 'endByte' => 0, 'replacement' => '']]],
-                '/edits/0/startByte', SourcePatchErrorReason::OutOfBounds,
+                $patch + ['edits' => [['startOffset' => -1.5, 'endOffset' => 0, 'replacement' => '']]],
+                '/edits/0/startOffset', SourcePatchErrorReason::OutOfBounds,
             ],
             'replacement no text' => [
-                $patch + ['edits' => [['startByte' => 0, 'endByte' => 0, 'replacement' => 1]]],
+                $patch + ['edits' => [['startOffset' => 0, 'endOffset' => 0, 'replacement' => 1]]],
                 '/edits/0/replacement', SourcePatchErrorReason::InvalidPatch,
             ],
         ];
@@ -146,10 +146,22 @@ final class ErrorTable7850Test extends TestCase
     public function testSourcePatchReaderRefusesWithPathAndReason(array $data, string $path, SourcePatchErrorReason $reason): void
     {
         try {
-            (new SourcePatchReader())->read($data);
+            (new SourcePatchReader())->fromJson((string)json_encode($data));
             $this->fail('no CarveSourcePatchError');
         } catch (CarveSourcePatchError $e) {
             $this->assertSame([$path, $reason], [$e->path, $e->reason]);
+        }
+    }
+
+    public function testSourcePatchReaderRefusesTextThatIsNoObject(): void
+    {
+        foreach (['{', '[]', '"patch"'] as $json) {
+            try {
+                (new SourcePatchReader())->fromJson($json);
+                $this->fail('no CarveSourcePatchError for ' . $json);
+            } catch (CarveSourcePatchError $e) {
+                $this->assertSame(['', SourcePatchErrorReason::InvalidPatch], [$e->path, $e->reason]);
+            }
         }
     }
 

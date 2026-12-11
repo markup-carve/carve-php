@@ -36,7 +36,7 @@ final class Utf8Units
     /**
      * The edit that turns `$before` into `$after`, without their common head and tail, at UTF-8 boundaries of both.
      */
-    public function narrow(string $before, string $after, int $startByte): ?SourceEdit
+    public function narrow(string $before, string $after, int $startOffset): ?SourceEdit
     {
         $lengthBefore = strlen($before);
         $lengthAfter = strlen($after);
@@ -60,7 +60,11 @@ final class Utf8Units
             $tail--;
         }
 
-        return new SourceEdit($startByte + $head, $startByte + $lengthBefore - $tail, substr($after, $head, $lengthAfter - $tail - $head));
+        return new SourceEdit(
+            $startOffset + $head,
+            $startOffset + $lengthBefore - $tail,
+            substr($after, $head, $lengthAfter - $tail - $head),
+        );
     }
 
     private function commonHead(string $before, string $after): int

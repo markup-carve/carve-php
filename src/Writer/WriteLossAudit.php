@@ -10,9 +10,11 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\DocumentData;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
@@ -161,7 +163,7 @@ trait WriteLossAudit
     {
         return array_values(array_filter(
             $diagnostics,
-            fn (Diagnostic $d): bool => isset(self::REFUSING_CODES[$d->code]),
+            fn (Diagnostic $d): bool => isset(self::REFUSING_CODES[$d->code->value]),
         ));
     }
 
@@ -199,14 +201,16 @@ trait WriteLossAudit
     public function formatWithDiagnostics(string $source, array $options = [], ?Layout $layout = null): WriteResult
     {
         Options::from($options, ['format']);
-        $parsed = $this->compare->readWithLayout($source, $options);
+        $parsed = $this->compare->readWithLayout($source, $options, false);
         HeapPages::release();
         // C2-W-103: formatting keeps parse findings even when the canonical source closes an open construct.
         $parseDiagnostics = array_values(array_filter(
             $parsed->diagnostics,
-            fn (Diagnostic $entry): bool => $entry->code !== 'include-no-resolver',
+            fn (Diagnostic $entry): bool => $entry->code->value !== 'include-no-resolver',
         ));
-        $tree = (new SharedDocument())->document($parsed->tree);
+        // A document of repeated lines writes from one copy of each equal subtree, which bounds its memory.
+        $shared = new SharedDocument();
+        $tree = $shared->pays($source) ? $shared->document($parsed->tree) : $parsed->tree;
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
         $writeLayout = $layout ?? $parsed->layout;
         $tickPaths = str_contains($source, '\\`') ? $this->wrappedHeadingLinkTickPaths($tree) : [];
@@ -285,18 +289,18 @@ trait WriteLossAudit
         $structure = false;
         $multilineCode = false;
         foreach ($written->diagnostics as $entry) {
-            if ($entry->code === 'writer-refused') {
+            if ($entry->code->value === 'writer-refused') {
                 return $written;
             }
             $at = (string)$entry->path;
-            $structure = $structure || $entry->code === 'structure-unspellable';
-            if ($entry->code === 'field-unspellable' && str_ends_with($at, '/value')) {
+            $structure = $structure || $entry->code->value === 'structure-unspellable';
+            if ($entry->code->value === 'field-unspellable' && str_ends_with($at, '/value')) {
                 $node = $this->nodeAt($tree, substr($at, 0, -6));
                 $value = $this->nodeRead->string($node, 'value');
                 $multilineCode = $multilineCode || ($this->nodeRead->is($node, NodeType::Code) && is_string($value)
                     && str_contains($value, "\n"));
             }
-            $lost[$at] = ($lost[$at] ?? false) || $entry->code === 'structure-unspellable';
+            $lost[$at] = ($lost[$at] ?? false) || $entry->code->value === 'structure-unspellable';
             for (; $at !== '' && !isset($below[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
                 $below[$at] = true;
             }
@@ -314,6 +318,75 @@ trait WriteLossAudit
         // A tree the reader rejects reads back with the fields a parse fills, so its read-back proves no misread.
         return $w->losses === [] || !$this->readerAccepts($tree, $options) ? $written
             : new WriteResult($written->source, EntryOrder::sort($tree, [...$written->diagnostics, ...$w->losses]));
+    }
+
+    /**
+     * A text node that reads back with its value and structure intact, but without one of its fields, has lost that
+     * field, even if the group repair first reported the whole node (C2-W-117).
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     */
+    private function withUnspelledTextField(WriteResult $written, Node $tree): WriteResult
+    {
+        $candidates = [];
+        foreach ($written->diagnostics as $at => $entry) {
+            $node = $entry->code->value === 'structure-unspellable' && $entry->path !== null
+                ? $this->nodeAt($tree, $entry->path) : null;
+            if ($node instanceof Text) {
+                $candidates[$at] = $node;
+            }
+        }
+        if ($candidates === []) {
+            return $written;
+        }
+        $read = $this->compare->unpositioned($written->source);
+        $diagnostics = $written->diagnostics;
+        foreach ($candidates as $at => $node) {
+            $entry = $diagnostics[$at];
+            $other = $this->nodeAt($read, (string)$entry->path);
+            if (!$other instanceof Text) {
+                continue;
+            }
+            $field = $this->unspelledTextField($node, $other);
+            if ($field === null) {
+                continue;
+            }
+            $diagnostics[$at] = new Diagnostic(
+                new RecordCode(
+                    'field-unspellable',
+                ),
+                $entry->severity,
+                $entry->channel,
+                'Carve source cannot spell the ' . $field . ' field of a text node here',
+                $entry->path . '/' . $field,
+                $entry->range,
+                $entry->file,
+            );
+        }
+
+        return new WriteResult($written->source, $diagnostics);
+    }
+
+    private function unspelledTextField(Text $expected, Text $read): ?string
+    {
+        if ($expected->value !== $read->value) {
+            return null;
+        }
+        $changed = null;
+        foreach (['attrs', 'data', 'metadata', 'dir', 'lang', 'id'] as $field) {
+            $expectedValue = $this->nodeRead->field($expected, $field);
+            $readValue = $this->nodeRead->field($read, $field);
+            if ($expectedValue == $readValue) {
+                continue;
+            }
+            if ($changed !== null || $expectedValue === null || $readValue !== null) {
+                return null;
+            }
+            $changed = $field;
+        }
+
+        return $changed;
     }
 
     /**

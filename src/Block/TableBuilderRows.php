@@ -364,8 +364,8 @@ trait TableBuilderRows
         if ($row->cont !== []) {
             // C2-L-013, C2-L-019: the range from the row to its last continuation row.
             $node->layout['continuationLines'] = count($row->cont);
-            $node->layout['startByte'] = $row->start;
-            $node->layout['endByte'] = max($row->end, $row->continuationEnd);
+            $node->layout['startOffset'] = $row->start;
+            $node->layout['endOffset'] = max($row->end, $row->continuationEnd);
         }
         $node->children = [];
         foreach ($cells as $cell) {
@@ -417,7 +417,7 @@ trait TableBuilderRows
             $para->layout['spansRows'] = $cell->rowspan > 1;
             $para->layout['spansCols'] = $cell->colspan > 1;
             // C2-L-013: the range of a joined cell, from its own row to the end of the fragment that ends last in the source.
-            $node->layout['startByte'] = $cell->start;
+            $node->layout['startOffset'] = $cell->start;
             $node->layout['contentEnd'] = $lines === [] ? $cell->end : max($lines);
         }
         $node->children = [$para];

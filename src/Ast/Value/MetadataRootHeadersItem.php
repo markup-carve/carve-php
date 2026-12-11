@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Value;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\RunningPlacement;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Node\Admonition;
@@ -75,7 +75,7 @@ final readonly class MetadataRootHeadersItem
      * @param \MarkupCarve\Carve\Ast\Enum\RunningPlacement $placement
      * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $children
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(
         RunningPlacement $placement,
@@ -83,14 +83,14 @@ final readonly class MetadataRootHeadersItem
     ) {
         $this->placement = $placement;
         if (!array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
+            throw new CarveNodeError(self::class, 'children', 'Invalid children');
         }
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
             ) {
-                ListValidator::elements([$item], BlockContent::class, [
+                ListValidator::elements(self::class, 'children', [$item], BlockContent::class, [
                     NodeType::Admonition,
                     NodeType::BlockExtension,
                     NodeType::BlockQuote,

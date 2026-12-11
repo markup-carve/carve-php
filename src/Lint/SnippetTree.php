@@ -15,6 +15,11 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Metadata;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
+use ReflectionClass;
+use ReflectionNamedType;
+use ReflectionObject;
+use ReflectionProperty;
+use ReflectionType;
 
 /**
  * The snippet facts of a readonly tree the snippet rules read: the registry (C2-N-090), the names uses name
@@ -28,6 +33,11 @@ final class SnippetTree
      * @var array<string, \MarkupCarve\Carve\Ast\Node\SnippetDefinition>
      */
     private array $registry = [];
+
+    /**
+     * @var array<class-string, array<int, string>>
+     */
+    private array $nodeFields = [];
 
     /**
      * The expanded includes around the first definition of each name, outermost first.
@@ -205,12 +215,16 @@ final class SnippetTree
     public function lists(Node $node): array
     {
         $lists = [];
-        $fields = (array)$node;
-        if (is_array($fields['children'] ?? null) && $fields['children'] !== []) {
-            $lists[] = $fields['children'];
-        }
-        foreach ($fields as $key => $value) {
-            if ($key === 'children' || isset(self::OPAQUE[$key]) || $value === null) {
+        foreach ($this->nodeFields($node) as $key) {
+            $value = $node->{$key};
+            if ($key === 'children') {
+                if (is_array($value) && $value !== []) {
+                    $lists[] = $value;
+                }
+
+                continue;
+            }
+            if ($value === null || isset(self::OPAQUE[$key])) {
                 continue;
             }
             if ($value instanceof Node) {
@@ -227,6 +241,54 @@ final class SnippetTree
         }
 
         return $lists;
+    }
+
+    /**
+     * The fields of `$node` whose declared type admits a node, a node list, slots or metadata, `children` first.
+     * Read once per class and run: casting every node to an array cost the snippet walks most of their time (carve-php#7243).
+     *
+     * @return array<int, string>
+     */
+    public function nodeFields(Node $node): array
+    {
+        return $this->nodeFields[$node::class] ??= $this->declaredNodeFields($node);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function declaredNodeFields(Node $node): array
+    {
+        $fields = [];
+        foreach ((new ReflectionObject($node))->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
+            if (!$property->isStatic() && $this->mayHoldNodes($property->getType())) {
+                $fields[] = $property->getName();
+            }
+        }
+        $children = array_search('children', $fields, true);
+        if ($children !== false) {
+            unset($fields[$children]);
+            array_unshift($fields, 'children');
+        }
+
+        return array_values($fields);
+    }
+
+    private function mayHoldNodes(?ReflectionType $type): bool
+    {
+        if (!$type instanceof ReflectionNamedType) {
+            return true;
+        }
+        $name = $type->getName();
+        if ($type->isBuiltin()) {
+            return in_array($name, ['array', 'iterable', 'mixed', 'object'], true);
+        }
+        if (!class_exists($name)) {
+            return interface_exists($name);
+        }
+
+        return is_a($name, Node::class, true) || is_a($name, NodeSlots::class, true) || is_a($name, Metadata::class, true)
+            || !(new ReflectionClass($name))->isFinal();
     }
 
     /**

@@ -60,7 +60,7 @@ final class LooseListCarrierTest extends TestCase
             "<ul data-carve-loose>\n  <li>\n    <blockquote><p>a</p></blockquote>\n  </li>\n  <li>b</li>\n</ul>",
         );
         self::assertSame("- > a\n- b\n", $result->source);
-        self::assertSame(['import-carrier-ignored'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        self::assertSame(['import-carrier-ignored'], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
     }
 
     public function testRunThatReadsAsNoParagraphKeepsTheCarrier(): void

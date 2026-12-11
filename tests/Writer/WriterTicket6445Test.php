@@ -16,7 +16,7 @@ final class WriterTicket6445Test extends TestCase
 
         self::assertSame(
             ['structure-unspellable', 'field-unspellable'],
-            array_map(static fn ($entry): string => $entry->code, $result->diagnostics),
+            array_map(static fn ($entry): string => $entry->code->value, $result->diagnostics),
         );
         self::assertStringContainsString('- c` d', $result->source);
     }

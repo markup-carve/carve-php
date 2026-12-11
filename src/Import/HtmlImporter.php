@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
@@ -265,7 +266,7 @@ final class HtmlImporter
         }
         $unallowed = array_values(array_filter(
             $diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss && !isset($opts->allowLosses[$d->code]),
+            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss && !isset($opts->allowLosses[$d->code->value]),
         ));
         $hasRefusingLoss = Writer::refusing($unallowed) !== [];
         $hasUnallowedLoss = $unallowed !== [];
@@ -331,7 +332,7 @@ final class HtmlImporter
         return array_values(array_filter(
             $diagnostics,
             static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss
-                && $d->code === DiagnosticCode::WriterRefused->value,
+                && $d->code->value === DiagnosticCode::WriterRefused->value,
         ));
     }
 
@@ -372,7 +373,9 @@ final class HtmlImporter
         }
 
         return new Diagnostic(
-            $d->code,
+            new RecordCode(
+                $d->code->value,
+            ),
             Severity::Error,
             $d->channel,
             $d->message,

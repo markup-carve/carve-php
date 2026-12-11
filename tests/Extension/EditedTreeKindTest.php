@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
+use TypeError;
 
 /**
  * A caller may rewrite `type` in a tree before handing it back; the typed reader reads the new kind.
@@ -38,7 +39,7 @@ final class EditedTreeKindTest extends TestCase
         $tree = self::tree("| a |\n");
         $tree['children'][0] = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'a']]];
 
-        $this->expectExceptionMessage('table: not a table node but paragraph');
+        $this->expectException(TypeError::class);
         Carve::tableGrid(Opts::document($tree)->children[0]);
     }
 

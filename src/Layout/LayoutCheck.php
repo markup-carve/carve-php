@@ -109,11 +109,11 @@ final class LayoutCheck
             throw new CarveLayoutError($at . '/path', LayoutErrorReason::InvalidRecord, 'an entry in a fallback');
         }
         $this->counts($entry, $at);
-        if ($entry->startByte !== null && $entry->endByte !== null && $entry->startByte > $entry->endByte) {
-            throw new CarveLayoutError($at . '/startByte', LayoutErrorReason::InvalidRange, 'behind endByte');
+        if ($entry->startOffset !== null && $entry->endOffset !== null && $entry->startOffset > $entry->endOffset) {
+            throw new CarveLayoutError($at . '/startOffset', LayoutErrorReason::InvalidRange, 'behind endOffset');
         }
-        if ($length !== null && $entry->endByte !== null && $entry->endByte > $length) {
-            throw new CarveLayoutError($at . '/endByte', LayoutErrorReason::InvalidRange, 'past the end of the source');
+        if ($length !== null && $entry->endOffset !== null && $entry->endOffset > $length) {
+            throw new CarveLayoutError($at . '/endOffset', LayoutErrorReason::InvalidRange, 'past the end of the source');
         }
         // The node type is looked up only for an entry that carries a fact it decides.
         $raw = $entry->openerRaw !== null || $entry->closerRaw !== null;
@@ -138,8 +138,8 @@ final class LayoutCheck
     private function counts(LayoutNode $entry, string $at): void
     {
         $least = min(
-            $entry->startByte ?? 0,
-            $entry->endByte ?? 0,
+            $entry->startOffset ?? 0,
+            $entry->endOffset ?? 0,
             $entry->markerColumn ?? 0,
             $entry->contentColumn ?? 0,
             $entry->blankLinesBefore ?? 0,
@@ -161,8 +161,8 @@ final class LayoutCheck
     private function negative(LayoutNode $entry, string $at): void
     {
         $counts = [
-            'startByte' => $entry->startByte,
-            'endByte' => $entry->endByte,
+            'startOffset' => $entry->startOffset,
+            'endOffset' => $entry->endOffset,
             'markerColumn' => $entry->markerColumn,
             'contentColumn' => $entry->contentColumn,
             'blankLinesBefore' => $entry->blankLinesBefore,
@@ -219,7 +219,7 @@ final class LayoutCheck
      */
     private function wraps(LayoutNode $entry, string $at, bool $hasSource): void
     {
-        $span = $hasSource && $entry->startByte !== null && $entry->endByte !== null ? $entry->endByte - $entry->startByte : null;
+        $span = $hasSource && $entry->startOffset !== null && $entry->endOffset !== null ? $entry->endOffset - $entry->startOffset : null;
         $last = null;
         foreach ($entry->wraps ?? [] as $index => $wrap) {
             $where = $at . '/wraps/' . $index;

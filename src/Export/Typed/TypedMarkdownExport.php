@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\BlockRun;
 use MarkupCarve\Carve\Export\ExportResult;
+use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\ExportText;
 use MarkupCarve\Carve\Export\MarkdownSyntax;
 use MarkupCarve\Carve\Html\HeadingShift;
@@ -145,7 +146,7 @@ final class TypedMarkdownExport
             $this->run->losses->standIns($standIns);
         }
         $this->leaves = new TypedMarkdownLeaves($this->o, $this->run, $doc);
-        $this->exporters = new TypedExporters($this->o, 'markdown');
+        $this->exporters = new TypedExporters($this->o, ExportTarget::Markdown);
         $this->inline = new TypedMarkdownInlines($this->run, $this->leaves, $this->exporters);
         $this->carriers = new TypedMarkdownCarriers($this->o->roundtrip);
         $this->flattened = new TypedMarkdownFlattened($this, $this->inline, $this->run, $this->carriers);

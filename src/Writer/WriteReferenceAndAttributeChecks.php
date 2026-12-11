@@ -91,10 +91,10 @@ trait WriteReferenceAndAttributeChecks
         foreach ($layout === null ? [] : $layout->nodes as $entry) {
             $path = $entry->path;
             $raw = $entry->rawRef;
-            if (!isset($verbatim[$path]) || $raw === null || $entry->startByte === null) {
+            if (!isset($verbatim[$path]) || $raw === null || $entry->startOffset === null) {
                 continue;
             }
-            $start = $entry->startByte + ($verbatim[$path][1] ? 1 : 0);
+            $start = $entry->startOffset + ($verbatim[$path][1] ? 1 : 0);
             if (substr($authored, $start, strlen($raw)) !== $raw) {
                 continue;
             }
@@ -259,8 +259,8 @@ trait WriteReferenceAndAttributeChecks
         foreach ((new ReadbackParse($extensions))->withLayout($source)->layout->nodes as $entry) {
             $path = $entry->path;
             $spelled = $entry->rawRef;
-            $start = $entry->startByte;
-            $end = $entry->endByte;
+            $start = $entry->startOffset;
+            $end = $entry->endOffset;
             if (!isset($verbatim[$path]) || $spelled === null || $start === null || $end === null) {
                 continue;
             }
@@ -558,13 +558,13 @@ trait WriteReferenceAndAttributeChecks
         $lostNodes = [];
         $lostFields = [];
         foreach ($written->diagnostics as $entry) {
-            if ($entry->code === 'writer-refused') {
+            if ($entry->code->value === 'writer-refused') {
                 return $written;
             }
             if (is_string($entry->path) && $entry->path !== '') {
-                if ($entry->code === 'structure-unspellable') {
+                if ($entry->code->value === 'structure-unspellable') {
                     $lostNodes[$entry->path] = true;
-                } elseif ($entry->code === 'field-unspellable') {
+                } elseif ($entry->code->value === 'field-unspellable') {
                     $lostFields[$entry->path] = true;
                 }
             }

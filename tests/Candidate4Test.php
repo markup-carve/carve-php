@@ -11,7 +11,7 @@ use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeErrorReason;
 use MarkupCarve\Carve\Json\TreeReader;
-use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Layout\SidecarReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -268,7 +268,8 @@ final class Candidate4Test extends TestCase
 
     public function testC2X032ResolutionVisitsOneViewOfAnExtensionNode(): void
     {
-        $result = Carve::renderWithDiagnostics(Opts::doc(self::TABS), ...Opts::render(['extensions' => [Tabs::bundle()]]));
+        $claimsOnly = Tabs::bundle()->withoutRenderers();
+        $result = Carve::renderWithDiagnostics(Opts::doc(self::TABS), ...Opts::render(['extensions' => [$claimsOnly]]));
         $this->assertStringContainsString('<h1 id="Head">Head</h1>', $result->html);
         $this->assertSame(1, substr_count($result->html, 'id="fnref1"'));
         $this->assertSame(1, substr_count($result->html, 'role="doc-backlink"'));
@@ -310,7 +311,7 @@ final class Candidate4Test extends TestCase
     {
         $source = ":::: tabs\n::: tab \"A\"\n# Head\n\nBody [x].\n:::\n::::\n\n[x]: /u\n";
         $result = Carve::parseWithLayout($source, Opts::of(['extensions' => [Tabs::bundle()]]));
-        $paths = array_column($result->layout->toArray()['nodes'], 'path');
+        $paths = array_column($result->layout->jsonSerialize()['nodes'], 'path');
         $this->assertContains('/children/0/slots/tabs/0', $paths);
         $this->assertContains('/children/0/slots/tabs/0/slots/body/0', $paths);
         $this->assertContains('/children/0/slots/tabs/0/slots/body/1/children/1', $paths);
@@ -318,7 +319,7 @@ final class Candidate4Test extends TestCase
             $this->assertStringNotContainsString('/fallback', $path);
         }
         $tree = json_decode(Carve::encodeTree(Carve::parse($source, Opts::of(['extensions' => [Tabs::bundle()]]))), true);
-        $this->assertCount(count($paths), (new LayoutReader(new TreeSlots($result->tree)))->read($result->layout)?->nodes ?? []);
+        $this->assertCount(count($paths), (new SidecarReader(new TreeSlots($result->tree)))->read($result->layout)?->nodes ?? []);
     }
 
     public function testC2X045TabsSourceBodyKeepsTheNestedTabDivs(): void

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Node;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
@@ -122,7 +122,7 @@ final readonly class Link extends InlineNode implements Attributed
      * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(
         array $children,
@@ -142,14 +142,14 @@ final readonly class Link extends InlineNode implements Attributed
         ?string $id = null,
     ) {
         if (!array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
+            throw new CarveNodeError(self::class, 'children', 'Invalid children');
         }
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
             ) {
-                ListValidator::elements([$item], InlineContent::class, [
+                ListValidator::elements(self::class, 'children', [$item], InlineContent::class, [
                     NodeType::Abbreviation,
                     NodeType::Autolink,
                     NodeType::CaptionNumber,
@@ -196,17 +196,17 @@ final readonly class Link extends InlineNode implements Attributed
         $this->targetKind = $targetKind;
         $this->key = $key;
         if ($namespace !== null && $namespace !== 'link') {
-            throw new InvalidArgumentException('Invalid namespace');
+            throw new CarveNodeError(self::class, 'namespace', 'Invalid namespace');
         }
         $this->namespace = $namespace;
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
         if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
+            throw new CarveNodeError(self::class, 'segments', 'Invalid segments');
         }
         if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
+            ListValidator::elements(self::class, 'segments', $segments, Position::class);
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
@@ -214,7 +214,7 @@ final readonly class Link extends InlineNode implements Attributed
         $this->lang = $lang;
         $this->refForm = $refForm;
         if ($id !== null && $id === '') {
-            throw new InvalidArgumentException('Invalid id');
+            throw new CarveNodeError(self::class, 'id', 'Invalid id');
         }
         parent::__construct($id);
         $this->validateRelations();
@@ -223,16 +223,16 @@ final readonly class Link extends InlineNode implements Attributed
     private function validateRelations(): void
     {
         if ($this->key !== null && $this->namespace === null) {
-            throw new InvalidArgumentException('Missing namespace for key');
+            throw new CarveNodeError(self::class, 'namespace', 'Missing namespace for key');
         }
         if ($this->key !== null && $this->refForm === null) {
-            throw new InvalidArgumentException('Missing refForm for key');
+            throw new CarveNodeError(self::class, 'refForm', 'Missing refForm for key');
         }
         if ($this->namespace !== null && $this->key === null) {
-            throw new InvalidArgumentException('Missing key for namespace');
+            throw new CarveNodeError(self::class, 'key', 'Missing key for namespace');
         }
         if ($this->refForm !== null && $this->key === null) {
-            throw new InvalidArgumentException('Missing key for refForm');
+            throw new CarveNodeError(self::class, 'key', 'Missing key for refForm');
         }
     }
 

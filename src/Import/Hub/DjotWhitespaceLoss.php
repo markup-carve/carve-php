@@ -13,6 +13,7 @@ use Djot\Node\Inline\Text;
 use Djot\Node\Node;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
@@ -77,7 +78,9 @@ final class DjotWhitespaceLoss
             $message = self::message($children, $start, $at, $blockEdges);
             if ($message !== null) {
                 $losses[] = new Diagnostic(
-                    'import-whitespace-normalized',
+                    new RecordCode(
+                        'import-whitespace-normalized',
+                    ),
                     Severity::Hint,
                     Channel::RenderLoss,
                     $message,
