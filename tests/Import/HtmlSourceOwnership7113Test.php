@@ -141,6 +141,11 @@ final class HtmlSourceOwnership7113Test extends TestCase
             'import-element-mapped', 'math', 0, 89,
         ];
 
+        yield 'MathML annotation decodes semicolonless numeric reference' => [
+            '<math onclick=m><annotation-xml encoding="text&#47html"><div onclick=x>X</div></annotation-xml></math>',
+            'import-attribute-dropped', 'math', 0, 102,
+        ];
+
         yield 'MathML annotation decodes named encoding reference' => [
             '<math><annotation-xml encoding="text&sol;html"><p onclick=x>x</p></annotation-xml></math>',
             'import-element-mapped', 'math', 0, 89,

@@ -159,6 +159,11 @@ final class SourceTokenScan
      */
     private array $active = [];
 
+    /**
+     * @var array<string, int>
+     */
+    private array $openCounts = [];
+
     private int $nextId = 0;
 
     private ?string $raw = null;
@@ -298,6 +303,7 @@ final class SourceTokenScan
         $namespace = $this->foreignCount > 0 ? $this->foreignNamespace() : null;
         $id = $this->nextId++;
         $this->open[] = [$tag, $id];
+        $this->openCounts[$tag] = ($this->openCounts[$tag] ?? 0) + 1;
         $this->byTag[$tag][] = [$id, $index];
         $this->active[$id] = [
             $tag,
@@ -315,13 +321,7 @@ final class SourceTokenScan
 
     private function hasOpen(string $tag): bool
     {
-        foreach ($this->open as [, $id]) {
-            if (($this->active[$id][0] ?? null) === $tag) {
-                return true;
-            }
-        }
-
-        return false;
+        return ($this->openCounts[$tag] ?? 0) > 0;
     }
 
     private function isHtmlTextContext(): bool
@@ -370,9 +370,12 @@ final class SourceTokenScan
             if (strtolower($attribute[1]) !== 'encoding') {
                 continue;
             }
-            $value = strtolower(html_entity_decode($attribute[2] ?? $attribute[3] ?? $attribute[4] ?? '', ENT_QUOTES | ENT_HTML5));
+            $value = $attribute[2] ?? $attribute[3] ?? $attribute[4] ?? '';
+            if (str_contains($value, '&')) {
+                $value = HtmlParser::parse($value)->plain();
+            }
 
-            return in_array($value, ['text/html', 'application/xhtml+xml'], true);
+            return in_array(strtolower($value), ['text/html', 'application/xhtml+xml'], true);
         }
 
         return false;
@@ -407,6 +410,7 @@ final class SourceTokenScan
                 if ($poppedTag === 'p') {
                     $this->paragraphCount--;
                 }
+                $this->openCounts[$poppedTag]--;
                 $this->tokens[$poppedTag][4 * $index + 2] = $offset;
                 $this->tokens[$poppedTag][4 * $index + 3] = $closeStart;
                 unset($this->active[$id]);
@@ -453,6 +457,7 @@ final class SourceTokenScan
                 if ($poppedTag === 'p') {
                     $this->paragraphCount--;
                 }
+                $this->openCounts[$poppedTag]--;
                 unset($this->active[$popped]);
             }
             array_push($this->open, ...array_reverse($anchors));
@@ -538,6 +543,7 @@ final class SourceTokenScan
                     array_pop($this->byTag[$tag]);
                 }
                 array_pop($this->open);
+                $this->openCounts[$tag]--;
                 $this->tokens[$tag][4 * $index + 2] = $end;
                 $this->tokens[$tag][4 * $index + 3] = $start;
                 if ($tag === 'svg' || $tag === 'math') {
@@ -567,6 +573,7 @@ final class SourceTokenScan
                 $this->tokens[$tag][4 * $index + 2] = $end;
                 $this->tokens[$tag][4 * $index + 3] = $start;
                 array_splice($this->open, $i, 1);
+                $this->openCounts[$tag]--;
                 unset($this->active[$id]);
 
                 return;
@@ -584,15 +591,19 @@ final class SourceTokenScan
     {
         while ($this->open !== []) {
             [, $popped] = array_pop($this->open);
+            $poppedTag = $this->active[$popped][0] ?? null;
+            if ($poppedTag !== null) {
+                $this->openCounts[$poppedTag]--;
+            }
             if ($popped !== $id && isset($this->active[$popped])) {
                 [$poppedTag, $poppedIndex] = $this->active[$popped];
                 $this->tokens[$poppedTag][4 * $poppedIndex + 2] = $start;
                 $this->tokens[$poppedTag][4 * $poppedIndex + 3] = $start;
             }
-            if (in_array($this->active[$popped][0] ?? null, ['svg', 'math'], true)) {
+            if (in_array($poppedTag, ['svg', 'math'], true)) {
                 $this->foreignCount--;
             }
-            if (($this->active[$popped][0] ?? null) === 'p') {
+            if ($poppedTag === 'p') {
                 $this->paragraphCount--;
             }
             unset($this->active[$popped]);
