@@ -76,21 +76,21 @@ editor added), and gives the `pointers` of [Editor positions for findings](#edit
 
 ## Application nodes
 
-Pass `mapping` to give the application's own nodes and marks a Carve node. The same table goes to both directions:
-`new ProseMirrorToCarve($mapping)` and `new ProseMirrorRenderer($mapping)`, and to the
-Tiptap kit's `proseMirrorToTree(json, { mapping })` and `treeToProseMirror(tree, { mapping })` in the browser.
-The PHP constructors take the table itself, with only `nodes` and `marks` as top-level keys. The 0.2.0 wrapper
-`['mapping' => $mapping]` and misspelled keys throw `CarveOptionError` at construction; pass `$mapping` directly.
+Pass the same typed mapping table to `new ProseMirrorToCarve($mapping)` and `new ProseMirrorRenderer($mapping)`.
+The PHP table has `nodes` and `marks` maps whose values are `MappingEntry` objects. An array entry, the 0.2.0
+`['mapping' => $mapping]` wrapper, or an unknown top-level key throws `CarveOptionError` at construction.
+The browser Tiptap kit uses its own JavaScript mapping objects; it does not read PHP `MappingEntry` objects.
 
 A placeholder token (an inline atom) and a `textStyle` mark with a color, saved and loaded:
 
 ```php
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
+use MarkupCarve\Carve\ProseMirror\MappingEntry;
 
 $mapping = [
-    'nodes' => ['placeholderToken' => ['as' => 'span', 'class' => 'placeholder', 'attributes' => ['name']]],
-    'marks' => ['textStyle' => ['as' => 'span', 'class' => 'text-style', 'attributes' => ['color']]],
+    'nodes' => ['placeholderToken' => MappingEntry::declared('span', 'placeholder', ['name'])],
+    'marks' => ['textStyle' => MappingEntry::declared('span', 'text-style', ['color'])],
 ];
 $doc = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [
     ['type' => 'text', 'text' => 'Dear '],
@@ -106,7 +106,7 @@ $loaded = (new ProseMirrorRenderer($mapping))->renderSource($source);
 assert($loaded['content'][0]['content'] === $doc['content'][0]['content']);
 ```
 
-A declared entry has:
+A declared entry takes:
 
 - `as`: `span` (inline) or `div` (block). A mark is always a `span` around the text it covers.
 - `class`: the one class that names the type in Carve.
@@ -126,54 +126,45 @@ Only a span or div of exactly that shape loads back as the application type: the
 nothing else. Any other span or div stays a kit node, so nothing it carries is lost. `ignoredAttributes()` lists an
 attribute of a declared node that its entry does not name.
 
-For anything else an entry is a pair of closures. `toTree` gets the ProseMirror node and helpers (`position`,
-`'block'` or `'inline'`; `blocks` and `inlines`, which convert the node's `content`) and returns a tree node.
-`fromTree` gets the tree node and the same helpers (there `blocks` and `inlines` load tree children) and returns the
-ProseMirror node, or null for a tree node that is not its own. For a mark, `toTree` gets the mark and returns the
-inline container without `children`, and `fromTree` returns the mark or null. Each class uses its own half:
+For other shapes, use `MappingEntry::custom(toTree: ..., fromTree: ...)`. `toTree` gets the ProseMirror JSON node and
+helpers (`position`, `blocks`, and `inlines`) and returns a typed `Ast\BlockContent` or `Ast\InlineContent` node.
+The child helpers also return typed nodes. `fromTree` receives that typed node and helpers that render its typed
+children to ProseMirror JSON; it returns a ProseMirror JSON node, or null when the type is not its own. For a mark,
+`toTree` returns a typed inline container and `fromTree` receives one. Each class uses its own half:
 `ProseMirrorToCarve` calls `toTree` and throws without it, `ProseMirrorRenderer` calls `fromTree` and without it
 loads the tree node as a kit node. A type that is neither in the kit nor in `mapping` still throws.
 
-### Kit shapes
-
-A `toTree` closure, or code that rewrites a document before `convert()`, can also produce kit shapes. Every shape
-below is input the bridge reads, the same as the output it writes:
-
-- Any kit node or mark with a `carve` attribute: its keys without a `$` are tree fields, copied onto the Carve node
-  as they stand. `attrs` (`classes`, `keyValues`, `id`) is the usual field to fill.
-- `carveDiv` (block) and the `carveSpan` mark (inline) are the general containers: give them the application's
-  name as a class and its data as key/value pairs.
-- `carveBlock` and `carveInline` atoms carry one whole Carve node in `carve`, for a node that is not a div or a
-  span (an extension node, a raw block).
-- Keys starting with `$` are the kit's bookkeeping, such as `$index` or `$id`. Leave them out of what an application
-  builds.
-
-A mention node and a poll widget, mapped before saving:
+For example, a host mention can save as a typed span and load back as the editor's mention JSON:
 
 ```php
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\ProseMirror\MappingEntry;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
+use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 
-$mention = ['type' => 'mention', 'attrs' => ['id' => '7', 'label' => 'Ann']];
-$poll = ['type' => 'poll', 'attrs' => ['question' => 'Lunch?']];
-
-$asSpan = static fn (array $node): array => [
-    'type' => 'text',
-    'text' => $node['attrs']['label'],
-    'marks' => [['type' => 'carveSpan', 'attrs' => ['carve' => [
-        'attrs' => ['classes' => ['mention'], 'keyValues' => [['data-id', $node['attrs']['id']]]],
-    ]]]],
-];
-$asDiv = static fn (array $node): array => [
-    'type' => 'carveDiv',
-    'attrs' => ['carve' => ['attrs' => ['classes' => ['poll']]]],
-    'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $node['attrs']['question']]]]],
-];
-
-$doc = ['type' => 'doc', 'content' => [
-    ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Hi '], $asSpan($mention)]],
-    $asDiv($poll),
-]];
-assert((new ProseMirrorToCarve())->convert($doc) === "Hi [Ann]{.mention data-id=7}\n\n::: poll\nLunch?\n:::\n");
+$mapping = ['nodes' => ['hostMention' => MappingEntry::custom(
+    toTree: static fn (array $pm): Span => new Span(
+        [new Text($pm['attrs']['label'])],
+        new Attributes(classes: ['host-mention'], keyValues: [['data-id', $pm['attrs']['id']]]),
+    ),
+    fromTree: static fn (Node $node): ?array => $node instanceof Span
+        && ($node->attrs?->classes[0] ?? null) === 'host-mention'
+            ? ['type' => 'hostMention', 'attrs' => [
+                'id' => $node->attrs->keyValues[0][1],
+                'label' => $node->children[0]->value,
+            ]] : null,
+)]];
+$doc = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [
+    ['type' => 'text', 'text' => 'Hi '],
+    ['type' => 'hostMention', 'attrs' => ['id' => '7', 'label' => 'Ann']],
+]]]];
+$source = (new ProseMirrorToCarve($mapping))->convert($doc);
+assert($source === "Hi [Ann]{.host-mention data-id=7}\n");
+$loaded = (new ProseMirrorRenderer($mapping))->renderSource($source);
+assert($loaded['content'][0]['content'][1] === $doc['content'][0]['content'][1]);
 ```
 
 To find out which names the kit reads, `ProseMirrorToCarve::carveTypeFor($name)` gives the Carve tree type of a

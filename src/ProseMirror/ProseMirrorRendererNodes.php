@@ -70,12 +70,10 @@ trait ProseMirrorRendererNodes
      */
     private function loadMappedMark(Node|BlockContent|InlineContent $node): ?array
     {
-        $tree = null;
         foreach ($this->mapping['marks'] as $name => $entry) {
             if ($entry->as === null) {
                 $fromTree = $entry->fromTree;
-                $tree ??= $this->json->node($node);
-                $mark = $fromTree !== null ? $fromTree($tree) : null;
+                $mark = $fromTree !== null ? $fromTree($node) : null;
                 if (is_array($mark)) {
                     return Kit::map($mark);
                 }

@@ -3228,6 +3228,15 @@ Fields: `string $name`, `string $value`.
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
+### `MarkupCarve\Carve\ProseMirror\MappingEntry`
+
+Class. One entry of the ProseMirror mapping: a declared span or div, or callbacks for a custom node.
+
+Fields: `?string $as`, `string $class`, `?array $attributes`, `bool $content`, `?Closure $toTree`, `?Closure $fromTree`, `bool $carve`, `bool $marks`.
+
+- `static declared(string $as, string $class, array $attributes = [], bool $content = false, bool $carve = false, bool $marks = false): MappingEntry`
+- `static custom(?Closure $toTree = null, ?Closure $fromTree = null, bool $carve = false, bool $marks = false): MappingEntry`
+
 ### `MarkupCarve\Carve\ProseMirror\ProseMirrorTree`
 
 Class. The tree of a ProseMirror document with where its nodes came from: for each top-level block the index of the loaded block (null for a block the editor added), and by tree path the JSON pointer of the ProseMirror node or mark.

@@ -5,11 +5,18 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Div;
+use MarkupCarve\Carve\Ast\Node\Highlight;
+use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\OptionErrorReason;
 use MarkupCarve\Carve\ProseMirror\Kit;
+use MarkupCarve\Carve\ProseMirror\MappingEntry;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -73,11 +80,11 @@ final class MappingTest extends TestCase
 
     public function testADeclaredMappingSavesAndLoadsTheHostTypes(): void
     {
-        $bridge = new ProseMirrorToCarve(mapping: self::MAPPING);
+        $bridge = new ProseMirrorToCarve(mapping: DeclaredMappings::fromFixture(self::MAPPING));
         $this->assertSame(self::SOURCE, $bridge->convert(self::hostDoc()));
         $this->assertSame([], $bridge->ignoredAttributes());
 
-        $loaded = (new ProseMirrorRenderer(mapping: self::MAPPING))->renderSource(self::SOURCE);
+        $loaded = (new ProseMirrorRenderer(mapping: DeclaredMappings::fromFixture(self::MAPPING)))->renderSource(self::SOURCE);
         $paragraph = $loaded['content'][0]['content'];
         $this->assertSame(['type' => 'placeholderToken', 'attrs' => ['name' => 'first']], $paragraph[1]);
         $this->assertSame([['type' => 'textStyle', 'attrs' => ['color' => '#f00']]], $paragraph[3]['marks']);
@@ -137,17 +144,17 @@ final class MappingTest extends TestCase
     #[DataProvider('otherShapes')]
     public function testASpanOfAnotherShapeStaysAKitNode(string $source): void
     {
-        $json = (new ProseMirrorRenderer(mapping: self::MAPPING))->renderJson(Carve::parse($source));
+        $json = (new ProseMirrorRenderer(mapping: DeclaredMappings::fromFixture(self::MAPPING)))->renderJson(Carve::parse($source));
         $this->assertStringNotContainsString('"type":"textStyle"', $json);
         $this->assertStringNotContainsString('"type":"placeholderToken"', $json);
         $this->assertStringNotContainsString('"type":"poll"', $json);
-        $back = (new ProseMirrorToCarve(mapping: self::MAPPING))->savedTree($json)['tree'];
+        $back = (new ProseMirrorToCarve(mapping: DeclaredMappings::fromFixture(self::MAPPING)))->savedTree($json)['tree'];
         $this->assertTrue(TreeEquality::equal(self::arrays(Kit::decode(Carve::encodeTree(Carve::parse($source)))), self::arrays($back)));
     }
 
     public function testADeclaredNodeWithContentHoldsItsBlocks(): void
     {
-        $mapping = ['nodes' => ['note' => ['as' => 'div', 'class' => 'note', 'content' => true]]];
+        $mapping = ['nodes' => ['note' => MappingEntry::declared('div', 'note', content: true)]];
         $doc = [
 
             'type' => 'doc',
@@ -160,14 +167,14 @@ final class MappingTest extends TestCase
         $this->assertSame('note', (new ProseMirrorRenderer(mapping: $mapping))->renderSource($source)['content'][0]['type']);
 
         $this->expectExceptionMessage('the ProseMirror node "note" has content; map it with content: true');
-        (new ProseMirrorToCarve(mapping: ['nodes' => ['note' => ['as' => 'div', 'class' => 'note']]]))->convert($doc);
+        (new ProseMirrorToCarve(mapping: ['nodes' => ['note' => MappingEntry::declared('div', 'note')]]))->convert($doc);
     }
 
     public function testAHostBlockKeepsItsPlaceOnlyWithTheCarveAttribute(): void
     {
         $source = "{.poll question=Lunch?}\n:::\n:::\n\nText.\n";
         foreach ([true => [0, 1], false => [null, 1]] as $carve => $origins) {
-            $mapping = ['nodes' => ['poll' => ['as' => 'div', 'class' => 'poll', 'attributes' => ['question'], 'carve' => (bool)$carve]]];
+            $mapping = ['nodes' => ['poll' => MappingEntry::declared('div', 'poll', ['question'], carve: (bool)$carve)]];
             $doc = (new ProseMirrorRenderer(mapping: $mapping))->renderSource($source);
             $this->assertSame($carve ? ['$index' => 0] : null, $doc['content'][0]['attrs']['carve'] ?? null);
             $this->assertSame($origins, (new ProseMirrorToCarve(mapping: $mapping))->savedTree($doc)['origins']);
@@ -176,7 +183,7 @@ final class MappingTest extends TestCase
 
     public function testAnUndeclaredAttributeIsReported(): void
     {
-        $bridge = new ProseMirrorToCarve(mapping: self::MAPPING);
+        $bridge = new ProseMirrorToCarve(mapping: DeclaredMappings::fromFixture(self::MAPPING));
         $bridge->convert([
 
             'type' => 'doc',
@@ -214,13 +221,13 @@ final class MappingTest extends TestCase
             'unregistered mark' => [$mark, [], 'no Carve node for the ProseMirror mark "textStyle"'],
             'bad node kind' => [
                 self::hostDoc(),
-                ['nodes' => ['poll' => ['as' => 'section', 'class' => 'x']]],
+                ['nodes' => ['poll' => MappingEntry::declared('section', 'x')]],
                 'mapping: the node "poll" needs',
             ],
-            'bad mark kind' => [$mark, ['marks' => ['textStyle' => ['as' => 'div', 'class' => 'x']]], 'mapping: the mark "textStyle"'],
+            'bad mark kind' => [$mark, ['marks' => ['textStyle' => MappingEntry::declared('div', 'x')]], 'mapping: the mark "textStyle"'],
             'span as a block' => [
                 ['type' => 'doc', 'content' => [['type' => 'placeholderToken', 'attrs' => ['name' => 'a']]]],
-                self::MAPPING,
+                DeclaredMappings::fromFixture(self::MAPPING),
                 '"placeholderToken" is mapped to a span and cannot stand as a block',
             ],
         ];
@@ -243,41 +250,38 @@ final class MappingTest extends TestCase
     {
         $mapping = [
             'nodes' => [
-                'mention' => [
-                    'toTree' => static fn (array $pm): array => [
-                        'type' => 'span',
-                        'attrs' => ['classes' => ['mention'], 'keyValues' => [['data-id', $pm['attrs']['id']]]],
-                        'children' => [['type' => 'text', 'value' => $pm['attrs']['label']]],
-                    ],
-                    'fromTree' => static fn (array $node, array $helpers): ?array => $helpers['position'] === 'inline'
-                        && $node['type'] === 'span' && ($node['attrs']['classes'][0] ?? null) === 'mention'
+                'mention' => MappingEntry::custom(
+                    toTree: static fn (array $pm): Span => new Span(
+                        children: [new Text($pm['attrs']['label'])],
+                        attrs: new Attributes(classes: ['mention'], keyValues: [['data-id', $pm['attrs']['id']]]),
+                    ),
+                    fromTree: static fn (Node $node, array $helpers): ?array => $helpers['position'] === 'inline'
+                        && $node instanceof Span && ($node->attrs?->classes[0] ?? null) === 'mention'
                         ? [
-
                             'type' => 'mention',
                             'attrs' => [
-                                'id' => $node['attrs']['keyValues'][0][1],
-                                'label' => $node['children'][0]['value'],
+                                'id' => $node->attrs?->keyValues[0][1],
+                                'label' => $node->children[0]->value,
                             ],
                         ]
                         : null,
-                ],
-                'callout' => [
-                    'toTree' => static fn (array $pm, array $helpers): array => [
-                        'type' => 'div',
-                        'attrs' => ['classes' => ['callout']],
-                        'children' => $helpers['blocks']($pm['content']),
-                    ],
-                    'fromTree' => static fn (array $node, array $helpers): ?array => $helpers['position'] === 'block'
-                        && $node['type'] === 'div' && ($node['attrs']['classes'][0] ?? null) === 'callout'
-                        ? ['type' => 'callout', 'content' => $helpers['blocks']($node['children'])]
+                ),
+                'callout' => MappingEntry::custom(
+                    toTree: static fn (array $pm, array $helpers): Div => new Div(
+                        children: $helpers['blocks']($pm['content']),
+                        attrs: new Attributes(classes: ['callout']),
+                    ),
+                    fromTree: static fn (Node $node, array $helpers): ?array => $helpers['position'] === 'block'
+                        && $node instanceof Div && ($node->attrs?->classes[0] ?? null) === 'callout'
+                        ? ['type' => 'callout', 'content' => $helpers['blocks']($node->children)]
                         : null,
-                ],
+                ),
             ],
             'marks' => [
-                'marker' => [
-                    'toTree' => static fn (array $mark): array => ['type' => 'highlight'],
-                    'fromTree' => static fn (array $node): ?array => $node['type'] === 'highlight' ? ['type' => 'marker'] : null,
-                ],
+                'marker' => MappingEntry::custom(
+                    toTree: static fn (array $mark): Highlight => new Highlight([]),
+                    fromTree: static fn (Node $node): ?array => $node instanceof Highlight ? ['type' => 'marker'] : null,
+                ),
             ],
         ];
         $doc = [

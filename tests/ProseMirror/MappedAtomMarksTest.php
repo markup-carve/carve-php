@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\ProseMirror\MappingEntry;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use PHPUnit\Framework\TestCase;
@@ -35,12 +38,7 @@ final class MappedAtomMarksTest extends TestCase
 
             'nodes' => [
 
-                'placeholderToken' => [
-                    'as' => 'span',
-                    'class' => 'placeholder-token',
-                    'attributes' => ['label', 'key'],
-                    'marks' => $marks,
-                ],
+                'placeholderToken' => MappingEntry::declared('span', 'placeholder-token', ['label', 'key'], marks: $marks),
             ],
         ];
     }
@@ -65,7 +63,7 @@ final class MappedAtomMarksTest extends TestCase
 
     public function testEmptyContentBearingNodeKeepsSurroundingMarks(): void
     {
-        $mapping = ['nodes' => ['wrap' => ['as' => 'span', 'class' => 'wrap', 'content' => true]]];
+        $mapping = ['nodes' => ['wrap' => MappingEntry::declared('span', 'wrap', content: true)]];
         $loaded = (new ProseMirrorRenderer(mapping: $mapping))->renderSource("{*[]{.wrap}*}\n");
         self::assertSame('bold', $loaded['content'][0]['content'][0]['marks'][0]['type']);
         $source = (new ProseMirrorToCarve(mapping: $mapping))->convert($loaded);
@@ -79,10 +77,11 @@ final class MappedAtomMarksTest extends TestCase
 
             'nodes' => [
 
-                'placeholderToken' => [
-                    'fromTree' => static fn (array $node): ?array => ($node['attrs']['classes'][0] ?? null) === 'placeholder-token'
-                ? self::EXPECTED + ['marks' => [['type' => 'italic']]] : null,
-                ],
+                'placeholderToken' => MappingEntry::custom(
+                    fromTree: static fn (Node $node): ?array => $node instanceof Span
+                        && ($node->attrs?->classes[0] ?? null) === 'placeholder-token'
+                            ? self::EXPECTED + ['marks' => [['type' => 'italic']]] : null,
+                ),
             ],
         ];
         $loaded = (new ProseMirrorRenderer(mapping: $mapping))->renderSource(self::SOURCE);

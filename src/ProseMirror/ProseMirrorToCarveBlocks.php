@@ -5,9 +5,15 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\CarveOptionError;
 
 /**
  * A cohesive part of the ProseMirror to Carve converter.
+ *
+ * @phpstan-import-type CallbackTree from \MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve
  *
  * @internal
  */
@@ -153,6 +159,7 @@ trait ProseMirrorToCarveBlocks
      */
     private function block(array $pm, string $pointer): ?array
     {
+        unset($this->mappedBlocks[$pointer]);
         $host = $this->mapping['nodes'][Kit::str($pm['type'] ?? null)] ?? null;
         $node = $host !== null ? $this->saveMapped($pm, $host, 'block', $pointer) : $this->blockOf($pm, $pointer);
 
@@ -216,18 +223,18 @@ trait ProseMirrorToCarveBlocks
         $type = Kit::str($pm['type'] ?? null);
         $content = self::content($pm);
         if ($entry->as === null) {
-            $toTree = $entry->toTree;
-            if ($toTree === null) {
-                throw new InvalidArgumentException(
-                    sprintf('ProseMirrorToCarve: the mapping of the ProseMirror node "%s" has no toTree', $type),
-                );
+            [$node, $call] = $this->mappedCallbackNode($pm, $entry, $position, $pointer);
+
+            if (($this->helperCalls[$node] ?? null) !== $call) {
+                $this->json->forget($node);
+            }
+            $encoded = $this->json->node($node);
+            $this->restoreCallbackPointers($node, $encoded);
+            if ($position === 'block' && $node instanceof BlockContent) {
+                $this->mappedBlocks[$pointer] = $node;
             }
 
-            return Kit::map($toTree($pm, [
-                'position' => $position,
-                'blocks' => fn (mixed $content): array => $this->blocks(Kit::nodes($content), $pointer),
-                'inlines' => fn (mixed $content): array => $this->inlines(Kit::nodes($content), $pointer),
-            ]));
+            return Kit::map($encoded);
         }
         $want = $position === 'block' ? 'div' : 'span';
         if ($entry->as !== $want) {
@@ -249,6 +256,50 @@ trait ProseMirrorToCarveBlocks
             'attrs' => Kit::mappedAttrs($entry, Kit::map($pm['attrs'] ?? null)),
             'children' => $position === 'block' ? $this->blocks($content, $pointer) : $this->inlines($content, $pointer),
         ];
+    }
+
+    /**
+     * Run a custom mapping with typed child helpers and a call identity for its origins.
+     *
+     * @phpstan-param CallbackTree $pm
+     *
+     * @param array<array-key, array|bool|float|int|string|null|object> $pm
+     * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
+     * @param string $position
+     * @param string $pointer
+     *
+     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     *
+     * @return array{\MarkupCarve\Carve\Ast\Node, int}
+     */
+    private function mappedCallbackNode(array $pm, MappingEntry $entry, string $position, string $pointer): array
+    {
+        $type = Kit::str($pm['type'] ?? null);
+        $toTree = $entry->toTree;
+        if ($toTree === null) {
+            throw new InvalidArgumentException(sprintf(
+                'ProseMirrorToCarve: the mapping of the ProseMirror node "%s" has no toTree',
+                $type,
+            ));
+        }
+        $previous = $this->activeMappingCall;
+        $call = ++$this->nextMappingCall;
+        $this->activeMappingCall = $call;
+        try {
+            $node = $toTree($pm, [
+                'position' => $position,
+                'blocks' => fn (array $content): array => $this->typedBlocks($content, $pointer),
+                'inlines' => fn (array $content): array => $this->typedInlines($content, $pointer),
+            ]);
+        } finally {
+            $this->activeMappingCall = $previous;
+        }
+        if (!$node instanceof Node || ($position === 'block' ? !$node instanceof BlockContent : !$node instanceof InlineContent)) {
+            throw new CarveOptionError('mapping', sprintf('toTree for "%s" must return a typed %s node, not an array', $type, $position));
+        }
+
+        return [$node, $call];
     }
 
     /**

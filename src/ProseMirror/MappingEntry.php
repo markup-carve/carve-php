@@ -7,9 +7,7 @@ namespace MarkupCarve\Carve\ProseMirror;
 use Closure;
 
 /**
- * One checked entry of the `mapping` option: declared (`as` set) or a pair of callbacks (`as` null).
- *
- * @internal
+ * One entry of the ProseMirror mapping: a declared span or div, or callbacks for a custom node.
  */
 final class MappingEntry
 {
@@ -33,5 +31,33 @@ final class MappingEntry
         public readonly bool $carve = false,
         public readonly bool $marks = false,
     ) {
+    }
+
+    /**
+     * @param string $as
+     * @param string $class
+     * @param list<string> $attributes
+     * @param bool $marks
+     * @param bool $carve
+     * @param bool $content
+     */
+    public static function declared(
+        string $as,
+        string $class,
+        array $attributes = [],
+        bool $content = false,
+        bool $carve = false,
+        bool $marks = false,
+    ): self {
+        return new self($as, $class, $attributes, $content, carve: $carve, marks: $marks);
+    }
+
+    public static function custom(
+        ?Closure $toTree = null,
+        ?Closure $fromTree = null,
+        bool $carve = false,
+        bool $marks = false,
+    ): self {
+        return new self(null, toTree: $toTree, fromTree: $fromTree, carve: $carve, marks: $marks);
     }
 }
