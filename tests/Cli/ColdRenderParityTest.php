@@ -26,6 +26,10 @@ final class ColdRenderParityTest extends TestCase
                 " | a | b ^[fn]|\n+ c | d | \n",
                 "<table>\n  <tbody>\n    <tr><td>a c</td><td>b fn d</td></tr>\n  </tbody>\n</table>\n",
             ],
+            'compact plus continuation with inline footnote' => [
+                "| a^[n] | b |\n+c | d |\n",
+                "<table>\n  <tbody>\n    <tr><td>an c</td><td>b d</td></tr>\n  </tbody>\n</table>\n",
+            ],
             'unclosed fence' => ["```\n", "<pre><code></code></pre>\n"],
         ];
     }

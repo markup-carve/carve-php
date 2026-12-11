@@ -24,7 +24,7 @@ final class SourceRoute
 
                 continue;
             }
-            if (($footnoteInBlock || str_contains($line, '^[')) && preg_match('/^\s*(?:>\s*)?\+(?:\s|\{)/', $line) === 1) {
+            if (($footnoteInBlock || str_contains($line, '^[')) && preg_match('/^\s*(?:>\s*)?\+/', $line) === 1) {
                 return false;
             }
             $footnoteInBlock = $footnoteInBlock || str_contains($line, '^[');

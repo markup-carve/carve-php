@@ -86,6 +86,8 @@ final class Carve
 
     private static ?EngineOptions $defaultParseOptions = null;
 
+    private static bool $renderStarted = false;
+
     /**
      * Parse and resolve: the tree of a source.
      *
@@ -147,8 +149,10 @@ final class Carve
      */
     public static function render(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): string
     {
+        $firstRender = !self::$renderStarted;
+        self::$renderStarted = true;
         if (
-            is_string($input) && $options === null && $host === null
+            $firstRender && is_string($input) && $options === null && $host === null
             && (!str_contains($input, '+') || SourceRoute::internal($input))
         ) {
             return Engine::toHtml($input);
