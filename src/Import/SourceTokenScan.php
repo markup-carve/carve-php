@@ -403,22 +403,23 @@ final class SourceTokenScan
             return;
         }
         if ($tag === 'body') {
-            $this->endDocumentOwner('body', $end);
+            $this->endDocumentOwner('body', $start, $end);
             $this->bodyTerminalClosed = true;
 
             return;
         }
         if (!$this->bodyTerminalClosed) {
-            $this->endDocumentOwner('body', $start);
+            $this->endDocumentOwner('body', $start, $start);
         }
-        $this->endDocumentOwner('html', $end);
+        $this->endDocumentOwner('html', $start, $end);
     }
 
-    private function endDocumentOwner(string $tag, int $end): void
+    private function endDocumentOwner(string $tag, int $start, int $end): void
     {
         foreach (array_reverse($this->byTag[$tag] ?? []) as [$id, $index]) {
             if (isset($this->active[$id])) {
                 $this->tokens[$tag][4 * $index + 2] = $end;
+                $this->tokens[$tag][4 * $index + 3] = $start;
 
                 return;
             }
@@ -427,7 +428,7 @@ final class SourceTokenScan
 
     private function terminalDocumentTail(int $end): bool
     {
-        return preg_match('/\A(?:\s|<!--.*?-->|<\/html\s*>)*\z/is', substr($this->html, $end)) === 1;
+        return preg_match('/\A(?:\s|<!--.*?-->|<!doctype[^>]*>|<\/html\s*>)*\z/is', substr($this->html, $end)) === 1;
     }
 
     private function close(string $tag, int $start, int $end): void

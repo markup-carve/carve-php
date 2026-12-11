@@ -391,8 +391,13 @@ final class SourceLocations
                 $node->sourceCloseStart = min($node->sourceCloseStart, $next);
                 $next = min($next, $node->sourceStart);
             }
-            $childLimit = $node->contentStart >= 0 && $node->sourceCloseStart >= $node->contentStart
-                ? min($limit, $node->sourceCloseStart) : $limit;
+            $childLimit = $limit;
+            if (
+                !in_array($node->tag(), ['html', 'body'], true)
+                && $node->contentStart >= 0 && $node->sourceCloseStart >= $node->contentStart
+            ) {
+                $childLimit = min($limit, $node->sourceCloseStart);
+            }
             $childFirst = self::bound($node->children, $childLimit, $popEnds);
             $contentFirst = self::bound($node->content ?? [], $childLimit, $popEnds);
             $popEnds->end($node);

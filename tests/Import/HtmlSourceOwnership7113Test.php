@@ -58,8 +58,20 @@ final class HtmlSourceOwnership7113Test extends TestCase
             '<html><body onclick=x>x</body></html><!--c-->', 'import-attribute-dropped', 'body', 6, 30,
         ];
 
+        yield 'body closer before ignored doctype' => [
+            '<html><body onclick=x>x</body><!doctype x></html>', 'import-attribute-dropped', 'body', 6, 30,
+        ];
+
+        yield 'duplicate body closer follows reference importer' => [
+            '<html><body onclick=x>x</body></body></html>', 'import-attribute-dropped', 'body', 6, 37,
+        ];
+
         yield 'html closer bounds unclosed body' => [
             '<html><body onclick=x>x</html>', 'import-attribute-dropped', 'body', 6, 23,
+        ];
+
+        yield 'document closer bounds text' => [
+            '<html><body> &amp; </body></html>', 'import-whitespace-normalized', '#text', 12, 19,
         ];
 
         yield 'foreign font breakout' => [
