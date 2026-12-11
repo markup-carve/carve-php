@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\CarveOptionError;
 
 /**
@@ -51,14 +52,18 @@ trait ProseMirrorToCarveBlocks
             if ((self::STOCK[$type][$attribute] ?? null) === $value) {
                 continue;
             }
-            $this->ignored[] = ['path' => $path, 'type' => $type, 'attribute' => $attribute, 'value' => $value];
+            $this->ignored[] = new IgnoredAttribute($path, $type, (string)$attribute, new JsonValue(
+                json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            ));
         }
         // A `^` below a cell of more than one column joins nothing (C2-B-172), so such a cell keeps only its columns.
         if (
             in_array($type, ['tableCell', 'tableHeader'], true)
             && Kit::spanCount($attrs['colspan'] ?? null) > 1 && Kit::spanCount($attrs['rowspan'] ?? null) > 1
         ) {
-            $this->ignored[] = ['path' => $path, 'type' => $type, 'attribute' => 'rowspan', 'value' => $attrs['rowspan']];
+            $this->ignored[] = new IgnoredAttribute($path, $type, 'rowspan', new JsonValue(
+                json_encode($attrs['rowspan'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            ));
         }
         foreach (Kit::nodes($pm['marks'] ?? null) as $index => $mark) {
             $this->collectIgnored($mark, $path . '/marks/' . $index, true);
@@ -81,7 +86,7 @@ trait ProseMirrorToCarveBlocks
     {
         $host = $this->mapping[$mark ? 'marks' : 'nodes'][$type] ?? null;
         if ($host !== null) {
-            return $host->attributes ?? array_map('strval', array_keys($attrs));
+            return $host->attributes ?? array_values(array_diff(array_keys($attrs), $host->ignoredAttributes));
         }
         $read = self::READ[$type] ?? [];
 

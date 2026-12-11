@@ -315,6 +315,19 @@ trait PassesStageBLosses
             return;
         }
         $caret = $hasCaret ? $this->missingCaretEscapes($group) : [];
+        if ($caret !== [] && (!$pairMark || $this->w->pairEscapes($group) === [])) {
+            $lines = $this->batchCaretLines($caret);
+            if ($lines !== null) {
+                $original = $this->w->lines;
+                $this->w->lines = $lines;
+                if ($this->stageBReadsBack($group, $first)) {
+                    $this->w->roundState()->addEscapes($caret);
+
+                    return;
+                }
+                $this->w->lines = $original;
+            }
+        }
         for ($round = 0; $round < self::MAX_PAIR_ROUNDS; $round++) {
             $asked = $pairMark ? $this->w->pairEscapes($group) : [];
             if ($round === 0) {
@@ -334,6 +347,53 @@ trait PassesStageBLosses
 
             return;
         }
+    }
+
+    /**
+     * C2-W-146 caret escapes only add backslashes before the text at their recorded starts. Make one candidate from
+     * those positions instead of writing the group once per repair. A missing or changed range uses the usual write.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $caret
+     *
+     * @return list<string>|null
+     */
+    private function batchCaretLines(array $caret): ?array
+    {
+        $candidate = $this->w->groupCandidate;
+        if ($candidate === null || !is_array($candidate['ranges'] ?? null) || !isset($candidate['source'])) {
+            return null;
+        }
+        $source = implode("\n", $this->w->lines);
+        $recorded = $candidate['source'];
+        if (!is_string($recorded) || ($recorded !== $source && $recorded !== $source . "\n")) {
+            return null;
+        }
+        $places = [];
+        foreach ($caret as $escape) {
+            if ($escape->at !== 0 || preg_match('~^/children/(\d+)(.*)$~', $escape->node->path, $match) !== 1) {
+                return null;
+            }
+            $index = (int)$match[1] - $this->w->groupFirst;
+            $path = '/children/' . $index . $match[2];
+            $range = $candidate['ranges'][$path] ?? null;
+            if ($index < 0 || !is_array($range) || !is_int($range[0] ?? null)) {
+                return null;
+            }
+            $at = $range[0];
+            if (($source[$at] ?? null) !== '^' || ($at > 0 && $source[$at - 1] === '\\')) {
+                return null;
+            }
+            $places[$at] = true;
+        }
+        ksort($places, SORT_NUMERIC);
+        $repaired = '';
+        $from = 0;
+        foreach ($places as $at => $_) {
+            $repaired .= substr($source, $from, $at - $from) . '\\';
+            $from = $at;
+        }
+
+        return explode("\n", $repaired . substr($source, $from));
     }
 
     /**

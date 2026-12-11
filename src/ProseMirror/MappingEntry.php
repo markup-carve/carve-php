@@ -20,6 +20,7 @@ final class MappingEntry
      * @param \Closure|null $fromTree
      * @param bool $carve Whether the host node type has a `carve` attribute, so a top-level node keeps its place.
      * @param bool $marks Whether a mapped inline atom inherits surrounding marks.
+     * @param list<string> $ignoredAttributes Editor attributes intentionally omitted from the saved tree.
      */
     public function __construct(
         public readonly ?Placement $as,
@@ -30,6 +31,7 @@ final class MappingEntry
         public readonly ?Closure $fromTree = null,
         public readonly bool $carve = false,
         public readonly bool $marks = false,
+        public readonly array $ignoredAttributes = [],
     ) {
     }
 
@@ -40,6 +42,7 @@ final class MappingEntry
      * @param bool $marks
      * @param bool $carve
      * @param bool $content
+     * @param list<string> $ignoredAttributes
      */
     public static function declared(
         Placement $as,
@@ -48,16 +51,25 @@ final class MappingEntry
         bool $content = false,
         bool $carve = false,
         bool $marks = false,
+        array $ignoredAttributes = [],
     ): self {
-        return new self($as, $class, $attributes, $content, carve: $carve, marks: $marks);
+        return new self($as, $class, $attributes, $content, carve: $carve, marks: $marks, ignoredAttributes: $ignoredAttributes);
     }
 
+    /**
+     * @param \Closure|null $toTree
+     * @param \Closure|null $fromTree
+     * @param bool $carve
+     * @param bool $marks
+     * @param list<string> $ignoredAttributes
+     */
     public static function custom(
         ?Closure $toTree = null,
         ?Closure $fromTree = null,
         bool $carve = false,
         bool $marks = false,
+        array $ignoredAttributes = [],
     ): self {
-        return new self(null, toTree: $toTree, fromTree: $fromTree, carve: $carve, marks: $marks);
+        return new self(null, toTree: $toTree, fromTree: $fromTree, carve: $carve, marks: $marks, ignoredAttributes: $ignoredAttributes);
     }
 }
