@@ -111,6 +111,29 @@ final class TreeReaderArrayTest extends TestCase
         }
     }
 
+    public function testNonListChildrenHaveTheSameErrorAsTheJsonReader(): void
+    {
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [1 => ['type' => 'paragraph', 'children' => []], 0 => ['type' => 'paragraph', 'children' => []]],
+        ];
+        try {
+            TreeReader::document(Kit::encode($tree));
+            self::fail('JSON reader accepted a non-list child field');
+        } catch (CarveTreeError $expected) {
+        }
+        try {
+            (new TreeReader())->documentFromArray($tree);
+            self::fail('Array reader accepted a non-list child field');
+        } catch (CarveTreeError $actual) {
+            self::assertSame(
+                [$expected::class, $expected->reason, $expected->path, $expected->getMessage()],
+                [$actual::class, $actual->reason, $actual->path, $actual->getMessage()],
+            );
+        }
+    }
+
     /**
      * Keep empty objects distinguishable from lists, as the bridge does.
      *

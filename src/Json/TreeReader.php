@@ -169,6 +169,7 @@ final class TreeReader
         if (
             !is_string($tree['type'] ?? null) || !isset(self::DOCUMENT_TYPE[$tree['type']])
             || isset($tree['extensions']) || $options !== [] || TreeDepth::exceeds($tree)
+            || !self::validUtf8Tree($tree)
         ) {
             return $this->documentViaJson($tree, $options);
         }
@@ -310,6 +311,34 @@ final class TreeReader
         }
 
         return $out;
+    }
+
+    /**
+     * JSON encoding rejects malformed UTF-8 even in unused data and object keys. Check those bytes before the
+     * direct path consumes the tree, including values represented as decoded JSON objects.
+     *
+     * @param array<string, DecodedValue> $tree
+     */
+    private static function validUtf8Tree(array $tree): bool
+    {
+        $pending = [$tree];
+        while ($pending !== []) {
+            $current = array_pop($pending);
+            $fields = $current instanceof stdClass ? get_object_vars($current) : $current;
+            foreach ($fields as $key => $value) {
+                if (is_string($key) && !mb_check_encoding($key, 'UTF-8')) {
+                    return false;
+                }
+                if (is_string($value) && !mb_check_encoding($value, 'UTF-8')) {
+                    return false;
+                }
+                if (is_array($value) || $value instanceof stdClass) {
+                    $pending[] = $value;
+                }
+            }
+        }
+
+        return true;
     }
 
     /**

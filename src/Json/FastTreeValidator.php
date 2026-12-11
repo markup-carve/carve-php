@@ -298,7 +298,8 @@ final class FastTreeValidator
             $types = $rule->items instanceof stdClass ? $this->nodeTypes($rule->items) : null;
             if ($types !== null) {
                 if (
-                    !is_array($value) || (isset($rule->minItems) && count($value) < $rule->minItems)
+                    !is_array($value) || !array_is_list($value)
+                    || (isset($rule->minItems) && count($value) < $rule->minItems)
                     || (isset($rule->maxItems) && count($value) > $rule->maxItems)
                 ) {
                     return false;
