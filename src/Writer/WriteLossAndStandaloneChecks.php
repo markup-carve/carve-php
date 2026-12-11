@@ -109,6 +109,7 @@ trait WriteLossAndStandaloneChecks
         $this->text->suppliedTree = $supplied;
         $records = [];
         $this->lossyRanges = null;
+        $this->localRanges = null;
         try {
             if ($this->inGroups || !$risk) {
                 $this->keepLossyRanges = !$this->inGroups;
@@ -122,6 +123,7 @@ trait WriteLossAndStandaloneChecks
         }
         if ($records !== []) {
             $this->lossyRanges = $records[0];
+            $this->localRanges = $records[0];
         }
         $this->firstUndecided ??= $local[2];
 

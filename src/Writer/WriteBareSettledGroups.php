@@ -19,15 +19,16 @@ trait WriteBareSettledGroups
     /**
      * The groups a pass would keep in their bare form, by the index of their first block. A pass writes its group bare
      * and keeps that form where it reads back as the group and the lint step (C2-W-146) asks for no pair or caret escape.
-     * A group settles so where its blocks are `plain()`, its text takes no pair escape and holds no caret, and the one
-     * read-back of the whole bare form gives, inside the group's own bytes, blocks that print as the group's (the first
-     * equality of a pass's `writerEqual`).
+     * A group settles so where its blocks are `plain()`, its text takes no pair escape and holds no caret, and one
+     * read-back of a whole form gives, inside the group's own bytes, blocks that print as the group's (the first equality
+     * of a pass's `writerEqual`). That form is the local write where it writes the group as the bare form does: its
+     * escapes elsewhere keep a neighbor that misreads bare from taking the group in, as for a pass that reads it alone.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
-     * @param string $bare
-     * @param array<int, GroupRange> $ranges
+     * @param array{string, array<int, GroupRange>} $bareForm The bare form and its groups.
+     * @param array{string, array<int, GroupRange>} $readForm The form to read back, the bare form or the local write.
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes The blocks of the passes' mirror of the tree.
      *
      * @return array<int, true>
@@ -36,8 +37,8 @@ trait WriteBareSettledGroups
         AstNode $tree,
         ?Layout $layout,
         array $options,
-        string $bare,
-        array $ranges,
+        array $bareForm,
+        array $readForm,
         array $nodes,
     ): array {
         $children = $this->nodeRead->childList($tree);
@@ -48,16 +49,27 @@ trait WriteBareSettledGroups
         foreach (array_keys(Text::treePairOpeners($tree, [])) as $path) {
             $paired[(int)explode('/', (string)$path)[2]] = true;
         }
+        [$bare, $ranges] = $bareForm;
+        [$source, $readRanges] = $readForm;
+        $readAt = [];
+        foreach ($readRanges as $range) {
+            $readAt[$range[0]] = $range;
+        }
         $candidates = [];
         foreach ($ranges as $range) {
-            if ($this->settlesBare($children, $range, substr($bare, $range[2], $range[3] - $range[2]), $paired)) {
-                $candidates[] = $range;
+            $form = substr($bare, $range[2], $range[3] - $range[2]);
+            $read = $readAt[$range[0]] ?? null;
+            if (
+                $read !== null && $read[1] === $range[1] && substr($source, $read[2], $read[3] - $read[2]) === $form
+                && $this->settlesBare($children, $range, $form, $paired)
+            ) {
+                $candidates[] = $read;
             }
         }
         if ($candidates === []) {
             return [];
         }
-        $read = $this->compare->read($bare, $options);
+        $read = $this->compare->read($source, $options);
         $readBlocks = $this->nodeRead->childList($read);
         $spans = $this->readBlockSpans($readBlocks);
         if ($spans === null) {

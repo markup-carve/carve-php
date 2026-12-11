@@ -600,12 +600,16 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
-     * Keeps the source and group ranges of a write that reports a loss, for `unspelledRepair()`.
+     * Keeps the source and group ranges of the write, and of one that reports a loss for `unspelledRepair()`.
      */
     private function keepRanges(bool $keep, State $w, string $joined, string $source): void
     {
-        if ($keep && $w->losses !== []) {
-            $this->lossyRanges = [$source, $this->groupRanges($w, $joined, $source)];
+        if (!$keep) {
+            return;
+        }
+        $this->localRanges = [$source, $this->groupRanges($w, $joined, $source)];
+        if ($w->losses !== []) {
+            $this->lossyRanges = $this->localRanges;
         }
     }
 }

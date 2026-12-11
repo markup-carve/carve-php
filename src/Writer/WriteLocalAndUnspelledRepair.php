@@ -345,6 +345,8 @@ trait WriteLocalAndUnspelledRepair
      *   that loses only nodes with no spelling and the paths it marked, whose groups `unspelledSettled()` may keep bare.
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, array<int, true>|null}|null $form A source with its
      *   group ranges and the groups, by first block, that keep their range in it; the bare write is not made.
+     * @param array{string, array<int, array{int, int, int, int, bool}>}|null $localForm The local write and its groups,
+     *   whose read-back settles the groups it writes as the bare form does.
      *
      * @return array{string, bool, bool, string|null} The source, whether a group lost a node or field, whether one
      *   refused, and the source where every lossy group takes its authored source (null unless each one reads back so).
@@ -356,6 +358,7 @@ trait WriteLocalAndUnspelledRepair
         array &$losses = [],
         ?array $local = null,
         ?array $form = null,
+        ?array $localForm = null,
     ): array {
         $ranges = null;
         if ($form !== null) {
@@ -375,7 +378,7 @@ trait WriteLocalAndUnspelledRepair
         if ($ranges !== null) {
             $settled ??= $local !== null
                 ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
-                : $this->bareSettledGroups($tree, $layout, $options, $bare, $ranges, $nodes);
+                : $this->bareSettledGroups($tree, $layout, $options, [$bare, $ranges], $localForm ?? [$bare, $ranges], $nodes);
         }
         $settled ??= [];
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
@@ -596,6 +599,7 @@ trait WriteLocalAndUnspelledRepair
      * @param string|null $parsed
      * @param array<string, array<int>> $removed The trailing blanks the compare trimmed from the tree.
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, bool}|null $plainBare
+     * @param array{string, array<int, array{int, int, int, int, bool}>}|null $localForm The local write and its groups.
      */
     private function passesResult(
         AstNode $tree,
@@ -604,6 +608,7 @@ trait WriteLocalAndUnspelledRepair
         ?string $parsed,
         array $removed = [],
         ?array $plainBare = null,
+        ?array $localForm = null,
     ): WriteResult|string {
         $losses = [];
         $form = null;
@@ -612,7 +617,7 @@ trait WriteLocalAndUnspelledRepair
             [$bare, $ranges, $this->bareRepaired] = $plainBare;
             $form = [$bare, $ranges, null];
         }
-        [$repaired, $lost, $refused] = $this->passesRepair($tree, $layout, $options, $losses, null, $form);
+        [$repaired, $lost, $refused] = $this->passesRepair($tree, $layout, $options, $losses, null, $form, $localForm);
         if (!$lost) {
             return $repaired;
         }

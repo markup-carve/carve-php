@@ -230,6 +230,13 @@ final class WriteSession
     private ?array $lossyRanges = null;
 
     /**
+     * The source and group ranges of the last `firstWrite()`, which the Stage B passes settle groups from.
+     *
+     * @var array{string, array<int, array{int, int, int, int, bool}>|null}|null
+     */
+    private ?array $localRanges = null;
+
+    /**
      * Whether the current check writes the groups of `checkedGroups()` alone.
      */
     private bool $inGroups = false;
