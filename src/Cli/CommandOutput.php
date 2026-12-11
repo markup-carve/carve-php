@@ -12,7 +12,7 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Extension\Bundle;
-use MarkupCarve\Carve\Html\SimpleParagraph;
+use MarkupCarve\Carve\Html\SmallSource;
 use MarkupCarve\Carve\Include\ArrayFileResolver;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -127,7 +127,7 @@ trait CommandOutput
             && !(str_contains($input, '{{') && str_contains($input, '}}'))
             && !str_contains($input, '+')
         ) {
-            $plain = strpbrk($input, '*~|!()=') === false ? (new SimpleParagraph())->render($input) : null;
+            $plain = (new SmallSource())->render($input);
             $result = $plain === null ? Engine::renderWithDiagnostics($input) : new RenderResult($plain, []);
         } else {
             $typed = new CliOptions($options, CliOptions::RENDER);
