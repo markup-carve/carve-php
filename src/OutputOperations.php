@@ -95,6 +95,7 @@ trait OutputOperations
         if (
             $unselected && $opts->extensions === [] && !$opts->xhtml && !$opts->stripAuthoredStyle
             && (ltrim($source, " \t\r\n")[0] ?? '') !== ':'
+            && !str_contains($source, '^') && !str_contains($source, '<')
         ) {
             $html = CoreLayout::render($source);
             if ($html !== null) {

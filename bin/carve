@@ -3,6 +3,7 @@
 
 declare(strict_types=1);
 
+use MarkupCarve\Carve\Cli\ColdRenderCommand;
 use MarkupCarve\Carve\Cli\Command;
 use MarkupCarve\Carve\Cli\ImportCommand;
 
@@ -13,6 +14,22 @@ $args = array_slice($argv, 1);
 // Import skips the general command class, which it does not need and which costs a cold call more to compile.
 if (($args[0] ?? null) === 'import' && !in_array('--version', $args, true) && !in_array('--help', $args, true)) {
     exit(ImportCommand::main(array_slice($args, 1), STDIN, STDOUT, STDERR));
+}
+
+if (count($args) === 1 && ($args[0][0] ?? '-') !== '-' && is_file($args[0])) {
+    $start = @file_get_contents($args[0], false, null, 0, 512);
+    if ($start !== false && !str_contains($start, '^') && !str_contains($start, '<')) {
+        $source = @file_get_contents($args[0]);
+        if (
+            $source !== false && !str_contains($source, '^') && !str_contains($source, '<')
+            && (str_contains($source, '{{') || in_array($source[0] ?? '', ['-', '|'], true))
+        ) {
+            $cold = (new ColdRenderCommand())->tryFile($args[0], $source, STDOUT);
+            if ($cold !== null) {
+                exit($cold);
+            }
+        }
+    }
 }
 
 exit(Command::main($args, STDIN, STDOUT, STDERR));

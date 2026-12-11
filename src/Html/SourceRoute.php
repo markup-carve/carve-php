@@ -51,10 +51,13 @@ final class SourceRoute
         if (str_contains($source, '{{') && str_contains($source, '}}')) {
             return null;
         }
-        if (($source[0] ?? '') === '|') {
-            $table = CoreLayout::render($source);
-            if ($table !== null) {
-                return $table;
+        if (($source[0] ?? '') === '|' && $strict) {
+            return CoreLayout::render($source) ?? (new SmallSource())->render($source, true);
+        }
+        if (!$strict && !str_contains($source, '^') && !str_contains($source, '<')) {
+            $core = CoreLayout::render($source);
+            if ($core !== null) {
+                return $core;
             }
         }
 
