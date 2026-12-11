@@ -47,6 +47,10 @@ final class GfmTableShadows
 
                 continue;
             }
+            $indented = preg_match('/^(?: {4}|\t)/', $line) === 1;
+            if ($indented && !$previousParagraph) {
+                continue;
+            }
             if ($previousParagraph && preg_match('/^(?: {0,3}>[ \t]?)* {4,}\[\^([^\]\n]*\|[^\]\n]*)\]:/u', $line, $match)) {
                 $folded = GfmNotes::fold($match[1]);
                 if (!isset($this->keys[$folded])) {

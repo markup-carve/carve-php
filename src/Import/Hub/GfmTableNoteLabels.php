@@ -47,7 +47,7 @@ final class GfmTableNoteLabels
             $lines[] = ['text' => (string)preg_replace('/\r$/', '', $text), 'start' => $start, 'code' => false, 'raw' => false];
             $start += strlen($text) + 1;
         }
-        if (!preg_match('/[<`~]/', $input) && !str_contains($input, '    ')) {
+        if (!preg_match('/[<`~\t]/', $input) && !str_contains($input, '    ')) {
             return $lines;
         }
         $marker = '';

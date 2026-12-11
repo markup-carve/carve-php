@@ -45,4 +45,18 @@ final class GfmTableShadowResolutionTest extends TestCase
         $expected = "```=html\n<div>\n    [^a|b]: fake\n</div>\n```\n\n|= T\\[^a\\|b] |\n";
         self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
     }
+
+    public function testIndentedCodeKeepsLiteralLabel(): void
+    {
+        $input = "    x\n    [^a|b]: fake\n\n| T[^a\\|b] |\n|---|\n";
+        $expected = "```\nx\n[^a|b]: fake\n```\n\n|= T\\[^a\\|b] |\n";
+        self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
+    }
+
+    public function testTabIndentedCodeDoesNotReserveNoteKey(): void
+    {
+        $input = "\t[^a%7Cb]: fake\n\n[^a|b]: real\n\n| T[^a\\|b] |\n|---|\n";
+        $expected = "```\n[^a%7Cb]: fake\n```\n\n|= T[^a%7Cb] |\n\n[^a%7Cb]: real\n";
+        self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
+    }
 }
