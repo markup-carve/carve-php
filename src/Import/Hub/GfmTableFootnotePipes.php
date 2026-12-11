@@ -14,13 +14,14 @@ use Closure;
  */
 final class GfmTableFootnotePipes
 {
-    public static function protect(string $input): string
+    public static function protect(string $input, Sink $sink): string
     {
         if (!str_contains($input, '\\|') || !str_contains($input, '[^')) {
             return $input;
         }
         $lines = explode("\n", $input);
         [$definitions, $ignored] = self::sourceContext($lines);
+        $shadows = new GfmTableShadows($input);
         $decoded = null;
         $resolves = static function (string $label) use ($input, &$decoded): bool {
             // A cell call whose decoded label names a definition resolves to it (carve#7386).
@@ -43,9 +44,12 @@ final class GfmTableFootnotePipes
                 $table = false;
             }
             if ($table && !self::separator($content)) {
-                $lines[$index] = self::cell($line, $definitions, $resolves);
+                $lines[$index] = self::cell($line, $definitions, $resolves, $shadows->keyFor(...));
             }
         }
+
+        $shadows->replaceDefinitions($lines);
+        $sink->tableShadowRestore = $shadows->restorations();
 
         return implode("\n", $lines);
     }
@@ -68,19 +72,24 @@ final class GfmTableFootnotePipes
      * @param string $line
      * @param array<string, bool> $definitions
      * @param \Closure(string): bool $resolves
+     * @param \Closure(string): ?string $shadowKey
      */
-    private static function cell(string $line, array $definitions, Closure $resolves): string
+    private static function cell(string $line, array $definitions, Closure $resolves, Closure $shadowKey): string
     {
         // Consume complete code spans first; their bracket text must remain literal.
         $pattern = '/(?<!\\\\)(?:\\\\\\\\)*\K(?<!`)(`+)(?!`).*?\1(?!`)|\[\^([^\]\r\n]*\\\\\|[^\]\r\n]*)\]/';
 
-        return preg_replace_callback($pattern, static function (array $match) use ($definitions, $resolves): string {
+        return preg_replace_callback($pattern, static function (array $match) use ($definitions, $resolves, $shadowKey): string {
             $label = $match[2] ?? '';
+            $shadow = $label === '' ? null : $shadowKey($label);
+            if ($shadow !== null) {
+                return '[^' . $shadow . ']';
+            }
             if ($label === '' || isset($definitions[GfmNotes::fold($label)]) || $resolves($label)) {
                 return $match[0];
             }
 
-            return '[^' . str_replace('\\|', '&#124;', $match[2]) . ']';
+            return '[^' . str_replace('\\|', '%7C', $match[2]) . ']';
         }, $line) ?? $line;
     }
 

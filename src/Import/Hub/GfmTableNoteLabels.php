@@ -23,7 +23,7 @@ final class GfmTableNoteLabels
     ];
 
     /**
-     * @return array<string, true> Folded labels.
+     * @return array<string, string> First authored label by folded label.
      */
     public static function of(string $input): array
     {
@@ -59,7 +59,7 @@ final class GfmTableNoteLabels
             if ($depth < $fenceDepth) {
                 $marker = '';
             }
-            $indented = preg_match('/^ {4}/', self::quoteContent($line['text'])) === 1;
+            $indented = preg_match('/^(?: {4}|\t)/', self::quoteContent($line['text'])) === 1;
             $text = self::tableLine($line['text']);
             $run = !$indented && preg_match('/^(`{3,}|~{3,})/', $text, $match) ? $match[1] : null;
             $line['code'] = $marker !== '' || $run !== null || $indented;
@@ -172,18 +172,19 @@ final class GfmTableNoteLabels
      * @param array<int, array{text: string, start: int, code: bool, raw: bool}> $lines
      * @param array<int, true> $rows
      *
-     * @return array<string, true>
+     * @return array<string, string>
      */
     private static function definitions(array $lines, array $rows): array
     {
         $labels = [];
         foreach ($lines as $line) {
-            if ($line['code'] || $line['raw'] || isset($rows[$line['start']])) {
+            $content = self::tableLine($line['text']);
+            if ($line['code'] || $line['raw'] || isset($rows[$line['start']]) || $content === '') {
                 continue;
             }
-            // A footnote definition interrupts a paragraph, so no paragraph state applies (carve#7386).
-            if (preg_match('/^ {0,3}\[\^([^\]\n]+)\]:/u', self::tableLine($line['text']), $match)) {
-                $labels[GfmNotes::fold($match[1])] = true;
+            // A GFM note definition can interrupt a paragraph (carve#7386).
+            if (preg_match('/^ {0,3}\[\^([^\]\n]+)\]:/u', $content, $match)) {
+                $labels[GfmNotes::fold($match[1])] ??= $match[1];
             }
         }
 

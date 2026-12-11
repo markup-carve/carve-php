@@ -140,7 +140,7 @@ final class HubImporter
         $options = ['rawHtml' => true] + array_intersect_key($options, array_flip(['strictLosses', 'allowLosses', 'maxLosses']));
 
         try {
-            return HtmlImporter::import(
+            $result = HtmlImporter::import(
                 $html,
                 $options,
                 prepare: static function (HtmlNode $root) use ($format, $fencedDivs, $attributes, $sink, $input, &$carrierState): void {
@@ -205,6 +205,8 @@ final class HubImporter
                     );
                 },
             );
+
+            return $sink->restoreTableShadows($result);
         } catch (ImportInputError $e) {
             throw $e->withFrom($format);
         }
