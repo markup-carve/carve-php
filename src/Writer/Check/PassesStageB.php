@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Writer\RoundTrace;
 
 /**
  * C2-W-088 Stage B (carve#6579): one bare comparison, one complete candidate with the C2-W-125 table rows, one verify
@@ -14,6 +15,114 @@ use MarkupCarve\Carve\Ast\NodeType;
  */
 trait PassesStageB
 {
+    /**
+     * C2-W-088: a group's bare source supplied by the outer writer is already its first candidate. When that group's
+     * read-back holds, only C2-W-146 caret and pair escapes remain. Place caret escapes from read-back text positions
+     * together; a pair, uncertain position or failed verification takes the ordinary Stage B pass.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param string $bare
+     */
+    public function settleBareGroup(array $group, string $bare, bool $first): bool
+    {
+        if (RoundTrace::$hook !== null || $bare === '') {
+            return false;
+        }
+        $w = $this->w;
+        $chars = $w->shared->chars;
+        $rewritten = $w->shared->rewritten;
+        $w->group = $group;
+        $source = ($first ? '' : "\n") . $bare . "\n";
+        $w->shared->rewritten += strlen($source);
+        $read = Compare::parseChunk($w, $source);
+        $settled = $w->roundState()->groupEqual($group, $read->children());
+        if ($settled && !$w->exhausted() && $w->pairEscapes($group) === []) {
+            $caret = $this->missingCaretEscapes($group);
+            $candidate = $this->bareCaretCandidate($read->children(), $caret, $source);
+            if ($candidate !== null) {
+                $w->shared->rewritten += strlen($candidate) - strlen($source);
+                $w->parsed = $candidate === $source ? $read : Compare::parseChunk($w, $candidate);
+                if (!$w->exhausted() && $w->roundState()->groupEqual($group, $w->parsed->children())) {
+                    $body = substr($candidate, $first ? 0 : 1, -1);
+                    $w->lines = explode("\n", $body);
+                    $w->roundState()->addEscapes($caret);
+
+                    return true;
+                }
+            }
+        }
+        $w->shared->chars = $chars;
+        $w->shared->rewritten = $rewritten;
+        $w->parsed = null;
+
+        return false;
+    }
+
+    /**
+     * Insert the carets by the positions of their equal read-back text nodes. The mirror paths identify only the
+     * requested nodes, so this does not materialize every descendant of a large group.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $read
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $caret
+     * @param string $source
+     */
+    private function bareCaretCandidate(array $read, array $caret, string $source): ?string
+    {
+        if ($caret === []) {
+            return $source;
+        }
+        $places = [];
+        foreach ($caret as $escape) {
+            if ($escape->at !== 0 || preg_match('~^/children/(\d+)((?:/children/\d+)*)$~', $escape->node->path, $match) !== 1) {
+                return null;
+            }
+            $block = (int)$match[1] - $this->w->groupFirst;
+            $actual = $read[$block] ?? null;
+            if ($actual === null) {
+                return null;
+            }
+            $steps = explode('/', trim($match[2], '/'));
+            $stepCount = count($steps);
+            for ($step = 0; $step + 1 < $stepCount; $step += 2) {
+                if ($steps[$step] !== 'children') {
+                    return null;
+                }
+                $actual = $actual->children()[(int)$steps[$step + 1]] ?? null;
+                if ($actual === null) {
+                    return null;
+                }
+            }
+            $start = $actual->start;
+            if (
+                $actual->kind !== NodeType::Text || $actual->value !== $escape->node->value || $start === null
+                || ($source[$start] ?? null) !== '^' || ($start > 0 && $source[$start - 1] === '\\')
+            ) {
+                return null;
+            }
+            $places[$start] = true;
+        }
+
+        return count($places) === count($caret) ? $this->insertCaretEscapes($source, $places) : null;
+    }
+
+    /**
+     * @param string $source
+     * @param array<int, true> $places
+     */
+    private function insertCaretEscapes(string $source, array $places): string
+    {
+        ksort($places, SORT_NUMERIC);
+        $candidate = '';
+        $from = 0;
+        foreach ($places as $at => $_) {
+            $candidate .= substr($source, $from, $at - $from) . '\\';
+            $from = $at;
+        }
+
+        return $candidate . substr($source, $from);
+    }
+
     /**
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group

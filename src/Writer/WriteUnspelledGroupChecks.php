@@ -699,6 +699,7 @@ trait WriteUnspelledGroupChecks
      *   is written first.
      * @param string|null $authored
      * @param array{int|null, int|null} $span
+     * @param string $bare
      *
      * @return list<string>|null
      */
@@ -710,12 +711,16 @@ trait WriteUnspelledGroupChecks
         array $at,
         ?string $authored,
         array $span,
+        string $bare,
     ): ?array {
         [$index, $bytes, $lead] = $at;
         $chars = $w->shared->chars;
         $rewritten = $w->shared->rewritten;
         $key = $memo->key($group, $lead, $index, $bytes);
         if ($memo->replay($key, $w)) {
+            return null;
+        }
+        if ($w->passes()->settleBareGroup($group, $bare, $lead)) {
             return null;
         }
         $w->passes()->writeGroup($document, $group, $lead);
