@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use MarkupCarve\Carve\Writer\CompareSession;
 use MarkupCarve\Carve\Writer\PlainReadbackProof;
@@ -51,6 +52,46 @@ final class PlainReadbackProofTest extends TestCase
         $tree = $bridge->toTree($input);
 
         self::assertFalse((new PlainReadbackProof())->proves($tree, $bridge->convert($input)));
+    }
+
+    public function testEditorTablesAndNestedListsWithCodeReadBack(): void
+    {
+        $proof = new PlainReadbackProof();
+        $compare = new CompareSession(new TextWriteContext());
+        $renderer = new ProseMirrorRenderer();
+        $bridge = new ProseMirrorToCarve();
+        for ($variant = 0; $variant < 1000; $variant++) {
+            if ($variant % 2 === 0) {
+                $columns = 2 + $variant % 3;
+                $source = '|= ' . implode(' |= ', array_map(
+                    static fn (int $at): string => 'H' . $at,
+                    range(0, $columns - 1),
+                )) . " |\n";
+                for ($row = 0; $row < 1 + $variant % 4; $row++) {
+                    $cells = [];
+                    for ($column = 0; $column < $columns; $column++) {
+                        $cells[] = match ($column % 3) {
+                            0 => 'r' . $row,
+                            1 => '*v' . $variant . '*',
+                            default => '`c' . $column . '`',
+                        };
+                    }
+                    $source .= '| ' . implode(' | ', $cells) . " |\n";
+                }
+            } else {
+                $source = "- item A *bold* `code`\n";
+                for ($depth = 1; $depth <= 1 + $variant % 3; $depth++) {
+                    $source .= str_repeat('  ', $depth) . "- nested $depth\n";
+                }
+                $source .= "- item B\n";
+            }
+            $input = $renderer->renderJson(Carve::parse($source));
+            $tree = $bridge->toTree($input);
+            $written = $bridge->convert($input);
+            self::assertTrue($proof->proves($tree, $written), (string)$variant);
+            $read = Carve::parse($written);
+            self::assertSame($compare->fingerprint($tree), $compare->fingerprint($read), (string)$variant);
+        }
     }
 
     /**
