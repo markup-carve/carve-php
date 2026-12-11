@@ -75,7 +75,7 @@ final class FootnoteRenderer implements NodeRendererInterface
         if ($node instanceof Footnote) {
             $label = $node->getReference()->getLabel();
             if (!isset($this->cellKeys[self::key($label)])) {
-                $this->sink->noteLabels[self::key($label)] = $label;
+                $this->sink->noteLabels[self::key($label)] = $this->sink->spaceLabelRestore[$label] ?? $label;
             }
 
             return '<li id="user-content-fn-' . self::id($label) . "\">\n"

@@ -66,4 +66,11 @@ final class GfmTableShadowResolutionTest extends TestCase
         $expected = "|= T[^x%20y%7Cz] |\n\n[^x%20y%7Cz]: Note.\n";
         self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
     }
+
+    public function testSpaceLabelUsesEscapedFallbackWhenEncodedKeyIsTaken(): void
+    {
+        $input = "[^x%20y%7Cz]: Encoded.\n\n[^x y|z]: Space.\n\n| T[^x y\\|z] |\n|---|\n";
+        $expected = "|= T[^x y\\|z] |\n\n[^x%20y%7Cz]: Encoded.\n\n[^x y\\|z]: Space.\n";
+        self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
+    }
 }

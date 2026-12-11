@@ -20,6 +20,13 @@ final class Sink
      */
     public ?array $gfmTableDefinitions = null;
 
+    /**
+     * The authored fallback for a percent-encoded table note label when that encoded key is already taken.
+     *
+     * @var array<string, string>
+     */
+    public array $spaceLabelRestore = [];
+
     public function restoreTableShadows(ImportResult $result): ImportResult
     {
         if ($this->tableShadowRestore === []) {

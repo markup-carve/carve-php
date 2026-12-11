@@ -23,6 +23,11 @@ final class GfmTableSpaceLabels
     private array $definitions = [];
 
     /**
+     * @var array<string, string>
+     */
+    private array $outputKeys = [];
+
+    /**
      * @param string $input
      * @param array<int, bool> $ignored Code, raw and indented lines from the source scan.
      */
@@ -60,7 +65,18 @@ final class GfmTableSpaceLabels
             }
             $taken[GfmNotes::fold($key)] = true;
             $this->keys[$folded] = $key;
+            if ($key !== $encoded) {
+                $this->outputKeys[$key] = str_replace('|', '\\|', $label);
+            }
         }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function outputKeys(): array
+    {
+        return $this->outputKeys;
     }
 
     public function keyFor(string $label): ?string

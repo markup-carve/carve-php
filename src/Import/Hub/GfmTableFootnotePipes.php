@@ -24,6 +24,7 @@ final class GfmTableFootnotePipes
         $shadows = str_contains($input, '    [^') || str_contains($input, "\t[^")
             ? new GfmTableShadows($input, $nonParagraph) : null;
         $spaceLabels = new GfmTableSpaceLabels($input, $ignored);
+        $sink->spaceLabelRestore = $spaceLabels->outputKeys();
         $resolves = static function (string $label) use ($input, $sink): ?string {
             // A cell call whose decoded label names a definition resolves to it (carve#7386).
             $sink->gfmTableDefinitions ??= GfmTableNoteLabels::of($input);
