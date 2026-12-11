@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Extension\CodeGroup;
 use MarkupCarve\Carve\Extension\Details;
 use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Extension\ImgFence;
 use MarkupCarve\Carve\Extension\MathBlock;
 use MarkupCarve\Carve\Extension\Spoiler;
+use MarkupCarve\Carve\Extension\Tabs;
 use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -64,6 +66,18 @@ final class StandardNameSelectionTest extends TestCase
             'extensions' => ['carve.codeGroup'],
             'renderers' => ['carve.codeGroup' => ['standard' => ['mode' => 'aria']]],
         ])));
+    }
+
+    public function testEngineWriteToKeepsTheRendererModeOfABundleObject(): void
+    {
+        $source = ":::: tabs\n::: tab \"A\"\nBody\n:::\n::::\n";
+        $parse = ['extensions' => [Tabs::bundle()]];
+        $tree = Engine::parse($source, $parse);
+        $aria = Carve::render($source, ...Opts::render(['extensions' => [Tabs::bundle(TabsMode::Aria)]]));
+        self::assertSame($aria, Engine::writeTo('html', $tree, $parse + [
+            'renderers' => ['carve.tabs' => ['standard' => ['mode' => 'aria']]],
+        ]));
+        self::assertNotSame($aria, Engine::writeTo('html', $tree, $parse));
     }
 
     public function testImageFenceBundleIncludesBothNamedRenderers(): void
