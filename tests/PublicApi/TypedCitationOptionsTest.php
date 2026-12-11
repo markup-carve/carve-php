@@ -48,4 +48,19 @@ final class TypedCitationOptionsTest extends TestCase
             );
         }
     }
+
+    /**
+     * The HTML of `Name::Citations` with `StandardRenderer(mode: ...)` on origin/typed-api before carve#8042, which the
+     * bundle gives in a plain render.
+     */
+    public function testAPlainRenderOfTheBundleKeepsThe020Html(): void
+    {
+        $pinned = json_decode((string)file_get_contents(__DIR__ . '/fixtures/citation-modes-0.2.0.json'), true, flags: JSON_THROW_ON_ERROR);
+        foreach (CitationMode::cases() as $mode) {
+            self::assertSame(
+                $pinned['html'][$mode->value],
+                Carve::render($pinned['source'], new Options(extensions: [Citations::bundle($mode)])),
+            );
+        }
+    }
 }

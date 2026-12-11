@@ -1,0 +1,7 @@
+{
+    "source": "See :cite[doe]{locator=\"p. 4\"} and :cite[roe; doe].\n\n::: references\n:: [doe]{author=\"Doe\" year=\"2020\"}\n: Doe, A Book.\n:: [roe]{author=\"Roe\" year=\"2019\"}\n: Roe, Another.\n:::\n",
+    "html": {
+        "numbered": "<p>See [<a href=\"#ref-doe\" data-cite-key=\"doe\">1</a>, p. 4] and [<a href=\"#ref-roe\" data-cite-key=\"roe\">2</a>, <a href=\"#ref-doe\" data-cite-key=\"doe\">1</a>].</p>\n<div class=\"references\">\n  <ol class=\"references\">\n    <li id=\"ref-doe\">Doe, A Book.</li>\n    <li id=\"ref-roe\">Roe, Another.</li>\n  </ol>\n</div>",
+        "author-date": "<p>See (<a href=\"#ref-doe\" data-cite-key=\"doe\">Doe 2020</a>, p. 4) and (<a href=\"#ref-roe\" data-cite-key=\"roe\">Roe 2019</a>; <a href=\"#ref-doe\" data-cite-key=\"doe\">Doe 2020</a>).</p>\n<div class=\"references\">\n  <ul class=\"references\">\n    <li id=\"ref-doe\">Doe, A Book.</li>\n    <li id=\"ref-roe\">Roe, Another.</li>\n  </ul>\n</div>"
+    }
+}

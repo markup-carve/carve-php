@@ -178,9 +178,10 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
     new Options(extensions: [SmartQuotes::bundle('de')]);
     ```
 
-    `CodeGroup::bundle(TabsMode::Aria)` replaces the `carve.codeGroup` mode. For an author-date style, register
-    `Citations::bundle(CitationMode::AuthorDate)` and pass its `transforms()` to `renderWithDocumentTransforms()`;
-    `Name::Citations` with `new Renderers([ClaimName::CITE => new StandardRenderer()])` stays the numbered style.
+    `CodeGroup::bundle(TabsMode::Aria)` replaces the `carve.codeGroup` mode, and
+    `Citations::bundle(CitationMode::AuthorDate)` the `carve.cite` mode. The citations bundle now carries its
+    transform on the `carve.cite` definition, so a plain `render()` resolves the citations as the named
+    `carve.cite` with a standard renderer did; `Citations::bundle()->transforms()` is empty.
 20. **Allowed losses and rule names.** `Options::$allowLosses` is a list of `Diagnostics\DiagnosticCode` cases; a
     string or a code outside the render-loss channel throws `CarveOptionError`. `rules` stays keyed by rule name,
     and an unknown name now throws `CarveOptionError` (`invalid rule <name>`) when `Options` is built instead of at

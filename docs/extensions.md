@@ -253,7 +253,8 @@ Carve::render("\"Hi\" it's 'x'", new Options(extensions: [SmartQuotes::bundle('d
 Each of these bundles holds an inline matcher, a document transform that resolves the uses against the whole view
 (C2-X-053 to C2-X-055), and a renderer that writes the same core content in both channels. Pass the bundle in
 `extensions` and its `transforms()` to `renderWithDocumentTransforms()`. Without the transform every construct keeps
-its core reading.
+its core reading. `Citations::bundle()` carries its transform on the `carve.cite` definition, so a plain `render()`
+resolves citations too.
 
 ```php
 use MarkupCarve\Carve\Carve;

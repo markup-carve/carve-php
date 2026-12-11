@@ -65,33 +65,10 @@ final class Citations
     {
         $mode = $mode->value;
         $render = new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): OutputNode => self::render($node, $host, $mode));
-
-        return new Bundle(
-            [
-                self::citeDefinition()->withRenderer($render)->withBuildTimeRenderer($render),
-                Apparatus::directiveDefinition(self::REFERENCES, Apparatus::body(...)),
-            ],
-            [
-                new DocumentTransform('citations', new CitationsTransform($mode, $bibliography)),
-            ],
-        );
-    }
-
-    /**
-     * C2-X-058: the standard renderer as `renderers` names it, with the transform on the cite definition so a render
-     * without `renderWithDocumentTransforms()` runs it.
-     *
-     * @internal
-     *
-     * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition>
-     */
-    public static function standardDefinitions(CitationMode $mode): array
-    {
-        $mode = $mode->value;
-        $render = new ClosureRenderer(static fn (TypedNode $node, RenderHost $host): OutputNode => self::render($node, $host, $mode));
         $cite = self::citeDefinition();
 
-        return [
+        // The transform sits on the definition, so a plain render resolves the citations in the chosen mode.
+        return new Bundle([
             new ExtensionDefinition(
                 $cite->name,
                 $cite->version,
@@ -99,10 +76,22 @@ final class Citations
                 transform: $cite->transform,
                 renderer: $render,
                 buildTimeRenderer: $render,
-                documentTransform: new CitationsTransform($mode, null),
+                documentTransform: new CitationsTransform($mode, $bibliography),
             ),
             Apparatus::directiveDefinition(self::REFERENCES, Apparatus::body(...)),
-        ];
+        ]);
+    }
+
+    /**
+     * C2-X-058: the standard renderer as `renderers` names it; the definitions of `bundle()`.
+     *
+     * @internal
+     *
+     * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition>
+     */
+    public static function standardDefinitions(CitationMode $mode): array
+    {
+        return array_values(self::bundle($mode)->definitions());
     }
 
     /**
