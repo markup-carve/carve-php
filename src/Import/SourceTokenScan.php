@@ -186,15 +186,24 @@ final class SourceTokenScan
         $at = 0;
         $end = strlen($html);
         $pattern = '~' . SourceLocations::MARKUP_TOKEN . '~is';
-        while (preg_match($pattern, $html, $match, PREG_OFFSET_CAPTURE, $at) === 1) {
+        while (true) {
+            if ($this->raw !== null) {
+                if ($this->raw === 'plaintext') {
+                    break;
+                }
+                $rawCloser = '~</\s*' . preg_quote($this->raw, '~') . '(?=[\s/>])(?:[^>"\']|"[^"]*"|\'[^\']*\')*>~i';
+                if (preg_match($rawCloser, $html, $match, PREG_OFFSET_CAPTURE, $at) !== 1) {
+                    break;
+                }
+                $this->raw = null;
+            } elseif (preg_match($pattern, $html, $match, PREG_OFFSET_CAPTURE, $at) !== 1) {
+                break;
+            }
             $previous = $at;
             [$source, $offset] = $match[0];
             $at = $offset + strlen($source);
             if ($this->pendingForeignCloseStart !== null && $offset > $previous) {
                 $this->pendingForeignCloseStart = null;
-            }
-            if ($this->consumesRaw($source)) {
-                continue;
             }
             if (str_starts_with($source, '<![CDATA[') && !$this->isHtmlTextContext()) {
                 $this->pendingForeignCloseStart = null;
@@ -304,21 +313,6 @@ final class SourceTokenScan
         }
     }
 
-    private function consumesRaw(string $source): bool
-    {
-        if ($this->raw === null) {
-            return false;
-        }
-        $tag = $this->raw;
-        if ($tag !== 'plaintext' && preg_match('/^<\/\s*' . preg_quote($tag, '/') . '(?=[\s\/>])[^>]*>$/i', $source) === 1) {
-            $this->raw = null;
-
-            return false;
-        }
-
-        return true;
-    }
-
     private function hasOpen(string $tag): bool
     {
         foreach ($this->open as [, $id]) {
@@ -376,7 +370,7 @@ final class SourceTokenScan
             if (strtolower($attribute[1]) !== 'encoding') {
                 continue;
             }
-            $value = strtolower($attribute[2] ?? $attribute[3] ?? $attribute[4] ?? '');
+            $value = strtolower(html_entity_decode($attribute[2] ?? $attribute[3] ?? $attribute[4] ?? '', ENT_QUOTES | ENT_HTML5));
 
             return in_array($value, ['text/html', 'application/xhtml+xml'], true);
         }
@@ -532,6 +526,25 @@ final class SourceTokenScan
 
     private function close(string $tag, int $start, int $end): void
     {
+        if ($this->open !== []) {
+            [$topTag, $topId] = $this->open[array_key_last($this->open)];
+            if ($topTag === $tag) {
+                $index = $this->active[$topId][1];
+                $latest = $this->byTag[$tag][array_key_last($this->byTag[$tag])][0] ?? null;
+                if ($latest === $topId) {
+                    array_pop($this->byTag[$tag]);
+                }
+                array_pop($this->open);
+                $this->tokens[$tag][4 * $index + 2] = $end;
+                $this->tokens[$tag][4 * $index + 3] = $start;
+                if ($tag === 'svg' || $tag === 'math') {
+                    $this->foreignCount--;
+                }
+                unset($this->active[$topId]);
+
+                return;
+            }
+        }
         while (($this->byTag[$tag] ?? []) !== []) {
             [$id, $index] = $this->byTag[$tag][array_key_last($this->byTag[$tag])];
             if (!isset($this->active[$id])) {

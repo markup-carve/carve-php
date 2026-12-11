@@ -136,6 +136,16 @@ final class HtmlSourceOwnership7113Test extends TestCase
             'import-attribute-dropped', 'p', 95, 113,
         ];
 
+        yield 'MathML annotation decodes numeric encoding reference' => [
+            '<math><annotation-xml encoding="text&#47;html"><p onclick=x>x</p></annotation-xml></math>',
+            'import-element-mapped', 'math', 0, 89,
+        ];
+
+        yield 'MathML annotation decodes named encoding reference' => [
+            '<math><annotation-xml encoding="text&sol;html"><p onclick=x>x</p></annotation-xml></math>',
+            'import-element-mapped', 'math', 0, 89,
+        ];
+
         yield 'MathML annotation uses first encoding attribute' => [
             '<math><annotation-xml encoding=text/plain encoding=text/html><p onclick=x>X</annotation-xml></math><p onclick=y>Y</p>',
             'import-attribute-dropped', 'p', 61, 99,
@@ -183,6 +193,18 @@ final class HtmlSourceOwnership7113Test extends TestCase
         ];
 
         yield 'whitespace after comment' => ['<head><!--c--> x', 'import-whitespace-normalized', '#text', 14, 16];
+
+        yield 'raw script closes after unclosed comment text' => [
+            '<script><!-- x </script><p onclick=x>ok</p>', 'import-attribute-dropped', 'p', 24, 43,
+        ];
+
+        yield 'raw style closes after unclosed comment text' => [
+            '<style><!-- x </style><p onclick=x>ok</p>', 'import-attribute-dropped', 'p', 22, 41,
+        ];
+
+        yield 'raw textarea closes after unclosed comment text' => [
+            '<textarea><!-- x </textarea><p onclick=x>ok</p>', 'import-attribute-dropped', 'p', 28, 47,
+        ];
     }
 
     #[DataProvider('ranges')]
