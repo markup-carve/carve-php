@@ -77,7 +77,7 @@ final class TablePreservationTest extends TestCase
     {
         foreach (TableTarget::cases() as $target) {
             $report = Carve::assessTablePreservation(Carve::parse("a\n"), Opts::tableTarget($target));
-            $data = $report->toArray();
+            $data = $report->jsonSerialize();
             $this->assertSame(0, $report->totalDiagnostics);
             $this->assertFalse($data['complete']);
             $this->assertSame('table-structure-v2', $data['assessment']);

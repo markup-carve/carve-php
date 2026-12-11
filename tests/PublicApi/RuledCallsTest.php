@@ -160,11 +160,12 @@ final class RuledCallsTest extends TestCase
     public function testSpecVersionAndNodeTypes(): void
     {
         $pinned = explode(' ', trim((string)file_get_contents(dirname(__DIR__, 2) . '/spec/PINNED')));
-        self::assertSame(['version' => '0.2', 'commit' => $pinned[1]], Carve::SPEC_VERSION);
-        self::assertMatchesRegularExpression('/^[0-9a-f]{40}$/', Carve::SPEC_VERSION['commit']);
-        self::assertContains(NodeType::Paragraph, Carve::NODE_TYPES['block']);
-        self::assertContains(NodeType::Text, Carve::NODE_TYPES['inline']);
-        self::assertNotContains(NodeType::Text, Carve::NODE_TYPES['block']);
+        self::assertSame('0.2', Carve::SPEC_VERSION);
+        self::assertSame($pinned[1], Carve::SPEC_COMMIT);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{40}$/', Carve::SPEC_COMMIT);
+        self::assertContains(NodeType::Paragraph, NodeType::BLOCK);
+        self::assertContains(NodeType::Text, NodeType::INLINE);
+        self::assertNotContains(NodeType::Text, NodeType::BLOCK);
         $version = Carve::version();
         self::assertTrue($version === null || $version !== '');
     }

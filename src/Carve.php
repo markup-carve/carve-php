@@ -8,9 +8,10 @@ use MarkupCarve\Carve\Ast\EditorSession;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Table;
-use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\TreeTypography;
 use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\Export\CodeFence;
+use MarkupCarve\Carve\Export\FenceMarker;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\OptionsConverter;
@@ -69,18 +70,18 @@ use function is_string;
 final class Carve
 {
     /**
-     * The specification this engine implements, and the commit of markup-carve/carve it pins.
+     * The specification version this engine implements, `version` of carve-js `SPEC_VERSION`.
      *
-     * @var array{version: string, commit: string}
+     * @var string
      */
-    public const SPEC_VERSION = Tables::SPEC_VERSION;
+    public const SPEC_VERSION = Tables::SPEC_VERSION['version'];
 
     /**
-     * The node types of the pinned tree schema: those a document holds as blocks, and those a paragraph holds.
+     * The commit of markup-carve/carve the engine pins, `commit` of carve-js `SPEC_VERSION`.
      *
-     * @var array{block: list<\MarkupCarve\Carve\Ast\NodeType>, inline: list<\MarkupCarve\Carve\Ast\NodeType>}
+     * @var string
      */
-    public const NODE_TYPES = ['block' => NodeType::BLOCK, 'inline' => NodeType::INLINE];
+    public const SPEC_COMMIT = Tables::SPEC_VERSION['commit'];
 
     private static ?EngineOptions $defaultParseOptions = null;
 
@@ -652,25 +653,19 @@ final class Carve
      * in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A spanning cell
      * fills every slot it covers and a slot no cell reaches is null.
      *
-     * @throws \MarkupCarve\Carve\CarveOptionError For a node that is not a table.
-     *
      * @return array<int, \MarkupCarve\Carve\Ast\TableGridRow>
      */
-    public static function tableGrid(TypedNode $table): array
+    public static function tableGrid(Table $table): array
     {
-        if (!$table instanceof Table) {
-            throw new CarveOptionError('table', 'not a table node but ' . $table->type()->value);
-        }
-
         return (new TypedTableGrid())->expand($table);
     }
 
     /**
      * The code fence of `$marker` (three at least) longer than every run of it opening a line of `$content`.
      */
-    public static function safeCodeFence(string $content, string $marker = '`'): string
+    public static function safeCodeFence(string $content, FenceMarker $marker = FenceMarker::Backtick): string
     {
-        return Engine::safeCodeFence($content, $marker);
+        return CodeFence::safe($content, $marker->value);
     }
 
     /**

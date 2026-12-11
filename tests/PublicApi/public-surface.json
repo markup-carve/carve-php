@@ -4469,10 +4469,10 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Ast\\Node\\TableRow $row, MarkupCarve\\Carve\\Ast\\Node $group, array $cells)"
+            "__construct(MarkupCarve\\Carve\\Ast\\Node\\TableRow $row, MarkupCarve\\Carve\\Ast\\Node\\TableHead|MarkupCarve\\Carve\\Ast\\Node\\TableBody|MarkupCarve\\Carve\\Ast\\Node\\TableFoot $group, array $cells)"
         ],
         "properties": [
-            "readonly MarkupCarve\\Carve\\Ast\\Node $group",
+            "readonly MarkupCarve\\Carve\\Ast\\Node\\TableHead|MarkupCarve\\Carve\\Ast\\Node\\TableBody|MarkupCarve\\Carve\\Ast\\Node\\TableFoot $group",
             "readonly MarkupCarve\\Carve\\Ast\\Node\\TableRow $row",
             "readonly array $cells"
         ]
@@ -5561,8 +5561,8 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "const NODE_TYPES = {\"block\":[\"frontmatter\",\"admonition\",\"block_extension\",\"block_quote\",\"code_block\",\"comment\",\"definition_list\",\"directive\",\"div\",\"figure_group\",\"heading\",\"include\",\"leaf_extension\",\"line_block\",\"list\",\"paragraph\",\"raw_block\",\"section\",\"snippet_use\",\"table\",\"thematic_break\",\"footnote\",\"link_reference_definition\",\"abbreviation_def\",\"snippet_definition\",\"citation_definition\"],\"inline\":[\"abbreviation\",\"autolink\",\"caption_number\",\"citation_group\",\"code\",\"comment\",\"critic_comment\",\"delete\",\"emphasis\",\"footnote_ref\",\"hard_break\",\"highlight\",\"image\",\"inline_extension\",\"inline_footnote\",\"insert\",\"link\",\"literal_inline\",\"math\",\"mention\",\"non_breaking_space\",\"raw_inline\",\"ruby\",\"small_caps\",\"smart_punctuation\",\"snippet_use\",\"soft_break\",\"span\",\"strike\",\"strong\",\"subscript\",\"superscript\",\"symbol\",\"tag\",\"text\",\"underline\",\"xref\"]}",
-            "const SPEC_VERSION = {\"version\":\"0.2\",\"commit\":\"ca6dc399a0b8dd175d5e73341399a7c03946040c\"}"
+            "const SPEC_COMMIT = \"ca6dc399a0b8dd175d5e73341399a7c03946040c\"",
+            "const SPEC_VERSION = \"0.2\""
         ],
         "methods": [
             "static applyPatch(MarkupCarve\\Carve\\Ast\\Node\\Document $tree, array $patch, ?string $fingerprint = NULL, ?MarkupCarve\\Carve\\Options $options = NULL): MarkupCarve\\Carve\\Ast\\Node\\Document",
@@ -5598,11 +5598,11 @@
             "static renderWithDiagnostics(MarkupCarve\\Carve\\Ast\\Node\\Document|string $input, ?MarkupCarve\\Carve\\Options $options = NULL, ?MarkupCarve\\Carve\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
             "static renderWithDocumentTransforms(MarkupCarve\\Carve\\Ast\\Node\\Document|string $input, array $transforms, ?MarkupCarve\\Carve\\Options $options = NULL, ?MarkupCarve\\Carve\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
             "static renderWithTablePreservation(MarkupCarve\\Carve\\Ast\\Node\\Document|string $sourceOrTree, MarkupCarve\\Carve\\Preservation\\TableTarget $target, ?MarkupCarve\\Carve\\Options $options = NULL, ?MarkupCarve\\Carve\\Preservation\\TablePreservationOptions $run = NULL): MarkupCarve\\Carve\\Preservation\\TablePreservationOutput",
-            "static safeCodeFence(string $content, string $marker = '`'): string",
+            "static safeCodeFence(string $content, MarkupCarve\\Carve\\Export\\FenceMarker $marker = MarkupCarve\\Carve\\Export\\FenceMarker::Backtick): string",
             "static smartTypographyTree(MarkupCarve\\Carve\\Ast\\Node\\Document $document, string $locale = 'en', ?MarkupCarve\\Carve\\Options $options = NULL): MarkupCarve\\Carve\\Ast\\Node\\Document",
             "static sourceFingerprint(string $source): string",
             "static summarizeTreeChanges(MarkupCarve\\Carve\\Ast\\Node\\Document $before, MarkupCarve\\Carve\\Ast\\Node\\Document $after, ?MarkupCarve\\Carve\\Options $options = NULL): array",
-            "static tableGrid(MarkupCarve\\Carve\\Ast\\Node $table): array",
+            "static tableGrid(MarkupCarve\\Carve\\Ast\\Node\\Table $table): array",
             "static treeFingerprint(MarkupCarve\\Carve\\Ast\\Node\\Document $tree): string",
             "static validateTree(MarkupCarve\\Carve\\Ast\\Node\\Document|string $tree, ?MarkupCarve\\Carve\\Options $options = NULL, ?MarkupCarve\\Carve\\Json\\AnnotationRanges $annotations = NULL): void",
             "static version(): ?string",
@@ -6242,6 +6242,32 @@
             "readonly array $diagnostics",
             "readonly int $suppressedDiagnostics",
             "readonly string $output"
+        ]
+    },
+    "MarkupCarve\\Carve\\Export\\FenceMarker": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Backtick = \"`\"",
+            "case Tilde = \"~\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
         ]
     },
     "MarkupCarve\\Carve\\Export\\MarkdownExporter": {
@@ -7210,6 +7236,25 @@
             "readonly bool $allowStyle"
         ]
     },
+    "MarkupCarve\\Carve\\Extension\\SvgSanitizeResult": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $svg, bool $ok)"
+        ],
+        "properties": [
+            "readonly bool $ok",
+            "readonly string $svg"
+        ]
+    },
     "MarkupCarve\\Carve\\Extension\\SvgSanitizer": {
         "kind": "class",
         "modifiers": [
@@ -7223,7 +7268,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "static sanitize(string $source, MarkupCarve\\Carve\\Extension\\SvgSanitizeOptions $opts = \\MarkupCarve\\Carve\\Extension\\SvgSanitizeOptions::__set_state(array(\n   'allowStyle' => false,\n   'allowLinks' => false,\n   'allowAnimation' => false,\n   'allowExternalImages' => false,\n   'urlPolicy' => NULL,\n))): array"
+            "static sanitize(string $source, MarkupCarve\\Carve\\Extension\\SvgSanitizeOptions $opts = \\MarkupCarve\\Carve\\Extension\\SvgSanitizeOptions::__set_state(array(\n   'allowStyle' => false,\n   'allowLinks' => false,\n   'allowAnimation' => false,\n   'allowExternalImages' => false,\n   'urlPolicy' => NULL,\n))): MarkupCarve\\Carve\\Extension\\SvgSanitizeResult"
         ],
         "properties": []
     },
@@ -7585,7 +7630,6 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "static closure(string $root, bool $allowAbsolute = true): Closure",
             "static forRoot(string $root, bool $allowAbsolute = true): MarkupCarve\\Carve\\Include\\IncludeResolver"
         ],
         "properties": []
@@ -7733,10 +7777,11 @@
         "traits": [],
         "backing": "string",
         "constants": [
-            "case Malformed = \"has a malformed or unmatched marker in the file\"",
-            "case Missing = \"is not opened in the file\""
+            "case Malformed = \"malformed\"",
+            "case Missing = \"missing\""
         ],
         "methods": [
+            "message(): string",
             "static cases(): array",
             "static from(string|int $value): static",
             "static tryFrom(string|int $value): ?static"
@@ -7974,8 +8019,7 @@
         "constants": [],
         "methods": [
             "__construct(MarkupCarve\\Carve\\Json\\PatchOp $op, string $path, ?MarkupCarve\\Carve\\Json\\PatchValue $value = NULL, ?string $from = NULL)",
-            "jsonSerialize(): array",
-            "toArray(): array"
+            "jsonSerialize(): array"
         ],
         "properties": [
             "readonly ?MarkupCarve\\Carve\\Json\\PatchValue $value",
@@ -8181,7 +8225,6 @@
             "bytes(): ?string",
             "jsonSerialize(): array",
             "text(): ?string",
-            "toArray(): array",
             "withNodes(array $nodes): MarkupCarve\\Carve\\Layout\\Layout",
             "withoutSource(): MarkupCarve\\Carve\\Layout\\Layout"
         ],
@@ -8258,13 +8301,15 @@
             "readonly"
         ],
         "parent": null,
-        "interfaces": [],
+        "interfaces": [
+            "JsonSerializable"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(string $path, ?int $startOffset = NULL, ?int $endOffset = NULL, ?array $wraps = NULL, ?array $lazyComments = NULL, ?MarkupCarve\\Carve\\Layout\\OptionSpelling $optionSpelling = NULL, ?MarkupCarve\\Carve\\Layout\\Attachment $attachment = NULL, ?bool $bare = NULL, ?int $contentColumn = NULL, ?int $continuationLines = NULL, ?MarkupCarve\\Carve\\Layout\\ContinuationStyle $continuationStyle = NULL, ?bool $fenced = NULL, ?bool $hardBreakOpener = NULL, ?string $markerRaw = NULL, ?int $markerColumn = NULL, ?string $metadataSeparatorRaw = NULL, ?string $openerRaw = NULL, ?string $closerRaw = NULL, ?string $rawRef = NULL, ?MarkupCarve\\Carve\\Layout\\SourceFormat $sourceFormat = NULL, ?int $headerRows = NULL, ?int $blankLinesBefore = NULL, ?int $blankLinesAfter = NULL)",
-            "toArray(): array",
+            "jsonSerialize(): array",
             "withByteRange(?int $startOffset, ?int $endOffset): MarkupCarve\\Carve\\Layout\\LayoutNode",
             "withPath(string $path): MarkupCarve\\Carve\\Layout\\LayoutNode",
             "withWraps(?array $wraps): MarkupCarve\\Carve\\Layout\\LayoutNode",
@@ -8318,13 +8363,15 @@
             "readonly"
         ],
         "parent": null,
-        "interfaces": [],
+        "interfaces": [
+            "JsonSerializable"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(int $line, string $path, int $offset, ?int $row = NULL, ?int $col = NULL)",
-            "toArray(): array"
+            "jsonSerialize(): array"
         ],
         "properties": [
             "readonly ?int $col",
@@ -8390,14 +8437,16 @@
             "readonly"
         ],
         "parent": null,
-        "interfaces": [],
+        "interfaces": [
+            "JsonSerializable"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(array $spellings)",
-            "of(string $option): ?string",
-            "toArray(): array"
+            "jsonSerialize(): array",
+            "of(string $option): ?string"
         ],
         "properties": [
             "readonly array $spellings"
@@ -9309,7 +9358,9 @@
             "final"
         ],
         "parent": null,
-        "interfaces": [],
+        "interfaces": [
+            "JsonSerializable"
+        ],
         "traits": [],
         "backing": null,
         "constants": [
@@ -9317,7 +9368,7 @@
         ],
         "methods": [
             "__construct(string $path, MarkupCarve\\Carve\\Preservation\\TableField $field, MarkupCarve\\Carve\\Preservation\\TableReason $reason)",
-            "toArray(): array"
+            "jsonSerialize(): array"
         ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Preservation\\TableField $field",
@@ -9372,7 +9423,9 @@
             "final"
         ],
         "parent": null,
-        "interfaces": [],
+        "interfaces": [
+            "JsonSerializable"
+        ],
         "traits": [],
         "backing": null,
         "constants": [
@@ -9382,7 +9435,7 @@
         "methods": [
             "__construct(MarkupCarve\\Carve\\Preservation\\TableTarget $target, array $diagnostics, int $totalDiagnostics, int $maxDiagnostics)",
             "checked(): array",
-            "toArray(): array"
+            "jsonSerialize(): array"
         ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Preservation\\TableTarget $target",
@@ -9681,8 +9734,7 @@
         "methods": [
             "__construct(array $forward, array $inverse, string $beforeFingerprint, string $afterFingerprint, int $version = self::VERSION)",
             "jsonSerialize(): array",
-            "operations(MarkupCarve\\Carve\\ReversiblePatch\\PatchDirection $direction): array",
-            "toArray(): array"
+            "operations(MarkupCarve\\Carve\\ReversiblePatch\\PatchDirection $direction): array"
         ],
         "properties": [
             "readonly array $forward",
@@ -9705,7 +9757,6 @@
         "methods": [
             "__construct()",
             "direction(string $direction): MarkupCarve\\Carve\\ReversiblePatch\\PatchDirection",
-            "fromArray(array $data): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch",
             "fromJson(string $json): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch"
         ],
         "properties": []
@@ -9725,8 +9776,7 @@
         "constants": [],
         "methods": [
             "__construct(MarkupCarve\\Carve\\ReversiblePatch\\TreeChangeKind $kind, string $path, ?MarkupCarve\\Carve\\Ast\\NodeType $nodeType = NULL, ?string $beforePath = NULL, ?string $afterPath = NULL, ?string $field = NULL)",
-            "jsonSerialize(): array",
-            "toArray(): array"
+            "jsonSerialize(): array"
         ],
         "properties": [
             "readonly ?MarkupCarve\\Carve\\Ast\\NodeType $nodeType",
@@ -9900,7 +9950,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "read(array $data): MarkupCarve\\Carve\\SourcePatch\\SourcePatch"
+            "fromJson(string $json): MarkupCarve\\Carve\\SourcePatch\\SourcePatch"
         ],
         "properties": []
     },

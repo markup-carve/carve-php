@@ -71,7 +71,8 @@ $html = Carve::renderWithDocumentTransforms($source, $all->transforms(), new Opt
 `Extension\Name` is a string-backed enum of the names a configuration file uses for these extensions, the names the
 Laravel, Symfony, Tempest and CakePHP adapters accept. `create()` builds the bundle of one name from its options.
 An option is snake_case and binds to the factory parameter of the same name in camelCase, so `css_class` is
-`$cssClass`; an unknown option or one of the wrong type throws `InvalidArgumentException`.
+`$cssClass`; an unknown option or one of the wrong type throws `CarveOptionError`, with `option` the name and `path`
+the key (`/color_swatch/colour`).
 
 ```php
 use MarkupCarve\Carve\Carve;
@@ -337,7 +338,7 @@ direct links, since ids and references are resolved again over the edited view (
 ## SVG sanitizer
 
 `SvgSanitizer::sanitize($svg, $options)` cleans an SVG string for a host that embeds SVG itself, the same as
-carve-js `sanitizeSvg`. It returns `['svg' => ..., 'ok' => ...]`; when `ok` is false the input was not one
+carve-js `sanitizeSvg`. It returns an `SvgSanitizeResult` with `svg` and `ok`; when `ok` is false the input was not one
 well-formed `<svg>` root, `svg` is empty, and the host shows the source as text. A kept output holds only
 characters XML allows: raw control characters are dropped and a numeric reference to one is escaped.
 
@@ -351,7 +352,7 @@ handlers, external references or active CSS. `SvgSanitizeOptions` widens that:
 use MarkupCarve\Carve\Extension\SvgSanitizer;
 
 $result = SvgSanitizer::sanitize('<svg><script>alert(1)</script><circle r="5"/></svg>');
-// ['svg' => '<svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>', 'ok' => true]
+// $result->ok === true, $result->svg === '<svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>'
 ```
 
 The img fence (`carve.imgFence.img`) does not need it: it sanitizes its own SVG.

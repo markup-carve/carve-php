@@ -57,7 +57,7 @@ final readonly class ReversibleTreePatch implements JsonSerializable
      *     afterFingerprint: string,
      * }
      */
-    public function toArray(): array
+    public function jsonSerialize(): array
     {
         return [
             'version' => $this->version,
@@ -66,20 +66,6 @@ final readonly class ReversibleTreePatch implements JsonSerializable
             'beforeFingerprint' => $this->beforeFingerprint,
             'afterFingerprint' => $this->afterFingerprint,
         ];
-    }
-
-    /**
-     * @return array{
-     *     version: int,
-     *     forward: array<\MarkupCarve\Carve\Json\PatchOperation>,
-     *     inverse: array<\MarkupCarve\Carve\Json\PatchOperation>,
-     *     beforeFingerprint: string,
-     *     afterFingerprint: string,
-     * }
-     */
-    public function jsonSerialize(): array
-    {
-        return $this->toArray();
     }
 
     /**

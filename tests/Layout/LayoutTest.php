@@ -51,10 +51,10 @@ final class LayoutTest extends TestCase
                     return;
                 }
             }
-            // The typed record keeps every fact; its toArray() orders the keys by field.
-            $record = (new SidecarReader(new TreeSlots($tree)))->json($json)->toArray();
+            // The typed record keeps every fact; its jsonSerialize() orders the keys by field.
+            $record = (new SidecarReader(new TreeSlots($tree)))->json($json)->jsonSerialize();
             $this->assertEquals($entry['layout']['nodes'], $record['nodes']);
-            $produced = Carve::parseWithLayout($input)->layout->toArray();
+            $produced = Carve::parseWithLayout($input)->layout->jsonSerialize();
             // A fixture may show only the entries under discussion (C2-L-047, layout-wrap-columns): each must be produced.
             $byPath = array_column($produced['nodes'], null, 'path');
             $nodes = array_map(static fn (array $node): mixed => $byPath[$node['path']] ?? null, $entry['layout']['nodes']);
@@ -86,7 +86,7 @@ final class LayoutTest extends TestCase
     {
         $result = Carve::parseWithLayout($input);
         $tree = json_decode(Carve::encodeTree($result->tree), true, 4096, JSON_THROW_ON_ERROR);
-        $record = (new SidecarReader(new ArraySlots($tree)))->json((string)json_encode($result->layout))->toArray();
+        $record = (new SidecarReader(new ArraySlots($tree)))->json((string)json_encode($result->layout))->jsonSerialize();
         $this->assertSame($input, $record['source']);
         foreach ($record['nodes'] as $entry) {
             $node = self::at($tree, $entry['path']);
@@ -144,12 +144,12 @@ final class LayoutTest extends TestCase
 
     public function testC2L056ByteInputIsBase64(): void
     {
-        $layout = Carve::parseWithLayout("a\xFFb")->layout->toArray();
+        $layout = Carve::parseWithLayout("a\xFFb")->layout->jsonSerialize();
         $this->assertSame(['base64', 'Yf9i'], [$layout['encoding'], $layout['source']]);
-        $this->assertSame('crlf', Carve::parseWithLayout("a\r\nb")->layout->toArray()['lineEndings']);
-        $this->assertSame('mixed', Carve::parseWithLayout("a\r\nb\nc")->layout->toArray()['lineEndings']);
-        $this->assertSame('cr', Carve::parseWithLayout("a\rb")->layout->toArray()['lineEndings']);
-        $this->assertTrue(Carve::parseWithLayout("\u{FEFF}a")->layout->toArray()['bom']);
+        $this->assertSame('crlf', Carve::parseWithLayout("a\r\nb")->layout->jsonSerialize()['lineEndings']);
+        $this->assertSame('mixed', Carve::parseWithLayout("a\r\nb\nc")->layout->jsonSerialize()['lineEndings']);
+        $this->assertSame('cr', Carve::parseWithLayout("a\rb")->layout->jsonSerialize()['lineEndings']);
+        $this->assertTrue(Carve::parseWithLayout("\u{FEFF}a")->layout->jsonSerialize()['bom']);
     }
 
     /**
@@ -261,7 +261,7 @@ final class LayoutTest extends TestCase
     private static function facts(string $source): array
     {
         $out = [];
-        foreach (Carve::parseWithLayout($source)->layout->toArray()['nodes'] as $entry) {
+        foreach (Carve::parseWithLayout($source)->layout->jsonSerialize()['nodes'] as $entry) {
             $path = $entry['path'];
             unset($entry['path']);
             $out[$path] = $entry;
@@ -288,7 +288,7 @@ final class LayoutTest extends TestCase
 
     public function testC2L020WrapsOfACellJoinedFromContinuationRows(): void
     {
-        $layout = Carve::parseWithLayout("|= A |= B |\n| 1 | 2 |\n+ a | b |\n")->layout->toArray();
+        $layout = Carve::parseWithLayout("|= A |= B |\n| 1 | 2 |\n+ a | b |\n")->layout->jsonSerialize();
         $cells = array_values(array_filter($layout['nodes'], static fn (array $n): bool => isset($n['wraps'])));
         $this->assertSame([
             [
@@ -309,7 +309,7 @@ final class LayoutTest extends TestCase
 
     public function testC2L048AWrapOfContentThatStartsInAContinuationRow(): void
     {
-        $layout = Carve::parseWithLayout("| 1 | |\n+ a | b |\n")->layout->toArray();
+        $layout = Carve::parseWithLayout("| 1 | |\n+ a | b |\n")->layout->jsonSerialize();
         $cells = array_values(array_filter($layout['nodes'], static fn (array $n): bool => isset($n['wraps'])));
         $wraps = array_column($cells, 'wraps');
         $text = '/children/0/children/0/children/0/children/1/children/0/children/0';
@@ -319,7 +319,7 @@ final class LayoutTest extends TestCase
     public function testC2L048ACellThatOnlyAContinuationRowHolds(): void
     {
         $source = "| 1 | 2 |\n+ a | b | c |\n";
-        $nodes = Carve::parseWithLayout($source)->layout->toArray()['nodes'];
+        $nodes = Carve::parseWithLayout($source)->layout->jsonSerialize()['nodes'];
         $entries = array_values(array_filter($nodes, static fn (array $n): bool => isset($n['wraps'])));
         $this->assertSame([19, 22], [$entries[2]['startOffset'], $entries[2]['endOffset']]);
         $this->assertSame(0, $entries[2]['wraps'][0]['offset']);

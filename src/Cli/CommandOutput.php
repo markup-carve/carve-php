@@ -11,7 +11,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Extension\Bundle;
-use MarkupCarve\Carve\Include\FileResolver;
+use MarkupCarve\Carve\Include\ArrayFileResolver;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as TypedOptions;
@@ -534,7 +534,7 @@ trait CommandOutput
         $inside = $entry !== false && ($entry === $canonical || str_starts_with($entry, $canonical . '/'));
         $id = $entry === false ? null : ($inside ? ltrim(substr($entry, strlen($canonical)), '/') : $entry);
 
-        return ['includes' => ['resolver' => FileResolver::closure($canonical), 'file' => $id]];
+        return ['includes' => ['resolver' => ArrayFileResolver::closure($canonical), 'file' => $id]];
     }
 
     /**

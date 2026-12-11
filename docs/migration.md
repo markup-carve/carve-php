@@ -222,7 +222,7 @@ $document = Carve::decodeTree($json, new Options()); // a readonly Document
 | `['extensions' => ['carve.tabs']]` | `extensions: [Tabs::bundle()]`, a bundle such as `Details::bundle()`, or a catalog name such as `Name::Details`; a string is refused |
 | `['social' => [...]]` | `social: new Social(...)`; resolvers are `SocialResolver` objects or closures from `SocialRequest` to `?string`, `context` is a `JsonValue` |
 | `['xhtml' => true]`, `['stripAuthoredStyle' => true]` | `new PhpRender(xhtml: true, stripAuthoredStyle: true)`, the third argument of the render calls |
-| `['from' => 'gfm']` | `new PhpImport(from: ImportFormat::Gfm)`, the third argument of `importHtml()` and `importDocument()` |
+| `['from' => 'gfm']` | `new PhpImport(from: ImportFormat::Gfm)`, the third argument of `importDocument()` (`importHtml()` is gone) |
 | `['maxNodes' => 5000]`, `['maxDepth' => 64]` | `new Options(maxNodes: 5000, maxDepth: 64)`; HTML only, another format refuses them with `unread-option` |
 | `['useColors' => false]` (ANSI export) | `new AnsiExporter(useColors: false)` |
 | `Options::from($array)` | removed; build `Options` directly. `Options::defaults()` gives the defaults |
@@ -272,8 +272,9 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `headingId(string, array $options)` | `headingId(string, HeadingIds $mode = HeadingIds::KeepCase)` |
 | `positionOf(string, mixed $offset)` | `positionOf(string, int $offset)`, a `SourcePosition` with `line` and `column` |
 | `plainText(Node\|array)` | `plainText(Ast\Node\|array)` |
-| `tableGrid(Node $table)` | `tableGrid(Ast\Node $table)`, a list of `Ast\TableGridRow` (`row`, `group`, `cells`) |
-| `selectIncludeRegion(string $source, string $name, string $mode)` | `includeRegion(string $text, string $name, bool $code = false)`, as carve-js `includeRegion()`: an `Include\IncludeRegion` with `ok`, `text`, `start`, `end` and, for `include-region-invalid`, `reason` (an `Include\RegionError`, `->value` is the message) instead of null. Mode `'code'` is `code: true` |
+| `tableGrid(Node $table)` | `tableGrid(Ast\Node\Table $table)`, a list of `Ast\TableGridRow` (`row`, `group` as `TableHead\|TableBody\|TableFoot`, `cells`) |
+| ``safeCodeFence(string $content, string $marker = '`')`` | `safeCodeFence(string $content, Export\FenceMarker $marker = FenceMarker::Backtick)` |
+| `selectIncludeRegion(string $source, string $name, string $mode)` | `includeRegion(string $text, string $name, bool $code = false)`, as carve-js `includeRegion()`: an `Include\IncludeRegion` with `ok`, `text`, `start`, `end` and, for `include-region-invalid`, `reason` (an `Include\RegionError`: `->value` is the code `malformed` or `missing`, `->message()` the carve-js reason text) instead of null. Mode `'code'` is `code: true` |
 | `createEditorSession(string, array)`, `new EditorSession(string, array)` | `createEditorSession(string, ?Options, ?Document $priorTree)`, `new EditorSession(string, ?Options, ?Document)` |
 | `EditorSession::update(array $changes)` with `from`, `to`, `insert` arrays | `update(array $changes)` with `Ast\EditorChange` objects |
 | `snapshot()` and `update()` return arrays (`ast`, `layout`, `nodes`, `identity`, `changedPaths`) | an `Ast\EditorSnapshot` (`tree`, `layout`, `nodes` of `EditorNode`, `changedPaths`); `json_encode()` gives the old JSON without `identity`. The identity sidecar is gone: pass a `priorTree` with node `id` values for ids that survive updates |
@@ -287,10 +288,12 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `assessTablePreservation(Node, TableTarget\|string, array)` | `assessTablePreservation(Document, TableTarget, ?Options, ?TablePreservationOptions)`; `maxDiagnostics`, `strictPreservation` and `useColors` move to the companion |
 | `renderWithTablePreservation(Node\|string, TableTarget\|string, array)` | `renderWithTablePreservation(Document\|string, TableTarget, ?Options, ?TablePreservationOptions)` |
 
-Beyond the calls of C2-T-005, `Carve` keeps `SPEC_VERSION`, `NODE_TYPES`, `version()`, `headingId()`,
+Beyond the calls of C2-T-005, `Carve` keeps `SPEC_VERSION`, `version()`, `headingId()`,
 `includeRegion()`, `plainText()`, `tableGrid()`, `safeCodeFence()`, `writers()`, `writeTo()`,
 `createEditorSession()` and `renderWithDocumentTransforms()`, which
-carve-js and carve-rs offer too. `lint()` keeps one call for source and a `PreparedLint` handle, as the specification
+carve-js and carve-rs offer too. `SPEC_VERSION` is the version string (`'0.2'`) and `SPEC_COMMIT` the pinned
+commit, the two fields of the carve-js `SPEC_VERSION` record. The node type lists of carve-js `NODE_TYPES` are
+`NodeType::BLOCK` and `NodeType::INLINE`. `lint()` keeps one call for source and a `PreparedLint` handle, as the specification
 lists it; options passed with a handle throw `CarveOptionError` because they belong to `prepareLint()`.
 
 ### `CarveEngine`
@@ -328,7 +331,7 @@ and `parse()` throws `CarveOptionError` for it.
   render-view-schema.json writes it, with transient fields such as the `origin` of a snippet copy.
 - `MigrationResult` holds `tree` (a `Document`, which 0.2.0 called `document` and gave as an array), `layout` (a
   `Layout`) and `envelope` (the envelope as JSON text, keeping the input's vocabulary and extension declarations).
-- `SourceSnapshot` takes the `Layout` of `parseWithLayout()` as it is, not its `toArray()`.
+- `SourceSnapshot` takes the `Layout` of `parseWithLayout()` as it is, not its JSON array.
 - `includeDependencies()` returns `IncludeDependency` records (`path`, `from`, `file`, `read`); with
   `ranges: true`, each one whose node has a position carries the directive's byte range in `range`.
 - `Diagnostic` carries its position as `?ByteRange $range` (`startOffset`, `endOffset`) instead of the ints
@@ -340,8 +343,9 @@ and `parse()` throws `CarveOptionError` for it.
 - Every result record (`ParseResult`, `LayoutResult`, `RenderResult`, `WriteResult`, `ExportResult`,
   `MigrationResult`, `MergeResult`, `SourcePatchResult`), `Diagnostic`, `IncludeSite`, `ByteRange` and
   `SourcePatchDiagnostic` is a `final readonly class` that implements `JsonSerializable`. `ImportResult` implements
-  it too, with readonly fields; it is no readonly class because it reads `tree` on first use. `toArray()` is gone from `Diagnostic`, `IncludeSite` and
-  `RenderResult`: call `jsonSerialize()` or `json_encode()`, which give the same JSON as before, with a
+  it too, with readonly fields; it is no readonly class because it reads `tree` on first use. `toArray()` is gone from `Diagnostic`, `IncludeSite`,
+  `RenderResult`, `PatchOperation`, `ReversibleTreePatch`, `TreeChange`, `Layout`, `LayoutNode`, `LayoutWrap`,
+  `OptionSpelling`, `TablePreservationReport` and `TableFinding`, which all implement `JsonSerializable`: call `jsonSerialize()` or `json_encode()`, which give the same JSON as before, with a
   diagnostic's `range` left out where it has none. The results with diagnostics have `codes()`.
 - `Channel::ImportLoss` is gone: no entry used it, and the record has four channels (C2-A-173). Import losses are
   in `Channel::RenderLoss`.
@@ -352,7 +356,9 @@ and `parse()` throws `CarveOptionError` for it.
 
 The errors follow the spec error table (`data/errors.json`, C2-T-006, C2-T-080): the spec names, the fields of
 each row and a backed enum of reason codes. The prose that 0.2.0 kept in `reason` is now only in the message, and
-the message is engine text, so match on the class and the fields.
+the message is engine text, so match on the class and the fields. The import errors and `Ast\EditorChangeError`
+keep their names without the `Carve` prefix, as the spec error table (`ImportInputError`, `ImportLimitError`) and
+carve-js (`EditorChangeError`) spell them.
 
 | 0.2.0 | Typed API |
 |---|---|
@@ -367,6 +373,7 @@ the message is engine text, so match on the class and the fields.
 | `Import\ImportInputError` | adds `from` (`ImportFormat`) and `reason` (`Import\ImportInputReason`); the class is final |
 | `Import\ImportLimitError extends ImportInputError`, `limit` `'nodes'` or `'depth'` | `Import\ImportLimitError` on its own: `from`, `option` (`Import\ImportLimitOption::MaxNodes` or `MaxDepth`) and `limit`, the integer budget. Catch both import errors where 0.2.0 caught `ImportInputError` |
 | `Import\Bbcode\BbcodeInputTooLargeError` | `ImportInputError` with `from` `ImportFormat::Bbcode` and `reason` `ImportInputReason::InputTooLong` |
+| `InvalidArgumentException` from `new Diagnostics\ByteRange()` | `CarveOptionError` with `option` `range` and `path` `/range/startOffset` or `/range/endOffset` (it still extends `InvalidArgumentException`) |
 
 ```php
 use MarkupCarve\Carve\Carve;
@@ -383,9 +390,12 @@ try {
 }
 ```
 
-`SourcePatchReader::read()` and `ReversibleTreePatchReader::fromJson()` throw the patch error with its `path` and
-`reason`. A direction that arrives as text goes through `ReversibleTreePatchReader::direction()`, which throws
-`CarveOptionError` for `direction`.
+Every public reader takes JSON text: `SourcePatchReader::fromJson()`, `ReversibleTreePatchReader::fromJson()`,
+`PatchOperationReader::fromJson()` and `AnnotationRangesReader::fromJson()`. The patch readers throw the patch error
+with its `path` and `reason`. `SourcePatchReader::read(array)` and `ReversibleTreePatchReader::fromArray()` are gone:
+pass `json_encode()` of the data instead. A direction that arrives as text goes through
+`ReversibleTreePatchReader::direction($text)`, which throws `CarveOptionError` for anything but `forward` and `inverse`
+(C2-T-071).
 
 ### Exporters and output writers
 
@@ -496,7 +506,7 @@ typed values instead of arrays and strings.
 | `quotes: ['„', '“', '‚', '‘']` | `quotes: new QuoteGlyphs('„', '“', '‚', '‘')`; `apostrophe` stays a string |
 | `Citations::bundle('author-date')`, `Citations::MODES` | `Citations::bundle(CitationMode::AuthorDate)`; `MODES` is gone, `CitationMode::cases()` lists the modes |
 | `FencedRender::bundle(..., contentMode: 'json')` | `contentMode: FenceContent::Json` |
-| `SvgSanitizer::sanitize($svg, ['allowLinks' => true])`, `SvgSanitizeOptions::fromArray()` | `SvgSanitizer::sanitize($svg, new SvgSanitizeOptions(allowLinks: true))`; `urlPolicy` is a `Option\UrlPolicy` |
+| `SvgSanitizer::sanitize($svg, ['allowLinks' => true])`, `SvgSanitizeOptions::fromArray()` | `SvgSanitizer::sanitize($svg, new SvgSanitizeOptions(allowLinks: true))`; `urlPolicy` is a `Option\UrlPolicy`; the result is an `SvgSanitizeResult` (`svg`, `ok`) |
 | `Navigation::headingPermalinks()`, `headingNumbers()`, `headingReference()`, `externalLinks()`, `linkPolicy()`, `autolink()`, `tableOfContents()`, `tocPlacement()` returning an `ExtensionDefinition` | each returns a `Bundle`; pass it in `extensions` as before |
 | `headingNumbers(crossref: 'number-title')` | `crossref: CrossReference::NumberTitle` (`Number`, `NumberTitle`, `Title`) |
 | `tableOfContents(listType: 'ol', position: 'bottom')` | `listType: TocListType::Ol, position: TocPosition::Bottom` |

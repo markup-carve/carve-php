@@ -146,10 +146,22 @@ final class ErrorTable7850Test extends TestCase
     public function testSourcePatchReaderRefusesWithPathAndReason(array $data, string $path, SourcePatchErrorReason $reason): void
     {
         try {
-            (new SourcePatchReader())->read($data);
+            (new SourcePatchReader())->fromJson((string)json_encode($data));
             $this->fail('no CarveSourcePatchError');
         } catch (CarveSourcePatchError $e) {
             $this->assertSame([$path, $reason], [$e->path, $e->reason]);
+        }
+    }
+
+    public function testSourcePatchReaderRefusesTextThatIsNoObject(): void
+    {
+        foreach (['{', '[]', '"patch"'] as $json) {
+            try {
+                (new SourcePatchReader())->fromJson($json);
+                $this->fail('no CarveSourcePatchError for ' . $json);
+            } catch (CarveSourcePatchError $e) {
+                $this->assertSame(['', SourcePatchErrorReason::InvalidPatch], [$e->path, $e->reason]);
+            }
         }
     }
 

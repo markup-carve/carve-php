@@ -118,7 +118,7 @@ final class TreeMigration
             $parsed = Carve::parseWithLayout($source);
             $parsedDocument = json_decode(Carve::encodeTree($parsed->tree), true, 4096, JSON_THROW_ON_ERROR);
             if (TreeEquality::equal($document, $parsedDocument)) {
-                $layout = $parsed->layout->toArray();
+                $layout = $parsed->layout->jsonSerialize();
             }
         }
         $entries = [];

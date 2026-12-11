@@ -172,8 +172,7 @@ final class ImgFence
         // the namespace value rule to the serialized, already reduced tree on every supported runtime.
         $sanitized = SvgSanitizer::sanitize($svg);
 
-        return $sanitized['ok'] && strlen(rawurlencode($sanitized['svg'])) <= self::MAX_URL_BYTES
-            ? $sanitized['svg'] : null;
+        return $sanitized->ok && strlen(rawurlencode($sanitized->svg)) <= self::MAX_URL_BYTES ? $sanitized->svg : null;
     }
 
     private static function clean(DOMElement $element): void

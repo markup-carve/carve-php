@@ -77,11 +77,11 @@ final readonly class Layout implements JsonSerializable
     /**
      * @return array<string, int|string|bool|array<array<string, string|int|bool|\stdClass|array<string, string>|array<array<string|int>>>>>
      */
-    public function toArray(): array
+    public function jsonSerialize(): array
     {
         $nodes = [];
         foreach ($this->nodes as $node) {
-            $nodes[] = $node->toArray();
+            $nodes[] = $node->jsonSerialize();
         }
 
         if ($this->encoding === null && $this->source === null && $this->lineEndings === null && $this->bom === null) {
@@ -102,13 +102,5 @@ final readonly class Layout implements JsonSerializable
         $out['nodes'] = $nodes;
 
         return $out;
-    }
-
-    /**
-     * @return array<string, int|string|bool|array<array<string, string|int|bool|\stdClass|array<string, string>|array<array<string|int>>>>>
-     */
-    public function jsonSerialize(): array
-    {
-        return $this->toArray();
     }
 }

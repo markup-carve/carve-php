@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Test\Include;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Include\FileResolver;
+use MarkupCarve\Carve\Include\ArrayFileResolver;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -18,7 +18,7 @@ final class FileResolverTest extends TestCase
         $root = sys_get_temp_dir() . '/carve-include-' . bin2hex(random_bytes(8));
         mkdir($root);
         try {
-            $resolver = FileResolver::closure($root);
+            $resolver = ArrayFileResolver::closure($root);
             $one = $resolver(['path' => '../outside.crv', 'options' => []]);
             $two = $resolver(['path' => '../missing.crv', 'options' => []]);
             $this->assertSame(['error' => 'outside-root'], $one);
@@ -37,7 +37,7 @@ final class FileResolverTest extends TestCase
     public function testC2N014RelativeRootIsRefused(): void
     {
         $this->expectException(CarveOptionError::class);
-        FileResolver::closure('relative/root');
+        ArrayFileResolver::closure('relative/root');
     }
 
     public function testC2N066CycleAndResolverError(): void
@@ -71,7 +71,7 @@ final class FileResolverTest extends TestCase
         symlink($base . '/secret.crv', $base . '/root/link.crv');
         symlink($base . '/outside', $base . '/root/linkdir');
         try {
-            $resolver = FileResolver::closure($base . '/root');
+            $resolver = ArrayFileResolver::closure($base . '/root');
             $this->assertSame(['error' => 'outside-root'], $resolver(['path' => 'link.crv', 'options' => []]));
             $this->assertSame(['error' => 'outside-root'], $resolver(['path' => 'linkdir/secret.crv', 'options' => []]));
             $result = Carve::renderWithDiagnostics('{{ link.crv }}', ...Opts::render(['includes' => $resolver]));
@@ -143,7 +143,7 @@ final class FileResolverTest extends TestCase
                 file_put_contents($path, $text);
                 $paths[] = $path;
             }
-            $resolver = FileResolver::closure($root);
+            $resolver = ArrayFileResolver::closure($root);
             $cases = [
                 ['{{ f1.crv }}', ['resolver' => $resolver], 'include-depth'],
                 ['{{ a.crv }}', ['resolver' => $resolver], 'include-cycle'],
@@ -176,7 +176,7 @@ final class FileResolverTest extends TestCase
             foreach ($files as $name => $text) {
                 file_put_contents($root . '/' . $name, $text);
             }
-            $resolver = FileResolver::closure($root);
+            $resolver = ArrayFileResolver::closure($root);
             $before = memory_get_usage();
             $big = $resolver(['path' => 'big.txt', 'options' => [], 'budget' => 1000]);
             $this->assertSame(['error' => 'size-exceeded', 'id' => 'big.txt'], $big);

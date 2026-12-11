@@ -52,8 +52,8 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static validateTree(Document|string $tree, ?Options $options = null, ?AnnotationRanges $annotations = null): void`: C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise. A string is the tree's JSON.
 - `static smartTypographyTree(Document $document, string $locale = 'en', ?Options $options = null): Document`: C2-T-061 (staged): a fresh tree with literal Unicode punctuation in its prose text; `$document` is unchanged.
 - `static plainText(Node|array $nodes): string`: C2-H-143: the plain text of a node or a node list, the text `RenderHost::plainText()` gives a renderer. A block node gives the plain text of its children.
-- `static tableGrid(Node $table): array`: The cell grid of a table with its spans filled in, for an output that cannot express rowspan and colspan: per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A spanning cell fills every slot it covers and a slot no cell reaches is null.
-- `static safeCodeFence(string $content, string $marker = '`'): string`: The code fence of `$marker` (three at least) longer than every run of it opening a line of `$content`.
+- `static tableGrid(Table $table): array`: The cell grid of a table with its spans filled in, for an output that cannot express rowspan and colspan: per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A spanning cell fills every slot it covers and a slot no cell reaches is null.
+- `static safeCodeFence(string $content, FenceMarker $marker = \MarkupCarve\Carve\Export\FenceMarker::Backtick): string`: The code fence of `$marker` (three at least) longer than every run of it opening a line of `$content`.
 - `static writers(): WriterRegistry`: A writer registry with the `html` and `carve` targets and the exports `markdown`, `plain` and `ansi`.
 - `static writeTo(string $target, Document $tree, ?Options $options = null, ?WriterRegistry $registry = null): string`: Writes a tree with the writer of `$target`, from `$registry` or from `writers()`.
 
@@ -2526,13 +2526,14 @@ Fields: `int $line`, `int $column`.
 
 ### `MarkupCarve\Carve\Include\RegionError`
 
-Enum. Why an include region selects nothing (C2-N-041); the value is the reason of `include-region-invalid`.
+Enum. Why an include region selects nothing (C2-N-041). `message()` is the reason text of `include-region-invalid`, the text carve-js `includeRegion()` gives as `reason`.
 
 Fields: `string $name`, `string $value`.
 
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
+- `message(): string`
 
 ### `MarkupCarve\Carve\Include\IncludeRegion`
 
@@ -2550,7 +2551,7 @@ Fields: `string $path`, `?string $from`, `?string $file`, `bool $read`, `?ByteRa
 
 Class. One row of `Carve::tableGrid()`: the row, its group and, per column, the cell that occupies the slot. A spanning cell fills every slot it covers and a slot no cell reaches is null.
 
-Fields: `TableRow $row`, `Node $group`, `array $cells`.
+Fields: `TableRow $row`, `TableHead|TableBody|TableFoot $group`, `array $cells`.
 
 ### `MarkupCarve\Carve\Json\MigrationResult`
 
@@ -2567,7 +2568,6 @@ Class. One JSON Patch operation (RFC 6902) over the encoded tree, addressed with
 
 Fields: `PatchOp $op`, `string $path`, `?PatchValue $value`, `?string $from`.
 
-- `toArray(): array`
 - `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Json\PatchOp`
@@ -2603,7 +2603,6 @@ Fields: `array $nodes`, `?LayoutEncoding $encoding`, `?string $source`, `?LineEn
 - `withoutSource(): Layout`: The same record without the source, as a sidecar may leave it out (C2-L-015).
 - `bytes(): ?string`: The input bytes the record holds; null without a source or where its base64 does not decode (C2-L-056).
 - `text(): ?string`: The source as text; null where the record holds the bytes of a base64 input.
-- `toArray(): array`
 - `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Layout\LayoutReader`
@@ -2622,7 +2621,7 @@ Fields: `string $path`, `?int $startOffset`, `?int $endOffset`, `?array $wraps`,
 - `withPath(string $path): LayoutNode`: The same facts at another path.
 - `withoutRawRef(): LayoutNode`: The same facts without the authored reference spelling (C2-W-075).
 - `withWraps(?array $wraps): LayoutNode`: The same facts with other wraps.
-- `toArray(): array`: The JSON shape (C2-L-047), facts in the order the builders write them.
+- `jsonSerialize(): array`: The JSON shape (C2-L-047), facts in the order the builders write them.
 
 ### `MarkupCarve\Carve\Layout\LayoutWrap`
 
@@ -2630,7 +2629,7 @@ Class. Where an authored line break wraps a node's text (C2-L-047): the 1-based 
 
 Fields: `int $line`, `string $path`, `int $offset`, `?int $row`, `?int $col`.
 
-- `toArray(): array`
+- `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Layout\OptionSpelling`
 
@@ -2639,7 +2638,7 @@ Class. The authored spelling of each include option a directive wrote (C2-L-047)
 Fields: `array $spellings`.
 
 - `of(string $option): ?string`
-- `toArray(): array`
+- `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Layout\LazyComment`
 
@@ -2749,9 +2748,9 @@ Fields: `int $version`, `string $sourceFingerprint`, `int $sourceBytes`, `string
 
 ### `MarkupCarve\Carve\SourcePatch\SourcePatchReader`
 
-Class. Reads a version 2 source patch from its decoded JSON, as `json_decode($json, true)` gives it (C2-T-068).
+Class. Reads a version 2 source patch from its JSON, as `json_encode()` of a `SourcePatch` gives it (C2-T-068).
 
-- `read(array $data): SourcePatch`
+- `fromJson(string $json): SourcePatch`
 
 ### `MarkupCarve\Carve\SourcePatch\SourceEdit`
 
@@ -2787,7 +2786,7 @@ Class. C2-T-074: the table preservation report of one target. It is never comple
 Fields: `bool $complete`, `bool $truncated`, `TableTarget $target`, `array $diagnostics`, `int $totalDiagnostics`, `int $maxDiagnostics`.
 
 - `checked(): array`
-- `toArray(): array`: The report as JSON-ready data, in the field order of carve-js.
+- `jsonSerialize(): array`: The report as JSON-ready data, in the field order of carve-js.
 
 ### `MarkupCarve\Carve\Preservation\TablePreservationOutput`
 
@@ -2801,7 +2800,7 @@ Class. One degraded table field: a JSON pointer into the assessed tree, the fiel
 
 Fields: `string $path`, `TableField $field`, `TableReason $reason`.
 
-- `toArray(): array`
+- `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Preservation\TableTarget`
 
@@ -2847,17 +2846,15 @@ Class. A version 2 reversible tree patch (C2-T-070): both RFC 6902 operation lis
 
 Fields: `array $forward`, `array $inverse`, `string $beforeFingerprint`, `string $afterFingerprint`, `int $version`.
 
-- `toArray(): array`
 - `jsonSerialize(): array`
 - `operations(PatchDirection $direction): array`
 
 ### `MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatchReader`
 
-Class. Reads a reversible tree patch back from its serialized form or from the members of `toArray()`.
+Class. Reads a reversible tree patch back from its serialized form.
 
 - `direction(string $direction): PatchDirection`: The direction a caller names as text, refused as the `direction` argument when it is neither (C2-T-071).
 - `fromJson(string $json): ReversibleTreePatch`: Reads a serialized patch, as `json_encode()` of a patch gives it.
-- `fromArray(array $data): ReversibleTreePatch`: Reads a patch held as an array with the members of `toArray()`, whose operations may be `PatchOperation` objects or decoded entries.
 
 ### `MarkupCarve\Carve\ReversiblePatch\PatchDirection`
 
@@ -2875,7 +2872,6 @@ Class. One semantic change between two trees (C2-T-073). `path` points into the 
 
 Fields: `TreeChangeKind $kind`, `string $path`, `?NodeType $nodeType`, `?string $beforePath`, `?string $afterPath`, `?string $field`.
 
-- `toArray(): array`
 - `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\ReversiblePatch\TreeChangeKind`
@@ -3101,7 +3097,6 @@ Fields: `string $name`, `string $value`.
 Class.
 
 - `static forRoot(string $root, bool $allowAbsolute = true): IncludeResolver`: The file resolver of C2-N-012 for an absolute root, as an `IncludeResolver`. `allowAbsolute` defaults to true; false rejects an absolute include path before reading it.
-- `static closure(string $root, bool $allowAbsolute = true): Closure`: The same resolver in the array form the engine's array options read.
 
 ## Output writers
 
@@ -3176,6 +3171,16 @@ Fields: `string $output`, `array $diagnostics`, `int $suppressedDiagnostics`.
 Class. Thrown under `strictLosses` when an export lost something. `diagnostics` holds the losses `maxLosses` keeps and `suppressedDiagnostics` counts the others, so the total is their sum.
 
 Fields: `array $diagnostics`, `int $suppressedDiagnostics`.
+
+### `MarkupCarve\Carve\Export\FenceMarker`
+
+Enum. The character of a code fence that `Carve::safeCodeFence()` builds.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
 
 ## Editor APIs
 
@@ -3626,11 +3631,15 @@ Class. A standalone SVG sanitizer, the port of carve-js `sanitizeSvg` (extension
    'allowAnimation' => false,
    'allowExternalImages' => false,
    'urlPolicy' => NULL,
-))): array`: Sanitize an SVG source string.
+))): SvgSanitizeResult`: Sanitize an SVG source string.
 
 ### `MarkupCarve\Carve\Extension\SvgSanitizeOptions`
 
 Class. Options for `SvgSanitizer::sanitize()`, the same as carve-js `SanitizeSvgOptions`. Every flag defaults to off.
+
+### `MarkupCarve\Carve\Extension\SvgSanitizeResult`
+
+Class. The result of `SvgSanitizer::sanitize()`, the same as carve-js `SanitizeResult`. `ok` is true when the input is one well-formed `<svg>` root; when it is false, `svg` is empty and a caller shows the source as text, never the input.
 
 ### `MarkupCarve\Carve\Extension\Name`
 

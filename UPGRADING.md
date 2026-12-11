@@ -69,6 +69,8 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
    parameters are typed for static analysis: `Navigation::externalLinks()` takes `internalHosts` as `array<string>`,
    `Citations::bundle()` a `bibliography` of decoded CSL-JSON items, and `Extension\Name::create()` options of
    decoded configuration values, keyed by string.
+   `SvgSanitizer::sanitize()` returns an `Extension\SvgSanitizeResult` instead of `['svg' => ..., 'ok' => ...]`:
+   read `$result->svg` and `$result->ok` where 0.2.0 read `$result['svg']` and `$result['ok']`.
    `RenderHost::attributes()` takes an `AttributeMode` in place of the `block` and `bare` flags:
    `attributes($node, AttributeMode::Block)` for `block: true`, `AttributeMode::Bare` for `block: true, bare: true`.
 6. **Exporters and writers.** `export()` and `write()` take a `Document` and `?Options`; ANSI colors are a
@@ -83,7 +85,8 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
    (`Extension\Name::create()`, `FencedRender::bundle()`, `Navigation::externalLinks()`,
    `Transforms::tabNormalize()`) refuse a bad option with `CarveOptionError` instead of a plain
    `InvalidArgumentException` (which it still extends): `option` is the extension's configuration name and `path`
-   points at the key, as `/color_swatch/colour`.
+   points at the key, as `/color_swatch/colour`. `new Diagnostics\ByteRange()` refuses a negative start or an end
+   before the start with `CarveOptionError` (option `range`) instead of a plain `InvalidArgumentException`.
 8. **Diagnostics.** `Diagnostic::$severity` is a `Severity` enum (`Error`, `Warning`, `Hint`, `Info`),
    `$channel` a `Channel` enum, and `$fidelity` and `$confidence` are `Fidelity` and `Confidence` enums, all from
    `MarkupCarve\Carve\Diagnostics`. Compare with the case (`$d->channel === Channel::RenderLoss`) or read `->value`
@@ -91,13 +94,24 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
    `-1`, and `$includedBy` is a list of `IncludeSite` objects (`file`, `range`). `Diagnostic::knownCode()` gives the
    `DiagnosticCode` case of a catalog code. Diagnostics and result records are `final readonly` and
    `JsonSerializable`: `jsonSerialize()` replaces `toArray()` and the JSON output keeps its 0.2.0 shape.
+   The same holds for `PatchOperation`, `ReversibleTreePatch`, `TreeChange`, `Layout`, `LayoutNode`, `LayoutWrap`,
+   `OptionSpelling`, `TablePreservationReport` and `TableFinding`, which had both methods or only `toArray()`:
+   write `$layout->jsonSerialize()` (or `json_encode($layout)`) where 0.2.0 wrote `$layout->toArray()`.
    `Channel::ImportLoss`, which no entry used, is gone.
 9. **Result records.** `positionOf()` returns a `SourcePosition`, `selectIncludeRegion($source, $name, $mode)` is
    `includeRegion($text, $name, $code)` as in carve-js and returns an `IncludeRegion` (`ok`, `text`, `start`, `end`,
    `reason`) instead of null, `tableGrid()` returns `TableGridRow` objects, `migrateTree()` returns a
    `MigrationResult` and `diffTree()` returns `PatchOperation` objects. Read fields as properties instead of array keys.
+   The region `reason` is an `Include\RegionError` backed by the codes `malformed` and `missing`; `->message()` gives
+   the reason text. `tableGrid()` takes an `Ast\Node\Table` (another node is a `TypeError`, no longer a
+   `CarveOptionError`), and a row's `group` is a `TableHead`, `TableBody` or `TableFoot`. The fence marker of
+   `safeCodeFence()` is an `Export\FenceMarker`: `safeCodeFence($content, '~')` becomes
+   `safeCodeFence($content, FenceMarker::Tilde)`, and the default stays the backtick.
    A patch operation holds its value as a `PatchValue` (JSON text). `applyPatch()` and `ReversibleTreePatch` take
-   only `PatchOperation` objects: read a stored patch with `PatchOperationReader::fromJson()`. `decodeTree()` and
+   only `PatchOperation` objects: read a stored patch with `PatchOperationReader::fromJson()`. Every public reader
+   takes JSON text only: `(new SourcePatchReader())->read($array)` is `->fromJson($json)`,
+   and `ReversibleTreePatchReader::fromArray()` is gone (use `fromJson()`); `ReversibleTreePatchReader::direction()`
+   stays, as the refusal of a direction given as text (C2-T-071). `decodeTree()` and
    `validateTree()` take the annotation sidecar as `(new AnnotationRangesReader())->fromJson($json)`;
    `AnnotationRanges::check()` is gone.
    `tryRenderHtmlStreaming()` and `StreamOutcome` are gone: 0.2 has no streaming renderer, so call `render()` and
@@ -105,15 +119,16 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
 10. **Layout record.** `parseWithLayout()->layout` gives a `Layout\Layout` (`nodes` of `LayoutNode`, `encoding`,
     `source`, `lineEndings`, `bom`, with enums for the fixed values), and `write()`, `writeWithDiagnostics()`,
     `format()` and `formatWithDiagnostics()` take one instead of an array. Build a sidecar with
-    `new Layout([new LayoutNode('/children/0', bare: false)])`; `json_encode()` and `toArray()` give the record's
+    `new Layout([new LayoutNode('/children/0', bare: false)])`; `json_encode()` and `jsonSerialize()` give the record's
     JSON as before. `validateLayout()` is gone (carve#7849): `(new Layout\LayoutReader())->fromJson($json)` reads
     stored JSON, and the write calls check the sidecar against the tree they write; both throw
     `Layout\CarveLayoutError` with `path` and `reason` for a record C2-L-058 refuses.
 11. **Include resolvers.** `IncludeResolver::resolve()` takes an `IncludeRequest` (`path`, `budget`, `options` as the
     tree's `IncludeNodeOptions`, `section`, `from`) and returns an `IncludeResponse` (`text` and `id`, or a `failure`
     from `IncludeFailure`). `Includes` takes the resolver object itself, or a closure of the same shape, instead of an
-    array callback. `FileResolver::forRoot()` gives a typed resolver; `FileResolver::closure()` stays the array form
-    the array options of `Engine` read.
+    array callback. `FileResolver::forRoot()` gives a typed resolver and is its only public entry:
+    `FileResolver::closure()`, the array form, is gone (it type-checked as an `Includes` closure and failed at run
+    time). Replace `new Includes(FileResolver::closure($root))` with `new Includes(FileResolver::forRoot($root))`.
 12. **Editor changes.** `EditorSession::update()` takes a list of `Ast\EditorChange` (`from`, `to`, `insert`) instead
     of arrays.
 13. **Editor snapshots.** `EditorSession::snapshot()` and `update()` return an `Ast\EditorSnapshot` instead of an
@@ -134,8 +149,12 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
 16. **Enum fields.** Closed string fields of the tree are backed enums from `MarkupCarve\Carve\Ast\Enum`: `dir` is a
     `Dir`, table `align` a `TableAlign`, a comment `form` a `CommentForm`, a reference `refForm` a `RefForm`, and so
     on. Write `$node->dir === Dir::Rtl` instead of `$node->dir === 'rtl'`, or `$node->dir?->value` for the string, and
-    pass cases to constructors. `TreeChange::$nodeType` and `LocatedNode::$type` are `NodeType` cases, and
-    `Carve::NODE_TYPES` lists `NodeType` cases. `nodeId()` is gone; read `$node->id`. AST JSON is unchanged.
+    pass cases to constructors. `TreeChange::$nodeType` and `LocatedNode::$type` are `NodeType` cases.
+    `Carve::NODE_TYPES` is gone: its lists are `NodeType::BLOCK` and `NodeType::INLINE`. `Carve::SPEC_VERSION` is
+    the version string instead of an array, and the pinned commit is `Carve::SPEC_COMMIT`:
+    `Carve::SPEC_VERSION['commit']` becomes `Carve::SPEC_COMMIT`, and
+    `in_array(NodeType::Text, Carve::NODE_TYPES['inline'], true)` becomes
+    `in_array(NodeType::Text, NodeType::INLINE, true)`. `nodeId()` is gone; read `$node->id`. AST JSON is unchanged.
 17. **Command line flags.** The command line takes exactly the flags of `spec/data/cli.json` and the engine flags it
     lists for carve-php (C2-T-003). `carve format` is gone; use `carve fmt`. `--tree` is gone; use `carve ast`, which
     takes the same `--positions` and `--no-positions`. `carve --version` still prints `carve-php X.Y.Z`, the form
