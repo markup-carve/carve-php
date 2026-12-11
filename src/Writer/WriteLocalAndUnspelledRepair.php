@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\AffectedLeaves;
 use MarkupCarve\Carve\Writer\Check\Compare;
-use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\WriterState;
 
 /**
@@ -83,6 +83,12 @@ trait WriteLocalAndUnspelledRepair
         bool $bareFails,
         bool $cellTicks,
     ): WriteResult|array {
+        $local = $localEscapes === [] || $pairsOnly;
+        // C2-W-088: where the local plan placed escapes, only the passes settle the tree; the bare read-back and its
+        // marked candidate below serve the local form and the legacy repair alone.
+        if (!$local && getenv('CARVE_LEGACY_REPAIR') === false) {
+            return [null, null, null, null, null, $markedBare, $localEscapes];
+        }
         [$bareSource, $bareRanges, $read, $readPrint, $readParts] = $this->checkedInitialBare(
             $tree,
             $layout,
@@ -111,7 +117,6 @@ trait WriteLocalAndUnspelledRepair
             unset($bareCompared, $bare);
         }
         $noteRound = $noteSource && $localDecided !== [];
-        $local = $localEscapes === [] || $pairsOnly;
         if ($local && !$needsKindRound && !$noteRound && $this->takesLocalForm($unchecked, $undecided, $localDecided)) {
             $procedure = $parsed === null && $removed === []
                 ? $this->suppliedProcedure($tree, $layout, $options, $result, $localEscapes, $localOwn, $pairEscapes, $treePrint)
@@ -339,6 +344,7 @@ trait WriteLocalAndUnspelledRepair
      *   that loses only nodes with no spelling and the paths it marked, whose groups `unspelledSettled()` may keep bare.
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, array<int, true>|null}|null $form A source with its
      *   group ranges and the groups, by first block, that keep their range in it; the bare write is not made.
+     * @param array{string, array<int, array{int, int, int, int, bool}>}|null $localForm The local write and its groups.
      *
      * @return array{string, bool, bool, string|null} The source, whether a group lost a node or field, whether one
      *   refused, and the source where every lossy group takes its authored source (null unless each one reads back so).
@@ -350,6 +356,7 @@ trait WriteLocalAndUnspelledRepair
         array &$losses = [],
         ?array $local = null,
         ?array $form = null,
+        ?array $localForm = null,
     ): array {
         $ranges = null;
         if ($form !== null) {
@@ -358,16 +365,14 @@ trait WriteLocalAndUnspelledRepair
             $bare = $this->recordedBare($tree, $layout, $options, [], $ranges);
         }
         $children = array_values($this->nodeRead->childList($tree));
+        $document = $this->passesMirror($tree);
+        $nodes = $document->children();
+        $plainWrite = $layout === null && !isset($options['extensions']);
+        $read = fn (string $source): Document => $this->compare->read($source, $options);
         $settled ??= $local !== null && $ranges !== null
             ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
-            : [];
+            : $this->bareSettledGroups($tree, $plainWrite, $read, [$bare, $ranges], $localForm, $nodes);
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
-        $positions = $this->parsedSource === null;
-        $document = Node::mirrorReadonly(
-            $tree,
-            new ReadbackPrint(new ReadonlyInput(kinds: true, positions: $positions, nodeIds: false), written: true),
-        );
-        $nodes = $document->children();
         [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children, $options);
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         $joined = '';
@@ -582,6 +587,7 @@ trait WriteLocalAndUnspelledRepair
      * @param string|null $parsed
      * @param array<string, array<int>> $removed The trailing blanks the compare trimmed from the tree.
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, bool}|null $plainBare
+     * @param array{string, array<int, array{int, int, int, int, bool}>}|null $localForm The local write and its groups.
      */
     private function passesResult(
         AstNode $tree,
@@ -590,6 +596,7 @@ trait WriteLocalAndUnspelledRepair
         ?string $parsed,
         array $removed = [],
         ?array $plainBare = null,
+        ?array $localForm = null,
     ): WriteResult|string {
         $losses = [];
         $form = null;
@@ -598,7 +605,7 @@ trait WriteLocalAndUnspelledRepair
             [$bare, $ranges, $this->bareRepaired] = $plainBare;
             $form = [$bare, $ranges, null];
         }
-        [$repaired, $lost, $refused] = $this->passesRepair($tree, $layout, $options, $losses, null, $form);
+        [$repaired, $lost, $refused] = $this->passesRepair($tree, $layout, $options, $losses, null, $form, $localForm);
         if (!$lost) {
             return $repaired;
         }

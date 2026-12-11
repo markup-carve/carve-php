@@ -365,6 +365,38 @@ final class Node
     }
 
     /**
+     * The children the comparison reads: the cells of a row with the marks C2-W-145 adds (carve-js `addSpanMarks`), the
+     * children otherwise.
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>
+     */
+    public function compared(): array
+    {
+        $marks = $this->prints?->marks;
+        $cells = $marks?->rows[$this->path] ?? null;
+        if ($marks === null || $cells === null) {
+            return $this->children();
+        }
+        $marked = $marks->views($this->path);
+        if ($marked === null) {
+            $own = [];
+            foreach ($this->children() as $child) {
+                $own[$child->path] = $child;
+            }
+            $marked = [];
+            foreach ($cells as [$cell, $path]) {
+                $child = $own[$path] ?? null;
+                $marked[] = $child !== null && $child->read === $cell
+                    ? $child
+                    : self::mirrorReadonly($cell, $this->prints, $path);
+            }
+            $marks->keep($this->path, $marked);
+        }
+
+        return $marked;
+    }
+
+    /**
      * C2-A-175: the inline content in written order; a ruby gives each base, then its annotation (carve-js
      * `writtenInlines`).
      *
@@ -511,7 +543,7 @@ final class Node
      */
     public function print(): string
     {
-        return $this->print ??= $this->read !== null && $this->prints !== null
+        return $this->print ??= $this->read !== null && $this->prints !== null && !$this->prints->marks?->holds($this->path)
             ? $this->prints->printNode($this->read)
             : TreeEquality::fingerprint($this->toArray());
     }
@@ -537,7 +569,13 @@ final class Node
             $position = $node['pos'] ?? null;
             unset($node['pos']);
         }
-        foreach ($this->slotLists() as $name => $list) {
+        $lists = $this->slotLists();
+        // An empty node list has no slot, but the array form holds it, with the marks of a row a span fills (C2-W-145).
+        if ($this->read !== null && !isset($lists['children']) && !array_key_exists('children', $node) && $this->hasChildren()) {
+            $lists['children'] = [];
+        }
+        foreach ($lists as $name => $list) {
+            $list = $name === 'children' ? $this->compared() : $list;
             $node[$name] = $name === 'caption' && count($list) === 1 && $list[0]->path === "{$this->path}/caption"
                 ? $list[0]->toArray()
                 : array_map(static fn (self $child): array => $child->toArray(), $list);
