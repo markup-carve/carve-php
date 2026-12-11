@@ -65,7 +65,7 @@ final class Candidate17TreeCallsTest extends TestCase
         if ($case['kind'] === 'diff') {
             $patch = Carve::diffTree($tree($source), $tree($case['inputAfter']));
             if (isset($expected['patch'])) {
-                self::assertSame($expected['patch'], array_map(static fn (PatchOperation $o): array => $o->toArray(), $patch));
+                self::assertSame($expected['patch'], array_map(static fn (PatchOperation $o): array => $o->jsonSerialize(), $patch));
             }
             $after = Carve::applyPatch($tree($source), $patch);
             self::assertSame(Carve::encodeTree($tree($case['inputAfter'])), Carve::encodeTree($after));

@@ -206,7 +206,10 @@ final class ReversibleTreePatchTest extends TestCase
         ));
         $this->assertSame(
             [['kind' => 'changed', 'path' => '/children/0', 'nodeType' => 'block_extension', 'field' => 'props']],
-            array_map(static fn ($change): array => $change->toArray(), Carve::summarizeTreeChanges($before, $after, Opts::of($options))),
+            array_map(
+                static fn ($change): array => $change->jsonSerialize(),
+                Carve::summarizeTreeChanges($before, $after, Opts::of($options)),
+            ),
         );
         try {
             Carve::applyReversibleTreePatch($before, $patch, PatchDirection::Forward);
@@ -277,7 +280,7 @@ final class ReversibleTreePatchTest extends TestCase
 
     public function testMalformedVersionFieldsDifferFromUnsupportedVersions(): void
     {
-        $patch = Carve::createReversibleTreePatch(Carve::parse("a\n"), Carve::parse("a\n"))->toArray();
+        $patch = Carve::createReversibleTreePatch(Carve::parse("a\n"), Carve::parse("a\n"))->jsonSerialize();
         $this->assertRefused(
             '/version',
             ReversiblePatchReason::InvalidPatch,

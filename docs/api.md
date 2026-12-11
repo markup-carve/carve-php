@@ -2567,7 +2567,6 @@ Class. One JSON Patch operation (RFC 6902) over the encoded tree, addressed with
 
 Fields: `PatchOp $op`, `string $path`, `?PatchValue $value`, `?string $from`.
 
-- `toArray(): array`
 - `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Json\PatchOp`
@@ -2603,7 +2602,6 @@ Fields: `array $nodes`, `?LayoutEncoding $encoding`, `?string $source`, `?LineEn
 - `withoutSource(): Layout`: The same record without the source, as a sidecar may leave it out (C2-L-015).
 - `bytes(): ?string`: The input bytes the record holds; null without a source or where its base64 does not decode (C2-L-056).
 - `text(): ?string`: The source as text; null where the record holds the bytes of a base64 input.
-- `toArray(): array`
 - `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Layout\LayoutReader`
@@ -2622,7 +2620,7 @@ Fields: `string $path`, `?int $startOffset`, `?int $endOffset`, `?array $wraps`,
 - `withPath(string $path): LayoutNode`: The same facts at another path.
 - `withoutRawRef(): LayoutNode`: The same facts without the authored reference spelling (C2-W-075).
 - `withWraps(?array $wraps): LayoutNode`: The same facts with other wraps.
-- `toArray(): array`: The JSON shape (C2-L-047), facts in the order the builders write them.
+- `jsonSerialize(): array`: The JSON shape (C2-L-047), facts in the order the builders write them.
 
 ### `MarkupCarve\Carve\Layout\LayoutWrap`
 
@@ -2630,7 +2628,7 @@ Class. Where an authored line break wraps a node's text (C2-L-047): the 1-based 
 
 Fields: `int $line`, `string $path`, `int $offset`, `?int $row`, `?int $col`.
 
-- `toArray(): array`
+- `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Layout\OptionSpelling`
 
@@ -2639,7 +2637,7 @@ Class. The authored spelling of each include option a directive wrote (C2-L-047)
 Fields: `array $spellings`.
 
 - `of(string $option): ?string`
-- `toArray(): array`
+- `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Layout\LazyComment`
 
@@ -2787,7 +2785,7 @@ Class. C2-T-074: the table preservation report of one target. It is never comple
 Fields: `bool $complete`, `bool $truncated`, `TableTarget $target`, `array $diagnostics`, `int $totalDiagnostics`, `int $maxDiagnostics`.
 
 - `checked(): array`
-- `toArray(): array`: The report as JSON-ready data, in the field order of carve-js.
+- `jsonSerialize(): array`: The report as JSON-ready data, in the field order of carve-js.
 
 ### `MarkupCarve\Carve\Preservation\TablePreservationOutput`
 
@@ -2801,7 +2799,7 @@ Class. One degraded table field: a JSON pointer into the assessed tree, the fiel
 
 Fields: `string $path`, `TableField $field`, `TableReason $reason`.
 
-- `toArray(): array`
+- `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Preservation\TableTarget`
 
@@ -2847,7 +2845,6 @@ Class. A version 2 reversible tree patch (C2-T-070): both RFC 6902 operation lis
 
 Fields: `array $forward`, `array $inverse`, `string $beforeFingerprint`, `string $afterFingerprint`, `int $version`.
 
-- `toArray(): array`
 - `jsonSerialize(): array`
 - `operations(PatchDirection $direction): array`
 
@@ -2875,7 +2872,6 @@ Class. One semantic change between two trees (C2-T-073). `path` points into the 
 
 Fields: `TreeChangeKind $kind`, `string $path`, `?NodeType $nodeType`, `?string $beforePath`, `?string $afterPath`, `?string $field`.
 
-- `toArray(): array`
 - `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\ReversiblePatch\TreeChangeKind`

@@ -240,7 +240,7 @@ final class Linter
         $options['upgrade'] = ($options['upgrade'] ?? false) === true || self::declaresBelow02($document);
         $layoutNodes = [];
         foreach ($parsed->layout->nodes as $node) {
-            $layoutNodes[] = $node->toArray();
+            $layoutNodes[] = $node->jsonSerialize();
         }
         $rawRefs = [];
         foreach ($layoutNodes as $entry) {

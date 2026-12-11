@@ -7973,8 +7973,7 @@
         "constants": [],
         "methods": [
             "__construct(MarkupCarve\\Carve\\Json\\PatchOp $op, string $path, ?MarkupCarve\\Carve\\Json\\PatchValue $value = NULL, ?string $from = NULL)",
-            "jsonSerialize(): array",
-            "toArray(): array"
+            "jsonSerialize(): array"
         ],
         "properties": [
             "readonly ?MarkupCarve\\Carve\\Json\\PatchValue $value",
@@ -8180,7 +8179,6 @@
             "bytes(): ?string",
             "jsonSerialize(): array",
             "text(): ?string",
-            "toArray(): array",
             "withNodes(array $nodes): MarkupCarve\\Carve\\Layout\\Layout",
             "withoutSource(): MarkupCarve\\Carve\\Layout\\Layout"
         ],
@@ -8257,7 +8255,9 @@
             "readonly"
         ],
         "parent": null,
-        "interfaces": [],
+        "interfaces": [
+            "JsonSerializable"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
@@ -8317,13 +8317,15 @@
             "readonly"
         ],
         "parent": null,
-        "interfaces": [],
+        "interfaces": [
+            "JsonSerializable"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(int $line, string $path, int $offset, ?int $row = NULL, ?int $col = NULL)",
-            "toArray(): array"
+            "jsonSerialize(): array"
         ],
         "properties": [
             "readonly ?int $col",
@@ -8389,14 +8391,16 @@
             "readonly"
         ],
         "parent": null,
-        "interfaces": [],
+        "interfaces": [
+            "JsonSerializable"
+        ],
         "traits": [],
         "backing": null,
         "constants": [],
         "methods": [
             "__construct(array $spellings)",
-            "of(string $option): ?string",
-            "toArray(): array"
+            "jsonSerialize(): array",
+            "of(string $option): ?string"
         ],
         "properties": [
             "readonly array $spellings"
@@ -9308,7 +9312,9 @@
             "final"
         ],
         "parent": null,
-        "interfaces": [],
+        "interfaces": [
+            "JsonSerializable"
+        ],
         "traits": [],
         "backing": null,
         "constants": [
@@ -9316,7 +9322,7 @@
         ],
         "methods": [
             "__construct(string $path, MarkupCarve\\Carve\\Preservation\\TableField $field, MarkupCarve\\Carve\\Preservation\\TableReason $reason)",
-            "toArray(): array"
+            "jsonSerialize(): array"
         ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Preservation\\TableField $field",
@@ -9371,7 +9377,9 @@
             "final"
         ],
         "parent": null,
-        "interfaces": [],
+        "interfaces": [
+            "JsonSerializable"
+        ],
         "traits": [],
         "backing": null,
         "constants": [
@@ -9381,7 +9389,7 @@
         "methods": [
             "__construct(MarkupCarve\\Carve\\Preservation\\TableTarget $target, array $diagnostics, int $totalDiagnostics, int $maxDiagnostics)",
             "checked(): array",
-            "toArray(): array"
+            "jsonSerialize(): array"
         ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Preservation\\TableTarget $target",
@@ -9680,8 +9688,7 @@
         "methods": [
             "__construct(array $forward, array $inverse, string $beforeFingerprint, string $afterFingerprint, int $version = self::VERSION)",
             "jsonSerialize(): array",
-            "operations(MarkupCarve\\Carve\\ReversiblePatch\\PatchDirection $direction): array",
-            "toArray(): array"
+            "operations(MarkupCarve\\Carve\\ReversiblePatch\\PatchDirection $direction): array"
         ],
         "properties": [
             "readonly array $forward",
@@ -9724,8 +9731,7 @@
         "constants": [],
         "methods": [
             "__construct(MarkupCarve\\Carve\\ReversiblePatch\\TreeChangeKind $kind, string $path, ?MarkupCarve\\Carve\\Ast\\NodeType $nodeType = NULL, ?string $beforePath = NULL, ?string $afterPath = NULL, ?string $field = NULL)",
-            "jsonSerialize(): array",
-            "toArray(): array"
+            "jsonSerialize(): array"
         ],
         "properties": [
             "readonly ?MarkupCarve\\Carve\\Ast\\NodeType $nodeType",

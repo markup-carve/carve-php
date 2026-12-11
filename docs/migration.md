@@ -328,7 +328,7 @@ and `parse()` throws `CarveOptionError` for it.
   render-view-schema.json writes it, with transient fields such as the `origin` of a snippet copy.
 - `MigrationResult` holds `tree` (a `Document`, which 0.2.0 called `document` and gave as an array), `layout` (a
   `Layout`) and `envelope` (the envelope as JSON text, keeping the input's vocabulary and extension declarations).
-- `SourceSnapshot` takes the `Layout` of `parseWithLayout()` as it is, not its `toArray()`.
+- `SourceSnapshot` takes the `Layout` of `parseWithLayout()` as it is, not its JSON array.
 - `includeDependencies()` returns `IncludeDependency` records (`path`, `from`, `file`, `read`); with
   `ranges: true`, each one whose node has a position carries the directive's byte range in `range`.
 - `Diagnostic` carries its position as `?ByteRange $range` (`startOffset`, `endOffset`) instead of the ints
@@ -340,8 +340,9 @@ and `parse()` throws `CarveOptionError` for it.
 - Every result record (`ParseResult`, `LayoutResult`, `RenderResult`, `WriteResult`, `ExportResult`,
   `MigrationResult`, `MergeResult`, `SourcePatchResult`), `Diagnostic`, `IncludeSite`, `ByteRange` and
   `SourcePatchDiagnostic` is a `final readonly class` that implements `JsonSerializable`. `ImportResult` implements
-  it too, with readonly fields; it is no readonly class because it reads `tree` on first use. `toArray()` is gone from `Diagnostic`, `IncludeSite` and
-  `RenderResult`: call `jsonSerialize()` or `json_encode()`, which give the same JSON as before, with a
+  it too, with readonly fields; it is no readonly class because it reads `tree` on first use. `toArray()` is gone from `Diagnostic`, `IncludeSite`,
+  `RenderResult`, `PatchOperation`, `ReversibleTreePatch`, `TreeChange`, `Layout`, `LayoutNode`, `LayoutWrap`,
+  `OptionSpelling`, `TablePreservationReport` and `TableFinding`, which all implement `JsonSerializable`: call `jsonSerialize()` or `json_encode()`, which give the same JSON as before, with a
   diagnostic's `range` left out where it has none. The results with diagnostics have `codes()`.
 - `Channel::ImportLoss` is gone: no entry used it, and the record has four channels (C2-A-173). Import losses are
   in `Channel::RenderLoss`.

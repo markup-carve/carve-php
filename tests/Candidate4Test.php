@@ -310,7 +310,7 @@ final class Candidate4Test extends TestCase
     {
         $source = ":::: tabs\n::: tab \"A\"\n# Head\n\nBody [x].\n:::\n::::\n\n[x]: /u\n";
         $result = Carve::parseWithLayout($source, Opts::of(['extensions' => [Tabs::bundle()]]));
-        $paths = array_column($result->layout->toArray()['nodes'], 'path');
+        $paths = array_column($result->layout->jsonSerialize()['nodes'], 'path');
         $this->assertContains('/children/0/slots/tabs/0', $paths);
         $this->assertContains('/children/0/slots/tabs/0/slots/body/0', $paths);
         $this->assertContains('/children/0/slots/tabs/0/slots/body/1/children/1', $paths);

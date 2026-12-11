@@ -42,7 +42,7 @@ final class UnplacedLayoutTest extends TestCase
         $unplaced = Carve::parseWithLayout($source, $options, positions: false);
         $placed = Carve::parseWithLayout($source, $options);
 
-        self::assertSame($placed->layout->toArray(), $unplaced->layout->toArray());
+        self::assertSame($placed->layout->jsonSerialize(), $unplaced->layout->jsonSerialize());
         self::assertSame(TypedTree::json(Carve::parse($source, $options, false)), TypedTree::json($unplaced->tree));
         self::assertSame(
             json_encode($placed->diagnostics, JSON_THROW_ON_ERROR),

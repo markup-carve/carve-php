@@ -26,7 +26,7 @@ final readonly class TreeChange implements JsonSerializable
     /**
      * @return array<string, string>
      */
-    public function toArray(): array
+    public function jsonSerialize(): array
     {
         return array_filter([
             'kind' => $this->kind->value,
@@ -36,13 +36,5 @@ final readonly class TreeChange implements JsonSerializable
             'afterPath' => $this->afterPath,
             'field' => $this->field,
         ], static fn (?string $value): bool => $value !== null);
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    public function jsonSerialize(): array
-    {
-        return $this->toArray();
     }
 }

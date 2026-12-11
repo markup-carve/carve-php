@@ -49,7 +49,7 @@ final class TypedLayoutTest extends TestCase
         $engine = EngineOracleFixture::load('TypedLayoutTest/parses')[$source];
         $typed = Carve::parseWithLayout($source);
 
-        $this->assertSame($engine['layout'], $typed->layout->toArray());
+        $this->assertSame($engine['layout'], $typed->layout->jsonSerialize());
         $this->assertSame($engine['tree'], TypedTree::json($typed->tree));
         $this->assertSame($engine['diagnostics'], json_decode(json_encode($typed->diagnostics, JSON_THROW_ON_ERROR), true));
     }
@@ -58,7 +58,7 @@ final class TypedLayoutTest extends TestCase
     {
         $typed = Carve::parseWithLayout("> a\n", positions: false);
 
-        $this->assertSame(EngineOracleFixture::load('TypedLayoutTest/layouts')["> a\n"], $typed->layout->toArray());
+        $this->assertSame(EngineOracleFixture::load('TypedLayoutTest/layouts')["> a\n"], $typed->layout->jsonSerialize());
         $this->assertNull($typed->tree->children[0]->pos);
     }
 }

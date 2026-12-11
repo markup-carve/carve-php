@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Layout;
 
+use JsonSerializable;
 use stdClass;
 
 /**
  * The layout facts of one node of the tree (C2-L-047): its RFC 6901 path, its byte range in the source and the
  * facts the source spells. A fact the source does not set is null.
  */
-final readonly class LayoutNode
+final readonly class LayoutNode implements JsonSerializable
 {
     /**
      * @param string $path
@@ -139,7 +140,7 @@ final readonly class LayoutNode
      *
      * @return array<string, string|int|bool|\stdClass|array<string, string>|array<array<string|int>>>
      */
-    public function toArray(): array
+    public function jsonSerialize(): array
     {
         $facts = [
             'path' => $this->path,
@@ -200,7 +201,7 @@ final readonly class LayoutNode
     {
         $out = [];
         foreach ($wraps as $wrap) {
-            $out[] = $wrap->toArray();
+            $out[] = $wrap->jsonSerialize();
         }
 
         return $out;
@@ -213,7 +214,7 @@ final readonly class LayoutNode
      */
     private function spellingJson(OptionSpelling $spelling): stdClass|array
     {
-        $spellings = $spelling->toArray();
+        $spellings = $spelling->jsonSerialize();
 
         return $spellings === [] ? new stdClass() : $spellings;
     }

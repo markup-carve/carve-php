@@ -99,7 +99,7 @@ final class TypedPatchApiTest extends TestCase
         $before = Carve::parse("a\n", positions: false);
         $after = Carve::parse("b\n", positions: false);
         $patch = Carve::createReversibleTreePatch($before, $after);
-        $read = (new ReversibleTreePatchReader())->fromArray($patch->toArray());
+        $read = (new ReversibleTreePatchReader())->fromArray($patch->jsonSerialize());
         self::assertEquals($patch, $read);
         $undone = Carve::applyReversibleTreePatch($after, $read, PatchDirection::Inverse);
         self::assertSame(Carve::encodeTree($before), Carve::encodeTree($undone));
