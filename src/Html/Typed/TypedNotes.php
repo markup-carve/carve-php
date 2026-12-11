@@ -108,6 +108,23 @@ final class TypedNotes
     private TypedResolution $resolution;
 
     /**
+     * The scan is inside a block of the body, outside the footnote definitions.
+     */
+    private bool $collecting = false;
+
+    /**
+     * How many inline footnotes hold the node being scanned.
+     */
+    private int $inInlineNote = 0;
+
+    /**
+     * The note numbers of the body's marks the scan passed, in no particular order.
+     *
+     * @var list<int>
+     */
+    private array $reachedMarks = [];
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param \MarkupCarve\Carve\Html\Typed\TypedHeadingIds|null $headingIds
      * @param bool $snippets The parse saw a snippet definition or use.
@@ -132,30 +149,30 @@ final class TypedNotes
                 $this->placing = $child;
             }
         }
-        $this->scan($doc->children, true);
-        $this->keepReached($doc);
+        // The scan collects the marks of the body as it passes them, for keepReached().
+        foreach ($doc->children as $child) {
+            $this->collecting = !$child instanceof Footnote;
+            $this->scan([$child], true);
+        }
+        $this->collecting = false;
+        $this->keepReached();
         ksort($this->notes);
         if ($snippets) {
             $this->refuseUnwrittenUses($doc);
         }
-        // C2-H-156: the admonition ids come first, the body before the footnote bodies in number order.
+        // C2-H-156: the admonition ids come first, the body before the footnote bodies in number order. The mark ids
+        // follow the same order, and no `adm-` id can take a `fn` id's place, so one walk gives both.
         foreach ($doc->children as $child) {
             if (!$child instanceof Footnote) {
-                $this->titles([$child]);
+                $this->titlesAndMarks([$child], true);
             }
         }
         foreach ($this->notes as $note) {
             if ($note instanceof Footnote) {
-                $this->titles([$note]);
+                $this->titlesAndMarks([$note], true);
+            } else {
+                $this->assign($note->children);
             }
-        }
-        foreach ($doc->children as $child) {
-            if (!$child instanceof Footnote) {
-                $this->assign([$child]);
-            }
-        }
-        foreach ($this->notes as $note) {
-            $this->assign($note->children);
         }
     }
 
@@ -259,11 +276,13 @@ final class TypedNotes
     }
 
     /**
-     * Gives each titled admonition its author did not name an `adm-N` id, in document order.
+     * Gives each titled admonition its author did not name an `adm-N` id, in document order, and with `$marks` each
+     * mark its id as assign() does.
      *
      * @param array<object> $nodes
+     * @param bool $marks
      */
-    private function titles(array $nodes): void
+    private function titlesAndMarks(array $nodes, bool $marks): void
     {
         foreach ($nodes as $node) {
             [$attrs, $children] = $this->kidsOf($node);
@@ -280,7 +299,13 @@ final class TypedNotes
                 $this->taken[$id] = true;
                 $this->titleIds[spl_object_id($node)] = $id;
             }
-            $this->titles($children);
+            // An inline footnote's own marks wait for its number (assign()).
+            $childMarks = $marks;
+            if ($marks && ($node instanceof FootnoteRef || $node instanceof InlineFootnote)) {
+                $this->mark($node);
+                $childMarks = !$node instanceof InlineFootnote;
+            }
+            $this->titlesAndMarks($children, $childMarks);
         }
     }
 
@@ -307,7 +332,10 @@ final class TypedNotes
                 $this->taken[$id] = true;
             }
             if ($node instanceof FootnoteRef || $node instanceof InlineFootnote) {
-                $this->noteOf($node);
+                $number = $this->noteOf($node);
+                if ($number !== null && $this->collecting && $this->inInlineNote === 0) {
+                    $this->reachedMarks[] = $number;
+                }
             } elseif ($node instanceof Footnote && !$top) {
                 throw new UnsupportedNode();
             } elseif ($node instanceof Table) {
@@ -318,7 +346,11 @@ final class TypedNotes
 
                 continue;
             }
+            // C2-H-087: the marks inside an inline footnote are reached through its number, not from the body.
+            $inline = $node instanceof InlineFootnote;
+            $this->inInlineNote += $inline ? 1 : 0;
             $this->scan($children);
+            $this->inInlineNote -= $inline ? 1 : 0;
         }
     }
 
@@ -354,16 +386,21 @@ final class TypedNotes
         return $this->definitions[$key] ?? null;
     }
 
-    private function noteOf(FootnoteRef|InlineFootnote $mark): void
+    /**
+     * @return int|null The mark's note number.
+     */
+    private function noteOf(FootnoteRef|InlineFootnote $mark): ?int
     {
         $number = $this->resolution->noteNumber($mark);
         if ($number === null) {
-            return;
+            return null;
         }
         $note = $mark instanceof InlineFootnote ? $mark : $this->definitionOf($mark->key);
         if ($note !== null) {
             $this->notes[$number] ??= $note;
         }
+
+        return $number;
     }
 
     /**
@@ -371,14 +408,10 @@ final class TypedNotes
      * whole numbers no other, but a part of it rendered alone with every definition (a diff fragment) may hold a
      * definition no mark of the part reaches.
      */
-    private function keepReached(Document $doc): void
+    private function keepReached(): void
     {
-        $pending = [];
-        foreach ($doc->children as $child) {
-            if (!$child instanceof Footnote) {
-                $this->marksIn([$child], $pending);
-            }
-        }
+        $pending = $this->reachedMarks;
+        $this->reachedMarks = [];
         $reached = [];
         while ($pending !== []) {
             $number = array_pop($pending);
