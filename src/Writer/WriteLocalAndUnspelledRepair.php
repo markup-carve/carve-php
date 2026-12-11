@@ -344,7 +344,8 @@ trait WriteLocalAndUnspelledRepair
      *   that loses only nodes with no spelling and the paths it marked, whose groups `unspelledSettled()` may keep bare.
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, array<int, true>|null}|null $form A source with its
      *   group ranges and the groups, by first block, that keep their range in it; the bare write is not made.
-     * @param array{string, array<int, array{int, int, int, int, bool}>}|null $localForm The local write and its groups.
+     * @param array{string, array<int, array{int, int, int, int, bool}>, bool}|null $localForm The local write, its groups
+     *   and whether it recorded every backslash it wrote.
      *
      * @return array{string, bool, bool, string|null} The source, whether a group lost a node or field, whether one
      *   refused, and the source where every lossy group takes its authored source (null unless each one reads back so).
@@ -358,20 +359,17 @@ trait WriteLocalAndUnspelledRepair
         ?array $form = null,
         ?array $localForm = null,
     ): array {
+        $plainWrite = $layout === null && !isset($options['extensions']);
         $ranges = null;
-        if ($form !== null) {
-            [$bare, $ranges, $settled] = $form;
-        } else {
-            $bare = $this->recordedBare($tree, $layout, $options, [], $ranges);
-        }
+        [$bare, $ranges, $settled, $standIn] = $this->passesStart($form, $localForm, $plainWrite)
+            ?? [$this->recordedBare($tree, $layout, $options, [], $ranges), $ranges, null, false];
         $children = array_values($this->nodeRead->childList($tree));
         $document = $this->passesMirror($tree);
         $nodes = $document->children();
-        $plainWrite = $layout === null && !isset($options['extensions']);
         $read = fn (string $source): Document => $this->compare->read($source, $options);
         $settled ??= $local !== null && $ranges !== null
             ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
-            : $this->bareSettledGroups($tree, $plainWrite, $read, [$bare, $ranges], $localForm, $nodes);
+            : $this->bareSettledGroups($tree, $plainWrite, $read, [$bare, $ranges, $standIn], $localForm, $nodes);
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
         [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children, $options);
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
@@ -391,7 +389,7 @@ trait WriteLocalAndUnspelledRepair
         $planWhy = $this->passesPlanWhy($tree, $layout, $options, $children, $nodes, $authored);
         $charged = 0;
         $rewritten = 0;
-        $groupMemo = new Check\GroupPassMemo($plainWrite && $authored === null && $this->verbatimLayout === null);
+        $groupMemo = $this->groupPassMemo($plainWrite && $authored === null);
         foreach ($ranges as [$first, $last, $start, $end]) {
             if (isset($settled[$first])) {
                 $joined .= substr($bare, $at, $end - $at);
@@ -587,7 +585,8 @@ trait WriteLocalAndUnspelledRepair
      * @param string|null $parsed
      * @param array<string, array<int>> $removed The trailing blanks the compare trimmed from the tree.
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, bool}|null $plainBare
-     * @param array{string, array<int, array{int, int, int, int, bool}>}|null $localForm The local write and its groups.
+     * @param array{string, array<int, array{int, int, int, int, bool}>, bool}|null $localForm The local write, its groups and
+     *   whether it recorded every backslash it wrote.
      */
     private function passesResult(
         AstNode $tree,

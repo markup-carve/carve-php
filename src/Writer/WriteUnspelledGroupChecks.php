@@ -674,6 +674,15 @@ trait WriteUnspelledGroupChecks
     }
 
     /**
+     * The memo of the group passes of one write; it keeps passes only where `plain` holds (no layout, no extensions and
+     * no authored source) and there is no verbatim layout.
+     */
+    private function groupPassMemo(bool $plain): GroupPassMemo
+    {
+        return new GroupPassMemo($plain && $this->verbatimLayout === null);
+    }
+
+    /**
      * Runs the Stage B pass of a group into `w`, or replays the pass `memo` kept for the same group, and returns the
      * lines `deferredKindRescue()` gives.
      *
