@@ -18,6 +18,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - `TreeChange::$nodeType` and `TreeChangeSummary::nodeType()` are `?NodeType`, and `LocatedNode::$type` is a `NodeType`. Read `->value` for the old string.
 - `Carve::NODE_TYPES` is removed; its lists are `NodeType::BLOCK` and `NodeType::INLINE`: `in_array(NodeType::Text, NodeType::INLINE, true)`. `Carve::SPEC_VERSION` is the version string instead of an array, and the pinned commit is `Carve::SPEC_COMMIT` (#7268).
 - `Diagnostic::$code` and `SourcePatchDiagnostic::$code` are `RecordCode` values instead of strings. Compare `$d->code->known()` with a `DiagnosticCode` case, or read `$d->code->value` for the wire string (#7267).
+- `ProseMirror\MappingEntry::declared()` and the `MappingEntry` constructor take a `Placement` case (`Placement::Inline` or `Placement::Block`) instead of a placement string, so an invalid placement fails when the entry is built (#7270).
 - The `ListNodeMarkerBullet`, `ListNodeMarkerOrdered` and `MetadataValue*` constructors no longer take a `kind` argument, and their `withKind()` is removed. The `kind` property and the AST JSON are unchanged (#7269).
 - `Node::nodeId()` is removed; read `$node->id`.
 - The typed API replaces the 0.2.0 engine tree and option arrays (#6658). Every step is in UPGRADING.md and `docs/migration.md`:
