@@ -48,7 +48,8 @@ final class SimpleParagraph
     {
         if (
             str_starts_with($text, "\n") || str_ends_with($text, "\n")
-            || str_contains($text, "\n\n") || str_contains($text, '::') || str_contains($text, " \n")
+            || str_contains($text, "\n\n") || str_contains($text, "\n ")
+            || str_contains($text, '::') || str_contains($text, " \n")
             || preg_match('~\A[\p{L}\p{M}\p{N} :^\n]+\z~u', $text) !== 1
         ) {
             return null;
@@ -76,6 +77,12 @@ final class SimpleParagraph
             return Escape::text($text);
         }
         if (strpbrk($text, '<:') !== false && !str_starts_with($text, '<')) {
+            return null;
+        }
+        if (
+            (str_contains($text, '<') && strpbrk($text, '[]') !== false)
+            || str_contains($text, '][ ') || str_contains($text, ' ]')
+        ) {
             return null;
         }
         if (str_contains($text, '{') && str_contains($text, '}')) {
@@ -178,6 +185,9 @@ final class SimpleParagraph
 
     private function quotes(string $text): ?string
     {
+        if (preg_match("~'(?=[0-9])~", $text) === 1) {
+            return null;
+        }
         if (preg_match('~\A[\p{L}\p{M}\p{N} "\']+\z~u', $text) !== 1) {
             return null;
         }

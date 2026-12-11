@@ -70,6 +70,10 @@ final class SimpleParagraphTest extends TestCase
             'definition marker' => [":: term\n: description\n"],
             'leading blank line' => ["\ntail\n"],
             'trailing blank line' => ["p\n\n"],
+            'indented lazy line' => ["a\n b\n"],
+            'apostrophe before a digit' => ["'1\n"],
+            'adjacent bracket groups with leading space' => ["[][ a]\n"],
+            'inline extension after angle text' => ["<:a[x]\n"],
         ];
     }
 
