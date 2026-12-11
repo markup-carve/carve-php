@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HtmlParser;
+use MarkupCarve\Carve\Import\SourceLocations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -332,5 +333,17 @@ final class HtmlSourceOwnership7113Test extends TestCase
             [['svg', 0, 24], ['#comment', 24, 35]],
             array_map(static fn ($entry): array => [$entry->foreignType, $entry->range?->startOffset, $entry->range?->endOffset], $entries),
         );
+    }
+
+    public function testForeignTableNameKeepsItsOwnSourceToken(): void
+    {
+        $html = '<svg><td>x</td></svg><table><tr><td onclick=y></td></tr></table>';
+        $root = HtmlParser::parse($html);
+        SourceLocations::assign($html, $root);
+
+        $foreignCell = $root->children[0]->children[0];
+        $tableCell = $root->children[1]->children[0]->children[0]->children[0];
+        self::assertSame([5, 15], [$foreignCell->sourceStart, $foreignCell->sourceEnd]);
+        self::assertSame([32, 51], [$tableCell->sourceStart, $tableCell->sourceEnd]);
     }
 }
