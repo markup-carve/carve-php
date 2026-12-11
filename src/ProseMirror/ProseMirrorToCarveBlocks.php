@@ -79,6 +79,7 @@ trait ProseMirrorToCarveBlocks
      * The index still counts only object children, as Kit::nodes does.
      *
      * @phpstan-param CallbackTree $pm
+     * @phpstan-param 'marks'|'content' $key
      *
      * @param array<array-key, array|bool|float|int|string|null|object> $pm
      * @param string $key
