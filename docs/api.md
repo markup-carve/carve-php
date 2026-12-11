@@ -3621,11 +3621,15 @@ Class. A standalone SVG sanitizer, the port of carve-js `sanitizeSvg` (extension
    'allowAnimation' => false,
    'allowExternalImages' => false,
    'urlPolicy' => NULL,
-))): array`: Sanitize an SVG source string.
+))): SvgSanitizeResult`: Sanitize an SVG source string.
 
 ### `MarkupCarve\Carve\Extension\SvgSanitizeOptions`
 
 Class. Options for `SvgSanitizer::sanitize()`, the same as carve-js `SanitizeSvgOptions`. Every flag defaults to off.
+
+### `MarkupCarve\Carve\Extension\SvgSanitizeResult`
+
+Class. The result of `SvgSanitizer::sanitize()`, the same as carve-js `SanitizeResult`. `ok` is true when the input is one well-formed `<svg>` root; when it is false, `svg` is empty and a caller shows the source as text, never the input.
 
 ### `MarkupCarve\Carve\Extension\Name`
 

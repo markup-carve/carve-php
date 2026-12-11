@@ -7210,6 +7210,25 @@
             "readonly bool $allowStyle"
         ]
     },
+    "MarkupCarve\\Carve\\Extension\\SvgSanitizeResult": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $svg, bool $ok)"
+        ],
+        "properties": [
+            "readonly bool $ok",
+            "readonly string $svg"
+        ]
+    },
     "MarkupCarve\\Carve\\Extension\\SvgSanitizer": {
         "kind": "class",
         "modifiers": [
@@ -7223,7 +7242,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "static sanitize(string $source, MarkupCarve\\Carve\\Extension\\SvgSanitizeOptions $opts = \\MarkupCarve\\Carve\\Extension\\SvgSanitizeOptions::__set_state(array(\n   'allowStyle' => false,\n   'allowLinks' => false,\n   'allowAnimation' => false,\n   'allowExternalImages' => false,\n   'urlPolicy' => NULL,\n))): array"
+            "static sanitize(string $source, MarkupCarve\\Carve\\Extension\\SvgSanitizeOptions $opts = \\MarkupCarve\\Carve\\Extension\\SvgSanitizeOptions::__set_state(array(\n   'allowStyle' => false,\n   'allowLinks' => false,\n   'allowAnimation' => false,\n   'allowExternalImages' => false,\n   'urlPolicy' => NULL,\n))): MarkupCarve\\Carve\\Extension\\SvgSanitizeResult"
         ],
         "properties": []
     },

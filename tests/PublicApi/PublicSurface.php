@@ -367,6 +367,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Extension\Navigation' => 'extension',
         'MarkupCarve\Carve\Extension\SvgSanitizer' => 'extension',
         'MarkupCarve\Carve\Extension\SvgSanitizeOptions' => 'extension',
+        'MarkupCarve\Carve\Extension\SvgSanitizeResult' => 'extension',
         'MarkupCarve\Carve\Extension\Name' => 'extension',
         'MarkupCarve\Carve\Export\ExportHost' => 'extension',
         'MarkupCarve\Carve\Extension\ImgFence' => 'extension',
