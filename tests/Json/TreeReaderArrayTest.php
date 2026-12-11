@@ -67,13 +67,15 @@ final class TreeReaderArrayTest extends TestCase
             'type' => 'document',
             'astVersion' => '3.0',
             'srcByteLength' => 1,
-            'children' => [[
-                'type' => 'paragraph',
-                'children' => [
-                    ['type' => 'abbreviation', 'key' => 'A', 'namespace' => 'abbr', 'expansion' => str_repeat('e', 600000)],
-                    ['type' => 'abbreviation', 'key' => 'B', 'namespace' => 'abbr', 'expansion' => str_repeat('e', 600000)],
+            'children' => [
+                [
+                    'type' => 'paragraph',
+                    'children' => [
+                        ['type' => 'abbreviation', 'key' => 'A', 'namespace' => 'abbr', 'expansion' => str_repeat('e', 600000)],
+                        ['type' => 'abbreviation', 'key' => 'B', 'namespace' => 'abbr', 'expansion' => str_repeat('e', 600000)],
+                    ],
                 ],
-            ]],
+            ],
         ];
         $json = Kit::encode($tree);
 
