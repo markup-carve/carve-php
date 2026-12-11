@@ -21,7 +21,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * CC-3341 to CC-3357 (carve#7848, copied from markup-carve/carve 3812118b): structured renderer output, its check
+ * CC-3341 to CC-3357 (carve#7848, copied from markup-carve/carve 3812118b) and CC-3571, CC-3572 (carve#7855, from
+ * 5737f885): structured renderer output, its check
  * (C2-X-084) and its serializer (C2-X-085), on the typed and the engine render paths.
  */
 final class StructuredOutputCasesTest extends TestCase
