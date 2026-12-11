@@ -1,0 +1,215 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Import;
+
+/**
+ * Source tokens and their still-open owners while an HTML input is scanned. The parsed tree remains the authority for
+ * whether a token becomes a node; this scan supplies only ranges for nodes that survive tree construction.
+ *
+ * @internal
+ */
+final class SourceTokenScan
+{
+    /**
+     * @var array<string, array<int, int>>
+     */
+    private array $tokens = [];
+
+    /**
+     * @var list<array{string, int}>
+     */
+    private array $open = [];
+
+    /**
+     * @var array<string, list<array{int, int}>>
+     */
+    private array $byTag = [];
+
+    /**
+     * @var array<int, array{string, int}>
+     */
+    private array $active = [];
+
+    private int $nextId = 0;
+
+    private ?string $raw = null;
+
+    /**
+     * @return array<string, array<int, int>>
+     */
+    public function scan(string $html): array
+    {
+        $at = 0;
+        $end = strlen($html);
+        while (preg_match('~' . SourceLocations::MARKUP_TOKEN . '~is', $html, $match, PREG_OFFSET_CAPTURE, $at) === 1) {
+            [$source, $offset] = $match[0];
+            $at = $offset + strlen($source);
+            if ($this->consumesRaw($source)) {
+                continue;
+            }
+            $tag = $this->tag($source, $offset, $at);
+            if ($tag !== null) {
+                $this->append($tag, $source, $offset, $at, $end);
+            }
+        }
+
+        return $this->tokens;
+    }
+
+    private function tag(string $source, int $offset, int $end): ?string
+    {
+        if (preg_match('/^<([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
+            $tag = strtolower($name[1]);
+            if ($tag === 'head' && $this->hasOpen('table') && !$this->hasOpen('template')) {
+                return null;
+            }
+            $this->closeForeign($tag, $offset);
+            if (
+                $this->isHtmlTextContext() && in_array(
+                    $tag,
+                    ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'],
+                    true,
+                )
+            ) {
+                $this->raw = $tag;
+            }
+
+            return $tag;
+        }
+        if (stripos($source, '<!doctype') === 0) {
+            return '#doctype';
+        }
+        if (str_starts_with($source, '<!') || str_starts_with($source, '<?') || preg_match('/^<\/\s*>/', $source) === 1) {
+            return '#comment';
+        }
+        if (preg_match('/^<\/\s*([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
+            $this->close(strtolower($name[1]), $offset, $end);
+        }
+
+        return null;
+    }
+
+    private function append(string $tag, string $source, int $start, int $end, int $inputEnd): void
+    {
+        $index = intdiv(count($this->tokens[$tag] ?? []), 4);
+        $selfClosed = $tag[0] === '#' || isset(VoidElements::ALL[$tag])
+            || (in_array($tag, ['svg', 'math'], true) && preg_match('/\/\s*>$/', $source) === 1);
+        $implicitEnd = $selfClosed ? $end : $inputEnd;
+        $this->tokens[$tag] ??= [];
+        array_push($this->tokens[$tag], $start, $end, $implicitEnd, $implicitEnd);
+        if ($selfClosed) {
+            return;
+        }
+        $id = $this->nextId++;
+        $this->open[] = [$tag, $id];
+        $this->byTag[$tag][] = [$id, $index];
+        $this->active[$id] = [$tag, $index];
+    }
+
+    private function consumesRaw(string $source): bool
+    {
+        if ($this->raw === null) {
+            return false;
+        }
+        $tag = $this->raw;
+        if ($tag !== 'plaintext' && preg_match('/^<\/\s*' . preg_quote($tag, '/') . '(?=[\s\/>])[^>]*>$/i', $source) === 1) {
+            $this->raw = null;
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private function hasOpen(string $tag): bool
+    {
+        foreach ($this->open as [, $id]) {
+            if (($this->active[$id][0] ?? null) === $tag) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isHtmlTextContext(): bool
+    {
+        for ($i = count($this->open) - 1; $i >= 0; $i--) {
+            $tag = $this->active[$this->open[$i][1]][0] ?? null;
+            if (in_array($tag, ['foreignobject', 'desc', 'title', 'annotation-xml', 'mi', 'mo', 'mn', 'ms', 'mtext'], true)) {
+                return true;
+            }
+            if ($tag === 'svg' || $tag === 'math') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function closeForeign(string $tag, int $offset): void
+    {
+        if (!in_array($tag, ['head', 'body', 'html', 'p', 'div', 'table', 'ul', 'ol', 'li', 'br', 'section', 'article'], true)) {
+            return;
+        }
+        for ($i = count($this->open) - 1; $i >= 0; $i--) {
+            $name = $this->active[$this->open[$i][1]][0] ?? null;
+            if (in_array($name, ['foreignobject', 'desc', 'title', 'annotation-xml', 'mi', 'mo', 'mn', 'ms', 'mtext'], true)) {
+                return;
+            }
+            if ($name !== 'svg' && $name !== 'math') {
+                continue;
+            }
+            $count = count($this->open);
+            while ($count-- > $i) {
+                $id = $this->open[$count][1];
+                array_pop($this->open);
+                [$poppedTag, $index] = $this->active[$id];
+                $this->tokens[$poppedTag][4 * $index + 2] = $offset;
+                $this->tokens[$poppedTag][4 * $index + 3] = $offset;
+                unset($this->active[$id]);
+            }
+
+            return;
+        }
+    }
+
+    private function close(string $tag, int $start, int $end): void
+    {
+        while (($this->byTag[$tag] ?? []) !== []) {
+            [$id, $index] = $this->byTag[$tag][array_key_last($this->byTag[$tag])];
+            if (!isset($this->active[$id])) {
+                array_pop($this->byTag[$tag]);
+
+                continue;
+            }
+            for ($i = count($this->open) - 1; $i >= 0; $i--) {
+                if ($this->open[$i][1] === $id) {
+                    break;
+                }
+                if (($this->active[$this->open[$i][1]][0] ?? null) === 'template') {
+                    return;
+                }
+            }
+            array_pop($this->byTag[$tag]);
+            $this->tokens[$tag][4 * $index + 2] = $end;
+            $this->tokens[$tag][4 * $index + 3] = $start;
+            while ($this->open !== []) {
+                [, $popped] = array_pop($this->open);
+                if ($popped !== $id && isset($this->active[$popped])) {
+                    [$poppedTag, $poppedIndex] = $this->active[$popped];
+                    $this->tokens[$poppedTag][4 * $poppedIndex + 2] = $start;
+                    $this->tokens[$poppedTag][4 * $poppedIndex + 3] = $start;
+                }
+                unset($this->active[$popped]);
+                if ($popped === $id) {
+                    break;
+                }
+            }
+
+            return;
+        }
+    }
+}

@@ -5,11 +5,19 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Import\HtmlImporter;
+use MarkupCarve\Carve\Import\HtmlParser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class HtmlSourceOwnership7113Test extends TestCase
 {
+    protected function setUp(): void
+    {
+        if (!HtmlParser::html5()) {
+            self::markTestSkipped('These ranges use the HTML5 parser');
+        }
+    }
+
     /**
      * @return iterable<string, array{string, string, string, int, int}>
      */
@@ -53,6 +61,28 @@ final class HtmlSourceOwnership7113Test extends TestCase
         $entries = array_values(array_filter(
             HtmlImporter::import($html)->diagnostics,
             static fn ($entry): bool => $entry->foreignType === 'svg',
+        ));
+        self::assertNotEmpty($entries);
+        self::assertSame([0, strlen($html)], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
+    }
+
+    public function testRawTextWithinIntegrationPointDoesNotExposeTags(): void
+    {
+        $html = '<svg><foreignObject><script><p></script></foreignObject></svg><p onclick=x>ok</p>';
+        $entries = array_values(array_filter(
+            HtmlImporter::import($html)->diagnostics,
+            static fn ($entry): bool => $entry->foreignType === 'p',
+        ));
+        self::assertCount(1, $entries);
+        self::assertSame([62, 81], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
+    }
+
+    public function testMathTextIntegrationPointKeepsMathOpen(): void
+    {
+        $html = '<math><mi><p>x</p></mi></math>';
+        $entries = array_values(array_filter(
+            HtmlImporter::import($html)->diagnostics,
+            static fn ($entry): bool => $entry->foreignType === 'math',
         ));
         self::assertNotEmpty($entries);
         self::assertSame([0, strlen($html)], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);

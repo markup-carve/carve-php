@@ -26,59 +26,7 @@ final class SourceLocations
 
     public static function assign(string $html, HtmlNode $root): SourceAnchorMatches
     {
-        // Start, opening end, whole-element end and closing start packed per tag.
-        $tokens = [];
-        $open = [];
-        $byTag = [];
-        $active = [];
-        $nextId = 0;
-        $inputEnd = strlen($html);
-        $raw = null;
-        $at = 0;
-        while (preg_match('~' . self::MARKUP_TOKEN . '~is', $html, $match, PREG_OFFSET_CAPTURE, $at) === 1) {
-            [$source, $offset] = $match[0];
-            $at = $offset + strlen($source);
-            if (self::consumesRaw($raw, $source)) {
-                continue;
-            }
-            if (preg_match('/^<([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
-                $tag = strtolower($name[1]);
-                if ($tag === 'head' && self::openHas($open, $active, 'table') && !self::openHas($open, $active, 'template')) {
-                    continue;
-                }
-                if (self::breaksForeign($tag)) {
-                    self::closeForeign($offset, $open, $active, $tokens);
-                }
-                if (
-                    !self::openHas($open, $active, 'svg') && !self::openHas($open, $active, 'math')
-                    && in_array($tag, ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'], true)
-                ) {
-                    $raw = $tag;
-                }
-            } elseif (stripos($source, '<!doctype') === 0) {
-                $tag = '#doctype';
-            } elseif (str_starts_with($source, '<!') || str_starts_with($source, '<?') || preg_match('/^<\/\s*>/', $source) === 1) {
-                $tag = '#comment';
-            } elseif (preg_match('/^<\/\s*([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
-                self::close(strtolower($name[1]), $offset, $at, $open, $byTag, $active, $tokens);
-
-                continue;
-            } else {
-                continue;
-            }
-            $index = intdiv(count($tokens[$tag] ?? []), 4);
-            $tokens[$tag][] = $offset;
-            $tokens[$tag][] = $at;
-            $selfClosed = self::isSelfClosed($tag, $source);
-            $implicitEnd = $selfClosed ? $at : $inputEnd;
-            $tokens[$tag][] = $implicitEnd;
-            $tokens[$tag][] = $implicitEnd;
-            if (!$selfClosed) {
-                $open[] = [$tag, $nextId];
-                $byTag[$tag][] = [$nextId, $index];
-                $active[$nextId++] = [$tag, $index];
-            }
-        }
+        $tokens = (new SourceTokenScan())->scan($html);
         $positions = [];
         $anchors = new SourceAnchorMatches();
         self::assignNodes($root->children, $positions, $tokens, $anchors);
@@ -159,62 +107,6 @@ final class SourceLocations
         }
 
         return $original;
-    }
-
-    /**
-     * Whether an open token of this kind remains active.
-     *
-     * @param array<array{string, int}> $open
-     * @param array<int, array{string, int}> $active
-     * @param string $tag
-     */
-    private static function openHas(array $open, array $active, string $tag): bool
-    {
-        foreach ($open as [, $id]) {
-            if (($active[$id][0] ?? null) === $tag) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static function breaksForeign(string $tag): bool
-    {
-        return in_array($tag, ['head', 'body', 'html', 'p', 'div', 'table', 'ul', 'ol', 'li', 'br', 'section', 'article'], true);
-    }
-
-    /**
-     * Close foreign content when an HTML start tag leaves its insertion mode.
-     *
-     * @param int $offset
-     * @param array<array{string, int}> $open
-     * @param array<int, array{string, int}> $active
-     * @param array<string, array<int>> $tokens
-     */
-    private static function closeForeign(int $offset, array &$open, array &$active, array &$tokens): void
-    {
-        for ($i = count($open) - 1; $i >= 0; $i--) {
-            [, $id] = $open[$i];
-            $tag = $active[$id][0] ?? null;
-            if (in_array($tag, ['foreignobject', 'desc', 'title', 'annotation-xml'], true)) {
-                return;
-            }
-            if ($tag !== 'svg' && $tag !== 'math') {
-                continue;
-            }
-            $count = count($open);
-            while ($count-- > $i) {
-                $popped = $open[$count][1];
-                array_pop($open);
-                [$name, $index] = $active[$popped];
-                $tokens[$name][4 * $index + 2] = $offset;
-                $tokens[$name][4 * $index + 3] = $offset;
-                unset($active[$popped]);
-            }
-
-            return;
-        }
     }
 
     private static function headWhitespaceEnd(string $html, int $start, int $limit, string $value): int
@@ -479,34 +371,6 @@ final class SourceLocations
         }
     }
 
-    private static function isSelfClosed(string $tag, string $source): bool
-    {
-        // SVG and MathML root tags accept a self-closing slash; HTML non-void tags do not.
-        $foreignSelfClosing = in_array($tag, ['svg', 'math'], true) && preg_match('/\/\s*>$/', $source) === 1;
-
-        return $tag[0] === '#' || isset(VoidElements::ALL[$tag]) || $foreignSelfClosing;
-    }
-
-    private static function rawCloses(string $tag, string $source): bool
-    {
-        // HTML treats every apparent tag after a plaintext opener as text, including </plaintext>.
-        return $tag !== 'plaintext' && preg_match('/^<\/\s*' . preg_quote($tag, '/') . '(?=[\s\/>])[^>]*>$/i', $source) === 1;
-    }
-
-    private static function consumesRaw(?string &$raw, string $source): bool
-    {
-        if ($raw === null) {
-            return false;
-        }
-        if (self::rawCloses($raw, $source)) {
-            $raw = null;
-
-            return false;
-        }
-
-        return true;
-    }
-
     /**
      * The HTML parser's sibling order decides an implicit close. An explicit closer found after the next sibling is
      * outside that element even when the source token stack paired it with the opener.
@@ -537,51 +401,5 @@ final class SourceLocations
         }
 
         return $first;
-    }
-
-    /**
-     * @param string $tag
-     * @param int $start
-     * @param int $end
-     * @param array<array{string, int}> $open
-     * @param array<string, array<array{int, int}>> $byTag
-     * @param array<int, array{string, int}> $active
-     * @param array<string, array<int>> $tokens
-     */
-    private static function close(string $tag, int $start, int $end, array &$open, array &$byTag, array &$active, array &$tokens): void
-    {
-        while (isset($byTag[$tag]) && $byTag[$tag] !== []) {
-            [$id, $index] = $byTag[$tag][array_key_last($byTag[$tag])];
-            if (!isset($active[$id])) {
-                array_pop($byTag[$tag]);
-
-                continue;
-            }
-            for ($i = count($open) - 1; $i >= 0; $i--) {
-                if ($open[$i][1] === $id) {
-                    break;
-                }
-                if (($active[$open[$i][1]][0] ?? null) === 'template') {
-                    return;
-                }
-            }
-            array_pop($byTag[$tag]);
-            $tokens[$tag][4 * $index + 2] = $end;
-            $tokens[$tag][4 * $index + 3] = $start;
-            while ($open !== []) {
-                [, $popped] = array_pop($open);
-                if ($popped !== $id && isset($active[$popped])) {
-                    [$poppedTag, $poppedIndex] = $active[$popped];
-                    $tokens[$poppedTag][4 * $poppedIndex + 2] = $start;
-                    $tokens[$poppedTag][4 * $poppedIndex + 3] = $start;
-                }
-                unset($active[$popped]);
-                if ($popped === $id) {
-                    break;
-                }
-            }
-
-            return;
-        }
     }
 }
