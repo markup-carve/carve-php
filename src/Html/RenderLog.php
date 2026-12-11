@@ -90,7 +90,7 @@ final class RenderLog
      * @return void
      */
     public function loss(
-        string|RecordCode $code,
+        RecordCode|string $code,
         string $severity,
         array $slots = [],
         ?string $file = null,

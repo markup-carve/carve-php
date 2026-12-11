@@ -464,7 +464,13 @@ trait WriteGroupReadback
         }
 
         return new WriteResult($result->source, [
-            new Diagnostic(new RecordCode('writer-refused'), Severity::Warning, Channel::RenderLoss, 'Writer repair stopped for this block group', ''),
+            new Diagnostic(
+                new RecordCode('writer-refused'),
+                Severity::Warning,
+                Channel::RenderLoss,
+                'Writer repair stopped for this block group',
+                '',
+            ),
         ]);
     }
 

@@ -318,8 +318,11 @@ final class Linter
             return $findings;
         }
 
-        return array_values(array_filter($findings, static fn (Diagnostic $entry): bool => $entry->code->value !== 'unused-footnote-definition'
-            || !isset($used[($entry->file ?? '') . "\0" . ($entry->range->startOffset ?? -1)])));
+        return array_values(array_filter(
+            $findings,
+            static fn (Diagnostic $entry): bool => $entry->code->value !== 'unused-footnote-definition'
+            || !isset($used[($entry->file ?? '') . "\0" . ($entry->range->startOffset ?? -1)]),
+        ));
     }
 
     /**

@@ -76,7 +76,10 @@ final class MultilineCodeSpanFenceLineTest extends TestCase
                     $source = $host($head . "\n" . $line . $tick) . "\n";
                     $result = Writer::formatWithDiagnostics($source);
                     self::assertTrue(TreeEquality::equal(self::tree($source), self::tree($result->source)), $source);
-                    self::assertNotContains('field-unspellable', array_map(fn ($d): string => $d->code->value, $result->diagnostics), $source);
+                    self::assertNotContains('field-unspellable', array_map(
+                        fn ($d): string => $d->code->value,
+                        $result->diagnostics,
+                    ), $source);
                     $variants++;
                 }
             }

@@ -103,7 +103,10 @@ final class TypedSectionFindingsTest extends TestCase
         $parse = new TypedParse((new OptionsConverter(self::options("{#t}\nx\n\n::: box\nopen\n")))->toInternalFor(['parse', 'resolve']));
 
         $diagnostics = $parse->parse($source, true)->diagnostics;
-        $unclosed = array_values(array_filter($diagnostics, static fn (Diagnostic $d): bool => $d->code->value === 'unclosed-container-fence'));
+        $unclosed = array_values(array_filter(
+            $diagnostics,
+            static fn (Diagnostic $d): bool => $d->code->value === 'unclosed-container-fence',
+        ));
         self::assertCount(2, $unclosed);
         self::assertNull($unclosed[0]->path);
         self::assertSame(0, $unclosed[0]->includedBy[0]->range->startOffset ?? null);

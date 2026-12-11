@@ -124,7 +124,13 @@ final class TreeMigration
         }
         $entries = [];
         foreach ($diagnostics as $entry) {
-            $entries[] = new Diagnostic(new RecordCode($entry['code']), Severity::Warning, Channel::RenderLoss, $entry['message'], $entry['path']);
+            $entries[] = new Diagnostic(
+                new RecordCode($entry['code']),
+                Severity::Warning,
+                Channel::RenderLoss,
+                $entry['message'],
+                $entry['path'],
+            );
         }
         $envelopeValue = null;
         if ($envelope) {

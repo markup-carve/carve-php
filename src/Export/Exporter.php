@@ -214,7 +214,15 @@ final class Exporter
                 }
                 $severity = Severity::from($severity);
                 $range = (new OffsetRange())($start, $end);
-                $diagnostics[] = new Diagnostic(new RecordCode($code), $severity, Channel::RenderLoss, $message, $path, $range, $node?->file);
+                $diagnostics[] = new Diagnostic(
+                    new RecordCode($code),
+                    $severity,
+                    Channel::RenderLoss,
+                    $message,
+                    $path,
+                    $range,
+                    $node?->file,
+                );
             }
         }
         // C2-H-205: the cap keeps the first losses and changes no output; strictLosses counts the suppressed ones too.

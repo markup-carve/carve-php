@@ -185,7 +185,10 @@ final class GfmImportBatch6PortTest extends TestCase
     {
         $result = Carve::importDocument("<a href=\"foo  \nbar\">\n", ...Opts::import(['from' => 'gfm']));
         $this->assertSame("`<a href=\"foo\nbar\">`{=html}\n", $result->source);
-        $trimmed = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'raw-span-whitespace-trimmed'));
+        $trimmed = array_values(array_filter(
+            $result->diagnostics,
+            static fn ($d): bool => $d->code->value === 'raw-span-whitespace-trimmed',
+        ));
         $this->assertCount(1, $trimmed);
         $this->assertSame(
             [Severity::Warning, Channel::RenderLoss, 'htmlText'],

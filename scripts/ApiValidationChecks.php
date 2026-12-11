@@ -23,7 +23,8 @@ trait ApiValidationChecks
         }
         if (isset($schema['oneOf']) && !isset($schema['oneOf'][0]['properties']['kind']['const'])) {
             $options = array_map(fn (array $option): string => '(' . $this->optionCondition($option, $var) . ')', $schema['oneOf']);
-            $checks[] = $this->guard($prefix . "!(\n                " . implode(" ||\n                ", $options) . "\n            )", $name);
+            $checks[] = $this->guard($prefix . "!(\n                " . implode(" ||\n                ",
+                $options) . "\n            )", $name);
         }
         foreach ($schema['oneOf'] ?? [] as $option) {
             if (($option['type'] ?? null) !== 'array') {

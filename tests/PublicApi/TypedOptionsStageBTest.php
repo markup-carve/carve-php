@@ -174,7 +174,14 @@ final class TypedOptionsStageBTest extends TestCase
 
     public function testDiagnosticTypedViewKeepsJsonIdentical(): void
     {
-        $legacy = new Diagnostic(new RecordCode('writer-refused'), Severity::Warning, Channel::RenderLoss, 'Stopped', '/children/0', new ByteRange(2, 5));
+        $legacy = new Diagnostic(
+            new RecordCode('writer-refused'),
+            Severity::Warning,
+            Channel::RenderLoss,
+            'Stopped',
+            '/children/0',
+            new ByteRange(2, 5),
+        );
         $typed = TypedDiagnostic::fromLegacy($legacy);
 
         self::assertInstanceOf(TypedDiagnostic::class, $typed);

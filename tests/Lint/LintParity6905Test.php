@@ -139,7 +139,10 @@ final class LintParity6905Test extends TestCase
     #[DataProvider('fenceTabs')]
     public function testFenceTitleFindingAfterATab(string $source, int $start, string $respaced): void
     {
-        $found = array_values(array_filter(Carve::lint($source), static fn (Diagnostic $d): bool => $d->code->value === 'fence-title-syntax'));
+        $found = array_values(array_filter(
+            Carve::lint($source),
+            static fn (Diagnostic $d): bool => $d->code->value === 'fence-title-syntax',
+        ));
 
         self::assertCount(1, $found);
         self::assertSame($start, $found[0]->range?->startOffset);

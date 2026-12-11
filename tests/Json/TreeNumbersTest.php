@@ -177,7 +177,9 @@ final class TreeNumbersTest extends TestCase
      */
     public static function clauseCases(): array
     {
-        /** @var array{cases: array<array{id: string, json: string, expected: array{refusal?: array{path: string}, fingerprint?: string}}>} $file */
+        /**
+         * @var array{cases: array<array{id: string, json: string, expected: array{refusal?: array{path: string},
+            fingerprint?: string}}>} $file */
         $file = json_decode((string)file_get_contents(__DIR__ . '/../fixtures/c2-a-219-cases.json'), true, 64, JSON_THROW_ON_ERROR);
         $out = [];
         foreach ($file['cases'] as $case) {

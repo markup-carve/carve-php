@@ -85,7 +85,10 @@ final class LintClauseTest extends TestCase
         $actual = Carve::lint($source, Opts::of($options));
         foreach ($actual as $diagnostic) {
             if ($diagnostic->file !== null) {
-                $this->assertNotEmpty($diagnostic->includedBy, $case['id'] . ': ' . $diagnostic->code->value . ' has no includedBy (C2-T-020)');
+                $this->assertNotEmpty(
+                    $diagnostic->includedBy,
+                    $case['id'] . ': ' . $diagnostic->code->value . ' has no includedBy (C2-T-020)',
+                );
             }
         }
         // An empty list without diagnosticsComplete constrains nothing (CC-3550): running the lint is the check.

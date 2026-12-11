@@ -81,7 +81,10 @@ final class AuthoredDestinations7461Test extends TestCase
     private static function imported(string $input, string $from): string
     {
         $result = Carve::importDocument($input, ...Opts::import(['from' => $from]));
-        $losses = preg_grep('/unspellable|refused|denied|dropped/', array_map(static fn ($entry) => $entry->code->value, $result->diagnostics));
+        $losses = preg_grep('/unspellable|refused|denied|dropped/', array_map(
+            static fn ($entry) => $entry->code->value,
+            $result->diagnostics,
+        ));
         self::assertSame([], array_values($losses ?: []), $input);
 
         return $result->source;

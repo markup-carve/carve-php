@@ -55,8 +55,14 @@ final class PublicApiTest extends TestCase
     {
         $source = "= Alpha\n\nSee [a](#alpha).\n";
 
-        $this->assertSame([], array_map(static fn ($entry): string => $entry->code->value, Carve::lint($source, Opts::of(['headingIds' => 'lower']))));
-        $this->assertSame([], array_map(static fn ($entry): string => $entry->code->value, Carve::lint($source, Opts::of(['headingIds' => 'ascii-lower']))));
+        $this->assertSame([], array_map(static fn ($entry): string => $entry->code->value, Carve::lint(
+            $source,
+            Opts::of(['headingIds' => 'lower']),
+        )));
+        $this->assertSame([], array_map(static fn ($entry): string => $entry->code->value, Carve::lint(
+            $source,
+            Opts::of(['headingIds' => 'ascii-lower']),
+        )));
 
         $default = Carve::lint($source);
         $this->assertSame(['broken-fragment-link'], array_map(static fn ($entry): string => $entry->code->value, $default));

@@ -112,7 +112,10 @@ final class DocumentTransformTest extends TestCase
         $result = Carve::renderWithDocumentTransforms($source, $transforms);
 
         self::assertSame(Carve::render(str_replace('Second paragraph.', 'Marked.', $source)), $result->html);
-        $failed = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'extension-transform-failed'));
+        $failed = array_values(array_filter(
+            $result->diagnostics,
+            static fn ($d): bool => $d->code->value === 'extension-transform-failed',
+        ));
         self::assertCount(1, $failed);
         self::assertSame('Document transform failed: broken.', $failed[0]->message);
     }

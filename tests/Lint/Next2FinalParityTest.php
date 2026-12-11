@@ -38,6 +38,9 @@ final class Next2FinalParityTest extends TestCase
     #[DataProvider('cases')]
     public function testCoreLint(string $source, array $expected): void
     {
-        self::assertSame($expected, array_map(static fn ($d): string => $d->code->value, Carve::lint($source, Opts::of(['upgrade' => true]))));
+        self::assertSame($expected, array_map(static fn ($d): string => $d->code->value, Carve::lint(
+            $source,
+            Opts::of(['upgrade' => true]),
+        )));
     }
 }

@@ -166,7 +166,16 @@ final class ImportLazyDocumentTest extends TestCase
     public function testASerializedResultKeepsItsDiagnosticKeys(): void
     {
         $result = HtmlImporter::import('<p><em>a</em></p>');
-        $keyed = new ImportResult($result->tree, ['first' => new Diagnostic(new RecordCode('c'), Severity::Warning, Channel::RenderLoss, 'm', '')], '');
+        $keyed = new ImportResult($result->tree, [
+
+            'first' => new Diagnostic(
+                new RecordCode('c'),
+                Severity::Warning,
+                Channel::RenderLoss,
+                'm',
+                '',
+            ),
+        ], '');
 
         $copy = unserialize(serialize($keyed));
 

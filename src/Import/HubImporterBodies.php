@@ -335,7 +335,16 @@ trait HubImporterBodies
                 continue;
             }
             $out[] = $d->range === null || !str_starts_with($d->code->value, 'import-') ? $d
-                : new Diagnostic(new RecordCode($d->code->value), $d->severity, $d->channel, $d->message, $d->path, null, $d->file, $d->foreignType);
+                : new Diagnostic(
+                    new RecordCode($d->code->value),
+                    $d->severity,
+                    $d->channel,
+                    $d->message,
+                    $d->path,
+                    null,
+                    $d->file,
+                    $d->foreignType,
+                );
         }
 
         return $out;

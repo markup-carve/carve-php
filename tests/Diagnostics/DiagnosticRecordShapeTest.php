@@ -48,7 +48,16 @@ final class DiagnosticRecordShapeTest extends TestCase
     {
         $site = new IncludeSite('a.crv', new ByteRange(1, 4));
         $range = new ByteRange(0, 3);
-        $entry = new Diagnostic(new RecordCode('include-cycle'), Severity::Error, Channel::Parse, 'm', '/children/0', $range, 'b.crv', includedBy: [$site]);
+        $entry = new Diagnostic(
+            new RecordCode('include-cycle'),
+            Severity::Error,
+            Channel::Parse,
+            'm',
+            '/children/0',
+            $range,
+            'b.crv',
+            includedBy: [$site],
+        );
 
         self::assertSame(
             '{"code":"include-cycle","severity":"error","channel":"parse","message":"m","path":"/children/0",'

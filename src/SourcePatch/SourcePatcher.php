@@ -161,7 +161,11 @@ final class SourcePatcher
 
     private function refused(string $message): SourcePatchResult
     {
-        return new SourcePatchResult(SourcePatchStatus::Unresolved, null, [new SourcePatchDiagnostic(new RecordCode(DiagnosticCode::WriterRefused), '', $message)]);
+        return new SourcePatchResult(
+            SourcePatchStatus::Unresolved,
+            null,
+            [new SourcePatchDiagnostic(new RecordCode(DiagnosticCode::WriterRefused), '', $message)],
+        );
     }
 
     /**
