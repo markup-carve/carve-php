@@ -43,6 +43,8 @@ final class TypedTreeSink implements Sink
 {
     /**
      * Bytes that can introduce a result resolved after block parsing; headings are tracked from parsed frames.
+     *
+     * @var string
      */
     private const DEFERRED_SYNTAX = '\\`!$<%:@[]^*/';
 
