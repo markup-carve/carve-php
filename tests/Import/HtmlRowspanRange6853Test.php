@@ -79,7 +79,8 @@ final class HtmlRowspanRange6853Test extends TestCase
             }
         }
         self::assertCount(1, $repairs);
-        self::assertNull($repairs[0]->range);
+        self::assertSame(16, $repairs[0]->range?->startOffset);
+        self::assertSame(38, $repairs[0]->range?->endOffset);
         self::assertSame('tbody', $repairs[0]->foreignType);
     }
 

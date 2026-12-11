@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Import;
 
 use MarkupCarve\Carve\Import\HtmlImporter;
+use MarkupCarve\Carve\Import\HtmlParser;
 use PHPUnit\Framework\TestCase;
 
 final class ImpliedHeadRange7119Test extends TestCase
@@ -17,6 +18,7 @@ final class ImpliedHeadRange7119Test extends TestCase
 
     public function testAnExplicitAncestorClosePrecedesLaterSiblings(): void
     {
+        $this->requireHtml5();
         $prefixes = ['<html>', '<html lang=en>', '<!doctype html><html>'];
         $tags = ['title', 'style', 'template', 'noframes'];
         $siblings = ['', '<p>z</p>', '<div>z</div>'];
@@ -38,11 +40,13 @@ final class ImpliedHeadRange7119Test extends TestCase
 
     public function testLateHeadContentExtendsPastAnInterveningSibling(): void
     {
+        $this->requireHtml5();
         self::assertSame([6, 46], $this->headRange('<html><style>a</style></head> <style>b</style>'));
     }
 
     public function testHeadChildrenAcross648PrefixesAndSiblings(): void
     {
+        $this->requireHtml5();
         $tags = ['title', 'style', 'template', 'noframes'];
         $prefixes = ['<html>', '<html lang=en>', '<!doctype html><html>'];
         $gaps = ['', ' ', "\t"];
@@ -79,5 +83,12 @@ final class ImpliedHeadRange7119Test extends TestCase
         }
 
         return null;
+    }
+
+    private function requireHtml5(): void
+    {
+        if (!HtmlParser::html5()) {
+            self::markTestSkipped('The HTML4 fallback builds a different recovered tree.');
+        }
     }
 }

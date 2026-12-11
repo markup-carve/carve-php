@@ -172,13 +172,13 @@ final class ImportContext
         $this->referenceAttrs = new ReferenceAttrs($this);
     }
 
-    private function firstSourceStart(HtmlNode $node): ?int
+    private function firstSourceStart(HtmlNode $node, HtmlNode $scope): ?int
     {
-        if ($node->sourceStart >= 0) {
+        if ($node->sourceStart >= 0 && $this->sourceStartWithinAncestors($scope, $node->sourceStart)) {
             return $node->sourceStart;
         }
         foreach ($node->children as $child) {
-            $start = $this->firstSourceStart($child);
+            $start = $this->firstSourceStart($child, $scope);
             if ($start !== null) {
                 return $start;
             }
@@ -270,8 +270,8 @@ final class ImportContext
         $start = $range['start'] ?? $node->sourceStart;
         $end = $range['end'] ?? $node->sourceEnd;
         if ($start < 0 && $node->isElement()) {
-            $candidate = $this->firstSourceStart($node);
-            if ($candidate !== null && $this->sourceStartWithinAncestors($node, $candidate)) {
+            $candidate = $this->firstSourceStart($node, $node);
+            if ($candidate !== null) {
                 $start = $candidate;
                 $end = $this->impliedEnd($node, $start) ?? $end;
             }
