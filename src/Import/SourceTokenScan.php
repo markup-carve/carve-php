@@ -128,11 +128,14 @@ final class SourceTokenScan
 
     private int $paragraphCount = 0;
 
+    private string $html = '';
+
     /**
      * @return array<string, array<int, int>>
      */
     public function scan(string $html): array
     {
+        $this->html = $html;
         $at = 0;
         $end = strlen($html);
         $pattern = '~' . SourceLocations::MARKUP_TOKEN . '~is';
@@ -158,8 +161,8 @@ final class SourceTokenScan
             if ($tag === 'head' && $this->hasOpen('table') && !$this->hasOpen('template')) {
                 return null;
             }
-            $this->closeForeign($tag, $offset);
-            if ($this->paragraphCount > 0 && isset(self::PARAGRAPH_BREAKOUT[$tag])) {
+            $this->closeForeign($tag, $source, $offset);
+            if ($this->paragraphCount > 0 && $this->foreignCount === 0 && isset(self::PARAGRAPH_BREAKOUT[$tag])) {
                 $this->closeParagraph($offset);
             }
             if (
@@ -256,9 +259,9 @@ final class SourceTokenScan
         return true;
     }
 
-    private function closeForeign(string $tag, int $offset): void
+    private function closeForeign(string $tag, string $source, int $offset): void
     {
-        if ($this->foreignCount === 0 || !isset(self::FOREIGN_BREAKOUT[$tag])) {
+        if ($this->foreignCount === 0 || (!isset(self::FOREIGN_BREAKOUT[$tag]) && !$this->fontBreaksForeign($tag, $source))) {
             return;
         }
         for ($i = count($this->open) - 1; $i >= 0; $i--) {
@@ -289,6 +292,16 @@ final class SourceTokenScan
         }
     }
 
+    private function fontBreaksForeign(string $tag, string $source): bool
+    {
+        if ($tag !== 'font') {
+            return false;
+        }
+        $withoutValues = preg_replace('/"[^"]*"|\'[^\']*\'/', '""', $source);
+
+        return $withoutValues !== null && preg_match('/\s(?:color|face|size)(?=[\s=\/>])/i', $withoutValues) === 1;
+    }
+
     private function closeParagraph(int $offset): void
     {
         for ($i = count($this->open) - 1; $i >= 0; $i--) {
@@ -313,11 +326,22 @@ final class SourceTokenScan
 
     private function closeEndTag(string $tag, int $start, int $end): void
     {
-        if ($tag === 'body' || $tag === 'html') {
-            // The tree builder can keep appending content after either apparent closer.
+        if ($tag === 'body' && !$this->bodyCloserEnds($end)) {
+            return;
+        }
+        if ($tag === 'html' && ($this->open === [] || $this->open[array_key_last($this->open)][0] !== 'html')) {
             return;
         }
         $this->close($tag, $start, $end);
+    }
+
+    private function bodyCloserEnds(int $end): bool
+    {
+        if ($this->open === [] || $this->open[array_key_last($this->open)][0] !== 'body') {
+            return false;
+        }
+
+        return preg_match('/\A(?:\s*<\/html\s*>)?\s*\z/is', substr($this->html, $end)) === 1;
     }
 
     private function close(string $tag, int $start, int $end): void

@@ -34,6 +34,15 @@ final class HtmlSourceOwnership7113Test extends TestCase
         yield 'foreign breakout' => ['<svg><head onclick=x>abc', 'import-element-dropped', 'svg', 0, 5];
         yield 'paragraph closed by block' => ['<p><div onclick=x>x</p>y</div>', 'import-attribute-dropped', 'div', 3, 30];
         yield 'body closer keeps child' => ['<body><div onclick=x>x</body>y', 'import-attribute-dropped', 'div', 6, 30];
+        yield 'body closer ends body' => [
+            '<!DOCTYPE html><html><body onclick=x>Hi</body></html>', 'import-attribute-dropped', 'body', 21, 46,
+        ];
+
+        yield 'foreign font breakout' => [
+            '<svg><font color=red><script><p onclick=x></script></font></svg><p onclick=y>ok</p>',
+            'import-attribute-dropped', 'p', 64, 83,
+        ];
+
         yield 'foreign non-breakout' => ['<svg><section>x</section></svg>', 'import-element-dropped', 'svg', 0, 31];
         yield 'ignored table closer in template' => [
             '<!DOCTYPE html><table><template onclick=x></table>', 'import-structure-repaired', 'template', 22, 50,
@@ -89,6 +98,17 @@ final class HtmlSourceOwnership7113Test extends TestCase
         $entries = array_values(array_filter(
             HtmlImporter::import($html)->diagnostics,
             static fn ($entry): bool => $entry->foreignType === 'math',
+        ));
+        self::assertNotEmpty($entries);
+        self::assertSame([0, strlen($html)], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
+    }
+
+    public function testParagraphStaysOpenAroundHtmlIntegrationPoint(): void
+    {
+        $html = '<p onclick=x><svg><foreignObject><div>x</div></foreignObject></svg>z</p>';
+        $entries = array_values(array_filter(
+            HtmlImporter::import($html)->diagnostics,
+            static fn ($entry): bool => $entry->foreignType === 'p',
         ));
         self::assertNotEmpty($entries);
         self::assertSame([0, strlen($html)], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
