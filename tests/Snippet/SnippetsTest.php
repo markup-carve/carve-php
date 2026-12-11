@@ -45,6 +45,17 @@ JSON;
             [['snippet-in-heading-id', 0, 5, '/children/0/caption/children/0', ['name' => 'v']]],
             Snippets::findings($tree, '{{v}}'),
         );
+        $code = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        $code['children'][0] = [
+            'type' => 'code_block',
+            'value' => 'x',
+            'caption' => $code['children'][0]['caption'],
+        ];
+        $codeTree = Carve::decodeTree(json_encode($code, JSON_THROW_ON_ERROR));
+        self::assertSame(
+            [['snippet-in-heading-id', 0, 5, '/children/0/caption/children/0', ['name' => 'v']]],
+            Snippets::findings($codeTree, '{{v}}'),
+        );
     }
 
     public function testC2N097OnlyUsesThatContributeToUnauthoredHeadingIdsReport(): void
