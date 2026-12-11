@@ -27,7 +27,7 @@ use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Inline\InlineCloser;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
-use MarkupCarve\Carve\Inline\Scanner;
+use MarkupCarve\Carve\Inline\InlineSyntax;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\NulReplacer;
 use MarkupCarve\Carve\Utf8;
@@ -168,7 +168,7 @@ final class TypedInlineFactory
             throw new LogicException('Caption content is missing');
         }
         $paragraph = new Paragraph(
-            children: $this->plainInline($caption->spans, $hardBreaks, Scanner::CAPTION),
+            children: $this->plainInline($caption->spans, $hardBreaks, InlineSyntax::CAPTION),
             pos: $this->positions?->typedPosition($start, $caption->end),
         );
         $closed = new Caption(
@@ -195,7 +195,7 @@ final class TypedInlineFactory
      */
     public function captionCopy(Frame $caption, bool $hardBreaks): Caption
     {
-        $mode = Scanner::CAPTION | ($hardBreaks ? Scanner::HARD_BREAKS : 0);
+        $mode = InlineSyntax::CAPTION | ($hardBreaks ? InlineSyntax::HARD_BREAKS : 0);
         $key = implode(',', $caption->spans) . ':' . $mode;
         $nodes = $this->paired[$key] ?? $this->parse($caption->spans, $mode);
         unset($this->paired[$key]);
@@ -234,7 +234,7 @@ final class TypedInlineFactory
      */
     public function plainInline(array $spans, bool $hardBreaks = false, int $mode = 0): array
     {
-        $mode |= $hardBreaks ? Scanner::HARD_BREAKS : 0;
+        $mode |= $hardBreaks ? InlineSyntax::HARD_BREAKS : 0;
         $key = implode(',', $spans) . ':' . $mode;
         $nodes = $this->paired[$key] ?? $this->parse($spans, $mode);
         unset($this->paired[$key]);
@@ -263,7 +263,7 @@ final class TypedInlineFactory
      */
     public function plainText(array $spans, int $mode): ?array
     {
-        if (count($spans) !== 2 || ($mode & Scanner::CELL) !== 0 || $this->repair !== null) {
+        if (count($spans) !== 2 || ($mode & InlineSyntax::CELL) !== 0 || $this->repair !== null) {
             return null;
         }
         $value = $this->context->plainRun($this->source, $spans[0], $spans[1]);
