@@ -192,7 +192,7 @@ final class SourceFacts
         $nodeStart = $start;
         $nodeEnd = $end;
         [$start, $end] = $this->range($start, $end, $facts);
-        unset($facts['startByte'], $facts['endByte'], $facts['contentEnd']);
+        unset($facts['startOffset'], $facts['endOffset'], $facts['contentEnd']);
         if (is_int($facts['refEnd'] ?? null)) {
             // C2-L-049: from the opening bracket, without the `!` of an image.
             $from = $nodeStart + ($kind === NodeType::Image ? 1 : 0);
@@ -216,7 +216,7 @@ final class SourceFacts
         if ($start < 0 || $facts === []) {
             return;
         }
-        $this->entries[] = ['path' => $path, 'startByte' => $start, 'endByte' => $end] + $facts;
+        $this->entries[] = ['path' => $path, 'startOffset' => $start, 'endOffset' => $end] + $facts;
     }
 
     /**
@@ -230,11 +230,11 @@ final class SourceFacts
      */
     private function range(int $start, int $end, array $facts): array
     {
-        $from = $facts['startByte'] ?? null;
+        $from = $facts['startOffset'] ?? null;
         if (!is_int($from)) {
             return [$start, $end];
         }
-        $to = $facts['endByte'] ?? null;
+        $to = $facts['endOffset'] ?? null;
         if (is_int($to)) {
             [$start, $end] = [$from, $to];
         }
@@ -375,7 +375,7 @@ final class SourceFacts
         $source = $this->lines->s;
         $feed = strpos($source, "\n", $start);
         if ($feed === false || $feed >= $end || $column === null) {
-            return 'marker_line';
+            return 'marker-line';
         }
         $later = false;
         while ($feed !== false && $feed + 1 < $end) {
@@ -399,7 +399,7 @@ final class SourceFacts
             $feed = strpos($source, "\n", $line);
         }
         if (!$later) {
-            return 'marker_line';
+            return 'marker-line';
         }
         for ($feed = strpos($source, "\n", $start); $feed !== false && $feed + 1 < $end; $feed = strpos($source, "\n", $feed + 1)) {
             if ($this->plusLine[$feed + 1] ?? false) {

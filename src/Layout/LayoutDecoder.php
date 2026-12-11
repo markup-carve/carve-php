@@ -13,7 +13,7 @@ use function is_int;
 use function is_string;
 
 /**
- * Reads a layout record array, as the builders and `LayoutReader` give it, into `Layout`.
+ * Reads a layout record array, as the builders and `SidecarReader` give it, into `Layout`.
  *
  * @internal
  */
@@ -90,7 +90,7 @@ final class LayoutDecoder
             $strings[$key] = isset($entry[$key]) ? $this->string($entry, $key, $at) : null;
         }
         $ints = [];
-        foreach (['startByte', 'endByte', ...self::INTS] as $key) {
+        foreach (['startOffset', 'endOffset', ...self::INTS] as $key) {
             $ints[$key] = isset($entry[$key]) ? $this->int($entry, $key, $at) : null;
         }
         $bools = [];
@@ -100,8 +100,8 @@ final class LayoutDecoder
 
         return new LayoutNode(
             $this->string($entry, 'path', $at),
-            $ints['startByte'],
-            $ints['endByte'],
+            $ints['startOffset'],
+            $ints['endOffset'],
             wraps: isset($entry['wraps']) ? $this->wraps($entry['wraps'], $at . '/wraps') : null,
             lazyComments: isset($entry['lazyComments']) ? $this->lazyComments($entry['lazyComments'], $at . '/lazyComments') : null,
             optionSpelling: isset($entry['optionSpelling'])

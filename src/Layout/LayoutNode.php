@@ -14,8 +14,8 @@ final readonly class LayoutNode
 {
     /**
      * @param string $path
-     * @param int|null $startByte Null in a sidecar that leaves the byte range out.
-     * @param int|null $endByte
+     * @param int|null $startOffset Null in a sidecar that leaves the byte range out.
+     * @param int|null $endOffset
      * @param array<\MarkupCarve\Carve\Layout\LayoutWrap>|null $wraps
      * @param array<\MarkupCarve\Carve\Layout\LazyComment>|null $lazyComments
      * @param \MarkupCarve\Carve\Layout\OptionSpelling|null $optionSpelling
@@ -39,8 +39,8 @@ final readonly class LayoutNode
      */
     public function __construct(
         public string $path,
-        public ?int $startByte = null,
-        public ?int $endByte = null,
+        public ?int $startOffset = null,
+        public ?int $endOffset = null,
         public ?array $wraps = null,
         public ?array $lazyComments = null,
         public ?OptionSpelling $optionSpelling = null,
@@ -67,9 +67,9 @@ final readonly class LayoutNode
     /**
      * The same facts at another byte range.
      */
-    public function withByteRange(?int $startByte, ?int $endByte): self
+    public function withByteRange(?int $startOffset, ?int $endOffset): self
     {
-        return $this->copy($this->path, $startByte, $endByte, $this->wraps, $this->rawRef);
+        return $this->copy($this->path, $startOffset, $endOffset, $this->wraps, $this->rawRef);
     }
 
     /**
@@ -77,7 +77,7 @@ final readonly class LayoutNode
      */
     public function withPath(string $path): self
     {
-        return $this->copy($path, $this->startByte, $this->endByte, $this->wraps, $this->rawRef);
+        return $this->copy($path, $this->startOffset, $this->endOffset, $this->wraps, $this->rawRef);
     }
 
     /**
@@ -85,7 +85,7 @@ final readonly class LayoutNode
      */
     public function withoutRawRef(): self
     {
-        return $this->copy($this->path, $this->startByte, $this->endByte, $this->wraps, null);
+        return $this->copy($this->path, $this->startOffset, $this->endOffset, $this->wraps, null);
     }
 
     /**
@@ -95,22 +95,22 @@ final readonly class LayoutNode
      */
     public function withWraps(?array $wraps): self
     {
-        return $this->copy($this->path, $this->startByte, $this->endByte, $wraps, $this->rawRef);
+        return $this->copy($this->path, $this->startOffset, $this->endOffset, $wraps, $this->rawRef);
     }
 
     /**
      * @param string $path
-     * @param int|null $startByte
-     * @param int|null $endByte
+     * @param int|null $startOffset
+     * @param int|null $endOffset
      * @param array<\MarkupCarve\Carve\Layout\LayoutWrap>|null $wraps
      * @param string|null $rawRef
      */
-    private function copy(string $path, ?int $startByte, ?int $endByte, ?array $wraps, ?string $rawRef): self
+    private function copy(string $path, ?int $startOffset, ?int $endOffset, ?array $wraps, ?string $rawRef): self
     {
         return new self(
             $path,
-            $startByte,
-            $endByte,
+            $startOffset,
+            $endOffset,
             $wraps,
             $this->lazyComments,
             $this->optionSpelling,
@@ -143,8 +143,8 @@ final readonly class LayoutNode
     {
         $facts = [
             'path' => $this->path,
-            'startByte' => $this->startByte,
-            'endByte' => $this->endByte,
+            'startOffset' => $this->startOffset,
+            'endOffset' => $this->endOffset,
             'attachment' => $this->attachment?->value,
             'bare' => $this->bare,
             'contentColumn' => $this->contentColumn,

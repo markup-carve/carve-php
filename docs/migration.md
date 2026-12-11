@@ -255,8 +255,8 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | none | `renderDiff(Document $before, Document $after, ?Options): string` |
 | `lint(string, array): array` | `lint(PreparedLint\|string, ?Options): array` |
 | none | `prepareLint(string, ?Options): PreparedLint` |
-| `write(Node\|array, ?array $layout, array)` | `write(Document, ?Options, Layout\Layout\|string\|null $layout)`: the options come second, as in every other call, and the layout sidecar last, as a `Layout` or its JSON. A sidecar the reader refuses throws `Layout\CarveLayoutError` (C2-W-001, C2-L-058) |
-| `writeWithDiagnostics(Node\|array, ?array, array)` | `writeWithDiagnostics(Document, ?Options, Layout\Layout\|string\|null)`, reading the sidecar as `write()` does |
+| `write(Node\|array, ?array $layout, array)` | `write(Document, ?Options, ?Layout\Layout $layout)`: the options come second, as in every other call, and the layout sidecar last. `(new Layout\LayoutReader())->fromJson($json)` reads stored JSON. A sidecar the reader or the write refuses throws `Layout\CarveLayoutError` (C2-W-001, C2-L-058) |
+| `writeWithDiagnostics(Node\|array, ?array, array)` | `writeWithDiagnostics(Document, ?Options, ?Layout\Layout)`, checking the sidecar as `write()` does |
 | `format(string, array, ?array)`, `formatWithDiagnostics(...)` | `format(string, ?Options, ?Layout\Layout)`, `formatWithDiagnostics(...)` |
 | `writeTo(string, Node, array, ?WriterRegistry)` | `writeTo(string, Document, ?Options, ?WriterRegistry)` |
 | `importHtml(string, array)` | removed: `importDocument(string, ?Options, ?PhpImport)`, which reads HTML unless the `PhpImport` companion names another format |
@@ -265,7 +265,7 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `encodeTree(Node)`, `encodeEnvelope(Node)` | `encodeTree(Document)`, `encodeEnvelope(Document)`; same JSON |
 | `decodeTree(string, array): Node` | `decodeTree(string, ?Options, ?AnnotationRanges $annotations): Document`; only `extensions` is read, the annotation-range sidecar is its own argument, read with `Json\AnnotationRangesReader::fromJson()` |
 | `validateTree(Node\|array, array): void` | `validateTree(Document\|string, ?Options, ?AnnotationRanges $annotations): void`; a string is the tree's JSON |
-| `validateLayout(string, ?array $tree)` | removed (carve#7849): pass the sidecar JSON to `write()` or `writeWithDiagnostics()`, which read it against the tree and throw `Layout\CarveLayoutError` |
+| `validateLayout(string, ?array $tree)` | removed (carve#7849): read the JSON with `Layout\LayoutReader::fromJson()` and pass the `Layout` to `write()` or `writeWithDiagnostics()`, which check it against the tree; both throw `Layout\CarveLayoutError` |
 | `applyPatch(Node, array $patch, array $options)` with `fingerprint` in the options | `applyPatch(Document, array $patch, ?string $fingerprint, ?Options): Document`; `$patch` holds `Json\PatchOperation` objects only, a stored patch reads in with `PatchOperationReader::fromJson()` |
 | `diffTree(Node, Node)`, `treeFingerprint(Node)` | `diffTree(Document, Document)`, a list of `Json\PatchOperation` whose `value` is a `Json\PatchValue` (`json_encode()` gives the RFC 6902 entry; `applyPatch()` takes them), `treeFingerprint(Document)` |
 | `migrateTree(array\|string $tree, array $options)` | `migrateTree(string $json, ?string $source)`, a `Json\MigrationResult` with `tree` (a `Document`), `layout` (a `Layout`), `diagnostics` (`Diagnostic` objects) and `envelope` (JSON text or null) |
@@ -345,8 +345,8 @@ and `parse()` throws `CarveOptionError` for it.
   diagnostic's `range` left out where it has none. The results with diagnostics have `codes()`.
 - `Channel::ImportLoss` is gone: no entry used it, and the record has four channels (C2-A-173). Import losses are
   in `Channel::RenderLoss`.
-- `SourcePatchDiagnostic` stays a separate type with `startByte` and `endByte`: a source patch reports in the
-  shape of C2-T-066, not in the diagnostics record.
+- `SourcePatchDiagnostic` stays a separate type: a source patch reports in the shape of C2-T-066, not in the
+  diagnostics record. Its position is the same `?ByteRange $range` as a diagnostic's (0.2.1, carve#8042).
 
 ### Errors
 

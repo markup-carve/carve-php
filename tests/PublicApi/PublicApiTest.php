@@ -33,6 +33,7 @@ use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Output\OutputWriter;
@@ -115,7 +116,11 @@ final class PublicApiTest extends TestCase
         $this->assertInstanceOf(Layout::class, $layout->layout);
         $json = json_encode($layout->layout);
         $this->assertIsString($json);
-        $this->assertSame("- a\n", Carve::write($layout->tree, null, $json), 'C2-W-001: write reads the sidecar JSON');
+        $this->assertSame(
+            "- a\n",
+            Carve::write($layout->tree, null, (new LayoutReader())->fromJson($json)),
+            'C2-W-001: LayoutReader reads the sidecar JSON that write checks',
+        );
     }
 
     public function testLintFormatAndWrite(): void

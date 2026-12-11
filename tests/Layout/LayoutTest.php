@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Layout\ArraySlots;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Layout\SidecarReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Held;
@@ -42,7 +43,7 @@ final class LayoutTest extends TestCase
             $tree = Carve::parse($input);
             if (isset($entry['refused'])) {
                 try {
-                    Carve::writeWithDiagnostics($tree, null, $json);
+                    Carve::writeWithDiagnostics($tree, null, (new LayoutReader())->fromJson($json));
                     $this->fail($entry['id'] . ' is read');
                 } catch (CarveLayoutError $e) {
                     $this->assertStringContainsString(' at ', $e->getMessage());
@@ -51,7 +52,7 @@ final class LayoutTest extends TestCase
                 }
             }
             // The typed record keeps every fact; its toArray() orders the keys by field.
-            $record = (new LayoutReader(new TreeSlots($tree)))->json($json)->toArray();
+            $record = (new SidecarReader(new TreeSlots($tree)))->json($json)->toArray();
             $this->assertEquals($entry['layout']['nodes'], $record['nodes']);
             $produced = Carve::parseWithLayout($input)->layout->toArray();
             // A fixture may show only the entries under discussion (C2-L-047, layout-wrap-columns): each must be produced.
@@ -85,13 +86,13 @@ final class LayoutTest extends TestCase
     {
         $result = Carve::parseWithLayout($input);
         $tree = json_decode(Carve::encodeTree($result->tree), true, 4096, JSON_THROW_ON_ERROR);
-        $record = (new LayoutReader(new ArraySlots($tree)))->json((string)json_encode($result->layout))->toArray();
+        $record = (new SidecarReader(new ArraySlots($tree)))->json((string)json_encode($result->layout))->toArray();
         $this->assertSame($input, $record['source']);
         foreach ($record['nodes'] as $entry) {
             $node = self::at($tree, $entry['path']);
             $this->assertIsArray($node, $entry['path']);
             if (isset($node['pos'])) {
-                $this->assertSame([$node['pos']['startOffset'], $node['pos']['endOffset']], [$entry['startByte'], $entry['endByte']]);
+                $this->assertSame([$node['pos']['startOffset'], $node['pos']['endOffset']], [$entry['startOffset'], $entry['endOffset']]);
             }
         }
         $this->assertEquals(json_decode(Carve::encodeTree(Carve::parse($input)), true), $tree, 'C2-L-003: the tree is the same');
@@ -108,7 +109,7 @@ final class LayoutTest extends TestCase
         $this->assertFalse(self::facts("{.hardbreaks}\n:::\na\n:::\n")['/children/0']['hardBreakOpener']);
         $facts = self::facts("| a |\n+ b |\n");
         $this->assertSame('pipe', $facts['/children/0']['sourceFormat']);
-        $this->assertSame(['startByte' => 0, 'endByte' => 11, 'continuationLines' => 1], $facts['/children/0/children/0/children/0']);
+        $this->assertSame(['startOffset' => 0, 'endOffset' => 11, 'continuationLines' => 1], $facts['/children/0/children/0/children/0']);
         $this->assertSame('tsv', self::facts("{table}\n``` tsv\na\n```\n")['/children/0']['sourceFormat']);
         $this->assertArrayNotHasKey('headerRows', self::facts("{table}\n```csv\na\n```\n")['/children/0']);
     }
@@ -175,12 +176,12 @@ final class LayoutTest extends TestCase
             'lineEndings' => 'none',
             'bom' => false,
             'nodes' => [
-                ['path' => $first, 'startByte' => 0, 'endByte' => 1],
-                ['path' => $second, 'startByte' => 0, 'endByte' => 1],
+                ['path' => $first, 'startOffset' => 0, 'endOffset' => 1],
+                ['path' => $second, 'startOffset' => 0, 'endOffset' => 1],
             ],
         ];
         $this->expectException(CarveLayoutError::class);
-        (new LayoutReader())->json((string)json_encode($record));
+        (new SidecarReader())->json((string)json_encode($record));
     }
 
     /**
@@ -188,7 +189,7 @@ final class LayoutTest extends TestCase
      */
     public static function schemaRefusedSidecars(): array
     {
-        $entry = '{"path":"/children/0","startByte":0,"endByte":1,';
+        $entry = '{"path":"/children/0","startOffset":0,"endOffset":1,';
 
         return [
             'option spelling as a list' => [$entry . '"optionSpelling":[]}', '/nodes/0/optionSpelling'],
@@ -201,7 +202,7 @@ final class LayoutTest extends TestCase
     {
         $json = '{"version":2,"encoding":"utf-8","source":"a\n","lineEndings":"lf","bom":false,"nodes":[' . $entry . ']}';
         try {
-            Carve::write(Carve::parse("a\n"), null, $json);
+            Carve::write(Carve::parse("a\n"), null, (new LayoutReader())->fromJson($json));
             $this->fail('written');
         } catch (CarveLayoutError $e) {
             $this->assertSame($path, $e->path);
@@ -223,12 +224,12 @@ final class LayoutTest extends TestCase
             'lineEndings' => 'none',
             'bom' => false,
             'nodes' => [
-                ['path' => '/children/0/caption', 'startByte' => 0, 'endByte' => 1],
-                ['path' => '/children/0/slots/b/0', 'startByte' => 0, 'endByte' => 1],
-                ['path' => '/children/0/slots/a/0', 'startByte' => 0, 'endByte' => 1],
+                ['path' => '/children/0/caption', 'startOffset' => 0, 'endOffset' => 1],
+                ['path' => '/children/0/slots/b/0', 'startOffset' => 0, 'endOffset' => 1],
+                ['path' => '/children/0/slots/a/0', 'startOffset' => 0, 'endOffset' => 1],
             ],
         ];
-        $reader = new LayoutReader(new ArraySlots($tree));
+        $reader = new SidecarReader(new ArraySlots($tree));
         $this->assertCount(3, $reader->json((string)json_encode($record))->nodes);
         [$record['nodes'][1], $record['nodes'][2]] = [$record['nodes'][2], $record['nodes'][1]];
         $this->expectException(CarveLayoutError::class);
@@ -245,11 +246,11 @@ final class LayoutTest extends TestCase
             'lineEndings' => 'none',
             'bom' => false,
             'nodes' => [
-                ['path' => '/children/0/fallback/0', 'startByte' => 0, 'endByte' => 1],
+                ['path' => '/children/0/fallback/0', 'startOffset' => 0, 'endOffset' => 1],
             ],
         ];
         $this->expectException(CarveLayoutError::class);
-        (new LayoutReader())->json((string)json_encode($record));
+        (new SidecarReader())->json((string)json_encode($record));
     }
 
     /**
@@ -292,14 +293,14 @@ final class LayoutTest extends TestCase
         $this->assertSame([
             [
                 'path' => '/children/0/children/1/children/0/children/0',
-                'startByte' => 13,
-                'endByte' => 26,
+                'startOffset' => 13,
+                'endOffset' => 26,
                 'wraps' => [['line' => 1, 'path' => '/children/0/children/1/children/0/children/0/children/0/children/0', 'offset' => 2]],
             ],
             [
                 'path' => '/children/0/children/1/children/0/children/1',
-                'startByte' => 17,
-                'endByte' => 30,
+                'startOffset' => 17,
+                'endOffset' => 30,
                 'wraps' => [['line' => 1, 'path' => '/children/0/children/1/children/0/children/1/children/0/children/0', 'offset' => 2]],
             ],
         ], $cells);
@@ -320,7 +321,7 @@ final class LayoutTest extends TestCase
         $source = "| 1 | 2 |\n+ a | b | c |\n";
         $nodes = Carve::parseWithLayout($source)->layout->toArray()['nodes'];
         $entries = array_values(array_filter($nodes, static fn (array $n): bool => isset($n['wraps'])));
-        $this->assertSame([19, 22], [$entries[2]['startByte'], $entries[2]['endByte']]);
+        $this->assertSame([19, 22], [$entries[2]['startOffset'], $entries[2]['endOffset']]);
         $this->assertSame(0, $entries[2]['wraps'][0]['offset']);
         $this->assertSame("| 1 | 2 | |\n+ a | b | c |\n", Carve::format($source));
     }

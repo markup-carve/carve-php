@@ -29,8 +29,8 @@ final class PatchApplier
         $out = '';
         $cursor = 0;
         foreach ($patch->edits as $edit) {
-            $out .= substr($source, $cursor, $edit->startByte - $cursor) . $edit->replacement;
-            $cursor = $edit->endByte;
+            $out .= substr($source, $cursor, $edit->startOffset - $cursor) . $edit->replacement;
+            $cursor = $edit->endOffset;
         }
 
         return $out . substr($source, $cursor);
@@ -73,22 +73,22 @@ final class PatchApplier
         foreach (array_values($patch->edits) as $index => $edit) {
             $path = '/edits/' . $index;
             $this->checkEdit($edit, $path, $length, $allowed);
-            if ($edit->startByte < $end) {
+            if ($edit->startOffset < $end) {
                 throw new CarveSourcePatchError(
-                    $path . '/startByte',
+                    $path . '/startOffset',
                     SourcePatchErrorReason::OutOfOrderOrOverlap,
                     'edits overlap or are out of order',
                 );
             }
-            if ($insertion && $edit->startByte === $end && $edit->startByte === $edit->endByte) {
+            if ($insertion && $edit->startOffset === $end && $edit->startOffset === $edit->endOffset) {
                 throw new CarveSourcePatchError(
-                    $path . '/startByte',
+                    $path . '/startOffset',
                     SourcePatchErrorReason::AmbiguousInsertion,
                     'ambiguous insertion order',
                 );
             }
-            $end = $edit->endByte;
-            $insertion = $edit->startByte === $edit->endByte;
+            $end = $edit->endOffset;
+            $insertion = $edit->startOffset === $edit->endOffset;
         }
     }
 
@@ -97,20 +97,20 @@ final class PatchApplier
      */
     private function checkEdit(SourceEdit $edit, string $path, int $length, string $allowed): void
     {
-        if ($edit->startByte < 0) {
-            throw new CarveSourcePatchError($path . '/startByte', SourcePatchErrorReason::OutOfBounds, 'invalid start');
+        if ($edit->startOffset < 0) {
+            throw new CarveSourcePatchError($path . '/startOffset', SourcePatchErrorReason::OutOfBounds, 'invalid start');
         }
-        if ($edit->endByte < $edit->startByte || $edit->endByte > $length) {
-            throw new CarveSourcePatchError($path . '/endByte', SourcePatchErrorReason::OutOfBounds, 'invalid end');
+        if ($edit->endOffset < $edit->startOffset || $edit->endOffset > $length) {
+            throw new CarveSourcePatchError($path . '/endOffset', SourcePatchErrorReason::OutOfBounds, 'invalid end');
         }
         if (!mb_check_encoding($edit->replacement, 'UTF-8')) {
             throw new CarveSourcePatchError($path . '/replacement', SourcePatchErrorReason::InvalidPatch, 'invalid UTF-8 replacement');
         }
-        if (!$this->units->allowed($allowed, $edit->startByte)) {
-            throw new CarveSourcePatchError($path . '/startByte', SourcePatchErrorReason::InvalidUtf8Boundary, 'invalid UTF-8 boundary');
+        if (!$this->units->allowed($allowed, $edit->startOffset)) {
+            throw new CarveSourcePatchError($path . '/startOffset', SourcePatchErrorReason::InvalidUtf8Boundary, 'invalid UTF-8 boundary');
         }
-        if (!$this->units->allowed($allowed, $edit->endByte)) {
-            throw new CarveSourcePatchError($path . '/endByte', SourcePatchErrorReason::InvalidUtf8Boundary, 'invalid UTF-8 boundary');
+        if (!$this->units->allowed($allowed, $edit->endOffset)) {
+            throw new CarveSourcePatchError($path . '/endOffset', SourcePatchErrorReason::InvalidUtf8Boundary, 'invalid UTF-8 boundary');
         }
     }
 }

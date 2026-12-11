@@ -182,7 +182,7 @@ final class LintRulesTest extends TestCase
     public function testC2N085IncludedFilesAreLinted(string $source, array $files, string $code, array $expected): void
     {
         $resolver = static fn (array $r): array => isset($files[$r['path']]) ? ['text' => $files[$r['path']], 'id' => $r['path']]
-            : ['error' => 'not_found'];
+            : ['error' => 'not-found'];
         $found = [];
         foreach (Carve::lint($source, Opts::of(['includes' => $resolver])) as $d) {
             if ($d->code === $code && $d->file !== null) {

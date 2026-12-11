@@ -358,10 +358,10 @@ trait WriteLossAndStandaloneChecks
                 continue;
             }
             $at = (int)$match[1];
-            if ($at >= $count || isset($spans[$at]) || $entry->startByte === null || $entry->endByte === null) {
+            if ($at >= $count || isset($spans[$at]) || $entry->startOffset === null || $entry->endOffset === null) {
                 return null;
             }
-            $spans[$at] = [$entry->startByte, $entry->endByte];
+            $spans[$at] = [$entry->startOffset, $entry->endOffset];
         }
         if (count($spans) !== $count) {
             return null;
@@ -535,11 +535,11 @@ trait WriteLossAndStandaloneChecks
         $to = null;
         foreach ($layout === null ? [] : $layout->nodes as $entry) {
             if (
-                preg_match('~^/children/\d+$~', $entry->path) === 1 && $entry->startByte !== null
-                && $entry->endByte !== null
+                preg_match('~^/children/\d+$~', $entry->path) === 1 && $entry->startOffset !== null
+                && $entry->endOffset !== null
             ) {
-                $from = min($from ?? $entry->startByte, $entry->startByte);
-                $to = max($to ?? $entry->endByte, $entry->endByte);
+                $from = min($from ?? $entry->startOffset, $entry->startOffset);
+                $to = max($to ?? $entry->endOffset, $entry->endOffset);
             }
         }
 

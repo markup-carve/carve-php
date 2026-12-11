@@ -488,8 +488,8 @@ final class TypedTableFactory
             // C2-L-013, C2-L-019: the range from the row to its last continuation row.
             $this->layout?->addUnplaced($row, [
                 'continuationLines' => count($item->cont),
-                'startByte' => $item->start,
-                'endByte' => max($item->end, $item->continuationEnd),
+                'startOffset' => $item->start,
+                'endOffset' => max($item->end, $item->continuationEnd),
             ]);
         }
         if ($item->attrs?->id !== null) {
@@ -589,7 +589,7 @@ final class TypedTableFactory
             'cellWraps' => $wraps,
         ]);
         $this->layout?->addUnplaced($closed, [
-            'startByte' => $cell->start,
+            'startOffset' => $cell->start,
             'contentEnd' => $cell->lines === [] ? $cell->end : max($cell->lines),
         ]);
     }

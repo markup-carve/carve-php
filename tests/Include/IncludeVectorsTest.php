@@ -124,7 +124,7 @@ final class IncludeVectorsTest extends TestCase
             default => static function (array $request) use ($files, $kind): array {
                 $path = $kind === 'virtual-ids' ? preg_replace('~^\./~', '', $request['path']) : $request['path'];
 
-                return isset($files[$path]) ? ['text' => $files[$path], 'id' => $path] : ['error' => 'not_found'];
+                return isset($files[$path]) ? ['text' => $files[$path], 'id' => $path] : ['error' => 'not-found'];
             },
         };
 

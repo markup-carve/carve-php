@@ -75,6 +75,6 @@ final class TableParsePathTest extends TestCase
         $layout = Carve::parseWithLayout($source)->layout->toArray();
         $cells = array_values(array_filter($layout['nodes'], static fn (array $n): bool => isset($n['wraps'])));
         self::assertCount(1, $cells);
-        self::assertSame(strpos($source, 'd') + 2, $cells[0]['endByte']);
+        self::assertSame(strpos($source, 'd') + 2, $cells[0]['endOffset']);
     }
 }

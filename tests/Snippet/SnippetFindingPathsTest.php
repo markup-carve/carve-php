@@ -93,7 +93,7 @@ final class SnippetFindingPathsTest extends TestCase
         $includes = [
             'resolver' => static fn (array $request): array => isset($files[$request['path']])
                 ? ['text' => $files[$request['path']], 'id' => $request['path']]
-                : ['error' => 'not_found'],
+                : ['error' => 'not-found'],
         ];
         $source = "hello javascript:a\n\n{{ c.crv }}\n\n{{ \$v }} javascript:a\n";
         $diagnostics = Carve::renderWithDiagnostics($source, ...Opts::render(['includes' => $includes]))->diagnostics;
