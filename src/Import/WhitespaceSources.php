@@ -167,7 +167,7 @@ final class WhitespaceSources
             $nodes = array_reverse($nodes);
         }
         foreach ($nodes as $at => $node) {
-            if (!$rawHtml && Elements::isRaw($node) && $node->sourceStart >= 0) {
+            if (!$rawHtml && !$node->isComment() && Elements::isRaw($node) && $node->sourceStart >= 0) {
                 $before = $last ? ($nodes[$at + 1] ?? null) : null;
 
                 return $before?->isText() && rtrim($before->name, Whitespace::EDGE) !== $before->name ? $before : $node;

@@ -22,7 +22,7 @@ final class SourceLocations
      *
      * @var string
      */
-    public const MARKUP_TOKEN = '<!--.*?-->|<!doctype[^>]*>|<\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
+    public const MARKUP_TOKEN = '<!--.*?-->|<!doctype[^>]*>|<![^>]*>|<\?[^>]*>|<\/\s*>|<\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 
     public static function assign(string $html, HtmlNode $root): SourceAnchorMatches
     {
@@ -43,12 +43,21 @@ final class SourceLocations
             }
             if (preg_match('/^<([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
                 $tag = strtolower($name[1]);
-                if (in_array($tag, ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'], true)) {
+                if ($tag === 'head' && self::openHas($open, $active, 'table') && !self::openHas($open, $active, 'template')) {
+                    continue;
+                }
+                if (self::breaksForeign($tag)) {
+                    self::closeForeign($offset, $open, $active, $tokens);
+                }
+                if (
+                    !self::openHas($open, $active, 'svg') && !self::openHas($open, $active, 'math')
+                    && in_array($tag, ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'], true)
+                ) {
                     $raw = $tag;
                 }
             } elseif (stripos($source, '<!doctype') === 0) {
                 $tag = '#doctype';
-            } elseif (str_starts_with($source, '<!--')) {
+            } elseif (str_starts_with($source, '<!') || str_starts_with($source, '<?') || preg_match('/^<\/\s*>/', $source) === 1) {
                 $tag = '#comment';
             } elseif (preg_match('/^<\/\s*([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
                 self::close(strtolower($name[1]), $offset, $at, $open, $byTag, $active, $tokens);
@@ -67,7 +76,7 @@ final class SourceLocations
             if (!$selfClosed) {
                 $open[] = [$tag, $nextId];
                 $byTag[$tag][] = [$nextId, $index];
-                $active[$nextId++] = true;
+                $active[$nextId++] = [$tag, $index];
             }
         }
         $positions = [];
@@ -117,7 +126,7 @@ final class SourceLocations
                     && self::sourceTextValue(substr($html, $cursor, max(0, $next - $cursor))) !== $node->name;
                 $range = ($next <= $cursor || $unmatched) && $node->name !== ''
                     ? self::relocatedTextRange($html, $node->name, $cursor, $textIndex) : null;
-                $node->sourceStart = $range[0] ?? $cursor;
+                $node->sourceStart = $range[0] ?? self::textStart($html, $cursor, $next, $node->name);
                 $node->sourceEnd = $range[1] ?? max($cursor, $next);
                 $cursor = $node->sourceEnd;
 
@@ -136,6 +145,76 @@ final class SourceLocations
         }
 
         return $cursor;
+    }
+
+    private static function textStart(string $html, int $cursor, int $end, string $value): int
+    {
+        $original = $cursor;
+        while ($cursor < $end && preg_match('~' . self::MARKUP_TOKEN . '~Ais', $html, $match, 0, $cursor) === 1) {
+            $candidate = $cursor + strlen($match[0]);
+            if (self::sourceTextValue(substr($html, $candidate, $end - $candidate)) === $value) {
+                return $candidate;
+            }
+            $cursor = $candidate;
+        }
+
+        return $original;
+    }
+
+    /**
+     * Whether an open token of this kind remains active.
+     *
+     * @param array<array{string, int}> $open
+     * @param array<int, array{string, int}> $active
+     * @param string $tag
+     */
+    private static function openHas(array $open, array $active, string $tag): bool
+    {
+        foreach ($open as [, $id]) {
+            if (($active[$id][0] ?? null) === $tag) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function breaksForeign(string $tag): bool
+    {
+        return in_array($tag, ['head', 'body', 'html', 'p', 'div', 'table', 'ul', 'ol', 'li', 'br', 'section', 'article'], true);
+    }
+
+    /**
+     * Close foreign content when an HTML start tag leaves its insertion mode.
+     *
+     * @param int $offset
+     * @param array<array{string, int}> $open
+     * @param array<int, array{string, int}> $active
+     * @param array<string, array<int>> $tokens
+     */
+    private static function closeForeign(int $offset, array &$open, array &$active, array &$tokens): void
+    {
+        for ($i = count($open) - 1; $i >= 0; $i--) {
+            [, $id] = $open[$i];
+            $tag = $active[$id][0] ?? null;
+            if (in_array($tag, ['foreignobject', 'desc', 'title', 'annotation-xml'], true)) {
+                return;
+            }
+            if ($tag !== 'svg' && $tag !== 'math') {
+                continue;
+            }
+            $count = count($open);
+            while ($count-- > $i) {
+                $popped = $open[$count][1];
+                array_pop($open);
+                [$name, $index] = $active[$popped];
+                $tokens[$name][4 * $index + 2] = $offset;
+                $tokens[$name][4 * $index + 3] = $offset;
+                unset($active[$popped]);
+            }
+
+            return;
+        }
     }
 
     private static function headWhitespaceEnd(string $html, int $start, int $limit, string $value): int
@@ -466,21 +545,36 @@ final class SourceLocations
      * @param int $end
      * @param array<array{string, int}> $open
      * @param array<string, array<array{int, int}>> $byTag
-     * @param array<int, true> $active
+     * @param array<int, array{string, int}> $active
      * @param array<string, array<int>> $tokens
      */
     private static function close(string $tag, int $start, int $end, array &$open, array &$byTag, array &$active, array &$tokens): void
     {
         while (isset($byTag[$tag]) && $byTag[$tag] !== []) {
             [$id, $index] = $byTag[$tag][array_key_last($byTag[$tag])];
-            array_pop($byTag[$tag]);
             if (!isset($active[$id])) {
+                array_pop($byTag[$tag]);
+
                 continue;
             }
+            for ($i = count($open) - 1; $i >= 0; $i--) {
+                if ($open[$i][1] === $id) {
+                    break;
+                }
+                if (($active[$open[$i][1]][0] ?? null) === 'template') {
+                    return;
+                }
+            }
+            array_pop($byTag[$tag]);
             $tokens[$tag][4 * $index + 2] = $end;
             $tokens[$tag][4 * $index + 3] = $start;
             while ($open !== []) {
                 [, $popped] = array_pop($open);
+                if ($popped !== $id && isset($active[$popped])) {
+                    [$poppedTag, $poppedIndex] = $active[$popped];
+                    $tokens[$poppedTag][4 * $poppedIndex + 2] = $start;
+                    $tokens[$poppedTag][4 * $poppedIndex + 3] = $start;
+                }
                 unset($active[$popped]);
                 if ($popped === $id) {
                     break;

@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Import\HtmlImporter;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class HtmlSourceOwnership7113Test extends TestCase
+{
+    /**
+     * @return iterable<string, array{string, string, string, int, int}>
+     */
+    public static function ranges(): iterable
+    {
+        yield 'head whitespace' => ['<head>&#32;x', 'import-whitespace-normalized', '#text', 6, 12];
+        yield 'bogus processing instruction' => ['<head><?pi>w', 'import-element-dropped', '#comment', 6, 11];
+        yield 'bogus declaration' => ['<head><!x>w', 'import-element-dropped', '#comment', 6, 10];
+        yield 'table pops select' => ['<!DOCTYPE html><table><select onclick=x></table>', 'import-element-dropped', 'select', 22, 40];
+        yield 'table pops svg' => ['<!DOCTYPE html><table><svg><title onclick=x></table>', 'import-element-dropped', 'svg', 22, 44];
+        yield 'foreign breakout' => ['<svg><head onclick=x>abc', 'import-element-dropped', 'svg', 0, 5];
+        yield 'ignored table closer in template' => [
+            '<!DOCTYPE html><table><template onclick=x></table>', 'import-structure-repaired', 'template', 22, 50,
+        ];
+
+        yield 'whitespace after comment' => ['<head><!--c--> x', 'import-whitespace-normalized', '#text', 14, 16];
+    }
+
+    #[DataProvider('ranges')]
+    public function testDiagnosticUsesItsActualSource(string $html, string $code, string $foreignType, int $start, int $end): void
+    {
+        $entries = array_values(array_filter(
+            HtmlImporter::import($html)->diagnostics,
+            static fn ($entry): bool => $entry->code->value === $code && $entry->foreignType === $foreignType,
+        ));
+        self::assertNotEmpty($entries, $html);
+        self::assertSame([$start, $end], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset], $html);
+    }
+
+    public function testIgnoredHeadTokenDoesNotClaimImpliedHead(): void
+    {
+        foreach (['<!DOCTYPE html><table><head>', '<!DOCTYPE html><table><tbody><head>'] as $html) {
+            $types = array_map(static fn ($entry): ?string => $entry->foreignType, HtmlImporter::import($html)->diagnostics);
+            self::assertNotContains('head', $types, $html);
+        }
+    }
+
+    public function testHtmlIntegrationPointKeepsForeignParentOpen(): void
+    {
+        $html = '<svg><foreignObject><p onclick=x>abc</p></foreignObject></svg>';
+        $entries = array_values(array_filter(
+            HtmlImporter::import($html)->diagnostics,
+            static fn ($entry): bool => $entry->foreignType === 'svg',
+        ));
+        self::assertNotEmpty($entries);
+        self::assertSame([0, strlen($html)], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
+    }
+}
