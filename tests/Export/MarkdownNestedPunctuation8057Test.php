@@ -45,6 +45,20 @@ final class MarkdownNestedPunctuation8057Test extends TestCase
         self::assertSame("**<em>b</em>**\n", $typed->output);
     }
 
+    public function testWhitespaceOnlyNeighborsKeepTheHtmlBoundary(): void
+    {
+        $rows = [
+            '{* {/b/} *}' => "**<em>b</em>**\n",
+            "{*\u{a0}{/b/}\u{a0}*}" => "\u{a0}**<em>b</em>**\u{a0}\n",
+        ];
+        foreach ($rows as $source => $expected) {
+            $tree = Carve::parse($source);
+            self::assertSame($expected, Carve::writeTo('markdown', $tree));
+            $typed = (new TypedMarkdownExport(EngineOptions::from([])))->export($tree, TypedSources::origin($tree));
+            self::assertSame($expected, $typed->output);
+        }
+    }
+
     public function testTwelveHundredPunctuationVariantsReadBack(): void
     {
         $lefts = [' ', ' (', ', ', ' "', ': '];
@@ -67,7 +81,7 @@ final class MarkdownNestedPunctuation8057Test extends TestCase
             self::assertSame($output, $typed->output, $source);
             $back = Carve::importDocument($output, ...Opts::import(['from' => 'gfm']))->source;
             self::assertSame($output, Carve::writeTo('markdown', Carve::parse($back)), $source);
-            self::assertSame(self::marks(Carve::render($imported)), self::marks(Carve::render($back)), $source);
+            self::assertSame($this->marks(Carve::render($imported)), $this->marks(Carve::render($back)), $source);
         }
     }
 
@@ -76,7 +90,7 @@ final class MarkdownNestedPunctuation8057Test extends TestCase
      *
      * @return list<string>
      */
-    private static function marks(string $html): array
+    private function marks(string $html): array
     {
         preg_match_all('#</?(?:em|strong)>#', $html, $matches);
 

@@ -13,11 +13,14 @@ trait SeparatedStarText
 {
     private function separatedStarText(string $before, string $after, string $first, string $last): bool
     {
-        $before = MarkdownSyntax::clean($before);
-        $after = MarkdownSyntax::clean($after);
-        $first = MarkdownSyntax::clean($first);
-        $last = MarkdownSyntax::clean($last);
-        if ($before === '' || $after === '' || $first === '' || $last === '') {
+        $before = $this->emittedStarText($before);
+        $after = $this->emittedStarText($after);
+        $first = $this->emittedStarText($first);
+        $last = $this->emittedStarText($last);
+        if (
+            $first === '' || $last === '' || preg_match('/^\p{White_Space}*$/uD', $before) === 1
+            || preg_match('/^\p{White_Space}*$/uD', $after) === 1
+        ) {
             return false;
         }
         if (preg_match('/^[\p{L}\p{N}]/u', $first) === 1 && preg_match('/[\p{L}\p{N}]$/uD', $last) === 1) {
@@ -33,5 +36,10 @@ trait SeparatedStarText
             MarkdownSyntax::charAt($after, 0),
             false,
         );
+    }
+
+    private function emittedStarText(string $text): string
+    {
+        return strpbrk($text, "\r\x7f\xc2") === false ? $text : MarkdownSyntax::clean($text);
     }
 }
