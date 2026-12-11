@@ -31,7 +31,7 @@ final class SimpleParagraphTest extends TestCase
     #[DataProvider('literalSource')]
     public function testAcceptedSourceMatchesFullRender(string $source): void
     {
-        $html = SimpleParagraph::render($source);
+        $html = (new SimpleParagraph())->render($source);
         self::assertNotNull($html);
         self::assertSame(Carve::render($source, ...Opts::render(['strictLosses' => false])), $html);
     }
@@ -55,6 +55,6 @@ final class SimpleParagraphTest extends TestCase
     #[DataProvider('otherSource')]
     public function testOtherSourceUsesTheParser(string $source): void
     {
-        self::assertNull(SimpleParagraph::render($source));
+        self::assertNull((new SimpleParagraph())->render($source));
     }
 }

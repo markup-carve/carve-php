@@ -125,7 +125,7 @@ trait CommandOutput
             is_string($input) && ($options === [] || array_keys($options) === ['includes'])
             && !str_contains($input, '{{') && !str_contains($input, '+') && !str_contains($input, '```')
         ) {
-            $plain = SimpleParagraph::render($input);
+            $plain = (new SimpleParagraph())->render($input);
             $result = $plain === null ? Engine::renderWithDiagnostics($input) : new RenderResult($plain, []);
         } else {
             $typed = new CliOptions($options, CliOptions::RENDER);

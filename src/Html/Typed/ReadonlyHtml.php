@@ -334,7 +334,7 @@ final class ReadonlyHtml
         $opts = $this->options($options, $host);
         $this->refuseTooLong($source, $opts);
         if ($host === null && $assess === null && ($options === null || (new OptionsConverter($options))->isUnselected())) {
-            $plain = SimpleParagraph::render($source);
+            $plain = (new SimpleParagraph())->render($source);
             if ($plain !== null) {
                 return new RenderResult($plain, []);
             }

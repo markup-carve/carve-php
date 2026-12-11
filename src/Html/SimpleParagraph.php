@@ -25,18 +25,18 @@ final class SimpleParagraph
      */
     private array $runPtr = [];
 
-    public static function render(string $source): ?string
+    public function render(string $source): ?string
     {
         $text = rtrim(str_ends_with($source, "\n") ? substr($source, 0, -1) : $source, " \t");
         if ($text === '' || $text[0] === ' ' || str_contains($text, '  ') || strspn($text, '`') >= 3) {
             return null;
         }
-        $html = str_contains($text, '`') ? (new self())->code($text) : self::literal($text);
+        $html = str_contains($text, '`') ? $this->code($text) : $this->literal($text);
 
         return $html === null ? null : '<p>' . $html . '</p>';
     }
 
-    private static function literal(string $text): ?string
+    private function literal(string $text): ?string
     {
         if (preg_match('~\A[\p{L}\p{M}\p{N}_ /\\\\]+\z~u', $text) !== 1) {
             return null;
