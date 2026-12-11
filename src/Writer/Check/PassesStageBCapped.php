@@ -204,6 +204,7 @@ trait PassesStageBCapped
      */
     private function settleCapped(Node $document, array $group, bool $lead, CappedRuns $runs, int $good, int $to): string
     {
+        $verified = $this->save();
         $low = $good + 1;
         $high = $to;
         $placed = $to;
@@ -213,7 +214,9 @@ trait PassesStageBCapped
             $placed = $middle;
             $trial = $this->cappedTrial($document, $group, $lead);
             if ($trial === null) {
-                return 'refused';
+                $this->restore($verified);
+
+                return 'kept';
             }
             if ($trial === true) {
                 $high = $middle;
@@ -224,7 +227,9 @@ trait PassesStageBCapped
         $runs->place($this->w, $placed, $low);
         $exact = $this->cappedTrial($document, $group, $lead);
         if ($exact === null) {
-            return 'refused';
+            $this->restore($verified);
+
+            return 'kept';
         }
         if ($exact === true) {
             return 'kept';
@@ -232,7 +237,9 @@ trait PassesStageBCapped
         $runs->place($this->w, $low, $to);
         $all = $this->cappedTrial($document, $group, $lead);
         if ($all === null) {
-            return 'refused';
+            $this->restore($verified);
+
+            return 'kept';
         }
         if ($all === true) {
             return 'kept';
