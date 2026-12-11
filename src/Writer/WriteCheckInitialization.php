@@ -211,21 +211,7 @@ trait WriteCheckInitialization
         // C2-W-088: the backslashes a row's pairing across a pipe gives were placed as the first round places them;
         // where that form reads back, the procedure ends there.
         $marked = $this->localMarks($result, [$localEscapes, $localDecided, $pairEscapes, $localOwn]);
-        $early = $this->earlyReadBack(
-            $result,
-            $tree,
-            $layout,
-            $options,
-            $parsed,
-            $undecided,
-            $risk,
-            $groups,
-            $marked,
-            $localEscapes,
-            $localDecided,
-            $pairEscapes,
-            $localOwn,
-        );
+        $early = $this->earlyReadBack($result, $tree, $layout, $options, $parsed, $undecided, $risk, $groups, $marked);
         if ($early !== null) {
             return $early;
         }
@@ -433,10 +419,6 @@ trait WriteCheckInitialization
      * @param bool $risk
      * @param array<int, array{int, int, int, int, bool}>|null $groups The group ranges of the local write.
      * @param array<string, mixed> $marked The paths of the local write's escapes and decisions.
-     * @param array<string, array<int, true>> $localEscapes
-     * @param array<string, array<int, true>> $localDecided
-     * @param array<string, array<int, true>> $pairEscapes
-     * @param array<string, array<int, true>> $localOwn
      */
     private function earlyReadBack(
         WriteResult $result,
@@ -448,15 +430,10 @@ trait WriteCheckInitialization
         bool $risk,
         ?array $groups,
         array $marked,
-        array $localEscapes,
-        array $localDecided,
-        array $pairEscapes,
-        array $localOwn,
     ): ?WriteResult {
-        // C2-W-146: every-form caret escapes are already in the local write. A matching read-back settles that form.
+        // C2-W-146: an independently escaped caret line can settle with the first local write and one read-back.
         if (
-            $parsed !== null && $result->diagnostics === [] && !$undecided && $localEscapes !== []
-            && $localDecided === $localEscapes && $pairEscapes === [] && $localOwn === $localEscapes
+            $parsed !== null && $result->diagnostics === [] && !$undecided && !$risk
             && $this->onlyLineCaretEscapes($parsed, $result->source)
         ) {
             if ($this->readsBack($result->source, $this->trimmedPrint($tree, $layout, $options), $options)) {
