@@ -8,6 +8,7 @@ use Djot\Node\Block\Heading;
 use Djot\Node\ContentNodeInterface;
 use Djot\Node\Inline\Delete;
 use Djot\Node\Inline\Emphasis;
+use Djot\Node\Inline\EscapedText;
 use Djot\Node\Inline\FootnoteRef;
 use Djot\Node\Inline\HardBreak;
 use Djot\Node\Inline\Highlight;
@@ -366,6 +367,12 @@ final class DjotInlineParser extends InlineParser
         $read = $this->hasOddKeys($text, $pos)
             ? $this->readOddKeys($text, $pos, $textBuffer, $parent)
             : parent::parseInlineAttributes($text, $pos, $textBuffer, $parent);
+        if ($read !== null) {
+            $this->rescueEscapedBraceWord($parent, $text, $pos);
+            $futureLink = str_contains($this->parsedText, '[')
+                && preg_match('/\][ \t]*\(/', $this->parsedText) === 1;
+            (new DjotWordRun($parent, $futureLink))->repair();
+        }
         $end = $read === null ? null : $this->findAttributeEnd($text, $pos);
         if ($end !== null) {
             $group = DjotAttributeOpener::spellIds(trim(substr($text, $pos + 1, $end - $pos - 1)));
@@ -380,12 +387,58 @@ final class DjotInlineParser extends InlineParser
         return $read;
     }
 
+    private function rescueEscapedBraceWord(Node $parent, string $text, int $pos): void
+    {
+        $children = $parent->getChildren();
+        $last = array_key_last($children);
+        if ($last === null || $children[$last] instanceof Span || !str_starts_with(substr($text, $pos), '{.')) {
+            return;
+        }
+        $word = '';
+        $first = $last;
+        for ($index = $last; $index >= 0; $index--) {
+            $part = $children[$index];
+            if (!$part instanceof Text && !$part instanceof EscapedText) {
+                break;
+            }
+            $word = $part->getContent() . $word;
+            if (preg_match('/\s/u', $part->getContent())) {
+                return;
+            }
+            if ($part instanceof EscapedText && $part->getContent() === '{') {
+                $first = $index;
+
+                break;
+            }
+        }
+        if (!$children[$first] instanceof EscapedText || !str_ends_with($word, '}')) {
+            return;
+        }
+        $end = $this->findAttributeEnd($text, $pos);
+        if ($end === null) {
+            return;
+        }
+        for ($index = $last; $index >= $first; $index--) {
+            $parent->removeChildAt($index);
+        }
+        $span = new Span();
+        $span->appendChild(new Text($word));
+        $this->applyAttributesToNode($span, substr($text, $pos + 1, $end - $pos - 1));
+        $parent->appendChild($span);
+    }
+
     protected function attributeWordStart(string $text): int
     {
         $at = strlen($text);
+        if (preg_match('/[\p{L}\p{N}]\}$/u', $text) === 1) {
+            return parent::attributeWordStart($text);
+        }
         while ($at > 0) {
             $char = $text[$at - 1];
-            if (ctype_space($char) || str_contains("\"'[`>|]", $char)) {
+            if (
+                ctype_space($char) || preg_match('/\s$/u', substr($text, 0, $at)) === 1
+                || str_contains("\"'[`>|]", $char)
+            ) {
                 break;
             }
             if ($char === '{' && !preg_match('/^[a-zA-Z.#% ]/', substr($text, $at))) {
