@@ -81,6 +81,76 @@ use MarkupCarve\Carve\Ast\Node\Xref;
 trait TypedChildren
 {
     /**
+     * The kinds whose child nodes are their children and nothing else.
+     *
+     * @var array<string, true>
+     */
+    private const CHILD_KINDS = [
+        Emphasis::class => true,
+        Strong::class => true,
+        Link::class => true,
+        Heading::class => true,
+        ListNode::class => true,
+        ListItem::class => true,
+        TableHead::class => true,
+        TableBody::class => true,
+        TableFoot::class => true,
+        TableRow::class => true,
+        TableCell::class => true,
+        CellParagraph::class => true,
+        Footnote::class => true,
+        InlineFootnote::class => true,
+        Delete::class => true,
+        Insert::class => true,
+        Highlight::class => true,
+        Strike::class => true,
+        Subscript::class => true,
+        Superscript::class => true,
+        Underline::class => true,
+        Span::class => true,
+        SmallCaps::class => true,
+        LineBlock::class => true,
+        Line::class => true,
+        Caption::class => true,
+        DefinitionList::class => true,
+        DefinitionTerm::class => true,
+        DefinitionDescription::class => true,
+    ];
+
+    /**
+     * The kinds without child nodes.
+     *
+     * @var array<string, true>
+     */
+    private const LEAF_KINDS = [
+        Text::class => true,
+        SoftBreak::class => true,
+        Code::class => true,
+        FootnoteRef::class => true,
+        HardBreak::class => true,
+        SmartPunctuation::class => true,
+        Comment::class => true,
+        ThematicBreak::class => true,
+        LinkReferenceDefinition::class => true,
+        TableColumn::class => true,
+        RawBlock::class => true,
+        RawInline::class => true,
+        Frontmatter::class => true,
+        Mention::class => true,
+        Tag::class => true,
+        Symbol::class => true,
+        Autolink::class => true,
+        Math::class => true,
+        NonBreakingSpace::class => true,
+        LiteralInline::class => true,
+        CriticComment::class => true,
+        CaptionNumber::class => true,
+        Xref::class => true,
+        Abbreviation::class => true,
+        AbbreviationDef::class => true,
+    ];
+
+    /**
      * Set where extensions are registered: extension nodes are walked through their view (C2-X-032).
      */
     private ?TypedExtensionView $extensionView = null;
@@ -92,36 +162,17 @@ trait TypedChildren
      */
     private function childrenOf(object $node): array
     {
-        if ($node instanceof Text || $node instanceof SoftBreak) {
+        // Every node class is final, so its name stands for an instanceof check; a failed instanceof against a node
+        // class costs about as much as this lookup, and the chain ran up to 55 of them per visited node.
+        $class = $node::class;
+        if (isset(self::CHILD_KINDS[$class])) {
+            return [$node->attrs, $node->children];
+        }
+        if (isset(self::LEAF_KINDS[$class])) {
             return [$node->attrs, []];
         }
         if ($node instanceof Paragraph) {
             return [$node->attrs, $node->caption === null ? $node->children : [...$node->children, $node->caption]];
-        }
-        if (
-            $node instanceof Emphasis || $node instanceof Strong || $node instanceof Link
-            || $node instanceof Heading || $node instanceof ListNode || $node instanceof ListItem
-            || $node instanceof TableHead || $node instanceof TableBody || $node instanceof TableFoot
-            || $node instanceof TableRow || $node instanceof TableCell || $node instanceof CellParagraph
-            || $node instanceof Footnote || $node instanceof InlineFootnote || $node instanceof Delete || $node instanceof Insert
-            || $node instanceof Highlight || $node instanceof Strike || $node instanceof Subscript
-            || $node instanceof Superscript || $node instanceof Underline || $node instanceof Span || $node instanceof SmallCaps
-            || $node instanceof LineBlock || $node instanceof Line || $node instanceof Caption
-            || $node instanceof DefinitionList || $node instanceof DefinitionTerm || $node instanceof DefinitionDescription
-        ) {
-            return [$node->attrs, $node->children];
-        }
-        if (
-            $node instanceof Code || $node instanceof FootnoteRef
-            || $node instanceof HardBreak || $node instanceof SmartPunctuation || $node instanceof Comment
-            || $node instanceof ThematicBreak || $node instanceof LinkReferenceDefinition
-            || $node instanceof TableColumn || $node instanceof RawBlock || $node instanceof RawInline
-            || $node instanceof Frontmatter || $node instanceof Mention || $node instanceof Tag || $node instanceof Symbol
-            || $node instanceof Autolink || $node instanceof Math
-            || $node instanceof NonBreakingSpace || $node instanceof LiteralInline || $node instanceof CriticComment
-            || $node instanceof CaptionNumber || $node instanceof Xref || $node instanceof Abbreviation || $node instanceof AbbreviationDef
-        ) {
-            return [$node->attrs, []];
         }
 
         return $this->captionedChildren($node);

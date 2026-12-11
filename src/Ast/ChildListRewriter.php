@@ -253,118 +253,118 @@ final readonly class ChildListRewriter
      */
     public function rewrite(Node $node): Node
     {
-        return match (true) {
-            $node instanceof Abbreviation => $this->rewriteAbbreviationShape($node),
-            $node instanceof AbbreviationDef => $this->rewriteAbbreviationShape($node),
-            $node instanceof Autolink => $this->rewriteAbbreviationShape($node),
-            $node instanceof CaptionNumber => $this->rewriteAbbreviationShape($node),
-            $node instanceof Code => $this->rewriteAbbreviationShape($node),
-            $node instanceof Comment => $this->rewriteAbbreviationShape($node),
-            $node instanceof CriticComment => $this->rewriteAbbreviationShape($node),
-            $node instanceof FootnoteRef => $this->rewriteAbbreviationShape($node),
-            $node instanceof Frontmatter => $this->rewriteAbbreviationShape($node),
-            $node instanceof HardBreak => $this->rewriteAbbreviationShape($node),
-            $node instanceof LinkReferenceDefinition => $this->rewriteLinkReferenceDefinitionShape($node),
-            $node instanceof LiteralInline => $this->rewriteLinkReferenceDefinitionShape($node),
-            $node instanceof Math => $this->rewriteLinkReferenceDefinitionShape($node),
+        return match ($node::class) {
+            Abbreviation::class => $this->rewriteAbbreviationShape($node),
+            AbbreviationDef::class => $this->rewriteAbbreviationShape($node),
+            Autolink::class => $this->rewriteAbbreviationShape($node),
+            CaptionNumber::class => $this->rewriteAbbreviationShape($node),
+            Code::class => $this->rewriteAbbreviationShape($node),
+            Comment::class => $this->rewriteAbbreviationShape($node),
+            CriticComment::class => $this->rewriteAbbreviationShape($node),
+            FootnoteRef::class => $this->rewriteAbbreviationShape($node),
+            Frontmatter::class => $this->rewriteAbbreviationShape($node),
+            HardBreak::class => $this->rewriteAbbreviationShape($node),
+            LinkReferenceDefinition::class => $this->rewriteLinkReferenceDefinitionShape($node),
+            LiteralInline::class => $this->rewriteLinkReferenceDefinitionShape($node),
+            Math::class => $this->rewriteLinkReferenceDefinitionShape($node),
             default => $this->dispatch1($node),
         };
     }
 
     private function dispatch1(Node $node): Node
     {
-        return match (true) {
-            $node instanceof Mention => $this->rewriteLinkReferenceDefinitionShape($node),
-            $node instanceof NonBreakingSpace => $this->rewriteLinkReferenceDefinitionShape($node),
-            $node instanceof RawBlock => $this->rewriteLinkReferenceDefinitionShape($node),
-            $node instanceof RawInline => $this->rewriteLinkReferenceDefinitionShape($node),
-            $node instanceof SmartPunctuation => $this->rewriteLinkReferenceDefinitionShape($node),
-            $node instanceof SoftBreak => $this->rewriteLinkReferenceDefinitionShape($node),
-            $node instanceof Symbol => $this->rewriteSymbolShape($node),
-            $node instanceof TableColumn => $this->rewriteSymbolShape($node),
-            $node instanceof Tag => $this->rewriteSymbolShape($node),
-            $node instanceof Text => $this->rewriteSymbolShape($node),
-            $node instanceof ThematicBreak => $this->rewriteSymbolShape($node),
-            $node instanceof Xref => $this->rewriteSymbolShape($node),
-            $node instanceof Admonition => $this->rewriteAdmonitionShape($node),
+        return match ($node::class) {
+            Mention::class => $this->rewriteLinkReferenceDefinitionShape($node),
+            NonBreakingSpace::class => $this->rewriteLinkReferenceDefinitionShape($node),
+            RawBlock::class => $this->rewriteLinkReferenceDefinitionShape($node),
+            RawInline::class => $this->rewriteLinkReferenceDefinitionShape($node),
+            SmartPunctuation::class => $this->rewriteLinkReferenceDefinitionShape($node),
+            SoftBreak::class => $this->rewriteLinkReferenceDefinitionShape($node),
+            Symbol::class => $this->rewriteSymbolShape($node),
+            TableColumn::class => $this->rewriteSymbolShape($node),
+            Tag::class => $this->rewriteSymbolShape($node),
+            Text::class => $this->rewriteSymbolShape($node),
+            ThematicBreak::class => $this->rewriteSymbolShape($node),
+            Xref::class => $this->rewriteSymbolShape($node),
+            Admonition::class => $this->rewriteAdmonitionShape($node),
             default => $this->dispatch2($node),
         };
     }
 
     private function dispatch2(Node $node): Node
     {
-        return match (true) {
-            $node instanceof Directive => $this->rewriteAdmonitionShape($node),
-            $node instanceof Div => $this->rewriteAdmonitionShape($node),
-            $node instanceof BlockExtension => $this->rewriteBlockExtension($node),
-            $node instanceof BlockQuote => $this->rewriteBlockQuoteShape($node),
-            $node instanceof FigureGroup => $this->rewriteBlockQuoteShape($node),
-            $node instanceof Caption => $this->rewriteCaption($node),
-            $node instanceof CellParagraph => $this->rewriteCellParagraphShape($node),
-            $node instanceof CitationDefinition => $this->rewriteCellParagraphShape($node),
-            $node instanceof DefinitionTerm => $this->rewriteCellParagraphShape($node),
-            $node instanceof Delete => $this->rewriteCellParagraphShape($node),
-            $node instanceof Emphasis => $this->rewriteCellParagraphShape($node),
-            $node instanceof Heading => $this->rewriteCellParagraphShape($node),
-            $node instanceof Highlight => $this->rewriteCellParagraphShape($node),
+        return match ($node::class) {
+            Directive::class => $this->rewriteAdmonitionShape($node),
+            Div::class => $this->rewriteAdmonitionShape($node),
+            BlockExtension::class => $this->rewriteBlockExtension($node),
+            BlockQuote::class => $this->rewriteBlockQuoteShape($node),
+            FigureGroup::class => $this->rewriteBlockQuoteShape($node),
+            Caption::class => $this->rewriteCaption($node),
+            CellParagraph::class => $this->rewriteCellParagraphShape($node),
+            CitationDefinition::class => $this->rewriteCellParagraphShape($node),
+            DefinitionTerm::class => $this->rewriteCellParagraphShape($node),
+            Delete::class => $this->rewriteCellParagraphShape($node),
+            Emphasis::class => $this->rewriteCellParagraphShape($node),
+            Heading::class => $this->rewriteCellParagraphShape($node),
+            Highlight::class => $this->rewriteCellParagraphShape($node),
             default => $this->dispatch3($node),
         };
     }
 
     private function dispatch3(Node $node): Node
     {
-        return match (true) {
-            $node instanceof InlineFootnote => $this->rewriteCellParagraphShape($node),
-            $node instanceof Insert => $this->rewriteCellParagraphShape($node),
-            $node instanceof LeafExtension => $this->rewriteCellParagraphShape($node),
-            $node instanceof Line => $this->rewriteLineShape($node),
-            $node instanceof Link => $this->rewriteLineShape($node),
-            $node instanceof SmallCaps => $this->rewriteLineShape($node),
-            $node instanceof SnippetDefinition => $this->rewriteLineShape($node),
-            $node instanceof Span => $this->rewriteLineShape($node),
-            $node instanceof Strike => $this->rewriteLineShape($node),
-            $node instanceof Strong => $this->rewriteLineShape($node),
-            $node instanceof Subscript => $this->rewriteLineShape($node),
-            $node instanceof Superscript => $this->rewriteLineShape($node),
-            $node instanceof Underline => $this->rewriteLineShape($node),
+        return match ($node::class) {
+            InlineFootnote::class => $this->rewriteCellParagraphShape($node),
+            Insert::class => $this->rewriteCellParagraphShape($node),
+            LeafExtension::class => $this->rewriteCellParagraphShape($node),
+            Line::class => $this->rewriteLineShape($node),
+            Link::class => $this->rewriteLineShape($node),
+            SmallCaps::class => $this->rewriteLineShape($node),
+            SnippetDefinition::class => $this->rewriteLineShape($node),
+            Span::class => $this->rewriteLineShape($node),
+            Strike::class => $this->rewriteLineShape($node),
+            Strong::class => $this->rewriteLineShape($node),
+            Subscript::class => $this->rewriteLineShape($node),
+            Superscript::class => $this->rewriteLineShape($node),
+            Underline::class => $this->rewriteLineShape($node),
             default => $this->dispatch4($node),
         };
     }
 
     private function dispatch4(Node $node): Node
     {
-        return match (true) {
-            $node instanceof Citation => $this->rewriteCitation($node),
-            $node instanceof CitationGroup => $this->rewriteCitationGroupShape($node),
-            $node instanceof DefinitionList => $this->rewriteCitationGroupShape($node),
-            $node instanceof LineBlock => $this->rewriteCitationGroupShape($node),
-            $node instanceof ListNode => $this->rewriteCitationGroupShape($node),
-            $node instanceof TableBody => $this->rewriteCitationGroupShape($node),
-            $node instanceof TableCell => $this->rewriteCitationGroupShape($node),
-            $node instanceof TableFoot => $this->rewriteCitationGroupShape($node),
-            $node instanceof TableHead => $this->rewriteCitationGroupShape($node),
-            $node instanceof TableRow => $this->rewriteCitationGroupShape($node),
-            $node instanceof CodeBlock => $this->rewriteCodeBlock($node),
-            $node instanceof DefinitionDescription => $this->rewriteDefinitionDescriptionShape($node),
-            $node instanceof Footnote => $this->rewriteDefinitionDescriptionShape($node),
+        return match ($node::class) {
+            Citation::class => $this->rewriteCitation($node),
+            CitationGroup::class => $this->rewriteCitationGroupShape($node),
+            DefinitionList::class => $this->rewriteCitationGroupShape($node),
+            LineBlock::class => $this->rewriteCitationGroupShape($node),
+            ListNode::class => $this->rewriteCitationGroupShape($node),
+            TableBody::class => $this->rewriteCitationGroupShape($node),
+            TableCell::class => $this->rewriteCitationGroupShape($node),
+            TableFoot::class => $this->rewriteCitationGroupShape($node),
+            TableHead::class => $this->rewriteCitationGroupShape($node),
+            TableRow::class => $this->rewriteCitationGroupShape($node),
+            CodeBlock::class => $this->rewriteCodeBlock($node),
+            DefinitionDescription::class => $this->rewriteDefinitionDescriptionShape($node),
+            Footnote::class => $this->rewriteDefinitionDescriptionShape($node),
             default => $this->dispatch5($node),
         };
     }
 
     private function dispatch5(Node $node): Node
     {
-        return match (true) {
-            $node instanceof ListItem => $this->rewriteDefinitionDescriptionShape($node),
-            $node instanceof Section => $this->rewriteDefinitionDescriptionShape($node),
-            $node instanceof Document => $this->rewriteDocument($node),
-            $node instanceof Image => $this->rewriteImage($node),
-            $node instanceof IncludeNode => $this->rewriteIncludeNode($node),
-            $node instanceof InlineExtension => $this->rewriteInlineExtension($node),
-            $node instanceof Paragraph => $this->rewriteParagraph($node),
-            $node instanceof Ruby => $this->rewriteRuby($node),
-            $node instanceof RubyPair => $this->rewriteRubyPair($node),
-            $node instanceof SnippetUse => $this->rewriteSnippetUse($node),
-            $node instanceof Table => $this->rewriteTable($node),
+        return match ($node::class) {
+            ListItem::class => $this->rewriteDefinitionDescriptionShape($node),
+            Section::class => $this->rewriteDefinitionDescriptionShape($node),
+            Document::class => $this->rewriteDocument($node),
+            Image::class => $this->rewriteImage($node),
+            IncludeNode::class => $this->rewriteIncludeNode($node),
+            InlineExtension::class => $this->rewriteInlineExtension($node),
+            Paragraph::class => $this->rewriteParagraph($node),
+            Ruby::class => $this->rewriteRuby($node),
+            RubyPair::class => $this->rewriteRubyPair($node),
+            SnippetUse::class => $this->rewriteSnippetUse($node),
+            Table::class => $this->rewriteTable($node),
             default => throw new InvalidArgumentException('Unknown node class ' . $node::class),
         };
     }
