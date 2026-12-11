@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Diagnostics;
 
+use MarkupCarve\Carve\Ast\EditorSession;
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveException;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
@@ -14,6 +18,29 @@ use PHPUnit\Framework\TestCase;
 
 final class TypedPublicCode7267Test extends TestCase
 {
+    public function testEmptyCodeUsesPublicOptionError(): void
+    {
+        try {
+            new RecordCode('');
+            self::fail('An empty diagnostic code must be refused');
+        } catch (CarveOptionError $error) {
+            self::assertInstanceOf(CarveException::class, $error);
+            self::assertSame('code', $error->option);
+            self::assertSame('/code', $error->path);
+        }
+    }
+
+    public function testEditorPriorTreeUsesPublicOptionError(): void
+    {
+        try {
+            new EditorSession('new source', priorTree: Carve::parse('old source'));
+            self::fail('A mismatched prior tree must be refused');
+        } catch (CarveOptionError $error) {
+            self::assertSame('priorTree', $error->option);
+            self::assertSame('/priorTree', $error->path);
+        }
+    }
+
     public function testCatalogAndExtensionCodesRemainWireStrings(): void
     {
         $catalog = new Diagnostic(
