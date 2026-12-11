@@ -15,6 +15,8 @@ use function is_string;
 /**
  * Reads a layout record array, as the builders and `LayoutReader` give it, into `Layout`.
  *
+ * @phpstan-import-type ParserFact from \MarkupCarve\Carve\Layout\SourceFacts
+ *
  * @internal
  */
 final class LayoutDecoder
@@ -38,6 +40,31 @@ final class LayoutDecoder
      * @var array<string>
      */
     private const OPTIONS = ['lines', 'region', 'rows', 'cols', 'shift', 'code'];
+
+    /**
+     * The entry fields `LayoutNode` takes as a record spells them; `node()` converts the others.
+     *
+     * @var array<string, true>
+     */
+    private const PLAIN = [
+        'path' => true,
+        'startByte' => true,
+        'endByte' => true,
+        'bare' => true,
+        'contentColumn' => true,
+        'continuationLines' => true,
+        'fenced' => true,
+        'hardBreakOpener' => true,
+        'markerRaw' => true,
+        'markerColumn' => true,
+        'metadataSeparatorRaw' => true,
+        'openerRaw' => true,
+        'closerRaw' => true,
+        'rawRef' => true,
+        'headerRows' => true,
+        'blankLinesBefore' => true,
+        'blankLinesAfter' => true,
+    ];
 
     /**
      * A record an engine caller passes as an array, read once; a `Layout` or null passes through.
@@ -77,6 +104,45 @@ final class LayoutDecoder
                 ?? throw new CarveLayoutError('/lineEndings', LayoutErrorReason::InvalidRecord, 'unknown line endings') : null,
             is_bool($record['bom'] ?? null) ? $record['bom'] : null,
         );
+    }
+
+    /**
+     * `layout()` of a record a layout builder gave. An entry of plain and enum fields is passed to `LayoutNode` by name,
+     * so a parse does not check each field again; any other entry is read as `layout()` reads it.
+     *
+     * @param array{nodes: array<int, array<string, ParserFact>>} $record
+     */
+    public function built(array $record): Layout
+    {
+        $nodes = [];
+        foreach ($record['nodes'] as $index => $entry) {
+            $nodes[] = $this->builtNode($entry) ?? $this->node($entry, '/nodes/' . $index);
+        }
+
+        // The header is read as `layout()` reads it; a record without entries costs no entry checks.
+        return $this->layout(['nodes' => []] + $record)->withNodes($nodes);
+    }
+
+    /**
+     * @param array<string, ParserFact> $entry
+     */
+    private function builtNode(array $entry): ?LayoutNode
+    {
+        foreach (array_diff_key($entry, self::PLAIN) as $key => $value) {
+            $enum = is_string($value) ? match ($key) {
+                'attachment' => Attachment::tryFrom($value),
+                'continuationStyle' => ContinuationStyle::tryFrom($value),
+                'sourceFormat' => SourceFormat::tryFrom($value),
+                default => null,
+            } : null;
+            if ($enum === null) {
+                return null;
+            }
+            $entry[$key] = $enum;
+        }
+
+        // @phpstan-ignore argument.type (each field now has the type of the parameter of the same name)
+        return new LayoutNode(...$entry);
     }
 
     /**
