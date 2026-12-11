@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * C2-W-088 (carve#8014, carve#8031): the braced closers one repeated round of the kind rescue escapes. Behind an
  * escaped `m}`, each later `m}` in its owner's direct text children ends that node early once the one before it is
@@ -80,7 +82,7 @@ final class CloserChains
     {
         $active = false;
         foreach ($owner->children() as $child) {
-            if ($child->type !== 'text') {
+            if ($child->kind !== NodeType::Text) {
                 continue;
             }
             $offsets = $starts[spl_object_id($child)] ?? [];
@@ -154,7 +156,7 @@ final class CloserChains
         while (($node = array_pop($pending)) !== null) {
             foreach ($node->slotLists() as $children) {
                 foreach ($children as $child) {
-                    if ($child->type === 'text') {
+                    if ($child->kind === NodeType::Text) {
                         $owners[spl_object_id($child)] = $node;
                     } else {
                         $pending[] = $child;
