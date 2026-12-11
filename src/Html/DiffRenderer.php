@@ -895,32 +895,26 @@ final class DiffRenderer
      * rowHtml diff rendering step.
      *
      * @phpstan-param DiffNode $group
-     * @phpstan-param DiffNode $row
      * @phpstan-param DiffNode $table
      *
      * @param array<mixed> $table
      * @param array<mixed> $group
-     * @param array<mixed> $row
+     * @param int $index
      * @param bool $deleted
      * @param bool $oldLive
      */
-    private function rowHtml(array $table, array $group, array $row, bool $deleted, bool $oldLive = false): string
+    private function rowHtml(array $table, array $group, int $index, bool $deleted, bool $oldLive = false): string
     {
-        $group['children'] = [$row];
-        foreach ($table['children'] ?? [] as $i => $part) {
-            if ($part['type'] === $group['type']) {
-                $table['children'][$i] = $group;
-            }
-        }
         $html = $this->fragment($table, $deleted, $oldLive);
         $tag = match ($group['type']) {
             'table_head' => 'thead', 'table_foot' => 'tfoot', default => 'tbody',
         };
-        $section = strpos($html, '<' . $tag);
-        $start = $section === false ? false : strpos($html, '<tr', $section);
-        $end = $start === false ? false : strpos($html, '</tr>', $start);
+        if (!preg_match('~<' . $tag . '\\b[^>]*>(.*?)</' . $tag . '>~s', $html, $section)) {
+            return '';
+        }
+        preg_match_all('~<tr\\b[^>]*>.*?</tr>~s', $section[1], $rows);
 
-        return $start === false || $end === false ? '' : substr($html, $start, $end + 5 - $start);
+        return $rows[0][$index] ?? '';
     }
 
     /**
@@ -942,8 +936,12 @@ final class DiffRenderer
                 continue;
             }
             $rows = [];
+            $oldIndex = 0;
+            $nextIndex = 0;
             foreach (self::align($a['children'] ?? [], $b['children'] ?? []) as $step) {
-                $rows[] = $this->rowStep($step, $old, $next, $a ?? ['type' => $type], $b ?? ['type' => $type]);
+                $rows[] = $this->rowStep($step, $old, $next, $a ?? ['type' => $type], $b ?? ['type' => $type], $oldIndex, $nextIndex);
+                $oldIndex += isset($step['old']) ? 1 : 0;
+                $nextIndex += isset($step['next']) ? 1 : 0;
             }
             $replacement = '<' . $tag . ">\n" . implode("\n", array_map(
                 fn (string $row): string => $this->markup->indent($row, 2),
@@ -1009,14 +1007,16 @@ final class DiffRenderer
      * @param array<mixed> $next
      * @param array<mixed> $a
      * @param array<mixed> $b
+     * @param int $oldIndex
+     * @param int $nextIndex
      */
-    private function rowStep(array $step, array $old, array $next, array $a, array $b): string
+    private function rowStep(array $step, array $old, array $next, array $a, array $b, int $oldIndex, int $nextIndex): string
     {
-        $before = isset($step['old']) ? $this->rowHtml($old, $a, $step['old'], true) : '';
-        $after = isset($step['next']) ? $this->rowHtml($next, $b, $step['next'], false) : '';
+        $before = isset($step['old']) ? $this->rowHtml($old, $a, $oldIndex, true) : '';
+        $after = isset($step['next']) ? $this->rowHtml($next, $b, $nextIndex, false) : '';
         if (
             $step['kind'] === 'same' && ($this->markup->inert($before) === $this->markup->inert($after)
-            || $this->markup->inert($this->rowHtml($old, $a, $step['old'], false, true)) === $this->markup->inert($after))
+            || $this->markup->inert($this->rowHtml($old, $a, $oldIndex, false, true)) === $this->markup->inert($after))
         ) {
             return $after;
         }

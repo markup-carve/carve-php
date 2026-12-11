@@ -35,6 +35,20 @@ final class DiffFragmentResolution6766Test extends TestCase
         self::assertStringContainsString('Figure 2:', $html);
     }
 
+    public function testRowSpanIsResolvedInItsWholeTableGroup(): void
+    {
+        $before = "|{rowspan=2} Old | y |\n| ^ | z |\n";
+        $after = str_replace('Old', 'New', $before);
+
+        $html = $this->engineDiff($before, $after);
+
+        self::assertSame(Carve::renderDiff(Carve::parse($before), Carve::parse($after)), $html);
+        self::assertStringContainsString(
+            '<tr><td rowspan="2"><del class="carve-diff">Old</del><ins class="carve-diff">New</ins></td><td>y</td></tr>',
+            $html,
+        );
+    }
+
     private function engineDiff(string $before, string $after): string
     {
         return Engine::renderDiff(TypedSources::input(Carve::parse($before)), TypedSources::input(Carve::parse($after)));
