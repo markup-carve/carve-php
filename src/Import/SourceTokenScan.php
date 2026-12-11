@@ -178,6 +178,12 @@ final class SourceTokenScan
             if ($this->consumesRaw($source)) {
                 continue;
             }
+            if (str_starts_with($source, '<![CDATA[') && !$this->isHtmlTextContext()) {
+                $close = strpos($html, ']]>', $offset + 9);
+                $at = $close === false ? $end : $close + 3;
+
+                continue;
+            }
             $tag = $this->tag($source, $offset, $at);
             if ($tag !== null) {
                 $this->append($tag, $source, $offset, $at, $end);

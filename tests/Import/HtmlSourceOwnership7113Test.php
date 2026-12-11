@@ -60,6 +60,14 @@ final class HtmlSourceOwnership7113Test extends TestCase
         ];
 
         yield 'foreign non-breakout' => ['<svg><section>x</section></svg>', 'import-element-dropped', 'svg', 0, 31];
+        yield 'foreign CDATA holds fake tags' => [
+            '<svg><![CDATA[x> <p> ]]></svg><p onclick=y>z</p>', 'import-attribute-dropped', 'p', 30, 48,
+        ];
+
+        yield 'foreign CDATA holds fake closers' => [
+            '<math>x<![CDATA[x> <p> ]]>y</svg><p onclick=y>z</p>', 'import-attribute-dropped', 'p', 33, 51,
+        ];
+
         yield 'ignored table closer in template' => [
             '<!DOCTYPE html><table><template onclick=x></table>', 'import-structure-repaired', 'template', 22, 50,
         ];
