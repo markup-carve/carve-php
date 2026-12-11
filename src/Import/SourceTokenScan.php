@@ -222,9 +222,11 @@ final class SourceTokenScan
             if ($tag === 'head' && $this->hasOpen('table') && !$this->hasOpen('template')) {
                 return null;
             }
-            $this->closeForeign($tag, $source, $offset);
             if ($this->foreignCount > 0) {
-                $this->pendingForeignCloseStart = null;
+                $this->closeForeign($tag, $source, $offset);
+                if ($this->foreignCount > 0) {
+                    $this->pendingForeignCloseStart = null;
+                }
             }
             if (
                 $this->paragraphCount > 0 && $this->foreignCount === 0
@@ -281,6 +283,7 @@ final class SourceTokenScan
         if ($selfClosed) {
             return;
         }
+        $namespace = $this->foreignCount > 0 ? $this->foreignNamespace() : null;
         $id = $this->nextId++;
         $this->open[] = [$tag, $id];
         $this->byTag[$tag][] = [$id, $index];
@@ -288,7 +291,7 @@ final class SourceTokenScan
             $tag,
             $index,
             $tag === 'annotation-xml' && $this->annotationUsesHtml($source),
-            $this->foreignNamespace(),
+            $namespace,
         ];
         if ($tag === 'svg' || $tag === 'math') {
             $this->foreignCount++;
@@ -326,18 +329,7 @@ final class SourceTokenScan
 
     private function isHtmlTextContext(): bool
     {
-        for ($i = count($this->open) - 1; $i >= 0; $i--) {
-            $id = $this->open[$i][1];
-            $tag = $this->active[$id][0] ?? null;
-            if ($this->isIntegrationPoint($tag, $id)) {
-                return true;
-            }
-            if ($tag === 'svg' || $tag === 'math') {
-                return false;
-            }
-        }
-
-        return true;
+        return $this->foreignNamespace() === null;
     }
 
     private function isIntegrationPoint(?string $tag, int $id): bool
@@ -354,17 +346,19 @@ final class SourceTokenScan
 
     private function foreignNamespace(): ?string
     {
-        if ($this->foreignCount === 0) {
+        if ($this->foreignCount === 0 || $this->open === []) {
             return null;
         }
-        for ($i = count($this->open) - 1; $i >= 0; $i--) {
-            $tag = $this->active[$this->open[$i][1]][0] ?? null;
-            if ($tag === 'svg' || $tag === 'math') {
-                return $tag;
-            }
+        $id = $this->open[array_key_last($this->open)][1];
+        $tag = $this->active[$id][0] ?? null;
+        if ($tag === 'svg' || $tag === 'math') {
+            return $tag;
+        }
+        if ($this->isIntegrationPoint($tag, $id)) {
+            return null;
         }
 
-        return null;
+        return $this->active[$id][3] ?? null;
     }
 
     private function annotationUsesHtml(string $source): bool
@@ -550,7 +544,7 @@ final class SourceTokenScan
                     return;
                 }
             }
-            if (isset(self::FORMATTING[$tag]) && $this->paragraphAbove($i)) {
+            if (isset(self::FORMATTING[$tag]) && $this->adoptionBlockAbove($i)) {
                 $this->tokens[$tag][4 * $index + 2] = $end;
                 $this->tokens[$tag][4 * $index + 3] = $start;
                 array_splice($this->open, $i, 1);
@@ -589,10 +583,11 @@ final class SourceTokenScan
         }
     }
 
-    private function paragraphAbove(int $index): bool
+    private function adoptionBlockAbove(int $index): bool
     {
         for ($i = $index + 1, $count = count($this->open); $i < $count; $i++) {
-            if (($this->active[$this->open[$i][1]][0] ?? null) === 'p') {
+            $tag = $this->active[$this->open[$i][1]][0] ?? null;
+            if ($tag === 'button' || isset(self::PARAGRAPH_BREAKOUT[$tag ?? ''])) {
                 return true;
             }
         }

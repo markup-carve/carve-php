@@ -41,6 +41,14 @@ final class HtmlSourceOwnership7113Test extends TestCase
             '<p><span><div onclick=x>1</span>2</div>', 'import-attribute-dropped', 'div', 9, 39,
         ];
 
+        yield 'adoption agency preserves block owner' => [
+            '<a onclick=x><div onclick=y>x</a>y</div>', 'import-attribute-dropped', 'div', 13, 40,
+        ];
+
+        yield 'adoption agency preserves block owner with bold' => [
+            '<b onclick=x><div onclick=y>x</b>y</div>', 'import-attribute-dropped', 'div', 13, 40,
+        ];
+
         yield 'formatting closer leaves paragraph open' => [
             '<b><p onclick=x>x</b>y</p>', 'import-attribute-dropped', 'p', 3, 26,
         ];
