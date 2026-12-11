@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -109,7 +110,25 @@ trait WriteBareSettledGroups
             return false;
         }
         for ($i = $range[0]; $i <= $range[1]; $i++) {
-            if (isset($paired[$i]) || !isset($children[$i]) || !$this->plain($children[$i])) {
+            if (isset($paired[$i]) || !isset($children[$i]) || !$this->settlesPlain($children[$i])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * `plain()`, or a heading with an id whose content is: the id is written, so the heading reads alone as in the
+     * whole form, and it feeds the resolve stage there as the pass's document scope does.
+     */
+    private function settlesPlain(AstNode $node): bool
+    {
+        if (!$node instanceof Heading || !$this->nodeRead->hasId($node)) {
+            return $this->plain($node);
+        }
+        foreach ($node->children as $child) {
+            if (!$this->plain($child)) {
                 return false;
             }
         }
