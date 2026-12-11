@@ -194,8 +194,15 @@ final class Carve
             return Engine::renderWithDiagnostics($input, $options ?? [], $host, replay: new EngineReplay($readonly->claimReplay()));
         }
 
-        return (new ReadonlyHtml())->result($input, $options, $host)
-            ?? Engine::renderWithDiagnostics(TypedSources::input($input), $options ?? [], $host);
+        $readonly = new ReadonlyHtml();
+
+        return $readonly->result($input, $options, $host)
+            ?? Engine::renderWithDiagnostics(
+                TypedSources::input($input),
+                $options ?? [],
+                $host,
+                replay: new EngineReplay($readonly->claimReplay()),
+            );
     }
 
     /**
