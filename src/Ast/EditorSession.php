@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Options;
 use function count;
 use function is_array;
@@ -154,7 +154,7 @@ final class EditorSession
      * @param \MarkupCarve\Carve\Ast\EditorReparse|null $fast
      * @param list<\MarkupCarve\Carve\Ast\EditorChange> $changes
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      */
     private function build(string $source, int $revision, ?EditorReparse $fast, array $changes = []): EditorSnapshot
     {
@@ -168,7 +168,7 @@ final class EditorSession
             $revision === 0 && $this->priorTree !== null
             && self::sourceShape(self::decoded($this->priorTree)) !== self::sourceShape(self::decoded($tree))
         ) {
-            throw new InvalidArgumentException('Prior tree does not describe the editor source.');
+            throw new CarveOptionError('priorTree', 'does not describe the editor source');
         }
         $map = EditorTreeMap::of($tree);
         $nodes = [];

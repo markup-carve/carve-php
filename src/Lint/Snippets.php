@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
@@ -111,6 +112,13 @@ final class Snippets
             if ($use !== null && $use->pos !== null) {
                 $out[] = ['snippet-in-heading-id', $use->pos->startOffset, $use->pos->endOffset, $path, ['name' => $use->name]];
             }
+        }
+        if ($node instanceof Paragraph || $node instanceof CodeBlock) {
+            if ($node->caption !== null) {
+                self::headingIds($tree, $node->caption, $path . '/caption', $out);
+            }
+
+            return;
         }
         if (isset(self::NO_HEADING_BELOW[$node->type()->value])) {
             return;

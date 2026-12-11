@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
@@ -180,7 +179,7 @@ trait ProseMirrorToCarveBlocks
      * @param array<string, mixed> $pm
      * @param string $pointer
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<string, mixed>|null
      */
@@ -210,7 +209,8 @@ trait ProseMirrorToCarveBlocks
             'table' => $this->table($pm, $pointer),
             // A block image, as Tiptap's Image extension makes by default, is an image paragraph (C2-A-136, C2-H-020).
             'image' => ['type' => 'paragraph', 'role' => 'image', 'children' => [$this->tag($this->image($pm), $pointer)]],
-            default => throw new InvalidArgumentException(
+            default => throw new CarveOptionError(
+                'doc',
                 sprintf('ProseMirrorToCarve: no Carve node for the ProseMirror node "%s"', $type),
             ),
         };
@@ -224,7 +224,7 @@ trait ProseMirrorToCarveBlocks
      * @param string $position `block` or `inline`
      * @param string $pointer
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<string, mixed>
      */
@@ -248,7 +248,7 @@ trait ProseMirrorToCarveBlocks
         }
         $want = $position === 'block' ? Placement::Block : Placement::Inline;
         if ($entry->as !== $want) {
-            throw new InvalidArgumentException(sprintf(
+            throw new CarveOptionError('mapping', sprintf(
                 'ProseMirrorToCarve: the ProseMirror node "%s" is mapped to a %s and cannot stand as %s',
                 $type,
                 $entry->as->value,
@@ -256,7 +256,8 @@ trait ProseMirrorToCarveBlocks
             ));
         }
         if (!$entry->content && $content !== []) {
-            throw new InvalidArgumentException(
+            throw new CarveOptionError(
+                'mapping',
                 sprintf('ProseMirrorToCarve: the ProseMirror node "%s" has content; map it with content: true', $type),
             );
         }
@@ -278,7 +279,6 @@ trait ProseMirrorToCarveBlocks
      * @param string $position
      * @param string $pointer
      *
-     * @throws \InvalidArgumentException
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array{\MarkupCarve\Carve\Ast\Node, int}
@@ -288,7 +288,7 @@ trait ProseMirrorToCarveBlocks
         $type = Kit::str($pm['type'] ?? null);
         $toTree = $entry->toTree;
         if ($toTree === null) {
-            throw new InvalidArgumentException(sprintf(
+            throw new CarveOptionError('mapping', sprintf(
                 'ProseMirrorToCarve: the mapping of the ProseMirror node "%s" has no toTree',
                 $type,
             ));

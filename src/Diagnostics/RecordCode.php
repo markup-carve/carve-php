@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Diagnostics;
 
-use InvalidArgumentException;
 use JsonSerializable;
+use MarkupCarve\Carve\CarveOptionError;
 use Stringable;
 
 final readonly class RecordCode implements JsonSerializable, Stringable
@@ -18,7 +18,7 @@ final readonly class RecordCode implements JsonSerializable, Stringable
     {
         $value = $code instanceof DiagnosticCode ? $code->value : $code;
         if ($value === '') {
-            throw new InvalidArgumentException('An extension diagnostic code must not be empty');
+            throw new CarveOptionError('code', 'an extension diagnostic code must not be empty');
         }
         $this->value = $value;
         $this->catalog = $code instanceof DiagnosticCode ? $code : DiagnosticCode::tryFrom($code);

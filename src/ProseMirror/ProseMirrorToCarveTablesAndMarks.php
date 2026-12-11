@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\CarveOptionError;
 
@@ -539,7 +538,7 @@ trait ProseMirrorToCarveTablesAndMarks
     /**
      * @param array<string, mixed> $mark
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<string, mixed>
      */
@@ -553,7 +552,7 @@ trait ProseMirrorToCarveTablesAndMarks
         }
         $spec = $this->marks[$type] ?? null;
         if ($spec === null) {
-            throw new InvalidArgumentException(sprintf('ProseMirrorToCarve: no Carve node for the ProseMirror mark "%s"', $type));
+            throw new CarveOptionError('doc', sprintf('ProseMirrorToCarve: no Carve node for the ProseMirror mark "%s"', $type));
         }
         [$tree, $owned] = $spec;
         $node = $this->with(['type' => $tree], Kit::treeFields(Kit::carveOf($mark)));
@@ -572,7 +571,6 @@ trait ProseMirrorToCarveTablesAndMarks
      * @param array<string, mixed> $mark
      * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
      *
-     * @throws \InvalidArgumentException
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<string, mixed>
@@ -584,7 +582,7 @@ trait ProseMirrorToCarveTablesAndMarks
         }
         $toTree = $entry->toTree;
         if ($toTree === null) {
-            throw new InvalidArgumentException(sprintf(
+            throw new CarveOptionError('mapping', sprintf(
                 'ProseMirrorToCarve: the mapping of the ProseMirror mark "%s" has no toTree',
                 Kit::str($mark['type'] ?? null),
             ));
@@ -607,7 +605,7 @@ trait ProseMirrorToCarveTablesAndMarks
     /**
      * @param array<string, mixed> $pm
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<string, mixed>
      */
@@ -627,7 +625,8 @@ trait ProseMirrorToCarveTablesAndMarks
             'carveFootnoteRef' => $this->with(['type' => 'footnote_ref'], Kit::treeFields($carve))
                 + ['key' => Kit::str($attrs['key'] ?? null), 'namespace' => 'footnote'],
             'carveInline' => Kit::map(Kit::clean($carve)),
-            default => $this->legacyLeaf($pm, $type, $attrs) ?? throw new InvalidArgumentException(
+            default => $this->legacyLeaf($pm, $type, $attrs) ?? throw new CarveOptionError(
+                'doc',
                 sprintf('ProseMirrorToCarve: no Carve node for the ProseMirror inline "%s"', $type),
             ),
         };
