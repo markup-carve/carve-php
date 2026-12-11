@@ -614,14 +614,22 @@ trait WriteCheckInitialization
             return false;
         }
         $depth = 0;
+        $codeClosers = str_contains($source, '`') ? $this->codeSpanClosers($source) : [];
         for ($at = 0, $length = strlen($source); $at < $length;) {
-            $at += strcspn($source, '[]\\', $at);
+            $at += strcspn($source, '[]\\`', $at);
             if ($at >= $length) {
                 break;
             }
             $char = $source[$at++];
             if ($char === '\\') {
                 $at++;
+
+                continue;
+            }
+            if ($char === '`') {
+                $width = strspn($source, '`', $at - 1);
+                $at += $width - 1;
+                $at = $codeClosers[$at - $width] ?? $at;
 
                 continue;
             }
@@ -638,6 +646,32 @@ trait WriteCheckInitialization
         }
 
         return false;
+    }
+
+    /**
+     * The next equal-width run closes a code span. Index all runs once so unmatched runs cannot make the probe
+     * quadratic, and leave brackets after an unmatched run visible.
+     *
+     * @return array<int, int> Opener byte offset to closer end offset.
+     */
+    private function codeSpanClosers(string $source): array
+    {
+        $runs = [];
+        for ($at = strpos($source, '`'); $at !== false; $at = strpos($source, '`', $at + $run)) {
+            $run = strspn($source, '`', $at);
+            $runs[] = [$at, $run];
+        }
+        $next = [];
+        $closers = [];
+        for ($at = count($runs) - 1; $at >= 0; $at--) {
+            [$start, $width] = $runs[$at];
+            if (isset($next[$width])) {
+                $closers[$start] = $next[$width];
+            }
+            $next[$width] = $start + $width;
+        }
+
+        return $closers;
     }
 
     private function parsedCaretCandidate(?string $parsed, WriteResult $result): ?WriteResult

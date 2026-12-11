@@ -44,4 +44,17 @@ final class CappedBracketImport7241Test extends TestCase
         self::assertNotContains('writer-refused', $result->codes());
         self::assertSame(Carve::render($result->tree), Carve::render($result->source));
     }
+
+    public function testCodeSpanClosersDoNotHideTheBracketCap(): void
+    {
+        $input = str_repeat('[`]`', 205) . '[a](x)';
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
+
+        self::assertSame(str_repeat('\\[`]`', 205) . "[a](x)\n", $result->source);
+        self::assertNotContains('writer-refused', $result->codes());
+        self::assertSame(
+            TreeEquality::fingerprint((new ReadonlyInput())->tree($result->tree)),
+            TreeEquality::fingerprint((new ReadonlyInput())->tree(Carve::parse($result->source, null, false))),
+        );
+    }
 }
