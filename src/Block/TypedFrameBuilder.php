@@ -27,6 +27,7 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Include\TypedExpansion;
+use MarkupCarve\Carve\Inline\InlineSyntax;
 use function count;
 
 /**
@@ -389,7 +390,9 @@ final class TypedFrameBuilder
             $children = $this->frozen;
             $this->frozen = null;
         } elseif ($this->paired === null) {
-            $children = $leaves->plainInline($this->spans(), $this->hardBreaks);
+            $spans = $this->spans();
+            $children = $leaves->inlines->plainText($spans, $this->hardBreaks ? InlineSyntax::HARD_BREAKS : 0)
+                ?? $leaves->plainInline($spans, $this->hardBreaks);
         } else {
             $children = $leaves->drainInline($this->paired);
             $this->paired = null;

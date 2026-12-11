@@ -42,6 +42,11 @@ use function strlen;
 final class TypedTreeSink implements Sink
 {
     /**
+     * Bytes that can introduce a result resolved after block parsing; headings are tracked from parsed frames.
+     */
+    private const DEFERRED_SYNTAX = '\\`!$<%:@[]^*/';
+
+    /**
      * @var array<int, true>
      */
     private const CONTAINERS = [
@@ -64,6 +69,8 @@ final class TypedTreeSink implements Sink
     public bool $hasSnippetUse = false;
 
     public bool $hasSnippetDefinition = false;
+
+    private bool $hasHeading = false;
 
     public TypedFindings $findings;
 
@@ -216,23 +223,7 @@ final class TypedTreeSink implements Sink
             $this->findings->authored($frame);
         }
         if (isset(TypedFrameBuilder::INLINE_KINDS[$frame->kind])) {
-            $inline = new TypedFrameBuilder($frame, $builder->hardBreaks);
-            $frame->handle = $inline;
-            $builder->place($inline, $frame->start, $frame->own >= 0 ? $frame->own : $frame->start);
-            if ($frame->kind === Frame::SNIPPET_DEF) {
-                $this->hasSnippetDefinition = true;
-                $this->findings->snippetDefinition($frame);
-            }
-            if ($this->claimScope === null) {
-                $inline->close($this->leaves);
-
-                return;
-            }
-            $inline->claimable = $this->leaves->enterClaim($frame);
-            $inline->close($this->leaves);
-            if ($inline->claimable) {
-                $this->leaves->leaveClaim();
-            }
+            $this->inlineLeaf($frame, $builder);
 
             return;
         }
@@ -252,6 +243,30 @@ final class TypedTreeSink implements Sink
             $this->includes[] = $frame;
         } elseif ($frame->kind === Frame::SNIPPET_USE) {
             $this->hasSnippetUse = true;
+        }
+    }
+
+    private function inlineLeaf(Frame $frame, TypedFrameBuilder $builder): void
+    {
+        if ($frame->kind === Frame::HEADING) {
+            $this->hasHeading = true;
+        }
+        $inline = new TypedFrameBuilder($frame, $builder->hardBreaks);
+        $frame->handle = $inline;
+        $builder->place($inline, $frame->start, $frame->own >= 0 ? $frame->own : $frame->start);
+        if ($frame->kind === Frame::SNIPPET_DEF) {
+            $this->hasSnippetDefinition = true;
+            $this->findings->snippetDefinition($frame);
+        }
+        if ($this->claimScope === null) {
+            $inline->close($this->leaves);
+
+            return;
+        }
+        $inline->claimable = $this->leaves->enterClaim($frame);
+        $inline->close($this->leaves);
+        if ($inline->claimable) {
+            $this->leaves->leaveClaim();
         }
     }
 
@@ -357,8 +372,16 @@ final class TypedTreeSink implements Sink
         if ($this->hasInclude) {
             $this->expander?->expand($builder, $this);
         }
-        (new TypedResolver($this->leaves, $this->definitions, $this->headingIds, strlen($this->source), $this->symbols, $this->quotes))
-            ->resolve($builder);
+        // Without syntax that can produce a deferred result, closing the tree also closes its inline content.
+        // Keep the resolver for external scopes and transforms, which can add definitions absent from this source.
+        $direct = !$this->hasHeading && !$this->hasDefinition && !$this->hasInclude && !$this->hasSnippetUse
+            && $this->included === null && $this->scope === null && $this->claimScope === null
+            && $this->expander === null
+            && strcspn($this->source, self::DEFERRED_SYNTAX) === strlen($this->source);
+        if (!$direct) {
+            (new TypedResolver($this->leaves, $this->definitions, $this->headingIds, strlen($this->source), $this->symbols, $this->quotes))
+                ->resolve($builder);
+        }
         $children = $builder->closeChildren($this->leaves);
         $root = new Document(
             $this->leaves->blockChildren($children),
