@@ -30,6 +30,7 @@ final class RenderSkipsParseFindings7294Test extends TestCase
     }
 
     /**
+     * @param string $source
      * @param array<string> $codes
      */
     #[DataProvider('cases')]
