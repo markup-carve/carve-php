@@ -13,6 +13,12 @@ namespace MarkupCarve\Carve\Import;
 final class SourceTokenScan
 {
     /**
+     * @var string
+     */
+    private const TERMINAL_TOKEN = '\s+|<!--.*?-->|<![^>]*>|<\?[^>]*>|<\/\s*>'
+        . '|<\/(?!body(?=[\s>]))[A-Za-z][A-Za-z0-9:-]*(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
+
+    /**
      * HTML start tags that close an open paragraph in the tree builder.
      *
      * @var array<string, true>
@@ -165,6 +171,12 @@ final class SourceTokenScan
 
     private bool $bodyTerminalClosed = false;
 
+    private ?int $pendingForeignCloseStart = null;
+
+    private ?int $terminalTailStart = null;
+
+    private ?int $nonTerminalThrough = null;
+
     /**
      * @return array<string, array<int, int>>
      */
@@ -175,12 +187,17 @@ final class SourceTokenScan
         $end = strlen($html);
         $pattern = '~' . SourceLocations::MARKUP_TOKEN . '~is';
         while (preg_match($pattern, $html, $match, PREG_OFFSET_CAPTURE, $at) === 1) {
+            $previous = $at;
             [$source, $offset] = $match[0];
             $at = $offset + strlen($source);
+            if ($offset > $previous) {
+                $this->pendingForeignCloseStart = null;
+            }
             if ($this->consumesRaw($source)) {
                 continue;
             }
             if (str_starts_with($source, '<![CDATA[') && !$this->isHtmlTextContext()) {
+                $this->pendingForeignCloseStart = null;
                 $close = strpos($html, ']]>', $offset + 9);
                 $at = $close === false ? $end : $close + 3;
 
@@ -188,6 +205,9 @@ final class SourceTokenScan
             }
             $tag = $this->tag($source, $offset, $at);
             if ($tag !== null) {
+                if ($tag[0] === '#') {
+                    $this->pendingForeignCloseStart = null;
+                }
                 $this->append($tag, $source, $offset, $at, $end);
             }
         }
@@ -203,6 +223,9 @@ final class SourceTokenScan
                 return null;
             }
             $this->closeForeign($tag, $source, $offset);
+            if ($this->foreignCount > 0) {
+                $this->pendingForeignCloseStart = null;
+            }
             if (
                 $this->paragraphCount > 0 && $this->foreignCount === 0
                 && !$this->hasOpen('select') && isset(self::PARAGRAPH_BREAKOUT[$tag])
@@ -231,7 +254,14 @@ final class SourceTokenScan
             return '#comment';
         }
         if (preg_match('/^<\/\s*([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
-            $this->closeEndTag(strtolower($name[1]), $offset, $end);
+            $endTag = strtolower($name[1]);
+            if ($this->foreignCount > 0 && !$this->isHtmlTextContext() && !$this->hasOpen($endTag)) {
+                $this->pendingForeignCloseStart = $offset;
+
+                return null;
+            }
+            $this->pendingForeignCloseStart = null;
+            $this->closeEndTag($endTag, $offset, $end);
         }
 
         return null;
@@ -243,7 +273,8 @@ final class SourceTokenScan
         $positions = &$this->tokens[$tag];
         $index = intdiv(count($positions), 4);
         $selfClosed = $tag[0] === '#' || isset(VoidElements::ALL[$tag])
-            || (in_array($tag, ['svg', 'math'], true) && preg_match('/\/\s*>$/', $source) === 1);
+            || ((in_array($tag, ['svg', 'math'], true)
+                || ($this->foreignCount > 0 && !$this->isHtmlTextContext())) && preg_match('/\/\s*>$/', $source) === 1);
         $implicitEnd = $selfClosed ? $end : $inputEnd;
         array_push($positions, $start, $end, $implicitEnd, $implicitEnd);
         unset($positions);
@@ -348,6 +379,7 @@ final class SourceTokenScan
                 continue;
             }
             $count = count($this->open);
+            $closeStart = $this->pendingForeignCloseStart ?? $offset;
             while ($count-- > $i) {
                 $id = $this->open[$count][1];
                 array_pop($this->open);
@@ -359,9 +391,10 @@ final class SourceTokenScan
                     $this->paragraphCount--;
                 }
                 $this->tokens[$poppedTag][4 * $index + 2] = $offset;
-                $this->tokens[$poppedTag][4 * $index + 3] = $offset;
+                $this->tokens[$poppedTag][4 * $index + 3] = $closeStart;
                 unset($this->active[$id]);
             }
+            $this->pendingForeignCloseStart = null;
 
             return;
         }
@@ -459,10 +492,24 @@ final class SourceTokenScan
 
     private function terminalDocumentTail(int $end): bool
     {
-        return preg_match(
-            '/\A(?:\s|<!--.*?-->|<![^>]*>|<\?[^>]*>|<\/\s*>|<\/(?!body(?=[\s>]))[A-Za-z][A-Za-z0-9:-]*\s*>)*\z/is',
-            substr($this->html, $end),
-        ) === 1;
+        if ($this->terminalTailStart !== null && $end >= $this->terminalTailStart) {
+            return true;
+        }
+        if ($this->nonTerminalThrough !== null && $end <= $this->nonTerminalThrough) {
+            return false;
+        }
+        if (preg_match('~\A(?:' . self::TERMINAL_TOKEN . ')*\z~is', substr($this->html, $end)) === 1) {
+            $this->terminalTailStart = $end;
+
+            return true;
+        }
+        $cursor = $end;
+        while (preg_match('~\G(?:' . self::TERMINAL_TOKEN . ')~is', $this->html, $token, 0, $cursor) === 1) {
+            $cursor += strlen($token[0]);
+        }
+        $this->nonTerminalThrough = $cursor;
+
+        return false;
     }
 
     private function close(string $tag, int $start, int $end): void

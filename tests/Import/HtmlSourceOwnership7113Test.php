@@ -74,6 +74,10 @@ final class HtmlSourceOwnership7113Test extends TestCase
             '<!doctype html><html><body onclick=x>x</body></div></html>', 'import-attribute-dropped', 'body', 21, 45,
         ];
 
+        yield 'body closer before ignored end tag attributes' => [
+            '<html><body onclick=x>x</body></div id=x></html>', 'import-attribute-dropped', 'body', 6, 30,
+        ];
+
         yield 'body closer before child end tag' => [
             '<!doctype html><html><body onclick=x><div>x</body></div></html>',
             'import-attribute-dropped', 'body', 21, 50,
@@ -94,6 +98,15 @@ final class HtmlSourceOwnership7113Test extends TestCase
         yield 'foreign font breakout' => [
             '<svg><font color=red><script><p onclick=x></script></font></svg><p onclick=y>ok</p>',
             'import-attribute-dropped', 'p', 64, 83,
+        ];
+
+        yield 'self-closing foreign tags do not hold integration context' => [
+            '<svg><g/><foreignObject/><script><p onclick=a>x</script></svg><p onclick=b>ok</p>',
+            'import-attribute-dropped', 'p', 33, 62,
+        ];
+
+        yield 'HTML self-closing flag does not close div' => [
+            '<div onclick=x />y</div>', 'import-attribute-dropped', 'div', 0, 24,
         ];
 
         yield 'MathML annotation without HTML encoding breaks out' => [
@@ -129,6 +142,18 @@ final class HtmlSourceOwnership7113Test extends TestCase
 
         yield 'foreign CDATA holds fake closers' => [
             '<math>x<![CDATA[x> <p> ]]>y</svg><p onclick=y>z</p>', 'import-attribute-dropped', 'p', 33, 51,
+        ];
+
+        yield 'unmatched foreign closer bounds CDATA text' => [
+            '<math><![CDATA[x> <p> ]]></svg><p onclick=z>z</p>', 'import-whitespace-normalized', '#text', 6, 25,
+        ];
+
+        yield 'unmatched foreign closer releases SVG owner' => [
+            '<svg onclick=x><g onclick=y>t</foo><p onclick=z>q</p>', 'import-attribute-dropped', 'p', 35, 53,
+        ];
+
+        yield 'unmatched foreign closer does not close SVG owner' => [
+            '<svg onclick=x><g>t</foo><circle/></svg>', 'import-element-dropped', 'svg', 0, 40,
         ];
 
         yield 'ignored table closer in template' => [

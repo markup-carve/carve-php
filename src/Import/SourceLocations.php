@@ -393,8 +393,8 @@ final class SourceLocations
             }
             $childLimit = $limit;
             if (
-                !in_array($node->tag(), ['html', 'body'], true)
-                && $node->contentStart >= 0 && $node->sourceCloseStart >= $node->contentStart
+                $node->contentStart >= 0 && $node->sourceCloseStart >= $node->contentStart
+                && $node->name !== 'html' && $node->name !== 'body'
             ) {
                 $childLimit = min($limit, $node->sourceCloseStart);
             }
