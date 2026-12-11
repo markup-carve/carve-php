@@ -28,6 +28,17 @@ use PHPUnit\Framework\TestCase;
  */
 final class MappingTest extends TestCase
 {
+    public function testInvalidDocumentUsesPublicErrorFamily(): void
+    {
+        try {
+            (new ProseMirrorToCarve())->toTree(['type' => 'paragraph']);
+            self::fail('A non-document must be refused');
+        } catch (CarveOptionError $error) {
+            self::assertSame('doc', $error->option);
+            self::assertSame('/doc', $error->path);
+        }
+    }
+
     /**
      * @var array
      */

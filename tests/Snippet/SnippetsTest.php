@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Json\TreeReader;
+use MarkupCarve\Carve\Lint\Snippets;
 use MarkupCarve\Carve\Snippet\Expander;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -25,6 +26,38 @@ use PHPUnit\Framework\TestCase;
  */
 final class SnippetsTest extends TestCase
 {
+    public function testC2N097VisitsHeadingsInCaptionSlots(): void
+    {
+        $json = <<<'JSON'
+{"type":"document","astVersion":"3.0","children":[{
+  "type":"paragraph","role":"math","attrs":{"id":"e1"},
+  "children":[{"type":"math","display":true,"value":"E=mc^2"}],
+  "caption":{"type":"caption","children":[{
+    "type":"heading","level":1,"children":[{
+      "type":"snippet_use","name":"v","mode":"inline",
+      "pos":{"startOffset":0,"endOffset":5,"startLine":1,"endLine":1,"startColumn":1,"endColumn":6}
+    }]
+  }]}
+}],"srcByteLength":5}
+JSON;
+        $tree = Carve::decodeTree($json);
+        self::assertSame(
+            [['snippet-in-heading-id', 0, 5, '/children/0/caption/children/0', ['name' => 'v']]],
+            Snippets::findings($tree, '{{v}}'),
+        );
+        $code = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        $code['children'][0] = [
+            'type' => 'code_block',
+            'value' => 'x',
+            'caption' => $code['children'][0]['caption'],
+        ];
+        $codeTree = Carve::decodeTree(json_encode($code, JSON_THROW_ON_ERROR));
+        self::assertSame(
+            [['snippet-in-heading-id', 0, 5, '/children/0/caption/children/0', ['name' => 'v']]],
+            Snippets::findings($codeTree, '{{v}}'),
+        );
+    }
+
     public function testC2N097OnlyUsesThatContributeToUnauthoredHeadingIdsReport(): void
     {
         $definition = "{\$v}: 2.4.0\n\n";
