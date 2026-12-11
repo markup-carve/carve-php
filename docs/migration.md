@@ -505,6 +505,7 @@ typed values instead of arrays and strings.
 | `$claim->divSourceOf($div, 'tab')['body']` | `$claim->divSourceOf($div, 'tab')->body` (a `BlockExtensionSource`) |
 | `semanticKeys: [['abbr', 'title'], ['kbd', null]]` | `semanticKeys: [new SemanticKey('abbr', 'title'), new SemanticKey('kbd')]` |
 | `quotes: ['„', '“', '‚', '‘']` | `quotes: new QuoteGlyphs('„', '“', '‚', '‘')`; `apostrophe` stays a string |
+| `$claim->quotes[0]`, `$claim->quotes[4]` | `$claim->quotes?->openDouble`, `$claim->apostrophe` (`QuoteGlyphs` has no `toArray()`) |
 | `Citations::bundle('author-date')`, `Citations::MODES` | `Citations::bundle(CitationMode::AuthorDate)`; `MODES` is gone, `CitationMode::cases()` lists the modes |
 | `FencedRender::bundle(..., contentMode: 'json')` | `contentMode: FenceContent::Json` |
 | `SvgSanitizer::sanitize($svg, ['allowLinks' => true])`, `SvgSanitizeOptions::fromArray()` | `SvgSanitizer::sanitize($svg, new SvgSanitizeOptions(allowLinks: true))`; `urlPolicy` is a `Option\UrlPolicy`; the result is an `SvgSanitizeResult` (`svg`, `ok`) |

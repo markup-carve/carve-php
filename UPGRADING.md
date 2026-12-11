@@ -232,6 +232,19 @@ These changes land with the freeze of the extension host in 0.2.1.
   A div, fence or leaf claim takes a `BlockExtensionForm` and carries a `BlockExtensionSource`; an inline claim
   takes `InlineExtensionForm::Inline` and carries an `InlineExtensionSource`. Pass the source straight to the node:
   `new BlockExtension(..., source: $claim->divSourceOf($div, 'tab'))`.
+- **`Claim::$quotes` is a `QuoteGlyphs`.** The five-glyph array is gone: the four quotes are a `QuoteGlyphs` and the
+  apostrophe is its own field. `QuoteGlyphs::toArray()` is gone too; read the properties.
+
+  ```php
+  // Before
+  [$open, $close] = $claim->quotes ?? ['"', '"'];
+  $apostrophe = $claim->quotes[4] ?? "'";
+
+  // After
+  $open = $claim->quotes?->openDouble ?? '"';
+  $close = $claim->quotes?->closeDouble ?? '"';
+  $apostrophe = $claim->apostrophe ?? "'";
+  ```
 - **`Ast\Enum\CitationMode` is `Ast\Enum\CitationForm`.** The AST field `Citation::$mode` (`AuthorInText`,
   `SuppressAuthor`) keeps its cases under the new name, so it no longer shares a short name with the render style
   `Extension\CitationMode` (`Numbered`, `AuthorDate`) that `Citations::bundle()` takes:

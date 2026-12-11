@@ -482,7 +482,15 @@ trait OptionsSetters
             return null;
         }
 
-        return [...$item->quotes->toArray(), $item->apostrophe ?? Tables::SMART_GLYPHS['apostrophe']];
+        $quotes = $item->quotes;
+
+        return [
+            $quotes->openDouble,
+            $quotes->closeDouble,
+            $quotes->openSingle,
+            $quotes->closeSingle,
+            $item->apostrophe ?? Tables::SMART_GLYPHS['apostrophe'],
+        ];
     }
 
     /**

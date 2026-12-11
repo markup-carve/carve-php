@@ -33,6 +33,17 @@ use function array_slice;
 final readonly class Claim
 {
     /**
+     * C2-X-075: the quote glyphs smart punctuation is written with in plain text, as the render that runs the claim
+     * writes them; null writes each node's glyph.
+     */
+    public ?QuoteGlyphs $quotes;
+
+    /**
+     * C2-I-105: the apostrophe glyph written with `$quotes`; null when `$quotes` is null.
+     */
+    public ?string $apostrophe;
+
+    /**
      * @internal
      *
      * @param \MarkupCarve\Carve\Ast\Enum\BlockExtensionForm|\MarkupCarve\Carve\Ast\Enum\InlineExtensionForm $form
@@ -40,16 +51,18 @@ final readonly class Claim
      * @param \MarkupCarve\Carve\Ast\Value\BlockExtensionSource|\MarkupCarve\Carve\Ast\Value\InlineExtensionSource $source The
      *   source record (C2-X-024), as the extension node the claim becomes carries it.
      * @param \MarkupCarve\Carve\Extension\ClaimSite $site The claimed node and the divs inside it.
-     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs smart punctuation
-     *   is written with in plain text, as the render that runs the claim writes them; null writes each node's glyph.
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $glyphs The engine's quote glyphs and
+     *   apostrophe, in that order.
      */
     public function __construct(
         public BlockExtensionForm|InlineExtensionForm $form,
         public string $name,
         public BlockExtensionSource|InlineExtensionSource $source,
         private ClaimSite $site,
-        public ?array $quotes = null,
+        ?array $glyphs = null,
     ) {
+        $this->quotes = $glyphs === null ? null : new QuoteGlyphs($glyphs[0], $glyphs[1], $glyphs[2], $glyphs[3]);
+        $this->apostrophe = $glyphs[4] ?? null;
     }
 
     /**

@@ -6411,7 +6411,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Ast\\Enum\\BlockExtensionForm|MarkupCarve\\Carve\\Ast\\Enum\\InlineExtensionForm $form, string $name, MarkupCarve\\Carve\\Ast\\Value\\BlockExtensionSource|MarkupCarve\\Carve\\Ast\\Value\\InlineExtensionSource $source, MarkupCarve\\Carve\\Extension\\ClaimSite $site, ?array $quotes = NULL)",
+            "__construct(MarkupCarve\\Carve\\Ast\\Enum\\BlockExtensionForm|MarkupCarve\\Carve\\Ast\\Enum\\InlineExtensionForm $form, string $name, MarkupCarve\\Carve\\Ast\\Value\\BlockExtensionSource|MarkupCarve\\Carve\\Ast\\Value\\InlineExtensionSource $source, MarkupCarve\\Carve\\Extension\\ClaimSite $site, ?array $glyphs = NULL)",
             "divAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
             "divName(MarkupCarve\\Carve\\Ast\\Node $div): ?string",
             "divSourceOf(MarkupCarve\\Carve\\Ast\\Node $div, string $name): MarkupCarve\\Carve\\Ast\\Value\\BlockExtensionSource",
@@ -6419,7 +6419,8 @@
             "typedNode(): MarkupCarve\\Carve\\Ast\\Node"
         ],
         "properties": [
-            "readonly ?array $quotes",
+            "readonly ?MarkupCarve\\Carve\\Extension\\QuoteGlyphs $quotes",
+            "readonly ?string $apostrophe",
             "readonly MarkupCarve\\Carve\\Ast\\Enum\\BlockExtensionForm|MarkupCarve\\Carve\\Ast\\Enum\\InlineExtensionForm $form",
             "readonly MarkupCarve\\Carve\\Ast\\Value\\BlockExtensionSource|MarkupCarve\\Carve\\Ast\\Value\\InlineExtensionSource $source",
             "readonly string $name"
@@ -7052,8 +7053,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $openDouble, string $closeDouble, string $openSingle, string $closeSingle)",
-            "toArray(): array"
+            "__construct(string $openDouble, string $closeDouble, string $openSingle, string $closeSingle)"
         ],
         "properties": [
             "readonly string $closeDouble",

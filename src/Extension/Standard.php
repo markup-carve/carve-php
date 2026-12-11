@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Extension\View\CodeCalloutsTransform;
 use MarkupCarve\Carve\Extension\View\GlossaryTransform;
 use MarkupCarve\Carve\Extension\View\IndexTransform;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Option\RenderMode;
 
@@ -489,7 +490,15 @@ final class Standard
         if (!$core instanceof InlineExtension) {
             return null;
         }
-        $plain = (new TypedPlainText(false, $claim->quotes))->of($core->children);
+        $quotes = $claim->quotes;
+        $glyphs = $quotes === null ? null : [
+            $quotes->openDouble,
+            $quotes->closeDouble,
+            $quotes->openSingle,
+            $quotes->closeSingle,
+            $claim->apostrophe ?? Tables::SMART_GLYPHS['apostrophe'],
+        ];
+        $plain = (new TypedPlainText(false, $glyphs))->of($core->children);
         $bar = $claim->name === 'wiki' ? strpos($plain, '|') : false;
         $target = $bar === false ? $plain : substr($plain, 0, $bar);
 
