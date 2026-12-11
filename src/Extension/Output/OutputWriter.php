@@ -184,7 +184,7 @@ final class OutputWriter
         }
         $seen = [];
         foreach ($element->attributes as $attribute) {
-            if (preg_match('/^[A-Za-z][A-Za-z0-9_.:-]*$/D', $attribute->name) !== 1) {
+            if (preg_match('/^[A-Za-z_][A-Za-z0-9_.:-]*$/D', $attribute->name) !== 1) {
                 throw new InvalidOutput('an invalid attribute on ' . $name);
             }
             $key = strtolower($attribute->name);
