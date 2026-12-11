@@ -44,7 +44,13 @@ final class ColdRenderCommand
             return 0;
         }
         if (!str_contains($source, '{{')) {
-            return null;
+            try {
+                $result = Engine::renderWithDiagnostics($source, parseEntries: false);
+            } catch (CarveInputError|CarveOptionError) {
+                return null;
+            }
+
+            return $this->output($result, $out);
         }
 
         return $this->included($path, $source, $out);
@@ -71,7 +77,16 @@ final class ColdRenderCommand
         } catch (CarveInputError|CarveOptionError) {
             return null;
         }
-        if ($this->unsafeInclude || $result->diagnostics !== [] || $result->suppressedDiagnostics !== 0) {
+        return $this->unsafeInclude ? null : $this->output($result, $out);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\RenderResult $result
+     * @param resource $out
+     */
+    private function output(\MarkupCarve\Carve\RenderResult $result, $out): ?int
+    {
+        if ($result->diagnostics !== [] || $result->suppressedDiagnostics !== 0) {
             return null;
         }
         fwrite($out, $result->html . "\n");
