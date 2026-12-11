@@ -417,7 +417,8 @@ assert(Carve::writeTo('count', $tree, null, $registry) === '2');
 renderer gets from `RenderHost::$plainText`, so a host can read element text before rendering. `Carve::tableGrid()`
 expands a `Table` node for an output without rowspan and colspan: per row a `TableGridRow` with the row, its group
 and, per column, the cell that occupies the slot (null where no cell reaches). `Carve::safeCodeFence()` gives the shortest fence, three at least,
-that no line of the content can close.
+that no line of the content can close; its second argument is a `Export\FenceMarker` (`Backtick` by default, or
+`Tilde`).
 
 ```php
 use MarkupCarve\Carve\Ast\Node\Table;

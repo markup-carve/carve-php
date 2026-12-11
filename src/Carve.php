@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\TreeTypography;
 use MarkupCarve\Carve\Block\TypedParse;
+use MarkupCarve\Carve\Export\CodeFence;
+use MarkupCarve\Carve\Export\FenceMarker;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\OptionsConverter;
@@ -661,9 +663,9 @@ final class Carve
     /**
      * The code fence of `$marker` (three at least) longer than every run of it opening a line of `$content`.
      */
-    public static function safeCodeFence(string $content, string $marker = '`'): string
+    public static function safeCodeFence(string $content, FenceMarker $marker = FenceMarker::Backtick): string
     {
-        return Engine::safeCodeFence($content, $marker);
+        return CodeFence::safe($content, $marker->value);
     }
 
     /**

@@ -5598,7 +5598,7 @@
             "static renderWithDiagnostics(MarkupCarve\\Carve\\Ast\\Node\\Document|string $input, ?MarkupCarve\\Carve\\Options $options = NULL, ?MarkupCarve\\Carve\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
             "static renderWithDocumentTransforms(MarkupCarve\\Carve\\Ast\\Node\\Document|string $input, array $transforms, ?MarkupCarve\\Carve\\Options $options = NULL, ?MarkupCarve\\Carve\\Option\\PhpRender $host = NULL): MarkupCarve\\Carve\\RenderResult",
             "static renderWithTablePreservation(MarkupCarve\\Carve\\Ast\\Node\\Document|string $sourceOrTree, MarkupCarve\\Carve\\Preservation\\TableTarget $target, ?MarkupCarve\\Carve\\Options $options = NULL, ?MarkupCarve\\Carve\\Preservation\\TablePreservationOptions $run = NULL): MarkupCarve\\Carve\\Preservation\\TablePreservationOutput",
-            "static safeCodeFence(string $content, string $marker = '`'): string",
+            "static safeCodeFence(string $content, MarkupCarve\\Carve\\Export\\FenceMarker $marker = MarkupCarve\\Carve\\Export\\FenceMarker::Backtick): string",
             "static smartTypographyTree(MarkupCarve\\Carve\\Ast\\Node\\Document $document, string $locale = 'en', ?MarkupCarve\\Carve\\Options $options = NULL): MarkupCarve\\Carve\\Ast\\Node\\Document",
             "static sourceFingerprint(string $source): string",
             "static summarizeTreeChanges(MarkupCarve\\Carve\\Ast\\Node\\Document $before, MarkupCarve\\Carve\\Ast\\Node\\Document $after, ?MarkupCarve\\Carve\\Options $options = NULL): array",
@@ -6242,6 +6242,32 @@
             "readonly array $diagnostics",
             "readonly int $suppressedDiagnostics",
             "readonly string $output"
+        ]
+    },
+    "MarkupCarve\\Carve\\Export\\FenceMarker": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Backtick = \"`\"",
+            "case Tilde = \"~\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
         ]
     },
     "MarkupCarve\\Carve\\Export\\MarkdownExporter": {

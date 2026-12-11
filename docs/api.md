@@ -53,7 +53,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static smartTypographyTree(Document $document, string $locale = 'en', ?Options $options = null): Document`: C2-T-061 (staged): a fresh tree with literal Unicode punctuation in its prose text; `$document` is unchanged.
 - `static plainText(Node|array $nodes): string`: C2-H-143: the plain text of a node or a node list, the text `RenderHost::plainText()` gives a renderer. A block node gives the plain text of its children.
 - `static tableGrid(Table $table): array`: The cell grid of a table with its spans filled in, for an output that cannot express rowspan and colspan: per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A spanning cell fills every slot it covers and a slot no cell reaches is null.
-- `static safeCodeFence(string $content, string $marker = '`'): string`: The code fence of `$marker` (three at least) longer than every run of it opening a line of `$content`.
+- `static safeCodeFence(string $content, FenceMarker $marker = \MarkupCarve\Carve\Export\FenceMarker::Backtick): string`: The code fence of `$marker` (three at least) longer than every run of it opening a line of `$content`.
 - `static writers(): WriterRegistry`: A writer registry with the `html` and `carve` targets and the exports `markdown`, `plain` and `ansi`.
 - `static writeTo(string $target, Document $tree, ?Options $options = null, ?WriterRegistry $registry = null): string`: Writes a tree with the writer of `$target`, from `$registry` or from `writers()`.
 
@@ -3171,6 +3171,16 @@ Fields: `string $output`, `array $diagnostics`, `int $suppressedDiagnostics`.
 Class. Thrown under `strictLosses` when an export lost something. `diagnostics` holds the losses `maxLosses` keeps and `suppressedDiagnostics` counts the others, so the total is their sum.
 
 Fields: `array $diagnostics`, `int $suppressedDiagnostics`.
+
+### `MarkupCarve\Carve\Export\FenceMarker`
+
+Enum. The character of a code fence that `Carve::safeCodeFence()` builds.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
 
 ## Editor APIs
 

@@ -11,7 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\TableGridRow;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Export\FenceMarker;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -167,31 +167,30 @@ final class HostHelpersTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string, string, string}>
+     * @return array<string, array{string, \MarkupCarve\Carve\Export\FenceMarker, string}>
      */
     public static function fences(): array
     {
         return [
-            'plain' => ["a\nb\n", '`', '```'],
-            'inner three' => ["```\ncode\n```\n", '`', '````'],
-            'inner five indented' => ["   `````\n", '`', '``````'],
-            'four spaces is not a fence' => ["    `````\n", '`', '```'],
-            'run inside a line' => ["a ````` b\n", '`', '```'],
-            'tildes' => ["~~~~\n", '~', '~~~~~'],
-            'tildes ignore backticks' => ["`````\n", '~', '~~~'],
+            'plain' => ["a\nb\n", FenceMarker::Backtick, '```'],
+            'inner three' => ["```\ncode\n```\n", FenceMarker::Backtick, '````'],
+            'inner five indented' => ["   `````\n", FenceMarker::Backtick, '``````'],
+            'four spaces is not a fence' => ["    `````\n", FenceMarker::Backtick, '```'],
+            'run inside a line' => ["a ````` b\n", FenceMarker::Backtick, '```'],
+            'tildes' => ["~~~~\n", FenceMarker::Tilde, '~~~~~'],
+            'tildes ignore backticks' => ["`````\n", FenceMarker::Tilde, '~~~'],
         ];
     }
 
     #[DataProvider('fences')]
-    public function testSafeCodeFence(string $content, string $marker, string $expected): void
+    public function testSafeCodeFence(string $content, FenceMarker $marker, string $expected): void
     {
         $this->assertSame($expected, Carve::safeCodeFence($content, $marker));
     }
 
-    public function testSafeCodeFenceRefusesAnotherMarker(): void
+    public function testSafeCodeFenceDefaultsToBackticks(): void
     {
-        $this->expectException(CarveOptionError::class);
-        Carve::safeCodeFence('a', '-');
+        $this->assertSame('````', Carve::safeCodeFence("```\n"));
     }
 
     private function table(string $source): Table
