@@ -71,7 +71,7 @@ final class TypedLayoutBuilder
         $start = $pos === null ? ($node instanceof Document ? 0 : -1) : $pos->startOffset;
         $end = $pos === null ? -1 : $pos->endOffset;
         $facts = $this->facts->of($node, $kind, $pos);
-        $children = $this->nodes($node->children ?? null);
+        $children = $this->nodes($node, 'children');
         $this->entry($kind, $start, $end, $facts, $children, $path, $blanks, $quotes);
         if ($kind === NodeType::BlockQuote && ($facts['fenced'] ?? null) === false) {
             $quotes++;
@@ -79,7 +79,7 @@ final class TypedLayoutBuilder
         $inner = $inCaption || $kind === NodeType::Caption;
         $parent = [$kind, $start, $end];
         if (isset($node->title)) {
-            $this->list($this->nodes($node->title) ?? [], $path . '/title', $parent, $quotes, false, $inner);
+            $this->list($this->nodes($node, 'title') ?? [], $path . '/title', $parent, $quotes, false, $inner);
         }
         // C2-N-082: the blocks of an expanded include have no entries.
         if ($children !== null && $kind !== NodeType::IncludeNode) {
@@ -120,7 +120,7 @@ final class TypedLayoutBuilder
      */
     private function later(Node $node, string $path, array $parent, int $quotes, bool $inner): void
     {
-        $short = $this->nodes($node->short ?? null);
+        $short = $this->nodes($node, 'short');
         if ($short !== null) {
             $this->list($short, $path . '/short', $parent, $quotes, false, true);
         }
@@ -222,7 +222,7 @@ final class TypedLayoutBuilder
             if ($child->type() === NodeType::Paragraph && $pos !== null && $pos->startOffset <= $offset && $offset < $pos->endOffset) {
                 return true;
             }
-            if ($this->paragraphIn($this->nodes($child->children ?? null) ?? [], $offset)) {
+            if ($this->paragraphIn($this->nodes($child, 'children') ?? [], $offset)) {
                 return true;
             }
         }
@@ -240,12 +240,11 @@ final class TypedLayoutBuilder
     /**
      * A node list of a node field: the generated constructors admit nodes only.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<int, \MarkupCarve\Carve\Ast\Node>|string|null $list
-     *
      * @return array<int, \MarkupCarve\Carve\Ast\Node>|null
      */
-    private function nodes(Node|array|string|null $list): ?array
+    private function nodes(Node $node, string $field): ?array
     {
+        $list = $node->{$field} ?? null;
         if (!is_array($list)) {
             return null;
         }
