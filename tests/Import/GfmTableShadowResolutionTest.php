@@ -59,4 +59,11 @@ final class GfmTableShadowResolutionTest extends TestCase
         $expected = "```\n[^a%7Cb]: fake\n```\n\n|= T[^a%7Cb] |\n\n[^a%7Cb]: real\n";
         self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
     }
+
+    public function testSpaceAndPipeLabelRemainsANote(): void
+    {
+        $input = "[^x y|z]: Note.\n\n| T[^x y\\|z] |\n|---|\n";
+        $expected = "|= T[^x%20y%7Cz] |\n\n[^x%20y%7Cz]: Note.\n";
+        self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
+    }
 }

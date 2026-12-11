@@ -23,6 +23,7 @@ final class GfmTableFootnotePipes
         [$definitions, $ignored, $nonParagraph] = self::sourceContext($lines);
         $shadows = str_contains($input, '    [^') || str_contains($input, "\t[^")
             ? new GfmTableShadows($input, $nonParagraph) : null;
+        $spaceLabels = new GfmTableSpaceLabels($input, $ignored);
         $resolves = static function (string $label) use ($input, $sink): ?string {
             // A cell call whose decoded label names a definition resolves to it (carve#7386).
             $sink->gfmTableDefinitions ??= GfmTableNoteLabels::of($input);
@@ -44,7 +45,13 @@ final class GfmTableFootnotePipes
                 $table = false;
             }
             if ($table && !self::separator($content)) {
-                $lines[$index] = self::cell($line, $definitions, $resolves, fn (string $label): ?string => $shadows?->keyFor($label));
+                $lines[$index] = self::cell(
+                    $line,
+                    $definitions,
+                    $resolves,
+                    fn (string $label): ?string => $shadows?->keyFor($label),
+                    $spaceLabels->keyFor(...),
+                );
             }
         }
 
@@ -52,6 +59,8 @@ final class GfmTableFootnotePipes
             $shadows->replaceDefinitions($lines);
             $sink->tableShadowRestore = $shadows->restorations();
         }
+
+        $spaceLabels->rewriteDefinitions($lines);
 
         return implode("\n", $lines);
     }
@@ -75,15 +84,20 @@ final class GfmTableFootnotePipes
      * @param array<string, bool> $definitions
      * @param \Closure(string): ?string $resolves
      * @param \Closure(string): ?string $shadowKey
+     * @param \Closure(string): ?string $spaceKey
      */
-    private static function cell(string $line, array $definitions, Closure $resolves, Closure $shadowKey): string
+    private static function cell(string $line, array $definitions, Closure $resolves, Closure $shadowKey, Closure $spaceKey): string
     {
         // Consume complete code spans first; their bracket text must remain literal.
         $pattern = '/(?<!\\\\)(?:\\\\\\\\)*\K(?<!`)(`+)(?!`).*?\1(?!`)|\[\^([^\]\r\n]*\\\\\|[^\]\r\n]*)\]/';
 
-        return preg_replace_callback($pattern, static function (array $match) use ($definitions, $resolves, $shadowKey): string {
+        return preg_replace_callback($pattern, static function (array $match) use ($definitions, $resolves, $shadowKey, $spaceKey): string {
             $label = $match[2] ?? '';
             $resolved = $label === '' ? null : $resolves($label);
+            $space = $label === '' ? null : $spaceKey($label);
+            if ($space !== null && $resolved !== null) {
+                return '[^' . $space . ']';
+            }
             $shadow = $label === '' || ($resolved !== null && !str_contains($resolved, '\\|'))
                 ? null : $shadowKey($label);
             if ($shadow !== null) {
