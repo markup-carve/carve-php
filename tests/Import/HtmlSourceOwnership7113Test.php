@@ -90,6 +90,11 @@ final class HtmlSourceOwnership7113Test extends TestCase
             '<html><body onclick=x>x</body></div id=x></html>', 'import-attribute-dropped', 'body', 6, 30,
         ];
 
+        yield 'body closer before long ignored tail' => [
+            '<html><body onclick=x>x</body>' . str_repeat('</div>', 10000) . '</html>',
+            'import-attribute-dropped', 'body', 6, 30,
+        ];
+
         yield 'body closer before child end tag' => [
             '<!doctype html><html><body onclick=x><div>x</body></div></html>',
             'import-attribute-dropped', 'body', 21, 50,

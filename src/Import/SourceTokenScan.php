@@ -527,6 +527,11 @@ final class SourceTokenScan
         while (preg_match('~\G(?:' . self::TERMINAL_TOKEN . ')~is', $this->html, $token, 0, $cursor) === 1) {
             $cursor += strlen($token[0]);
         }
+        if ($cursor === strlen($this->html)) {
+            $this->terminalTailStart = $end;
+
+            return true;
+        }
         $this->nonTerminalThrough = $cursor;
 
         return false;
