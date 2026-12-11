@@ -168,6 +168,7 @@ final class InlineSourceFacts
     /**
      * Mask the parsed attribute suffix of a node without masking its content.
      *
+     * @param string $source
      * @param array{int, int} $bounds
      * @param array<int, array{int, int}> $masks
      */
@@ -176,7 +177,7 @@ final class InlineSourceFacts
         $end = $bounds[1];
         $raw = substr($source, $bounds[0], $end - $bounds[0]);
         $length = strlen($raw);
-        for ($at = strrpos($raw, '{'); $at !== false; ) {
+        for ($at = strrpos($raw, '{'); $at !== false;) {
             $start = $bounds[0] + $at;
             if (AttributeParser::read($source, $start, $end, new Attrs(), false) === $end) {
                 $masks[] = [$start, $end];
