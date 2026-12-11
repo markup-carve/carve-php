@@ -123,7 +123,8 @@ trait CommandOutput
         // Plus continuations and fences retain the typed path for their source-render readings.
         if (
             is_string($input) && ($options === [] || array_keys($options) === ['includes'])
-            && !str_contains($input, '{{') && !str_contains($input, '+') && !str_contains($input, '```')
+            && !(str_contains($input, '{{') && str_contains($input, '}}'))
+            && !str_contains($input, '+') && preg_match('/(?:^|\n)```/', $input) !== 1
         ) {
             $plain = (new SimpleParagraph())->render($input);
             $result = $plain === null ? Engine::renderWithDiagnostics($input) : new RenderResult($plain, []);
