@@ -126,11 +126,12 @@ trait CommandOutput
                 $input,
                 array_keys($options),
                 array_key_exists('includes', $parsed['options']),
+                $file,
+                array_key_exists('include-root', $parsed['values']),
             )
         ) {
             $plain = (new SourceRoute())->cliPlain($input, $strict);
-            $result = $plain === null
-                ? Engine::renderWithDiagnostics($input, $options, parseEntries: $strict)
+            $result = $plain === null ? Engine::renderWithDiagnostics($input, $options, parseEntries: $strict)
                 : new RenderResult($plain, []);
         }
         if ($result === null) {
@@ -140,10 +141,7 @@ trait CommandOutput
                 ? Carve::renderWithDiagnostics($input, $typed->options, $typed->host)
                 : Carve::renderWithDocumentTransforms($input, $transforms, $typed->options, $typed->host);
         }
-        $losses = array_values(array_filter(
-            $result->diagnostics,
-            static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
-        ));
+        $losses = array_values(array_filter($result->diagnostics, static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss));
         $strictLoss = ($options['strictLosses'] ?? false)
             && ($losses !== [] || ($result->suppressedDiagnostics > 0 && $result->html === ''));
         if ($strictLoss) {

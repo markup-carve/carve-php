@@ -18,11 +18,32 @@ final class SourceRoute
      * @param string $source
      * @param list<string> $optionNames
      * @param bool $explicitIncludes
+     * @param string $file
+     * @param bool $explicitRoot
      */
-    public function cliAllowed(string $source, array $optionNames, bool $explicitIncludes): bool
+    public function cliAllowed(string $source, array $optionNames, bool $explicitIncludes, string $file, bool $explicitRoot): bool
     {
         return !$explicitIncludes && ($optionNames === [] || $optionNames === ['includes'])
+            && ($optionNames !== ['includes'] || !str_contains($source, '{{') || !$this->resolvedInclude($source, $file, $explicitRoot))
             && (!str_contains($source, '+') || $this->internal($source));
+    }
+
+    private function resolvedInclude(string $source, string $file, bool $explicitRoot): bool
+    {
+        if ($explicitRoot) {
+            return true;
+        }
+        $count = preg_match_all('~\{\{[ \t]+([A-Za-z0-9._/-]+)(?=[ \t#@])[^}\n]*\}\}~', $source, $matches);
+        if ($count === false || $count !== substr_count($source, '{{')) {
+            return true;
+        }
+        foreach ($matches[1] as $path) {
+            if (str_starts_with($path, '/') || file_exists(dirname($file) . '/' . $path)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function cliPlain(string $source, bool $strict): ?string

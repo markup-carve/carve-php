@@ -90,4 +90,30 @@ final class ColdRenderParityTest extends TestCase
         self::assertSame("<div>\n\n</div>\n", stream_get_contents($out));
         self::assertSame('', stream_get_contents($err));
     }
+
+    public function testResolvedIncludeKeepsContinuationFootnoteOutput(): void
+    {
+        $main = tmpfile();
+        $child = tmpfile();
+        $in = fopen('php://memory', 'r+');
+        $out = fopen('php://memory', 'r+');
+        $err = fopen('php://memory', 'r+');
+        self::assertIsResource($main);
+        self::assertIsResource($child);
+        self::assertIsResource($in);
+        self::assertIsResource($out);
+        self::assertIsResource($err);
+        $mainPath = stream_get_meta_data($main)['uri'];
+        $childPath = stream_get_meta_data($child)['uri'];
+        self::assertIsString($mainPath);
+        self::assertIsString($childPath);
+        fwrite($child, "| a^[n] | b |\n+c | d |\n");
+        fwrite($main, "head\n\n{{ " . basename($childPath) . " }}\n");
+        self::assertSame(0, Command::main(['render', $mainPath], $in, $out, $err));
+        rewind($out);
+        self::assertSame(
+            "<p>head</p>\n<table>\n  <tbody>\n    <tr><td>an c</td><td>b d</td></tr>\n  </tbody>\n</table>\n",
+            stream_get_contents($out),
+        );
+    }
 }
