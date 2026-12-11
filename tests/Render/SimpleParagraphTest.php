@@ -57,4 +57,13 @@ final class SimpleParagraphTest extends TestCase
     {
         self::assertNull((new SimpleParagraph())->render($source));
     }
+
+    public function testBacktickIndexBelongsToOneSource(): void
+    {
+        $reader = new SimpleParagraph();
+        $full = Opts::render(['strictLosses' => false]);
+        foreach (["`a`\n", "x`\n", "``b``\n"] as $source) {
+            self::assertSame(Carve::render($source, ...$full), $reader->render($source));
+        }
+    }
 }

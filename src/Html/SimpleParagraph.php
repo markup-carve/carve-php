@@ -106,6 +106,8 @@ final class SimpleParagraph
 
     private function indexRuns(string $text): void
     {
+        $this->runs = [];
+        $this->runPtr = [];
         $from = 0;
         while (($next = strpos($text, '`', $from)) !== false) {
             $run = strspn($text, '`', $next);
