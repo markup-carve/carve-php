@@ -272,7 +272,7 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `headingId(string, array $options)` | `headingId(string, HeadingIds $mode = HeadingIds::KeepCase)` |
 | `positionOf(string, mixed $offset)` | `positionOf(string, int $offset)`, a `SourcePosition` with `line` and `column` |
 | `plainText(Node\|array)` | `plainText(Ast\Node\|array)` |
-| `tableGrid(Node $table)` | `tableGrid(Ast\Node $table)`, a list of `Ast\TableGridRow` (`row`, `group`, `cells`) |
+| `tableGrid(Node $table)` | `tableGrid(Ast\Node\Table $table)`, a list of `Ast\TableGridRow` (`row`, `group` as `TableHead\|TableBody\|TableFoot`, `cells`) |
 | `selectIncludeRegion(string $source, string $name, string $mode)` | `includeRegion(string $text, string $name, bool $code = false)`, as carve-js `includeRegion()`: an `Include\IncludeRegion` with `ok`, `text`, `start`, `end` and, for `include-region-invalid`, `reason` (an `Include\RegionError`, `->value` is the message) instead of null. Mode `'code'` is `code: true` |
 | `createEditorSession(string, array)`, `new EditorSession(string, array)` | `createEditorSession(string, ?Options, ?Document $priorTree)`, `new EditorSession(string, ?Options, ?Document)` |
 | `EditorSession::update(array $changes)` with `from`, `to`, `insert` arrays | `update(array $changes)` with `Ast\EditorChange` objects |

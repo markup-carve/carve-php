@@ -166,12 +166,6 @@ final class HostHelpersTest extends TestCase
         );
     }
 
-    public function testTableGridRefusesAnotherNode(): void
-    {
-        $this->expectException(CarveOptionError::class);
-        Carve::tableGrid(Carve::parse("text\n"));
-    }
-
     /**
      * @return array<string, array{string, string, string}>
      */

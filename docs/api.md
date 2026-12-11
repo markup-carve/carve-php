@@ -52,7 +52,7 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static validateTree(Document|string $tree, ?Options $options = null, ?AnnotationRanges $annotations = null): void`: C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise. A string is the tree's JSON.
 - `static smartTypographyTree(Document $document, string $locale = 'en', ?Options $options = null): Document`: C2-T-061 (staged): a fresh tree with literal Unicode punctuation in its prose text; `$document` is unchanged.
 - `static plainText(Node|array $nodes): string`: C2-H-143: the plain text of a node or a node list, the text `RenderHost::plainText()` gives a renderer. A block node gives the plain text of its children.
-- `static tableGrid(Node $table): array`: The cell grid of a table with its spans filled in, for an output that cannot express rowspan and colspan: per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A spanning cell fills every slot it covers and a slot no cell reaches is null.
+- `static tableGrid(Table $table): array`: The cell grid of a table with its spans filled in, for an output that cannot express rowspan and colspan: per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A spanning cell fills every slot it covers and a slot no cell reaches is null.
 - `static safeCodeFence(string $content, string $marker = '`'): string`: The code fence of `$marker` (three at least) longer than every run of it opening a line of `$content`.
 - `static writers(): WriterRegistry`: A writer registry with the `html` and `carve` targets and the exports `markdown`, `plain` and `ansi`.
 - `static writeTo(string $target, Document $tree, ?Options $options = null, ?WriterRegistry $registry = null): string`: Writes a tree with the writer of `$target`, from `$registry` or from `writers()`.
@@ -2550,7 +2550,7 @@ Fields: `string $path`, `?string $from`, `?string $file`, `bool $read`, `?ByteRa
 
 Class. One row of `Carve::tableGrid()`: the row, its group and, per column, the cell that occupies the slot. A spanning cell fills every slot it covers and a slot no cell reaches is null.
 
-Fields: `TableRow $row`, `Node $group`, `array $cells`.
+Fields: `TableRow $row`, `TableHead|TableBody|TableFoot $group`, `array $cells`.
 
 ### `MarkupCarve\Carve\Json\MigrationResult`
 

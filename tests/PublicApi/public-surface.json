@@ -4469,10 +4469,10 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Ast\\Node\\TableRow $row, MarkupCarve\\Carve\\Ast\\Node $group, array $cells)"
+            "__construct(MarkupCarve\\Carve\\Ast\\Node\\TableRow $row, MarkupCarve\\Carve\\Ast\\Node\\TableHead|MarkupCarve\\Carve\\Ast\\Node\\TableBody|MarkupCarve\\Carve\\Ast\\Node\\TableFoot $group, array $cells)"
         ],
         "properties": [
-            "readonly MarkupCarve\\Carve\\Ast\\Node $group",
+            "readonly MarkupCarve\\Carve\\Ast\\Node\\TableHead|MarkupCarve\\Carve\\Ast\\Node\\TableBody|MarkupCarve\\Carve\\Ast\\Node\\TableFoot $group",
             "readonly MarkupCarve\\Carve\\Ast\\Node\\TableRow $row",
             "readonly array $cells"
         ]
@@ -5602,7 +5602,7 @@
             "static smartTypographyTree(MarkupCarve\\Carve\\Ast\\Node\\Document $document, string $locale = 'en', ?MarkupCarve\\Carve\\Options $options = NULL): MarkupCarve\\Carve\\Ast\\Node\\Document",
             "static sourceFingerprint(string $source): string",
             "static summarizeTreeChanges(MarkupCarve\\Carve\\Ast\\Node\\Document $before, MarkupCarve\\Carve\\Ast\\Node\\Document $after, ?MarkupCarve\\Carve\\Options $options = NULL): array",
-            "static tableGrid(MarkupCarve\\Carve\\Ast\\Node $table): array",
+            "static tableGrid(MarkupCarve\\Carve\\Ast\\Node\\Table $table): array",
             "static treeFingerprint(MarkupCarve\\Carve\\Ast\\Node\\Document $tree): string",
             "static validateTree(MarkupCarve\\Carve\\Ast\\Node\\Document|string $tree, ?MarkupCarve\\Carve\\Options $options = NULL, ?MarkupCarve\\Carve\\Json\\AnnotationRanges $annotations = NULL): void",
             "static version(): ?string",

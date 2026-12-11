@@ -651,16 +651,10 @@ final class Carve
      * in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A spanning cell
      * fills every slot it covers and a slot no cell reaches is null.
      *
-     * @throws \MarkupCarve\Carve\CarveOptionError For a node that is not a table.
-     *
      * @return array<int, \MarkupCarve\Carve\Ast\TableGridRow>
      */
-    public static function tableGrid(TypedNode $table): array
+    public static function tableGrid(Table $table): array
     {
-        if (!$table instanceof Table) {
-            throw new CarveOptionError('table', 'not a table node but ' . $table->type()->value);
-        }
-
         return (new TypedTableGrid())->expand($table);
     }
 

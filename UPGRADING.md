@@ -97,8 +97,9 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
    `Channel::ImportLoss`, which no entry used, is gone.
 9. **Result records.** `positionOf()` returns a `SourcePosition`, `selectIncludeRegion($source, $name, $mode)` is
    `includeRegion($text, $name, $code)` as in carve-js and returns an `IncludeRegion` (`ok`, `text`, `start`, `end`,
-   `reason`) instead of null, `tableGrid()` returns `TableGridRow` objects, `migrateTree()` returns a
-   `MigrationResult` and `diffTree()` returns `PatchOperation` objects. Read fields as properties instead of array keys.
+   `reason`) instead of null, `tableGrid()` takes an `Ast\Node\Table` (another node is a `TypeError`, no longer a
+   `CarveOptionError`) and returns `TableGridRow` objects whose `group` is a `TableHead`, `TableBody` or `TableFoot`,
+   `migrateTree()` returns a `MigrationResult` and `diffTree()` returns `PatchOperation` objects. Read fields as properties instead of array keys.
    A patch operation holds its value as a `PatchValue` (JSON text). `applyPatch()` and `ReversibleTreePatch` take
    only `PatchOperation` objects: read a stored patch with `PatchOperationReader::fromJson()`. `decodeTree()` and
    `validateTree()` take the annotation sidecar as `(new AnnotationRangesReader())->fromJson($json)`;
