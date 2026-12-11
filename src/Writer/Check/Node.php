@@ -589,9 +589,9 @@ final class Node
                 ? $list[0]->toArray()
                 : array_map(static fn (self $child): array => $child->toArray(), $list);
         }
-        // An empty node list has no slot, but the array form holds it.
+        // An empty node list has no slot, but the array form holds it, with the marks of a row a span fills (C2-W-145).
         if ($this->read !== null && !array_key_exists('children', $node) && $this->hasChildren()) {
-            $node['children'] = [];
+            $node['children'] = array_map(static fn (self $child): array => $child->toArray(), $this->compared());
         }
         if ($position !== null) {
             $node['pos'] = $position;

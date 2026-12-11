@@ -28,6 +28,10 @@ final class StageBSpanMarks7245Test extends TestCase
                 '<p>{{ r @shift:v }}</p><table><tr><td colspan="2">a</td><td>c</td></tr></table><p>![a *b*][r]</p>',
                 "\\{{ r \\@shift:v }}\n\n| a | < | c |\n\n!\\[a \\*b*][r]\n",
             ],
+            'a rowspan filling an empty row' => [
+                '<p>a *b*</p><table><tr><td rowspan="2">a</td><td>b</td></tr><tr></tr></table>',
+                "a \\*b*\n\n| a | b |\n| ^ |\n",
+            ],
         ];
     }
 
