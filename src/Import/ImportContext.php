@@ -133,6 +133,8 @@ final class ImportContext
 
     public ?string $djotImageAlt = null;
 
+    public ?string $djotNoteRoleCarrier = null;
+
     /**
      * Parsed HTML nodes plus covered slots charged as the table reader builds cells.
      */

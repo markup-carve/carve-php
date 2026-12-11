@@ -180,6 +180,7 @@ final class HubImporter
                 djotTerminalBreak: $format === ImportFormat::Djot,
                 commentEmptyTerms: true,
                 djotImageAlt: $sink->djotAltCarrier,
+                djotNoteRoleCarrier: $sink->djotNoteRoleCarrier,
                 sourceForms: true,
                 sourceText: $input,
                 referenceTooltips: $format !== ImportFormat::Djot,

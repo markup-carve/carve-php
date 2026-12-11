@@ -19,6 +19,10 @@ declare(strict_types=1);
  * of its own (crash, memory, hang). Finds are grouped by signature in DIR/finds.json with the smallest input per group.
  */
 
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Test\Support\FuzzGenerator;
@@ -29,7 +33,10 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 /**
  * @var array
  */
-const PHP_FLAGS = ['-d', 'memory_limit=128M', '-d', 'pcov.enabled=0', '-d', 'display_errors=stderr', '-d', 'xdebug.mode=off', '-d', 'opcache.enable_cli=1', '-d', 'zend.assertions=-1'];
+const PHP_FLAGS = [
+    '-d', 'memory_limit=128M', '-d', 'pcov.enabled=0', '-d', 'display_errors=stderr',
+    '-d', 'xdebug.mode=off', '-d', 'opcache.enable_cli=1', '-d', 'zend.assertions=-1',
+];
 
 /**
  * @return array<string>
@@ -409,13 +416,9 @@ function scale(array $opts): int
         'import-html' => static fn (string $s) => Engine::importHtml(Engine::toHtml($s)),
         'import-md' => static fn (string $s) => Engine::importDocument($s, ['from' => 'markdown']),
         // The source as one text node: the writer escapes what a parse would have read as nodes.
-        'write-text' => static fn (string $s) => Engine::write([
-
-            'type' => 'document',
-            'children' => [
-                ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => trim($s)]]],
-            ],
-        ]),
+        'write-text' => static fn (string $s) => Carve::write(new Document([
+            new Paragraph([new Text(trim($s))]),
+        ])),
         'import-djot' => static fn (string $s) => Engine::importDocument($s, ['from' => 'djot']),
     ];
     $shapes = [];
@@ -429,7 +432,9 @@ function scale(array $opts): int
         $doc .= inputAt($s, 'doc', 0) . "\n";
     }
     $shapes['docs'] = [$doc, str_repeat($doc, 8)];
-    foreach (explode(' ', '{_ {= {* {/ {~ {^ {+ {- {# {% { } [ ] ]( ( ) ` $ \\ | : @a #a # < > ![ ^ * _ ~ = - . " \' & ** __ -- ... {.c} [a] [^a] a_ a* *a _a =a a= {{ }} :a: %% \\\\ \\* `a') as $unit) {
+    $runs = '{_ {= {* {/ {~ {^ {+ {- {# {% { } [ ] ]( ( ) ` $ \\ | : @a #a # < > ![ ^ * _ ~ = - . " \' & ** __ -- ... '
+        . '{.c} [a] [^a] a_ a* *a _a =a a= {{ }} :a: %% \\\\ \\* `a';
+    foreach (explode(' ', $runs) as $unit) {
         $shapes["run $unit"] = [str_repeat($unit, 1000) . "\n", str_repeat($unit, 8000) . "\n"];
     }
     $only = $opts['only'] ?? null;
@@ -534,7 +539,11 @@ function minimize(string $input, string $prefix, string $detail = '', string $dr
         $chunk = max(1, intdiv(count($parts), 2));
         while ($chunk >= 1) {
             $changed = false;
-            for ($at = 0; $at < count($parts);) {
+            for ($at = 0;;) {
+                $partCount = count($parts);
+                if ($at >= $partCount) {
+                    break;
+                }
                 $candidate = $parts;
                 array_splice($candidate, $at, $chunk);
                 if ($keeps(implode($unit, $candidate))) {
