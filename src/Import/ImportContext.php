@@ -172,8 +172,99 @@ final class ImportContext
         $this->referenceAttrs = new ReferenceAttrs($this);
     }
 
+    private function firstSourceStart(HtmlNode $node, HtmlNode $scope): ?int
+    {
+        $first = $node->sourceStart >= 0 && $this->sourceStartWithinAncestors($scope, $node->sourceStart)
+            ? $node->sourceStart : null;
+        foreach ($node->children as $child) {
+            $start = $this->firstSourceStart($child, $scope);
+            if ($start !== null) {
+                $first = min($first ?? $start, $start);
+            }
+        }
+
+        return $first;
+    }
+
+    private function sourceStartWithinAncestors(HtmlNode $node, int $start): bool
+    {
+        for ($parent = $node->parent; $parent !== null; $parent = $parent->parent) {
+            if (
+                $parent->sourceStart >= 0
+                && $start < $parent->sourceStart
+                && !in_array($parent->tag(), ['html', 'head', 'body'], true)
+            ) {
+                return false;
+            }
+            if ($parent->sourceEnd >= 0 && $start >= $parent->sourceEnd) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function nextSourceStart(HtmlNode $node, int $after): ?int
+    {
+        $next = $node->sourceStart >= $after ? $node->sourceStart : null;
+        foreach ($node->children as $child) {
+            $candidate = $this->nextSourceStart($child, $after);
+            if ($candidate !== null) {
+                $next = min($next ?? $candidate, $candidate);
+            }
+        }
+
+        return $next;
+    }
+
+    private function lastSourceEnd(HtmlNode $node): ?int
+    {
+        $end = $node->sourceEnd >= 0 ? $node->sourceEnd : null;
+        foreach ($node->children as $child) {
+            $childEnd = $this->lastSourceEnd($child);
+            if ($childEnd !== null) {
+                $end = max($end ?? $childEnd, $childEnd);
+            }
+        }
+
+        return $end;
+    }
+
+    private function impliedEnd(HtmlNode $node, int $start): ?int
+    {
+        $current = $node;
+        $end = null;
+        while ($current->parent !== null) {
+            $parent = $current->parent;
+            $found = false;
+            foreach ($parent->children as $sibling) {
+                if ($sibling === $current) {
+                    $found = true;
+
+                    continue;
+                }
+                $candidate = $found ? $this->nextSourceStart($sibling, $start) : null;
+                if ($candidate !== null) {
+                    $end = min($end ?? $candidate, $candidate);
+                }
+            }
+            $close = $parent->sourceCloseStart >= 0 ? $parent->sourceCloseStart : $parent->sourceEnd;
+            if ($close >= $start) {
+                $end = min($end ?? $close, $close);
+            }
+            if ($parent->sourceCloseStart >= $start) {
+                break;
+            }
+            $current = $parent;
+        }
+
+        $contentEnd = $this->lastSourceEnd($node);
+
+        return $contentEnd === null ? $end : max($end ?? $contentEnd, $contentEnd);
+    }
+
     /**
-     * C2-M-081: the entry names the HTML node in `foreignType` and uses its source token where available.
+     * C2-M-081: an inserted element begins at the token that caused the parser to insert it.
      */
     public function report(HtmlNode $node, string $code, string $message): void
     {
@@ -181,6 +272,13 @@ final class ImportContext
         $range = $this->reportRanges?->reportRange($node);
         $start = $range['start'] ?? $node->sourceStart;
         $end = $range['end'] ?? $node->sourceEnd;
+        if ($start < 0 && $node->isElement()) {
+            $candidate = $this->firstSourceStart($node, $node);
+            if ($candidate !== null) {
+                $start = $candidate;
+                $end = $this->impliedEnd($node, $start) ?? $end;
+            }
+        }
         $this->diagnostics[] = new Diagnostic(
             new RecordCode(
                 $code,
