@@ -3243,6 +3243,12 @@ Fields: `string $name`, `string $value`.
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
+### `MarkupCarve\Carve\ProseMirror\IgnoredAttribute`
+
+Class. An editor attribute omitted when a ProseMirror document is saved as Carve.
+
+Fields: `string $path`, `string $nodeType`, `string $attribute`, `JsonValue $value`.
+
 ### `MarkupCarve\Carve\ProseMirror\MappingEntry`
 
 Class. One entry of the ProseMirror mapping: a declared span or div, or callbacks for a custom node.

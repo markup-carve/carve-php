@@ -9593,6 +9593,27 @@
             "readonly string $value"
         ]
     },
+    "MarkupCarve\\Carve\\ProseMirror\\IgnoredAttribute": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(string $path, string $nodeType, string $attribute, MarkupCarve\\Carve\\Ast\\Value\\JsonValue $value)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Ast\\Value\\JsonValue $value",
+            "readonly string $attribute",
+            "readonly string $nodeType",
+            "readonly string $path"
+        ]
+    },
     "MarkupCarve\\Carve\\ProseMirror\\MappingEntry": {
         "kind": "class",
         "modifiers": [
