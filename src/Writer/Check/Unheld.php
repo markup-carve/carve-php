@@ -252,24 +252,19 @@ final class Unheld
         $texts = [];
         $pending = [];
         foreach ($group as $node) {
-            $pending[] = [$node, $node, $ranges[$rebase($node->path)] ?? null];
+            $pending[] = [$node, $node];
         }
         while (($item = array_pop($pending)) !== null) {
-            [$node, $owner, $range] = $item;
+            [$node, $owner] = $item;
+            $range = $ranges[$rebase($node->path)] ?? null;
             if ($node->kind === NodeType::Text && $range !== null) {
-                $texts[] = [$node, $owner, $range[0] + $shift, $range[1] + $shift];
+                $mapped = $this->pairedPrefixRange($spelling, $node, $owner, $range);
+                $texts[] = [$node, $owner, $mapped[0] + $shift, $mapped[1] + $shift];
             }
             // C2-A-175: as in carve-js `mapWritten`, ruby pair text is no text of the map.
             foreach ($node->kind === NodeType::Ruby ? [] : $node->slotLists() as $children) {
-                $at = $range[0] ?? 0;
-                $end = $range[1] ?? strlen($spelling);
                 foreach ($this->mappedChildren($children, $ranges, $rebase) as $child) {
-                    $actual = $ranges[$rebase($child->path)] ?? null;
-                    $mapped = $actual === null ? null : $this->mapRange($spelling, $actual, $at, $end);
-                    $pending[] = [$child, $node, $mapped];
-                    if ($mapped !== null) {
-                        $at = $mapped[1];
-                    }
+                    $pending[] = [$child, $node];
                 }
             }
         }
@@ -279,25 +274,28 @@ final class Unheld
     }
 
     /**
-     * The earliest spelling of a child inside its parent's mapped range. A paired mark can spell the same bytes as the
-     * start of its text, so the comparison's written-content map must find that earlier occurrence too (C2-W-088).
+     * A braced pair's opening mark can have the same bytes as its first text child. The written-content comparison
+     * finds the child's spelling at the pair opener in that case, before its traced range (C2-W-088).
      *
      * @param string $spelling
-     * @param array{int, int} $actual
-     * @param int $at
-     * @param int $end
+     * @param \MarkupCarve\Carve\Writer\Check\Node $text
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     * @param array{int, int} $range
      *
      * @return array{int, int}
      */
-    private function mapRange(string $spelling, array $actual, int $at, int $end): array
+    private function pairedPrefixRange(string $spelling, Node $text, Node $owner, array $range): array
     {
-        $length = $actual[1] - $actual[0];
-        if ($length === 0) {
-            return $actual;
+        $mark = Compare::CLOSING_MARKS[$owner->type] ?? null;
+        if ($mark === null || isset(Compare::BRACKETED[$owner->type]) || ($owner->children()[0] ?? null) !== $text) {
+            return $range;
         }
-        $found = strpos($spelling, substr($spelling, $actual[0], $length), $at);
+        $prefix = '{' . $mark;
+        if (!str_starts_with($text->value ?? '', $prefix) || $range[0] < 2 || substr($spelling, $range[0] - 2, 2) !== $prefix) {
+            return $range;
+        }
 
-        return $found !== false && $found + $length <= $end ? [$found, $found + $length] : $actual;
+        return [$range[0] - 2, $range[1] - 2];
     }
 
     /**
