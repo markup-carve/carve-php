@@ -368,7 +368,7 @@ trait WriteAuthoredReferences
         }
         // The written read took the attribute lines above the content as its text (carve-php#7130).
         $swallowed = $range[0] === $span[0] && ($this->inlineRange($authoredLeaf)[0] ?? $start) > $start;
-        $prefix = $swallowed || str_contains($content, "\n") ? $this->firstPrefix($source, $writtenLeaf) : '';
+        $prefix = $swallowed || str_contains($content, "\n") ? $this->continuationPrefix($source, $writtenLeaf, $range) : '';
         if ($prefix === null) {
             return null;
         }
@@ -432,19 +432,28 @@ trait WriteAuthoredReferences
             $at = $pos[1];
         }
         $text .= $this->withoutPrefixes($decode($at, $to), $prefix, $quotes);
-        // C2-W-016: a lone CR at the end of a written line has no spelling.
-        if (preg_match('/\r[ \t]*(?:\n|$)/', $text) === 1) {
-            return null;
-        }
-        // C2-W-022, C2-W-024: no line ends with a blank, except the one space of a hard break (C2-I-011), and the
-        // writer indents the next line itself.
-        $text = (string)preg_replace_callback(
-            '/(\\\\*)[ \t]+\n/',
-            fn (array $m): string => strlen($m[1]) % 2 === 0 ? $m[1] . "\n" : $m[1] . " \n",
-            $text,
-        );
 
-        return (string)preg_replace('/\n[ \t]+/', "\n", $text);
+        return (new AuthoredContent($this->nodeRead))->normalize($text, $leaf, $authored, $from, $prefix, $quotes);
+    }
+
+    /**
+     * The container prefix of the written leaf's later lines: the one its first line break spells, or, where only a
+     * node such as a multiline comment breaks its lines, its first line's prefix with the markers blanked (carve-js
+     * `emitLines`).
+     *
+     * @param string $source
+     * @param \MarkupCarve\Carve\Ast\Node $leaf
+     * @param array{int, int} $range The leaf's inline content in `$source`.
+     */
+    private function continuationPrefix(string $source, Node $leaf, array $range): ?string
+    {
+        if ($this->lineBreaks($this->nodeRead->childList($leaf)) !== []) {
+            return $this->firstPrefix($source, $leaf);
+        }
+        $newline = $range[0] === 0 ? false : strrpos($source, "\n", $range[0] - 1 - strlen($source));
+        $start = $newline === false ? 0 : $newline + 1;
+
+        return (string)preg_replace('/[^>]/', ' ', substr($source, $start, $range[0] - $start));
     }
 
     /**
