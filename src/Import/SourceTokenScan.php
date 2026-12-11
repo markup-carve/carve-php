@@ -308,7 +308,7 @@ final class SourceTokenScan
         $this->tokens[$tag] ??= [];
         $positions = &$this->tokens[$tag];
         $index = count($positions) >> 2;
-        $selfClosed = $tag[0] === '#' || isset(VoidElements::ALL[$tag])
+        $selfClosed = $tag[0] === '#' || (isset(VoidElements::ALL[$tag]) && $this->isHtmlTextContext())
             || ((in_array($tag, ['svg', 'math'], true)
                 || ($this->foreignCount > 0 && !$this->isHtmlTextContext())) && preg_match('/\/\s*>$/', $source) === 1);
         $implicitEnd = $selfClosed ? $end : $inputEnd;

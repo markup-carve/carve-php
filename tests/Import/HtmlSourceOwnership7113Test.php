@@ -368,6 +368,16 @@ final class HtmlSourceOwnership7113Test extends TestCase
         self::assertSame([32, 51], [$tableCell->sourceStart, $tableCell->sourceEnd]);
     }
 
+    public function testForeignHtmlVoidNameKeepsItsClosingTag(): void
+    {
+        $html = '<svg><area onclick=x><circle onclick=y></circle></area></svg>';
+        $root = HtmlParser::parse($html);
+        SourceLocations::assign($html, $root);
+
+        $area = $root->children[0]->children[0];
+        self::assertSame([5, 55], [$area->sourceStart, $area->sourceEnd]);
+    }
+
     public function testFosterParentedElementsKeepTheirSourceTokens(): void
     {
         $html = '<svg><style><table><style data-i=a></style><select><style data-i=b></style></select></table>';
