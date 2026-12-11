@@ -33,7 +33,6 @@ final class WriterClauseCasesTest extends TestCase
     private const KNOWN_FAIL = [
         'CC-3119' => 'C2-W-088 star opener at the new spec pin',
         'CC-3122' => 'C2-W-117 caption line at the new spec pin',
-        'CC-3123' => 'C2-W-125 backtick pairing at the new spec pin',
         'CC-3453' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
         'CC-3454' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
         'CC-3455' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',

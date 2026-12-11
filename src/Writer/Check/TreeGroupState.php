@@ -239,14 +239,15 @@ final class TreeGroupState
      */
     public function escapeBacktickKinds(array $nodes): void
     {
+        $backticks = new BacktickKind();
         foreach ($nodes as $node) {
             foreach ($node->slot('title') ?? [] as $title) {
-                BacktickKind::escape($this->w, [$title]);
+                $backticks->escape($this->w, [$title]);
             }
             // A caption writes its inline content as a block writer does.
             $this->escapeBacktickKinds($node->slot('caption') ?? []);
             if (isset(TreeGroupWriter::INLINE_LEAVES[$node->type])) {
-                BacktickKind::escape($this->w, $node->children());
+                $backticks->escape($this->w, $node->children());
             } else {
                 $this->escapeBacktickKinds($node->children());
             }

@@ -2,7 +2,7 @@
     "source": {
         "mixed": 2235,
         "undocumented_array": 514,
-        "static_methods": 2616,
+        "static_methods": 2613,
         "static_properties": 49,
         "kind_compares": 911,
         "files_over_800_lines": 12
