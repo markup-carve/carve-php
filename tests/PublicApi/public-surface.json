@@ -5087,9 +5087,8 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $kind, MarkupCarve\\Carve\\Ast\\Enum\\BulletChar $char)",
-            "withChar(MarkupCarve\\Carve\\Ast\\Enum\\BulletChar $char): MarkupCarve\\Carve\\Ast\\Value\\ListNodeMarkerBullet",
-            "withKind(string $kind): MarkupCarve\\Carve\\Ast\\Value\\ListNodeMarkerBullet"
+            "__construct(MarkupCarve\\Carve\\Ast\\Enum\\BulletChar $char)",
+            "withChar(MarkupCarve\\Carve\\Ast\\Enum\\BulletChar $char): MarkupCarve\\Carve\\Ast\\Value\\ListNodeMarkerBullet"
         ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Ast\\Enum\\BulletChar $char",
@@ -5108,9 +5107,8 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $kind, MarkupCarve\\Carve\\Ast\\Enum\\OrderedStyle $style, MarkupCarve\\Carve\\Ast\\Enum\\OrderedDelimiter $delimiter, ?int $start = NULL)",
+            "__construct(MarkupCarve\\Carve\\Ast\\Enum\\OrderedStyle $style, MarkupCarve\\Carve\\Ast\\Enum\\OrderedDelimiter $delimiter, ?int $start = NULL)",
             "withDelimiter(MarkupCarve\\Carve\\Ast\\Enum\\OrderedDelimiter $delimiter): MarkupCarve\\Carve\\Ast\\Value\\ListNodeMarkerOrdered",
-            "withKind(string $kind): MarkupCarve\\Carve\\Ast\\Value\\ListNodeMarkerOrdered",
             "withStart(?int $start): MarkupCarve\\Carve\\Ast\\Value\\ListNodeMarkerOrdered",
             "withStyle(MarkupCarve\\Carve\\Ast\\Enum\\OrderedStyle $style): MarkupCarve\\Carve\\Ast\\Value\\ListNodeMarkerOrdered"
         ],
@@ -5329,8 +5327,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $kind, array $value)",
-            "withKind(string $kind): MarkupCarve\\Carve\\Ast\\Value\\MetadataValueBlocks",
+            "__construct(array $value)",
             "withValue(array $value): MarkupCarve\\Carve\\Ast\\Value\\MetadataValueBlocks"
         ],
         "properties": [
@@ -5350,8 +5347,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $kind, bool $value)",
-            "withKind(string $kind): MarkupCarve\\Carve\\Ast\\Value\\MetadataValueBoolean",
+            "__construct(bool $value)",
             "withValue(bool $value): MarkupCarve\\Carve\\Ast\\Value\\MetadataValueBoolean"
         ],
         "properties": [
@@ -5371,8 +5367,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $kind, array $value)",
-            "withKind(string $kind): MarkupCarve\\Carve\\Ast\\Value\\MetadataValueInlines",
+            "__construct(array $value)",
             "withValue(array $value): MarkupCarve\\Carve\\Ast\\Value\\MetadataValueInlines"
         ],
         "properties": [
@@ -5392,8 +5387,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $kind, array $value)",
-            "withKind(string $kind): MarkupCarve\\Carve\\Ast\\Value\\MetadataValueList",
+            "__construct(array $value)",
             "withValue(array $value): MarkupCarve\\Carve\\Ast\\Value\\MetadataValueList"
         ],
         "properties": [
@@ -5413,8 +5407,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $kind, MarkupCarve\\Carve\\Ast\\Value\\MetadataValueMapValue $value)",
-            "withKind(string $kind): MarkupCarve\\Carve\\Ast\\Value\\MetadataValueMap",
+            "__construct(MarkupCarve\\Carve\\Ast\\Value\\MetadataValueMapValue $value)",
             "withValue(MarkupCarve\\Carve\\Ast\\Value\\MetadataValueMapValue $value): MarkupCarve\\Carve\\Ast\\Value\\MetadataValueMap"
         ],
         "properties": [
@@ -5452,8 +5445,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $kind, float $value)",
-            "withKind(string $kind): MarkupCarve\\Carve\\Ast\\Value\\MetadataValueNumber",
+            "__construct(float $value)",
             "withValue(float $value): MarkupCarve\\Carve\\Ast\\Value\\MetadataValueNumber"
         ],
         "properties": [
@@ -5473,8 +5465,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $kind, string $value)",
-            "withKind(string $kind): MarkupCarve\\Carve\\Ast\\Value\\MetadataValueString",
+            "__construct(string $value)",
             "withValue(string $value): MarkupCarve\\Carve\\Ast\\Value\\MetadataValueString"
         ],
         "properties": [
@@ -5852,7 +5843,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $code, MarkupCarve\\Carve\\Diagnostics\\Severity $severity, MarkupCarve\\Carve\\Diagnostics\\Channel $channel, string $message, ?string $path = NULL, ?MarkupCarve\\Carve\\Diagnostics\\ByteRange $range = NULL, ?string $file = NULL, ?string $foreignType = NULL, ?array $includedBy = NULL, ?int $sourceLine = NULL, ?MarkupCarve\\Carve\\Diagnostics\\Fidelity $fidelity = NULL, ?MarkupCarve\\Carve\\Diagnostics\\Confidence $confidence = NULL)",
+            "__construct(MarkupCarve\\Carve\\Diagnostics\\RecordCode $code, MarkupCarve\\Carve\\Diagnostics\\Severity $severity, MarkupCarve\\Carve\\Diagnostics\\Channel $channel, string $message, ?string $path = NULL, ?MarkupCarve\\Carve\\Diagnostics\\ByteRange $range = NULL, ?string $file = NULL, ?string $foreignType = NULL, ?array $includedBy = NULL, ?int $sourceLine = NULL, ?MarkupCarve\\Carve\\Diagnostics\\Fidelity $fidelity = NULL, ?MarkupCarve\\Carve\\Diagnostics\\Confidence $confidence = NULL)",
             "jsonSerialize(): array",
             "knownCode(): ?MarkupCarve\\Carve\\Diagnostics\\DiagnosticCode"
         ],
@@ -5866,8 +5857,8 @@
             "readonly ?string $foreignType",
             "readonly ?string $path",
             "readonly MarkupCarve\\Carve\\Diagnostics\\Channel $channel",
+            "readonly MarkupCarve\\Carve\\Diagnostics\\RecordCode $code",
             "readonly MarkupCarve\\Carve\\Diagnostics\\Severity $severity",
-            "readonly string $code",
             "readonly string $message"
         ]
     },
@@ -6149,6 +6140,30 @@
         "properties": [
             "readonly ?MarkupCarve\\Carve\\Diagnostics\\ByteRange $range",
             "readonly ?string $file"
+        ]
+    },
+    "MarkupCarve\\Carve\\Diagnostics\\RecordCode": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable",
+            "Stringable"
+        ],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\Diagnostics\\DiagnosticCode|string $code)",
+            "__toString(): string",
+            "jsonSerialize(): string",
+            "known(): ?MarkupCarve\\Carve\\Diagnostics\\DiagnosticCode"
+        ],
+        "properties": [
+            "readonly string $value"
         ]
     },
     "MarkupCarve\\Carve\\Diagnostics\\Severity": {
@@ -9974,12 +9989,12 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $code, string $path, string $message, ?MarkupCarve\\Carve\\Diagnostics\\ByteRange $range = NULL)",
+            "__construct(MarkupCarve\\Carve\\Diagnostics\\RecordCode $code, string $path, string $message, ?MarkupCarve\\Carve\\Diagnostics\\ByteRange $range = NULL)",
             "jsonSerialize(): array"
         ],
         "properties": [
             "readonly ?MarkupCarve\\Carve\\Diagnostics\\ByteRange $range",
-            "readonly string $code",
+            "readonly MarkupCarve\\Carve\\Diagnostics\\RecordCode $code",
             "readonly string $message",
             "readonly string $path"
         ]

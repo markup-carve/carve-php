@@ -46,7 +46,7 @@ final class LeafRoundsTest extends TestCase
             ['type' => 'code', 'value' => 'z'],
         ]));
         self::assertSame("a\n  \\` \\` `z`\n", $result->source);
-        self::assertSame(['field-unspellable'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        self::assertSame(['field-unspellable'], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
     }
 
     public function testTicksPairingInsideCodeSpellingAreEscaped(): void

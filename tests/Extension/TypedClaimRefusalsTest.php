@@ -49,7 +49,7 @@ final class TypedClaimRefusalsTest extends TestCase
     public function testADefinitionWithAParentIsRefusedOutsideThatSlot(): void
     {
         $result = Carve::parseWithDiagnostics("::: inner\nx\n:::\n", $this->parented());
-        $codes = array_map(static fn ($d): array => [$d->code, $d->path, $d->message], $result->diagnostics);
+        $codes = array_map(static fn ($d): array => [$d->code->value, $d->path, $d->message], $result->diagnostics);
 
         self::assertSame(
             [['extension-fallback-rendered', '/children/0', 'Invalid transform of test.inner; the core source node was retained']],
@@ -159,7 +159,7 @@ final class TypedClaimRefusalsTest extends TestCase
         self::assertSame('test.inner', $slots['items'][0]['name']);
         self::assertSame(
             [['extension-fallback-rendered', '/children/0/slots/other/0']],
-            array_map(static fn ($d): array => [$d->code, $d->path], $result->diagnostics),
+            array_map(static fn ($d): array => [$d->code->value, $d->path], $result->diagnostics),
         );
     }
 

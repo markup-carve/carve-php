@@ -22,30 +22,18 @@ final readonly class MetadataValueList extends MetadataValue
     public array $value;
 
     /**
-     * @param string $kind
      * @param array<int, \MarkupCarve\Carve\Ast\Value\MetadataValue> $value
      *
      * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
-    public function __construct(string $kind, array $value)
+    public function __construct(array $value)
     {
-        if ($kind !== 'list') {
-            throw new CarveNodeError(self::class, 'kind', 'Invalid kind');
-        }
-        $this->kind = $kind;
+        $this->kind = 'list';
         if (!array_is_list($value)) {
             throw new CarveNodeError(self::class, 'value', 'Invalid value');
         }
         ListValidator::elements(self::class, 'value', $value, MetadataValue::class);
         $this->value = $value;
-    }
-
-    public function withKind(string $kind): self
-    {
-        return new self(
-            kind: $kind,
-            value: $this->value,
-        );
     }
 
     /**
@@ -54,7 +42,6 @@ final readonly class MetadataValueList extends MetadataValue
     public function withValue(array $value): self
     {
         return new self(
-            kind: $this->kind,
             value: $value,
         );
     }

@@ -74,14 +74,14 @@ final class UnreadTableGroupTest extends TestCase
             ],
         ]));
         self::assertSame("| x |\n", $result->source);
-        $losses = array_map(static fn ($entry): array => [$entry->code, $entry->path], $result->diagnostics);
+        $losses = array_map(static fn ($entry): array => [$entry->code->value, $entry->path], $result->diagnostics);
         self::assertSame([['structure-unspellable', '/children/0/children/0']], $losses);
     }
 
     public function testARowWithNoCellIsReportedOnce(): void
     {
         $html = '<table><thead><tr><th>H</th></tr><tr></tr></thead><tbody><tr><td>a</td></tr></tbody></table>';
-        $codes = array_map(static fn ($entry): string => $entry->code, Carve::importDocument($html)->diagnostics);
+        $codes = array_map(static fn ($entry): string => $entry->code->value, Carve::importDocument($html)->diagnostics);
         self::assertSame(['structure-unspellable'], $codes);
     }
 }

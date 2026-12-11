@@ -87,8 +87,8 @@ final class HtmlImportWriterParityTest extends TestCase
      */
     private static function losses(array $diagnostics): array
     {
-        $losses = array_filter($diagnostics, static fn (Diagnostic $d): bool => str_ends_with($d->code, '-unspellable'));
+        $losses = array_filter($diagnostics, static fn (Diagnostic $d): bool => str_ends_with($d->code->value, '-unspellable'));
 
-        return array_values(array_map(static fn (Diagnostic $d): string => $d->code . ' ' . $d->path, $losses));
+        return array_values(array_map(static fn (Diagnostic $d): string => $d->code->value . ' ' . $d->path, $losses));
     }
 }

@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
@@ -101,7 +102,9 @@ final class ReferenceHrefLosses
                 continue;
             }
             $entries[] = new Diagnostic(
-                'field-unspellable',
+                new RecordCode(
+                    'field-unspellable',
+                ),
                 Severity::Warning,
                 Channel::RenderLoss,
                 'Carve source cannot spell the field href of a link node here',
@@ -153,7 +156,7 @@ final class ReferenceHrefLosses
     private static function nodeLost(array $entries, string $path): bool
     {
         foreach ($entries as $entry) {
-            if (!in_array($entry->code, ['field-unspellable', 'structure-unspellable'], true)) {
+            if (!in_array($entry->code->value, ['field-unspellable', 'structure-unspellable'], true)) {
                 continue;
             }
             $at = $entry->path ?? '';

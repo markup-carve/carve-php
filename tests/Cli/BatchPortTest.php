@@ -79,7 +79,7 @@ final class BatchPortTest extends TestCase
             Carve::render("> > %%%\n> > hidden\n> %%%\n> > after\n"),
         );
         $entries = Carve::lint("> + x\n", Opts::of(['rules' => ['djot-plus-bullet' => 'on']]));
-        $plus = array_values(array_filter($entries, static fn ($entry): bool => $entry->code === 'djot-plus-bullet'));
+        $plus = array_values(array_filter($entries, static fn ($entry): bool => $entry->code->value === 'djot-plus-bullet'));
         $this->assertCount(1, $plus);
         $this->assertSame(2, $plus[0]->range?->startOffset);
     }

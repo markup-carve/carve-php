@@ -558,13 +558,13 @@ trait WriteReferenceAndAttributeChecks
         $lostNodes = [];
         $lostFields = [];
         foreach ($written->diagnostics as $entry) {
-            if ($entry->code === 'writer-refused') {
+            if ($entry->code->value === 'writer-refused') {
                 return $written;
             }
             if (is_string($entry->path) && $entry->path !== '') {
-                if ($entry->code === 'structure-unspellable') {
+                if ($entry->code->value === 'structure-unspellable') {
                     $lostNodes[$entry->path] = true;
-                } elseif ($entry->code === 'field-unspellable') {
+                } elseif ($entry->code->value === 'field-unspellable') {
                     $lostFields[$entry->path] = true;
                 }
             }

@@ -130,6 +130,6 @@ final class HtmlLineBlockCopyBudget7446Test extends TestCase
      */
     private static function codes(ImportResult $result): array
     {
-        return array_column($result->diagnostics, 'code');
+        return $result->codes();
     }
 }

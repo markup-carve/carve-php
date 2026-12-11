@@ -553,7 +553,7 @@ final class NodeRulesB
             return;
         }
         foreach ($c->diagnostics as $index => $entry) {
-            if ($entry->code !== 'platform-issue-reference' && $entry->code !== 'platform-mention-token') {
+            if ($entry->code->value !== 'platform-issue-reference' && $entry->code->value !== 'platform-mention-token') {
                 continue;
             }
             foreach ($prefixes as $prefix) {

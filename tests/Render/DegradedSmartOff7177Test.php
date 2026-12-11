@@ -32,7 +32,7 @@ final class DegradedSmartOff7177Test extends TestCase
 
         $diagnostics = [];
         foreach ($result->diagnostics as $diagnostic) {
-            $diagnostics[] = $diagnostic->code . ' ' . $diagnostic->path;
+            $diagnostics[] = $diagnostic->code->value . ' ' . $diagnostic->path;
         }
 
         return [$result->html, $diagnostics];

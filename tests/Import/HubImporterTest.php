@@ -408,7 +408,7 @@ final class HubImporterTest extends TestCase
     {
         $input = "\x1F\n*[ab]: meaning\n\n{.x}\n";
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
-        $this->assertSame('import-attribute-dropped', $result->diagnostics[0]->code);
+        $this->assertSame('import-attribute-dropped', $result->diagnostics[0]->code->value);
         $this->assertSame(strpos($input, '{.x}'), $result->diagnostics[0]->range?->startOffset);
     }
 
@@ -450,11 +450,11 @@ final class HubImporterTest extends TestCase
         $djot = Carve::importDocument("[closed](hello *a\nb*)\n", ...Opts::import(['from' => 'djot']));
         // carve#7126: the Djot destination is percent-encoded as carve-js does.
         $this->assertSame("[closed](hello%20*ab*)\n", $djot->source);
-        $this->assertSame([], array_map(static fn ($d): string => $d->code, $djot->diagnostics));
+        $this->assertSame([], array_map(static fn ($d): string => $d->code->value, $djot->diagnostics));
 
         $markdown = Carve::importDocument("[foo]: /url '\ntitle\nline1\nline2\n'\n\n[foo]\n", ...Opts::import(['from' => 'markdown']));
         $this->assertSame("[foo](/url \" title line1 line2 \")\n", $markdown->source);
-        $this->assertSame(['import-whitespace-normalized'], array_map(static fn ($d): string => $d->code, $markdown->diagnostics));
+        $this->assertSame(['import-whitespace-normalized'], array_map(static fn ($d): string => $d->code->value, $markdown->diagnostics));
         $this->assertSame('<p><a href="/url" title=" title line1 line2 ">foo</a></p>', Carve::render($markdown->source));
     }
 
@@ -550,7 +550,7 @@ final class HubImporterTest extends TestCase
     {
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
         $this->assertSame($expected, $result->source);
-        $this->assertSame($codes, array_values(array_unique(array_map(static fn ($d): string => $d->code, $result->diagnostics))));
+        $this->assertSame($codes, array_values(array_unique(array_map(static fn ($d): string => $d->code->value, $result->diagnostics))));
     }
 
     /**
@@ -584,7 +584,7 @@ final class HubImporterTest extends TestCase
         $result = Carve::importDocument($input, ...Opts::import(['from' => $from]));
         $this->assertSame($expected, $result->source);
         $losses = array_filter($result->diagnostics, static fn ($d): bool => $d->channel->value !== 'import-assessment');
-        $this->assertSame($codes, array_values(array_unique(array_map(static fn ($d): string => $d->code, $losses))));
+        $this->assertSame($codes, array_values(array_unique(array_map(static fn ($d): string => $d->code->value, $losses))));
     }
 
     public function testCommandLineImportsEachHubFormat(): void

@@ -65,6 +65,6 @@ final class DocumentTransformKindTest extends TestCase
         $result = Carve::renderWithDocumentTransforms("First.\n", [new DocumentTransform('retype', new EngineViewTransform($retype))]);
 
         self::assertSame(Carve::render("First.\n"), $result->html);
-        self::assertSame(['extension-transform-failed'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        self::assertSame(['extension-transform-failed'], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
     }
 }

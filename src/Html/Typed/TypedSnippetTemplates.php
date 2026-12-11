@@ -83,9 +83,9 @@ final class TypedSnippetTemplates
         $written = Writer::writeWithDiagnostics(new Document(array_map($this->plain(...), $run), astVersion: AstVersion::CURRENT));
         foreach ($written->diagnostics as $entry) {
             // A field the template cannot carry degrades the authored definition as a construct in the render.
-            $language = $entry->code === 'field-unspellable' && str_ends_with((string)$entry->path, '/lang');
+            $language = $entry->code->value === 'field-unspellable' && str_ends_with((string)$entry->path, '/lang');
             $this->log->loss(
-                $language ? 'structure-unspellable' : $entry->code,
+                $language ? 'structure-unspellable' : $entry->code->value,
                 'warning',
                 [],
                 $run[0]->pos?->file,

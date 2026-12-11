@@ -187,7 +187,7 @@ $doc = ['type' => 'doc', 'content' => [
 ]];
 $bridge = new ProseMirrorToCarve();
 [$finding] = Carve::lint($bridge->convert($doc));
-assert($finding->code === 'heading-level-skip' && $finding->path === '/children/1');
+assert($finding->code->value === 'heading-level-skip' && $finding->path === '/children/1');
 assert($bridge->pointerFor($finding->path) === '/content/1');
 ```
 

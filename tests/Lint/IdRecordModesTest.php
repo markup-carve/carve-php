@@ -63,7 +63,7 @@ final class IdRecordModesTest extends TestCase
 
         return array_values(array_map(
             static fn ($d): string => $d->message,
-            array_filter($found, static fn ($d): bool => $d->code === $code),
+            array_filter($found, static fn ($d): bool => $d->code->value === $code),
         ));
     }
 }

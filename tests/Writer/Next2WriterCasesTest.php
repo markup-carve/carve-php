@@ -55,7 +55,7 @@ final class Next2WriterCasesTest extends TestCase
             if (isset($expected['carve'])) {
                 self::assertSame($expected['carve'], $result->source, $case['id']);
             }
-            $codes = array_map(static fn ($entry): string => $entry->code, $result->diagnostics);
+            $codes = array_map(static fn ($entry): string => $entry->code->value, $result->diagnostics);
             foreach ($expected['notReported'] ?? [] as $code) {
                 self::assertNotContains($code, $codes, $case['id']);
             }
@@ -87,7 +87,7 @@ final class Next2WriterCasesTest extends TestCase
             Carve::write(Opts::doc($case['tree']));
             self::fail('CC-515 must refuse a decorative field');
         } catch (CarveWriteError $error) {
-            self::assertSame('field-unspellable', $error->diagnostics[0]->code);
+            self::assertSame('field-unspellable', $error->diagnostics[0]->code->value);
             self::assertSame('/children/0/children/0/decorative', $error->diagnostics[0]->path);
         }
     }

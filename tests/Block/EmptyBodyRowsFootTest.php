@@ -33,7 +33,10 @@ final class EmptyBodyRowsFootTest extends TestCase
         self::assertStringContainsString("<thead>\n    <tr><th scope=\"col\">H</th></tr>\n  </thead>\n  <tfoot>", $html);
         self::assertStringNotContainsString('<tbody>', $html);
         self::assertSame("{footer-rows=2 body-rows}\n|= H |\n|= F |\n|= G |\n", Carve::format($source));
-        self::assertNotContains('table-row-count-clamped', array_map(static fn ($entry): string => $entry->code, Carve::lint($source)));
+        self::assertNotContains('table-row-count-clamped', array_map(
+            static fn ($entry): string => $entry->code->value,
+            Carve::lint($source),
+        ));
     }
 
     public function testACountOfAllRowsLeavesNoHead(): void

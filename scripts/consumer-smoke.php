@@ -46,7 +46,7 @@ check(str_contains(Carve::render($tree), '<p>Part.</p>'), 'render tree');
 check(Carve::render("a\n") === '<p>a</p>', 'render source');
 check(Carve::renderWithDiagnostics('{{ x.crv }}')->codes() === ['include-no-resolver', 'include-unresolved'], 'renderWithDiagnostics');
 check(json_decode(Carve::encodeTree(Carve::parse("a\n")), true, 512, JSON_THROW_ON_ERROR)['type'] === 'document', 'encodeTree');
-check(Carve::lint("{#a}\nx\n\n{#a}\ny\n")[0]->code === 'duplicate-id', 'lint');
+check(Carve::lint("{#a}\nx\n\n{#a}\ny\n")[0]->code->value === 'duplicate-id', 'lint');
 check(Carve::includeDependencies($tree)[0]->read === true, 'includeDependencies');
 check(Carve::format("a  \nb\n") === "a\nb\n", 'format');
 check(Carve::formatWithDiagnostics("a\n")->diagnostics === [], 'formatWithDiagnostics');

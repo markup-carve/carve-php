@@ -238,7 +238,7 @@ final class BlocksInlineTest extends TestCase
         $messages = static function (string $source, ExtensionDefinition|Bundle $definition): array {
             $result = Carve::renderWithDiagnostics($source, Opts::of(['extensions' => [$definition->withoutRenderers()]]));
 
-            return array_map(static fn ($d): string => $d->code . ': ' . $d->message, $result->diagnostics);
+            return array_map(static fn ($d): string => $d->code->value . ': ' . $d->message, $result->diagnostics);
         };
         $this->assertSame(
             ['extension-fallback-rendered: Rendered the fallback of the extension "carve.toc", which has no matching renderer'],
@@ -282,7 +282,7 @@ final class BlocksInlineTest extends TestCase
         $this->assertSame('<p><kbd><samp>x</samp></kbd></p>', self::html('[x]{kbd samp}', SemanticSpan::bundle()));
         $this->assertSame('<p><span samp="">x</span></p>', Carve::render('[x]{samp}'));
         $codes = static fn (string $source, array $options = []): array => array_map(
-            static fn ($d): string => $d->code,
+            static fn ($d): string => $d->code->value,
             Carve::lint($source, Opts::of($options)),
         );
         $options = ['extensions' => [SemanticSpan::bundle()]];
@@ -323,7 +323,7 @@ final class BlocksInlineTest extends TestCase
 
         $options = ['extensions' => [$bundle]];
         $codes = static fn (string $source): array => array_map(
-            static fn ($diagnostic): string => $diagnostic->code,
+            static fn ($diagnostic): string => $diagnostic->code->value,
             Carve::lint($source, Opts::of($options)),
         );
         $this->assertNotContains('semantic-attribute-value-ignored', $codes("[a]{q cite=source}\n"));
@@ -339,7 +339,7 @@ final class BlocksInlineTest extends TestCase
         $options = ['extensions' => [$definition]];
         $source = "[x]{q cite=source}\n";
         $this->assertSame('<p><cite><q>x</q></cite></p>', Carve::render($source, Opts::of($options)));
-        $codes = array_map(static fn ($diagnostic): string => $diagnostic->code, Carve::lint($source, Opts::of($options)));
+        $codes = array_map(static fn ($diagnostic): string => $diagnostic->code->value, Carve::lint($source, Opts::of($options)));
         $this->assertContains('semantic-attribute-value-ignored', $codes);
     }
 

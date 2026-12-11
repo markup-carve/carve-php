@@ -38,7 +38,7 @@ final class ClosureRendererReturnTest extends TestCase
 
         self::assertSame("<div class=\"bad\">\n\n</div>", $result->html);
         self::assertCount(1, $result->diagnostics);
-        self::assertSame('extension-renderer-failed', $result->diagnostics[0]->code);
+        self::assertSame('extension-renderer-failed', $result->diagnostics[0]->code->value);
         self::assertSame(
             'the extension x.bad renderer failed: the renderer closure returned string, not an Output\\OutputNode;'
             . ' its fallback is written unresolved',

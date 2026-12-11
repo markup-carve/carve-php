@@ -48,7 +48,7 @@ final class PointersTest extends TestCase
         $bridge = new ProseMirrorToCarve();
         $findings = array_values(array_filter(
             Carve::lint($bridge->convert($doc)),
-            static fn ($finding): bool => $finding->code === 'heading-level-skip',
+            static fn ($finding): bool => $finding->code->value === 'heading-level-skip',
         ));
         $this->assertCount(1, $findings);
         $this->assertSame('/content/2', $bridge->pointerFor((string)$findings[0]->path));
@@ -101,7 +101,7 @@ final class PointersTest extends TestCase
                 if ($finding->path === null) {
                     continue;
                 }
-                $this->assertNotNull($bridge->pointerFor($finding->path), "{$id}: {$finding->code} at {$finding->path}");
+                $this->assertNotNull($bridge->pointerFor($finding->path), "{$id}: {$finding->code->value} at {$finding->path}");
                 $findings++;
             }
         }

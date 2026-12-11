@@ -112,7 +112,7 @@ final class StructuredOutputCasesTest extends TestCase
         $out = [];
         foreach ($diagnostics as $d) {
             if ($d->channel->value === 'render-loss') {
-                $out[] = $d->code . ' ' . $d->severity->value;
+                $out[] = $d->code->value . ' ' . $d->severity->value;
             }
         }
 

@@ -304,7 +304,7 @@ trait CommandOperations
             : TreeEncoder::canonical($migrated['document']);
         fwrite($out, $written . "\n");
         foreach ($migrated['diagnostics'] as $diagnostic) {
-            fwrite($err, 'carve[' . $diagnostic->code . ']: ' . $diagnostic->message . "\n");
+            fwrite($err, 'carve[' . $diagnostic->code->value . ']: ' . $diagnostic->message . "\n");
         }
 
         return [0, null, null];

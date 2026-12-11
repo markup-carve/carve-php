@@ -630,7 +630,7 @@ trait WriteLocalAndUnspelledRepair
             return false;
         }
         foreach ($result->diagnostics as $diagnostic) {
-            if ($diagnostic->code !== 'structure-unspellable') {
+            if ($diagnostic->code->value !== 'structure-unspellable') {
                 return false;
             }
             $node = $tree;

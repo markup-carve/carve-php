@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Inline\Scanner;
 use MarkupCarve\Carve\Writer\Kinds;
@@ -50,7 +51,9 @@ final class AutolinkLosses
     {
         if (Kinds::name($node) === 'autolink' && !$this->spellable($node)) {
             $this->losses[] = new Diagnostic(
-                'structure-unspellable',
+                new RecordCode(
+                    'structure-unspellable',
+                ),
                 Severity::Warning,
                 Channel::RenderLoss,
                 'Carve source cannot spell an autolink node here',

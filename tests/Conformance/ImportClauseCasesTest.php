@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Conformance;
 use BackedEnum;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HtmlParser;
 use MarkupCarve\Carve\Import\ImportInputError;
@@ -228,7 +229,7 @@ final class ImportClauseCasesTest extends TestCase
             }
             if ($found === null) {
                 $out[] = 'missing diagnostic ' . json_encode($entry) . ', got ' . json_encode(array_map(
-                    static fn (Diagnostic $d): string => $d->code,
+                    static fn (Diagnostic $d): string => $d->code->value,
                     $actual,
                 ));
 
@@ -238,9 +239,9 @@ final class ImportClauseCasesTest extends TestCase
         }
         if (($expected['diagnosticsComplete'] ?? false) === true && count($actual) !== count($listed)) {
             $out[] = 'diagnostics: expected ' . count($listed) . ' entries, got '
-                . json_encode(array_map(static fn (Diagnostic $d): string => $d->code, $actual));
+                . json_encode(array_map(static fn (Diagnostic $d): string => $d->code->value, $actual));
         }
-        $codes = array_map(static fn (Diagnostic $d): string => $d->code, $actual);
+        $codes = array_map(static fn (Diagnostic $d): string => $d->code->value, $actual);
         foreach ($expected['notReported'] ?? [] as $code) {
             if (in_array($code, $codes, true)) {
                 $out[] = 'reported ' . $code;
@@ -270,7 +271,7 @@ final class ImportClauseCasesTest extends TestCase
         ];
         foreach ($entry as $field => $value) {
             $actual = $at[$field] ?? $diagnostic->{$field};
-            if (($actual instanceof BackedEnum ? $actual->value : $actual) !== $value) {
+            if (($actual instanceof BackedEnum || $actual instanceof RecordCode ? $actual->value : $actual) !== $value) {
                 return false;
             }
         }

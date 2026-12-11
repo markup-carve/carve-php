@@ -23,7 +23,7 @@ final class DjotNoteAttributes5833Test extends TestCase
         $result = Carve::importDocument("[^m]: m\n\n {.c}\n [^n]: note\n\n more\n\nx[^n][^m]\n", ...Opts::import(['from' => 'djot']));
         $losses = self::losses($result->diagnostics);
         self::assertSame([['import-attribute-dropped', 10, 14]], $losses);
-        $dropped = static fn (Diagnostic $d): bool => $d->code === 'import-attribute-dropped';
+        $dropped = static fn (Diagnostic $d): bool => $d->code->value === 'import-attribute-dropped';
         $entry = array_values(array_filter($result->diagnostics, $dropped))[0];
         self::assertSame('render-loss', $entry->channel->value);
         self::assertSame('footnote', $entry->foreignType);
@@ -78,8 +78,8 @@ final class DjotNoteAttributes5833Test extends TestCase
     {
         $out = [];
         foreach ($diagnostics as $d) {
-            if ($d->code === 'import-attribute-dropped') {
-                $out[] = [$d->code, $d->range?->startOffset, $d->range?->endOffset];
+            if ($d->code->value === 'import-attribute-dropped') {
+                $out[] = [$d->code->value, $d->range?->startOffset, $d->range?->endOffset];
             }
         }
 

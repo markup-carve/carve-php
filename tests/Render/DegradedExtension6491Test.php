@@ -40,7 +40,7 @@ final class DegradedExtension6491Test extends TestCase
     {
         foreach (['comment', 'minimal'] as $profile) {
             $result = Carve::renderWithDiagnostics($source, ...Opts::render(['profile' => $profile]));
-            $diagnostics = array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics);
+            $diagnostics = array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics);
 
             $this->assertSame($html, $result->html, $profile);
             $this->assertSame(['profile-construct-degraded ' . $path], $diagnostics, $profile);

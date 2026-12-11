@@ -108,7 +108,7 @@ final class ApiSchemaTest extends TestCase
                 fn (): InlineExtension => new InlineExtension([], 'x', slots: new NodeSlots(['body' => [new Paragraph([])]])),
                 fn (): Attributes => new Attributes(keyValues: [[17]]),
                 fn (): Attributes => new Attributes(keyValues: [['id', 'x']]),
-                fn (): MetadataRootFields => new MetadataRootFields(['' => new MetadataValueString('string', 'x')]),
+                fn (): MetadataRootFields => new MetadataRootFields(['' => new MetadataValueString('x')]),
                 fn (): MetadataRootFields => new MetadataRootFields(['x' => new Text('not metadata')]),
                 fn (): DocumentData => new DocumentData(['carve.source' => new JsonValue('42')]),
                 fn (): NodeData => new NodeData(['not.namespaced' => new JsonValue('42'), 'bad' => new JsonValue('1')]),
@@ -122,7 +122,7 @@ final class ApiSchemaTest extends TestCase
                 fn (): IncludeNode => new IncludeNode('p', invalid: ['bad']),
                 fn (): IncludeNodeOptions => new IncludeNodeOptions(cols: ['']),
                 fn (): CarveAnnotation => new CarveAnnotation(['']),
-                fn (): ListNodeMarkerOrdered => new ListNodeMarkerOrdered('ordered', OrderedStyle::Decimal, OrderedDelimiter::Period, 1),
+                fn (): ListNodeMarkerOrdered => new ListNodeMarkerOrdered(OrderedStyle::Decimal, OrderedDelimiter::Period, 1),
             ] as $invalid
         ) {
             try {
@@ -133,14 +133,14 @@ final class ApiSchemaTest extends TestCase
             }
         }
         self::assertSame(NodeType::Text, (new Text('ok'))->type());
-        self::assertSame(2, (new ListNodeMarkerOrdered('ordered', OrderedStyle::Decimal, OrderedDelimiter::Period, 2))->start);
+        self::assertSame(2, (new ListNodeMarkerOrdered(OrderedStyle::Decimal, OrderedDelimiter::Period, 2))->start);
         self::assertNotNull((new IncludeNode(
             'p',
             options: new IncludeNodeOptions(code: true),
             caption: new Caption([]),
         ))->caption);
         self::assertSame('42', (new DocumentData(['example.meta' => new JsonValue('42')]))->items['example.meta']->json);
-        $field = new MetadataValueString('string', 'x');
+        $field = new MetadataValueString('x');
         self::assertSame($field, (new MetadataRootFields(['0' => $field]))->items[0]);
     }
 
@@ -203,7 +203,7 @@ final class ApiSchemaTest extends TestCase
     private function sample(array $shape, string $field): object|array|string|float|int|bool
     {
         if ($field === 'marker') {
-            return new ListNodeMarkerBullet('bullet', BulletChar::Hyphen);
+            return new ListNodeMarkerBullet(BulletChar::Hyphen);
         }
         if (isset($shape['const'])) {
             return $shape['const'];

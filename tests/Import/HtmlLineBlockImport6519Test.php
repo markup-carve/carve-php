@@ -15,7 +15,7 @@ final class HtmlLineBlockImport6519Test extends TestCase
         $result = Carve::importDocument($html);
 
         self::assertSame("x /a\\\n{_b_}\nc/\n", $result->source);
-        self::assertSame(['import-whitespace-normalized'], array_column($result->diagnostics, 'code'));
+        self::assertSame(['import-whitespace-normalized'], $result->codes());
         self::assertSame([14], array_column(array_column($result->diagnostics, 'range'), 'startOffset'));
         self::assertSame([15], array_column(array_column($result->diagnostics, 'range'), 'endOffset'));
     }

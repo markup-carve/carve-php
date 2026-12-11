@@ -87,11 +87,15 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
    `InvalidArgumentException` (which it still extends): `option` is the extension's configuration name and `path`
    points at the key, as `/color_swatch/colour`. `new Diagnostics\ByteRange()` refuses a negative start or an end
    before the start with `CarveOptionError` (option `range`) instead of a plain `InvalidArgumentException`.
-8. **Diagnostics.** `Diagnostic::$severity` is a `Severity` enum (`Error`, `Warning`, `Hint`, `Info`),
+8. **Diagnostics.** `Diagnostic::$code` and `SourcePatchDiagnostic::$code` are `RecordCode` values.
+   Compare `$d->code->known()` with a `DiagnosticCode` case for catalog codes, or read `$d->code->value` for the
+   wire string, including an importer's declared extension code. Construct a public entry with
+   `new RecordCode(DiagnosticCode::WriterRefused)` or `new RecordCode('vendor-code')`.
+   Result `codes()` helpers still return the wire strings. `Diagnostic::$severity` is a `Severity` enum (`Error`, `Warning`, `Hint`, `Info`),
    `$channel` a `Channel` enum, and `$fidelity` and `$confidence` are `Fidelity` and `Confidence` enums, all from
    `MarkupCarve\Carve\Diagnostics`. Compare with the case (`$d->channel === Channel::RenderLoss`) or read `->value`
    for the old string. The position is `?ByteRange $range` (`startOffset`, `endOffset`), null where 0.2.0 gave
-   `-1`, and `$includedBy` is a list of `IncludeSite` objects (`file`, `range`). `Diagnostic::knownCode()` gives the
+   `-1`, and `$includedBy` is a list of `IncludeSite` objects (`file`, `range`). `Diagnostic::knownCode()` also gives the
    `DiagnosticCode` case of a catalog code. Diagnostics and result records are `final readonly` and
    `JsonSerializable`: `jsonSerialize()` replaces `toArray()` and the JSON output keeps its 0.2.0 shape.
    The same holds for `PatchOperation`, `ReversibleTreePatch`, `TreeChange`, `Layout`, `LayoutNode`, `LayoutWrap`,
@@ -155,6 +159,9 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
     `Carve::SPEC_VERSION['commit']` becomes `Carve::SPEC_COMMIT`, and
     `in_array(NodeType::Text, Carve::NODE_TYPES['inline'], true)` becomes
     `in_array(NodeType::Text, NodeType::INLINE, true)`. `nodeId()` is gone; read `$node->id`. AST JSON is unchanged.
+    The `kind` value of each `ListNodeMarkerBullet`, `ListNodeMarkerOrdered` and `MetadataValue*` variant is fixed
+    by its class. Omit the old first `kind` argument when constructing one; `withKind()` is removed from these
+    variants. The `kind` property and AST JSON discriminator remain unchanged.
 17. **Command line flags.** The command line takes exactly the flags of `spec/data/cli.json` and the engine flags it
     lists for carve-php (C2-T-003). `carve format` is gone; use `carve fmt`. `--tree` is gone; use `carve ast`, which
     takes the same `--positions` and `--no-positions`. `carve --version` still prints `carve-php X.Y.Z`, the form

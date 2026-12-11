@@ -91,7 +91,7 @@ final class TableCellReportPathTest extends TestCase
     {
         $written = Writer::writeWithDiagnostics(self::cellTree($inlines));
         $this->assertSame($source, $written->source);
-        $this->assertSame($losses, array_map(static fn ($d): string => $d->code . ' ' . $d->path, $written->diagnostics));
+        $this->assertSame($losses, array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $written->diagnostics));
     }
 
     /**
@@ -148,7 +148,7 @@ final class TableCellReportPathTest extends TestCase
         $this->assertSame("| A | < |\n| B | ^ |\n", $written->source);
         $this->assertSame(
             ['field-unspellable /children/0/children/0/children/1/children/1/' . $field],
-            array_map(static fn ($d): string => $d->code . ' ' . $d->path, $written->diagnostics),
+            array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $written->diagnostics),
         );
     }
 }

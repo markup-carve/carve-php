@@ -28,13 +28,13 @@ final class Cap
         $causes = 0;
         $lossCount = 0;
         foreach ($diagnostics as $d) {
-            if (isset(Tables::INCLUDE_CAUSE_CODES[$d->code]) && $causes++ >= $o->includeDiagnostics) {
+            if (isset(Tables::INCLUDE_CAUSE_CODES[$d->code->value]) && $causes++ >= $o->includeDiagnostics) {
                 $suppressed++;
 
                 continue;
             }
             if ($losses && $d->channel === Channel::RenderLoss) {
-                if (isset($o->allowLosses[$d->code])) {
+                if (isset($o->allowLosses[$d->code->value])) {
                     continue;
                 }
                 if ($lossCount++ >= $o->maxLosses) {

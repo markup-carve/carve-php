@@ -18,30 +18,18 @@ final readonly class MetadataValueNumber extends MetadataValue
 
     public float $value;
 
-    public function __construct(string $kind, float $value)
+    public function __construct(float $value)
     {
-        if ($kind !== 'number') {
-            throw new CarveNodeError(self::class, 'kind', 'Invalid kind');
-        }
-        $this->kind = $kind;
+        $this->kind = 'number';
         if (!is_finite($value)) {
             throw new CarveNodeError(self::class, 'value', 'Invalid value');
         }
         $this->value = $value;
     }
 
-    public function withKind(string $kind): self
-    {
-        return new self(
-            kind: $kind,
-            value: $this->value,
-        );
-    }
-
     public function withValue(float $value): self
     {
         return new self(
-            kind: $this->kind,
             value: $value,
         );
     }

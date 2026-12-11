@@ -25,15 +25,11 @@ final readonly class ListNodeMarkerOrdered extends ListNodeMarker
     public ?int $start;
 
     public function __construct(
-        string $kind,
         OrderedStyle $style,
         OrderedDelimiter $delimiter,
         ?int $start = null,
     ) {
-        if ($kind !== 'ordered') {
-            throw new CarveNodeError(self::class, 'kind', 'Invalid kind');
-        }
-        $this->kind = $kind;
+        $this->kind = 'ordered';
         $this->style = $style;
         $this->delimiter = $delimiter;
         if ($start !== null && $start === 1) {
@@ -48,20 +44,9 @@ final readonly class ListNodeMarkerOrdered extends ListNodeMarker
         $this->start = $start;
     }
 
-    public function withKind(string $kind): self
-    {
-        return new self(
-            kind: $kind,
-            style: $this->style,
-            delimiter: $this->delimiter,
-            start: $this->start,
-        );
-    }
-
     public function withStyle(OrderedStyle $style): self
     {
         return new self(
-            kind: $this->kind,
             style: $style,
             delimiter: $this->delimiter,
             start: $this->start,
@@ -71,7 +56,6 @@ final readonly class ListNodeMarkerOrdered extends ListNodeMarker
     public function withDelimiter(OrderedDelimiter $delimiter): self
     {
         return new self(
-            kind: $this->kind,
             style: $this->style,
             delimiter: $delimiter,
             start: $this->start,
@@ -81,7 +65,6 @@ final readonly class ListNodeMarkerOrdered extends ListNodeMarker
     public function withStart(?int $start): self
     {
         return new self(
-            kind: $this->kind,
             style: $this->style,
             delimiter: $this->delimiter,
             start: $start,

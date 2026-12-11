@@ -2196,14 +2196,12 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): ListNodeMarkerBullet`
 - `withChar(BulletChar $char): ListNodeMarkerBullet`
 
 ### `MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): ListNodeMarkerOrdered`
 - `withStyle(OrderedStyle $style): ListNodeMarkerOrdered`
 - `withDelimiter(OrderedDelimiter $delimiter): ListNodeMarkerOrdered`
 - `withStart(?int $start): ListNodeMarkerOrdered`
@@ -2281,35 +2279,30 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): MetadataValueBlocks`
 - `withValue(array $value): MetadataValueBlocks`
 
 ### `MarkupCarve\Carve\Ast\Value\MetadataValueBoolean`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): MetadataValueBoolean`
 - `withValue(bool $value): MetadataValueBoolean`
 
 ### `MarkupCarve\Carve\Ast\Value\MetadataValueInlines`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): MetadataValueInlines`
 - `withValue(array $value): MetadataValueInlines`
 
 ### `MarkupCarve\Carve\Ast\Value\MetadataValueList`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): MetadataValueList`
 - `withValue(array $value): MetadataValueList`
 
 ### `MarkupCarve\Carve\Ast\Value\MetadataValueMap`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): MetadataValueMap`
 - `withValue(MetadataValueMapValue $value): MetadataValueMap`
 
 ### `MarkupCarve\Carve\Ast\Value\MetadataValueMapValue`
@@ -2320,14 +2313,12 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): MetadataValueNumber`
 - `withValue(float $value): MetadataValueNumber`
 
 ### `MarkupCarve\Carve\Ast\Value\MetadataValueString`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): MetadataValueString`
 - `withValue(string $value): MetadataValueString`
 
 ### `MarkupCarve\Carve\Ast\Value\NodeData`
@@ -2451,7 +2442,7 @@ Fields: `Document $tree`, `array $diagnostics`, `string $source`, `int $suppress
 
 Class. One entry of the diagnostics record (C2-A-173). The range is in UTF-8 bytes of the file `file` names, or of the top-level document when `file` is null (C2-N-063).
 
-Fields: `string $code`, `Severity $severity`, `Channel $channel`, `string $message`, `?string $path`, `?ByteRange $range`, `?string $file`, `?string $foreignType`, `?array $includedBy`, `?int $sourceLine`, `?Fidelity $fidelity`, `?Confidence $confidence`.
+Fields: `RecordCode $code`, `Severity $severity`, `Channel $channel`, `string $message`, `?string $path`, `?ByteRange $range`, `?string $file`, `?string $foreignType`, `?array $includedBy`, `?int $sourceLine`, `?Fidelity $fidelity`, `?Confidence $confidence`.
 
 - `knownCode(): ?DiagnosticCode`: The code as a catalog code, or null for a code the catalog does not list.
 - `jsonSerialize(): array`: The JSON shape of the entry (C2-T-020).
@@ -2465,6 +2456,15 @@ Fields: `string $name`, `string $value`.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Diagnostics\RecordCode`
+
+Class.
+
+Fields: `string $value`.
+
+- `known(): ?DiagnosticCode`
+- `jsonSerialize(): string`
 
 ### `MarkupCarve\Carve\Diagnostics\Severity`
 
@@ -2840,7 +2840,7 @@ Fields: `string $name`, `string $value`.
 
 Class. A writer or parse diagnostic of a source patch result (C2-T-066): the patch form `{code, path, startOffset?, endOffset?, message}`, not the diagnostics record of `Diagnostic` (C2-A-173).
 
-Fields: `string $code`, `string $path`, `string $message`, `?ByteRange $range`.
+Fields: `RecordCode $code`, `string $path`, `string $message`, `?ByteRange $range`.
 
 - `jsonSerialize(): array`
 

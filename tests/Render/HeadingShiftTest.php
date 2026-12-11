@@ -106,7 +106,7 @@ final class HeadingShiftTest extends TestCase
                 })),
             ], ...Opts::render($options));
             self::assertSame($html, $result->html);
-            self::assertSame($codes, array_map(static fn ($d) => $d->code, $result->diagnostics));
+            self::assertSame($codes, array_map(static fn ($d) => $d->code->value, $result->diagnostics));
             if ($codes !== []) {
                 self::assertSame('/children/0', $result->diagnostics[0]->path);
                 self::assertSame('The heading shift of 1 raises a heading above level 6.', $result->diagnostics[0]->message);
@@ -200,10 +200,10 @@ final class HeadingShiftTest extends TestCase
         }
         $result = $exporter->export($tree, Opts::of($case['options']));
         self::assertSame($expected['output'], $result->output);
-        $this->codes($expected, array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        $this->codes($expected, array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
         foreach ($expected['diagnostics'] as $item) {
             if (is_array($item) && isset($item['line'])) {
-                $entry = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === $item['code']))[0];
+                $entry = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === $item['code']))[0];
                 $prefix = substr($case['input'], 0, $entry->range?->startOffset);
                 $lineStart = (int)strrpos("\n" . $prefix, "\n");
                 $column = $entry->range?->startOffset - $lineStart + 1;

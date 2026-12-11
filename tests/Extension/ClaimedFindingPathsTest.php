@@ -219,7 +219,7 @@ final class ClaimedFindingPathsTest extends TestCase
     private static function entries(array $diagnostics): array
     {
         return array_values(array_map(
-            static fn (Diagnostic $d): array => [$d->code, $d->path, $d->range?->startOffset, $d->range?->endOffset],
+            static fn (Diagnostic $d): array => [$d->code->value, $d->path, $d->range?->startOffset, $d->range?->endOffset],
             $diagnostics,
         ));
     }

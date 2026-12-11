@@ -301,7 +301,7 @@ trait TreeOperations
         $diagnostics = [];
         foreach ($result['diagnostics'] as $d) {
             $diagnostics[] = [
-                'code' => $d->code,
+                'code' => $d->code->value,
                 'severity' => $d->severity->value,
                 'channel' => $d->channel->value,
                 'path' => $d->path,

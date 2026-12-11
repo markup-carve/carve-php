@@ -56,7 +56,7 @@ final class ParagraphRoleLossTest extends TestCase
         $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [$block]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
-        $this->assertSame($losses, array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics));
+        $this->assertSame($losses, array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics));
     }
 
     /**

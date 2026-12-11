@@ -15,7 +15,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
             $result = Carve::importDocument($html);
             $entry = array_values(array_filter(
                 $result->diagnostics,
-                static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+                static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
             ));
             self::assertCount(1, $entry, $html);
             self::assertSame('#text', $entry[0]->foreignType, $html);
@@ -29,7 +29,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = "<div> \n&amp;<p>after</p></div>";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(2, $entries);
         self::assertSame(['#text', 5, 12], [
@@ -47,7 +47,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
             $html = '<table>' . $text . '<tr><td>x</td></tr></table>';
             $entries = array_values(array_filter(
                 Carve::importDocument($html)->diagnostics,
-                static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+                static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
             ));
             self::assertCount(1, $entries);
             self::assertSame('#text', $entries[0]->foreignType);
@@ -61,7 +61,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = "<table> \nabc<tr><td>x</td></tr></table>";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(2, $entries);
         foreach ($entries as $entry) {
@@ -75,7 +75,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = '<table> a <tr><td>x</td></tr> b <tr><td>y</td></tr></table>';
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['#text', 7, 32], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -87,7 +87,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = '<table> a <tr><td> b </td></tr> b </table>';
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(2, $entries);
         self::assertSame(['#text', 7, 34], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -100,7 +100,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = '<table><script> abc</script> abc<tr><td>x</td></tr></table>';
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['#text', 28, 32], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -112,7 +112,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = '<table><tr><td><table> abc<tr><td>x</td></tr></table></td></tr></table>';
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['#text', 22, 26], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -124,7 +124,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = '<table> a < b<tr><td>x</td></tr></table>';
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['#text', 7, 13], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -134,7 +134,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
     {
         $entries = array_values(array_filter(
             Carve::importDocument('<p>x<br></p>')->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['br', 4, 8], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -146,7 +146,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = '<table> &amp<tr><td>x</td></tr></table>';
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['#text', 7, 12], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -158,7 +158,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = '<table><tr><td>x<tr> abc</table>';
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['#text', 20, 24], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -170,7 +170,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = '<table><script></table> abc</script> abc<tr><td>x</td></tr></table>';
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['#text', 36, 40], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -182,7 +182,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = "before<table> \nabc<tr><td>x</td></tr></table>";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['#text', 0, 18], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -194,7 +194,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = '<article>before<table> &amp; <tr><td>x</td></tr></table></article>';
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['table', 15, 56], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -206,7 +206,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = '<!doctype html><title>x</title> leading <p>x</p>';
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['#text', 32, 40], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -217,7 +217,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = '<p><script>abc</script> x</p>';
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['script', 3, 23], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -228,7 +228,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = "<em>a\nb</em> c \nd";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['#text', 12, 17], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -240,7 +240,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = '<table data-x=">"> abc<tr><td>x</td></tr></table>';
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['#text', 18, 22], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -251,7 +251,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = "<em>a \nb</em> c \nd";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(2, $entries);
         self::assertSame(['#text', 4, 8], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -264,7 +264,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = '<table><script/> abc</script> abc<tr><td>x</td></tr></table>';
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['#text', 29, 33], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -276,7 +276,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = '<table> a <em>z</em> b <tr><td>x</td></tr></table>';
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['#text', 7, 10], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -287,7 +287,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = "x\n<br>y\nz";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
         self::assertSame(['#text', 0, 2], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
@@ -298,7 +298,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         $html = "<em>x\n<br></em> a \nb";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($d): bool => $d->code === 'import-whitespace-normalized',
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(2, $entries);
         self::assertSame(['#text', 4, 6], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);

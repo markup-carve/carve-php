@@ -16,7 +16,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         foreach (["<p>a \nb</p>", "<div><p>a \nb</p></div>", "<blockquote><p>a \nb</p></blockquote>", "<p><em>a \nb</em></p>"] as $html) {
             $entries = array_values(array_filter(
                 Carve::importDocument($html)->diagnostics,
-                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized',
+                static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized',
             ));
             self::assertCount(1, $entries, $html);
             $start = strpos($html, "a \nb");
@@ -33,7 +33,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         foreach ([["<p>a \nb <em>x</em> c \nd</p>", 8], ["<p>a \nb<br>c \nd</p>", 7]] as [$html, $end]) {
             $entries = array_values(array_filter(
                 Carve::importDocument($html)->diagnostics,
-                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                     && $diagnostic->message === 'HTML whitespace around a line ending removed',
             ));
             self::assertCount(1, $entries, $html);
@@ -55,7 +55,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         ) {
             $entries = array_values(array_filter(
                 Carve::importDocument($html)->diagnostics,
-                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                     && $diagnostic->message === 'HTML whitespace around a line ending removed',
             ));
             self::assertSame($expected, array_map(
@@ -74,7 +74,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         $result = Carve::importDocument($html);
         $entries = array_values(array_filter(
             $result->diagnostics,
-            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+            static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                 && $diagnostic->message === 'HTML whitespace around a line ending removed',
         ));
         self::assertCount(1, $entries);
@@ -91,7 +91,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         $html = "<p>a \nb<math><mi>c \nd</mi></math></p>";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+            static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                 && $diagnostic->message === 'HTML whitespace around a line ending removed',
         ));
         self::assertCount(1, $entries);
@@ -107,7 +107,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         $html = "<p>a <math><mi>\nb</mi></math></p>";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+            static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                 && $diagnostic->message === 'HTML whitespace around a line ending removed',
         ));
         self::assertCount(1, $entries);
@@ -123,7 +123,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         $html = "<p>a\n<math><mi> b</mi></math></p>";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+            static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                 && $diagnostic->message === 'HTML whitespace around a line ending removed',
         ));
         self::assertCount(1, $entries);
@@ -139,7 +139,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         foreach (["<p>a <!--x-->\nb</p>", "<p>a <span></span>\nb</p>"] as $html) {
             $entries = array_values(array_filter(
                 Carve::importDocument($html)->diagnostics,
-                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                     && $diagnostic->message === 'HTML whitespace around a line ending removed',
             ));
             self::assertCount(1, $entries, $html);
@@ -161,7 +161,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         ) {
             $entries = array_values(array_filter(
                 Carve::importDocument($html)->diagnostics,
-                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                     && $diagnostic->message === 'HTML whitespace around a line ending removed',
             ));
             self::assertCount(1, $entries, $html);
@@ -191,7 +191,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         $html = "<p>a\n<br>b <!--x-->\nc</p>";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+            static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                 && $diagnostic->message === 'HTML whitespace around a line ending removed',
         ));
         self::assertCount(1, $entries);
@@ -207,7 +207,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         foreach (["<p>a <br>\nb c \nd</p>", "<p>a <img src=x>\nb c \nd</p>"] as $html) {
             $entries = array_values(array_filter(
                 Carve::importDocument($html)->diagnostics,
-                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                     && $diagnostic->message === 'HTML whitespace around a line ending removed',
             ));
             self::assertCount(1, $entries, $html);
@@ -225,7 +225,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         $html = "<p>a <span><br></span>\nb c \nd</p>";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+            static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                 && $diagnostic->message === 'HTML whitespace around a line ending removed',
         ));
         self::assertCount(1, $entries);
@@ -242,7 +242,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         $html = "<p><math><mi>a \nb</mi>c \nd</math></p>";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+            static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                 && $diagnostic->message === 'HTML whitespace around a line ending removed',
         ));
         self::assertCount(1, $entries);
@@ -259,7 +259,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         $html = "<p><em>a \nb</em>c\n<br></p>";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+            static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                 && $diagnostic->message === 'HTML whitespace around a line ending removed',
         ));
         self::assertCount(2, $entries);
@@ -275,7 +275,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         $html = "<p><math><mi>a </mi><mi>\nb</mi></math></p>";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+            static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                 && $diagnostic->message === 'HTML whitespace around a line ending removed',
         ));
         self::assertCount(1, $entries);
@@ -292,7 +292,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         $html = "<p><em>a \nb</em>c <!--x-->\nd</p>";
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+            static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                 && $diagnostic->message === 'HTML whitespace around a line ending removed',
         ));
         self::assertCount(2, $entries);
@@ -314,7 +314,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         ) {
             $entries = array_values(array_filter(
                 Carve::importDocument($html, Opts::of(['rawHtml' => $rawHtml]))->diagnostics,
-                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                     && $diagnostic->message === 'HTML whitespace around a line ending removed',
             ));
             self::assertCount(1, $entries, $html);
@@ -331,7 +331,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         foreach (["<p>a\n<!--x--> b</p>", "<p><math><mi>a\n</mi><mi> b</mi></math></p>"] as $html) {
             $entries = array_values(array_filter(
                 Carve::importDocument($html)->diagnostics,
-                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                     && $diagnostic->message === 'HTML whitespace around a line ending removed',
             ));
             self::assertCount(1, $entries, $html);
@@ -354,7 +354,7 @@ final class HtmlWhitespaceSource6465Test extends TestCase
         ) {
             $entries = array_values(array_filter(
                 Carve::importDocument($html)->diagnostics,
-                static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized'
+                static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized'
                     && $diagnostic->message === 'HTML whitespace around a line ending removed',
             ));
             self::assertCount(1, $entries, $html);

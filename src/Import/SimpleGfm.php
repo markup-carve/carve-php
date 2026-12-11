@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Fidelity;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Import\Hub\InlineBudgetParser;
 use MarkupCarve\Carve\Option\ImportFormat;
@@ -74,7 +75,9 @@ final class SimpleGfm
         };
 
         return new Diagnostic(
-            $code,
+            new RecordCode(
+                $code,
+            ),
             Severity::Info,
             Channel::ImportAssessment,
             $type . ' assessed during GFM import',

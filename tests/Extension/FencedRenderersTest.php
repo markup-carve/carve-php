@@ -46,7 +46,7 @@ final class FencedRenderersTest extends TestCase
             ...Opts::render(['extensions' => [$bundle]] + ($mode === null ? [] : ['mode' => $mode])),
         );
 
-        return array_map(static fn ($d): string => $d->code, $result->diagnostics);
+        return array_map(static fn ($d): string => $d->code->value, $result->diagnostics);
     }
 
     private static function callouts(string $source, ?string $mode = null, ?Bundle $bundle = null): string

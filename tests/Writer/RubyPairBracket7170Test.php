@@ -66,7 +66,7 @@ final class RubyPairBracket7170Test extends TestCase
     {
         $diagnostics = Carve::writeWithDiagnostics(Opts::document($tree))->diagnostics;
 
-        return array_map(static fn ($d): string => $d->code . ' ' . $d->path, $diagnostics);
+        return array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $diagnostics);
     }
 
     /**

@@ -32,7 +32,7 @@ final class IncludeCoreTest extends TestCase
         $this->assertSame('', $unresolved->html);
         $this->assertContains('include-unresolved', $unresolved->codes());
         foreach ($unresolved->diagnostics as $diagnostic) {
-            if ($diagnostic->code === 'include-unresolved') {
+            if ($diagnostic->code->value === 'include-unresolved') {
                 $this->assertSame('error', $diagnostic->severity->value);
             }
         }
@@ -82,7 +82,7 @@ final class IncludeCoreTest extends TestCase
         $resolver = static fn (array $request): array => ['text' => "# A\n\n###### B", 'id' => 'child'];
         $result = Carve::parseWithDiagnostics('{{ child @shift:1 }}', Opts::of(['includes' => $resolver]));
         $this->assertCount(1, $result->diagnostics);
-        $this->assertSame('include-heading-clamp', $result->diagnostics[0]->code);
+        $this->assertSame('include-heading-clamp', $result->diagnostics[0]->code->value);
         $this->assertSame('child', $result->diagnostics[0]->file);
         $this->assertSame('/children/0/children/1', $result->diagnostics[0]->path);
     }

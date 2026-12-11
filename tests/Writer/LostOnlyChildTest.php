@@ -60,6 +60,6 @@ final class LostOnlyChildTest extends TestCase
      */
     private static function shape(array $diagnostics): array
     {
-        return array_map(static fn (Diagnostic $d): array => [$d->code, $d->path], $diagnostics);
+        return array_map(static fn (Diagnostic $d): array => [$d->code->value, $d->path], $diagnostics);
     }
 }

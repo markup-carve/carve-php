@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Diagnostics\TypedDiagnostic;
 use MarkupCarve\Carve\Generated\OptionArrays;
@@ -173,7 +174,14 @@ final class TypedOptionsStageBTest extends TestCase
 
     public function testDiagnosticTypedViewKeepsJsonIdentical(): void
     {
-        $legacy = new Diagnostic('writer-refused', Severity::Warning, Channel::RenderLoss, 'Stopped', '/children/0', new ByteRange(2, 5));
+        $legacy = new Diagnostic(
+            new RecordCode('writer-refused'),
+            Severity::Warning,
+            Channel::RenderLoss,
+            'Stopped',
+            '/children/0',
+            new ByteRange(2, 5),
+        );
         $typed = TypedDiagnostic::fromLegacy($legacy);
 
         self::assertInstanceOf(TypedDiagnostic::class, $typed);
@@ -181,7 +189,7 @@ final class TypedOptionsStageBTest extends TestCase
         self::assertSame(Severity::Warning, $typed->severity);
         self::assertSame(Channel::RenderLoss, $typed->channel);
         self::assertSame($legacy->jsonSerialize(), $typed->jsonSerialize());
-        self::assertNull(TypedDiagnostic::fromLegacy(new Diagnostic('custom', Severity::Warning, Channel::Parse, 'x')));
+        self::assertNull(TypedDiagnostic::fromLegacy(new Diagnostic(new RecordCode('custom'), Severity::Warning, Channel::Parse, 'x')));
         self::assertSame(['writer-refused'], (new LintResult([$legacy]))->codes());
     }
 }

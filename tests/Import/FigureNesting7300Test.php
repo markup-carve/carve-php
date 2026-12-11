@@ -180,7 +180,7 @@ final class FigureNesting7300Test extends TestCase
     {
         $result = Carve::importDocument($html);
 
-        return [$result->source, array_map(static fn ($d): string => $d->code, $result->diagnostics)];
+        return [$result->source, array_map(static fn ($d): string => $d->code->value, $result->diagnostics)];
     }
 
     private static function at(mixed $value, string|int ...$path): mixed

@@ -59,7 +59,7 @@ final class RenderHostContentKindsTest extends TestCase
         );
 
         self::assertSame('<p>A</p>', $result->html);
-        self::assertSame('extension-renderer-failed', $result->diagnostics[0]->code ?? null);
+        self::assertSame('extension-renderer-failed', $result->diagnostics[0]->code->value ?? null);
     }
 
     private function host(): RenderHost

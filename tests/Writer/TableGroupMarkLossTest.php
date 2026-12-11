@@ -71,7 +71,7 @@ final class TableGroupMarkLossTest extends TestCase
     private static function losses(array $tree): array
     {
         return array_map(
-            static fn ($d): array => [$d->code, $d->path],
+            static fn ($d): array => [$d->code->value, $d->path],
             Carve::writeWithDiagnostics(Opts::doc($tree))->diagnostics,
         );
     }

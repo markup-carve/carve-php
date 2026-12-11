@@ -72,7 +72,7 @@ final class AuthoredDestinations7461Test extends TestCase
         $input = "| a |\n|---|\n| [a](/b) <https://a.b/&ouml;> <https://a.b/c> |\n";
         $fidelity = [];
         foreach (Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->diagnostics as $entry) {
-            $fidelity[$entry->code][] = $entry->fidelity?->value;
+            $fidelity[$entry->code->value][] = $entry->fidelity?->value;
         }
         $this->assertSame(['normalized', 'normalized'], $fidelity['markdown-autolink']);
         $this->assertSame(['preserved'], $fidelity['markdown-link']);
@@ -81,7 +81,10 @@ final class AuthoredDestinations7461Test extends TestCase
     private static function imported(string $input, string $from): string
     {
         $result = Carve::importDocument($input, ...Opts::import(['from' => $from]));
-        $losses = preg_grep('/unspellable|refused|denied|dropped/', array_map(static fn ($entry) => $entry->code, $result->diagnostics));
+        $losses = preg_grep('/unspellable|refused|denied|dropped/', array_map(
+            static fn ($entry) => $entry->code->value,
+            $result->diagnostics,
+        ));
         self::assertSame([], array_values($losses ?: []), $input);
 
         return $result->source;

@@ -63,7 +63,7 @@ final class LintRulings20NovemberTest extends TestCase
     {
         $found = [];
         foreach (Carve::lint($source) as $d) {
-            if ($d->code === $code) {
+            if ($d->code->value === $code) {
                 $found[] = [$d->range?->startOffset, $d->range?->endOffset];
             }
         }
@@ -74,7 +74,7 @@ final class LintRulings20NovemberTest extends TestCase
     {
         $messages = [];
         foreach (Carve::lint("> > {.c}\n>\n") as $d) {
-            if ($d->code === 'unattached-block-attribute') {
+            if ($d->code->value === 'unattached-block-attribute') {
                 $messages[] = $d->message;
             }
         }
@@ -86,7 +86,7 @@ final class LintRulings20NovemberTest extends TestCase
     {
         $messages = [];
         foreach (Carve::lint("> {.c}\n>\n> # H\n") as $d) {
-            if ($d->code === 'unattached-block-attribute') {
+            if ($d->code->value === 'unattached-block-attribute') {
                 $messages[] = $d->message;
             }
         }

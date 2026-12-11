@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Diagnostics\Cap;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Extension\DocumentTransform;
 use MarkupCarve\Carve\Extension\EngineViewTransform;
@@ -349,7 +350,9 @@ trait ParseOperations
                 $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $entry['field']);
             }
             $entries[] = new Diagnostic(
-                $entry['code'],
+                new RecordCode(
+                    $entry['code'],
+                ),
                 $severity,
                 Channel::from($entry['channel']),
                 $entry['message'],
@@ -482,7 +485,9 @@ trait ParseOperations
                 $beforeIds = $afterIds;
             } catch (Throwable) {
                 $entries[] = new Diagnostic(
-                    'extension-transform-failed',
+                    new RecordCode(
+                        'extension-transform-failed',
+                    ),
                     Severity::Warning,
                     Channel::RenderLoss,
                     'Document transform failed: ' . $transform->name . '.',

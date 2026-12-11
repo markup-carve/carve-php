@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Message;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use Throwable;
@@ -89,7 +90,7 @@ final class RenderLog
      * @return void
      */
     public function loss(
-        string $code,
+        RecordCode|string $code,
         string $severity,
         array $slots = [],
         ?string $file = null,
@@ -98,6 +99,7 @@ final class RenderLog
         ?string $field = null,
         ?TypedNode $at = null,
     ): void {
+        $code = $code instanceof RecordCode ? $code->value : $code;
         if ($this->held !== [] && !$this->holding) {
             $typed = $node === null && $this->currentNode === null ? $at ?? $this->currentTyped : null;
             $typed === null ? $this->releaseBefore($node ?? $this->currentNode) : $this->releaseBeforeTyped($typed);

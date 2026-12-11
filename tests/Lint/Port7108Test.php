@@ -16,10 +16,10 @@ final class Port7108Test extends TestCase
     {
         $source = "- a\n\n[^f]: t\n[^f]: a\n";
         $found = array_map(
-            static fn ($d): array => [$d->code, $d->range?->startOffset, $d->message],
+            static fn ($d): array => [$d->code->value, $d->range?->startOffset, $d->message],
             array_values(array_filter(
                 Carve::lint($source),
-                static fn ($d): bool => in_array($d->code, ['unused-footnote-definition', 'duplicate-footnote-definition'], true),
+                static fn ($d): bool => in_array($d->code->value, ['unused-footnote-definition', 'duplicate-footnote-definition'], true),
             )),
         );
 
@@ -32,7 +32,7 @@ final class Port7108Test extends TestCase
     public function testUsedDuplicateKeyHasNoUnusedFinding(): void
     {
         $source = "See [^f].\n\n[^f]: first\n[^f]: duplicate\n";
-        $codes = array_map(static fn ($d): string => $d->code, Carve::lint($source));
+        $codes = array_map(static fn ($d): string => $d->code->value, Carve::lint($source));
 
         self::assertNotContains('unused-footnote-definition', $codes);
         self::assertSame(1, count(array_filter($codes, static fn (string $code): bool => $code === 'duplicate-footnote-definition')));

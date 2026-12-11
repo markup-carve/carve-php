@@ -48,7 +48,7 @@ final class ClaimedDivReferencesTest extends TestCase
     public function testReferencesInClaimedDiv(string $source, array $expected): void
     {
         $found = array_map(
-            static fn (Diagnostic $d): string => $d->code . '@' . ($d->range->startOffset ?? -1),
+            static fn (Diagnostic $d): string => $d->code->value . '@' . ($d->range->startOffset ?? -1),
             Carve::lint($source, Opts::of(['extensions' => ['carve.details']])),
         );
 

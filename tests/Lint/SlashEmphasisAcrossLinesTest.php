@@ -31,8 +31,8 @@ final class SlashEmphasisAcrossLinesTest extends TestCase
     {
         $codes = [];
         foreach (Linter::lint($source) as $diagnostic) {
-            if ($diagnostic->code === 'slash-emphasis-across-lines') {
-                $codes[] = $diagnostic->code;
+            if ($diagnostic->code->value === 'slash-emphasis-across-lines') {
+                $codes[] = $diagnostic->code->value;
             }
         }
 

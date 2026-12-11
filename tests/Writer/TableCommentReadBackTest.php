@@ -71,7 +71,7 @@ final class TableCommentReadBackTest extends TestCase
         $result = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         self::assertSame($source, $result->source);
-        self::assertSame($losses, array_map(static fn ($d): array => [$d->code, (string)$d->path], $result->diagnostics));
+        self::assertSame($losses, array_map(static fn ($d): array => [$d->code->value, (string)$d->path], $result->diagnostics));
     }
 
     public function testFootOnlyTableOfTwoRowsIsSpelled(): void

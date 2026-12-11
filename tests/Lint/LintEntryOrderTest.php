@@ -64,7 +64,7 @@ final class LintEntryOrderTest extends TestCase
                 $line = substr_count($before, "\n") + 1;
                 $column = mb_strlen(substr($before, (int)strrpos("\n" . $before, "\n"))) + 1;
 
-                return ($d->file !== null ? $d->file . ' ' : '') . $line . ':' . $column . ' ' . $d->code;
+                return ($d->file !== null ? $d->file . ' ' : '') . $line . ':' . $column . ' ' . $d->code->value;
             },
             Carve::lint($source, Opts::of(['includes' => $resolver])),
         );

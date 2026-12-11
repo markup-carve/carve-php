@@ -136,7 +136,7 @@ final class MarkdownCarriers7244PortTest extends TestCase
     {
         $result = (new MarkdownExporter())->export(Carve::parse($source), Opts::of(['roundtrip' => $roundtrip]));
 
-        return array_map(static fn ($entry): string => $entry->code, $result->diagnostics);
+        return array_map(static fn ($entry): string => $entry->code->value, $result->diagnostics);
     }
 
     /**

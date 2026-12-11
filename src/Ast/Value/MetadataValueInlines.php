@@ -105,17 +105,13 @@ final readonly class MetadataValueInlines extends MetadataValue
     public array $value;
 
     /**
-     * @param string $kind
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $value
      *
      * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
-    public function __construct(string $kind, array $value)
+    public function __construct(array $value)
     {
-        if ($kind !== 'inlines') {
-            throw new CarveNodeError(self::class, 'kind', 'Invalid kind');
-        }
-        $this->kind = $kind;
+        $this->kind = 'inlines';
         if (!array_is_list($value)) {
             throw new CarveNodeError(self::class, 'value', 'Invalid value');
         }
@@ -168,21 +164,12 @@ final readonly class MetadataValueInlines extends MetadataValue
         $this->value = $value;
     }
 
-    public function withKind(string $kind): self
-    {
-        return new self(
-            kind: $kind,
-            value: $this->value,
-        );
-    }
-
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $value
      */
     public function withValue(array $value): self
     {
         return new self(
-            kind: $this->kind,
             value: $value,
         );
     }

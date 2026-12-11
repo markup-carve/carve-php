@@ -28,7 +28,7 @@ final class WriterTicket6729Test extends TestCase
     {
         $source = str_repeat('> ', $quotes) . "- *[x](u)\na `b\n- c` d\n";
         $result = Writer::formatWithDiagnostics($source);
-        $codes = array_map(static fn ($entry): string => $entry->code, $result->diagnostics);
+        $codes = array_map(static fn ($entry): string => $entry->code->value, $result->diagnostics);
 
         self::assertSame($refused ? ['structure-unspellable', 'field-unspellable'] : [], $codes);
         self::assertStringContainsString('- c` d', $result->source);

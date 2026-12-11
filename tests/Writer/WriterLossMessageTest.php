@@ -41,7 +41,7 @@ final class WriterLossMessageTest extends TestCase
 
         $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         $this->assertSame("f\n", $result->source);
-        $this->assertSame('structure-unspellable', $result->diagnostics[0]->code);
+        $this->assertSame('structure-unspellable', $result->diagnostics[0]->code->value);
         $this->assertSame('/children/0', $result->diagnostics[0]->path);
         $this->assertSame('Carve source cannot spell a block_extension node here', $result->diagnostics[0]->message);
     }

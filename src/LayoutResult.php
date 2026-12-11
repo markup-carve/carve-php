@@ -39,7 +39,7 @@ final readonly class LayoutResult implements JsonSerializable
      */
     public function codes(): array
     {
-        return array_map(static fn (Diagnostic $d): string => $d->code, $this->diagnostics);
+        return array_map(static fn (Diagnostic $d): string => $d->code->value, $this->diagnostics);
     }
 
     /**

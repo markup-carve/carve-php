@@ -59,7 +59,7 @@ final class LineBlockLazyCommentTest extends TestCase
         $this->assertSame("::: |\na\n:::\n", $result->source);
         $this->assertSame(
             ['structure-unspellable /children/0/children/0/children/1'],
-            array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics),
+            array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics),
         );
     }
 
@@ -81,7 +81,7 @@ final class LineBlockLazyCommentTest extends TestCase
         $result = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '3.0', 'children' => [$list]]);
         $this->assertContains(
             'structure-unspellable /children/0/children/0/children/0/children/0/children/1',
-            array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics),
+            array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics),
         );
     }
 
@@ -105,7 +105,7 @@ final class LineBlockLazyCommentTest extends TestCase
                 'field-unspellable /children/0/children/0/children/0/children/0/children/1/value',
                 'field-unspellable /children/0/children/0/children/0/children/0/children/2/value',
             ],
-            array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics),
+            array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics),
         );
     }
 

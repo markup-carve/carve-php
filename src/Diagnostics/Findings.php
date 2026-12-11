@@ -78,7 +78,9 @@ final class Findings
                 $includedBy = $chains[$node] ?? null;
             }
             $out[] = new Diagnostic(
-                $code,
+                new RecordCode(
+                    $code,
+                ),
                 Severity::from($severity),
                 Channel::from($channel),
                 $message ?? Message::fill($code),

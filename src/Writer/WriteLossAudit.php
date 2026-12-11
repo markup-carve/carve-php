@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\DocumentData;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
@@ -162,7 +163,7 @@ trait WriteLossAudit
     {
         return array_values(array_filter(
             $diagnostics,
-            fn (Diagnostic $d): bool => isset(self::REFUSING_CODES[$d->code]),
+            fn (Diagnostic $d): bool => isset(self::REFUSING_CODES[$d->code->value]),
         ));
     }
 
@@ -205,7 +206,7 @@ trait WriteLossAudit
         // C2-W-103: formatting keeps parse findings even when the canonical source closes an open construct.
         $parseDiagnostics = array_values(array_filter(
             $parsed->diagnostics,
-            fn (Diagnostic $entry): bool => $entry->code !== 'include-no-resolver',
+            fn (Diagnostic $entry): bool => $entry->code->value !== 'include-no-resolver',
         ));
         // A document of repeated lines writes from one copy of each equal subtree, which bounds its memory.
         $shared = new SharedDocument();
@@ -288,18 +289,18 @@ trait WriteLossAudit
         $structure = false;
         $multilineCode = false;
         foreach ($written->diagnostics as $entry) {
-            if ($entry->code === 'writer-refused') {
+            if ($entry->code->value === 'writer-refused') {
                 return $written;
             }
             $at = (string)$entry->path;
-            $structure = $structure || $entry->code === 'structure-unspellable';
-            if ($entry->code === 'field-unspellable' && str_ends_with($at, '/value')) {
+            $structure = $structure || $entry->code->value === 'structure-unspellable';
+            if ($entry->code->value === 'field-unspellable' && str_ends_with($at, '/value')) {
                 $node = $this->nodeAt($tree, substr($at, 0, -6));
                 $value = $this->nodeRead->string($node, 'value');
                 $multilineCode = $multilineCode || ($this->nodeRead->is($node, NodeType::Code) && is_string($value)
                     && str_contains($value, "\n"));
             }
-            $lost[$at] = ($lost[$at] ?? false) || $entry->code === 'structure-unspellable';
+            $lost[$at] = ($lost[$at] ?? false) || $entry->code->value === 'structure-unspellable';
             for (; $at !== '' && !isset($below[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
                 $below[$at] = true;
             }
@@ -330,7 +331,7 @@ trait WriteLossAudit
     {
         $candidates = [];
         foreach ($written->diagnostics as $at => $entry) {
-            $node = $entry->code === 'structure-unspellable' && $entry->path !== null
+            $node = $entry->code->value === 'structure-unspellable' && $entry->path !== null
                 ? $this->nodeAt($tree, $entry->path) : null;
             if ($node instanceof Text) {
                 $candidates[$at] = $node;
@@ -352,7 +353,9 @@ trait WriteLossAudit
                 continue;
             }
             $diagnostics[$at] = new Diagnostic(
-                'field-unspellable',
+                new RecordCode(
+                    'field-unspellable',
+                ),
                 $entry->severity,
                 $entry->channel,
                 'Carve source cannot spell the ' . $field . ' field of a text node here',

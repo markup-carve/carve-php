@@ -6,13 +6,14 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use ReflectionClass;
 use UnitEnum;
 
 /**
  * The parsed document `format()` writes from where its source repeats itself: without node positions, which the writer
  * does not read there, and with equal subtrees shared as one object, as `SharedTree` shares the array form.
  *
- * Generated AST classes take each public property as the constructor argument of the same name.
+ * Generated AST classes take public properties as constructor arguments, except fixed discriminators.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  *
@@ -39,6 +40,13 @@ final class SharedDocument
      * @var array<int, string> Content keys by object id, for objects this walk returned.
      */
     private array $keys = [];
+
+    /**
+     * Whether each class accepts kind as a constructor argument.
+     *
+     * @var array<class-string, bool>
+     */
+    private array $kindConstructorFields = [];
 
     /**
      * Whether a source repeats enough of itself for shared subtrees to save memory: over three quarters of its bytes
@@ -100,12 +108,35 @@ final class SharedDocument
         $key = hash('xxh128', $key, true);
         if (!isset($this->seen[$key])) {
             $class = $object::class;
+            if (array_key_exists('kind', $fields) && !$this->acceptsKind($class)) {
+                unset($fields['kind']);
+            }
             $shared = new $class(...$fields);
             $this->seen[$key] = $shared;
             $this->keys[spl_object_id($shared)] = $key;
         }
 
         return $this->seen[$key];
+    }
+
+    /**
+     * Whether this generated class takes kind in its constructor.
+     *
+     * @param class-string $class
+     */
+    private function acceptsKind(string $class): bool
+    {
+        if (array_key_exists($class, $this->kindConstructorFields)) {
+            return $this->kindConstructorFields[$class];
+        }
+        $constructor = (new ReflectionClass($class))->getConstructor();
+        foreach ($constructor?->getParameters() ?? [] as $parameter) {
+            if ($parameter->getName() === 'kind') {
+                return $this->kindConstructorFields[$class] = true;
+            }
+        }
+
+        return $this->kindConstructorFields[$class] = false;
     }
 
     /**

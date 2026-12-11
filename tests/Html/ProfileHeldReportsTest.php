@@ -78,7 +78,7 @@ final class ProfileHeldReportsTest extends TestCase
         $this->assertNotNull((new ReadonlyHtml())->ofSource($source, $options, true));
         $this->assertSame($html, $result->html);
         $this->assertSame($entries, array_map(
-            static fn (Diagnostic $d): array => [$d->code, $d->path],
+            static fn (Diagnostic $d): array => [$d->code->value, $d->path],
             $result->diagnostics,
         ));
     }

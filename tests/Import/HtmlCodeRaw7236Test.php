@@ -51,7 +51,7 @@ final class HtmlCodeRaw7236Test extends TestCase
         self::assertSame($source, $result->source);
         self::assertSame($dropped, array_values(array_map(
             static fn ($diagnostic): string => $diagnostic->foreignType ?? '',
-            array_filter($result->diagnostics, static fn ($diagnostic): bool => $diagnostic->code === 'import-element-dropped'),
+            array_filter($result->diagnostics, static fn ($diagnostic): bool => $diagnostic->code->value === 'import-element-dropped'),
         )));
     }
 
@@ -65,7 +65,7 @@ final class HtmlCodeRaw7236Test extends TestCase
         self::assertSame("```\nasecretb\n```\n", $result->source);
         self::assertSame([], array_values(array_filter(
             $result->diagnostics,
-            static fn ($diagnostic): bool => $diagnostic->code === 'import-element-dropped',
+            static fn ($diagnostic): bool => $diagnostic->code->value === 'import-element-dropped',
         )));
     }
 }

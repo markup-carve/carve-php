@@ -51,7 +51,7 @@ final class RefusedSnippetUseTest extends TestCase
             $this->assertSame($html, $result->html);
             $this->assertSame(
                 $records,
-                array_map(static fn ($d): array => [$d->code, (string)$d->path], $result->diagnostics),
+                array_map(static fn ($d): array => [$d->code->value, (string)$d->path], $result->diagnostics),
             );
         }
     }
@@ -70,7 +70,7 @@ final class RefusedSnippetUseTest extends TestCase
             $this->assertSame('<p>leaf loop {{ $v }}</p>', $result->html);
             $this->assertSame(
                 [['snippet-cycle', '/children/0/children/1'], ['profile-construct-degraded', '/children/1']],
-                array_map(static fn ($d): array => [$d->code, (string)$d->path], $result->diagnostics),
+                array_map(static fn ($d): array => [$d->code->value, (string)$d->path], $result->diagnostics),
             );
         }
     }

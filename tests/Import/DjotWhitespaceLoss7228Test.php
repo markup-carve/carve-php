@@ -47,7 +47,7 @@ final class DjotWhitespaceLoss7228Test extends TestCase
         $this->assertSame($source, $result->source);
         $found = array_values(array_filter(
             $result->diagnostics,
-            static fn (Diagnostic $d): bool => $d->code === 'import-whitespace-normalized',
+            static fn (Diagnostic $d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         $this->assertCount(1, $found);
         $this->assertSame(

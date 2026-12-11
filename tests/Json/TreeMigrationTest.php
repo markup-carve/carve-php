@@ -279,7 +279,7 @@ final class TreeMigrationTest extends TestCase
     private static function diagnostic(Diagnostic $d): array
     {
         return [
-            'code' => $d->code,
+            'code' => $d->code->value,
             'severity' => $d->severity->value,
             'channel' => $d->channel->value,
             'path' => (string)$d->path,

@@ -91,7 +91,7 @@ final class ProfileSilentNodeReportTest extends TestCase
         self::assertSame($html, $result->html);
         $got = [];
         foreach ($result->diagnostics as $diagnostic) {
-            self::assertSame('profile-construct-degraded', $diagnostic->code);
+            self::assertSame('profile-construct-degraded', $diagnostic->code->value);
             $before = substr($input, 0, $diagnostic->range?->startOffset);
             $line = substr_count($before, "\n") + 1;
             $column = $diagnostic->range?->startOffset - (int)strrpos("\n" . $before, "\n") + 1;

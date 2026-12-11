@@ -193,7 +193,7 @@ final class TypedTextExportTest extends TestCase
             (new TypedExports())->text($doc, new Options(strictLosses: true), ExportTarget::Plain);
             self::fail('no export error');
         } catch (CarveExportError $error) {
-            self::assertSame(['raw-format-dropped'], array_map(static fn ($d): string => $d->code, $error->diagnostics));
+            self::assertSame(['raw-format-dropped'], array_map(static fn ($d): string => $d->code->value, $error->diagnostics));
         }
     }
 

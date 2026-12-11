@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\Layout;
@@ -82,14 +83,18 @@ trait WriteUnspelledGroupChecks
             $type = $node->type;
             $diagnostics[] = $field === null
                 ? new Diagnostic(
-                    'structure-unspellable',
+                    new RecordCode(
+                        'structure-unspellable',
+                    ),
                     Severity::Warning,
                     Channel::RenderLoss,
                     "Carve source cannot spell a $type node here",
                     $node->path,
                 )
                 : new Diagnostic(
-                    'field-unspellable',
+                    new RecordCode(
+                        'field-unspellable',
+                    ),
                     Severity::Warning,
                     Channel::RenderLoss,
                     "Carve source cannot spell the $field field of a $type node here",

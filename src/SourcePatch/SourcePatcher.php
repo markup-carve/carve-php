@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\SourcePatch;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
@@ -159,7 +161,11 @@ final class SourcePatcher
 
     private function refused(string $message): SourcePatchResult
     {
-        return new SourcePatchResult(SourcePatchStatus::Unresolved, null, [new SourcePatchDiagnostic('writer-refused', '', $message)]);
+        return new SourcePatchResult(
+            SourcePatchStatus::Unresolved,
+            null,
+            [new SourcePatchDiagnostic(new RecordCode(DiagnosticCode::WriterRefused), '', $message)],
+        );
     }
 
     /**

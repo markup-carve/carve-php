@@ -189,7 +189,7 @@ final class IncludeVectorsTest extends TestCase
     {
         $out = [];
         foreach ($diagnostics as $diagnostic) {
-            $row = ['code' => $diagnostic->code];
+            $row = ['code' => $diagnostic->code->value];
             if ($diagnostic->file !== null) {
                 $row['file'] = $diagnostic->file;
             }
@@ -288,7 +288,7 @@ final class IncludeVectorsTest extends TestCase
             $line = substr_count($before, "\n") + 1;
             $at = strrpos($before, "\n");
             $column = mb_strlen($at === false ? $before : substr($before, $at + 1), 'UTF-8') + 1;
-            $row = ['code' => $diagnostic->code];
+            $row = ['code' => $diagnostic->code->value];
             if ($diagnostic->file !== null) {
                 $row['file'] = $diagnostic->file;
             }

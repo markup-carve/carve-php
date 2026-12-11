@@ -67,6 +67,6 @@ final class WriterDefinitionReadBackTest extends TestCase
         $result = Carve::writeWithDiagnostics(Opts::doc($tree));
 
         $this->assertSame("plain z\n\n" . $line, $result->source);
-        $this->assertSame($expected, array_map(fn ($d): array => [$d->code, (string)$d->path], $result->diagnostics));
+        $this->assertSame($expected, array_map(fn ($d): array => [$d->code->value, (string)$d->path], $result->diagnostics));
     }
 }

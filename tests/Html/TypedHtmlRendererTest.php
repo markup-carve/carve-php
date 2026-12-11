@@ -114,7 +114,7 @@ final class TypedHtmlRendererTest extends TestCase
 
         self::assertNotNull((new TypedHtmlRenderer(self::engineOptions(null)))->render($doc));
         self::assertSame(['derived-text-budget'], array_map(
-            static fn ($entry): string => $entry->code,
+            static fn ($entry): string => $entry->code->value,
             Carve::renderWithDiagnostics($doc)->diagnostics,
         ));
         $this->expectException(CarveRenderError::class);
@@ -146,7 +146,7 @@ final class TypedHtmlRendererTest extends TestCase
         $result = Carve::renderWithDiagnostics($source);
 
         self::assertNotNull((new ReadonlyHtml())->ofSource($source, null, true));
-        self::assertSame(['derived-text-budget'], array_map(static fn ($entry): string => $entry->code, $result->diagnostics));
+        self::assertSame(['derived-text-budget'], array_map(static fn ($entry): string => $entry->code->value, $result->diagnostics));
         $expected = EngineOracleFixture::load('TypedHtmlRendererTest/engine')['budget ' . $this->dataName()];
         self::assertSame($expected, hash('sha256', (string)json_encode($result)));
     }

@@ -42,7 +42,7 @@ final class MultilineCodeSpanFenceLineTest extends TestCase
         $result = Writer::formatWithDiagnostics($source);
 
         self::assertSame($expected, $result->source);
-        self::assertSame([], array_map(fn ($d): string => $d->code, $result->diagnostics));
+        self::assertSame([], array_map(fn ($d): string => $d->code->value, $result->diagnostics));
         self::assertTrue(TreeEquality::equal(self::tree($source), self::tree($result->source)), $result->source);
     }
 
@@ -52,7 +52,7 @@ final class MultilineCodeSpanFenceLineTest extends TestCase
         self::assertSame('code', $tree['children'][0]['children'][0]['children'][0]['children'][0]['type'] ?? null);
         $tree['children'][0]['children'][0]['children'][0]['children'][0]['value'] = "a\n```\nb";
 
-        $codes = array_map(fn ($d): string => $d->code, Carve::writeWithDiagnostics(Opts::document($tree))->diagnostics);
+        $codes = array_map(fn ($d): string => $d->code->value, Carve::writeWithDiagnostics(Opts::document($tree))->diagnostics);
 
         self::assertContains('field-unspellable', $codes);
     }
@@ -76,7 +76,10 @@ final class MultilineCodeSpanFenceLineTest extends TestCase
                     $source = $host($head . "\n" . $line . $tick) . "\n";
                     $result = Writer::formatWithDiagnostics($source);
                     self::assertTrue(TreeEquality::equal(self::tree($source), self::tree($result->source)), $source);
-                    self::assertNotContains('field-unspellable', array_map(fn ($d): string => $d->code, $result->diagnostics), $source);
+                    self::assertNotContains('field-unspellable', array_map(
+                        fn ($d): string => $d->code->value,
+                        $result->diagnostics,
+                    ), $source);
                     $variants++;
                 }
             }

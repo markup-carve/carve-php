@@ -87,7 +87,7 @@ final class GfmCensus
         $nodes = [];
         $unknown = false;
         foreach ($diagnostics as $diagnostic) {
-            if (!isset($codes[$diagnostic->code])) {
+            if (!isset($codes[$diagnostic->code->value])) {
                 continue;
             }
             $type = $diagnostic->path === null ? null : $this->typeAt($diagnostic->path);

@@ -63,10 +63,10 @@ final class Fixer
         $headings = [];
         $specials = new FixSpecials($source, $fixable);
         foreach (Carve::lint($source, $typed) as $entry) {
-            if ($entry->code === 'snippet-in-heading-id' && $entry->file === null && $entry->range !== null) {
+            if ($entry->code->value === 'snippet-in-heading-id' && $entry->file === null && $entry->range !== null) {
                 $headings[$entry->range->startOffset] = true;
             }
-            if ($entry->code === 'plus-attach' || $entry->code === 'deprecated-semantic-name-form') {
+            if ($entry->code->value === 'plus-attach' || $entry->code->value === 'deprecated-semantic-name-form') {
                 $edit = $specials->edit($entry);
                 if ($edit !== null) {
                     $edits[] = $edit;
@@ -102,16 +102,16 @@ final class Fixer
     private static function regularEdit(string $source, Diagnostic $entry, array $fixable): ?array
     {
         $range = $entry->range;
-        if (!isset($fixable[$entry->code]) || $range === null || $entry->file !== null) {
+        if (!isset($fixable[$entry->code->value]) || $range === null || $entry->file !== null) {
             return null;
         }
-        $replacement = self::replacement($source, $entry->code, $range);
-        if ($replacement === null || $entry->code === 'djot-plus-bullet' && !self::opensList($source, $range, $replacement)) {
+        $replacement = self::replacement($source, $entry->code->value, $range);
+        if ($replacement === null || $entry->code->value === 'djot-plus-bullet' && !self::opensList($source, $range, $replacement)) {
             return null;
         }
         $start = $range->startOffset;
         $end = $range->endOffset;
-        if ($entry->code === 'heading-closing-hashes') {
+        if ($entry->code->value === 'heading-closing-hashes') {
             $sourceLength = strlen($source);
             while ($start > 0 && ($source[$start - 1] === ' ' || $source[$start - 1] === "\t")) {
                 $start--;
@@ -121,7 +121,7 @@ final class Fixer
             }
         }
 
-        return [$start, $end, $replacement, $entry->code];
+        return [$start, $end, $replacement, $entry->code->value];
     }
 
     private static function opensList(string $source, ByteRange $range, string $replacement): bool

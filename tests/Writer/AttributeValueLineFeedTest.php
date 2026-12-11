@@ -22,7 +22,7 @@ final class AttributeValueLineFeedTest extends TestCase
             $case['expected']['diagnostics'],
             array_map(
                 static fn ($d): array => [
-                    'code' => $d->code,
+                    'code' => $d->code->value,
                     'path' => $d->path,
                     'channel' => $d->channel->value,
                     'severity' => $d->severity->value,
@@ -35,7 +35,7 @@ final class AttributeValueLineFeedTest extends TestCase
             Writer::write($tree);
             self::fail('A source-only write must throw on the attribute loss');
         } catch (CarveWriteError $error) {
-            self::assertSame('field-unspellable', $error->diagnostics[0]->code);
+            self::assertSame('field-unspellable', $error->diagnostics[0]->code->value);
         }
     }
 
@@ -281,6 +281,6 @@ final class AttributeValueLineFeedTest extends TestCase
      */
     private static function entries(WriteResult $result): array
     {
-        return array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics);
+        return array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics);
     }
 }

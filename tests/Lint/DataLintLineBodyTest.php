@@ -57,7 +57,7 @@ final class DataLintLineBodyTest extends TestCase
         try {
             $found = [];
             foreach (Carve::lint($source) as $finding) {
-                if ($finding->code === $rule) {
+                if ($finding->code->value === $rule) {
                     $found[] = $finding->range?->startOffset . '-' . $finding->range?->endOffset . ' ' . $finding->path;
                 }
             }
