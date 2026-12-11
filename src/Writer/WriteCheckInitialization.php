@@ -86,7 +86,21 @@ trait WriteCheckInitialization
             ?? $this->canonicalRepeatedGroups($tree, $layout, $options, $parsed)
             ?? $this->writeCheckedOrdinary($tree, $layout, $options, $parsed);
 
-        return $this->cappedSuppliedPasses($tree, $layout, $options, $parsed, $result) ?? $result;
+        if (
+            $parsed !== null || $result->diagnostics !== [] || !$this->hasBracketCapRisk($result->source)
+            || $this->readsBackAsTree($tree, $result->source, $options)
+        ) {
+            return $result;
+        }
+        $rounds = $this->passesResult($tree, $layout, $options, $parsed);
+        if ($rounds instanceof WriteResult) {
+            return $rounds;
+        }
+        if ($this->readsBackAsTree($tree, $rounds, $options)) {
+            return new WriteResult($rounds, []);
+        }
+
+        return $this->unrepaired($tree, new WriteResult($rounds, []), $options);
     }
 
     /**
@@ -569,40 +583,6 @@ trait WriteCheckInitialization
         }
 
         return new WriteResult($rounds, []);
-    }
-
-    /**
-     * An imported tree has no parsed Carve source to mark a depth-cap risk. Count unmatched written openers before local
-     * settlement; runs across lines or text nodes can fill the reader's stack without any local escape.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Writer\WriteResult $result
-     * @param string|null $parsed
-     */
-    private function cappedSuppliedPasses(
-        Node $tree,
-        ?Layout $layout,
-        array $options,
-        ?string $parsed,
-        WriteResult $result,
-    ): ?WriteResult {
-        if ($parsed !== null || $result->diagnostics !== [] || !$this->hasBracketCapRisk($result->source)) {
-            return null;
-        }
-        if ($this->readsBackAsTree($tree, $result->source, $options)) {
-            return null;
-        }
-        $rounds = $this->passesResult($tree, $layout, $options, $parsed);
-        if ($rounds instanceof WriteResult) {
-            return $rounds;
-        }
-        if ($this->readsBackAsTree($tree, $rounds, $options)) {
-            return new WriteResult($rounds, []);
-        }
-
-        return $this->unrepaired($tree, new WriteResult($rounds, []), $options);
     }
 
     /**
