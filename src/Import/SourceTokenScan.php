@@ -15,7 +15,7 @@ final class SourceTokenScan
     /**
      * @var string
      */
-    private const TERMINAL_TOKEN = '\s+|<!--.*?-->|<![^>]*>|<\?[^>]*>|<\/\s*>'
+    private const TERMINAL_TOKEN = '\s+|<!--.*?-->|<!--(?:(?!-->).)*\z|<![^>]*>|<\?[^>]*>|<\/\s*>'
         . '|<\/(?!body(?=[\s>]))[A-Za-z][A-Za-z0-9:-]*(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 
     /**
@@ -155,7 +155,7 @@ final class SourceTokenScan
     private array $byTag = [];
 
     /**
-     * @var array<int, array{string, int, bool}>
+     * @var array<int, array{string, int, bool, ?string}>
      */
     private array $active = [];
 
@@ -284,7 +284,12 @@ final class SourceTokenScan
         $id = $this->nextId++;
         $this->open[] = [$tag, $id];
         $this->byTag[$tag][] = [$id, $index];
-        $this->active[$id] = [$tag, $index, $tag === 'annotation-xml' && $this->annotationUsesHtml($source)];
+        $this->active[$id] = [
+            $tag,
+            $index,
+            $tag === 'annotation-xml' && $this->annotationUsesHtml($source),
+            $this->foreignNamespace(),
+        ];
         if ($tag === 'svg' || $tag === 'math') {
             $this->foreignCount++;
         }
@@ -338,10 +343,28 @@ final class SourceTokenScan
     private function isIntegrationPoint(?string $tag, int $id): bool
     {
         if ($tag === 'annotation-xml') {
-            return $this->active[$id][2] ?? false;
+            return ($this->active[$id][3] ?? null) === 'math' && $this->active[$id][2];
         }
 
-        return in_array($tag, ['foreignobject', 'desc', 'title', 'mi', 'mo', 'mn', 'ms', 'mtext'], true);
+        $namespace = $this->active[$id][3] ?? null;
+
+        return ($namespace === 'svg' && in_array($tag, ['foreignobject', 'desc', 'title'], true))
+            || ($namespace === 'math' && in_array($tag, ['mi', 'mo', 'mn', 'ms', 'mtext'], true));
+    }
+
+    private function foreignNamespace(): ?string
+    {
+        if ($this->foreignCount === 0) {
+            return null;
+        }
+        for ($i = count($this->open) - 1; $i >= 0; $i--) {
+            $tag = $this->active[$this->open[$i][1]][0] ?? null;
+            if ($tag === 'svg' || $tag === 'math') {
+                return $tag;
+            }
+        }
+
+        return null;
     }
 
     private function annotationUsesHtml(string $source): bool
@@ -369,6 +392,7 @@ final class SourceTokenScan
         if ($this->foreignCount === 0 || (!isset(self::FOREIGN_BREAKOUT[$tag]) && !$this->fontBreaksForeign($tag, $source))) {
             return;
         }
+        $closeStart = $this->pendingForeignCloseStart ?? $offset;
         for ($i = count($this->open) - 1; $i >= 0; $i--) {
             $id = $this->open[$i][1];
             $name = $this->active[$id][0] ?? null;
@@ -379,7 +403,6 @@ final class SourceTokenScan
                 continue;
             }
             $count = count($this->open);
-            $closeStart = $this->pendingForeignCloseStart ?? $offset;
             while ($count-- > $i) {
                 $id = $this->open[$count][1];
                 array_pop($this->open);
@@ -394,10 +417,8 @@ final class SourceTokenScan
                 $this->tokens[$poppedTag][4 * $index + 3] = $closeStart;
                 unset($this->active[$id]);
             }
-            $this->pendingForeignCloseStart = null;
-
-            return;
         }
+        $this->pendingForeignCloseStart = null;
     }
 
     private function fontBreaksForeign(string $tag, string $source): bool

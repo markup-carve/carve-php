@@ -58,6 +58,10 @@ final class HtmlSourceOwnership7113Test extends TestCase
             '<html><body onclick=x>x</body></html><!--c-->', 'import-attribute-dropped', 'body', 6, 30,
         ];
 
+        yield 'body closer before EOF comment' => [
+            '<html><body onclick=x>x</body></html><!-- unterminated', 'import-attribute-dropped', 'body', 6, 30,
+        ];
+
         yield 'body closer before ignored doctype' => [
             '<html><body onclick=x>x</body><!doctype x></html>', 'import-attribute-dropped', 'body', 6, 30,
         ];
@@ -154,6 +158,16 @@ final class HtmlSourceOwnership7113Test extends TestCase
 
         yield 'unmatched foreign closer does not close SVG owner' => [
             '<svg onclick=x><g>t</foo><circle/></svg>', 'import-element-dropped', 'svg', 0, 40,
+        ];
+
+        yield 'nested foreign breakout preserves raw script' => [
+            '<svg><math><div>x</div><script><p onclick=fake></script><p onclick=real>real</p>',
+            'import-attribute-dropped', 'p', 56, 80,
+        ];
+
+        yield 'SVG mi is not a MathML integration point' => [
+            '<svg><mi><div>x</div><script><p onclick=fake></script><p onclick=real>real</p>',
+            'import-attribute-dropped', 'p', 54, 78,
         ];
 
         yield 'ignored table closer in template' => [
