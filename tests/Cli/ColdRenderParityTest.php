@@ -64,4 +64,21 @@ final class ColdRenderParityTest extends TestCase
         self::assertSame('', stream_get_contents($out));
         self::assertSame("carve[usage]: option includes: invalid resolver\n", stream_get_contents($err));
     }
+
+    public function testStrictEmptyDivKeepsTheParseDiagnostic(): void
+    {
+        $in = fopen('php://memory', 'r+');
+        $out = fopen('php://memory', 'r+');
+        $err = fopen('php://memory', 'r+');
+        self::assertIsResource($in);
+        self::assertIsResource($out);
+        self::assertIsResource($err);
+        fwrite($in, ":::\n");
+        rewind($in);
+        self::assertSame(1, Command::main(['--strict', '-'], $in, $out, $err));
+        rewind($out);
+        rewind($err);
+        self::assertSame("<div>\n\n</div>\n", stream_get_contents($out));
+        self::assertSame('', stream_get_contents($err));
+    }
 }
