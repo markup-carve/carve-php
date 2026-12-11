@@ -193,15 +193,19 @@ final class InlineCarriers
         $href = $node->attr('href') ?? '';
         $note = $this->context->notes[str_starts_with($href, '#') ? substr($href, 1) : $href] ?? null;
         $label = $node->attr('data-carve-footnote-label');
-        $omit = ['href', 'role', 'data-footnote-ref', 'data-carve-djot-note-role'];
+        $roleCarrier = $this->context->djotNoteRoleCarrier;
+        $omit = ['href', 'role', 'data-footnote-ref'];
+        if ($roleCarrier !== null) {
+            $omit[] = $roleCarrier;
+        }
         if (self::isGeneratedRefId($node->attr('id'), $href, $node->plain())) {
             $omit[] = 'id';
         }
         $mapped = Attrs::of($node, $this->context, $omit);
-        $authoredRole = $node->attr('data-carve-djot-note-role');
+        $authoredRole = $roleCarrier === null ? null : $node->attr($roleCarrier);
         if ($authoredRole !== null) {
             $attrs = J::attrs($mapped);
-            $attrs['keyValues'] = [...J::pairs($attrs), ['role', $authoredRole]];
+            $attrs['keyValues'] = [...J::pairs($attrs), ['role', Attrs::oneLine($node, $roleCarrier, $authoredRole, $this->context)]];
             $mapped['attrs'] = $attrs;
         }
         if ($note !== null && $note->inline && $label === null) {

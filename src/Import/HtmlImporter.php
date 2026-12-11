@@ -121,6 +121,7 @@ final class HtmlImporter
      * @param bool $sourceForms Internal: the hub's reference forms are authored in its source format.
      * @param string|null $sourceText Internal: the hub's source text, whose length gives the copy budget (C2-M-119).
      * @param bool $referenceTooltips Internal: the Markdown and GFM hub resolves a reference use's title as its tooltip.
+     * @param string|null $djotNoteRoleCarrier Internal: a free carrier name for an authored Djot note-call role.
      *
      * @throws \MarkupCarve\Carve\Import\ImportInputError C2-M-006, or without `ext-dom`.
      * @throws \MarkupCarve\Carve\CarveOptionError ! An option the importer reads has a value it refuses.
@@ -145,6 +146,7 @@ final class HtmlImporter
         bool $sourceForms = false,
         ?string $sourceText = null,
         bool $referenceTooltips = false,
+        ?string $djotNoteRoleCarrier = null,
     ): ImportResult {
         if (!HtmlParser::available()) {
             throw new ImportInputError(
@@ -202,6 +204,7 @@ final class HtmlImporter
         $context->referenceTooltips = $referenceTooltips;
         $context->commentEmptyTerms = $commentEmptyTerms;
         $context->djotImageAlt = $djotImageAlt;
+        $context->djotNoteRoleCarrier = $djotNoteRoleCarrier;
         $context->nodeBudget = $nodeBudget;
         self::fragmentWrapperAttributes($html, $context);
         Notes::collect($root->children, $context);
