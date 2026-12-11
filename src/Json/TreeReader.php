@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Writer\HeapPages;
+use ReflectionFunction;
 use stdClass;
 use function array_key_exists;
 use function count;
@@ -169,7 +170,7 @@ final class TreeReader
         if (
             !is_string($tree['type'] ?? null) || !isset(self::DOCUMENT_TYPE[$tree['type']])
             || isset($tree['extensions']) || $options !== [] || TreeDepth::exceeds($tree)
-            || !self::validUtf8Tree($tree)
+            || !$this->validUtf8EncodedTree($tree)
         ) {
             return $this->documentViaJson($tree, $options);
         }
@@ -319,7 +320,7 @@ final class TreeReader
      *
      * @param array<string, DecodedValue> $tree
      */
-    private static function validUtf8Tree(array $tree): bool
+    private function validUtf8Tree(array $tree): bool
     {
         $pending = [$tree];
         while ($pending !== []) {
@@ -339,6 +340,18 @@ final class TreeReader
         }
 
         return true;
+    }
+
+    /**
+     * PHP accepts recursive arrays here; PHPStan's mbstring stub only types arrays of scalar values. A decoded
+     * JSON object makes mb_check_encoding return false, so scan its strings in that case.
+     *
+     * @param array<string, DecodedValue> $tree
+     */
+    private function validUtf8EncodedTree(array $tree): bool
+    {
+        return (new ReflectionFunction('mb_check_encoding'))->invoke($tree, 'UTF-8') === true
+            || $this->validUtf8Tree($tree);
     }
 
     /**

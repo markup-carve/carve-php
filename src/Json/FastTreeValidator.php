@@ -29,6 +29,27 @@ final class FastTreeValidator
     private const DOCUMENT_TYPE = ['document' => true];
 
     /**
+     * The common text node.
+     *
+     * @var array<string, true>
+     */
+    private const TEXT_TYPE = ['text' => true];
+
+    /**
+     * The common break node.
+     *
+     * @var array<string, true>
+     */
+    private const BREAK_TYPE = ['soft_break' => true];
+
+    /**
+     * The node with a mode exclusion.
+     *
+     * @var array<string, true>
+     */
+    private const SNIPPET_USE_TYPE = ['snippet_use' => true];
+
+    /**
      * @var array<string, true>
      */
     private const ROLE_PARAGRAPH = ['paragraph' => true];
@@ -132,6 +153,12 @@ final class FastTreeValidator
     private function node(stdClass|array $node, string $path = ''): bool
     {
         if (is_array($node)) {
+            if (is_string($node['type'] ?? null) && isset(self::TEXT_TYPE[$node['type']]) && $this->plainTextArray($node)) {
+                return true;
+            }
+            if (is_string($node['type'] ?? null) && isset(self::BREAK_TYPE[$node['type']]) && $this->plainBreakArray($node)) {
+                return true;
+            }
             $node = (object)$node;
         }
         $type = $node->type ?? null;
@@ -185,11 +212,36 @@ final class FastTreeValidator
             && ($count === 2 || ($count === 3 && isset($node->pos) && $this->position($node->pos)));
     }
 
+    /**
+     * The common text shape without a temporary object.
+     *
+     * @param array<array-key, DecodedValue> $node
+     */
+    private function plainTextArray(array $node): bool
+    {
+        $count = count($node);
+
+        return is_string($node['value'] ?? null)
+            && ($count === 2 || ($count === 3 && isset($node['pos']) && $this->position($node['pos'])));
+    }
+
     private function plainBreak(stdClass $node): bool
     {
         $count = count(get_object_vars($node));
 
         return $count === 1 || ($count === 2 && isset($node->pos) && $this->position($node->pos));
+    }
+
+    /**
+     * The common break shape without a temporary object.
+     *
+     * @param array<array-key, DecodedValue> $node
+     */
+    private function plainBreakArray(array $node): bool
+    {
+        $count = count($node);
+
+        return $count === 1 || ($count === 2 && isset($node['pos']) && $this->position($node['pos']));
     }
 
     private function object(stdClass $value, stdClass $schema, ?string $nodeField = null, string $path = ''): bool
@@ -373,10 +425,19 @@ final class FastTreeValidator
      */
     private function nodeListItem(stdClass|array $item, array $types, stdClass $rule, string $path): bool
     {
-        $node = is_array($item) ? (object)$item : $item;
+        $type = is_array($item) ? $item['type'] ?? null : $item->type ?? null;
+        if (is_array($item) && is_string($type) && isset(self::TEXT_TYPE[$type]) && isset($types['text']) && $this->plainTextArray($item)) {
+            return true;
+        }
+        if (
+            is_array($item) && is_string($type) && isset(self::BREAK_TYPE[$type])
+            && isset($types['soft_break']) && $this->plainBreakArray($item)
+        ) {
+            return true;
+        }
 
-        return is_string($node->type ?? null) && isset($types[$node->type])
-            && $this->allowedMode($node, $rule) && $this->node($node, $path);
+        return is_string($type) && isset($types[$type])
+            && $this->allowedMode($item, $type, $rule) && $this->node($item, $path);
     }
 
     /**
@@ -489,13 +550,22 @@ final class FastTreeValidator
         return $this->nodeLists[$id] = $types;
     }
 
-    private function allowedMode(stdClass $node, stdClass $items): bool
+    /**
+     * Check the snippet-use exclusion for either decoded representation.
+     *
+     * @param \stdClass|array<array-key, DecodedValue> $node
+     * @param string $type
+     * @param \stdClass $items
+     */
+    private function allowedMode(stdClass|array $node, string $type, stdClass $items): bool
     {
-        if (!isset($items->not) || ($node->type ?? null) !== 'snippet_use') {
+        if (!isset($items->not) || !isset(self::SNIPPET_USE_TYPE[$type])) {
             return true;
         }
 
-        return ($node->mode ?? null) !== ($items->not->properties->mode->const ?? null);
+        $mode = is_array($node) ? $node['mode'] ?? null : $node->mode ?? null;
+
+        return $mode !== ($items->not->properties->mode->const ?? null);
     }
 
     private function position(mixed $value): bool
