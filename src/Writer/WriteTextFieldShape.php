@@ -24,6 +24,9 @@ trait WriteTextFieldShape
             }
             $end = strrpos($entry->path, '/');
             $path = $end === false ? '' : substr($entry->path, 0, $end);
+            if (substr($entry->path, $end + 1) === 'value') {
+                continue;
+            }
             $node = $this->nodeAt($tree, $path);
             if ($node instanceof Text && $node->value === '') {
                 $candidates[$at] = [$path, $node];
