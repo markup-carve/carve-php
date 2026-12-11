@@ -6520,6 +6520,25 @@
             "readonly string $value"
         ]
     },
+    "MarkupCarve\\Carve\\Extension\\DefaultAttributes": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\Ast\\NodeType $type, MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Ast\\NodeType $type",
+            "readonly MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs"
+        ]
+    },
     "MarkupCarve\\Carve\\Extension\\Details": {
         "kind": "class",
         "modifiers": [
@@ -7379,7 +7398,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "static defaultAttributes(array $defaults): MarkupCarve\\Carve\\Extension\\Bundle",
+            "static defaultAttributes(MarkupCarve\\Carve\\Extension\\DefaultAttributes ...$defaults): MarkupCarve\\Carve\\Extension\\Bundle",
             "static inlineFootnotesToParentheses(): MarkupCarve\\Carve\\Extension\\Bundle",
             "static tabNormalize(int $width = 2): MarkupCarve\\Carve\\Extension\\Bundle"
         ],

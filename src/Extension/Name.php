@@ -6,10 +6,13 @@ namespace MarkupCarve\Carve\Extension;
 
 use BackedEnum;
 use Closure;
+use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Output\Attribute;
@@ -52,7 +55,6 @@ enum Name: string
         'code_group' => [CodeGroup::class, 'bundle'],
         'color_swatch' => [ColorSwatch::class, 'bundle'],
         'd2' => [FencedRender::class, 'd2'],
-        'default_attributes' => [Transforms::class, 'defaultAttributes'],
         'details' => [Details::class, 'bundle'],
         'external_links' => [Navigation::class, 'externalLinks'],
         'fenced_render' => [FencedRender::class, 'bundle'],
@@ -138,6 +140,7 @@ enum Name: string
             self::Plantuml => $this->plantuml($options),
             self::ImgFence => $this->imgFence($options),
             self::Wikilinks => $this->wikilinks($options),
+            self::DefaultAttributes => $this->defaultAttributes($options),
             default => $this->bind($options),
         };
     }
@@ -290,6 +293,66 @@ enum Name: string
         }
 
         return Tabs::bundle($mode ?? TabsMode::Css);
+    }
+
+    /**
+     * `defaults` maps a node type to its attributes, `class` to space-separated classes:
+     * `{defaults: {table: {class: table}}}`.
+     *
+     * @param array<string, OptionValue> $options
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     *
+     * @return \MarkupCarve\Carve\Extension\Bundle
+     */
+    private function defaultAttributes(array $options): Bundle
+    {
+        $this->acceptKeys($options, ['defaults']);
+        $defaults = $options['defaults']
+            ?? throw $this->refused('Carve extension "default_attributes" needs the option "defaults".', 'defaults');
+        if (!is_array($defaults)) {
+            throw $this->refused('default_attributes defaults must map node types to attributes.', 'defaults');
+        }
+        $entries = [];
+        foreach ($defaults as $type => $attrs) {
+            if (!is_array($attrs) || $attrs === [] || array_filter($attrs, 'is_string') !== $attrs) {
+                throw $this->refused(sprintf('default_attributes "%s" must map to string attributes.', $type), 'defaults');
+            }
+            $entries[] = $this->defaultEntry((string)$type, $attrs);
+        }
+
+        return Transforms::defaultAttributes(...$entries);
+    }
+
+    /**
+     * @param string $type
+     * @param array<array-key, string> $attrs
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     */
+    private function defaultEntry(string $type, array $attrs): DefaultAttributes
+    {
+        $nodeType = NodeType::tryFrom($type)
+            ?? throw $this->refused(sprintf('default_attributes "%s" is no node type.', $type), 'defaults');
+        $classes = [];
+        $pairs = [];
+        foreach ($attrs as $name => $value) {
+            if ($name === 'class') {
+                $split = array_filter(explode(' ', $value), static fn (string $class): bool => $class !== '');
+                array_push($classes, ...array_values($split));
+            } elseif ($name !== 'id') {
+                $pairs[] = [(string)$name, $value];
+            }
+        }
+        $id = $attrs['id'] ?? null;
+        try {
+            return new DefaultAttributes(
+                $nodeType,
+                new Attributes(is_string($id) ? $id : null, $classes === [] ? null : $classes, $pairs === [] ? null : $pairs),
+            );
+        } catch (InvalidArgumentException $e) {
+            throw $this->refused(sprintf('default_attributes "%s": %s.', $type, $e->getMessage()), 'defaults');
+        }
     }
 
     /**

@@ -508,6 +508,7 @@ typed values instead of arrays and strings.
 | `$claim->quotes[0]`, `$claim->quotes[4]` | `$claim->quotes?->openDouble`, `$claim->apostrophe` (`QuoteGlyphs` has no `toArray()`) |
 | `Citations::bundle('author-date')`, `Citations::MODES` | `Citations::bundle(CitationMode::AuthorDate)`; `MODES` is gone, `CitationMode::cases()` lists the modes |
 | `FencedRender::bundle(..., contentMode: 'json')` | `contentMode: FenceContent::Json` |
+| `Transforms::defaultAttributes(['heading' => ['class' => 'h']])` | `Transforms::defaultAttributes(new DefaultAttributes(NodeType::Heading, new Attributes(classes: ['h'])))` |
 | `SvgSanitizer::sanitize($svg, ['allowLinks' => true])`, `SvgSanitizeOptions::fromArray()` | `SvgSanitizer::sanitize($svg, new SvgSanitizeOptions(allowLinks: true))`; `urlPolicy` is a `Option\UrlPolicy`; the result is an `SvgSanitizeResult` (`svg`, `ok`) |
 | `Navigation::headingPermalinks()`, `headingNumbers()`, `headingReference()`, `externalLinks()`, `linkPolicy()`, `autolink()`, `tableOfContents()`, `tocPlacement()` returning an `ExtensionDefinition` | each returns a `Bundle`; pass it in `extensions` as before |
 | `headingNumbers(crossref: 'number-title')` | `crossref: CrossReference::NumberTitle` (`Number`, `NumberTitle`, `Title`) |

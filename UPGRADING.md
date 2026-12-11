@@ -245,6 +245,24 @@ These changes land with the freeze of the extension host in 0.2.1.
   $close = $claim->quotes?->closeDouble ?? '"';
   $apostrophe = $claim->apostrophe ?? "'";
   ```
+- **`Transforms::defaultAttributes()` takes typed entries.** Each entry is an `Extension\DefaultAttributes` of a
+  `NodeType` and the `Ast\Value\Attributes` to merge under the authored ones. The configuration name
+  `default_attributes` of `Extension\Name::create()` keeps its map form and refuses an unknown node type with
+  `CarveOptionError`.
+
+  ```php
+  // Before
+  Transforms::defaultAttributes(['heading' => ['class' => 'h', 'data-a' => '1']]);
+
+  // After
+  use MarkupCarve\Carve\Ast\NodeType;
+  use MarkupCarve\Carve\Ast\Value\Attributes;
+  use MarkupCarve\Carve\Extension\DefaultAttributes;
+
+  Transforms::defaultAttributes(
+      new DefaultAttributes(NodeType::Heading, new Attributes(classes: ['h'], keyValues: [['data-a', '1']])),
+  );
+  ```
 - **`Ast\Enum\CitationMode` is `Ast\Enum\CitationForm`.** The AST field `Citation::$mode` (`AuthorInText`,
   `SuppressAuthor`) keeps its cases under the new name, so it no longer shares a short name with the render style
   `Extension\CitationMode` (`Numbered`, `AuthorDate`) that `Citations::bundle()` takes:

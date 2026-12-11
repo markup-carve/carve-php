@@ -352,6 +352,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Extension\MathBlock' => 'extension',
         'MarkupCarve\Carve\Extension\CodeGroup' => 'extension',
         'MarkupCarve\Carve\Extension\CodeCallouts' => 'extension',
+        'MarkupCarve\Carve\Extension\DefaultAttributes' => 'extension',
         'MarkupCarve\Carve\Extension\Details' => 'extension',
         'MarkupCarve\Carve\Extension\Spoiler' => 'extension',
         'MarkupCarve\Carve\Extension\ListTable' => 'extension',

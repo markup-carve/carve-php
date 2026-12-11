@@ -3504,6 +3504,10 @@ Class. `<n>` markers that end a code line become callout bubbles, and a followin
 
 - `static bundle(): Bundle`
 
+### `MarkupCarve\Carve\Extension\DefaultAttributes`
+
+Class. One entry of `Transforms::defaultAttributes()`: the attributes every node of `$type` gets under its authored ones. Each class is added, the id sets a missing id, and each key-value pair a missing key.
+
 ### `MarkupCarve\Carve\Extension\Details`
 
 Class. `::: details "Title"` as a native disclosure (`carve.details`); static mode writes it expanded.
@@ -3553,7 +3557,7 @@ Class. Locale quote glyphs for smart typography (`carve.smartQuotes`); the `smar
 
 Class. The standard document transforms (C2-X-053): each returns a bundle with one transform and no definitions; pass `$bundle->transforms()` to `Carve::renderWithDocumentTransforms()`.
 
-- `static defaultAttributes(array $defaults): Bundle`: Default attributes per node type, merged under the authored ones: `class` adds classes, `id` sets a missing id, any other key a missing pair.
+- `static defaultAttributes(DefaultAttributes ...$defaults): Bundle`: Default attributes per node type, merged under the authored ones: each class is added, the id sets a missing id, each key-value pair a missing key. Entries for one type apply in the order given.
 - `static tabNormalize(int $width = 2): Bundle`: Replaces each tab in code blocks and code spans with `$width` spaces.
 - `static inlineFootnotesToParentheses(): Bundle`: Writes each inline footnote as its content in parentheses after a space, for targets without notes.
 
