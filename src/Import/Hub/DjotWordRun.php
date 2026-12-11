@@ -12,6 +12,7 @@ use Djot\Node\Inline\Span;
 use Djot\Node\Inline\Text;
 use Djot\Node\Node;
 
+/** @internal */
 final class DjotWordRun
 {
     public function __construct(
