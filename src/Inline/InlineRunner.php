@@ -69,14 +69,14 @@ final class InlineRunner
             if ($node->lines !== null) {
                 $this->leaf($node, $bits);
             }
-            $hard = $bits & Scanner::HARD_BREAKS;
+            $hard = $bits & InlineSyntax::HARD_BREAKS;
             $caption = null;
             if ($node->f !== []) {
                 $hard = $this->slots($node, $hard);
                 $caption = $node->f['caption'] ?? null;
             }
             if ($blockChildren !== null) {
-                $child = $node->kind === NodeType::Caption ? $hard | Scanner::CAPTION : $hard;
+                $child = $node->kind === NodeType::Caption ? $hard | InlineSyntax::CAPTION : $hard;
                 foreach ($blockChildren as $kid) {
                     $nodes[$top] = $kid;
                     $modes[$top++] = $child;
@@ -100,7 +100,8 @@ final class InlineRunner
     private function leaf(Node $node, int $bits): void
     {
         $kind = $node->kind;
-        $mode = $bits | ($kind === NodeType::Line ? Scanner::LINE_BLOCK : 0) | ($kind === NodeType::CellParagraph ? Scanner::CELL : 0);
+        $mode = $bits | ($kind === NodeType::Line ? InlineSyntax::LINE_BLOCK : 0)
+        | ($kind === NodeType::CellParagraph ? InlineSyntax::CELL : 0);
         if (isset($node->layout['wrapAt'])) {
             $node->children = (new EngineInlines())->of(self::wrappedCell($this->source, $node, $this->context, $mode));
             $node->lines = null;
@@ -157,7 +158,7 @@ final class InlineRunner
     {
         $attrs = $node->attrs();
         if ($node->kind === NodeType::Div && $attrs instanceof Attrs && in_array('hardbreaks', $attrs->classes, true)) {
-            $hard = Scanner::HARD_BREAKS;
+            $hard = InlineSyntax::HARD_BREAKS;
         }
         $title = $node->f['title'] ?? null;
         if ($title instanceof Node) {
@@ -208,7 +209,7 @@ final class InlineRunner
 
         return $node->kind === NodeType::CodeBlock
             ? self::plainTitle($s, $lines)
-            : self::parse($s, $lines, $ctx, $depth, $hard ? Scanner::HARD_BREAKS : 0);
+            : self::parse($s, $lines, $ctx, $depth, $hard ? InlineSyntax::HARD_BREAKS : 0);
     }
 
     /**
@@ -225,12 +226,12 @@ final class InlineRunner
     public static function parse(string $s, array $spans, InlineContext $ctx, int $depth = 0, int $mode = 0): array
     {
         // The plain paths of `builders()`, made as engine nodes without a builder to convert.
-        if (($mode & Scanner::CELL) === 0 && count($spans) === 2) {
+        if (($mode & InlineSyntax::CELL) === 0 && count($spans) === 2) {
             $value = $ctx->plainRun($s, $spans[0], $spans[1]);
             if ($value !== null) {
                 return $value === '' ? [] : [(new EngineLeaves())->text($value, $spans[0], $spans[0] + strlen($value))];
             }
-        } elseif (($mode & Scanner::CELL) === 0 && $depth === 0 && count($spans) > 2 && $ctx->abbreviations === []) {
+        } elseif (($mode & InlineSyntax::CELL) === 0 && $depth === 0 && count($spans) > 2 && $ctx->abbreviations === []) {
             $plain = self::plainLines($s, $spans, $mode, new EngineLeaves());
             if ($plain !== null) {
                 return $plain;
@@ -261,12 +262,12 @@ final class InlineRunner
         int $mode = 0,
         ?InlineCloser $closer = null,
     ): array {
-        if (($mode & Scanner::CELL) !== 0 && count($spans) > 2) {
+        if (($mode & InlineSyntax::CELL) !== 0 && count($spans) > 2) {
             // Fragments join their texts in place, on builders.
             return self::cellFragments($s, $spans, $ctx, $depth, $mode);
         }
         if (
-            ($mode & Scanner::CELL) !== 0 && $depth === 0 && count($spans) === 2 && $ctx->abbreviations === []
+            ($mode & InlineSyntax::CELL) !== 0 && $depth === 0 && count($spans) === 2 && $ctx->abbreviations === []
             && isset($s[$spans[0]]) && str_contains('`*/', $s[$spans[0]])
         ) {
             $single = self::singleToken($s, $spans[0], $spans[1], $closer);
@@ -292,7 +293,7 @@ final class InlineRunner
             return [];
         }
         $len = strlen($t);
-        if ($ctx->abbreviations === [] && strcspn($t, Scanner::SPECIALS) === $len && !Finisher::replaces($t)) {
+        if ($ctx->abbreviations === [] && strcspn($t, InlineSyntax::SPECIALS) === $len && !Finisher::replaces($t)) {
             $start = $content->src(0);
             $end = $content->src($len);
 
@@ -350,7 +351,7 @@ final class InlineRunner
         if (!ctype_alnum($inner[0]) || !ctype_alnum($inner[-1])) {
             return null;
         }
-        if (strcspn($inner, Scanner::SPECIALS . Tables::SMART_TRIGGERS) !== strlen($inner)) {
+        if (strcspn($inner, InlineSyntax::SPECIALS . Tables::SMART_TRIGGERS) !== strlen($inner)) {
             return null;
         }
         if ($closer !== null) {
@@ -382,11 +383,11 @@ final class InlineRunner
      */
     private static function plainLines(string $s, array $spans, int $mode, InlineLeaves $leaves): ?array
     {
-        $hard = ($mode & Scanner::HARD_BREAKS) !== 0;
+        $hard = ($mode & InlineSyntax::HARD_BREAKS) !== 0;
         $out = [];
         $end = -1;
         $n = count($spans);
-        $specials = Scanner::SPECIALS . Tables::SMART_TRIGGERS;
+        $specials = InlineSyntax::SPECIALS . Tables::SMART_TRIGGERS;
         for ($k = 0; $k + 1 < $n; $k += 2) {
             $start = $spans[$k];
             $length = max(0, $spans[$k + 1] - $start);

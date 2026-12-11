@@ -23,7 +23,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
-use MarkupCarve\Carve\Inline\Scanner;
+use MarkupCarve\Carve\Inline\InlineSyntax;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Utf8;
 use function array_slice;
@@ -552,7 +552,7 @@ final class TypedTableFactory
         }
         if ($cell->ce > $cell->cs) {
             $children = $cell->inline === null
-                ? $this->inlines->plainInline([$cell->cs, $cell->ce], mode: Scanner::CELL) : $this->inlines->drain($cell->inline);
+                ? $this->inlines->plainInline([$cell->cs, $cell->ce], mode: InlineSyntax::CELL) : $this->inlines->drain($cell->inline);
             $cell->inline = null;
 
             return new CellParagraph(
@@ -606,7 +606,7 @@ final class TypedTableFactory
         for ($at = 0, $count = count($cell->lines); $at + 1 < $count; $at += 2) {
             $start = $cell->lines[$at];
             $end = $cell->lines[$at + 1];
-            $nodes = $this->inlines->plainInline([$start, $end], mode: Scanner::CELL);
+            $nodes = $this->inlines->plainInline([$start, $end], mode: InlineSyntax::CELL);
             if ($nodes === []) {
                 continue;
             }

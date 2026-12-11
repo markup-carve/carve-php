@@ -55,7 +55,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\TypedFindings;
 use MarkupCarve\Carve\Inline\InlineContext;
-use MarkupCarve\Carve\Inline\Scanner;
+use MarkupCarve\Carve\Inline\InlineSyntax;
 use MarkupCarve\Carve\Layout\LayoutFacts;
 use MarkupCarve\Carve\Utf8;
 use WeakMap;
@@ -374,7 +374,7 @@ final class TypedLeafFactory
         if ($end <= $start && $lazyComments === []) {
             return new Line([]);
         }
-        $children = $end <= $start ? [] : $this->inlines->plainInline([$start, $end], mode: Scanner::LINE_BLOCK);
+        $children = $end <= $start ? [] : $this->inlines->plainInline([$start, $end], mode: InlineSyntax::LINE_BLOCK);
         if ($lazyComments !== []) {
             $this->fact(NodeType::Line, $start, $lazyComments[count($lazyComments) - 1][1], ['lazyComments' => $lazyComments]);
         }

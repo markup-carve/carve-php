@@ -9,12 +9,15 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Extension\Bundle;
+use MarkupCarve\Carve\Html\SmallSource;
 use MarkupCarve\Carve\Include\ArrayFileResolver;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Options as TypedOptions;
+use MarkupCarve\Carve\RenderResult;
 use MarkupCarve\Carve\Utf8;
 
 /**
@@ -116,11 +119,23 @@ trait CommandOutput
                 array_push($transforms, ...$extension->transforms());
             }
         }
-        $typed = new CliOptions($options, CliOptions::RENDER);
-        // Without bundle transforms this is the same render; that entry also reads includes on the readonly path.
-        $result = $transforms === []
-            ? Carve::renderWithDiagnostics($input, $typed->options, $typed->host)
-            : Carve::renderWithDocumentTransforms($input, $transforms, $typed->options, $typed->host);
+        // A file's implicit resolver changes nothing until an include opener appears in its source.
+        // Plus continuations retain the typed path for their source-render reading.
+        if (
+            is_string($input) && ($options === [] || array_keys($options) === ['includes'])
+            && !array_key_exists('includes', $parsed['options'])
+            && !(str_contains($input, '{{') && str_contains($input, '}}'))
+            && !str_contains($input, '+')
+        ) {
+            $plain = (new SmallSource())->render($input, (bool)($parsed['values']['strict'] ?? false));
+            $result = $plain === null ? Engine::renderWithDiagnostics($input) : new RenderResult($plain, []);
+        } else {
+            $typed = new CliOptions($options, CliOptions::RENDER);
+            // Without bundle transforms this is the same render; that entry also reads includes on the readonly path.
+            $result = $transforms === []
+                ? Carve::renderWithDiagnostics($input, $typed->options, $typed->host)
+                : Carve::renderWithDocumentTransforms($input, $transforms, $typed->options, $typed->host);
+        }
         $losses = array_values(array_filter(
             $result->diagnostics,
             static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,

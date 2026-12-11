@@ -13,7 +13,7 @@ use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TypedFrameBuilder;
 use MarkupCarve\Carve\Block\TypedLeafFactory;
 use MarkupCarve\Carve\Inline\InlineBuilder;
-use MarkupCarve\Carve\Inline\Scanner;
+use MarkupCarve\Carve\Inline\InlineSyntax;
 use MarkupCarve\Carve\Utf8;
 use function array_slice;
 use function count;
@@ -111,7 +111,7 @@ final class TypedContentCollector
         // A released block holds no id, caption, title or expansion and is no include, snippet definition or footnote.
         if ($item->released && $item->leaves === null && !$item->claimable) {
             if ($item->inline) {
-                return $this->own($out, $item, $item->hardBreaks ? Scanner::HARD_BREAKS : 0) ? $item->toNode($this->leaves) : null;
+                return $this->own($out, $item, $item->hardBreaks ? InlineSyntax::HARD_BREAKS : 0) ? $item->toNode($this->leaves) : null;
             }
             $open = $item->children;
             $item->children = [];
@@ -149,7 +149,7 @@ final class TypedContentCollector
     private function snippetReferences(TypedFrameBuilder $item, array &$out): void
     {
         $leaves = $item->leaves ?? $this->leaves;
-        $nodes = $leaves->parseInline($item->spans(), $item->hardBreaks ? Scanner::HARD_BREAKS : 0);
+        $nodes = $leaves->parseInline($item->spans(), $item->hardBreaks ? InlineSyntax::HARD_BREAKS : 0);
         $refs = [];
         $pending = $nodes;
         while ($pending !== []) {
@@ -194,7 +194,7 @@ final class TypedContentCollector
      */
     private function visitBuilder(TypedFrameBuilder $item, array &$out): ?AstNode
     {
-        $hard = $item->hardBreaks ? Scanner::HARD_BREAKS : 0;
+        $hard = $item->hardBreaks ? InlineSyntax::HARD_BREAKS : 0;
         if ($item->inline) {
             if ($this->own($out, $item, $hard)) {
                 return $item->toNode($this->leaves);
@@ -220,7 +220,7 @@ final class TypedContentCollector
         // C2-N-074: the caption of an expanded include is not walked; that of a code or table include is, as the copy
         // its child carries (C2-N-072).
         if ($item->caption !== null && ($item->expansion === null || $item->expansion->copiesCaption)) {
-            $this->add($out, $item, $item->caption->spans, $hard | Scanner::CAPTION, true);
+            $this->add($out, $item, $item->caption->spans, $hard | InlineSyntax::CAPTION, true);
         }
 
         return null;
@@ -285,7 +285,7 @@ final class TypedContentCollector
         if ($frame->kind === Frame::LINE_BLOCK) {
             for ($at = 0, $count = count($frame->spans); $at + 1 < $count; $at += 2) {
                 if ($frame->spans[$at + 1] > $frame->spans[$at]) {
-                    $this->add($out, $leaf, [$frame->spans[$at], $frame->spans[$at + 1]], Scanner::LINE_BLOCK);
+                    $this->add($out, $leaf, [$frame->spans[$at], $frame->spans[$at + 1]], InlineSyntax::LINE_BLOCK);
                 }
             }
 
@@ -304,10 +304,10 @@ final class TypedContentCollector
                 }
                 if ($cell->joined) {
                     for ($at = 0, $count = count($cell->lines); $at + 1 < $count; $at += 2) {
-                        $this->add($out, $leaf, [$cell->lines[$at], $cell->lines[$at + 1]], Scanner::CELL);
+                        $this->add($out, $leaf, [$cell->lines[$at], $cell->lines[$at + 1]], InlineSyntax::CELL);
                     }
                 } elseif ($cell->ce > $cell->cs) {
-                    $cell->inline = $this->leaves->parseInline([$cell->cs, $cell->ce], Scanner::CELL);
+                    $cell->inline = $this->leaves->parseInline([$cell->cs, $cell->ce], InlineSyntax::CELL);
                     $this->collected($out, $leaf, $cell->inline);
                 }
             }
