@@ -30,6 +30,7 @@ use MarkupCarve\Carve\Layout\Layout;
 final class WriteSession
 {
     use WriteAuthoredReferences;
+    use WriteAuthoredLeafLines;
     use WriteReferenceAndAttributeChecks;
     use WriteCheckInitialization;
     use WriteKindAndLegacyChecks;

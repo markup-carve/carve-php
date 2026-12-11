@@ -505,7 +505,7 @@ trait WriteLocalAndUnspelledRepair
         if (preg_match('/\r[ \t]*(?:\n|$)/', $text) === 1) {
             return null;
         }
-        $written = $w->lines;
+        $written = $this->authoredLeafLines($w->lines, $text, $w->options) ?? $w->lines;
         $lines = explode("\n", preg_replace('/\n$/', '', $text) ?? $text);
         $same = count($lines) === count($written);
         foreach ($lines as $at => $line) {
