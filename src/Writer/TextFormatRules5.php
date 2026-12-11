@@ -27,6 +27,15 @@ trait TextFormatRules5
         NodeType::HardBreak,
     ];
 
+    private const LINE_STARTS_KEPT = 1024;
+
+    /**
+     * The block starts `nestedOpeners()` parsed, by line: the parse reads the line alone, without options or scope.
+     *
+     * @var array<string, array<int, true>>
+     */
+    private static array $lineStarts = [];
+
     /**
      * C2-W-146: `unattached-caption` reads a line without its line comment, so a comment alone behind the caret and its
      * blanks is no content the rule reports (carve-js#5201).
@@ -80,8 +89,7 @@ trait TextFormatRules5
     protected static function nestedOpeners(string $line, int $mark, Context $c): array
     {
         $c->writerState?->chargeRepair($c->textPath, 'nested-opener', $line . "\n");
-        $starts = [];
-        self::blockStarts((new ReadbackParse())->tree($line . "\n", true), strlen($line), $starts, new NodeRead());
+        $starts = self::lineStarts($line);
         $own = [];
         foreach (array_keys($starts) as $at) {
             if ($at <= $mark) {
@@ -101,6 +109,25 @@ trait TextFormatRules5
         }
 
         return $own;
+    }
+
+    /**
+     * @return array<int, true>
+     */
+    private static function lineStarts(string $line): array
+    {
+        $starts = self::$lineStarts[$line] ?? null;
+        if ($starts !== null) {
+            return $starts;
+        }
+        $starts = [];
+        self::blockStarts((new ReadbackParse())->tree($line . "\n", true), strlen($line), $starts, new NodeRead());
+        if (count(self::$lineStarts) >= self::LINE_STARTS_KEPT) {
+            self::$lineStarts = [];
+        }
+        self::$lineStarts[$line] = $starts;
+
+        return $starts;
     }
 
     /**

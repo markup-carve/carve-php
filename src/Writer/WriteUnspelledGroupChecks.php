@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\Counter;
+use MarkupCarve\Carve\Writer\Check\PlanWhy;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -591,6 +592,31 @@ trait WriteUnspelledGroupChecks
         array $children,
         array $nodes,
         ?string $authored,
+    ): PlanWhy {
+        $why = new PlanWhy(fn (): ?string => $this->planReason($tree, $layout, $options, $children, $nodes, $authored));
+        // A recorded check keeps the plan write among its records, so it is written there as before.
+        if ($this->captured !== null) {
+            $why->reason();
+        }
+
+        return $why;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, mixed> $options
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param array<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     * @param string|null $authored
+     */
+    private function planReason(
+        Node $tree,
+        ?Layout $layout,
+        array $options,
+        array $children,
+        array $nodes,
+        ?string $authored,
     ): ?string {
         if ($authored === null || count($nodes) !== 1 || !Counter::modeledTree($nodes[0])) {
             return null;
@@ -620,7 +646,7 @@ trait WriteUnspelledGroupChecks
      * @param array<string, string> $abbreviations
      * @param \MarkupCarve\Carve\Writer\ReadbackScope $foldedScope
      * @param array<string, mixed> $parseOptions
-     * @param string|null $planWhy
+     * @param \MarkupCarve\Carve\Writer\Check\PlanWhy $planWhy
      * @param string|null $authored
      */
     private function passesGroupState(
@@ -639,7 +665,7 @@ trait WriteUnspelledGroupChecks
         ReadbackScope $foldedScope,
         array $parseOptions,
         ?string $authored,
-        ?string $planWhy,
+        PlanWhy $planWhy,
     ): WriterState {
         $w = new WriterState(new TreeSpell(), $this->text, $this->compare);
         $w->shared->chars = $charged;
