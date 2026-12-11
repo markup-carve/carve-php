@@ -36,6 +36,7 @@ final class WriteSession
     use WriteLineCaretEscapes;
     use WriteKindAndLegacyChecks;
     use WriteLocalAndUnspelledRepair;
+    use WritePassesResult;
     use WriteBareSettledGroups;
     use WriteUnspelledGroupChecks;
     use WriteGroupPasses;

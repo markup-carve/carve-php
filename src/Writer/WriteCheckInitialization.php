@@ -197,12 +197,20 @@ trait WriteCheckInitialization
             ),
         );
         [$result, $localEscapes, $undecided, $localDecided, $pairEscapes, $groups] = $first;
-        if ($parsed !== null && $parsed === $result->source && $result->diagnostics === [] && !$risk && !$undecided && $pairEscapes === []) {
-            return $result;
-        }
         $localRanges = $this->localRanges;
         $localOwn = $this->localOwn;
         $localSpelling = $this->localSpelling;
+        $localSourceForm = $this->localSourceForm(
+            $tree,
+            $parsed,
+            $result,
+            $localEscapes,
+            $pairEscapes,
+            $risk,
+            $undecided,
+            $depthCapSeen,
+            isset($options['extensions']),
+        );
         $cellTicks = $this->cellTicks;
         // C2-I-060: a brace glued before the opener of a node takes the node's mark, so the bare form never reads back,
         // and its backslash gives no kind (C2-W-088). A local write whose only escapes are such braces needs no kind
@@ -361,7 +369,16 @@ trait WriteCheckInitialization
         $spans = null;
         if (getenv('CARVE_LEGACY_REPAIR') === false) {
             $localForm = $this->localForm($localRanges, $result->source, $removed, $localSpelling !== null);
-            $repaired = $this->passesResult($tree, $layout, $options, $parsed, $removed, $plainBare, $localForm);
+            $repaired = $this->passesResult(
+                $tree,
+                $layout,
+                $options,
+                $parsed,
+                $removed,
+                $plainBare,
+                $localForm,
+                $localSourceForm,
+            );
             if ($repaired instanceof WriteResult) {
                 return $repaired;
             }
