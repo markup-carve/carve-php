@@ -22,7 +22,8 @@ final class SourceLocations
      *
      * @var string
      */
-    public const MARKUP_TOKEN = '<!--.*?-->|<!doctype[^>]*>|<![^>]*>|<\?[^>]*>|<\/\s*>|<\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
+    public const MARKUP_TOKEN = '<!--(?:.*?-->|.*\z)|<!doctype[^>]*>|<![^>]*>|<\?[^>]*>|<\/\s*>'
+        . '|<\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 
     public static function assign(string $html, HtmlNode $root): SourceAnchorMatches
     {

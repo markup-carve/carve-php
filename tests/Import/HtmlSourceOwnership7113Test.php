@@ -26,6 +26,7 @@ final class HtmlSourceOwnership7113Test extends TestCase
         yield 'head whitespace' => ['<head>&#32;x', 'import-whitespace-normalized', '#text', 6, 12];
         yield 'bogus processing instruction' => ['<head><?pi>w', 'import-element-dropped', '#comment', 6, 11];
         yield 'bogus declaration' => ['<head><!x>w', 'import-element-dropped', '#comment', 6, 10];
+        yield 'unterminated comment' => ['<!-- x > y', 'import-element-dropped', '#comment', 0, 10];
         yield 'table pops select' => ['<!DOCTYPE html><table><select onclick=x></table>', 'import-element-dropped', 'select', 22, 40];
         yield 'table pops svg' => ['<!DOCTYPE html><table><svg><title onclick=x></table>', 'import-element-dropped', 'svg', 22, 44];
         yield 'foreign breakout' => ['<svg><head onclick=x>abc', 'import-element-dropped', 'svg', 0, 5];
@@ -86,5 +87,18 @@ final class HtmlSourceOwnership7113Test extends TestCase
         ));
         self::assertNotEmpty($entries);
         self::assertSame([0, strlen($html)], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
+    }
+
+    public function testForeignCdataDoesNotClaimFollowingComment(): void
+    {
+        $html = '<svg><![CDATA[x]]></svg><!--real-->';
+        $entries = array_values(array_filter(
+            HtmlImporter::import($html)->diagnostics,
+            static fn ($entry): bool => in_array($entry->foreignType, ['svg', '#comment'], true),
+        ));
+        self::assertSame(
+            [['svg', 0, 24], ['#comment', 24, 35]],
+            array_map(static fn ($entry): array => [$entry->foreignType, $entry->range?->startOffset, $entry->range?->endOffset], $entries),
+        );
     }
 }

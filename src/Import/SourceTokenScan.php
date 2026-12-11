@@ -36,6 +36,8 @@ final class SourceTokenScan
 
     private ?string $raw = null;
 
+    private int $foreignCount = 0;
+
     /**
      * @return array<string, array<int, int>>
      */
@@ -67,11 +69,11 @@ final class SourceTokenScan
             }
             $this->closeForeign($tag, $offset);
             if (
-                $this->isHtmlTextContext() && in_array(
+                in_array(
                     $tag,
                     ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'],
                     true,
-                )
+                ) && $this->isHtmlTextContext()
             ) {
                 $this->raw = $tag;
             }
@@ -80,6 +82,9 @@ final class SourceTokenScan
         }
         if (stripos($source, '<!doctype') === 0) {
             return '#doctype';
+        }
+        if (str_starts_with($source, '<![CDATA[') && !$this->isHtmlTextContext()) {
+            return null;
         }
         if (str_starts_with($source, '<!') || str_starts_with($source, '<?') || preg_match('/^<\/\s*>/', $source) === 1) {
             return '#comment';
@@ -106,6 +111,9 @@ final class SourceTokenScan
         $this->open[] = [$tag, $id];
         $this->byTag[$tag][] = [$id, $index];
         $this->active[$id] = [$tag, $index];
+        if ($tag === 'svg' || $tag === 'math') {
+            $this->foreignCount++;
+        }
     }
 
     private function consumesRaw(string $source): bool
@@ -151,7 +159,13 @@ final class SourceTokenScan
 
     private function closeForeign(string $tag, int $offset): void
     {
-        if (!in_array($tag, ['head', 'body', 'html', 'p', 'div', 'table', 'ul', 'ol', 'li', 'br', 'section', 'article'], true)) {
+        if (
+            $this->foreignCount === 0 || !in_array(
+                $tag,
+                ['head', 'body', 'html', 'p', 'div', 'table', 'ul', 'ol', 'li', 'br', 'section', 'article'],
+                true,
+            )
+        ) {
             return;
         }
         for ($i = count($this->open) - 1; $i >= 0; $i--) {
@@ -167,6 +181,9 @@ final class SourceTokenScan
                 $id = $this->open[$count][1];
                 array_pop($this->open);
                 [$poppedTag, $index] = $this->active[$id];
+                if ($poppedTag === 'svg' || $poppedTag === 'math') {
+                    $this->foreignCount--;
+                }
                 $this->tokens[$poppedTag][4 * $index + 2] = $offset;
                 $this->tokens[$poppedTag][4 * $index + 3] = $offset;
                 unset($this->active[$id]);
@@ -202,6 +219,9 @@ final class SourceTokenScan
                     [$poppedTag, $poppedIndex] = $this->active[$popped];
                     $this->tokens[$poppedTag][4 * $poppedIndex + 2] = $start;
                     $this->tokens[$poppedTag][4 * $poppedIndex + 3] = $start;
+                }
+                if (in_array($this->active[$popped][0] ?? null, ['svg', 'math'], true)) {
+                    $this->foreignCount--;
                 }
                 unset($this->active[$popped]);
                 if ($popped === $id) {
