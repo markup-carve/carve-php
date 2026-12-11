@@ -31,28 +31,28 @@ final readonly class NodeSlots
     public function __construct(array $items)
     {
         if ($items === []) {
-            throw new \InvalidArgumentException('Extension slots cannot be empty');
+            throw new \MarkupCarve\Carve\Ast\CarveNodeError(self::class, '', 'Extension slots cannot be empty');
         }
         foreach ($items as $name => $nodes) {
             if (!preg_match('/^[a-z][a-z0-9_]*$/D', $name) || !array_is_list($nodes)) {
-                throw new \InvalidArgumentException('Invalid extension slot');
+                throw new \MarkupCarve\Carve\Ast\CarveNodeError(self::class, (string) $name, 'Invalid extension slot');
             }
-            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::BLOCK_TYPES);
+            ListValidator::elements(self::class, (string) $name, $nodes, \MarkupCarve\Carve\Ast\Node::class, self::BLOCK_TYPES);
         }
         $this->items = $items;
     }
 
     public function assertInline(): void
     {
-        foreach ($this->items as $nodes) {
-            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::INLINE_TYPES, \MarkupCarve\Carve\Ast\Enum\SnippetMode::Block);
+        foreach ($this->items as $name => $nodes) {
+            ListValidator::elements(self::class, (string) $name, $nodes, \MarkupCarve\Carve\Ast\Node::class, self::INLINE_TYPES, \MarkupCarve\Carve\Ast\Enum\SnippetMode::Block);
         }
     }
 
     public function assertBlock(): void
     {
-        foreach ($this->items as $nodes) {
-            ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::BLOCK_TYPES);
+        foreach ($this->items as $name => $nodes) {
+            ListValidator::elements(self::class, (string) $name, $nodes, \MarkupCarve\Carve\Ast\Node::class, self::BLOCK_TYPES);
         }
     }
 
@@ -60,9 +60,9 @@ final readonly class NodeSlots
     {
         foreach ($this->items as $name => $nodes) {
             if ($name === 'title') {
-                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::TAB_TITLE_TYPES, \MarkupCarve\Carve\Ast\Enum\SnippetMode::Block);
+                ListValidator::elements(self::class, (string) $name, $nodes, \MarkupCarve\Carve\Ast\Node::class, self::TAB_TITLE_TYPES, \MarkupCarve\Carve\Ast\Enum\SnippetMode::Block);
             } else {
-                ListValidator::elements($nodes, \MarkupCarve\Carve\Ast\Node::class, self::TAB_BODY_TYPES, \MarkupCarve\Carve\Ast\Enum\SnippetMode::Inline);
+                ListValidator::elements(self::class, (string) $name, $nodes, \MarkupCarve\Carve\Ast\Node::class, self::TAB_BODY_TYPES, \MarkupCarve\Carve\Ast\Enum\SnippetMode::Inline);
             }
         }
     }

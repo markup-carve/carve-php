@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Include;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Generated\OptionsConverter;
@@ -83,7 +83,7 @@ final class IncludedClaimsTest extends TestCase
         $definition = new ExtensionDefinition(
             'test.box',
             '1',
-            matcher: new Matcher(ClaimForm::Div, 'box'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'box'),
             transform: static function (Claim $claim) use (&$positions): BlockExtension {
                 $div = $claim->typedNode();
                 self::assertInstanceOf(Div::class, $div);

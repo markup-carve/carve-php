@@ -90,9 +90,9 @@ final class NestedFigureGroup6432Test extends TestCase
      */
     private static function losses(array $diagnostics): array
     {
-        return array_map(static fn ($d): array => [$d->code, (string)$d->path], array_values(array_filter(
+        return array_map(static fn ($d): array => [$d->code->value, (string)$d->path], array_values(array_filter(
             $diagnostics,
-            static fn ($d): bool => str_ends_with($d->code, '-unspellable'),
+            static fn ($d): bool => str_ends_with($d->code->value, '-unspellable'),
         )));
     }
 

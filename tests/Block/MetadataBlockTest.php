@@ -266,7 +266,7 @@ final class MetadataBlockTest extends TestCase
 
         self::assertSame(
             $lost ? [['structure-unspellable', '/children/2']] : [],
-            array_map(static fn ($d): array => [$d->code, $d->path], $result->diagnostics),
+            array_map(static fn ($d): array => [$d->code->value, $d->path], $result->diagnostics),
         );
     }
 
@@ -293,7 +293,7 @@ final class MetadataBlockTest extends TestCase
             }
             self::assertSame(
                 array_map(static fn (array $d): array => [$d['code'], $d['path']], $case['expected']['diagnostics'] ?? []),
-                array_map(static fn ($d): array => [$d->code, $d->path], $result->diagnostics),
+                array_map(static fn ($d): array => [$d->code->value, $d->path], $result->diagnostics),
                 $case['id'],
             );
         }
@@ -332,7 +332,7 @@ final class MetadataBlockTest extends TestCase
         $rest = json_decode(Carve::encodeTree(Carve::parse(" - b\n\n ---yaml\nk: v\n---\n")), true, 512, JSON_THROW_ON_ERROR);
         $children = array_merge($first['children'], $rest['children']);
         $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
-        $diagnostics = array_map(static fn ($d): array => [$d->code, $d->path], $result->diagnostics);
+        $diagnostics = array_map(static fn ($d): array => [$d->code->value, $d->path], $result->diagnostics);
         if ($written === null) {
             self::assertStringContainsString("\n- b\n", $result->source);
             self::assertSame([['structure-unspellable', '/children/' . (count($children) - 1)]], $diagnostics);
@@ -449,7 +449,7 @@ final class MetadataBlockTest extends TestCase
         self::assertSame($written, $result->source);
         self::assertSame(
             array_map(static fn (string $path): array => ['structure-unspellable', $path], $lost),
-            array_map(static fn ($d): array => [$d->code, $d->path], $result->diagnostics),
+            array_map(static fn ($d): array => [$d->code->value, $d->path], $result->diagnostics),
         );
     }
 }

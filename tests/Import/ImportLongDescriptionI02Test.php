@@ -37,7 +37,7 @@ final class ImportLongDescriptionI02Test extends TestCase
     {
         $html = '<img src="photo.jpg" alt="A dog" longdesc="details.html">';
         $result = HtmlImporter::import($html);
-        $lost = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'field-unspellable'));
+        $lost = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'field-unspellable'));
         self::assertCount(1, $lost);
         self::assertSame('/children/0/children/0/longDescription', $lost[0]->path);
         // C2-T-034 (carve#7524): the loss is reported and the nearest source is written.

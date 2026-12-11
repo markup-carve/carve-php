@@ -48,8 +48,8 @@ final class LayoutDecoder
      */
     private const PLAIN = [
         'path' => true,
-        'startByte' => true,
-        'endByte' => true,
+        'startOffset' => true,
+        'endOffset' => true,
         'bare' => true,
         'contentColumn' => true,
         'continuationLines' => true,
@@ -121,6 +121,21 @@ final class LayoutDecoder
 
         // The header is read as `layout()` reads it; a record without entries costs no entry checks.
         return $this->layout(['nodes' => []] + $record)->withNodes($nodes);
+    }
+
+    /**
+     * The entries of `$layout` as a layout builder gives them: what `built()` reads back.
+     *
+     * @return array<int, array<string, ParserFact>>
+     */
+    public function entries(Layout $layout): array
+    {
+        $entries = [];
+        foreach ($layout->nodes as $node) {
+            $entries[] = $node->jsonSerialize();
+        }
+
+        return $entries;
     }
 
     /**

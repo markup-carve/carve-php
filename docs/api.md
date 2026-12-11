@@ -52,8 +52,8 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static validateTree(Document|string $tree, ?Options $options = null, ?AnnotationRanges $annotations = null): void`: C2-A-188: returns when the tree passes the schema and the reader checks, and throws the refusal otherwise. A string is the tree's JSON.
 - `static smartTypographyTree(Document $document, string $locale = 'en', ?Options $options = null): Document`: C2-T-061 (staged): a fresh tree with literal Unicode punctuation in its prose text; `$document` is unchanged.
 - `static plainText(Node|array $nodes): string`: C2-H-143: the plain text of a node or a node list, the text `RenderHost::plainText()` gives a renderer. A block node gives the plain text of its children.
-- `static tableGrid(Node $table): array`: The cell grid of a table with its spans filled in, for an output that cannot express rowspan and colspan: per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A spanning cell fills every slot it covers and a slot no cell reaches is null.
-- `static safeCodeFence(string $content, string $marker = '`'): string`: The code fence of `$marker` (three at least) longer than every run of it opening a line of `$content`.
+- `static tableGrid(Table $table): array`: The cell grid of a table with its spans filled in, for an output that cannot express rowspan and colspan: per row in order (head, body, foot), the row, its group and, per column, the cell that occupies the slot. A spanning cell fills every slot it covers and a slot no cell reaches is null.
+- `static safeCodeFence(string $content, FenceMarker $marker = \MarkupCarve\Carve\Export\FenceMarker::Backtick): string`: The code fence of `$marker` (three at least) longer than every run of it opening a line of `$content`.
 - `static writers(): WriterRegistry`: A writer registry with the `html` and `carve` targets and the exports `markdown`, `plain` and `ansi`.
 - `static writeTo(string $target, Document $tree, ?Options $options = null, ?WriterRegistry $registry = null): string`: Writes a tree with the writer of `$target`, from `$registry` or from `writers()`.
 
@@ -95,7 +95,7 @@ Class. An engine with reusable, validated options: every call of `Carve` (C2-T-0
 
 Class. Named, immutable options from the pinned 0.2 options table (C2-H-137). Engine services read it through the internal `OptionsConverter`.
 
-Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?CodeBlockRenderer $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `array $labels`, `bool $listTable`, `?int $maxDepth`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `Renderers $renderers`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `UrlPolicy $urlPolicy`, `bool $xrefDisplay`, `string $idPrefix`.
+Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?CodeBlockRenderer $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `Labels $labels`, `bool $listTable`, `?int $maxDepth`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `Renderers $renderers`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `UrlPolicy $urlPolicy`, `bool $xrefDisplay`, `string $idPrefix`.
 
 - `static defaults(): Options`
 - `withProfile(RenderProfile $profile): Options`
@@ -143,6 +143,12 @@ Fields: `string $name`, `string $value`.
 Class. Include resolver and limits; the legacy validator preserves the normative refusal paths.
 
 Fields: `IncludeResolver|Closure $resolver`, `?string $file`, `?int $depth`, `?int $bytes`, `?int $maxDiagnostics`.
+
+### `MarkupCarve\Carve\Option\Labels`
+
+Class. The generated accessible names and texts (C2-H-125). A null core label keeps the default of `options.json`; an extension reads its own labels from `$extensions` under its qualified name, as `carve.details` or `carve.spoilerBlock`.
+
+Fields: `?string $footnoteBacklink`, `?string $indexBackref`, `?string $tabsGroup`, `?string $codeGroup`, `?string $endnotes`, `?string $tocNav`, `?string $task`, `?string $admonitionNote`, `?string $admonitionTip`, `?string $admonitionWarning`, `?string $admonitionDanger`, `?string $admonitionInfo`, `?string $admonitionSuccess`, `?string $admonitionExample`, `?string $admonitionQuote`, `array $extensions`.
 
 ### `MarkupCarve\Carve\Option\OptionDefault`
 
@@ -256,9 +262,7 @@ Fields: `string $name`, `string $value`.
 
 ### `MarkupCarve\Carve\Option\StandardRenderer`
 
-Class. A standard extension renderer, optionally configured with a mode or locale.
-
-Fields: `?string $mode`, `?string $locale`.
+Class. The standard renderer of a catalog extension registered by name (C2-T-010). A render mode or locale is an argument of the extension's bundle: `Tabs::bundle(TabsMode::Aria)`, `CodeGroup::bundle(TabsMode::Aria)`, `Citations::bundle(CitationMode::AuthorDate)`, `SmartQuotes::bundle('de')`.
 
 ### `MarkupCarve\Carve\Option\UrlPolicy`
 
@@ -343,7 +347,7 @@ Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spell
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
-### `MarkupCarve\Carve\Ast\Enum\CitationMode`
+### `MarkupCarve\Carve\Ast\Enum\CitationForm`
 
 Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
 
@@ -731,7 +735,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPrefix(?array $prefix): Citation`
 - `withLocator(?CitationLocator $locator): Citation`
 - `withSuffix(?array $suffix): Citation`
-- `withMode(?CitationMode $mode): Citation`
+- `withMode(?CitationForm $mode): Citation`
 - `withNumber(?int $number): Citation`
 - `withUseIndex(?bool $useIndex): Citation`
 - `withAttrs(?Attributes $attrs): Citation`
@@ -2192,14 +2196,12 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): ListNodeMarkerBullet`
 - `withChar(BulletChar $char): ListNodeMarkerBullet`
 
 ### `MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): ListNodeMarkerOrdered`
 - `withStyle(OrderedStyle $style): ListNodeMarkerOrdered`
 - `withDelimiter(OrderedDelimiter $delimiter): ListNodeMarkerOrdered`
 - `withStart(?int $start): ListNodeMarkerOrdered`
@@ -2277,35 +2279,30 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): MetadataValueBlocks`
 - `withValue(array $value): MetadataValueBlocks`
 
 ### `MarkupCarve\Carve\Ast\Value\MetadataValueBoolean`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): MetadataValueBoolean`
 - `withValue(bool $value): MetadataValueBoolean`
 
 ### `MarkupCarve\Carve\Ast\Value\MetadataValueInlines`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): MetadataValueInlines`
 - `withValue(array $value): MetadataValueInlines`
 
 ### `MarkupCarve\Carve\Ast\Value\MetadataValueList`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): MetadataValueList`
 - `withValue(array $value): MetadataValueList`
 
 ### `MarkupCarve\Carve\Ast\Value\MetadataValueMap`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): MetadataValueMap`
 - `withValue(MetadataValueMapValue $value): MetadataValueMap`
 
 ### `MarkupCarve\Carve\Ast\Value\MetadataValueMapValue`
@@ -2316,14 +2313,12 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): MetadataValueNumber`
 - `withValue(float $value): MetadataValueNumber`
 
 ### `MarkupCarve\Carve\Ast\Value\MetadataValueString`
 
 Class. Readonly AST type generated from the pinned 0.2 schema.
 
-- `withKind(string $kind): MetadataValueString`
 - `withValue(string $value): MetadataValueString`
 
 ### `MarkupCarve\Carve\Ast\Value\NodeData`
@@ -2447,7 +2442,7 @@ Fields: `Document $tree`, `array $diagnostics`, `string $source`, `int $suppress
 
 Class. One entry of the diagnostics record (C2-A-173). The range is in UTF-8 bytes of the file `file` names, or of the top-level document when `file` is null (C2-N-063).
 
-Fields: `string $code`, `Severity $severity`, `Channel $channel`, `string $message`, `?string $path`, `?ByteRange $range`, `?string $file`, `?string $foreignType`, `?array $includedBy`, `?int $sourceLine`, `?Fidelity $fidelity`, `?Confidence $confidence`.
+Fields: `RecordCode $code`, `Severity $severity`, `Channel $channel`, `string $message`, `?string $path`, `?ByteRange $range`, `?string $file`, `?string $foreignType`, `?array $includedBy`, `?int $sourceLine`, `?Fidelity $fidelity`, `?Confidence $confidence`.
 
 - `knownCode(): ?DiagnosticCode`: The code as a catalog code, or null for a code the catalog does not list.
 - `jsonSerialize(): array`: The JSON shape of the entry (C2-T-020).
@@ -2461,6 +2456,15 @@ Fields: `string $name`, `string $value`.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Diagnostics\RecordCode`
+
+Class.
+
+Fields: `string $value`.
+
+- `known(): ?DiagnosticCode`
+- `jsonSerialize(): string`
 
 ### `MarkupCarve\Carve\Diagnostics\Severity`
 
@@ -2526,13 +2530,14 @@ Fields: `int $line`, `int $column`.
 
 ### `MarkupCarve\Carve\Include\RegionError`
 
-Enum. Why an include region selects nothing (C2-N-041); the value is the reason of `include-region-invalid`.
+Enum. Why an include region selects nothing (C2-N-041). `message()` is the reason text of `include-region-invalid`, the text carve-js `includeRegion()` gives as `reason`.
 
 Fields: `string $name`, `string $value`.
 
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
+- `message(): string`
 
 ### `MarkupCarve\Carve\Include\IncludeRegion`
 
@@ -2550,7 +2555,7 @@ Fields: `string $path`, `?string $from`, `?string $file`, `bool $read`, `?ByteRa
 
 Class. One row of `Carve::tableGrid()`: the row, its group and, per column, the cell that occupies the slot. A spanning cell fills every slot it covers and a slot no cell reaches is null.
 
-Fields: `TableRow $row`, `Node $group`, `array $cells`.
+Fields: `TableRow $row`, `TableHead|TableBody|TableFoot $group`, `array $cells`.
 
 ### `MarkupCarve\Carve\Json\MigrationResult`
 
@@ -2567,7 +2572,6 @@ Class. One JSON Patch operation (RFC 6902) over the encoded tree, addressed with
 
 Fields: `PatchOp $op`, `string $path`, `?PatchValue $value`, `?string $from`.
 
-- `toArray(): array`
 - `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Json\PatchOp`
@@ -2603,7 +2607,6 @@ Fields: `array $nodes`, `?LayoutEncoding $encoding`, `?string $source`, `?LineEn
 - `withoutSource(): Layout`: The same record without the source, as a sidecar may leave it out (C2-L-015).
 - `bytes(): ?string`: The input bytes the record holds; null without a source or where its base64 does not decode (C2-L-056).
 - `text(): ?string`: The source as text; null where the record holds the bytes of a base64 input.
-- `toArray(): array`
 - `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Layout\LayoutReader`
@@ -2622,7 +2625,7 @@ Fields: `string $path`, `?int $startOffset`, `?int $endOffset`, `?array $wraps`,
 - `withPath(string $path): LayoutNode`: The same facts at another path.
 - `withoutRawRef(): LayoutNode`: The same facts without the authored reference spelling (C2-W-075).
 - `withWraps(?array $wraps): LayoutNode`: The same facts with other wraps.
-- `toArray(): array`: The JSON shape (C2-L-047), facts in the order the builders write them.
+- `jsonSerialize(): array`: The JSON shape (C2-L-047), facts in the order the builders write them.
 
 ### `MarkupCarve\Carve\Layout\LayoutWrap`
 
@@ -2630,7 +2633,7 @@ Class. Where an authored line break wraps a node's text (C2-L-047): the 1-based 
 
 Fields: `int $line`, `string $path`, `int $offset`, `?int $row`, `?int $col`.
 
-- `toArray(): array`
+- `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Layout\OptionSpelling`
 
@@ -2639,7 +2642,7 @@ Class. The authored spelling of each include option a directive wrote (C2-L-047)
 Fields: `array $spellings`.
 
 - `of(string $option): ?string`
-- `toArray(): array`
+- `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Layout\LazyComment`
 
@@ -2749,9 +2752,9 @@ Fields: `int $version`, `string $sourceFingerprint`, `int $sourceBytes`, `string
 
 ### `MarkupCarve\Carve\SourcePatch\SourcePatchReader`
 
-Class. Reads a version 2 source patch from its decoded JSON, as `json_decode($json, true)` gives it (C2-T-068).
+Class. Reads a version 2 source patch from its JSON, as `json_encode()` of a `SourcePatch` gives it (C2-T-068).
 
-- `read(array $data): SourcePatch`
+- `fromJson(string $json): SourcePatch`
 
 ### `MarkupCarve\Carve\SourcePatch\SourceEdit`
 
@@ -2787,7 +2790,7 @@ Class. C2-T-074: the table preservation report of one target. It is never comple
 Fields: `bool $complete`, `bool $truncated`, `TableTarget $target`, `array $diagnostics`, `int $totalDiagnostics`, `int $maxDiagnostics`.
 
 - `checked(): array`
-- `toArray(): array`: The report as JSON-ready data, in the field order of carve-js.
+- `jsonSerialize(): array`: The report as JSON-ready data, in the field order of carve-js.
 
 ### `MarkupCarve\Carve\Preservation\TablePreservationOutput`
 
@@ -2801,7 +2804,7 @@ Class. One degraded table field: a JSON pointer into the assessed tree, the fiel
 
 Fields: `string $path`, `TableField $field`, `TableReason $reason`.
 
-- `toArray(): array`
+- `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\Preservation\TableTarget`
 
@@ -2837,7 +2840,7 @@ Fields: `string $name`, `string $value`.
 
 Class. A writer or parse diagnostic of a source patch result (C2-T-066): the patch form `{code, path, startOffset?, endOffset?, message}`, not the diagnostics record of `Diagnostic` (C2-A-173).
 
-Fields: `string $code`, `string $path`, `string $message`, `?ByteRange $range`.
+Fields: `RecordCode $code`, `string $path`, `string $message`, `?ByteRange $range`.
 
 - `jsonSerialize(): array`
 
@@ -2847,17 +2850,15 @@ Class. A version 2 reversible tree patch (C2-T-070): both RFC 6902 operation lis
 
 Fields: `array $forward`, `array $inverse`, `string $beforeFingerprint`, `string $afterFingerprint`, `int $version`.
 
-- `toArray(): array`
 - `jsonSerialize(): array`
 - `operations(PatchDirection $direction): array`
 
 ### `MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatchReader`
 
-Class. Reads a reversible tree patch back from its serialized form or from the members of `toArray()`.
+Class. Reads a reversible tree patch back from its serialized form.
 
 - `direction(string $direction): PatchDirection`: The direction a caller names as text, refused as the `direction` argument when it is neither (C2-T-071).
 - `fromJson(string $json): ReversibleTreePatch`: Reads a serialized patch, as `json_encode()` of a patch gives it.
-- `fromArray(array $data): ReversibleTreePatch`: Reads a patch held as an array with the members of `toArray()`, whose operations may be `PatchOperation` objects or decoded entries.
 
 ### `MarkupCarve\Carve\ReversiblePatch\PatchDirection`
 
@@ -2875,7 +2876,6 @@ Class. One semantic change between two trees (C2-T-073). `path` points into the 
 
 Fields: `TreeChangeKind $kind`, `string $path`, `?NodeType $nodeType`, `?string $beforePath`, `?string $afterPath`, `?string $field`.
 
-- `toArray(): array`
 - `jsonSerialize(): array`
 
 ### `MarkupCarve\Carve\ReversiblePatch\TreeChangeKind`
@@ -2931,6 +2931,12 @@ Fields: `RenderProfile $profile`, `int $limit`.
 Class.
 
 Fields: `array $diagnostics`.
+
+### `MarkupCarve\Carve\Ast\CarveNodeError`
+
+Class. A value a typed AST constructor refuses: a field outside the schema or fields that contradict each other. It still extends `InvalidArgumentException`, so a catch of that keeps working.
+
+Fields: `string $owner`, `string $field`.
 
 ### `MarkupCarve\Carve\Writer\CarveWriteError`
 
@@ -3101,7 +3107,6 @@ Fields: `string $name`, `string $value`.
 Class.
 
 - `static forRoot(string $root, bool $allowAbsolute = true): IncludeResolver`: The file resolver of C2-N-012 for an absolute root, as an `IncludeResolver`. `allowAbsolute` defaults to true; false rejects an absolute include path before reading it.
-- `static closure(string $root, bool $allowAbsolute = true): Closure`: The same resolver in the array form the engine's array options read.
 
 ## Output writers
 
@@ -3177,6 +3182,16 @@ Class. Thrown under `strictLosses` when an export lost something. `diagnostics` 
 
 Fields: `array $diagnostics`, `int $suppressedDiagnostics`.
 
+### `MarkupCarve\Carve\Export\FenceMarker`
+
+Enum. The character of a code fence that `Carve::safeCodeFence()` builds.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
 ## Editor APIs
 
 ### `MarkupCarve\Carve\Ast\EditorSession`
@@ -3232,10 +3247,20 @@ Fields: `string $name`, `string $value`.
 
 Class. One entry of the ProseMirror mapping: a declared span or div, or callbacks for a custom node.
 
-Fields: `?string $as`, `string $class`, `?array $attributes`, `bool $content`, `?Closure $toTree`, `?Closure $fromTree`, `bool $carve`, `bool $marks`.
+Fields: `?Placement $as`, `string $class`, `?array $attributes`, `bool $content`, `?Closure $toTree`, `?Closure $fromTree`, `bool $carve`, `bool $marks`.
 
-- `static declared(string $as, string $class, array $attributes = [], bool $content = false, bool $carve = false, bool $marks = false): MappingEntry`
+- `static declared(Placement $as, string $class, array $attributes = [], bool $content = false, bool $carve = false, bool $marks = false): MappingEntry`
 - `static custom(?Closure $toTree = null, ?Closure $fromTree = null, bool $carve = false, bool $marks = false): MappingEntry`
+
+### `MarkupCarve\Carve\ProseMirror\Placement`
+
+Enum. Where a declared ProseMirror node is saved in the Carve tree.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
 
 ### `MarkupCarve\Carve\ProseMirror\ProseMirrorTree`
 
@@ -3280,7 +3305,7 @@ Class. The registration of an extension (C2-X-001, C2-X-002, C2-X-033): its qual
 - `withRenderer(NodeRenderer|Closure $renderer): ExtensionDefinition`: The same registration with a renderer.
 - `withoutRenderers(): ExtensionDefinition`: The same registration without its renderers, so its nodes write the fallback (C2-X-035).
 - `withBuildTimeRenderer(NodeRenderer|Closure $renderer): ExtensionDefinition`: Register the renderer used only in static mode (C2-X-052).
-- `withExporter(string $target, NodeExporter|Closure $exporter): ExtensionDefinition`: Register an exporter for one built-in target. Its output is trusted host text.
+- `withExporter(ExportTarget $target, NodeExporter|Closure $exporter): ExtensionDefinition`: Register an exporter for one export target. Its output is trusted host text.
 
 ### `MarkupCarve\Carve\Extension\Claim`
 
@@ -3288,9 +3313,13 @@ Class. What a matcher receives for the core node it claims (C2-X-007, C2-X-009, 
 
 - `typedNode(): Node`: The claimed core node.
 - `divName(Node $div): ?string`: The source name of a div inside the claimed node (`::: tab` is `tab`), or null for one written without a name.
-- `divSourceOf(Node $div, string $name): array`: C2-X-024: the source record of a div inside the claimed node, as an extension node it becomes carries it.
+- `divSourceOf(Node $div, string $name): BlockExtensionSource`: C2-X-024: the source record of a div inside the claimed node, as an extension node it becomes carries it.
 - `divAttrs(?Attributes $attrs): ?Attributes`: C2-X-024: the attributes of a named div without its name class.
 - `fallbackInlines(bool $bare = false): array`: The claimed inline content as a fallback can hold it: each core inline extension in it, at any depth, becomes the span the renderer writes for it (C2-X-022, C2-A-124). Empty for a claim of another form. `$bare` writes the span with only its `ext-NAME` class, as the glossary term of 0.1 does.
+
+### `MarkupCarve\Carve\Extension\ClaimName`
+
+Class. The claim names of the standard extensions, the keys of `Option\Renderers` and of a host renderer that replaces a standard one (C2-T-010, `data/extensions.json`). `Name` lists the catalog factories under their configuration names.
 
 ### `MarkupCarve\Carve\Extension\ClaimTransform`
 
@@ -3386,25 +3415,11 @@ Class. C2-X-086: HTML the host writes unchanged; only a renderer registered with
 
 ### `MarkupCarve\Carve\Extension\Matcher`
 
-Class. C2-X-005: what an extension claims, a core form and its source name (`::: name`, a fence language, `:name[...]`).
+Class. C2-X-005: what an extension claims, a core form and its source name (`::: name`, a fence language, `:name[...]`). The form is the `source.form` of the extension node the claim becomes: a div, fence or leaf claim a block, an inline claim an inline extension.
 
 ### `MarkupCarve\Carve\Extension\ParentSlot`
 
 Class. C2-X-002: the extension and the slot of it that alone may hold a node of this extension.
-
-### `MarkupCarve\Carve\Extension\ClaimForm`
-
-Enum. C2-X-005 to C2-X-010: the core form a matcher claims.
-
-- `static cases(): array`
-- `static from(string|int $value): static`
-- `static tryFrom(string|int $value): ?static`
-
-### `MarkupCarve\Carve\Extension\ClaimSource`
-
-Class. C2-X-024: the source record of a claimed core node, which the extension node keeps for the writer.
-
-- `toArray(): array`: The record as the AST `source` field writes it.
 
 ### `MarkupCarve\Carve\Extension\TabsMode`
 
@@ -3458,7 +3473,7 @@ Enum. The chip shape of `ColorSwatch::bundle()`.
 
 Class. The standard extensions `carve.tabs` and `carve.tab` (C2-X-039 to C2-X-048).
 
-- `static bundle(?TabsMode $mode = null): Bundle`: The registrations of `carve.tab` and `carve.tabs`; a mode adds the tabs renderer, null keeps the fallback.
+- `static bundle(TabsMode $mode = \MarkupCarve\Carve\Extension\TabsMode::Css): Bundle`: The registrations of `carve.tab` and `carve.tabs` with the tabs renderer in `$mode`; the static channel writes every panel. `Tabs::bundle()->withoutRenderers()` keeps the fallback.
 
 ### `MarkupCarve\Carve\Extension\DocumentTransform`
 
@@ -3513,6 +3528,10 @@ Class. `<n>` markers that end a code line become callout bubbles, and a followin
 
 - `static bundle(): Bundle`
 
+### `MarkupCarve\Carve\Extension\DefaultAttributes`
+
+Class. One entry of `Transforms::defaultAttributes()`: the attributes every node of `$type` gets under its authored ones. Each class is added, the id sets a missing id, and each key-value pair a missing key.
+
 ### `MarkupCarve\Carve\Extension\Details`
 
 Class. `::: details "Title"` as a native disclosure (`carve.details`); static mode writes it expanded.
@@ -3562,7 +3581,7 @@ Class. Locale quote glyphs for smart typography (`carve.smartQuotes`); the `smar
 
 Class. The standard document transforms (C2-X-053): each returns a bundle with one transform and no definitions; pass `$bundle->transforms()` to `Carve::renderWithDocumentTransforms()`.
 
-- `static defaultAttributes(array $defaults): Bundle`: Default attributes per node type, merged under the authored ones: `class` adds classes, `id` sets a missing id, any other key a missing pair.
+- `static defaultAttributes(DefaultAttributes ...$defaults): Bundle`: Default attributes per node type, merged under the authored ones: each class is added, the id sets a missing id, each key-value pair a missing key. Entries for one type apply in the order given.
 - `static tabNormalize(int $width = 2): Bundle`: Replaces each tab in code blocks and code spans with `$width` spaces.
 - `static inlineFootnotesToParentheses(): Bundle`: Writes each inline footnote as its content in parentheses after a space, for targets without notes.
 
@@ -3626,11 +3645,15 @@ Class. A standalone SVG sanitizer, the port of carve-js `sanitizeSvg` (extension
    'allowAnimation' => false,
    'allowExternalImages' => false,
    'urlPolicy' => NULL,
-))): array`: Sanitize an SVG source string.
+))): SvgSanitizeResult`: Sanitize an SVG source string.
 
 ### `MarkupCarve\Carve\Extension\SvgSanitizeOptions`
 
 Class. Options for `SvgSanitizer::sanitize()`, the same as carve-js `SanitizeSvgOptions`. Every flag defaults to off.
+
+### `MarkupCarve\Carve\Extension\SvgSanitizeResult`
+
+Class. The result of `SvgSanitizer::sanitize()`, the same as carve-js `SanitizeResult`. `ok` is true when the input is one well-formed `<svg>` root; when it is false, `svg` is empty and a caller shows the source as text, never the input.
 
 ### `MarkupCarve\Carve\Extension\Name`
 
@@ -3648,9 +3671,17 @@ Class. The current target's core fallback writer for a registered extension.
 
 - `fallback(): string`
 
+### `MarkupCarve\Carve\Export\ExportTarget`
+
+Enum. The export targets of the engine (carve-js `ExportTarget`): an extension registers an exporter for one with `ExtensionDefinition::withExporter()`, and `ExportHost::$target` names the one being written.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
 ### `MarkupCarve\Carve\Extension\ImgFence`
 
 Class. C2-X-059 and C2-X-060: claim an image fence and sanitize its SVG when rendering.
 
-- `static bundle(): Bundle`
+- `static bundle(string ...$languages): Bundle`: The fence languages default to `img` and `image`.
 - `static definition(string $language): ExtensionDefinition`

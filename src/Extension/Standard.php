@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Extension\View\CodeCalloutsTransform;
 use MarkupCarve\Carve\Extension\View\GlossaryTransform;
 use MarkupCarve\Carve\Extension\View\IndexTransform;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 use MarkupCarve\Carve\Option\RenderMode;
 
@@ -86,14 +88,29 @@ final class Standard
     ];
 
     /**
+     * Definitions and renderer bundles hold readonly objects only, so one built list serves every call: options
+     * conversion asks for them several times per extension (carve-php#7242).
+     *
+     * @var array{definitions: array<string, array<\MarkupCarve\Carve\Extension\ExtensionDefinition>>,
+     *     bundles: array<string, \MarkupCarve\Carve\Extension\Bundle>}
+     */
+    private static array $built = ['definitions' => [], 'bundles' => []];
+
+    /**
      * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition>|null
      */
     public static function definitions(string $name): ?array
     {
+        if (isset(self::$built['definitions'][$name])) {
+            return self::$built['definitions'][$name];
+        }
         $method = self::DEFINITION_METHODS[$name] ?? null;
 
         /** @var array<\MarkupCarve\Carve\Extension\ExtensionDefinition>|null $definitions */
         $definitions = $method !== null ? self::{$method}($name) : (str_starts_with($name, self::FENCED) ? self::fenced($name) : null);
+        if ($definitions !== null) {
+            self::$built['definitions'][$name] = $definitions;
+        }
 
         return $definitions;
     }
@@ -103,7 +120,7 @@ final class Standard
      */
     private static function tabsDefinitions(string $name): array
     {
-        return Tabs::bundle()->definitions();
+        return Tabs::bundle()->withoutRenderers()->definitions();
     }
 
     /**
@@ -111,7 +128,7 @@ final class Standard
      */
     private static function tabDefinitions(string $name): array
     {
-        return [Tabs::bundle()->definitions()[0]];
+        return [Tabs::bundle()->withoutRenderers()->definitions()[0]];
     }
 
     /**
@@ -123,7 +140,7 @@ final class Standard
             new ExtensionDefinition(
                 'carve.wiki',
                 '1',
-                matcher: new Matcher(ClaimForm::Inline, 'wiki'),
+                matcher: new Matcher(InlineExtensionForm::Inline, 'wiki'),
                 transform: new ClosureTransform(self::inline(...)),
             ),
         ];
@@ -349,7 +366,7 @@ final class Standard
      */
     private static function fenced(string $name): ?array
     {
-        foreach (FencedRender::presets()->definitions() as $definition) {
+        foreach (self::rendererBundle(self::FENCED, '')?->definitions() ?? [] as $definition) {
             if ($definition->name === $name) {
                 return [$definition->withoutRenderers()];
             }
@@ -408,8 +425,11 @@ final class Standard
     private static function rendererBundle(string $name, string $standardMode): ?Bundle
     {
         $method = self::RENDERER_BUNDLES[$name] ?? null;
+        if ($method !== null) {
+            return self::$built['bundles'][$method . "\0" . $standardMode] ??= self::{$method}($standardMode);
+        }
 
-        return $method !== null ? self::{$method}($standardMode) : (str_starts_with($name, self::FENCED) ? FencedRender::presets() : null);
+        return str_starts_with($name, self::FENCED) ? self::$built['bundles'][self::FENCED] ??= FencedRender::presets() : null;
     }
 
     private static function imgFenceBundle(string $mode): Bundle
@@ -488,7 +508,15 @@ final class Standard
         if (!$core instanceof InlineExtension) {
             return null;
         }
-        $plain = (new TypedPlainText(false, $claim->quotes))->of($core->children);
+        $quotes = $claim->quotes;
+        $glyphs = $quotes === null ? null : [
+            $quotes->openDouble,
+            $quotes->closeDouble,
+            $quotes->openSingle,
+            $quotes->closeSingle,
+            $claim->apostrophe ?? Tables::SMART_GLYPHS['apostrophe'],
+        ];
+        $plain = (new TypedPlainText(false, $glyphs))->of($core->children);
         $bar = $claim->name === 'wiki' ? strpos($plain, '|') : false;
         $target = $bar === false ? $plain : substr($plain, 0, $bar);
 

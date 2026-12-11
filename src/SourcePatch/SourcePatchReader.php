@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\SourcePatch;
 
+use JsonException;
+use MarkupCarve\Carve\Merge\JsonValue;
 use stdClass;
 
 /**
- * Reads a version 2 source patch from its decoded JSON, as `json_decode($json, true)` gives it (C2-T-068).
+ * Reads a version 2 source patch from its JSON, as `json_encode()` of a `SourcePatch` gives it (C2-T-068).
  *
  * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  */
@@ -24,11 +26,29 @@ final class SourcePatchReader
     private const EDIT_FIELDS = ['startOffset', 'endOffset', 'replacement'];
 
     /**
+     * @throws \MarkupCarve\Carve\SourcePatch\CarveSourcePatchError For text that is no JSON object or no valid patch.
+     */
+    public function fromJson(string $json): SourcePatch
+    {
+        try {
+            $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw new CarveSourcePatchError('', SourcePatchErrorReason::InvalidPatch, 'invalid JSON');
+        }
+        // Decoded to arrays, `{}` and `[]` look alike: the leading brace tells them apart.
+        if (!(new JsonValue())->isJson($data) || !is_array($data) || preg_match('/^\s*\{/', $json) !== 1) {
+            throw new CarveSourcePatchError('', SourcePatchErrorReason::InvalidPatch, 'patch must be an object');
+        }
+
+        return $this->read($data);
+    }
+
+    /**
      * @param array<array-key, Json> $data
      *
      * @throws \MarkupCarve\Carve\SourcePatch\CarveSourcePatchError
      */
-    public function read(array $data): SourcePatch
+    private function read(array $data): SourcePatch
     {
         foreach (array_keys($data) as $key) {
             if (!in_array($key, self::FIELDS, true)) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Carve;
@@ -11,11 +12,11 @@ use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportHost;
+use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedMarkdownExport;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ListTable;
 use MarkupCarve\Carve\Extension\Matcher;
@@ -263,14 +264,14 @@ final class TypedMarkdownExportTest extends TestCase
         $definition = new ExtensionDefinition(
             'x.wiki',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'wiki'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'wiki'),
             transform: $transform,
         );
         $typed = $definition->withExporter(
-            'markdown',
+            ExportTarget::Markdown,
             static fn (InlineExtension $node, ExportHost $host): string => '[[' . $node->name . '|' . $host->fallback() . ']]',
         );
-        $object = $definition->withExporter('markdown', new class implements NodeExporter {
+        $object = $definition->withExporter(ExportTarget::Markdown, new class implements NodeExporter {
             public function export(TypedNode $node, ExportHost $host): string
             {
                 return 'object';

@@ -32,7 +32,7 @@ final class Next2AttributeContainerEndTest extends TestCase
     {
         $findings = array_values(array_filter(
             Carve::lint($source),
-            static fn ($diagnostic): bool => $diagnostic->code === 'unattached-block-attribute',
+            static fn ($diagnostic): bool => $diagnostic->code->value === 'unattached-block-attribute',
         ));
         self::assertCount(1, $findings);
         self::assertSame([$start, $end], [$findings[0]->range?->startOffset, $findings[0]->range?->endOffset]);
@@ -44,7 +44,7 @@ final class Next2AttributeContainerEndTest extends TestCase
         foreach (["> {.c}\n> # H", "- {.c}\n  # H", "{.c}\n# H"] as $source) {
             $findings = array_filter(
                 Carve::lint($source),
-                static fn ($diagnostic): bool => $diagnostic->code === 'unattached-block-attribute',
+                static fn ($diagnostic): bool => $diagnostic->code->value === 'unattached-block-attribute',
             );
             self::assertCount(0, $findings, $source);
         }

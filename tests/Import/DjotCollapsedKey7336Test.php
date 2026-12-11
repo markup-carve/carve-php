@@ -16,7 +16,7 @@ final class DjotCollapsedKey7336Test extends TestCase
         $result = Carve::importDocument("> [[b][k2] y][] and [z](u)\n", ...Opts::import(['from' => 'djot']));
         $losses = array_values(array_filter(
             $result->diagnostics,
-            static fn ($d): bool => $d->code === 'field-unspellable',
+            static fn ($d): bool => $d->code->value === 'field-unspellable',
         ));
         self::assertCount(1, $losses);
         self::assertSame('render-loss', $losses[0]->channel->value);

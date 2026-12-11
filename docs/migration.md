@@ -214,15 +214,17 @@ $document = Carve::decodeTree($json, new Options()); // a readonly Document
 | `['mode' => 'static']`, `['softBreak' => 'br']` | `RenderMode::Static`, `SoftBreak::Br` |
 | `['adapter' => 'tiptap']` | `Adapter::Tiptap` |
 | `['platforms' => ['github']]` | `platforms: [Platform::Github]` |
-| `['rules' => ['x' => 'off']]` | `rules: ['x' => RuleState::Off]`; a boolean is refused |
-| `['renderers' => ['carve.tabs' => ['standard' => ['mode' => 'aria']]]]` | `renderers: new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')])` |
-| `['renderers' => ['carve.toc' => 'standard']]` | `renderers: new Renderers(['carve.toc' => new StandardRenderer()])` |
+| `['rules' => ['x' => 'off']]` | `rules: ['x' => RuleState::Off]`; a boolean or an unknown rule name is refused when `Options` is built |
+| `['labels' => ['endnotes' => 'Notes', 'details' => 'More']]` | `labels: new Labels(endnotes: 'Notes', extensions: ['carve.details' => 'More'])`; a misspelled core key or an unqualified extension key is refused |
+| `['allowLosses' => ['destination-denied']]` | `allowLosses: [DiagnosticCode::DestinationDenied]`; a string or a code of another channel is refused |
+| `['renderers' => ['carve.tabs' => ['standard' => ['mode' => 'aria']]]]` | `extensions: [Tabs::bundle(TabsMode::Aria)]`; likewise `CodeGroup::bundle(TabsMode::Aria)`, `Citations::bundle(CitationMode::AuthorDate)`, `SmartQuotes::bundle('de')` |
+| `['renderers' => ['carve.toc' => 'standard']]` | `renderers: new Renderers([ClaimName::TOC => new StandardRenderer()])` |
 | `['includes' => ['resolver' => $r, 'depth' => 4]]` | `includes: new Includes($r, depth: 4)`; `$r` is an `IncludeResolver` or a closure from `IncludeRequest` to `IncludeResponse` |
 | `['urlPolicy' => ['deny' => ['javascript']]]` | `urlPolicy: new UrlPolicy(deny: ['javascript'])` |
 | `['extensions' => ['carve.tabs']]` | `extensions: [Tabs::bundle()]`, a bundle such as `Details::bundle()`, or a catalog name such as `Name::Details`; a string is refused |
 | `['social' => [...]]` | `social: new Social(...)`; resolvers are `SocialResolver` objects or closures from `SocialRequest` to `?string`, `context` is a `JsonValue` |
 | `['xhtml' => true]`, `['stripAuthoredStyle' => true]` | `new PhpRender(xhtml: true, stripAuthoredStyle: true)`, the third argument of the render calls |
-| `['from' => 'gfm']` | `new PhpImport(from: ImportFormat::Gfm)`, the third argument of `importHtml()` and `importDocument()` |
+| `['from' => 'gfm']` | `new PhpImport(from: ImportFormat::Gfm)`, the third argument of `importDocument()` (`importHtml()` is gone) |
 | `['maxNodes' => 5000]`, `['maxDepth' => 64]` | `new Options(maxNodes: 5000, maxDepth: 64)`; HTML only, another format refuses them with `unread-option` |
 | `['useColors' => false]` (ANSI export) | `new AnsiExporter(useColors: false)` |
 | `Options::from($array)` | removed; build `Options` directly. `Options::defaults()` gives the defaults |
@@ -272,8 +274,9 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `headingId(string, array $options)` | `headingId(string, HeadingIds $mode = HeadingIds::KeepCase)` |
 | `positionOf(string, mixed $offset)` | `positionOf(string, int $offset)`, a `SourcePosition` with `line` and `column` |
 | `plainText(Node\|array)` | `plainText(Ast\Node\|array)` |
-| `tableGrid(Node $table)` | `tableGrid(Ast\Node $table)`, a list of `Ast\TableGridRow` (`row`, `group`, `cells`) |
-| `selectIncludeRegion(string $source, string $name, string $mode)` | `includeRegion(string $text, string $name, bool $code = false)`, as carve-js `includeRegion()`: an `Include\IncludeRegion` with `ok`, `text`, `start`, `end` and, for `include-region-invalid`, `reason` (an `Include\RegionError`, `->value` is the message) instead of null. Mode `'code'` is `code: true` |
+| `tableGrid(Node $table)` | `tableGrid(Ast\Node\Table $table)`, a list of `Ast\TableGridRow` (`row`, `group` as `TableHead\|TableBody\|TableFoot`, `cells`) |
+| ``safeCodeFence(string $content, string $marker = '`')`` | `safeCodeFence(string $content, Export\FenceMarker $marker = FenceMarker::Backtick)` |
+| `selectIncludeRegion(string $source, string $name, string $mode)` | `includeRegion(string $text, string $name, bool $code = false)`, as carve-js `includeRegion()`: an `Include\IncludeRegion` with `ok`, `text`, `start`, `end` and, for `include-region-invalid`, `reason` (an `Include\RegionError`: `->value` is the code `malformed` or `missing`, `->message()` the carve-js reason text) instead of null. Mode `'code'` is `code: true` |
 | `createEditorSession(string, array)`, `new EditorSession(string, array)` | `createEditorSession(string, ?Options, ?Document $priorTree)`, `new EditorSession(string, ?Options, ?Document)` |
 | `EditorSession::update(array $changes)` with `from`, `to`, `insert` arrays | `update(array $changes)` with `Ast\EditorChange` objects |
 | `snapshot()` and `update()` return arrays (`ast`, `layout`, `nodes`, `identity`, `changedPaths`) | an `Ast\EditorSnapshot` (`tree`, `layout`, `nodes` of `EditorNode`, `changedPaths`); `json_encode()` gives the old JSON without `identity`. The identity sidecar is gone: pass a `priorTree` with node `id` values for ids that survive updates |
@@ -287,10 +290,12 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `assessTablePreservation(Node, TableTarget\|string, array)` | `assessTablePreservation(Document, TableTarget, ?Options, ?TablePreservationOptions)`; `maxDiagnostics`, `strictPreservation` and `useColors` move to the companion |
 | `renderWithTablePreservation(Node\|string, TableTarget\|string, array)` | `renderWithTablePreservation(Document\|string, TableTarget, ?Options, ?TablePreservationOptions)` |
 
-Beyond the calls of C2-T-005, `Carve` keeps `SPEC_VERSION`, `NODE_TYPES`, `version()`, `headingId()`,
+Beyond the calls of C2-T-005, `Carve` keeps `SPEC_VERSION`, `version()`, `headingId()`,
 `includeRegion()`, `plainText()`, `tableGrid()`, `safeCodeFence()`, `writers()`, `writeTo()`,
 `createEditorSession()` and `renderWithDocumentTransforms()`, which
-carve-js and carve-rs offer too. `lint()` keeps one call for source and a `PreparedLint` handle, as the specification
+carve-js and carve-rs offer too. `SPEC_VERSION` is the version string (`'0.2'`) and `SPEC_COMMIT` the pinned
+commit, the two fields of the carve-js `SPEC_VERSION` record. The node type lists of carve-js `NODE_TYPES` are
+`NodeType::BLOCK` and `NodeType::INLINE`. `lint()` keeps one call for source and a `PreparedLint` handle, as the specification
 lists it; options passed with a handle throw `CarveOptionError` because they belong to `prepareLint()`.
 
 ### `CarveEngine`
@@ -328,7 +333,7 @@ and `parse()` throws `CarveOptionError` for it.
   render-view-schema.json writes it, with transient fields such as the `origin` of a snippet copy.
 - `MigrationResult` holds `tree` (a `Document`, which 0.2.0 called `document` and gave as an array), `layout` (a
   `Layout`) and `envelope` (the envelope as JSON text, keeping the input's vocabulary and extension declarations).
-- `SourceSnapshot` takes the `Layout` of `parseWithLayout()` as it is, not its `toArray()`.
+- `SourceSnapshot` takes the `Layout` of `parseWithLayout()` as it is, not its JSON array.
 - `includeDependencies()` returns `IncludeDependency` records (`path`, `from`, `file`, `read`); with
   `ranges: true`, each one whose node has a position carries the directive's byte range in `range`.
 - `Diagnostic` carries its position as `?ByteRange $range` (`startOffset`, `endOffset`) instead of the ints
@@ -340,8 +345,9 @@ and `parse()` throws `CarveOptionError` for it.
 - Every result record (`ParseResult`, `LayoutResult`, `RenderResult`, `WriteResult`, `ExportResult`,
   `MigrationResult`, `MergeResult`, `SourcePatchResult`), `Diagnostic`, `IncludeSite`, `ByteRange` and
   `SourcePatchDiagnostic` is a `final readonly class` that implements `JsonSerializable`. `ImportResult` implements
-  it too, with readonly fields; it is no readonly class because it reads `tree` on first use. `toArray()` is gone from `Diagnostic`, `IncludeSite` and
-  `RenderResult`: call `jsonSerialize()` or `json_encode()`, which give the same JSON as before, with a
+  it too, with readonly fields; it is no readonly class because it reads `tree` on first use. `toArray()` is gone from `Diagnostic`, `IncludeSite`,
+  `RenderResult`, `PatchOperation`, `ReversibleTreePatch`, `TreeChange`, `Layout`, `LayoutNode`, `LayoutWrap`,
+  `OptionSpelling`, `TablePreservationReport` and `TableFinding`, which all implement `JsonSerializable`: call `jsonSerialize()` or `json_encode()`, which give the same JSON as before, with a
   diagnostic's `range` left out where it has none. The results with diagnostics have `codes()`.
 - `Channel::ImportLoss` is gone: no entry used it, and the record has four channels (C2-A-173). Import losses are
   in `Channel::RenderLoss`.
@@ -352,7 +358,9 @@ and `parse()` throws `CarveOptionError` for it.
 
 The errors follow the spec error table (`data/errors.json`, C2-T-006, C2-T-080): the spec names, the fields of
 each row and a backed enum of reason codes. The prose that 0.2.0 kept in `reason` is now only in the message, and
-the message is engine text, so match on the class and the fields.
+the message is engine text, so match on the class and the fields. The import errors and `Ast\EditorChangeError`
+keep their names without the `Carve` prefix, as the spec error table (`ImportInputError`, `ImportLimitError`) and
+carve-js (`EditorChangeError`) spell them.
 
 | 0.2.0 | Typed API |
 |---|---|
@@ -367,6 +375,8 @@ the message is engine text, so match on the class and the fields.
 | `Import\ImportInputError` | adds `from` (`ImportFormat`) and `reason` (`Import\ImportInputReason`); the class is final |
 | `Import\ImportLimitError extends ImportInputError`, `limit` `'nodes'` or `'depth'` | `Import\ImportLimitError` on its own: `from`, `option` (`Import\ImportLimitOption::MaxNodes` or `MaxDepth`) and `limit`, the integer budget. Catch both import errors where 0.2.0 caught `ImportInputError` |
 | `Import\Bbcode\BbcodeInputTooLargeError` | `ImportInputError` with `from` `ImportFormat::Bbcode` and `reason` `ImportInputReason::InputTooLong` |
+| `InvalidArgumentException` from `new Diagnostics\ByteRange()` | `CarveOptionError` with `option` `range` and `path` `/range/startOffset` or `/range/endOffset` (it still extends `InvalidArgumentException`) |
+| `InvalidArgumentException` from a typed AST constructor (`new Heading([], 0)`) and from `NodeWalker` | `Ast\CarveNodeError` (still an `InvalidArgumentException`) with `owner` (the refusing class) and `field` (empty for the value as a whole) |
 
 ```php
 use MarkupCarve\Carve\Carve;
@@ -383,9 +393,12 @@ try {
 }
 ```
 
-`SourcePatchReader::read()` and `ReversibleTreePatchReader::fromJson()` throw the patch error with its `path` and
-`reason`. A direction that arrives as text goes through `ReversibleTreePatchReader::direction()`, which throws
-`CarveOptionError` for `direction`.
+Every public reader takes JSON text: `SourcePatchReader::fromJson()`, `ReversibleTreePatchReader::fromJson()`,
+`PatchOperationReader::fromJson()` and `AnnotationRangesReader::fromJson()`. The patch readers throw the patch error
+with its `path` and `reason`. `SourcePatchReader::read(array)` and `ReversibleTreePatchReader::fromArray()` are gone:
+pass `json_encode()` of the data instead. A direction that arrives as text goes through
+`ReversibleTreePatchReader::direction($text)`, which throws `CarveOptionError` for anything but `forward` and `inverse`
+(C2-T-071).
 
 ### Exporters and output writers
 
@@ -436,8 +449,10 @@ try {
   (C2-X-022). The claimed nodes it keeps retain their source positions. A claim holds no engine node:
   `Claim::copyNode()`, `Claim::apply()` and the engine node of a claim are gone.
 - The renderer and transform methods of the standard extensions (`Tabs::render()`, `Citations::transform()`,
-  `ImgFence::render()` and the like) are internal. Register the bundles instead: `Tabs::bundle()`,
-  `Citations::bundle()`, `ImgFence::bundle()`.
+  `ImgFence::render()` and the like) are private or live in internal classes. Register the bundles instead:
+  `Tabs::bundle()`, `Citations::bundle()`, `ImgFence::bundle()` (`ImgFence::bundle('svg')` for other fence
+  languages). `Details::definition()`, `container()`, `attrs()` and `disclosure()`, `FencedRender::source()`,
+  `ExportHost::typedMap()` and `TablePreservationOptions::toArray()` are gone from the public classes.
 - `Options(extensions: ...)` takes bundles (`ExtensionProvider`) as well as single `ExtensionDefinition`s and names.
 
 ### Extension renderers return structured output
@@ -453,7 +468,7 @@ C2-X-083), which the host checks and writes. The host escapes, filters and maps 
 | `$host->attributes($node, $block = true, $bare, $element): string` | `$host->attributes($node, AttributeMode::Block, style: null): array<Attribute>`; the mode is `Inline` (the default), `Block` (adds `data-source-line`) or `Bare` (only that line) |
 | `($host->nextId)($prefix, $reserve)`, `($host->idTaken)($id)` | `$host->nextId($prefix, $writtenSuffixes)`: no id in use is the result followed by any suffix |
 | `RenderHost::escapeText()`, `escapeAttribute()`, `$host->attribute()` | removed: write `new Text($value)` and `new Attribute($name, $value)` |
-| `$host->label($key, $default)`, `$host->groupLabel` | `$host->labels[$key] ?? $default`; the tabs group label is `$host->labels['tabsGroup']` |
+| `$host->label($key, $default)`, `$host->groupLabel` | `$host->labels->footnoteBacklink ?? $default` for a core label, `$host->labels->extensions['carve.details'] ?? $default` for an extension label; the tabs group label is `$host->labels->tabsGroup` |
 | `$host->profile`, `$host->mode` as strings | `RenderProfile` and `RenderMode` enums |
 | `$host->isUrlAllowed($url)`, `$host->idPrefix`, `$host->stripAuthoredStyle` | removed: the host applies the URL policy, `idPrefix` and `stripAuthoredStyle` when it writes the output; `$host->urlPolicy` holds the policy |
 | `new RenderHost(...)` | built by the engine only |
@@ -488,19 +503,22 @@ typed values instead of arrays and strings.
 
 | 0.2.0 | Typed API |
 |---|---|
-| `matcher: ['form' => 'fence', 'name' => 'embed']` | `matcher: new Matcher(ClaimForm::Fence, 'embed')` |
+| `matcher: ['form' => 'fence', 'name' => 'embed']` | `matcher: new Matcher(BlockExtensionForm::Fence, 'embed')`; an inline claim takes `InlineExtensionForm::Inline` (both from `Ast\Enum`) |
 | `parent: ['name' => 'carve.tabs', 'slot' => 'body']` | `parent: new ParentSlot('carve.tabs', 'body')` |
-| `$claim->form === 'div'` | `$claim->form === ClaimForm::Div` |
-| `$claim->source['body']`, `['title']`, `['groupLabel']` | `$claim->source->body`, `->title`, `->groupLabel` (`ClaimSource`); `toArray()` gives the AST record |
+| `$claim->form === 'div'` | `$claim->form === BlockExtensionForm::Div` |
+| `$claim->source['body']`, `['title']`, `['groupLabel']` | `$claim->source->body`, `->title`, `->groupLabel`: the `Ast\Value\BlockExtensionSource` or `InlineExtensionSource` the extension node carries |
+| `$claim->divSourceOf($div, 'tab')['body']` | `$claim->divSourceOf($div, 'tab')->body` (a `BlockExtensionSource`) |
 | `semanticKeys: [['abbr', 'title'], ['kbd', null]]` | `semanticKeys: [new SemanticKey('abbr', 'title'), new SemanticKey('kbd')]` |
 | `quotes: ['„', '“', '‚', '‘']` | `quotes: new QuoteGlyphs('„', '“', '‚', '‘')`; `apostrophe` stays a string |
+| `$claim->quotes[0]`, `$claim->quotes[4]` | `$claim->quotes?->openDouble`, `$claim->apostrophe` (`QuoteGlyphs` has no `toArray()`) |
 | `Citations::bundle('author-date')`, `Citations::MODES` | `Citations::bundle(CitationMode::AuthorDate)`; `MODES` is gone, `CitationMode::cases()` lists the modes |
 | `FencedRender::bundle(..., contentMode: 'json')` | `contentMode: FenceContent::Json` |
-| `SvgSanitizer::sanitize($svg, ['allowLinks' => true])`, `SvgSanitizeOptions::fromArray()` | `SvgSanitizer::sanitize($svg, new SvgSanitizeOptions(allowLinks: true))`; `urlPolicy` is a `Option\UrlPolicy` |
+| `Transforms::defaultAttributes(['heading' => ['class' => 'h']])` | `Transforms::defaultAttributes(new DefaultAttributes(NodeType::Heading, new Attributes(classes: ['h'])))` |
+| `SvgSanitizer::sanitize($svg, ['allowLinks' => true])`, `SvgSanitizeOptions::fromArray()` | `SvgSanitizer::sanitize($svg, new SvgSanitizeOptions(allowLinks: true))`; `urlPolicy` is a `Option\UrlPolicy`; the result is an `SvgSanitizeResult` (`svg`, `ok`) |
 | `Navigation::headingPermalinks()`, `headingNumbers()`, `headingReference()`, `externalLinks()`, `linkPolicy()`, `autolink()`, `tableOfContents()`, `tocPlacement()` returning an `ExtensionDefinition` | each returns a `Bundle`; pass it in `extensions` as before |
 | `headingNumbers(crossref: 'number-title')` | `crossref: CrossReference::NumberTitle` (`Number`, `NumberTitle`, `Title`) |
 | `tableOfContents(listType: 'ol', position: 'bottom')` | `listType: TocListType::Ol, position: TocPosition::Bottom` |
-| `Tabs::extensions(true, 'aria')`, `Tabs::extensions()` | `Tabs::bundle(TabsMode::Aria)`, `Tabs::bundle()` (claims only, no renderer) |
+| `Tabs::extensions(true, 'aria')`, `Tabs::extensions()` | `Tabs::bundle(TabsMode::Aria)`, `Tabs::bundle()->withoutRenderers()` (claims only, no renderer) |
 | `CodeGroup::bundle('aria')` | `CodeGroup::bundle(TabsMode::Aria)` |
 | `ColorSwatch::bundle('after', 'round')` | `ColorSwatch::bundle(SwatchPosition::After, SwatchShape::Round)` |
 | `Name::...->create($options)` returning a list | returns one `Bundle`; drop the `...` spread in `extensions`. A configuration value for an enum parameter is its case value (`'list_type' => 'ol'`) |

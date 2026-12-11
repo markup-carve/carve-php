@@ -63,7 +63,7 @@ final class ReadonlyRoundtripIncludeTest extends TestCase
         );
         $reported = [];
         foreach ($result->diagnostics as $entry) {
-            if ($entry->code === 'include-expanded-roundtrip') {
+            if ($entry->code->value === 'include-expanded-roundtrip') {
                 $reported[] = (string)$entry->path;
             }
         }

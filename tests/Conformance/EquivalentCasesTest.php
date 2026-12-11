@@ -52,7 +52,7 @@ final class EquivalentCasesTest extends TestCase
     #[DataProvider('cases')]
     public function testFixWritesThePlusFreeForm(array $case): void
     {
-        $codes = array_map(static fn (Diagnostic $d): string => $d->code, Carve::lint($case['input'], Opts::of($case['options'])));
+        $codes = array_map(static fn (Diagnostic $d): string => $d->code->value, Carve::lint($case['input'], Opts::of($case['options'])));
         if (!in_array('plus-attach', $codes, true)) {
             $this->assertNotContains('plus-attach', $codes);
 

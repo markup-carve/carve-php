@@ -36,11 +36,11 @@ final readonly class $name
     /**
      * @param array<array-key, $type> \$items
      *
-     * @throws \\InvalidArgumentException
+     * @throws \\MarkupCarve\\Carve\\Ast\\CarveNodeError
      */
     public function __construct(array \$items)
     {
-        ListValidator::map(\$items, $type::class, $regex, $minimum, $limit);
+        ListValidator::map(self::class, \$items, $type::class, $regex, $minimum, $limit);
         \$this->items = \$items;
     }
 }

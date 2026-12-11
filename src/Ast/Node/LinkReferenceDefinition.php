@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Node;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockNode;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -62,7 +62,7 @@ final readonly class LinkReferenceDefinition extends BlockNode implements Attrib
      * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(
         string $href,
@@ -81,17 +81,17 @@ final readonly class LinkReferenceDefinition extends BlockNode implements Attrib
         $this->href = $href;
         $this->key = $key;
         if ($namespace !== 'link') {
-            throw new InvalidArgumentException('Invalid namespace');
+            throw new CarveNodeError(self::class, 'namespace', 'Invalid namespace');
         }
         $this->namespace = $namespace;
         $this->attrs = $attrs;
         $this->data = $data;
         $this->pos = $pos;
         if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
+            throw new CarveNodeError(self::class, 'segments', 'Invalid segments');
         }
         if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
+            ListValidator::elements(self::class, 'segments', $segments, Position::class);
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
@@ -99,7 +99,7 @@ final readonly class LinkReferenceDefinition extends BlockNode implements Attrib
         $this->lang = $lang;
         $this->tooltip = $tooltip;
         if ($id !== null && $id === '') {
-            throw new InvalidArgumentException('Invalid id');
+            throw new CarveNodeError(self::class, 'id', 'Invalid id');
         }
         parent::__construct($id);
     }

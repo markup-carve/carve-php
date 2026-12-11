@@ -99,15 +99,31 @@ final readonly class TypedParse
     /**
      * The parse with its source-layout record (C2-L-001, C2-L-003). The record is built from positions; a tree
      * without them is the positioned tree with its positions dropped (C2-A-138).
+     *
+     * @param string $source
+     * @param bool $positions
+     * @param bool $textPositions Whether inline texts and soft breaks keep positions, which the record never reads.
      */
-    public function withLayout(string $source, bool $positions = true): LayoutResult
+    public function withLayout(string $source, bool $positions = true, bool $textPositions = true): LayoutResult
+    {
+        $parsed = $this->withLayoutEntries($source, $textPositions);
+        $record = (new LayoutDecoder())->built($parsed->record);
+        $tree = $positions ? $parsed->tree : $this->unplaced($parsed->tree);
+
+        return new LayoutResult($tree, $record, $parsed->diagnostics, $parsed->suppressedDiagnostics);
+    }
+
+    /**
+     * `withLayout()` with positions, for a caller that reads the layout entries as arrays (carve-php#7243).
+     */
+    public function withLayoutEntries(string $source, bool $textPositions = true): LayoutEntries
     {
         $facts = new LayoutFacts();
         // The walk holds the whole tree; a collector run there finds no garbage, as in the parse.
         $gc = gc_enabled();
         gc_disable();
         try {
-            $parsed = $this->run($source, true, $facts);
+            $parsed = $this->run($source, true, $facts, textPositions: $textPositions);
             $layout = (new TypedLayoutBuilder($source, $facts))->build($parsed->tree);
         } finally {
             if ($gc) {
@@ -115,10 +131,7 @@ final readonly class TypedParse
             }
         }
 
-        $record = (new LayoutDecoder())->built($layout);
-        $tree = $positions ? $parsed->tree : $this->unplaced($parsed->tree);
-
-        return new LayoutResult($tree, $record, $parsed->diagnostics, $parsed->suppressedDiagnostics);
+        return new LayoutEntries($parsed->tree, $layout, $parsed->diagnostics, $parsed->suppressedDiagnostics);
     }
 
     /**
@@ -150,6 +163,7 @@ final readonly class TypedParse
         ?LayoutFacts $layout,
         ?OwnLines $ownLines = null,
         ?ReadbackScope $scope = null,
+        bool $textPositions = true,
     ): ParseResult {
         // C2-H-062: a render of the tree writes the own line of a captioned block, which only the parse sees.
         $ownLines ??= $positions ? new OwnLines() : null;
@@ -176,6 +190,7 @@ final readonly class TypedParse
                 symbols: $this->options->symbols,
                 claimScope: $claimScope,
                 quotes: $this->renderQuotes,
+                textPositions: $textPositions,
             );
             $parser = new BlockParser($sink);
             $parser->parse($source);
@@ -297,7 +312,7 @@ final readonly class TypedParse
             return $entries;
         }
         foreach ($entries as $at => $entry) {
-            if ($entry->code === 'duplicate-id') {
+            if ($entry->code->value === 'duplicate-id') {
                 array_splice($entries, $at, 0, $refused);
 
                 return $entries;

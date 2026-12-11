@@ -35,7 +35,7 @@ final class WrapColumnTest extends TestCase
     public function testWrapsRecordTheColumnAndFormatKeepsTheSource(string $source, array $wraps): void
     {
         $cell = '/children/0/children/0/children/0/children/0';
-        $entry = array_column(Carve::parseWithLayout($source)->layout->toArray()['nodes'], null, 'path')[$cell] ?? [];
+        $entry = array_column(Carve::parseWithLayout($source)->layout->jsonSerialize()['nodes'], null, 'path')[$cell] ?? [];
         $actual = array_map(
             static fn (array $wrap): array => [$wrap['line'], $wrap['offset'], $wrap['col'] ?? null],
             $entry['wraps'] ?? [],
@@ -54,7 +54,7 @@ final class WrapColumnTest extends TestCase
     {
         $source = "| a | < |\n+ b | c |\n";
         $result = Carve::parseWithLayout($source);
-        $layout = $result->layout->toArray();
+        $layout = $result->layout->jsonSerialize();
         foreach ($layout['nodes'] as $k => $node) {
             if (isset($node['wraps'])) {
                 $layout['nodes'][$k]['wraps'][1]['col'] = 2;

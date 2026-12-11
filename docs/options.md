@@ -9,8 +9,8 @@ Rendering, formatting and linting need no optional extension. Import needs `ext-
 The Markdown, plain-text and ANSI exports are `Export\MarkdownExporter`, `Export\PlainTextExporter` and
 `Export\AnsiExporter`; each `export(Document $tree, ?Options $options)` returns an `Export\ExportResult` with the text and the losses.
 
-Render options of note: `xrefDisplay` (default false) selects the `number`, `title` or `full` form requested by a resolved cross-reference in HTML. The `page` form keeps the default text for paged bridges. `softBreak` (`newline`, `space` or `br`), `allowLosses` (render-loss codes left out of the
-record), `maxLosses` (the cap on kept losses, default 100; the result's `suppressedDiagnostics` counts the rest) and
+Render options of note: `xrefDisplay` (default false) selects the `number`, `title` or `full` form requested by a resolved cross-reference in HTML. The `page` form keeps the default text for paged bridges. `softBreak` (`newline`, `space` or `br`), `allowLosses` (the render-loss codes left out of the
+record, as `Diagnostics\DiagnosticCode` cases: `allowLosses: [DiagnosticCode::DestinationDenied]`), `maxLosses` (the cap on kept losses, default 100; the result's `suppressedDiagnostics` counts the rest) and
 `codeBlockRenderer`, a `CodeBlockRenderer` (or a closure of the same shape, `(CodeBlock $node, string $defaultHtml): ?string`)
 that receives the readonly node and returns trusted HTML for a code block or `null` to keep the default, and `headingShift` (0 to 5, default 0), which moves every heading down by that many levels
 for a page that writes its own title as `<h1>`. The shift runs before every document transform, so options that name
@@ -27,13 +27,15 @@ that wrote the HTML, `generic` by default; `word` and `google-docs` read exporte
 adapter reads a Tiptap task item, the box in a leading `<label>`, `data-checked` and `data-type`, as a task),
 `PhpImport(alignmentClasses: ['center' => 'text-center'])` (HTML only: map `left`, `center` and `right` CSS `text-align` values outside table cells to one caller-chosen class; existing classes remain; styles with CSS strings, escapes, comments or nested components stay authored),
 `strictLosses`, `allowLosses` and `maxLosses`, `maxNodes` and `maxDepth` (HTML only: the element and nesting budgets, past
-which the import throws `ImportLimitError` naming the option and its `limit`, C2-M-114), and `labels` (the labels used to render generated accessible names). Markdown, GFM and Djot go through
+which the import throws `ImportLimitError` naming the option and its `limit`, C2-M-114), and `labels` (an `Option\Labels`, the labels used to render generated accessible names: the 15 core labels are named
+arguments, `new Labels(footnoteBacklink: 'Zurück')`, and extension labels go in `extensions` under a qualified
+name, `new Labels(extensions: ['carve.details' => 'Mehr'])`; an unqualified extension key throws `CarveOptionError`). Markdown, GFM and Djot go through
 the HTML importer: `league/commonmark` (CommonMark 0.31 and the GFM
 extensions) and `php-collective/djot`, both optional (see the [library guide](README.md#format-write-and-import)), render HTML, which the HTML importer reads. Includes: an
 `Includes` object in the `includes` option, built from an `Include\IncludeResolver` such as
 `Include\FileResolver::forRoot($root)` (or a closure from `IncludeRequest` to `IncludeResponse`) and the lowered limits `depth`, `bytes` and `maxDiagnostics` (include failures kept, at most 100).
 
 Extensions are passed as `ExtensionDefinition` or `ExtensionProvider` objects in the `extensions` option.
-`Extension\Tabs::bundle()` gives the standard tabs claims. Register `carve.tabs` by name and pass
-`renderers: new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')])` for accessible tab controls; the default `css`
-mode uses radio controls. `Tabs::bundle(TabsMode::Aria)` registers that renderer directly.
+`Extension\Tabs::bundle()` registers the standard tabs claims with their renderer; the default `TabsMode::Css` writes
+radio controls, `Tabs::bundle(TabsMode::Aria)` accessible tab controls. A render mode or locale is an argument of the
+extension's bundle; `renderers` keys standard and host renderers by the claim names of `Extension\ClaimName`.

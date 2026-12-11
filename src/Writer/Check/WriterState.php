@@ -202,7 +202,7 @@ final class WriterState
      */
     public array $starts = [];
 
-    public ?string $planWhy = null;
+    public ?PlanWhy $planWhy = null;
 
     public ?string $authored = null;
 

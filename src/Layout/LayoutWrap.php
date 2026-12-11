@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Layout;
 
+use JsonSerializable;
+
 /**
  * Where an authored line break wraps a node's text (C2-L-047): the 1-based line, the child path and the byte offset
  * in the child, and for a table cell its row and column.
  */
-final readonly class LayoutWrap
+final readonly class LayoutWrap implements JsonSerializable
 {
     public function __construct(
         public int $line,
@@ -22,7 +24,7 @@ final readonly class LayoutWrap
     /**
      * @return array<string, string|int>
      */
-    public function toArray(): array
+    public function jsonSerialize(): array
     {
         $out = ['line' => $this->line, 'path' => $this->path, 'offset' => $this->offset];
         if ($this->row !== null) {

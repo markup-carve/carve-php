@@ -33,7 +33,7 @@ final class AttributeLineShapeTest extends TestCase
     #[DataProvider('cases')]
     public function testUnattachedBlockAttribute(string $source, bool $reported): void
     {
-        $codes = array_map(static fn ($diagnostic): string => $diagnostic->code, Linter::lint($source));
+        $codes = array_map(static fn ($diagnostic): string => $diagnostic->code->value, Linter::lint($source));
         $this->assertSame($reported, in_array('unattached-block-attribute', $codes, true));
     }
 }

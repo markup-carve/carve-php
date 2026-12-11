@@ -79,7 +79,7 @@ final class ClaimedDivTitle7558Test extends TestCase
             foreach ([[], self::OPTIONS] as $options) {
                 $written = Carve::writeWithDiagnostics(Opts::doc($tree), Opts::of($options));
                 $this->assertSame("*T*\n\nx\n", $written->source, $title);
-                $this->assertSame(['structure-unspellable'], array_map(static fn ($d): string => $d->code, $written->diagnostics));
+                $this->assertSame(['structure-unspellable'], array_map(static fn ($d): string => $d->code->value, $written->diagnostics));
             }
         }
     }

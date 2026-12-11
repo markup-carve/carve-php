@@ -67,14 +67,14 @@ final class PlusAttachTest extends TestCase
 
     public function testLayoutReadsRegionLinesAsIndented(): void
     {
-        $nodes = Carve::parseWithLayout("- a\n+\nText\n")->layout->toArray()['nodes'];
+        $nodes = Carve::parseWithLayout("- a\n+\nText\n")->layout->jsonSerialize()['nodes'];
         $item = array_values(array_filter($nodes, static fn (array $n): bool => $n['path'] === '/children/0/children/0'));
         $this->assertSame('indent', $item[0]['continuationStyle']);
     }
 
     public function testUpgradeLintSkipsLiteralPlusInFence(): void
     {
-        $codes = array_map(static fn ($d): string => $d->code, Carve::lint("```\n+\n```\n", Opts::of(['upgrade' => true])));
+        $codes = array_map(static fn ($d): string => $d->code->value, Carve::lint("```\n+\n```\n", Opts::of(['upgrade' => true])));
         $this->assertNotContains('deprecated-continuation-marker', $codes);
     }
 
@@ -101,7 +101,7 @@ final class PlusAttachTest extends TestCase
     {
         $paths = [];
         foreach (Carve::lint($input, Opts::of(['upgrade' => true])) as $diagnostic) {
-            if ($diagnostic->code === 'deprecated-continuation-marker') {
+            if ($diagnostic->code->value === 'deprecated-continuation-marker') {
                 $paths[] = $diagnostic->path;
             }
         }

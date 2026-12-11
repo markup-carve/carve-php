@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Value;
 
-use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\Abbreviation;
@@ -108,19 +108,19 @@ final readonly class CitationLocator
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
      * @param string|null $label
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(array $children, ?string $label = null)
     {
         if (!array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
+            throw new CarveNodeError(self::class, 'children', 'Invalid children');
         }
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
             ) {
-                ListValidator::elements([$item], InlineContent::class, [
+                ListValidator::elements(self::class, 'children', [$item], InlineContent::class, [
                     NodeType::Abbreviation,
                     NodeType::Autolink,
                     NodeType::CaptionNumber,

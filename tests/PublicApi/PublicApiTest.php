@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
@@ -15,7 +16,6 @@ use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Matcher;
@@ -55,16 +55,22 @@ final class PublicApiTest extends TestCase
     {
         $source = "= Alpha\n\nSee [a](#alpha).\n";
 
-        $this->assertSame([], array_column(Carve::lint($source, Opts::of(['headingIds' => 'lower'])), 'code'));
-        $this->assertSame([], array_column(Carve::lint($source, Opts::of(['headingIds' => 'ascii-lower'])), 'code'));
+        $this->assertSame([], array_map(static fn ($entry): string => $entry->code->value, Carve::lint(
+            $source,
+            Opts::of(['headingIds' => 'lower']),
+        )));
+        $this->assertSame([], array_map(static fn ($entry): string => $entry->code->value, Carve::lint(
+            $source,
+            Opts::of(['headingIds' => 'ascii-lower']),
+        )));
 
         $default = Carve::lint($source);
-        $this->assertSame(['broken-fragment-link'], array_column($default, 'code'));
+        $this->assertSame(['broken-fragment-link'], array_map(static fn ($entry): string => $entry->code->value, $default));
         $this->assertStringContainsString('the id "Alpha" differs only in case', $default[0]->message);
 
         $this->assertSame(
             ['broken-fragment-link'],
-            array_column(Carve::lint($source, Opts::of(['headingIds' => 'off'])), 'code'),
+            array_map(static fn ($entry): string => $entry->code->value, Carve::lint($source, Opts::of(['headingIds' => 'off']))),
         );
     }
 
@@ -125,7 +131,7 @@ final class PublicApiTest extends TestCase
 
     public function testLintFormatAndWrite(): void
     {
-        $this->assertSame(['duplicate-id'], array_map(static fn ($d) => $d->code, Carve::lint("{#a}\nx\n\n{#a}\ny\n")));
+        $this->assertSame(['duplicate-id'], array_map(static fn ($d) => $d->code->value, Carve::lint("{#a}\nx\n\n{#a}\ny\n")));
         $this->assertSame("a\nb\n", Carve::format("a  \nb\n"));
         $this->assertSame([], Carve::formatWithDiagnostics("a\n")->diagnostics);
         $tree = Carve::parse("| a |\n|---|\n| 1 |\n");
@@ -358,7 +364,7 @@ final class PublicApiTest extends TestCase
                         'media.embed',
                         '1',
                         ['caption'],
-                        matcher: new Matcher(ClaimForm::Fence, 'embed'),
+                        matcher: new Matcher(BlockExtensionForm::Fence, 'embed'),
                         transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                             children: [],
                             name: 'media.embed',

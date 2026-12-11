@@ -82,16 +82,19 @@ final class MappingValidator
      */
     private function declared(string $kind, string $name, string $what, MappingEntry $entry, string $path): void
     {
-        $allowed = $kind === 'marks' ? ['span'] : ['span', 'div'];
+        $isMark = $kind === 'marks';
         $attributes = $entry->attributes;
         $names = is_array($attributes) && array_is_list($attributes)
             ? array_values(array_filter($attributes, 'is_string')) : null;
-        if (!in_array($entry->as, $allowed, true) || $entry->class === '' || $names === null || $names !== $attributes) {
+        if (
+            ($isMark && $entry->as !== Placement::Inline)
+            || $entry->class === '' || $names === null || $names !== $attributes
+        ) {
             throw new CarveOptionError('mapping', sprintf(
                 'the %s "%s" needs "as" (%s), a "class" and string "attributes", or "toTree" and "fromTree"',
                 $what,
                 $name,
-                implode(' or ', $allowed),
+                $isMark ? 'span' : 'span or div',
             ), below: $path);
         }
         foreach ($names as $attribute) {

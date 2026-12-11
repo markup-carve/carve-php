@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ClaimTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
@@ -124,6 +124,8 @@ final class FallbackInlinesTest extends TestCase
 
     private static function definition(ClaimTransform|Closure $transform): ExtensionDefinition
     {
-        return new ExtensionDefinition('shop.product', '1', matcher: new Matcher(ClaimForm::Inline, 'product'), transform: $transform);
+        $matcher = new Matcher(InlineExtensionForm::Inline, 'product');
+
+        return new ExtensionDefinition('shop.product', '1', matcher: $matcher, transform: $transform);
     }
 }

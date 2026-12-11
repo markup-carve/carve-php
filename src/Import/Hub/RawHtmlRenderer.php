@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Fidelity;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
@@ -56,7 +57,9 @@ final class RawHtmlRenderer implements NodeRendererInterface
 
         return preg_replace_callback('/[ \t]+(?=\r\n?|\n)/', function (array $space) use ($value, $line): string {
             $this->sink->losses[] = new Diagnostic(
-                'raw-span-whitespace-trimmed',
+                new RecordCode(
+                    'raw-span-whitespace-trimmed',
+                ),
                 Severity::Warning,
                 Channel::RenderLoss,
                 'A raw span ends a content line in whitespace, which Carve drops; the whitespace did not reach the converted source',

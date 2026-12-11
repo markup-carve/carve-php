@@ -19,7 +19,7 @@ final class CarveExportError extends RuntimeException implements CarveException
      */
     public function __construct(public readonly array $diagnostics, public readonly int $suppressedDiagnostics = 0)
     {
-        $codes = implode(', ', array_map(static fn ($d): string => $d->code, $diagnostics));
+        $codes = implode(', ', array_map(static fn ($d): string => $d->code->value, $diagnostics));
         $count = count($diagnostics) + $suppressedDiagnostics;
         parent::__construct(
             'the export lost ' . $count . ' construct' . ($count === 1 ? '' : 's') . ($codes === '' ? '' : ': ' . $codes),

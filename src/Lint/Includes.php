@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\IncludeSite;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -84,7 +85,7 @@ final class Includes
         $own = array_filter($own, $visit->references->kept(...));
         // C2-N-096: a definition one file of the expansion uses is used, and one that loses to an earlier one takes no hint.
         $kept = static function (Diagnostic $entry) use ($losing, $used): bool {
-            if ($entry->code !== 'unused-snippet') {
+            if ($entry->code->value !== 'unused-snippet') {
                 return true;
             }
             preg_match('/"\$([^"]+)"/', $entry->message, $name);
@@ -224,7 +225,7 @@ final class Includes
     {
         $losing = [];
         foreach ($diagnostics as $entry) {
-            if ($entry->code === 'duplicate-snippet') {
+            if ($entry->code->value === 'duplicate-snippet') {
                 $losing[($entry->file ?? '') . "\0" . ($entry->range->startOffset ?? -1)] = true;
             }
         }
@@ -538,18 +539,20 @@ final class Includes
         $file = is_string($node['file'] ?? null) ? $node['file'] : '';
         $end = ($entry->range->endOffset ?? 0) + $part[1];
         // A file included twice repeats a finding with only another path; per-column findings share a range.
-        $key = implode("\0", [$file, $entry->code, $entry->severity->value, $entry->channel->value, $entry->message, $start, $end]);
+        $key = implode("\0", [$file, $entry->code->value, $entry->severity->value, $entry->channel->value, $entry->message, $start, $end]);
         if (isset($this->seen[$key])) {
             return;
         }
-        if (!$this->references->keeps($entry->code, $file, $start, $path)) {
+        if (!$this->references->keeps($entry->code->value, $file, $start, $path)) {
             return;
         }
         $this->seen[$key] = true;
         // A finding of a section outside every selected block, such as one on the file as a whole, points at the include.
         $inner = $part[3] === null ? (string)$entry->path : (self::pathUnder($part[3], (string)$entry->path) ?? '');
         $this->out[] = new Diagnostic(
-            $entry->code,
+            new RecordCode(
+                $entry->code->value,
+            ),
             $entry->severity,
             $entry->channel,
             $entry->message,

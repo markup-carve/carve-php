@@ -67,7 +67,7 @@ final class SpanMarksAndPairsTest extends TestCase
         $this->assertSame($source, $result->source);
         $paths = [];
         foreach ($result->diagnostics as $entry) {
-            if (str_ends_with($entry->code, 'unspellable')) {
+            if (str_ends_with($entry->code->value, 'unspellable')) {
                 $paths[] = $entry->path;
             }
         }
@@ -249,8 +249,8 @@ final class SpanMarksAndPairsTest extends TestCase
     {
         $codes = [];
         foreach (Carve::lint($source, Opts::of(['upgrade' => true])) as $entry) {
-            if (in_array($entry->code, self::PAIR_RULES, true)) {
-                $codes[] = $entry->code;
+            if (in_array($entry->code->value, self::PAIR_RULES, true)) {
+                $codes[] = $entry->code->value;
             }
         }
 

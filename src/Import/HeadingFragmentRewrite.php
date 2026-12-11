@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Json\TreeDecoder;
@@ -73,7 +74,9 @@ final class HeadingFragmentRewrite
             if ($replacement !== null) {
                 $node['href'] = '#' . $replacement;
                 $diagnostics[] = new Diagnostic(
-                    'link-fragment-case-rewritten',
+                    new RecordCode(
+                        'link-fragment-case-rewritten',
+                    ),
                     Severity::Hint,
                     Channel::Parse,
                     'Rewrote link fragment ' . rawurldecode($href) . ' to #' . $replacement

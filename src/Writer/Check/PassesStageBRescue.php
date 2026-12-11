@@ -23,6 +23,13 @@ trait PassesStageBRescue
     private const DEPTH_CAP = 200;
 
     /**
+     * @var list<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const BRACKET_CONSTRUCTS = [
+        NodeType::Link, NodeType::Image, NodeType::Span, NodeType::InlineFootnote, NodeType::InlineExtension,
+    ];
+
+    /**
      * Keeps only reported openers when the complete candidate did not read back.
      *
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
@@ -45,7 +52,8 @@ trait PassesStageBRescue
         StageBChoices $choices,
     ): void {
         $w = $this->w;
-        $capRuns = $this->depthCapRuns(self::groupNodes($group), $group);
+        $preferKinds = false;
+        $capRuns = $this->depthCapRuns(self::groupNodes($group), $group, $preferKinds);
         $verified->kinds()->dropTextBraceRepairs($group);
         $verifiedKinds = $verified->kinds()->constructKinds($group);
         $bulk = $this->save();
@@ -68,7 +76,9 @@ trait PassesStageBRescue
         $fallbackKinds = $fallback->kinds()->constructKinds($group);
         if (
             $this->quoteRescued($group, $first, $fallback)
-            || ($capRuns !== [] && $this->depthCapRescued($group, $first, $bulk, $capRuns))
+            // A capped text before the final bracket construct needs the first reading kind round. The stack
+            // approximation can read back with later escapes, which are safe but not that round's spelling.
+            || (!$preferKinds && $capRuns !== [] && $this->depthCapRescued($group, $first, $bulk, $capRuns))
         ) {
             return;
         }
@@ -271,10 +281,11 @@ trait PassesStageBRescue
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $preferKinds Whether a bracket construct follows the final capped text in the group.
      *
      * @return array<int, array{\MarkupCarve\Carve\Writer\Check\Node, list<int>}>
      */
-    private function depthCapRuns(array $nodes, array $group): array
+    private function depthCapRuns(array $nodes, array $group, bool &$preferKinds): array
     {
         $runs = [];
         foreach ($nodes as $node) {
@@ -295,11 +306,43 @@ trait PassesStageBRescue
                 $runs[spl_object_id($node)] = [$node, $offsets];
             }
         }
-        foreach ((new DepthCapStack($this->w))->escapes($group) as $id => [$node, $offsets]) {
+        $stack = (new DepthCapStack($this->w))->escapes($group);
+        foreach ($stack as $id => [$node, $offsets]) {
             $runs[$id] = [$node, [...$runs[$id][1] ?? [], ...$offsets]];
         }
+        $preferKinds = $stack !== [] && $this->cappedRunBeforeConstruct($group, $runs);
 
         return $runs;
+    }
+
+    /**
+     * The last capped text before a bracket construct is judged by the kind rounds, not the stack's safe bulk form.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param array<int, array{\MarkupCarve\Carve\Writer\Check\Node, list<int>}> $runs
+     */
+    private function cappedRunBeforeConstruct(array $group, array $runs): bool
+    {
+        $pending = array_reverse($group);
+        $seenCap = false;
+        $laterConstruct = false;
+        while (($node = array_pop($pending)) !== null) {
+            if (isset($runs[spl_object_id($node)])) {
+                foreach ($runs[spl_object_id($node)][1] as $at) {
+                    if (($node->value[$at] ?? '') === '[') {
+                        $seenCap = true;
+                        $laterConstruct = false;
+                    }
+                }
+            } elseif ($seenCap && in_array($node->kind, self::BRACKET_CONSTRUCTS, true)) {
+                $laterConstruct = true;
+            }
+            foreach (array_reverse($node->writtenInlines()) as $child) {
+                $pending[] = $child;
+            }
+        }
+
+        return $laterConstruct;
     }
 
     /**
@@ -416,6 +459,8 @@ trait PassesStageBRescue
             $this->w->roundState()->setForm($node);
         }
         $lead = $first && !$this->w->blankFirst;
+        $this->cappedWait = 0;
+        $this->cappedBackoff = 1;
         while (true) {
             $this->rewrite($group);
             if (!$this->withinBudget($group)) {
@@ -427,6 +472,18 @@ trait PassesStageBRescue
                 return 'kept';
             }
             $failed = $this->stageBCompare($rescue->document, $group, $lead, $this->w->parsed, true);
+            $jumped = $this->cappedAhead($rescue->document, $group, $lead, $failed);
+            if ($jumped === 'refused') {
+                return 'refused';
+            }
+            if ($jumped === 'kept') {
+                $this->finishStageBLint($group, $lead);
+
+                return 'kept';
+            }
+            if ($jumped === 'moved') {
+                continue;
+            }
             if (!$this->addRequested($group, $failed)) {
                 break;
             }
@@ -463,16 +520,28 @@ trait PassesStageBRescue
         $kinds->escapes = array_values($failed->constructs);
         $kinds->kinds()->escapeReportedKinds([$failed->kinds()->constructKinds($group)]);
         $escapes = [];
+        $newOffsets = [];
         foreach ([...$kinds->escapes, ...$failed->escapes] as $escape) {
             $repair = !Check::has($failed->constructs, $escape) || in_array($escape, $kinds->escapes, true);
-            if ($repair && !in_array($escape->at, $this->w->escapesOf($escape->node), true)) {
+            $id = spl_object_id($escape->node);
+            if (
+                $repair && !isset($newOffsets[$id][$escape->at])
+                && !in_array($escape->at, $this->w->escapesOf($escape->node), true)
+            ) {
                 $escapes[] = $escape;
+                $newOffsets[$id][$escape->at] = true;
             }
         }
         $chains = new BracketChains($failed);
-        foreach ([...$this->laterClosers($failed), ...$chains->laterClosers(), ...$chains->cappedOpeners($group, $escapes)] as $escape) {
-            if (!in_array($escape->at, $this->w->escapesOf($escape->node), true)) {
+        $bulkCapped = $this->cappedRuns($failed) === null ? $chains->cappedOpeners($group, $escapes) : [];
+        foreach ([...$this->laterClosers($failed), ...$chains->laterClosers(), ...$bulkCapped] as $escape) {
+            $id = spl_object_id($escape->node);
+            if (
+                !isset($newOffsets[$id][$escape->at])
+                && !in_array($escape->at, $this->w->escapesOf($escape->node), true)
+            ) {
                 $escapes[] = $escape;
+                $newOffsets[$id][$escape->at] = true;
             }
         }
         $forms = [];

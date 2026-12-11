@@ -57,7 +57,7 @@ final readonly class PatchOperation implements JsonSerializable
     /**
      * @return array<string, Json>
      */
-    public function toArray(): array
+    public function jsonSerialize(): array
     {
         $out = ['op' => $this->op->value];
         if ($this->from !== null) {
@@ -69,13 +69,5 @@ final readonly class PatchOperation implements JsonSerializable
         }
 
         return $out;
-    }
-
-    /**
-     * @return array<string, Json>
-     */
-    public function jsonSerialize(): array
-    {
-        return $this->toArray();
     }
 }

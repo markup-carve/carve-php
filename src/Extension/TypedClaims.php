@@ -348,11 +348,11 @@ final class TypedClaims
             if ($matcher === null || $transform === null || !$this->matches($node, $matcher->form->value, $matcher->name)) {
                 continue;
             }
-            $source = $this->source($node, $matcher->form->value, $matcher->name);
+            $source = $this->source($node, $matcher->form, $matcher->name);
             $unresolved = new UnresolvedClaim($node);
             $unresolved->nameCopies($this->sourceNames);
             $site = new TypedClaimSite($unresolved, $this);
-            $claim = new Claim($matcher->form, $matcher->name, ClaimSource::fromRecord($source), $site, $this->quotes);
+            $claim = new Claim($matcher->form, $matcher->name, $source, $site, $this->quotes);
             $transformed = $transform->transform($claim);
             $this->calls[] = new ClaimRecord($transform, $claim, $transformed);
             if ($transformed === null) {
@@ -422,8 +422,8 @@ final class TypedClaims
     private function conforms(Node $node, Claim $claim, ExtensionDefinition $definition): bool
     {
         $extension = match (true) {
-            $claim->form === ClaimForm::Inline && $node instanceof InlineExtension => $node,
-            $claim->form !== ClaimForm::Inline && $node instanceof BlockExtension => $node,
+            $claim->form === InlineExtensionForm::Inline && $node instanceof InlineExtension => $node,
+            $claim->form !== InlineExtensionForm::Inline && $node instanceof BlockExtension => $node,
             default => null,
         };
 
@@ -522,34 +522,28 @@ final class TypedClaims
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\BlockExtension|\MarkupCarve\Carve\Ast\Node\InlineExtension $node
-     * @param array<string, string> $source
+     * @param \MarkupCarve\Carve\Ast\Value\BlockExtensionSource|\MarkupCarve\Carve\Ast\Value\InlineExtensionSource $source
      * @param \MarkupCarve\Carve\Ast\Node $claimed
      * @param \MarkupCarve\Carve\Extension\Claim $claim
+     *
+     * @throws \LogicException
      */
     private function attach(
         BlockExtension|InlineExtension $node,
-        array $source,
+        BlockExtensionSource|InlineExtensionSource $source,
         Node $claimed,
         Claim $claim,
     ): BlockExtension|InlineExtension {
-        $attrs = $claim->form === ClaimForm::Div && $claimed instanceof Div ? $claim->divAttrs($claimed->attrs) : $this->attrsOf($claimed);
+        $attrs = $claim->form === BlockExtensionForm::Div && $claimed instanceof Div
+            ? $claim->divAttrs($claimed->attrs) : $this->attrsOf($claimed);
         $node = $attrs === null ? $node : $node->withAttrs($attrs);
+        $node = match (true) {
+            $node instanceof InlineExtension && $source instanceof InlineExtensionSource => $node->withSource($source),
+            $node instanceof BlockExtension && $source instanceof BlockExtensionSource => $node->withSource($source),
+            default => throw new LogicException('A ' . $source->form->value . ' source on a ' . $node::class),
+        };
 
-        return $node instanceof InlineExtension
-            ? $node->withSource(new InlineExtensionSource(
-                InlineExtensionForm::Inline,
-                $source['name'],
-                $source['body'],
-                $source['title'] ?? null,
-                $source['groupLabel'] ?? null,
-            ))->withPos($this->positionOf($claimed))
-            : $node->withSource(new BlockExtensionSource(
-                BlockExtensionForm::from($source['form']),
-                $source['name'],
-                $source['body'],
-                $source['title'] ?? null,
-                $source['groupLabel'] ?? null,
-            ))->withPos($this->positionOf($claimed));
+        return $node->withPos($this->positionOf($claimed));
     }
 
     private function positionOf(Node $node): ?Position
@@ -573,49 +567,40 @@ final class TypedClaims
      * C2-X-024, C2-X-026: the source record of a claimed node.
      *
      * @throws \LogicException
-     *
-     * @return array<string, string>
      */
-    private function source(Node $node, string $form, string $name): array
-    {
+    private function source(
+        Node $node,
+        BlockExtensionForm|InlineExtensionForm $form,
+        string $name,
+    ): BlockExtensionSource|InlineExtensionSource {
         return match (true) {
             $node instanceof Div => $this->divSource($node, $name),
-            $node instanceof CodeBlock => $this->described(
-                ['form' => 'fence', 'name' => $name, 'body' => $node->value],
+            $node instanceof CodeBlock => new BlockExtensionSource(
+                BlockExtensionForm::Fence,
+                $name,
+                $node->value,
                 $node->title === null ? null : (new TypedPlainText())->of($this->nodes($node->title)),
                 $node->groupLabel,
             ),
-            $node instanceof LeafExtension => [
-
-                'form' => 'leaf',
-                'name' => $name,
-                'body' => substr(
-                    rtrim($this->written([new LeafExtension($name, $node->children)]), "\n"),
-                    strlen($name) + 3,
-                    -1,
-                ),
-            ],
-            $node instanceof InlineExtension => [
-
-                'form' => 'inline',
-                'name' => $name,
-                'body' => substr(
-                    rtrim($this->written([new Paragraph([new InlineExtension($node->children, $name)])]), "\n"),
-                    strlen($name) + 2,
-                    -1,
-                ),
-            ],
-            default => throw new LogicException('A ' . $form . ' claim of a ' . $node::class),
+            $node instanceof LeafExtension => new BlockExtensionSource(BlockExtensionForm::Leaf, $name, substr(
+                rtrim($this->written([new LeafExtension($name, $node->children)]), "\n"),
+                strlen($name) + 3,
+                -1,
+            )),
+            $node instanceof InlineExtension => new InlineExtensionSource(InlineExtensionForm::Inline, $name, substr(
+                rtrim($this->written([new Paragraph([new InlineExtension($node->children, $name)])]), "\n"),
+                strlen($name) + 2,
+                -1,
+            )),
+            default => throw new LogicException('A ' . $form->value . ' claim of a ' . $node::class),
         };
     }
 
     /**
      * C2-X-024, C2-X-026: the source record of a div; a title other than plain text is recorded as the writer spells it.
      * A transform may hand another node (`Claim::divSourceOf()`): its title and child blocks are read the same way.
-     *
-     * @return array<string, string>
      */
-    public function divSource(Node $div, string $name): array
+    public function divSource(Node $div, string $name): BlockExtensionSource
     {
         $title = $this->titleOf($div);
         $text = null;
@@ -628,12 +613,12 @@ final class TypedClaims
                 $core = new Div($this->blocksOf($div), title: $title);
                 [$spelled, $body] = ExtensionSource::divParts($this->written([$core]));
 
-                return $this->described(['form' => 'div', 'name' => $name, 'body' => $body], $spelled, $this->groupLabelOf($div));
+                return new BlockExtensionSource(BlockExtensionForm::Div, $name, $body, $spelled, $this->groupLabelOf($div));
             }
         }
         $body = $div instanceof Div ? $this->written($div->children) : $this->writtenChildren($div);
 
-        return $this->described(['form' => 'div', 'name' => $name, 'body' => $body], $text, $this->groupLabelOf($div));
+        return new BlockExtensionSource(BlockExtensionForm::Div, $name, $body, $text, $this->groupLabelOf($div));
     }
 
     /**
@@ -690,25 +675,6 @@ final class TypedClaims
     public function divName(Div $div): ?string
     {
         return $this->sourceNames[$div] ?? null;
-    }
-
-    /**
-     * @param array<string, string> $source
-     * @param string|null $groupLabel
-     * @param string|null $title
-     *
-     * @return array<string, string>
-     */
-    private function described(array $source, ?string $title, ?string $groupLabel): array
-    {
-        if ($title !== null) {
-            $source['title'] = $title;
-        }
-        if ($groupLabel !== null) {
-            $source['groupLabel'] = $groupLabel;
-        }
-
-        return $source;
     }
 
     /**

@@ -8,6 +8,7 @@ use BackedEnum;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutReader;
@@ -36,7 +37,6 @@ final class WriterClauseCasesTest extends TestCase
         'CC-3453' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
         'CC-3454' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
         'CC-3455' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
-        'CC-3569' => 'carve-php#7251 snippet text language loss at the field (carve 8048)',
     ];
 
     /**
@@ -209,7 +209,7 @@ final class WriterClauseCasesTest extends TestCase
             $out[] = 'diagnostics: expected ' . count($listed) . ' entries, got '
                 . json_encode(array_map(self::summary(...), $actual));
         }
-        $codes = array_map(static fn (Diagnostic $d): string => $d->code, $actual);
+        $codes = array_map(static fn (Diagnostic $d): string => $d->code->value, $actual);
         foreach ($expected['notReported'] ?? [] as $code) {
             if (in_array($code, $codes, true)) {
                 $out[] = 'reported ' . $code;
@@ -247,7 +247,7 @@ final class WriterClauseCasesTest extends TestCase
     {
         foreach ($entry as $field => $value) {
             $actual = $diagnostic->{$field};
-            if (($actual instanceof BackedEnum ? $actual->value : $actual) !== $value) {
+            if (($actual instanceof BackedEnum || $actual instanceof RecordCode ? $actual->value : $actual) !== $value) {
                 return false;
             }
         }
@@ -263,7 +263,7 @@ final class WriterClauseCasesTest extends TestCase
     private static function summary(Diagnostic $diagnostic): array
     {
         return [
-            'code' => $diagnostic->code,
+            'code' => $diagnostic->code->value,
             'severity' => $diagnostic->severity->value,
             'channel' => $diagnostic->channel->value,
             'path' => $diagnostic->path,

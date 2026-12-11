@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\ExportHost;
+use MarkupCarve\Carve\Export\ExportTarget;
 
 /**
  * Exporter::extensionOutput() for the readonly exports: a registered extension's exporter for the target gets the
@@ -25,9 +26,9 @@ final class TypedExporters
 
     /**
      * @param \MarkupCarve\Carve\EngineOptions $o
-     * @param string $target `markdown`, `plain` or `ansi`.
+     * @param \MarkupCarve\Carve\Export\ExportTarget $target
      */
-    public function __construct(Options $o, private string $target)
+    public function __construct(Options $o, private ExportTarget $target)
     {
         foreach ($o->extensions as $definition) {
             $this->definitions[$definition->name] = $definition;
@@ -46,13 +47,13 @@ final class TypedExporters
             return $fallback();
         }
 
-        return $this->definitions[$node->name]->exporters[$this->target]->export($node, new ExportHost($this->target, $fallback));
+        return $this->definitions[$node->name]->exporters[$this->target->value]->export($node, new ExportHost($this->target, $fallback));
     }
 
     public function has(BlockExtension|InlineExtension $node): bool
     {
         $definition = $this->definitions[$node->name] ?? null;
 
-        return $definition !== null && $definition->version === $node->version && isset($definition->exporters[$this->target]);
+        return $definition !== null && $definition->version === $node->version && isset($definition->exporters[$this->target->value]);
     }
 }

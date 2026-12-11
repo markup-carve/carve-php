@@ -46,7 +46,7 @@ final class InlineAttributeAsTextTest extends TestCase
         foreach ($cases as $source => $expected) {
             $ranges = [];
             foreach (Linter::lint($source) as $diagnostic) {
-                if ($diagnostic->code === 'inline-attribute-as-text') {
+                if ($diagnostic->code->value === 'inline-attribute-as-text') {
                     $ranges[] = [$diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
                 }
             }
@@ -63,8 +63,8 @@ final class InlineAttributeAsTextTest extends TestCase
     {
         $codes = [];
         foreach (Linter::lint($source) as $diagnostic) {
-            if ($diagnostic->code === 'inline-attribute-as-text') {
-                $codes[] = $diagnostic->code;
+            if ($diagnostic->code->value === 'inline-attribute-as-text') {
+                $codes[] = $diagnostic->code->value;
             }
         }
 

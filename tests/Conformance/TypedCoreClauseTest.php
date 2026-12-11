@@ -9,6 +9,7 @@ use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
@@ -211,7 +212,9 @@ final class TypedCoreClauseTest extends TestCase
 
         return array_map(
             static fn (array $entry, Diagnostic $path): Diagnostic => new Diagnostic(
-                $entry['code'],
+                new RecordCode(
+                    $entry['code'],
+                ),
                 Severity::from($entry['severity']),
                 Channel::from($entry['channel']),
                 $entry['message'],
@@ -254,7 +257,7 @@ final class TypedCoreClauseTest extends TestCase
      */
     private function diagnostics(?string $source, array $expected, array $actual): void
     {
-        $codes = array_map(static fn (Diagnostic $d): string => $d->code, $actual);
+        $codes = array_map(static fn (Diagnostic $d): string => $d->code->value, $actual);
         foreach ($expected['notReported'] ?? [] as $code) {
             self::assertNotContains($code, $codes);
         }
@@ -264,7 +267,7 @@ final class TypedCoreClauseTest extends TestCase
 
                 continue;
             }
-            $match = array_filter($actual, static fn (Diagnostic $d): bool => $d->code === $item['code']);
+            $match = array_filter($actual, static fn (Diagnostic $d): bool => $d->code->value === $item['code']);
             self::assertNotEmpty($match, $item['code']);
             $found = false;
             foreach ($match as $entry) {
@@ -338,7 +341,7 @@ final class TypedCoreClauseTest extends TestCase
 
     private static function messageMatchesVariant(string $when, Diagnostic $entry): bool
     {
-        foreach (Tables::MESSAGES[$entry->code] ?? [] as $variant) {
+        foreach (Tables::MESSAGES[$entry->code->value] ?? [] as $variant) {
             if (!is_array($variant) || ($variant['when'] ?? null) !== $when) {
                 continue;
             }

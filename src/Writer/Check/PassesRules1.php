@@ -91,7 +91,7 @@ trait PassesRules1
     private function authoredCappedParagraph(Node $document, array $group, bool $first): bool
     {
         if (
-            !in_array($this->w->planWhy, ['line start [', 'depth cap'], true) || !$first || $this->w->groupFirst !== 0
+            !$first || $this->w->groupFirst !== 0
             || count($group) !== 1 || count($document->children()) !== 1 || $group[0]->kind !== NodeType::Paragraph
             || $this->w->linkKeys !== [] || $this->w->abbreviations !== [] || ($this->w->options['extensions'] ?? []) !== []
         ) {
@@ -109,7 +109,8 @@ trait PassesRules1
             return false;
         }
         $wanted = Counter::treePairCount($group[0]);
-        if ($wanted === null) {
+        // The plan reason is a whole plan write, so it is read last.
+        if ($wanted === null || !in_array($this->w->planWhy?->reason(), ['line start [', 'depth cap'], true)) {
             return false;
         }
         $saved = $this->save();

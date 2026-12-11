@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use Closure;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
@@ -25,7 +26,7 @@ final class EngineClaimSite implements ClaimSite
      * @param array<string, string> $texts The source texts by file, for the positions of the readonly nodes.
      * @param \MarkupCarve\Carve\Json\TreeEncoder $encoder Shared by the claims of one pass, so each text's line starts
      *   are read once.
-     * @param \Closure(\MarkupCarve\Carve\Node, string): array<string, string> $divSource
+     * @param \Closure(\MarkupCarve\Carve\Node, string): \MarkupCarve\Carve\Ast\Value\BlockExtensionSource $divSource
      */
     public function __construct(
         private readonly Node $claimed,
@@ -45,10 +46,7 @@ final class EngineClaimSite implements ClaimSite
         return $this->map()->engineNode($div)->sourceName;
     }
 
-    /**
-     * @return array<string, string>
-     */
-    public function divSource(TypedNode $div, string $name): array
+    public function divSource(TypedNode $div, string $name): BlockExtensionSource
     {
         return ($this->divSource)($this->map()->engineNode($div), $name);
     }

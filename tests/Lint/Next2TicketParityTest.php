@@ -438,8 +438,8 @@ i) y',
     {
         $actual = [];
         foreach (Carve::lint($source, Opts::of(['upgrade' => true])) as $diagnostic) {
-            if ($diagnostic->code === $rule) {
-                $actual[] = [$diagnostic->code, $diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
+            if ($diagnostic->code->value === $rule) {
+                $actual[] = [$diagnostic->code->value, $diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
             }
         }
         self::assertSame($expected, $actual);
@@ -449,7 +449,7 @@ i) y',
     {
         foreach (['<b>' => 'bare-html-tag', '>x' => 'blockquote-marker-without-space'] as $line => $rule) {
             $source = "> %%%\n> %%%\n\n%%%\n" . $line . "\n%%%";
-            $codes = array_map(static fn ($diagnostic): string => $diagnostic->code, Carve::lint($source));
+            $codes = array_map(static fn ($diagnostic): string => $diagnostic->code->value, Carve::lint($source));
             self::assertNotContains($rule, $codes);
         }
     }
@@ -457,7 +457,7 @@ i) y',
     public function testEscapedCommentRecoveryStopsAtCodeFence(): void
     {
         $source = "> %%%\n> %%%\n\n```\n>x\n```";
-        $codes = array_map(static fn ($diagnostic): string => $diagnostic->code, Carve::lint($source));
+        $codes = array_map(static fn ($diagnostic): string => $diagnostic->code->value, Carve::lint($source));
         self::assertNotContains('blockquote-marker-without-space', $codes);
     }
 }

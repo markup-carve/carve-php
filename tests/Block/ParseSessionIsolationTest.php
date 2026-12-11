@@ -19,7 +19,7 @@ final class ParseSessionIsolationTest extends TestCase
         $openFrame = $openSession->parse($open);
         self::assertSame($openSink->findings, $openSession->findings);
         self::assertSame(strlen($open), $openFrame->end);
-        self::assertSame('unclosed-code-fence', $openSession->findings->finish($openSink->root)[0]->code);
+        self::assertSame('unclosed-code-fence', $openSession->findings->finish($openSink->root)[0]->code->value);
 
         $closed = "= Heading\n\nA /sentence/.\n";
         $closedSink = new TreeSink($closed);

@@ -66,8 +66,8 @@ final class TocBranch
             }
             $items[] = new ListItem($children);
         }
-        $marker = $ordered ? new ListNodeMarkerOrdered('ordered', OrderedStyle::Decimal, OrderedDelimiter::Period)
-            : new ListNodeMarkerBullet('bullet', BulletChar::Hyphen);
+        $marker = $ordered ? new ListNodeMarkerOrdered(OrderedStyle::Decimal, OrderedDelimiter::Period)
+            : new ListNodeMarkerBullet(BulletChar::Hyphen);
 
         return new ListNode($items, $marker, ListSpacing::Tight);
     }

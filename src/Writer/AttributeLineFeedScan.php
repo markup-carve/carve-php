@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
@@ -119,7 +120,9 @@ final class AttributeLineFeedScan
         foreach ($attrs->keyValues ?? [] as $at => [$key, $value]) {
             if (BraceBlock::isKey($key) && str_contains($value, "\n")) {
                 $this->losses[] = new Diagnostic(
-                    'field-unspellable',
+                    new RecordCode(
+                        'field-unspellable',
+                    ),
                     Severity::Warning,
                     Channel::RenderLoss,
                     'Carve source cannot spell an attribute value with a line feed',

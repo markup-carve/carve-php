@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
 
 /**
  * The brace block of a node (C2-W-047 to C2-W-050): the id, the classes, the language, the keys.
@@ -107,15 +109,17 @@ final class BraceBlock
      */
     public static function of(Node $node, array $extra = [], ?NodeRead $read = null): string
     {
-        $read ??= new NodeRead();
-        $lang = $read->lang($node);
-        // Most nodes carry nothing a block spells.
+        // Most nodes carry nothing a block spells: `NodeRead::hasAttrs()` and `lang()`, read without a reader.
+        $attrs = $node->attrs ?? null;
+        $lang = $node->lang ?? null;
+        $lang = is_string($lang) ? $lang : null;
         if (
-            !$read->hasAttrs($node) && $lang === null && ($extra['mark'] ?? '') === '' && !isset($extra['preKeys'])
-            && !isset($extra['keys'])
+            !$attrs instanceof Attributes && !$attrs instanceof SnippetDefinitionAttrs && $lang === null
+            && ($extra['mark'] ?? '') === '' && !isset($extra['preKeys']) && !isset($extra['keys'])
         ) {
             return '';
         }
+        $read ??= new NodeRead();
         $parts = self::parts($read, $node, $lang, $extra);
         if (($extra['mark'] ?? '') !== '') {
             array_unshift($parts, $extra['mark']);

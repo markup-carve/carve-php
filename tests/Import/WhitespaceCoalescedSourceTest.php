@@ -15,7 +15,7 @@ final class WhitespaceCoalescedSourceTest extends TestCase
         $result = Carve::importDocument($html);
         $losses = array_values(array_filter(
             $result->diagnostics,
-            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized',
+            static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized',
         ));
 
         self::assertSame("aa\nb\n", $result->source);

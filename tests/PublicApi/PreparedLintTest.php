@@ -63,7 +63,7 @@ final class PreparedLintTest extends TestCase
         $source = "{#same}\nA.\n\n{#same}\nB.\n";
         $direct = Carve::lint($source);
         $handle = Carve::prepareLint($source);
-        self::assertSame(['duplicate-id'], array_map(static fn ($entry): string => $entry->code, $direct));
+        self::assertSame(['duplicate-id'], array_map(static fn ($entry): string => $entry->code->value, $direct));
         self::assertEquals($direct, Carve::lint($handle));
         self::assertEquals($direct, Carve::lint($handle));
     }

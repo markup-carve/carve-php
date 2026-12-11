@@ -166,7 +166,7 @@ final class TreeNumbersTest extends TestCase
             return $view;
         };
         $result = Carve::renderWithDocumentTransforms("Text.\n", [new DocumentTransform('number', new EngineViewTransform($set))]);
-        $failed = array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'extension-transform-failed');
+        $failed = array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'extension-transform-failed');
         $this->assertSame($fails, $failed !== []);
     }
 
@@ -177,7 +177,9 @@ final class TreeNumbersTest extends TestCase
      */
     public static function clauseCases(): array
     {
-        /** @var array{cases: array<array{id: string, json: string, expected: array{refusal?: array{path: string}, fingerprint?: string}}>} $file */
+        /**
+         * @var array{cases: array<array{id: string, json: string, expected: array{refusal?: array{path: string},
+            fingerprint?: string}}>} $file */
         $file = json_decode((string)file_get_contents(__DIR__ . '/../fixtures/c2-a-219-cases.json'), true, 64, JSON_THROW_ON_ERROR);
         $out = [];
         foreach ($file['cases'] as $case) {

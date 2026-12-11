@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
+use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -464,14 +468,14 @@ final class Extensions
         if (!self::matches($node, $matcher->form->value, $name)) {
             return null;
         }
-        $source = match ($matcher->form->value) {
-            'div' => $this->divSource($node, $name),
-            'fence' => $this->fenceSource($node, $name),
-            'leaf' => ['form' => 'leaf', 'name' => $name, 'body' => $this->leafBody($node, $name)],
-            default => ['form' => 'inline', 'name' => $name, 'body' => $this->inlineBody($node, $name)],
+        $source = match ($matcher->form) {
+            BlockExtensionForm::Div => $this->divSource($node, $name),
+            BlockExtensionForm::Fence => $this->fenceSource($node, $name),
+            BlockExtensionForm::Leaf => new BlockExtensionSource(BlockExtensionForm::Leaf, $name, $this->leafBody($node, $name)),
+            InlineExtensionForm::Inline => new InlineExtensionSource(InlineExtensionForm::Inline, $name, $this->inlineBody($node, $name)),
         };
 
-        return new Claim($matcher->form, $name, ClaimSource::fromRecord($source), $site, (new PlainText())->textQuotes());
+        return new Claim($matcher->form, $name, $source, $site, (new PlainText())->textQuotes());
     }
 
     private static function matches(Node $node, string $form, string $name): bool
@@ -525,14 +529,14 @@ final class Extensions
      * @param \MarkupCarve\Carve\Node $div
      * @param string $name
      *
-     * @return array<string, string>
+     * @return \MarkupCarve\Carve\Ast\Value\BlockExtensionSource
      */
-    public function divSource(Node $div, string $name): array
+    public function divSource(Node $div, string $name): BlockExtensionSource
     {
         $title = $div->f['title'] ?? null;
         $text = is_array($title) ? self::plainTitle($title) : null;
         if (!is_array($title) || $text !== null) {
-            return self::described(['form' => 'div', 'name' => $name, 'body' => ($this->body)($div)], $text, $div);
+            return self::described(BlockExtensionForm::Div, $name, ($this->body)($div), $text, $div);
         }
         $core = new Node('div', $div->children ?? []);
         $core->f['title'] = $title;
@@ -540,7 +544,7 @@ final class Extensions
         $holder->file = $div->file;
         [$spelled, $body] = ExtensionSource::divParts(($this->body)($holder));
 
-        return self::described(['form' => 'div', 'name' => $name, 'body' => $body], $spelled, $div);
+        return self::described(BlockExtensionForm::Div, $name, $body, $spelled, $div);
     }
 
     /**
@@ -549,36 +553,49 @@ final class Extensions
      * @param \MarkupCarve\Carve\Node $fence
      * @param string $name
      *
-     * @return array<string, string>
+     * @return \MarkupCarve\Carve\Ast\Value\BlockExtensionSource
      */
-    private function fenceSource(Node $fence, string $name): array
+    private function fenceSource(Node $fence, string $name): BlockExtensionSource
     {
         $title = $fence->f['title'] ?? null;
 
         return self::described(
-            ['form' => 'fence', 'name' => $name, 'body' => PlainText::str($fence->f['value'] ?? '')],
+            BlockExtensionForm::Fence,
+            $name,
+            PlainText::str($fence->f['value'] ?? ''),
             is_array($title) ? PlainText::of(PlainText::nodes($title)) : null,
             $fence,
         );
     }
 
+    private static function described(
+        BlockExtensionForm $form,
+        string $name,
+        string $body,
+        ?string $title,
+        Node $node,
+    ): BlockExtensionSource {
+        $label = $node->f['groupLabel'] ?? null;
+
+        return new BlockExtensionSource($form, $name, $body, $title, is_string($label) ? $label : null);
+    }
+
     /**
-     * @param array<string, string> $source
-     * @param string|null $title
-     * @param \MarkupCarve\Carve\Node $node
+     * The source record as the engine node's `source` field holds it.
      *
      * @return array<string, string>
      */
-    private static function described(array $source, ?string $title, Node $node): array
+    private static function record(BlockExtensionSource|InlineExtensionSource $source): array
     {
-        if ($title !== null) {
-            $source['title'] = $title;
+        $record = ['form' => $source->form->value, 'name' => $source->name, 'body' => $source->body];
+        if ($source->title !== null) {
+            $record['title'] = $source->title;
         }
-        if (is_string($node->f['groupLabel'] ?? null)) {
-            $source['groupLabel'] = $node->f['groupLabel'];
+        if ($source->groupLabel !== null) {
+            $record['groupLabel'] = $source->groupLabel;
         }
 
-        return $source;
+        return $record;
     }
 
     /**
@@ -612,7 +629,7 @@ final class Extensions
      */
     private function valid(Node $node, Claim $claim, ExtensionDefinition $definition, ?array $parent): bool
     {
-        $type = $claim->form === ClaimForm::Inline ? 'inline_extension' : 'block_extension';
+        $type = $claim->form === InlineExtensionForm::Inline ? 'inline_extension' : 'block_extension';
         $name = $node->f['name'] ?? null;
         if ($node->type !== $type || $name !== $definition->name || ($node->f['version'] ?? null) !== $definition->version) {
             return false;
@@ -662,8 +679,8 @@ final class Extensions
 
     private function attach(Node $node, Claim $claim, Node $claimed): void
     {
-        $node->f['source'] = $claim->source->toArray();
-        $attrs = $claim->form === ClaimForm::Div ? self::remainingAttrs($claimed) : $claimed->attrs();
+        $node->f['source'] = self::record($claim->source);
+        $attrs = $claim->form === BlockExtensionForm::Div ? self::remainingAttrs($claimed) : $claimed->attrs();
         if ($attrs instanceof Attrs) {
             $node->f['attrs'] = $attrs;
         }

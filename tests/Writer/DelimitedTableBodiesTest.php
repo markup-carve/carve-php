@@ -90,7 +90,7 @@ final class DelimitedTableBodiesTest extends TestCase
         // C2-B-171, C2-W-117: the pipe form trims the leading space of ` b` (carve-php#5638).
         self::assertSame(
             ['field-unspellable /children/0/children/2/children/0/children/0/children/0/children/0/value'],
-            array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics),
+            array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics),
         );
     }
 }

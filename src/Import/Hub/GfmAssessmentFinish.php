@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Confidence;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Fidelity;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
@@ -141,7 +142,9 @@ final class GfmAssessmentFinish
                 ? $this->template($type, $degraded[$index] ?? null, $entry['denied'] ?? false)
                 : $templates[$type] ??= $this->template($type, null, false);
             $out[] = new Diagnostic(
-                $template->code,
+                new RecordCode(
+                    $template->code,
+                ),
                 $template->severity,
                 Channel::ImportAssessment,
                 $template->message,
@@ -255,7 +258,7 @@ final class GfmAssessmentFinish
         $other = [];
         $denied = false;
         foreach ($diagnostics as $diagnostic) {
-            $isDenied = $diagnostic->code === 'import-destination-denied';
+            $isDenied = $diagnostic->code->value === 'import-destination-denied';
             $denied = $denied || $isDenied;
             if ($diagnostic->foreignType !== null) {
                 $flagged[$diagnostic->foreignType] = true;

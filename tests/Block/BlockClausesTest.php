@@ -229,7 +229,7 @@ final class BlockClausesTest extends TestCase
     public function testC2B119GluedNameOpensDiv(): void
     {
         $this->assertTree(":::note\nx\n:::\n", '[{"type":"admonition","kind":"note","children":[{"type":"paragraph"}]}]');
-        $codes = array_map(static fn ($finding): string => $finding->code, Carve::lint(":::note\nx\n:::\n"));
+        $codes = array_map(static fn ($finding): string => $finding->code->value, Carve::lint(":::note\nx\n:::\n"));
         $this->assertNotContains('block-marker-as-text', $codes);
     }
 

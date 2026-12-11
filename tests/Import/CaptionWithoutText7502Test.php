@@ -43,7 +43,7 @@ final class CaptionWithoutText7502Test extends TestCase
             self::assertSame($source, $written->source, $caption);
             $losses = array_values(array_filter(
                 $written->diagnostics,
-                static fn ($entry): bool => $entry->code === 'structure-unspellable',
+                static fn ($entry): bool => $entry->code->value === 'structure-unspellable',
             ));
             self::assertSame('/children/0/caption', $losses[0]->path ?? null, $caption);
             foreach ($losses as $loss) {
@@ -93,7 +93,7 @@ final class CaptionWithoutText7502Test extends TestCase
             $written = Carve::writeWithDiagnostics(Opts::doc($tree));
             self::assertSame($source, $written->source);
             self::assertSame($expected, array_map(
-                static fn ($entry): string => $entry->code . ' ' . $entry->path,
+                static fn ($entry): string => $entry->code->value . ' ' . $entry->path,
                 $written->diagnostics,
             ));
         }

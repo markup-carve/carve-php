@@ -15,7 +15,7 @@ use JsonSerializable;
 final readonly class Diagnostic implements JsonSerializable
 {
     /**
-     * @param string $code A code of `data/lint-rules.json` (`knownCode()`), or an importer's own code.
+     * @param \MarkupCarve\Carve\Diagnostics\RecordCode $code A catalog or declared extension code.
      * @param \MarkupCarve\Carve\Diagnostics\Severity $severity
      * @param \MarkupCarve\Carve\Diagnostics\Channel $channel
      * @param string $message
@@ -30,7 +30,7 @@ final readonly class Diagnostic implements JsonSerializable
      * @param \MarkupCarve\Carve\Diagnostics\Confidence|null $confidence
      */
     public function __construct(
-        public string $code,
+        public RecordCode $code,
         public Severity $severity,
         public Channel $channel,
         public string $message,
@@ -50,7 +50,7 @@ final readonly class Diagnostic implements JsonSerializable
      */
     public function knownCode(): ?DiagnosticCode
     {
-        return DiagnosticCode::tryFrom($this->code);
+        return $this->code->known();
     }
 
     /**
@@ -61,7 +61,7 @@ final readonly class Diagnostic implements JsonSerializable
     public function jsonSerialize(): array
     {
         $out = [
-            'code' => $this->code,
+            'code' => $this->code->value,
             'severity' => $this->severity->value,
             'channel' => $this->channel->value,
             'message' => $this->message,

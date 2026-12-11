@@ -62,7 +62,7 @@ final class CodeAcrossCloser7701Test extends TestCase
 
         $this->assertSame(
             ['structure-unspellable@' . $path],
-            array_map(static fn (Diagnostic $d): string => $d->code . '@' . $d->path, $result->diagnostics),
+            array_map(static fn (Diagnostic $d): string => $d->code->value . '@' . $d->path, $result->diagnostics),
         );
     }
 

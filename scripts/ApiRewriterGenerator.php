@@ -73,7 +73,7 @@ final class ApiRewriterGenerator
                 : "($union \$node): $return\n    {\n";
             $methods .= "\n    private function $name$signature$body    }\n";
             foreach ($classes as $class) {
-                $arms[] = "\$node instanceof $class => \$this->$name(\$node),";
+                $arms[] = "$class::class => \$this->$name(\$node),";
             }
         }
 
@@ -191,7 +191,7 @@ final class ApiRewriterGenerator
                 : '';
             $visibility = $index === 0 ? 'public' : 'private';
             $code .= "\n$doc    $visibility function $name(" . self::AST . 'Node $node): ' . self::AST . "Node\n    {\n"
-                . "        return match (true) {\n            " . implode("\n            ", $chunk)
+                . "        return match (\$node::class) {\n            " . implode("\n            ", $chunk)
                 . "\n            default => $default,\n        };\n    }\n";
         }
 

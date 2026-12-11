@@ -81,7 +81,7 @@ final class GluedBacktickRunTest extends TestCase
     public function testGluedRun(array $children, string $source, array $losses): void
     {
         $result = Carve::writeWithDiagnostics(Opts::doc(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
-        $found = array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics);
+        $found = array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics);
         sort($found);
         $this->assertSame($source, $result->source);
         $this->assertSame($losses, $found);

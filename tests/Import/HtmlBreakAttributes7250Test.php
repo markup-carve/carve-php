@@ -33,7 +33,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
         ]), Corpus::sorted(self::children($result)));
         self::assertSame("a\\\nb\n", $result->source);
         self::assertSame([['field-unspellable', 'warning', 'render-loss', '/children/0/children/1/attrs']], array_map(
-            static fn (Diagnostic $d): array => [$d->code, $d->severity->value, $d->channel->value, (string)$d->path],
+            static fn (Diagnostic $d): array => [$d->code->value, $d->severity->value, $d->channel->value, (string)$d->path],
             $result->diagnostics,
         ));
     }
@@ -136,7 +136,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
         self::assertSame("a\n", $result->source);
         $dropped = array_values(array_filter(
             $result->diagnostics,
-            static fn (Diagnostic $d): bool => $d->code === 'import-attribute-dropped',
+            static fn (Diagnostic $d): bool => $d->code->value === 'import-attribute-dropped',
         ));
         self::assertSame([['Attribute title of br dropped', 'br', 4]], array_map(
             static fn (Diagnostic $d): array => [$d->message, $d->foreignType, $d->range?->startOffset],
@@ -169,7 +169,7 @@ final class HtmlBreakAttributes7250Test extends TestCase
     private static function entries(ImportResult $result): array
     {
         return array_map(
-            static fn (Diagnostic $d): array => [$d->code, $d->path === null ? $d->message : (string)$d->path],
+            static fn (Diagnostic $d): array => [$d->code->value, $d->path === null ? $d->message : (string)$d->path],
             $result->diagnostics,
         );
     }
@@ -179,6 +179,6 @@ final class HtmlBreakAttributes7250Test extends TestCase
      */
     private static function messages(ImportResult $result): array
     {
-        return array_map(static fn (Diagnostic $d): array => [$d->code, $d->message], $result->diagnostics);
+        return array_map(static fn (Diagnostic $d): array => [$d->code->value, $d->message], $result->diagnostics);
     }
 }

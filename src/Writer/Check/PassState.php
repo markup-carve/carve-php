@@ -43,7 +43,7 @@ final class PassState
      * @param \MarkupCarve\Carve\Writer\Check\Node|null $parsed
      * @param bool $linkFallback
      * @param bool $sawLink
-     * @param string|null $planWhy
+     * @param \MarkupCarve\Carve\Writer\Check\PlanWhy|null $planWhy
      * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, int}> $cappedRuns
      * @param array<int, string> $contentKeys
      * @param array<string, true> $reportedBraceKinds
@@ -64,7 +64,7 @@ final class PassState
         public readonly ?Node $parsed,
         public readonly bool $linkFallback,
         public readonly bool $sawLink,
-        public readonly ?string $planWhy,
+        public readonly ?PlanWhy $planWhy,
         public readonly array $cappedRuns,
         public readonly array $contentKeys,
         public readonly array $reportedBraceKinds,

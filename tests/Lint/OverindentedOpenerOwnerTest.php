@@ -85,6 +85,6 @@ final class OverindentedOpenerOwnerTest extends TestCase
      */
     private function warnings(string $source): array
     {
-        return array_values(array_filter(Carve::lint($source), fn ($d): bool => $d->code === self::RULE));
+        return array_values(array_filter(Carve::lint($source), fn ($d): bool => $d->code->value === self::RULE));
     }
 }

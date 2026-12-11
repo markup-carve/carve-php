@@ -59,6 +59,11 @@ final class TextWriteContext extends Text
 
     public readonly GroupWrite $group;
 
+    /**
+     * Position-free keys of the nodes the write memos read.
+     */
+    public readonly NodeKeys $nodeKeys;
+
     private ?AltReadbackCache $altReadback = null;
 
     /**
@@ -131,6 +136,7 @@ final class TextWriteContext extends Text
     {
         parent::__construct();
         $this->group = new GroupWrite();
+        $this->nodeKeys = new NodeKeys();
     }
 
     private ?Inline $inline = null;

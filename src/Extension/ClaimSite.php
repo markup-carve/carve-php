@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\Node as TypedNode;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 
 /**
  * Where a claim reads the claimed node and the divs inside it; the claim pass that offers the node provides it.
@@ -22,8 +23,6 @@ interface ClaimSite
 
     /**
      * C2-X-024: the source record of a div inside the claimed node.
-     *
-     * @return array<string, string>
      */
-    public function divSource(TypedNode $div, string $name): array;
+    public function divSource(TypedNode $div, string $name): BlockExtensionSource;
 }

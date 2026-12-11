@@ -47,6 +47,6 @@ final class EndnotesSectionContent7327Test extends TestCase
             . "<section role=\"doc-endnotes\">{$section}</section>";
         $result = Carve::importDocument($html);
         self::assertSame($expected, $result->source);
-        self::assertSame([], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        self::assertSame([], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
     }
 }

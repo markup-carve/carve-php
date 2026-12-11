@@ -19,7 +19,13 @@ final class Unheld
     {
     }
 
-    public function report(Node $parsed): void
+    /**
+     * carve-js `reportUnheld`: the constructs of `parsed` that the written leaf block `block` does not hold.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\Node $block
+     * @param \MarkupCarve\Carve\Writer\Check\Node $parsed
+     */
+    public function report(Node $block, Node $parsed): void
     {
         $source = $this->c->source;
         $stop = $this->c->stopNode;
@@ -37,7 +43,7 @@ final class Unheld
         if ($shift < 0) {
             return;
         }
-        $this->reportMarked($parsed, $stop, $source, $candidate, $shift);
+        $this->reportMarked($block, $parsed, $stop, $source, $candidate, $shift);
     }
 
     /**
@@ -61,13 +67,14 @@ final class Unheld
     }
 
     /**
+     * @param \MarkupCarve\Carve\Writer\Check\Node $block
      * @param \MarkupCarve\Carve\Writer\Check\Node $parsed
      * @param \MarkupCarve\Carve\Writer\Check\Node|null $stop
      * @param string $source
      * @param array<string, mixed> $candidate
      * @param int $shift
      */
-    private function reportMarked(Node $parsed, ?Node $stop, string $source, array $candidate, int $shift): void
+    private function reportMarked(Node $block, Node $parsed, ?Node $stop, string $source, array $candidate, int $shift): void
     {
         [$ranges, $types] = $this->traced($candidate);
         if ($ranges === null) {
@@ -81,7 +88,8 @@ final class Unheld
         }
         // C2-W-088 Stage B: every construct of the block is reported, also before and behind the stop.
         $behind = $stageB ? 0 : $span[1] + $shift;
-        $texts = $this->writtenTexts($this->c->w->group, $ranges, $rebase, $shift);
+        // As carve-js maps the written content of the block alone: no other block's text lies in its span.
+        $texts = $this->writtenTexts([$block], $ranges, $rebase, $shift);
         $held = is_string($candidate['compactNodes'] ?? null) ? $candidate['compactNodes'] : '';
         $pending = array_reverse($parsed->children());
         $offsets = [];

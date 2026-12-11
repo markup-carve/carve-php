@@ -81,8 +81,8 @@ final readonly class CitationLists
             $this->numbers->useIds[$key] ?? [],
         ), $keys);
         $marker = $this->mode === CitationEntry::AUTHOR_DATE
-            ? new ListNodeMarkerBullet('bullet', BulletChar::Hyphen)
-            : new ListNodeMarkerOrdered('ordered', OrderedStyle::Decimal, OrderedDelimiter::Period, $start === 1 ? null : $start);
+            ? new ListNodeMarkerBullet(BulletChar::Hyphen)
+            : new ListNodeMarkerOrdered(OrderedStyle::Decimal, OrderedDelimiter::Period, $start === 1 ? null : $start);
 
         return new ListNode($items, $marker, ListSpacing::Tight, new Attributes(classes: ['references']));
     }

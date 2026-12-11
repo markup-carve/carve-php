@@ -45,7 +45,7 @@ final class TreePatch
     {
         $out = [];
         foreach (self::operations($a, $b) as $operation) {
-            $out[] = $operation->toArray();
+            $out[] = $operation->jsonSerialize();
         }
 
         return $out;

@@ -28,7 +28,7 @@ final class LossBehindTextLossTest extends TestCase
 
         $written = Writer::writeWithDiagnostics($tree);
         self::assertNotContains('field-unspellable /children/0/children/0/value', array_map(
-            static fn ($entry): string => $entry->code . ' ' . $entry->path,
+            static fn ($entry): string => $entry->code->value . ' ' . $entry->path,
             $written->diagnostics,
         ));
     }
@@ -55,6 +55,6 @@ final class LossBehindTextLossTest extends TestCase
             'field-unspellable /children/0/children/0/value',
             'field-unspellable /children/0/children/1/dir',
             'field-unspellable /children/0/children/1/metadata',
-        ], array_map(static fn ($entry): string => $entry->code . ' ' . $entry->path, $written->diagnostics));
+        ], array_map(static fn ($entry): string => $entry->code->value . ' ' . $entry->path, $written->diagnostics));
     }
 }

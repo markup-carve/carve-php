@@ -76,7 +76,7 @@ final class ProfileXrefBudget7990Test extends TestCase
         }
 
         $this->assertSame("<p># ABC</p>\n" . $html, $result->html);
-        $codes = array_map(static fn (Diagnostic $entry): string => $entry->code, $result->diagnostics);
+        $codes = array_map(static fn (Diagnostic $entry): string => $entry->code->value, $result->diagnostics);
         $this->assertCount($reports, array_keys($codes, 'derived-text-budget', true));
     }
 

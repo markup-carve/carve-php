@@ -62,6 +62,6 @@ final class PipeCellLeadingBlankTest extends TestCase
         $result = Writer::writeBlocksWithDiagnostics([$table]);
 
         $this->assertSame($source, $result->source);
-        $this->assertSame($losses, array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics));
+        $this->assertSame($losses, array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics));
     }
 }

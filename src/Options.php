@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve;
 
 use Closure;
 use InvalidArgumentException;
+use MarkupCarve\Carve\Diagnostics\Channel;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -18,6 +20,7 @@ use MarkupCarve\Carve\Option\ClosureCodeBlockRenderer;
 use MarkupCarve\Carve\Option\CodeBlockRenderer;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\Labels;
 use MarkupCarve\Carve\Option\OptionDefault;
 use MarkupCarve\Carve\Option\OptionSelection;
 use MarkupCarve\Carve\Option\Renderers;
@@ -43,7 +46,9 @@ final readonly class Options extends OptionSelection
     public bool $alignTables;
 
     /**
-     * @var list<string>
+     * C2-H-204: the render-loss codes left out of the loss record.
+     *
+     * @var list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode>
      */
     public array $allowLosses;
 
@@ -60,10 +65,7 @@ final readonly class Options extends OptionSelection
 
     public ?Includes $includes;
 
-    /**
-     * @var array<string, string>
-     */
-    public array $labels;
+    public Labels $labels;
 
     public bool $listTable;
 
@@ -123,13 +125,13 @@ final readonly class Options extends OptionSelection
     /**
      * @param \MarkupCarve\Carve\Option\Adapter|\MarkupCarve\Carve\Option\OptionDefault $adapter
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $alignTables
-     * @param list<string>|\MarkupCarve\Carve\Option\OptionDefault $allowLosses
+     * @param list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode>|\MarkupCarve\Carve\Option\OptionDefault $allowLosses
      * @param \MarkupCarve\Carve\Option\CodeBlockRenderer|\Closure|\MarkupCarve\Carve\Option\OptionDefault|null $codeBlockRenderer
      * @param list<ExtensionRegistration>|\MarkupCarve\Carve\Option\OptionDefault $extensions
      * @param \MarkupCarve\Carve\Option\Includes|\MarkupCarve\Carve\Option\OptionDefault|null $includes
      * @param \MarkupCarve\Carve\Option\OptionDefault|int $headingShift
      * @param \MarkupCarve\Carve\Option\HeadingIds|\MarkupCarve\Carve\Option\OptionDefault $headingIds
-     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, string> $labels
+     * @param \MarkupCarve\Carve\Option\Labels|\MarkupCarve\Carve\Option\OptionDefault $labels
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $normalize
      * @param \MarkupCarve\Carve\Option\RenderMode|\MarkupCarve\Carve\Option\OptionDefault $mode
      * @param \MarkupCarve\Carve\Option\OptionDefault|int|null $maxNodes
@@ -163,7 +165,7 @@ final readonly class Options extends OptionSelection
         HeadingIds|OptionDefault $headingIds = OptionDefault::Unset,
         OptionDefault|int $headingShift = OptionDefault::Unset,
         Includes|OptionDefault|null $includes = OptionDefault::Unset,
-        OptionDefault|array $labels = OptionDefault::Unset,
+        Labels|OptionDefault $labels = OptionDefault::Unset,
         OptionDefault|bool $listTable = OptionDefault::Unset,
         OptionDefault|int $maxLosses = OptionDefault::Unset,
         OptionDefault|int|null $maxNodes = OptionDefault::Unset,
@@ -232,8 +234,8 @@ final readonly class Options extends OptionSelection
     /**
      * @param \MarkupCarve\Carve\Option\Adapter|\MarkupCarve\Carve\Option\OptionDefault $adapter
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $alignTables
-     * @param list<string>|\MarkupCarve\Carve\Option\OptionDefault $allowLosses
-     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, string> $labels
+     * @param list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode>|\MarkupCarve\Carve\Option\OptionDefault $allowLosses
+     * @param \MarkupCarve\Carve\Option\Labels|\MarkupCarve\Carve\Option\OptionDefault $labels
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $strictLosses
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $normalize
      * @param \MarkupCarve\Carve\Option\OptionDefault|int|null $maxDepth
@@ -247,7 +249,7 @@ final readonly class Options extends OptionSelection
         Adapter|OptionDefault $adapter,
         OptionDefault|bool $alignTables,
         OptionDefault|array $allowLosses,
-        OptionDefault|array $labels,
+        Labels|OptionDefault $labels,
         OptionDefault|bool $listTable,
         OptionDefault|int $maxLosses,
         OptionDefault|int|null $maxNodes,
@@ -257,8 +259,8 @@ final readonly class Options extends OptionSelection
     ): void {
         $this->adapter = $adapter === OptionDefault::Unset ? Adapter::Generic : $adapter;
         $this->alignTables = $alignTables === OptionDefault::Unset ? false : $alignTables;
-        $this->allowLosses = $allowLosses === OptionDefault::Unset ? [] : $allowLosses;
-        $this->labels = $labels === OptionDefault::Unset ? Tables::OPTIONS['labels']['default'] : $labels;
+        $this->allowLosses = $allowLosses === OptionDefault::Unset ? [] : $this->lossCodes($allowLosses);
+        $this->labels = $labels === OptionDefault::Unset ? new Labels() : $labels;
         $this->listTable = $listTable === OptionDefault::Unset ? false : $listTable;
         $this->maxLosses = $maxLosses === OptionDefault::Unset ? 100 : $maxLosses;
         $this->maxNodes = $maxNodes === OptionDefault::Unset ? null : $maxNodes;
@@ -457,7 +459,7 @@ final readonly class Options extends OptionSelection
     }
 
     /**
-     * @return list<string>|\MarkupCarve\Carve\Option\OptionDefault
+     * @return list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode>|\MarkupCarve\Carve\Option\OptionDefault
      */
     private function copyAllowLosses(): OptionDefault|array
     {
@@ -492,10 +494,7 @@ final readonly class Options extends OptionSelection
         return $this->selected(7) ? $this->includes : OptionDefault::Unset;
     }
 
-    /**
-     * @return \MarkupCarve\Carve\Option\OptionDefault|array<string, string>
-     */
-    private function copyLabels(): OptionDefault|array
+    private function copyLabels(): Labels|OptionDefault
     {
         return $this->selected(8) ? $this->labels : OptionDefault::Unset;
     }
@@ -669,6 +668,9 @@ final readonly class Options extends OptionSelection
             if (!$state instanceof RuleState) {
                 throw new CarveOptionError('rules', 'a rule is on or off');
             }
+            if (!isset(Tables::LINT_CATALOG[$name])) {
+                throw new CarveOptionError('rules', 'invalid rule ' . $name);
+            }
             $out[(string)$name] = $state;
         }
 
@@ -676,7 +678,30 @@ final readonly class Options extends OptionSelection
     }
 
     /**
-     * A standard extension by name; with a standard `carve.cite` renderer, citations take the renderer's mode.
+     * The list type is not checked at run time; only a render-loss code can be allowed (C2-H-204).
+     *
+     * @param array<array-key, object|scalar|null> $codes
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode>
+     */
+    private function lossCodes(array $codes): array
+    {
+        $out = [];
+        foreach ($codes as $code) {
+            if (!$code instanceof DiagnosticCode || (Tables::DIAGNOSTICS[$code->value][1] ?? null) !== Channel::RenderLoss->value) {
+                throw new CarveOptionError('allowLosses', 'a render-loss DiagnosticCode is expected');
+            }
+            $out[] = $code;
+        }
+
+        return $out;
+    }
+
+    /**
+     * A standard extension by name; with a standard `carve.cite` renderer, citations run their transform on the
+     * definition, as the catalog row does (C2-X-058).
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
@@ -686,7 +711,7 @@ final readonly class Options extends OptionSelection
     {
         $renderer = $this->renderers->byName[Citations::CITE] ?? null;
         if ($name === Name::Citations && $renderer instanceof StandardRenderer) {
-            return Citations::standardDefinitions(CitationMode::tryFrom($renderer->mode ?? '') ?? CitationMode::Numbered);
+            return Citations::standardDefinitions(CitationMode::Numbered);
         }
         try {
             return [$name->create()];

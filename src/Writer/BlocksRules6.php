@@ -40,9 +40,10 @@ trait BlocksRules6
 
     private function blankText(mixed $node): bool
     {
-        return $node instanceof Node && $node instanceof ReadonlyText
-            && array_diff($this->w->read->fieldNames($node), ['type', 'value', 'pos']) === []
-            && $this->w->read->string($node, 'value') !== null && trim($this->w->read->value($node), " \t") === '';
+        // A text of its value (and position) alone.
+        return $node instanceof ReadonlyText && trim($node->value, " \t") === '' && $node->id === null && $node->attrs === null
+            && $node->data === null && $node->segments === null && $node->metadata === null && $node->dir === null
+            && $node->lang === null;
     }
 
     /**

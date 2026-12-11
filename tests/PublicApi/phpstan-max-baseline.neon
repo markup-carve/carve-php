@@ -325,36 +325,6 @@ parameters:
 			path: ../../src/Include/Expander.php
 
 		-
-			message: '#^Binary operation "\." between non\-falsy\-string and mixed results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: ../../src/Include/FileResolver.php
-
-		-
-			message: '#^Parameter \#1 \$haystack of function str_starts_with expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 3
-			path: ../../src/Include/FileResolver.php
-
-		-
-			message: '#^Parameter \#1 \$path of function dirname expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 2
-			path: ../../src/Include/FileResolver.php
-
-		-
-			message: '#^Parameter \#1 \$path of static method MarkupCarve\\Carve\\Include\\FileResolver\:\:canonicalMissing\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Include/FileResolver.php
-
-		-
-			message: '#^Parameter \#2 \$subject of function preg_match expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Include/FileResolver.php
-
-		-
 			message: '#^Parameter \#1 \$pattern of function preg_match expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 1
@@ -501,13 +471,7 @@ parameters:
 		-
 			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
 			identifier: foreach.nonIterable
-			count: 6
-			path: ../../src/Json/FastTreeValidator.php
-
-		-
-			message: '#^Cannot access property \$\$ref on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
+			count: 5
 			path: ../../src/Json/FastTreeValidator.php
 
 		-
@@ -531,19 +495,13 @@ parameters:
 		-
 			message: '#^Cannot access property \$properties on mixed\.$#'
 			identifier: property.nonObject
-			count: 3
+			count: 2
 			path: ../../src/Json/FastTreeValidator.php
 
 		-
 			message: '#^Cannot access property \$type on mixed\.$#'
 			identifier: property.nonObject
 			count: 2
-			path: ../../src/Json/FastTreeValidator.php
-
-		-
-			message: '#^Parameter \#1 \$items of method MarkupCarve\\Carve\\Json\\FastTreeValidator\:\:nodeTypes\(\) expects stdClass, mixed given\.$#'
-			identifier: argument.type
-			count: 1
 			path: ../../src/Json/FastTreeValidator.php
 
 		-
@@ -566,30 +524,6 @@ parameters:
 
 		-
 			message: '#^Parameter \#2 \$haystack of function in_array expects array, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Json/FastTreeValidator.php
-
-		-
-			message: '#^Parameter \#2 \$items of method MarkupCarve\\Carve\\Json\\FastTreeValidator\:\:allowedMode\(\) expects stdClass, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Json/FastTreeValidator.php
-
-		-
-			message: '#^Parameter \#2 \$rule of method MarkupCarve\\Carve\\Json\\FastTreeValidator\:\:property\(\) expects stdClass, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Json/FastTreeValidator.php
-
-		-
-			message: '#^Parameter \#2 \$schema of method MarkupCarve\\Carve\\Json\\FastTreeValidator\:\:object\(\) expects stdClass, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Json/FastTreeValidator.php
-
-		-
-			message: '#^Parameter \#2 \$schema of method MarkupCarve\\Carve\\Json\\SchemaValidator\:\:valid\(\) expects bool\|stdClass, mixed given\.$#'
 			identifier: argument.type
 			count: 1
 			path: ../../src/Json/FastTreeValidator.php
@@ -776,12 +710,6 @@ parameters:
 
 		-
 			message: '#^Cannot access property \$tabs on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: ../../src/Json/TreeReader.php
-
-		-
-			message: '#^Cannot access property \$type on mixed\.$#'
 			identifier: property.nonObject
 			count: 1
 			path: ../../src/Json/TreeReader.php

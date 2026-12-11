@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\AttributeMode;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ClaimTransform;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
@@ -33,7 +33,7 @@ final class CallbackInterfacesTest extends TestCase
         $definition = new ExtensionDefinition(
             'shop.sku',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'sku'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'sku'),
             transform: self::transform(),
             renderer: self::renderer('code'),
             buildTimeRenderer: self::renderer('kbd'),
@@ -53,7 +53,7 @@ final class CallbackInterfacesTest extends TestCase
         $definition = (new ExtensionDefinition(
             'shop.sku',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'sku'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'sku'),
             transform: self::transform(),
         ))->withRenderer(self::renderer('samp'));
         $source = ":sku[B]\n";
@@ -73,7 +73,8 @@ final class CallbackInterfacesTest extends TestCase
                 return null;
             }
         };
-        $definition = new ExtensionDefinition('shop.sku', '1', matcher: new Matcher(ClaimForm::Inline, 'sku'), transform: $decline);
+        $matcher = new Matcher(InlineExtensionForm::Inline, 'sku');
+        $definition = new ExtensionDefinition('shop.sku', '1', matcher: $matcher, transform: $decline);
 
         self::assertSame(
             '<p><span class="ext-sku">C</span></p>',

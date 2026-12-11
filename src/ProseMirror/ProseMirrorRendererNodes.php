@@ -80,7 +80,7 @@ trait ProseMirrorRendererNodes
 
                 continue;
             }
-            if (!$node instanceof Span || $entry->as !== 'span') {
+            if (!$node instanceof Span || $entry->as !== Placement::Inline) {
                 continue;
             }
             $fields = $this->json->fields($node);

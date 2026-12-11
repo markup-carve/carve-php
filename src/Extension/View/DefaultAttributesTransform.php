@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\ChildListRewriter;
 use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Extension\DefaultAttributes;
 use MarkupCarve\Carve\Extension\ViewTransform;
 use function in_array;
 
@@ -17,12 +18,12 @@ use function in_array;
  *
  * @internal
  */
-final readonly class DefaultAttributes implements ViewTransform
+final readonly class DefaultAttributesTransform implements ViewTransform
 {
     private ViewEdit $edit;
 
     /**
-     * @param array<string, array<string, string>> $defaults Node type to its default attributes.
+     * @param list<\MarkupCarve\Carve\Extension\DefaultAttributes> $defaults
      */
     public function __construct(private array $defaults)
     {
@@ -46,25 +47,28 @@ final readonly class DefaultAttributes implements ViewTransform
 
     private function applied(Node $node): Node
     {
-        $defaults = $this->defaults[$node->type()->value] ?? null;
-        if ($defaults === null || !$node instanceof Attributed) {
+        if (!$node instanceof Attributed) {
+            return $node;
+        }
+        $defaults = array_filter($this->defaults, static fn (DefaultAttributes $default): bool => $default->type === $node->type());
+        if ($defaults === []) {
             return $node;
         }
         $authored = $node->attributes();
         $id = $authored?->id;
         $classes = $authored->classes ?? [];
         $pairs = $authored->keyValues ?? [];
-        foreach ($defaults as $name => $value) {
-            if ($name === 'class') {
-                foreach (explode(' ', $value) as $class) {
-                    if ($class !== '' && !in_array($class, $classes, true)) {
-                        $classes[] = $class;
-                    }
+        foreach ($defaults as $default) {
+            $id ??= $default->attrs->id;
+            foreach ($default->attrs->classes ?? [] as $class) {
+                if (!in_array($class, $classes, true)) {
+                    $classes[] = $class;
                 }
-            } elseif ($name === 'id') {
-                $id ??= $value;
-            } elseif (!in_array($name, array_column($pairs, 0), true)) {
-                $pairs[] = [$name, $value];
+            }
+            foreach ($default->attrs->keyValues ?? [] as [$name, $value]) {
+                if (!in_array($name, array_column($pairs, 0), true)) {
+                    $pairs[] = [$name, $value];
+                }
             }
         }
         $attrs = $this->edit->attributes($id, $classes, $pairs);

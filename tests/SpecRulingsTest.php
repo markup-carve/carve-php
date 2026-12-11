@@ -625,7 +625,7 @@ final class SpecRulingsTest extends TestCase
         $findings = Carve::parseWithDiagnostics("::: \tnote\nx\n:::\n")->diagnostics;
         $this->assertCount(1, $findings);
         $range = $findings[0]->range;
-        $this->assertSame(['fence-title-syntax', 5, 9], [$findings[0]->code, $range?->startOffset, $range?->endOffset]);
+        $this->assertSame(['fence-title-syntax', 5, 9], [$findings[0]->code->value, $range?->startOffset, $range?->endOffset]);
         $this->assertStringContainsString('anonymous div opener', $findings[0]->message);
     }
 

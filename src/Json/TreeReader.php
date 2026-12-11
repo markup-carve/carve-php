@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Writer\HeapPages;
+use ReflectionFunction;
 use stdClass;
 use function array_key_exists;
 use function count;
@@ -21,11 +22,38 @@ use function strlen;
 /**
  * Internal engine type.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class TreeReader
 {
     use TreeReaderChecks;
+
+    /**
+     * @var array<string, true>
+     */
+    private const DOCUMENT_TYPE = ['document' => true];
+
+    /**
+     * @var array<string, true>
+     */
+    private const FULL_READER_TYPES = ['abbreviation' => true, 'block_extension' => true, 'inline_extension' => true];
+
+    /**
+     * @var array<string, true>
+     */
+    private const TABLE_TYPE = ['table' => true];
+
+    /**
+     * @var array<string, true>
+     */
+    private const TABLE_GROUP_TYPES = ['table_head' => true, 'table_body' => true, 'table_foot' => true];
+
+    /**
+     * @var array<string, true>
+     */
+    private const TABLE_CELL_TYPE = ['table_cell' => true];
 
     /**
      * C2-A-171: three JSON levels per tree level at most (object, slot list, a wrapper such as `caption`), for the document and
@@ -126,6 +154,220 @@ final class TreeReader
         }
 
         return TypedTree::document($root);
+    }
+
+    /**
+     * Read an already decoded AST tree from an internal producer. The input is consumed as its JSON object shape is
+     * assembled, then passed through the same schema and semantic checks as `document()`.
+     *
+     * @param-out array<array-key, DecodedValue> $tree
+     *
+     * @param array<string, DecodedValue> $tree
+     * @param array<string, DecodedValue> $options
+     */
+    public function documentFromArray(array &$tree, array $options = []): Document
+    {
+        if (
+            !is_string($tree['type'] ?? null) || !isset(self::DOCUMENT_TYPE[$tree['type']])
+            || isset($tree['extensions']) || $options !== [] || TreeDepth::exceeds($tree)
+            || !$this->validUtf8EncodedTree($tree)
+        ) {
+            return $this->documentViaJson($tree, $options);
+        }
+        $headers = new HeaderReferences();
+        $annotationIds = [];
+        $resourceReferences = 0;
+        $needsIdentityCheck = false;
+        $needsFullReader = false;
+        $visit = function (
+            stdClass $node,
+            string $path,
+        ) use (
+            $headers,
+            &$annotationIds,
+            &$resourceReferences,
+            &$needsIdentityCheck,
+            &$needsFullReader,
+        ): void {
+            $type = is_string($node->type ?? null) ? $node->type : '';
+            if ($this->checkSimpleNode($node, $type, $path)) {
+                return;
+            }
+            $view = $this->nodeView($node);
+            $needsFullReader = $needsFullReader || isset(self::FULL_READER_TYPES[$type]);
+            self::checkNode($view, $path, []);
+            self::checkBounds($view, $path, $resourceReferences);
+            $headers->add($view, $path);
+            self::checkAnnotationIds($view, $path, $annotationIds);
+            $needsIdentityCheck = $needsIdentityCheck || isset($view->id);
+        };
+        try {
+            $validator = new FastTreeValidator(self::schema());
+            $valid = $validator->validArray($tree, $visit);
+            $headers->check();
+        } catch (CarveTreeError) {
+            return $this->documentViaJson($tree, $options);
+        }
+        if (!$valid || $validator->hasUnsafeNumber() || $needsIdentityCheck || $needsFullReader) {
+            return $this->documentViaJson($tree, $options);
+        }
+
+        return TypedTree::consumeArray($tree);
+    }
+
+    /**
+     * These field sets have no metadata, IDs or extension data. The schema traversal already checked every field and
+     * child type; run the applicable structural rule without creating another node view.
+     *
+     * @var array<string, int>
+     */
+    private const SIMPLE_FIELDS = [
+        'document' => 3,
+        'paragraph' => 2,
+        'heading' => 3,
+        'strong' => 2,
+        'emphasis' => 2,
+        'block_quote' => 2,
+        'div' => 2,
+        'list' => 4,
+        'list_item' => 2,
+        'table' => 3,
+        'table_head' => 2,
+        'table_body' => 2,
+        'table_foot' => 2,
+        'table_row' => 2,
+        'table_cell' => 3,
+        'table_column' => 1,
+        'cell_paragraph' => 2,
+    ];
+
+    /**
+     * @var array<string, true>
+     */
+    private const SIMPLE_SNIPPET_LISTS = [
+        'document' => true,
+        'paragraph' => true,
+        'heading' => true,
+        'strong' => true,
+        'emphasis' => true,
+        'block_quote' => true,
+        'div' => true,
+        'list_item' => true,
+        'cell_paragraph' => true,
+    ];
+
+    private function checkSimpleNode(stdClass $node, string $type, string $path): bool
+    {
+        if (!isset(self::SIMPLE_FIELDS[$type]) || count(get_object_vars($node)) !== self::SIMPLE_FIELDS[$type]) {
+            return false;
+        }
+        if (isset(self::SIMPLE_SNIPPET_LISTS[$type]) && is_array($node->children ?? null)) {
+            self::useModes($node->children, $path . '/children', isset(self::BLOCK_CHILDREN[$type]));
+        }
+        if (isset(self::TABLE_TYPE[$type])) {
+            self::groupOrder($node, $path);
+        } elseif (isset(self::TABLE_GROUP_TYPES[$type])) {
+            (new TableSpanCheck())->check($node, $path);
+        } elseif (isset(self::TABLE_CELL_TYPE[$type])) {
+            self::cellChildren($node, $path);
+        }
+
+        return true;
+    }
+
+    /**
+     * The value objects a node's semantic checks inspect, in the reader's decoded-object form. Child lists stay as
+     * arrays; the schema traversal calls this once for each child node.
+     */
+    private function nodeView(stdClass $node): stdClass
+    {
+        $view = clone $node;
+        foreach (['attrs', 'data', 'props', 'metadata', 'options', 'source', 'slots', 'payload'] as $name) {
+            if (is_array($view->{$name} ?? null)) {
+                $view->{$name} = $this->valueView($view->{$name});
+            }
+        }
+
+        return $view;
+    }
+
+    /**
+     * @param array<array-key, DecodedValue> $value
+     *
+     * @return \stdClass|list<DecodedValue>
+     */
+    private function valueView(array $value): stdClass|array
+    {
+        if (array_is_list($value)) {
+            $out = [];
+            foreach ($value as $item) {
+                $out[] = is_array($item) ? $this->valueView($item) : $item;
+            }
+
+            return $out;
+        }
+        $out = new stdClass();
+        foreach ($value as $key => $item) {
+            $out->{$key} = is_array($item) ? $this->valueView($item) : $item;
+        }
+
+        return $out;
+    }
+
+    /**
+     * JSON encoding rejects malformed UTF-8 even in unused data and object keys. Check those bytes before the
+     * direct path consumes the tree, including values represented as decoded JSON objects.
+     *
+     * @param array<string, DecodedValue> $tree
+     */
+    private function validUtf8Tree(array $tree): bool
+    {
+        $pending = [$tree];
+        while ($pending !== []) {
+            $current = array_pop($pending);
+            $fields = $current instanceof stdClass ? get_object_vars($current) : $current;
+            foreach ($fields as $key => $value) {
+                if (is_string($key) && !mb_check_encoding($key, 'UTF-8')) {
+                    return false;
+                }
+                if (is_string($value) && !mb_check_encoding($value, 'UTF-8')) {
+                    return false;
+                }
+                if (is_array($value) || $value instanceof stdClass) {
+                    $pending[] = $value;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * PHP accepts recursive arrays here; PHPStan's mbstring stub only types arrays of scalar values. A decoded
+     * JSON object makes mb_check_encoding return false, so scan its strings in that case.
+     *
+     * @param array<string, DecodedValue> $tree
+     */
+    private function validUtf8EncodedTree(array $tree): bool
+    {
+        return (new ReflectionFunction('mb_check_encoding'))->invoke($tree, 'UTF-8') === true
+            || $this->validUtf8Tree($tree);
+    }
+
+    /**
+     * The shared reader path for a producer shape needing JSON number spelling, object identity, or a full check.
+     *
+     * @param-out array<array-key, DecodedValue> $tree
+     *
+     * @param array<string, DecodedValue> $tree
+     * @param array<string, DecodedValue> $options
+     */
+    private function documentViaJson(array &$tree, array $options): Document
+    {
+        $json = json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $tree = [];
+
+        return self::document($json, $options);
     }
 
     /**

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
 
@@ -121,7 +122,7 @@ final class FlatSlots
                 $reported[$at] = true;
             }
             $located[] = $origin === $path ? $entry
-                : new Diagnostic($entry->code, $entry->severity, $entry->channel, $entry->message, $origin);
+                : new Diagnostic(new RecordCode($entry->code->value), $entry->severity, $entry->channel, $entry->message, $origin);
         }
         $survives = $this->surviving($reported);
         $w = new State([], false, false);

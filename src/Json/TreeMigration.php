@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Layout\SidecarReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
@@ -118,12 +119,18 @@ final class TreeMigration
             $parsed = Carve::parseWithLayout($source);
             $parsedDocument = json_decode(Carve::encodeTree($parsed->tree), true, 4096, JSON_THROW_ON_ERROR);
             if (TreeEquality::equal($document, $parsedDocument)) {
-                $layout = $parsed->layout->toArray();
+                $layout = $parsed->layout->jsonSerialize();
             }
         }
         $entries = [];
         foreach ($diagnostics as $entry) {
-            $entries[] = new Diagnostic($entry['code'], Severity::Warning, Channel::RenderLoss, $entry['message'], $entry['path']);
+            $entries[] = new Diagnostic(
+                new RecordCode($entry['code']),
+                Severity::Warning,
+                Channel::RenderLoss,
+                $entry['message'],
+                $entry['path'],
+            );
         }
         $envelopeValue = null;
         if ($envelope) {

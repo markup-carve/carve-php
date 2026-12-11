@@ -317,7 +317,7 @@ final class WriterReadbackTest extends TestCase
     {
         $result = Writer::writeWithDiagnostics(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]);
         $this->assertSame($source, $result->source);
-        $this->assertSame($losses, array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics));
+        $this->assertSame($losses, array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics));
         if ($losses === []) {
             $this->assertSame(self::FORMATTED[$this->dataName()] ?? $source, Carve::format($source));
         }

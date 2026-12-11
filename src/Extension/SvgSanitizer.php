@@ -308,10 +308,9 @@ final class SvgSanitizer
      * @param string $source
      * @param \MarkupCarve\Carve\Extension\SvgSanitizeOptions $opts
      *
-     * @return array{svg: string, ok: bool} `ok` is true when the input is one well-formed `<svg>` root; when it is
-     *   false, `svg` is empty and a caller shows the source as text, never the input.
+     * @return \MarkupCarve\Carve\Extension\SvgSanitizeResult
      */
-    public static function sanitize(string $source, SvgSanitizeOptions $opts = new SvgSanitizeOptions()): array
+    public static function sanitize(string $source, SvgSanitizeOptions $opts = new SvgSanitizeOptions()): SvgSanitizeResult
     {
         $state = new self($opts);
 

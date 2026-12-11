@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Generated;
 
 use Closure;
 use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\Labels;
 use MarkupCarve\Carve\Option\PhpImport;
 use MarkupCarve\Carve\Option\PhpRender;
 use MarkupCarve\Carve\Option\Renderers;
@@ -120,28 +121,46 @@ final class OptionArrays
     }
 
     /**
-     * @return array<string, \MarkupCarve\Carve\Extension\NodeRenderer|Closure|string|array{standard: array{mode: string}|array{locale: string}}>
+     * @return array<string, \MarkupCarve\Carve\Extension\NodeRenderer|Closure|string>
      */
     public function renderers(Renderers $renderers): array
     {
         $out = [];
         foreach ($renderers->byName as $name => $renderer) {
-            $out[$name] = $renderer instanceof StandardRenderer ? $this->standardRenderer($renderer) : $renderer;
+            $out[$name] = $renderer instanceof StandardRenderer ? 'standard' : $renderer;
         }
 
         return $out;
     }
 
-    /** @return string|array{standard: array{mode: string}|array{locale: string}} */
-    private function standardRenderer(StandardRenderer $renderer): string|array
+    /**
+     * The labels a host set, by option key; the engine fills the defaults of the null core labels.
+     *
+     * @return array<string, string>
+     */
+    public function labels(Labels $labels): array
     {
-        if ($renderer->mode !== null) {
-            return ['standard' => ['mode' => $renderer->mode]];
-        }
-        if ($renderer->locale !== null) {
-            return ['standard' => ['locale' => $renderer->locale]];
+        $out = [];
+        foreach (array_keys(Tables::OPTIONS['labels']['default']) as $key) {
+            if ($labels->{$key} !== null) {
+                $out[$key] = $labels->{$key};
+            }
         }
 
-        return 'standard';
+        return $out + $labels->extensions;
+    }
+
+    /**
+     * The labels of an option map, as an option array or the engine holds them (C2-H-125).
+     *
+     * @param array<string, string> $map
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     */
+    public function labelsOf(array $map): Labels
+    {
+        $core = array_intersect_key($map, Tables::OPTIONS['labels']['default']);
+
+        return new Labels(...$core, extensions: array_diff_key($map, $core));
     }
 }

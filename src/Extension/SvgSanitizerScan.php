@@ -21,11 +21,11 @@ trait SvgSanitizerScan
     /**
      * @param string $source
      *
-     * @return array{svg: string, ok: bool}
+     * @return \MarkupCarve\Carve\Extension\SvgSanitizeResult
      */
-    private function run(string $source): array
+    private function run(string $source): SvgSanitizeResult
     {
-        $fail = ['svg' => '', 'ok' => false];
+        $fail = new SvgSanitizeResult('', false);
         $src = self::clean($source);
         $cursor = 0;
         // A short input is read in one pass; a longer one a token at a time, so memory does not grow with its
@@ -71,7 +71,7 @@ trait SvgSanitizerScan
             return $fail;
         }
 
-        return ['svg' => $svg, 'ok' => true];
+        return new SvgSanitizeResult($svg, true);
     }
 
     /**

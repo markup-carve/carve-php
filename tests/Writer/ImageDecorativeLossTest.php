@@ -17,7 +17,7 @@ final class ImageDecorativeLossTest extends TestCase
     {
         $result = Carve::writeWithDiagnostics(self::tree(['alt' => 'a', 'decorative' => false]));
         $this->assertSame("![a](x.png)\n", $result->source);
-        $this->assertSame(['field-unspellable'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        $this->assertSame(['field-unspellable'], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
         $this->assertSame('/children/0/children/0/decorative', $result->diagnostics[0]->path);
         $this->assertSame('Carve source cannot spell the decorative field of a image node here', $result->diagnostics[0]->message);
     }
@@ -33,7 +33,7 @@ final class ImageDecorativeLossTest extends TestCase
     {
         $result = Carve::writeWithDiagnostics(self::tree([]));
         $this->assertSame("![](x.png)\n", $result->source);
-        $this->assertSame(['image-alt-unknown'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        $this->assertSame(['image-alt-unknown'], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
         $this->assertSame('/children/0/children/0', $result->diagnostics[0]->path);
         $this->assertSame("![](x.png)\n", Carve::write(self::tree([])));
     }

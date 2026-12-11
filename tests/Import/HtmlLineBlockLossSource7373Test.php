@@ -75,7 +75,7 @@ final class HtmlLineBlockLossSource7373Test extends TestCase
     {
         $entries = array_values(array_filter(
             Carve::importDocument($html)->diagnostics,
-            static fn ($diagnostic): bool => $diagnostic->code === 'import-whitespace-normalized',
+            static fn ($diagnostic): bool => $diagnostic->code->value === 'import-whitespace-normalized',
         ));
 
         return array_map(

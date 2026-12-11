@@ -16,7 +16,7 @@ final class DataRulePlanCacheTest extends TestCase
         putenv('CARVE_LINT_RULES=data');
         try {
             $codes = static fn (array $options): array => array_map(
-                static fn ($finding): string => $finding->code,
+                static fn ($finding): string => $finding->code->value,
                 Carve::lint("*bold*\n\n= H ##\n", Opts::of($options)),
             );
             $on = ['rules' => ['emphasis-as-heading' => 'on']];

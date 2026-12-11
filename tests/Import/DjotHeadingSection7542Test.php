@@ -62,7 +62,7 @@ final class DjotHeadingSection7542Test extends TestCase
         self::assertSame($messages, array_map(static fn (Diagnostic $diagnostic): string => $diagnostic->message, $result->diagnostics));
         self::assertSame(
             array_fill(0, count($messages), 'import-attribute-dropped'),
-            array_map(static fn (Diagnostic $diagnostic): string => $diagnostic->code, $result->diagnostics),
+            array_map(static fn (Diagnostic $diagnostic): string => $diagnostic->code->value, $result->diagnostics),
         );
     }
 

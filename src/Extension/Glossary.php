@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
@@ -43,10 +44,10 @@ final class Glossary
             self::TERM,
             '1',
             ['text'],
-            matcher: new Matcher(ClaimForm::Inline, 'term'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'term'),
             transform: new ClosureTransform(static function (Claim $claim): ?InlineExtension {
                 $core = $claim->typedNode();
-                if ($claim->form !== ClaimForm::Inline || !$core instanceof InlineExtension) {
+                if ($claim->form !== InlineExtensionForm::Inline || !$core instanceof InlineExtension) {
                     return null;
                 }
                 $slot = array_values(array_filter($core->children, static fn (object $n): bool => $n instanceof TypedNode));
@@ -64,15 +65,12 @@ final class Glossary
         );
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function renderTerm(TypedNode $node, RenderHost $host): OutputNode
+    private static function renderTerm(TypedNode $node, RenderHost $host): OutputNode
     {
         if (!$node instanceof InlineExtension) {
             return new Fragment();
         }
-        $text = $host->inlines($node->slots->items['text'] ?? []);
+        $text = $host->inlines((new ContentKinds($node->slots->items['text'] ?? []))->inlines());
         $href = (new Props($node->props))->string('href');
         // The glossary target wins over an authored `href`, so the link has one.
         if ($href !== null) {

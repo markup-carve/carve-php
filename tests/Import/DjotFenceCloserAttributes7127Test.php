@@ -41,7 +41,7 @@ final class DjotFenceCloserAttributes7127Test extends TestCase
     {
         $result = Carve::importDocument($djot, ...Opts::import(['from' => 'djot']));
         $this->assertSame($expected, $result->source);
-        $codes = array_map(static fn ($entry): string => $entry->code, $result->diagnostics);
+        $codes = array_map(static fn ($entry): string => $entry->code->value, $result->diagnostics);
         $this->assertSame($losses, count(array_keys($codes, 'import-attribute-dropped', true)));
     }
 

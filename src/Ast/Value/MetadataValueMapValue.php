@@ -22,7 +22,7 @@ final readonly class MetadataValueMapValue
      */
     public function __construct(array $items)
     {
-        ListValidator::map($items, MetadataValue::class, null, 1, 256);
+        ListValidator::map(self::class, $items, MetadataValue::class, null, 1, 256);
         $this->items = $items;
     }
 }

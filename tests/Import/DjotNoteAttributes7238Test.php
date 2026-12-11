@@ -100,6 +100,6 @@ final class DjotNoteAttributes7238Test extends TestCase
      */
     private static function lines(array $diagnostics): array
     {
-        return array_map(static fn ($d): array => [$d->code, $d->sourceLine], $diagnostics);
+        return array_map(static fn ($d): array => [$d->code->value, $d->sourceLine], $diagnostics);
     }
 }

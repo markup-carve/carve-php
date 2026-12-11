@@ -60,7 +60,7 @@ final class ExportMaxLosses5834Test extends TestCase
     {
         $document = Carve::parse(self::SOURCE);
         $error = self::thrown(static fn () => $exporter->export($document, Opts::of(['strictLosses' => true, 'maxLosses' => 1])));
-        self::assertSame(['raw-format-dropped'], array_map(static fn ($d): string => $d->code, $error->diagnostics));
+        self::assertSame(['raw-format-dropped'], array_map(static fn ($d): string => $d->code->value, $error->diagnostics));
         self::assertSame(1, $error->suppressedDiagnostics);
         self::assertStringContainsString('lost 2 constructs', $error->getMessage());
         $capped = self::thrown(static fn () => $exporter->export($document, Opts::of(['strictLosses' => true, 'maxLosses' => 0])));

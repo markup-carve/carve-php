@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -13,7 +14,6 @@ use MarkupCarve\Carve\Extension\Output\Attribute;
 use MarkupCarve\Carve\Extension\Output\Element;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Raw;
-use MarkupCarve\Carve\Node;
 use function is_string;
 
 /**
@@ -67,7 +67,7 @@ final class FencedRender
             ? new Element('figure', [new Attribute('class', $figureClass)], [$element]) : $element;
         // C2-X-086: the code text escaped as `&` and `<` only, and the JSON script element, are raw output.
         $render = static function (TypedNode $node, RenderHost $host) use ($contentMode, $tag, $figure, $cssClass, $label): OutputNode {
-            $source = self::source($node);
+            $source = FenceExtension::source($node);
             $body = $contentMode === FenceContent::Json
                 ? '<script type="application/json">' . str_replace('</', '<\\/', $source) . '</script>'
                 : str_replace(['&', '<'], ['&amp;', '&lt;'], $source);
@@ -76,7 +76,7 @@ final class FencedRender
         };
         // A `<div>` in static mode: the output is a rendered image, not source text.
         $static = $build === null ? null : static fn (TypedNode $node, RenderHost $host): OutputNode => $figure(
-            new Element('div', self::attributes($node, $host, $cssClass, $label), [new Raw($build(self::source($node)))]),
+            new Element('div', self::attributes($node, $host, $cssClass, $label), [new Raw($build(FenceExtension::source($node)))]),
             $host,
         );
         $definitions = [];
@@ -84,7 +84,7 @@ final class FencedRender
             $definitions[] = new ExtensionDefinition(
                 self::name($word),
                 '1',
-                matcher: new Matcher(ClaimForm::Fence, $word),
+                matcher: new Matcher(BlockExtensionForm::Fence, $word),
                 transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer($render),
                 buildTimeRenderer: $static === null ? null : new ClosureRenderer($static),
@@ -95,39 +95,9 @@ final class FencedRender
         return new Bundle($definitions);
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function transform(Claim $claim): ?TypedNode
+    private static function transform(Claim $claim): ?TypedNode
     {
-        return $claim->form === ClaimForm::Fence ? (new FenceExtension(self::name($claim->name), 'text/plain'))->of($claim) : null;
-    }
-
-    /**
-     * C2-X-035: the attributes live on the extension node, so the fallback does not repeat them.
-     *
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function bareFallback(Node $node): Node
-    {
-        $copy = Extensions::copy($node);
-        unset($copy->f['attrs']);
-
-        return $copy;
-    }
-
-    /**
-     * The fence body without its final line break, as the client libraries read it.
-     *
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function source(TypedNode $node): string
-    {
-        $item = $node instanceof BlockExtension ? $node->payload[0] ?? null : null;
-        $value = $item === null ? null : json_decode($item->value->json, false, 512, JSON_THROW_ON_ERROR);
-        $value = is_string($value) ? $value : '';
-
-        return str_ends_with($value, "\n") ? substr($value, 0, -1) : $value;
+        return $claim->form === BlockExtensionForm::Fence ? (new FenceExtension(self::name($claim->name), 'text/plain'))->of($claim) : null;
     }
 
     /**

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Value;
 
-use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\StyleAlignment;
 use MarkupCarve\Carve\Ast\Enum\StyleDirection;
 
@@ -46,29 +46,29 @@ final readonly class CarveStyleRootNamedStylesItem
         ?StyleDirection $direction = null,
     ) {
         if ($namedStyle !== null && $namedStyle === '') {
-            throw new InvalidArgumentException('Invalid namedStyle');
+            throw new CarveNodeError(self::class, 'namedStyle', 'Invalid namedStyle');
         }
         $this->namedStyle = $namedStyle;
         $this->alignment = $alignment;
         if ($indentPt !== null && !is_finite($indentPt)) {
-            throw new InvalidArgumentException('Invalid indentPt');
+            throw new CarveNodeError(self::class, 'indentPt', 'Invalid indentPt');
         }
         if ($indentPt !== null && $indentPt < 0) {
-            throw new InvalidArgumentException('Invalid indentPt');
+            throw new CarveNodeError(self::class, 'indentPt', 'Invalid indentPt');
         }
         $this->indentPt = $indentPt;
         if ($spacingBeforePt !== null && !is_finite($spacingBeforePt)) {
-            throw new InvalidArgumentException('Invalid spacingBeforePt');
+            throw new CarveNodeError(self::class, 'spacingBeforePt', 'Invalid spacingBeforePt');
         }
         if ($spacingBeforePt !== null && $spacingBeforePt < 0) {
-            throw new InvalidArgumentException('Invalid spacingBeforePt');
+            throw new CarveNodeError(self::class, 'spacingBeforePt', 'Invalid spacingBeforePt');
         }
         $this->spacingBeforePt = $spacingBeforePt;
         if ($spacingAfterPt !== null && !is_finite($spacingAfterPt)) {
-            throw new InvalidArgumentException('Invalid spacingAfterPt');
+            throw new CarveNodeError(self::class, 'spacingAfterPt', 'Invalid spacingAfterPt');
         }
         if ($spacingAfterPt !== null && $spacingAfterPt < 0) {
-            throw new InvalidArgumentException('Invalid spacingAfterPt');
+            throw new CarveNodeError(self::class, 'spacingAfterPt', 'Invalid spacingAfterPt');
         }
         $this->spacingAfterPt = $spacingAfterPt;
         $this->pageBreakBefore = $pageBreakBefore;
@@ -215,7 +215,7 @@ final readonly class CarveStyleRootNamedStylesItem
     private function validateLanguage(?string $language): ?string
     {
         if ($language !== null && $language === '') {
-            throw new InvalidArgumentException('Invalid language');
+            throw new CarveNodeError(self::class, 'language', 'Invalid language');
         }
 
         return $language;

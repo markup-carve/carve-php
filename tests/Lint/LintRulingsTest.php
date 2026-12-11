@@ -60,7 +60,7 @@ final class LintRulingsTest extends TestCase
     {
         $found = [];
         foreach (Carve::lint($source, Opts::of(['upgrade' => true])) as $d) {
-            if ($d->code === $code) {
+            if ($d->code->value === $code) {
                 $found[] = [$d->range?->startOffset, $d->range?->endOffset];
             }
         }

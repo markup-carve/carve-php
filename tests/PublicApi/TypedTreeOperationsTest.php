@@ -54,7 +54,7 @@ final class TypedTreeOperationsTest extends TestCase
         $this->assertEquals(
             $engine['diff'],
             json_decode((string)json_encode(array_map(
-                static fn (PatchOperation $o): array => $o->toArray(),
+                static fn (PatchOperation $o): array => $o->jsonSerialize(),
                 Carve::diffTree(Carve::parse("x\n"), $typed),
             )), true),
         );

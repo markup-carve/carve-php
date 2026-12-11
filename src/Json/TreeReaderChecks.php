@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Merge\SemanticTree;
 use stdClass;
@@ -44,6 +45,10 @@ trait TreeReaderChecks
         $ids = false;
         while ($nodes !== []) {
             [$node, $path, $blocks, $inlines, $qualified, $unqualified] = self::popFrame($nodes, $paths, $counters);
+            // A plain text node, the most common one, carries nothing these checks read; its depth is its parent's.
+            if (($node->type ?? null) === NodeType::Text->value && count(get_object_vars($node)) === 2) {
+                continue;
+            }
             self::checkNode($node, $path, $declared);
             $ids = $ids || isset($node->id);
             self::checkBounds($node, $path, $resourceReferences);
@@ -67,10 +72,10 @@ trait TreeReaderChecks
                 $unqualified = 0;
             }
             if (isset(self::INLINE[$type])) {
-                $inlines += isset($node->children) ? 1 : 0;
+                $inlines += (int)isset($node->children);
             } else {
                 $inlines = 0;
-                $blocks += isset(self::CONTAINERS[$type]) ? 1 : 0;
+                $blocks += (int)isset(self::CONTAINERS[$type]);
             }
             if ($blocks > Tables::BLOCK_DEPTH || $inlines > Tables::INLINE_DEPTH) {
                 throw new CarveTreeError($path, TreeErrorReason::TooDeep, 'depth');
@@ -353,7 +358,7 @@ trait TreeReaderChecks
             }
             $seen[$key] = true;
         }
-        foreach (get_object_vars($node->data ?? new stdClass()) as $key => $value) {
+        foreach (isset($node->data) ? get_object_vars($node->data) : [] as $key => $value) {
             $keyPath = $path . '/data/' . self::escape($key);
             if (!isset($declared[$key])) {
                 throw new CarveTreeError($keyPath, TreeErrorReason::ReaderCheck, 'data-undeclared');
@@ -465,7 +470,8 @@ trait TreeReaderChecks
     private static function useModes(array $list, string $path, bool $blocks): void
     {
         foreach ($list as $i => $child) {
-            $mode = $child instanceof stdClass && ($child->type ?? null) === 'snippet_use' ? $child->mode ?? null : false;
+            $mode = $child instanceof stdClass && ($child->type ?? null) === 'snippet_use' ? $child->mode ?? null
+                : (is_array($child) && ($child['type'] ?? null) === 'snippet_use' ? $child['mode'] ?? null : false);
             if ($mode !== false && $mode !== ($blocks ? 'block' : 'inline')) {
                 throw new CarveTreeError($path . '/' . $i . '/mode', TreeErrorReason::ReaderCheck, 'snippet-use-mode-mismatch');
             }
@@ -510,7 +516,10 @@ trait TreeReaderChecks
             return;
         }
         foreach ($children as $i => $child) {
-            if ($child instanceof stdClass && ($child->type ?? null) === 'cell_paragraph') {
+            if (
+                ($child instanceof stdClass && ($child->type ?? null) === 'cell_paragraph')
+                || (is_array($child) && ($child['type'] ?? null) === 'cell_paragraph')
+            ) {
                 throw new CarveTreeError($path . '/children/' . $i, TreeErrorReason::ReaderCheck, 'table-cell-children');
             }
         }
@@ -529,7 +538,7 @@ trait TreeReaderChecks
         $rank = ['table_head' => 0, 'table_body' => 1, 'table_foot' => 2, 'comment' => 3];
         $last = -1;
         foreach ($node->children ?? [] as $i => $child) {
-            $r = $rank[$child->type ?? ''] ?? 3;
+            $r = $rank[$child instanceof stdClass ? ($child->type ?? '') : (is_array($child) ? ($child['type'] ?? '') : '')] ?? 3;
             if ($r < $last || ($r === $last && $r !== 1 && $r !== 3)) {
                 throw new CarveTreeError($path . '/children/' . $i, TreeErrorReason::ReaderCheck, 'table-group-order');
             }

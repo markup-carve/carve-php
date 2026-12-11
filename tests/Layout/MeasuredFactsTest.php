@@ -36,7 +36,7 @@ final class MeasuredFactsTest extends TestCase
     #[DataProvider('cases')]
     public function testMeasuredFactsFromPinnedCase(array $case): void
     {
-        $actual = Carve::parseWithLayout($case['input'])->layout->toArray();
+        $actual = Carve::parseWithLayout($case['input'])->layout->jsonSerialize();
         self::assertIsArray($actual['nodes'] ?? null);
         $nodes = [];
         foreach ($actual['nodes'] as $entry) {
@@ -53,7 +53,7 @@ final class MeasuredFactsTest extends TestCase
 
     public function testQuotedFenceKeepsItsClosingRun(): void
     {
-        $layout = Carve::parseWithLayout("> ```\n> x\n> ```\n")->layout->toArray();
+        $layout = Carve::parseWithLayout("> ```\n> x\n> ```\n")->layout->jsonSerialize();
         $fence = array_values(array_filter(
             $layout['nodes'],
             static fn (array $entry): bool => $entry['path'] === '/children/0/children/0',
@@ -64,7 +64,7 @@ final class MeasuredFactsTest extends TestCase
 
     public function testAbbreviationMarkerIncludesItsAsterisk(): void
     {
-        $layout = Carve::parseWithLayout("*[A]: alpha\n")->layout->toArray();
+        $layout = Carve::parseWithLayout("*[A]: alpha\n")->layout->jsonSerialize();
         $definition = $layout['nodes'][0];
         self::assertSame('*[A]:', $definition['markerRaw']);
         self::assertSame(': ', $definition['metadataSeparatorRaw']);

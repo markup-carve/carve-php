@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Value;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
@@ -71,26 +71,22 @@ final readonly class MetadataValueBlocks extends MetadataValue
     public array $value;
 
     /**
-     * @param string $kind
      * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $value
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
-    public function __construct(string $kind, array $value)
+    public function __construct(array $value)
     {
-        if ($kind !== 'blocks') {
-            throw new InvalidArgumentException('Invalid kind');
-        }
-        $this->kind = $kind;
+        $this->kind = 'blocks';
         if (!array_is_list($value)) {
-            throw new InvalidArgumentException('Invalid value');
+            throw new CarveNodeError(self::class, 'value', 'Invalid value');
         }
         foreach ($value as $item) {
             if (
                 !isset(self::VALUE_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
             ) {
-                ListValidator::elements([$item], BlockContent::class, [
+                ListValidator::elements(self::class, 'value', [$item], BlockContent::class, [
                     NodeType::Admonition,
                     NodeType::BlockExtension,
                     NodeType::BlockQuote,
@@ -117,21 +113,12 @@ final readonly class MetadataValueBlocks extends MetadataValue
         $this->value = $value;
     }
 
-    public function withKind(string $kind): self
-    {
-        return new self(
-            kind: $kind,
-            value: $this->value,
-        );
-    }
-
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\BlockContent> $value
      */
     public function withValue(array $value): self
     {
         return new self(
-            kind: $this->kind,
             value: $value,
         );
     }

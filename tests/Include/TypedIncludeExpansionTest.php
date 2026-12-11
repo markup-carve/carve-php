@@ -88,7 +88,7 @@ final class TypedIncludeExpansionTest extends TestCase
         self::assertInstanceOf(Heading::class, $heading);
         self::assertSame(6, $heading->level);
         self::assertCount(1, $result->diagnostics);
-        self::assertSame('include-heading-clamp', $result->diagnostics[0]->code);
+        self::assertSame('include-heading-clamp', $result->diagnostics[0]->code->value);
         self::assertSame('a.crv', $result->diagnostics[0]->file);
         self::assertEquals([new IncludeSite(null, new ByteRange(0, 20))], $result->diagnostics[0]->includedBy);
     }
@@ -98,7 +98,7 @@ final class TypedIncludeExpansionTest extends TestCase
         $result = Carve::parseWithDiagnostics("{{ a.crv }}\n", self::options(['a.crv' => "\u{FEFF}{#d}\n# A\n\n{#d}\n# B\n"]));
 
         self::assertCount(1, $result->diagnostics);
-        self::assertSame('duplicate-id', $result->diagnostics[0]->code);
+        self::assertSame('duplicate-id', $result->diagnostics[0]->code->value);
         self::assertSame([14, 16], [$result->diagnostics[0]->range?->startOffset, $result->diagnostics[0]->range?->endOffset]);
     }
 
@@ -114,7 +114,7 @@ final class TypedIncludeExpansionTest extends TestCase
             array_map(static fn (Diagnostic $entry): ?string => $entry->path, $parsed->diagnostics),
         );
         self::assertSame(['duplicate-snippet'], array_values(array_unique(array_map(
-            static fn (Diagnostic $entry): string => $entry->code,
+            static fn (Diagnostic $entry): string => $entry->code->value,
             $parsed->diagnostics,
         ))));
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Json;
 
 use MarkupCarve\Carve\Generated\Tables;
+use stdClass;
 use function is_array;
 use function is_string;
 
@@ -131,19 +132,24 @@ final class TreeDepth
     {
         $out = [];
         foreach ($node as $key => $value) {
-            if (!is_array($value) || isset(self::OPAQUE_FIELDS[$key])) {
+            if (isset(self::OPAQUE_FIELDS[$key])) {
+                continue;
+            }
+            $value = $value instanceof stdClass ? get_object_vars($value) : $value;
+            if (!is_array($value)) {
                 continue;
             }
             $pending = [$value];
             while ($pending !== []) {
                 $current = array_pop($pending);
+                $current = $current instanceof stdClass ? get_object_vars($current) : $current;
                 if (is_string($current['type'] ?? null)) {
                     $out[] = $current;
 
                     continue;
                 }
                 foreach ($current as $item) {
-                    if (is_array($item)) {
+                    if (is_array($item) || $item instanceof stdClass) {
                         $pending[] = $item;
                     }
                 }

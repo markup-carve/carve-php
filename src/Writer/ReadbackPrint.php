@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
 use WeakMap;
 
 /**
@@ -71,8 +72,18 @@ final class ReadbackPrint
      * @param \MarkupCarve\Carve\Writer\ReadonlyInput $arrays
      * @param bool $written Whether the nodes printed are written nodes, whose array form is their whole field set.
      */
-    public function __construct(private ReadonlyInput $arrays, public readonly bool $written = false)
-    {
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\ReadonlyInput $arrays
+     * @param bool $written
+     * @param \MarkupCarve\Carve\Writer\Check\SpanMarkRows|null $marks C2-W-145: the rows of the written tree the Stage B
+     *   passes compare with marks, shared by every view these prints make.
+     */
+    public function __construct(
+        private ReadonlyInput $arrays,
+        public readonly bool $written = false,
+        public readonly ?SpanMarkRows $marks = null,
+    ) {
         $this->prints = new WeakMap();
         $this->parts = new WeakMap();
         $this->context = hash_init('xxh128');

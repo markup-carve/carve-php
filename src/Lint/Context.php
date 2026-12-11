@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Message;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
@@ -297,7 +298,7 @@ final class Context
         $end = max($start, min($end, $length));
         $severity = Severity::from($this->catalog[$id]['severity'] ?? Severity::Warning->value);
         $message = Message::fill($id, $values, $index);
-        $this->diagnostics[] = new Diagnostic($id, $severity, Channel::Lint, $message, $path, new ByteRange($start, $end));
+        $this->diagnostics[] = new Diagnostic(new RecordCode($id), $severity, Channel::Lint, $message, $path, new ByteRange($start, $end));
         $this->findingLines[] = $this->lineOf($start);
     }
 

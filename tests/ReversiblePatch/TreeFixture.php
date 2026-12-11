@@ -65,6 +65,6 @@ final class TreeFixture
      */
     public static function summary(Document $before, Document $after): array
     {
-        return array_map(static fn ($change): array => $change->toArray(), Carve::summarizeTreeChanges($before, $after));
+        return array_map(static fn ($change): array => $change->jsonSerialize(), Carve::summarizeTreeChanges($before, $after));
     }
 }

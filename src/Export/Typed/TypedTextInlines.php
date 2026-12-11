@@ -48,6 +48,7 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\AnsiText;
+use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\ExportText;
 use MarkupCarve\Carve\Html\AttributeText;
 use MarkupCarve\Carve\Html\Escape;
@@ -109,7 +110,7 @@ final class TypedTextInlines implements TypedXrefText
 
     /**
      * @param \MarkupCarve\Carve\EngineOptions $o
-     * @param \MarkupCarve\Carve\Export\Typed\TypedTextTarget $target
+     * @param \MarkupCarve\Carve\Export\ExportTarget $target
      * @param \MarkupCarve\Carve\Ast\Node\Document $document
      * @param array<string, true> $footnotes The keys of the footnote definitions.
      * @param \MarkupCarve\Carve\Export\Typed\TypedExportLosses $losses
@@ -118,14 +119,14 @@ final class TypedTextInlines implements TypedXrefText
      */
     public function __construct(
         private Options $o,
-        public readonly TypedTextTarget $target,
+        public readonly ExportTarget $target,
         private Document $document,
         private array $footnotes,
         public readonly TypedExportLosses $losses,
         public readonly TypedMarkdownNodes $nodes,
         private TypedExporters $exporters,
     ) {
-        $this->ansi = $target === TypedTextTarget::Ansi;
+        $this->ansi = $target === ExportTarget::Ansi;
     }
 
     public function style(string $text, string $codes): string

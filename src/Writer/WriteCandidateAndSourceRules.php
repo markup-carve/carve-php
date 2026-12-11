@@ -89,7 +89,7 @@ trait WriteCandidateAndSourceRules
         if ($known !== null && ($known[1] === $round || !$known[2])) {
             return $known[0] === $treePrint;
         }
-        $read = $round ? $this->compare->read($source, $options, $keep) : $this->compare->unpositioned($source);
+        $read = $round ? $this->compare->read($source, $options, $keep, printed: true) : $this->compare->unpositioned($source);
         $print = $this->compare->print($read);
         if ($this->readPrints !== null) {
             $this->keepReadPrint($source, [$print, $round, $this->hasTableCell($read)]);
@@ -600,12 +600,16 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
-     * Keeps the source and group ranges of a write that reports a loss, for `unspelledRepair()`.
+     * Keeps the source and group ranges of the write, and of one that reports a loss for `unspelledRepair()`.
      */
     private function keepRanges(bool $keep, State $w, string $joined, string $source): void
     {
-        if ($keep && $w->losses !== []) {
-            $this->lossyRanges = [$source, $this->groupRanges($w, $joined, $source)];
+        if (!$keep) {
+            return;
+        }
+        $this->localRanges = [$source, $this->groupRanges($w, $joined, $source)];
+        if ($w->losses !== []) {
+            $this->lossyRanges = $this->localRanges;
         }
     }
 }

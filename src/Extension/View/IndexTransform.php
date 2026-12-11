@@ -127,7 +127,7 @@ final readonly class IndexTransform implements ScopedViewTransform
             return null;
         }
 
-        $marker = new ListNodeMarkerBullet('bullet', BulletChar::Hyphen);
+        $marker = new ListNodeMarkerBullet(BulletChar::Hyphen);
 
         return new ListNode($items, $marker, ListSpacing::Tight, new Attributes(classes: ['index']));
     }

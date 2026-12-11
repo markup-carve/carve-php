@@ -10,7 +10,7 @@ namespace MarkupCarve\Carve\Ast\Enum;
 /**
  * A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
  */
-enum CitationMode: string
+enum CitationForm: string
 {
     case AuthorInText = 'author-in-text';
     case SuppressAuthor = 'suppress-author';

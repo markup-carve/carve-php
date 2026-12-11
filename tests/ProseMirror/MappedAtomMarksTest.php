@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\ProseMirror;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\ProseMirror\MappingEntry;
+use MarkupCarve\Carve\ProseMirror\Placement;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use PHPUnit\Framework\TestCase;
@@ -38,7 +39,7 @@ final class MappedAtomMarksTest extends TestCase
 
             'nodes' => [
 
-                'placeholderToken' => MappingEntry::declared('span', 'placeholder-token', ['label', 'key'], marks: $marks),
+                'placeholderToken' => MappingEntry::declared(Placement::Inline, 'placeholder-token', ['label', 'key'], marks: $marks),
             ],
         ];
     }
@@ -63,7 +64,7 @@ final class MappedAtomMarksTest extends TestCase
 
     public function testEmptyContentBearingNodeKeepsSurroundingMarks(): void
     {
-        $mapping = ['nodes' => ['wrap' => MappingEntry::declared('span', 'wrap', content: true)]];
+        $mapping = ['nodes' => ['wrap' => MappingEntry::declared(Placement::Inline, 'wrap', content: true)]];
         $loaded = (new ProseMirrorRenderer(mapping: $mapping))->renderSource("{*[]{.wrap}*}\n");
         self::assertSame('bold', $loaded['content'][0]['content'][0]['marks'][0]['type']);
         $source = (new ProseMirrorToCarve(mapping: $mapping))->convert($loaded);

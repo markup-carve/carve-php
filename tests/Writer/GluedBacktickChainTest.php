@@ -69,7 +69,7 @@ final class GluedBacktickChainTest extends TestCase
     public function testEveryLostNodeOfTheRunIsReported(array $children, string $source, array $losses): void
     {
         $result = Carve::writeWithDiagnostics(Opts::document(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
-        $found = array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics);
+        $found = array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics);
         sort($found);
         $this->assertSame($source, $result->source);
         $this->assertSame($losses, $found);
@@ -95,7 +95,7 @@ final class GluedBacktickChainTest extends TestCase
         ];
 
         $result = Carve::writeWithDiagnostics(Opts::document(['type' => 'document', 'astVersion' => '3.0', 'children' => $children]));
-        $found = array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics);
+        $found = array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics);
 
         $this->assertSame("`aa``` ` ``{=html}\n", $result->source);
         $read = Carve::parse($result->source)->children[0] ?? null;

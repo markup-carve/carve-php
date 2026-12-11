@@ -209,7 +209,7 @@ final class TypedExtensionRenderer implements HostServices
 
         return new RenderHost(
             $this,
-            $o->labels,
+            $o->typedLabels(),
             $o->profile,
             $this->urlPolicy ??= $o->urlPolicyOption(),
             $o->mode,

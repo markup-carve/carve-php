@@ -8,14 +8,16 @@ use Closure;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Extension\StandardChoice;
+use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\DiffFragmentTargets;
 use MarkupCarve\Carve\Option\Adapter;
 use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\Labels;
 use MarkupCarve\Carve\Option\RenderMode;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Option\SoftBreak;
-use MarkupCarve\Carve\Option\StandardRenderer;
 use function in_array;
 use function is_bool;
 
@@ -81,7 +83,7 @@ final class EngineOptions
     public bool $hostRendered = false;
 
     /**
-     * @var array<string, \MarkupCarve\Carve\Extension\NodeRenderer|\MarkupCarve\Carve\Option\StandardRenderer>
+     * @var array<string, \MarkupCarve\Carve\Extension\NodeRenderer|\MarkupCarve\Carve\Extension\StandardChoice>
      */
     private array $rendererOptions = [];
 
@@ -254,8 +256,8 @@ final class EngineOptions
     {
         $row = $this->rendererOptions === [] ? null : Standard::row($extension->name);
         $renderer = $this->rendererOptions[$extension->name] ?? ($row === null ? null : $this->rendererOptions[$row] ?? null);
-        $this->hostRendered = $this->hostRendered || $renderer !== null && !$renderer instanceof StandardRenderer;
-        if ($renderer instanceof StandardRenderer) {
+        $this->hostRendered = $this->hostRendered || $renderer !== null && !$renderer instanceof StandardChoice;
+        if ($renderer instanceof StandardChoice) {
             if ($extension->quotes !== null && ($renderer->mode !== null || $renderer->locale !== null)) {
                 $bundle = $renderer->locale === null ? SmartQuotes::bundle() : SmartQuotes::bundle($renderer->locale);
                 $this->quotes = self::quotesOf($bundle->definitions()[0]);
@@ -309,5 +311,13 @@ final class EngineOptions
     public function label(string $key): string
     {
         return $this->labels[$key] ?? '';
+    }
+
+    /**
+     * The labels as the `RenderHost` of an extension renderer reads them, defaults filled in.
+     */
+    public function typedLabels(): Labels
+    {
+        return (new OptionArrays())->labelsOf($this->labels);
     }
 }
