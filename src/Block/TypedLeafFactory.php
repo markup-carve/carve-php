@@ -648,12 +648,11 @@ final class TypedLeafFactory
 
         return $marker->ordered
             ? new ListNodeMarkerOrdered(
-                'ordered',
                 OrderedStyle::from($marker->style),
                 OrderedDelimiter::from($marker->delimiter),
                 $value === 1 ? null : $value,
             )
-            : new ListNodeMarkerBullet('bullet', BulletChar::from($marker->char));
+            : new ListNodeMarkerBullet(BulletChar::from($marker->char));
     }
 
     /**
