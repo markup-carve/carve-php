@@ -54,15 +54,21 @@ trait OutputOperations
  * @param string $source
  * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
  * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
+ * @param \MarkupCarve\Carve\EngineReplay|null $replay
  *
  * @return string
  */
-    public static function toHtml(string $source, TypedOptions|array $options = [], ?PhpRender $host = null): string
-    {
+    public static function toHtml(
+        string $source,
+        TypedOptions|array $options = [],
+        ?PhpRender $host = null,
+        ?EngineReplay $replay = null,
+    ): string {
         $opts = $options instanceof TypedOptions
             ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
             : EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
+        $opts->replay = $replay;
 
         return PlainText::withTextTypography(
             $opts->smartTypography,
@@ -110,6 +116,7 @@ trait OutputOperations
                     $opts->extensions,
                     static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? []),
                     source: $source,
+                    replay: $opts->replay?->takeClaims(),
                 );
             }
             SnippetExpander::expand($doc, $opts->roundtrip, $opts->extensions === []);
@@ -283,6 +290,7 @@ trait OutputOperations
      * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
      * @param \MarkupCarve\Carve\Html\DiffFragmentTargets|null $fragment The view a diff fragment `$input` is from.
+     * @param \MarkupCarve\Carve\EngineReplay|null $replay
      *
      * @return string
      */
@@ -291,14 +299,16 @@ trait OutputOperations
         TypedOptions|array $options = [],
         ?PhpRender $host = null,
         ?DiffFragmentTargets $fragment = null,
+        ?EngineReplay $replay = null,
     ): string {
         if (is_string($input)) {
-            return self::toHtml($input, $options, $host);
+            return self::toHtml($input, $options, $host, $replay);
         }
         $opts = $options instanceof TypedOptions
             ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
             : EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
+        $opts->replay = $replay;
         $opts->fragmentTargets = $fragment;
 
         return PlainText::withTextTypography(

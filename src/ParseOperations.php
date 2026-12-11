@@ -163,6 +163,7 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
      * @param bool $parseEntries Whether the caller reads the parse channel.
+     * @param \MarkupCarve\Carve\EngineReplay|null $replay
      *
      * @return \MarkupCarve\Carve\RenderResult
      */
@@ -171,8 +172,9 @@ trait ParseOperations
         TypedOptions|array $options = [],
         ?PhpRender $host = null,
         bool $parseEntries = true,
+        ?EngineReplay $replay = null,
     ): RenderResult {
-        return self::renderDetailed($input, [], $options, $host, parseEntries: $parseEntries);
+        return self::renderDetailed($input, [], $options, $host, parseEntries: $parseEntries, replay: $replay);
     }
 
     /**
@@ -225,6 +227,7 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
      * @param bool $withRegistered
+     * @param \MarkupCarve\Carve\EngineReplay|null $replay
      */
     public static function renderWithDocumentTransforms(
         Node|array|string $input,
@@ -232,8 +235,9 @@ trait ParseOperations
         TypedOptions|array $options = [],
         ?PhpRender $host = null,
         bool $withRegistered = true,
+        ?EngineReplay $replay = null,
     ): RenderResult {
-        return self::renderDetailed($input, $transforms, $options, $host, $withRegistered);
+        return self::renderDetailed($input, $transforms, $options, $host, $withRegistered, replay: $replay);
     }
 
     /**
@@ -242,8 +246,11 @@ trait ParseOperations
      *
      * @throws \LogicException
      */
-    public static function renderWithTablePreservation(string $source, TablePreservation $run): TablePreservationOutput
-    {
+    public static function renderWithTablePreservation(
+        string $source,
+        TablePreservation $run,
+        ?EngineReplay $replay = null,
+    ): TablePreservationOutput {
         $report = null;
         $rendered = self::renderDetailed(
             $source,
@@ -252,6 +259,7 @@ trait ParseOperations
             assess: static function (Node $doc) use ($run, $source, &$report): void {
                 $report = $run->assess(TypedSources::typed($doc, $source));
             },
+            replay: $replay,
         );
         $report ??= throw new LogicException('source not assessed');
 
@@ -266,6 +274,7 @@ trait ParseOperations
      * @param bool $withRegistered False when `$transforms` already holds the transforms of the registered extensions.
      * @param \Closure|null $assess
      * @param bool $parseEntries Whether the caller reads the parse channel.
+     * @param \MarkupCarve\Carve\EngineReplay|null $replay
      */
     private static function renderDetailed(
         Node|array|string $input,
@@ -275,11 +284,13 @@ trait ParseOperations
         bool $withRegistered = true,
         ?Closure $assess = null,
         bool $parseEntries = true,
+        ?EngineReplay $replay = null,
     ): RenderResult {
         $opts = $options instanceof TypedOptions
             ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
             : EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
+        $opts->replay = $replay;
         if ($withRegistered) {
             $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];
         }
@@ -389,7 +400,7 @@ trait ParseOperations
     private static function transformedHtml(Node|array|string $input, TypedOptions|array $options, EngineOptions $opts): string
     {
         $host = new PhpRender($opts->xhtml, $opts->stripAuthoredStyle);
-        $result = self::renderDetailed($input, [], $options, $host);
+        $result = self::renderDetailed($input, [], $options, $host, replay: $opts->replay);
         $lost = array_values(array_filter(
             $result->diagnostics,
             static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
@@ -603,6 +614,7 @@ trait ParseOperations
                     static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? []),
                     $findings,
                     $source,
+                    $opts->replay?->takeClaims(),
                 );
             }
             if ($keep) {
@@ -714,6 +726,6 @@ trait ParseOperations
         if (!$hasInclude) {
             return;
         }
-        (new Expander($opts, $findings, self::stages(...), $tally))->expand($doc);
+        (new Expander($opts, $findings, self::stages(...), $tally, $opts->replay?->includes))->expand($doc);
     }
 }

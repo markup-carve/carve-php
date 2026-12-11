@@ -21,12 +21,6 @@ use MarkupCarve\Carve\Ast\Node\LeafExtension;
 final class ClaimReplay
 {
     /**
-     * The replay for the next engine claim pass, which takes it, so a pass a host callback starts does not read it.
-     * The caller that sets it clears it when its engine call returns.
-     */
-    public static ?self $pending = null;
-
-    /**
      * @var array<string, array<int, \MarkupCarve\Carve\Extension\ClaimRecord>> The records not yet replayed, by claim.
      */
     private array $byClaim = [];

@@ -10,11 +10,11 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\EngineReplay;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\ExportOptionNames;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
-use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\RegisteredTransforms;
@@ -155,12 +155,8 @@ final class TablePreservation
             }
             $replay = $readonly->claimReplay();
         }
-        ClaimReplay::$pending = $replay;
-        try {
-            return Engine::renderWithTablePreservation($source, $this);
-        } finally {
-            ClaimReplay::$pending = null;
-        }
+
+        return Engine::renderWithTablePreservation($source, $this, new EngineReplay($replay));
     }
 
     private function exporter(): MarkdownExporter|PlainTextExporter|AnsiExporter

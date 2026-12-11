@@ -12,7 +12,6 @@ use MarkupCarve\Carve\Ast\TreeTypography;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Export\CodeFence;
 use MarkupCarve\Carve\Export\FenceMarker;
-use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
@@ -25,7 +24,6 @@ use MarkupCarve\Carve\Html\Typed\ReadonlyTransforms;
 use MarkupCarve\Carve\Html\Typed\RegisteredTransforms;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Include\IncludeRegion;
-use MarkupCarve\Carve\Include\IncludeReplay;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Include\TypedDependencies;
 use MarkupCarve\Carve\Json\AnnotationRanges;
@@ -171,12 +169,8 @@ final class Carve
         if ($html !== null) {
             return $html;
         }
-        ClaimReplay::$pending = $readonly->claimReplay();
-        try {
-            return Engine::render(TypedSources::input($input), $options ?? [], $host);
-        } finally {
-            ClaimReplay::$pending = null;
-        }
+
+        return Engine::render(TypedSources::input($input), $options ?? [], $host, replay: new EngineReplay($readonly->claimReplay()));
     }
 
     /**
@@ -196,16 +190,19 @@ final class Carve
             if ($result !== null) {
                 return $result;
             }
-            ClaimReplay::$pending = $readonly->claimReplay();
-            try {
-                return Engine::renderWithDiagnostics($input, $options ?? [], $host);
-            } finally {
-                ClaimReplay::$pending = null;
-            }
+
+            return Engine::renderWithDiagnostics($input, $options ?? [], $host, replay: new EngineReplay($readonly->claimReplay()));
         }
 
-        return (new ReadonlyHtml())->result($input, $options, $host)
-            ?? Engine::renderWithDiagnostics(TypedSources::input($input), $options ?? [], $host);
+        $readonly = new ReadonlyHtml();
+
+        return $readonly->result($input, $options, $host)
+            ?? Engine::renderWithDiagnostics(
+                TypedSources::input($input),
+                $options ?? [],
+                $host,
+                replay: new EngineReplay($readonly->claimReplay()),
+            );
     }
 
     /**
@@ -228,20 +225,15 @@ final class Carve
             return $result;
         }
         $replayed = $readonly->replayed();
-        ClaimReplay::$pending = $readonly->claimReplay();
-        IncludeReplay::$pending = $readonly->includeReplay();
-        try {
-            return Engine::renderWithDocumentTransforms(
-                TypedSources::input($input),
-                $replayed ?? $transforms,
-                $options ?? [],
-                $host,
-                $replayed === null,
-            );
-        } finally {
-            ClaimReplay::$pending = null;
-            IncludeReplay::$pending = null;
-        }
+
+        return Engine::renderWithDocumentTransforms(
+            TypedSources::input($input),
+            $replayed ?? $transforms,
+            $options ?? [],
+            $host,
+            $replayed === null,
+            new EngineReplay($readonly->claimReplay(), $readonly->includeReplay()),
+        );
     }
 
     /**
