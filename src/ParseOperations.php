@@ -42,6 +42,7 @@ use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\ViewCheck;
 use MarkupCarve\Carve\Layout\LayoutBuilder;
 use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Preservation\TablePreservation;
 use MarkupCarve\Carve\Preservation\TablePreservationOutput;
@@ -567,7 +568,7 @@ trait ParseOperations
 
     private static function checkRenderInput(string $source, EngineOptions $opts): void
     {
-        $max = Profile::maxLength($opts->profile);
+        $max = $opts->profile === RenderProfile::Full ? null : Profile::maxLength($opts->profile);
         if ($max !== null && strlen($source) > $max) {
             throw new CarveInputError($opts->profile, $max);
         }

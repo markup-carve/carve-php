@@ -12,7 +12,6 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Extension\Bundle;
-use MarkupCarve\Carve\Html\SmallSource;
 use MarkupCarve\Carve\Html\SourceRoute;
 use MarkupCarve\Carve\Include\ArrayFileResolver;
 use MarkupCarve\Carve\Json\CarveTreeError;
@@ -121,8 +120,19 @@ trait CommandOutput
             }
         }
         $strict = (bool)($parsed['values']['strict'] ?? false);
-        $result = is_string($input)
-            ? self::sourceResult($input, $options, $strict, array_key_exists('includes', $parsed['options'])) : null;
+        $result = null;
+        if (
+            is_string($input) && (new SourceRoute())->cliAllowed(
+                $input,
+                array_keys($options),
+                array_key_exists('includes', $parsed['options']),
+            )
+        ) {
+            $plain = (new SourceRoute())->cliPlain($input, $strict);
+            $result = $plain === null
+                ? Engine::renderWithDiagnostics($input, $options, parseEntries: $strict)
+                : new RenderResult($plain, []);
+        }
         if ($result === null) {
             $typed = new CliOptions($options, CliOptions::RENDER);
             // Without bundle transforms this is the same render; that entry also reads includes on the readonly path.
@@ -150,30 +160,6 @@ trait CommandOutput
             $strictLoss || ($strict && $result->diagnostics !== []) ? 1 : 0, $record,
             isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
         ];
-    }
-
-    /**
-     * The implicit file resolver changes nothing until an include opener appears. Default source render can therefore
-     * use the internal source route without first constructing readonly nodes.
-     *
-     * @param string $input
-     * @param array<string, mixed> $options The validated CLI render options.
-     * @param bool $strict
-     * @param bool $explicitIncludes
-     */
-    private static function sourceResult(string $input, array $options, bool $strict, bool $explicitIncludes): ?RenderResult
-    {
-        if (
-            $explicitIncludes || ($options !== [] && array_keys($options) !== ['includes'])
-            || (str_contains($input, '+') && !SourceRoute::internal($input))
-        ) {
-            return null;
-        }
-        $hasInclude = str_contains($input, '{{') && str_contains($input, '}}');
-        $plain = $hasInclude ? null : (new SmallSource())->render($input, $strict);
-
-        return $plain === null ? Engine::renderWithDiagnostics($input, $hasInclude ? $options : [], parseEntries: $strict)
-            : new RenderResult($plain, []);
     }
 
     /**

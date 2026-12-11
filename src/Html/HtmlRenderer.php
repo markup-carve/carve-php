@@ -101,7 +101,7 @@ final class HtmlRenderer
 
     private NoteRenderer $notes;
 
-    private TaskName $taskName;
+    private ?TaskName $taskName = null;
 
     /**
      * The encoder behind the readonly nodes extension renderers read; it reads each text's line starts once.
@@ -126,7 +126,6 @@ final class HtmlRenderer
             $this->profile->renderState = $this->state;
         }
         $this->aw = new AttrWriter($o, $this->log);
-        $this->taskName = new TaskName($o);
         $this->inline = new InlineRenderer($o, $this->state, $this->aw, $this->log, $this->renderExtension(...));
         $this->inline->profile = $this->profile;
         $this->tables = new TableRenderer($this);
@@ -173,7 +172,7 @@ final class HtmlRenderer
             // Facts are keyed by the nodes of the original tree; the copy is resolved again.
             $resolved = null;
         }
-        $max = Profile::maxLength($opts->profile);
+        $max = $opts->profile === RenderProfile::Full ? null : Profile::maxLength($opts->profile);
         if ($source !== null && $max !== null && strlen($source) > $max) {
             $log = new RenderLog();
             $log->error = 'the input is longer than the ' . $max . ' bytes the profile ' . $opts->profile->value . ' accepts';
@@ -1601,7 +1600,7 @@ final class HtmlRenderer
             }
         }
         $text = implode(' ', $label);
-        if ($this->taskName->isBlank($text)) {
+        if (($this->taskName ??= new TaskName($this->o))->isBlank($text)) {
             $text = $this->taskName->fallback($item, $otherContent);
         }
         $box = '<input type="checkbox"' . ((Tables::TASK_CHECKED[$mark] ?? false) ? ' checked' : '') . ' disabled'

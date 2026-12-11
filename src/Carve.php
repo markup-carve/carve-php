@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Html\CoreLayout;
 use MarkupCarve\Carve\Html\SourceRoute;
 use MarkupCarve\Carve\Html\Typed\ReadonlyDiff;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
@@ -86,8 +87,6 @@ final class Carve
 
     private static ?EngineOptions $defaultParseOptions = null;
 
-    private static bool $renderStarted = false;
-
     /**
      * Parse and resolve: the tree of a source.
      *
@@ -149,12 +148,17 @@ final class Carve
      */
     public static function render(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): string
     {
-        $firstRender = !self::$renderStarted;
-        self::$renderStarted = true;
         if (
-            $firstRender && is_string($input) && $options === null && $host === null
-            && (!str_contains($input, '+') || SourceRoute::internal($input))
+            !class_exists(Engine::class, false) && is_string($input) && $options === null && $host === null
+            && (!str_contains($input, '+') || (new SourceRoute())->internal($input))
         ) {
+            if (($input[0] ?? '') === '|') {
+                $table = CoreLayout::render($input);
+                if ($table !== null) {
+                    return $table;
+                }
+            }
+
             return Engine::toHtml($input);
         }
         if ((new RegisteredTransforms())->apply($options)) {

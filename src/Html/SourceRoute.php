@@ -12,22 +12,37 @@ namespace MarkupCarve\Carve\Html;
  */
 final class SourceRoute
 {
-    public static function internal(string $source): bool
+    /**
+     * The implicit file resolver changes nothing until an include opener appears.
+     *
+     * @param string $source
+     * @param list<string> $optionNames
+     * @param bool $explicitIncludes
+     */
+    public function cliAllowed(string $source, array $optionNames, bool $explicitIncludes): bool
+    {
+        return !$explicitIncludes && ($optionNames === [] || $optionNames === ['includes'])
+            && (!str_contains($source, '+') || $this->internal($source));
+    }
+
+    public function cliPlain(string $source, bool $strict): ?string
+    {
+        if (str_contains($source, '{{') && str_contains($source, '}}')) {
+            return null;
+        }
+
+        return (new SmallSource())->render($source, $strict);
+    }
+
+    public function internal(string $source): bool
     {
         if (!str_contains($source, '^[')) {
             return true;
         }
-        $footnoteInBlock = false;
-        foreach (explode("\n", $source) as $line) {
-            if (trim($line) === '') {
-                $footnoteInBlock = false;
-
-                continue;
-            }
-            if (($footnoteInBlock || str_contains($line, '^[')) && preg_match('/^\s*(?:>\s*)?\+/', $line) === 1) {
+        foreach (preg_split('/\r?\n[ \t]*\r?\n/', $source) ?: [] as $block) {
+            if (str_contains($block, '^[') && preg_match('/(?m)^[ \t]*(?:(?:>|[-*])[ \t]+)*\+/', $block) === 1) {
                 return false;
             }
-            $footnoteInBlock = $footnoteInBlock || str_contains($line, '^[');
         }
 
         return true;
