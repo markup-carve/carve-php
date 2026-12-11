@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use Composer\InstalledVersions;
-use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Cli\CliOptions;
 use MarkupCarve\Carve\Export\AnsiExporter;
@@ -40,7 +39,6 @@ use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
 use MarkupCarve\Carve\Resolve\TableGrid;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
-use MarkupCarve\Carve\Writer\WriterInput;
 use WeakMap;
 use function array_key_exists;
 use function in_array;
@@ -624,15 +622,5 @@ trait TreeOperations
     private static function sourceOf(Node $tree): ?string
     {
         return self::$sources !== null && isset(self::$sources[$tree]) ? self::$sources[$tree] : null;
-    }
-
-    /**
-     * The readonly tree the writer reads.
-     *
-     * @param \MarkupCarve\Carve\Node|array<string, mixed> $tree
-     */
-    private static function writerTree(Node|array $tree): Document
-    {
-        return $tree instanceof Node ? TypedTree::fromInternal($tree, self::sourceOf($tree)) : (new WriterInput())->document($tree);
     }
 }
