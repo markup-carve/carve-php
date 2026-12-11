@@ -309,38 +309,49 @@ final class TypedNotes
         }
     }
 
+    private function take(object $node, ?Attributes $attrs): void
+    {
+        $id = match (true) {
+            $node instanceof Heading
+                => $attrs->id ?? ($this->headingIds === null ? $node->generatedId : $this->headingIds->generated($node)),
+            // The engine takes no id of an include node.
+            $node instanceof IncludeNode => null,
+            default => $attrs?->id,
+        };
+        if ($id !== null) {
+            $this->taken[$id] = true;
+        }
+    }
+
+    /**
+     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
+     */
+    private function reach(object $node, bool $top): void
+    {
+        if ($node instanceof FootnoteRef || $node instanceof InlineFootnote) {
+            $number = $this->noteOf($node);
+            if ($number !== null && $this->collecting && $this->inInlineNote === 0) {
+                $this->reachedMarks[] = $number;
+            }
+        } elseif ($node instanceof Footnote && !$top) {
+            throw new UnsupportedNode();
+        } elseif ($node instanceof Table) {
+            $this->scan($node->columns);
+        }
+    }
+
     /**
      * Takes the authored and heading ids, and collects the note of every mark, in or out of the body.
      *
      * @param array<object> $nodes
      * @param bool $top The document's own blocks, the only place a definition can stand.
-     *
-     * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
     private function scan(array $nodes, bool $top = false): void
     {
         foreach ($nodes as $node) {
             [$attrs, $children] = $this->kidsOf($node);
-            $id = match (true) {
-                $node instanceof Heading
-                    => $attrs->id ?? ($this->headingIds === null ? $node->generatedId : $this->headingIds->generated($node)),
-                // The engine takes no id of an include node.
-                $node instanceof IncludeNode => null,
-                default => $attrs?->id,
-            };
-            if ($id !== null) {
-                $this->taken[$id] = true;
-            }
-            if ($node instanceof FootnoteRef || $node instanceof InlineFootnote) {
-                $number = $this->noteOf($node);
-                if ($number !== null && $this->collecting && $this->inInlineNote === 0) {
-                    $this->reachedMarks[] = $number;
-                }
-            } elseif ($node instanceof Footnote && !$top) {
-                throw new UnsupportedNode();
-            } elseif ($node instanceof Table) {
-                $this->scan($node->columns);
-            }
+            $this->take($node, $attrs);
+            $this->reach($node, $top);
             if ($node instanceof IncludeNode && $node->children !== null) {
                 $this->scanInclude($node->children);
 
