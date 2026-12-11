@@ -309,6 +309,7 @@ trait WriteCheckInitialization
             $risk,
             $undecided,
             $depthCapSeen,
+            $localEscapes,
         );
         if ($settled !== null) {
             return $settled;
