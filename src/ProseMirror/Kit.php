@@ -367,12 +367,10 @@ final class Kit
         if (!is_array($value)) {
             return [];
         }
-        $out = [];
-        foreach ($value as $key => $item) {
-            $out[(string)$key] = $item;
-        }
 
-        return $out;
+        // A PHP array stores integer-like string keys as integers, so a copy with string keys would equal the input.
+        /** @var array<string, mixed> $value */
+        return $value;
     }
 
     /**
@@ -385,14 +383,14 @@ final class Kit
         if (!is_array($value) || !array_is_list($value)) {
             return [];
         }
-        $out = [];
         foreach ($value as $item) {
-            if (is_array($item)) {
-                $out[] = self::map($item);
+            if (!is_array($item)) {
+                return array_values(array_filter($value, is_array(...)));
             }
         }
 
-        return $out;
+        /** @var array<int, array<string, mixed>> $value */
+        return $value;
     }
 
     public static function str(mixed $value): string
