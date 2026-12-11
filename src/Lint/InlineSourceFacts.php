@@ -71,19 +71,6 @@ final class InlineSourceFacts
         'symbol' => true,
     ];
 
-    private static function attributeHost(NodeType $type): bool
-    {
-        return match ($type) {
-            NodeType::Autolink, NodeType::Code, NodeType::Comment, NodeType::CriticComment,
-            NodeType::Delete, NodeType::Emphasis, NodeType::FootnoteRef, NodeType::Highlight,
-            NodeType::Image, NodeType::InlineExtension, NodeType::InlineFootnote, NodeType::Insert,
-            NodeType::Link, NodeType::LiteralInline, NodeType::Math, NodeType::Span,
-            NodeType::Strike, NodeType::Strong, NodeType::Subscript, NodeType::Superscript,
-            NodeType::Symbol, NodeType::Underline => true,
-            default => false,
-        };
-    }
-
     /**
      * @param array<int, \stdClass> $lines
      */
@@ -169,7 +156,7 @@ final class InlineSourceFacts
                     continue;
                 }
             }
-            if (self::attributeHost($node->type()) && ($node->attrs ?? null) !== null) {
+            if (($node->attrs ?? null) !== null && in_array($node->type(), NodeType::INLINE, true)) {
                 $this->attributeMasks($source, $node, $bounds, $masks);
             }
         }
@@ -200,7 +187,17 @@ final class InlineSourceFacts
         $last = $children !== [] ? end($children) : null;
         $from = $last !== null ? (Support::bounds($last)[1] ?? $bounds[0]) : $bounds[0];
         $allowEmpty = $node->type() === NodeType::Span || $node->type() === NodeType::InlineExtension;
-        for ($at = strpos($source, '{', $from); $at !== false && $at < $limit; $at = strpos($source, '{', $at + 1)) {
+        $first = strpos($source, '{', $from);
+        if ($first === false || $first >= $limit) {
+            return;
+        }
+        $nextBrace = strpos($source, '{', $first + 1);
+        if (($nextBrace === false || $nextBrace >= $limit) && $source[$limit - 1] === '}') {
+            $masks[] = [$first, $limit];
+
+            return;
+        }
+        for ($at = $first; $at !== false && $at < $limit; $at = strpos($source, '{', $at + 1)) {
             $end = AttributeParser::read($source, $at, $limit, new Attrs(), $allowEmpty);
             if ($end < 0) {
                 continue;
