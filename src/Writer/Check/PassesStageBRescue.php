@@ -534,7 +534,7 @@ trait PassesStageBRescue
         }
         $chains = new BracketChains($failed);
         $bulkCapped = $this->cappedRuns($failed) === null ? $chains->cappedOpeners($group, $escapes) : [];
-        foreach ([...$this->laterClosers($failed), ...$chains->laterClosers(), ...$bulkCapped] as $escape) {
+        foreach ([...(new CloserChains($failed, $group))->later(), ...$chains->laterClosers(), ...$bulkCapped] as $escape) {
             $id = spl_object_id($escape->node);
             if (
                 !isset($newOffsets[$id][$escape->at])
@@ -556,42 +556,6 @@ trait PassesStageBRescue
         }
 
         return $escapes !== [] || $forms !== [];
-    }
-
-    /**
-     * C2-W-088 (carve#8014): behind an escaped braced closer `m}`, each later `m}` of its text node ends the same node
-     * early once the one before it is escaped, so the round escapes them all, up to the first unescaped `{m` of that text.
-     *
-     * @param \MarkupCarve\Carve\Writer\Check\Check $failed
-     *
-     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
-     */
-    private function laterClosers(Check $failed): array
-    {
-        $later = [];
-        $compare = $failed->compare();
-        foreach ($failed->closers as $closer) {
-            $value = $closer->node->value ?? '';
-            $mark = $value[$closer->at] ?? '';
-            if (($value[$closer->at + 1] ?? '') !== '}' || $mark === ']' || !in_array($mark, Compare::CLOSING_MARKS, true)) {
-                continue;
-            }
-            $stop = strlen($value);
-            for ($k = strpos($value, '{' . $mark, $closer->at + 2); $k !== false; $k = strpos($value, '{' . $mark, $k + 1)) {
-                if (!$compare->isEscaped($closer->node, $k)) {
-                    $stop = $k;
-
-                    break;
-                }
-            }
-            for ($k = strpos($value, $mark . '}', $closer->at + 2); $k !== false && $k < $stop; $k = strpos($value, $mark . '}', $k + 2)) {
-                if (!$compare->isEscaped($closer->node, $k)) {
-                    $later[] = new Escape($closer->node, $k);
-                }
-            }
-        }
-
-        return $later;
     }
 
     /**
