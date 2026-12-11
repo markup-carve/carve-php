@@ -132,8 +132,10 @@ final class DjotWordRun
         $children = $parent->getChildren();
         $previous = $children[count($children) - 2] ?? null;
         $second = $parts[1] ?? null;
-        if ($first->getContent() === '{' && $second instanceof Text
-            && preg_match('/^(=[^{}]+\})(.+)$/', $second->getContent(), $match) === 1) {
+        if (
+            $first->getContent() === '{' && $second instanceof Text
+            && preg_match('/^(=[^{}]+\})(.+)$/', $second->getContent(), $match) === 1
+        ) {
             $span->removeChildAt(0);
             $second->setContent($match[2]);
             $parent->removeChildAt(count($children) - 1);
@@ -150,8 +152,10 @@ final class DjotWordRun
 
             return;
         }
-        if ($previous instanceof Text && str_ends_with($previous->getContent(), '{')
-            && preg_match('/^(=[^{}]+\})(.+)$/', $first->getContent(), $match) === 1) {
+        if (
+            $previous instanceof Text && str_ends_with($previous->getContent(), '{')
+            && preg_match('/^(=[^{}]+\})(.+)$/', $first->getContent(), $match) === 1
+        ) {
             $previous->appendContent($match[1]);
             $first->setContent($match[2]);
 
