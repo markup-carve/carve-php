@@ -483,10 +483,10 @@ final class SourceTokenScan
 
     private function closeDocumentTag(string $tag, int $start, int $end): void
     {
-        if (!$this->terminalDocumentTail($end)) {
-            return;
-        }
         if ($tag === 'body') {
+            if (!$this->terminalDocumentTail($end)) {
+                return;
+            }
             $this->endDocumentOwner('body', $start, $end);
             $this->bodyTerminalClosed = true;
 
