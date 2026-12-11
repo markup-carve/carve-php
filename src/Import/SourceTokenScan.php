@@ -135,7 +135,8 @@ final class SourceTokenScan
     {
         $at = 0;
         $end = strlen($html);
-        while (preg_match('~' . SourceLocations::MARKUP_TOKEN . '~is', $html, $match, PREG_OFFSET_CAPTURE, $at) === 1) {
+        $pattern = '~' . SourceLocations::MARKUP_TOKEN . '~is';
+        while (preg_match($pattern, $html, $match, PREG_OFFSET_CAPTURE, $at) === 1) {
             [$source, $offset] = $match[0];
             $at = $offset + strlen($source);
             if ($this->consumesRaw($source)) {
@@ -183,7 +184,7 @@ final class SourceTokenScan
             return '#comment';
         }
         if (preg_match('/^<\/\s*([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
-            $this->close(strtolower($name[1]), $offset, $end);
+            $this->closeEndTag(strtolower($name[1]), $offset, $end);
         }
 
         return null;
@@ -191,12 +192,14 @@ final class SourceTokenScan
 
     private function append(string $tag, string $source, int $start, int $end, int $inputEnd): void
     {
-        $index = intdiv(count($this->tokens[$tag] ?? []), 4);
+        $this->tokens[$tag] ??= [];
+        $positions = &$this->tokens[$tag];
+        $index = intdiv(count($positions), 4);
         $selfClosed = $tag[0] === '#' || isset(VoidElements::ALL[$tag])
             || (in_array($tag, ['svg', 'math'], true) && preg_match('/\/\s*>$/', $source) === 1);
         $implicitEnd = $selfClosed ? $end : $inputEnd;
-        $this->tokens[$tag] ??= [];
-        array_push($this->tokens[$tag], $start, $end, $implicitEnd, $implicitEnd);
+        array_push($positions, $start, $end, $implicitEnd, $implicitEnd);
+        unset($positions);
         if ($selfClosed) {
             return;
         }
@@ -306,6 +309,15 @@ final class SourceTokenScan
 
             return;
         }
+    }
+
+    private function closeEndTag(string $tag, int $start, int $end): void
+    {
+        if ($tag === 'body' || $tag === 'html') {
+            // The tree builder can keep appending content after either apparent closer.
+            return;
+        }
+        $this->close($tag, $start, $end);
     }
 
     private function close(string $tag, int $start, int $end): void

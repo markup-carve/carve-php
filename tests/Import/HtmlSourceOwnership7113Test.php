@@ -27,10 +27,13 @@ final class HtmlSourceOwnership7113Test extends TestCase
         yield 'bogus processing instruction' => ['<head><?pi>w', 'import-element-dropped', '#comment', 6, 11];
         yield 'bogus declaration' => ['<head><!x>w', 'import-element-dropped', '#comment', 6, 10];
         yield 'unterminated comment' => ['<!-- x > y', 'import-element-dropped', '#comment', 0, 10];
+        yield 'malformed closed comment' => ['<!--x--!><p onclick=x>ok</p>', 'import-attribute-dropped', 'p', 9, 28];
+        yield 'empty comment opener' => ['<!--><p onclick=x>ok</p>', 'import-attribute-dropped', 'p', 5, 24];
         yield 'table pops select' => ['<!DOCTYPE html><table><select onclick=x></table>', 'import-element-dropped', 'select', 22, 40];
         yield 'table pops svg' => ['<!DOCTYPE html><table><svg><title onclick=x></table>', 'import-element-dropped', 'svg', 22, 44];
         yield 'foreign breakout' => ['<svg><head onclick=x>abc', 'import-element-dropped', 'svg', 0, 5];
         yield 'paragraph closed by block' => ['<p><div onclick=x>x</p>y</div>', 'import-attribute-dropped', 'div', 3, 30];
+        yield 'body closer keeps child' => ['<body><div onclick=x>x</body>y', 'import-attribute-dropped', 'div', 6, 30];
         yield 'foreign non-breakout' => ['<svg><section>x</section></svg>', 'import-element-dropped', 'svg', 0, 31];
         yield 'ignored table closer in template' => [
             '<!DOCTYPE html><table><template onclick=x></table>', 'import-structure-repaired', 'template', 22, 50,
