@@ -93,11 +93,11 @@ final class TypedTextExport
 
     /**
      * @param \MarkupCarve\Carve\EngineOptions $o
-     * @param \MarkupCarve\Carve\Export\Typed\TypedTextTarget $target
+     * @param \MarkupCarve\Carve\Export\ExportTarget $target
      * @param array<string, true> $expandedBefore The (term, expansion) pairs the first run wrote, whose definitions
      *   write no line.
      */
-    public function __construct(private Options $o, private TypedTextTarget $target, private array $expandedBefore = [])
+    public function __construct(private Options $o, private ExportTarget $target, private array $expandedBefore = [])
     {
     }
 
@@ -133,7 +133,7 @@ final class TypedTextExport
             $losses->standIns($copies);
             $scan = $this->scan($doc, $nodes);
         }
-        $this->exporters = new TypedExporters($this->o, ExportTarget::from($this->target->value));
+        $this->exporters = new TypedExporters($this->o, $this->target);
         $this->inline = new TypedTextInlines($this->o, $this->target, $doc, $scan->footnotes, $losses, $nodes, $this->exporters);
         $this->inline->abbreviationDefs = $scan->abbreviationDefs;
         if ($uses || $scan->snippetDefinitions || $nodes->extensions) {
