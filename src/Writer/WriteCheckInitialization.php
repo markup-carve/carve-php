@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -437,7 +438,8 @@ trait WriteCheckInitialization
 
         // C2-W-088 repairs group by group (carve-php#6119 ruling): where each group alone settles, the whole-document
         // checks after this one are not needed.
-        return $risk || $undecided ? $this->settledAlone($tree, $layout, $options, $result, $groups, $parsed) : null;
+        return ($risk || $undecided ? $this->settledAlone($tree, $layout, $options, $result, $groups, $parsed) : null)
+            ?? $this->cappedSuppliedPasses($tree, $layout, $options, $parsed, $result);
     }
 
     /**
@@ -566,6 +568,37 @@ trait WriteCheckInitialization
         }
 
         return new WriteResult($rounds, []);
+    }
+
+    /**
+     * An imported tree has no parsed Carve source to mark a depth-cap risk. Count its written brackets before local
+     * settlement; runs across lines or text nodes can fill the reader's stack without any local escape.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $result
+     * @param string|null $parsed
+     */
+    private function cappedSuppliedPasses(
+        Node $tree,
+        ?Layout $layout,
+        array $options,
+        ?string $parsed,
+        WriteResult $result,
+    ): ?WriteResult {
+        if ($parsed !== null || $result->diagnostics !== [] || substr_count($result->source, '[') < Tables::INLINE_DEPTH) {
+            return null;
+        }
+        $rounds = $this->passesResult($tree, $layout, $options, $parsed);
+        if ($rounds instanceof WriteResult) {
+            return $rounds;
+        }
+        if ($this->readsBackAsTree($tree, $rounds, $options)) {
+            return new WriteResult($rounds, []);
+        }
+
+        return $this->unrepaired($tree, new WriteResult($rounds, []), $options);
     }
 
     private function parsedCaretCandidate(?string $parsed, WriteResult $result): ?WriteResult
