@@ -362,4 +362,15 @@ final class HtmlSourceOwnership7113Test extends TestCase
         self::assertSame([5, 15], [$foreignCell->sourceStart, $foreignCell->sourceEnd]);
         self::assertSame([32, 51], [$tableCell->sourceStart, $tableCell->sourceEnd]);
     }
+
+    public function testFosterParentedElementsKeepTheirSourceTokens(): void
+    {
+        $html = '<svg><style><table><style data-i=a></style><select><style data-i=b></style></select></table>';
+        $entries = array_values(array_filter(
+            HtmlImporter::import($html)->diagnostics,
+            static fn ($entry): bool => $entry->foreignType === 'style',
+        ));
+        self::assertCount(1, $entries);
+        self::assertSame([19, 43], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
+    }
 }
