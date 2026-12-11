@@ -357,7 +357,7 @@ final class Kit
         $attrs = $pm['attrs'] ?? null;
         $carve = is_array($attrs) ? ($attrs['carve'] ?? null) : null;
 
-        return is_array($carve) ? $carve : [];
+        return self::map($carve);
     }
 
     /**

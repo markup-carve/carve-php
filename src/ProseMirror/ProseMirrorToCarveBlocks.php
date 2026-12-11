@@ -44,7 +44,7 @@ trait ProseMirrorToCarveBlocks
     private function collectIgnored(array $pm, string $path, bool $mark = false): void
     {
         $type = Kit::str($pm['type'] ?? null);
-        $attrs = is_array($pm['attrs'] ?? null) ? $pm['attrs'] : [];
+        $attrs = Kit::map($pm['attrs'] ?? null);
         $read = null;
         foreach ($attrs as $attribute => $value) {
             if ($attribute === 'carve' || $value === null) {
