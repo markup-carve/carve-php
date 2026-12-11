@@ -294,6 +294,10 @@ final class Unheld
         if (!str_starts_with($text->value ?? '', $prefix) || $range[0] < 2 || substr($spelling, $range[0] - 2, 2) !== $prefix) {
             return $range;
         }
+        $length = $range[1] - $range[0];
+        if (substr($spelling, $range[0] - 2, $length) !== substr($spelling, $range[0], $length)) {
+            return $range;
+        }
 
         return [$range[0] - 2, $range[1] - 2];
     }
