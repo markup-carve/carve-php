@@ -36,6 +36,11 @@ final class ImpliedHeadRange7119Test extends TestCase
         self::assertSame([14, 30], $this->headRange('<html></head> <title>x</title>'));
     }
 
+    public function testLateHeadContentExtendsPastAnInterveningSibling(): void
+    {
+        self::assertSame([6, 46], $this->headRange('<html><style>a</style></head> <style>b</style>'));
+    }
+
     public function testHeadChildrenAcross648PrefixesAndSiblings(): void
     {
         $tags = ['title', 'style', 'template', 'noframes'];

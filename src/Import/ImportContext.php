@@ -203,6 +203,19 @@ final class ImportContext
         return $next;
     }
 
+    private function lastSourceEnd(HtmlNode $node): ?int
+    {
+        $end = $node->sourceEnd >= 0 ? $node->sourceEnd : null;
+        foreach ($node->children as $child) {
+            $childEnd = $this->lastSourceEnd($child);
+            if ($childEnd !== null) {
+                $end = max($end ?? $childEnd, $childEnd);
+            }
+        }
+
+        return $end;
+    }
+
     private function impliedEnd(HtmlNode $node, int $start): ?int
     {
         $current = $node;
@@ -228,7 +241,9 @@ final class ImportContext
             $current = $parent;
         }
 
-        return $end;
+        $contentEnd = $this->lastSourceEnd($node);
+
+        return $contentEnd === null ? $end : max($end ?? $contentEnd, $contentEnd);
     }
 
     /**
