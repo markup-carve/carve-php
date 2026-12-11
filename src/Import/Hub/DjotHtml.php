@@ -16,7 +16,8 @@ final class DjotHtml
 {
     public static function html(string $input, Sink $sink): string
     {
-        $sink->djotAltCarrier = self::imageAltCarrier($input);
+        $sink->djotAltCarrier = self::carrier($input, 'data-carve-djot-alt');
+        $sink->djotNoteRoleCarrier = self::carrier($input, 'data-carve-djot-note-role');
         $envelope = DjotFrontmatter::split($input);
         if ($envelope !== null) {
             $sink->frontmatterFormat = 'yaml';
@@ -128,13 +129,12 @@ final class DjotHtml
         return str_replace($sentinel, $replacement, $html);
     }
 
-    private static function imageAltCarrier(string $input): string
+    private static function carrier(string $input, string $base): string
     {
-        $base = 'data-carve-djot-alt';
         if (!str_contains(strtolower($input), $base)) {
             return $base;
         }
-        preg_match_all('/data-carve-djot-alt(?:-[0-9]+)?/iu', $input, $matches);
+        preg_match_all('/' . preg_quote($base, '/') . '(?:-[0-9]+)?/iu', $input, $matches);
         $used = array_fill_keys(array_map('strtolower', $matches[0]), true);
         for ($index = 0;; $index++) {
             $candidate = $base . '-' . $index;
