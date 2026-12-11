@@ -303,7 +303,7 @@ final class PublicApiTest extends TestCase
             ],
             'not JSON' => [static fn () => Carve::decodeTree('{'), CarveTreeError::class],
             'bad tree' => [static fn () => Carve::render(Opts::doc(['type' => 'nope'])), CarveTreeError::class],
-            'bad layout' => [static fn () => Carve::write(Carve::parse("a\n"), null, '{'), CarveLayoutError::class],
+            'bad layout' => [static fn () => (new LayoutReader())->fromJson('{'), CarveLayoutError::class],
             'unspellable' => [
                 static fn () => Carve::write(Opts::document([
                     'type' => 'document',

@@ -42,7 +42,7 @@ final class Spoiler
             static fn (TypedNode $node, RenderHost $host): OutputNode => Details::disclosure(
                 $node,
                 $host,
-                $host->labels['spoiler'] ?? 'Spoiler',
+                $host->labels['carve.spoilerBlock'] ?? 'Spoiler',
                 'spoiler',
             ),
             self::section(...),
@@ -87,7 +87,7 @@ final class Spoiler
         }
         $slots = $node->slots->items ?? [];
         $summary = TitleInlines::trimmed($slots['title'] ?? $slots['summary'] ?? []);
-        $title = $summary === [] ? new Text($host->labels['spoiler'] ?? 'Spoiler') : $host->inlines($summary);
+        $title = $summary === [] ? new Text($host->labels['carve.spoilerBlock'] ?? 'Spoiler') : $host->inlines($summary);
         $heading = new Element('h3', [new Attribute('class', 'spoiler-title')], [$title]);
         $attrs = AuthorAttrs::withClass($node->attrs, 'spoiler-revealed');
 
