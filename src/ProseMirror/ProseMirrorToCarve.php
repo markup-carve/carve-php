@@ -599,7 +599,7 @@ final class ProseMirrorToCarve
             unset($node['$pointer']);
         }
         foreach ($node as $key => $value) {
-            if (is_array($value)) {
+            if (is_array($value) && !isset(TreeDepth::OPAQUE_FIELDS[$key]) && !in_array($key, ['attrs', 'pos'], true)) {
                 $node[$key] = $this->stripValue($value, $path . '/' . $key);
             }
         }
@@ -611,6 +611,7 @@ final class ProseMirrorToCarve
      * Descend through value objects represented as arrays until a typed node carries an editor pointer.
      *
      * @phpstan-param CallbackTree $value
+     *
      * @phpstan-return CallbackTree
      *
      * @param array<array-key, array|bool|float|int|string|null|object> $value

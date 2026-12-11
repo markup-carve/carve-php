@@ -12,6 +12,34 @@ use PHPUnit\Framework\TestCase;
 
 final class MetadataHelperPointersTest extends TestCase
 {
+    public function testOpaqueExtensionDataKeepsPointerNamedProperty(): void
+    {
+        $props = ['nested' => ['type' => 'foo', '$pointer' => 'legit']];
+        $doc = [
+            'type' => 'doc',
+            'content' => [
+                [
+                    'type' => 'carveBlock',
+                    'attrs' => [
+
+                        'carve' => [
+                            'type' => 'block_extension',
+                            'name' => 'org.example.foo',
+                            'version' => '1',
+                            'children' => [],
+                            'fallback' => [],
+                            'props' => $props,
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $saved = (new ProseMirrorToCarve())->savedTree($doc);
+        self::assertSame($props, $saved['tree']['children'][0]['props']);
+        self::assertArrayNotHasKey('/children/0/props/nested', $saved['pointers']);
+    }
+
     public function testInlineHelperRetainsPointerInsideMetadataTitle(): void
     {
         $mapping = [

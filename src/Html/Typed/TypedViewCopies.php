@@ -216,6 +216,9 @@ final class TypedViewCopies
             $used[$at] = true;
             $pairs[] = [$old, $after[$at]];
         }
+        if ($unmatched === []) {
+            return $pairs;
+        }
         $descendants = $this->descendantPositions($after);
         foreach ($unmatched as $old) {
             $match = $this->sharedDescendantPosition($old, $after, $descendants, $used);
