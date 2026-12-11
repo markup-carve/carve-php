@@ -19,6 +19,9 @@ trait WriteLineCaretEscapes
         $added = false;
         $sourceLength = strlen($source);
         $writtenLength = strlen($written);
+        if ($writtenLength <= $sourceLength || !str_contains($written, '\\^ ')) {
+            return false;
+        }
         while ($at < $sourceLength && $out < $writtenLength) {
             if ($source[$at] === $written[$out]) {
                 $at++;
