@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\Counter;
+use MarkupCarve\Carve\Writer\Check\PlanWhy;
 use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
 use MarkupCarve\Carve\Writer\Check\TreeSpell;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -591,18 +592,26 @@ trait WriteUnspelledGroupChecks
         array $children,
         array $nodes,
         ?string $authored,
-    ): ?string {
-        if ($authored === null || count($nodes) !== 1 || !Counter::modeledTree($nodes[0])) {
-            return null;
-        }
-        $plan = new Plan();
-        PlanPlaces::note($plan, $children, '/children', true);
-        if ($plan->undecided !== null) {
-            return null;
-        }
-        $planned = $this->writeInternal($tree, $layout, $options + ['__plan' => $plan], null);
+    ): PlanWhy {
+        $why = new PlanWhy(function () use ($tree, $layout, $options, $children, $nodes, $authored): ?string {
+            if ($authored === null || count($nodes) !== 1 || !Counter::modeledTree($nodes[0])) {
+                return null;
+            }
+            $plan = new Plan();
+            PlanPlaces::note($plan, $children, '/children', true);
+            if ($plan->undecided !== null) {
+                return null;
+            }
+            $planned = $this->writeInternal($tree, $layout, $options + ['__plan' => $plan], null);
 
-        return PlanReason::forGroup($plan, $children, '/children', $planned);
+            return PlanReason::forGroup($plan, $children, '/children', $planned);
+        });
+        // A recorded check keeps the plan write among its records, so it is written there as before.
+        if ($this->captured !== null) {
+            $why->reason();
+        }
+
+        return $why;
     }
 
     /**
@@ -620,7 +629,7 @@ trait WriteUnspelledGroupChecks
      * @param array<string, string> $abbreviations
      * @param \MarkupCarve\Carve\Writer\ReadbackScope $foldedScope
      * @param array<string, mixed> $parseOptions
-     * @param string|null $planWhy
+     * @param \MarkupCarve\Carve\Writer\Check\PlanWhy $planWhy
      * @param string|null $authored
      */
     private function passesGroupState(
@@ -639,7 +648,7 @@ trait WriteUnspelledGroupChecks
         ReadbackScope $foldedScope,
         array $parseOptions,
         ?string $authored,
-        ?string $planWhy,
+        PlanWhy $planWhy,
     ): WriterState {
         $w = new WriterState(new TreeSpell(), $this->text, $this->compare);
         $w->shared->chars = $charged;
