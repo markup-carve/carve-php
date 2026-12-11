@@ -24,6 +24,13 @@ final class SimpleParagraphTest extends TestCase
             'underscore and Unicode' => ["_a 中e\u{0301}\n"],
             'literal delimiter runs' => ["abc//def ////\n"],
             'escaped slash and backslash' => ["path \\\\ \\/\n"],
+            'open brackets' => ["[[[[ x\n"],
+            'unbound reference brackets' => ["[x][y] [x][y]\n"],
+            'unclosed angle text' => ["<a:<a:<a:\n"],
+            'unclosed braces' => ["{{{{{{ x\n"],
+            'unclosed caret braces' => ["^{^{^{ x\n"],
+            'attribute groups without a host' => ["{.a}{#x}{.b}\n"],
+            'simple inline math spans' => ['$`x`$`é`$`$`' . "\n"],
             'code with other backtick runs' => ["`a``b` `` x ` y ``\n"],
         ];
     }
@@ -47,8 +54,14 @@ final class SimpleParagraphTest extends TestCase
             'paragraph break' => ["a\n\nb\n"],
             'include' => ["{{ part.crv }}\n"],
             'inline pair' => ["/word/\n"],
+            'link' => ["[x](url)\n"],
+            'image' => ["![x]\n"],
+            'footnote' => ["^[f]\n"],
+            'angle link' => ["<https://example.test>\n"],
             'line block' => ["::: |\nx\n:::"],
             'unclosed code fence' => ["```\n"],
+            'empty math span' => ['$``' . "\n"],
+            'display math span' => ['$$`x`' . "\n"],
         ];
     }
 

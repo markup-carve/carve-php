@@ -31,14 +31,27 @@ final class SimpleParagraph
         if ($text === '' || $text[0] === ' ' || str_contains($text, '  ') || strspn($text, '`') >= 3) {
             return null;
         }
-        $html = str_contains($text, '`') ? $this->code($text) : $this->literal($text);
+        $html = str_starts_with($text, '$`') ? $this->math($text)
+            : (str_contains($text, '`') ? $this->code($text) : $this->literal($text));
 
         return $html === null ? null : '<p>' . $html . '</p>';
     }
 
     private function literal(string $text): ?string
     {
-        if (preg_match('~\A[\p{L}\p{M}\p{N}_ /\\\\]+\z~u', $text) !== 1) {
+        if ($text[0] === '{' && preg_match('~\A(?:\{[.#][A-Za-z][A-Za-z0-9_-]*\})+\z~', $text) === 1) {
+            return Escape::text($text);
+        }
+        if (strpbrk($text, '<:') !== false && !str_starts_with($text, '<')) {
+            return null;
+        }
+        if (str_contains($text, '{') && str_contains($text, '}')) {
+            return null;
+        }
+        if (str_contains($text, '^') && (!str_contains($text, '{') || str_contains($text, '['))) {
+            return null;
+        }
+        if (preg_match('~\A[\p{L}\p{M}\p{N}_ /\\\\\[\]<:{^]+\z~u', $text) !== 1) {
             return null;
         }
         if (strpbrk($text, '/\\') === false) {
@@ -102,6 +115,29 @@ final class SimpleParagraph
             }
             $html .= '<code>' . Escape::text($value) . '</code>';
             $i = $close + $run;
+        }
+
+        return $html;
+    }
+
+    private function math(string $text): ?string
+    {
+        $html = '';
+        $length = strlen($text);
+        for ($i = 0; $i < $length;) {
+            if (substr($text, $i, 2) !== '$`') {
+                return null;
+            }
+            $close = strpos($text, '`', $i + 2);
+            if ($close === false || $close === $i + 2) {
+                return null;
+            }
+            $value = substr($text, $i + 2, $close - $i - 2);
+            if (preg_match('~\A[\p{L}\p{M}\p{N}_$ ]+\z~u', $value) !== 1) {
+                return null;
+            }
+            $html .= '<span class="math inline" role="math">\\(' . Escape::text($value) . '\\)</span>';
+            $i = $close + 1;
         }
 
         return $html;

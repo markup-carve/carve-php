@@ -4279,4 +4279,16 @@ final class Tables
 
     /** C2-I-104 to C2-I-117 smart-punctuation.json: characters that can start a replacement */
     public const SMART_TRIGGERS = '!(+-.<=>\'"';
+
+    /** @var list<array{0: int, 1: int}> */
+    public const UNICODE_WORD_RANGES = UnicodeTables::UNICODE_WORD_RANGES;
+
+    /** @var list<array{0: int, 1: int}> */
+    public const UNICODE_NUMBER_RANGES = UnicodeTables::UNICODE_NUMBER_RANGES;
+
+    /** @var list<array{0: int, 1: int}> */
+    public const UNICODE_MARK_RANGES = UnicodeTables::UNICODE_MARK_RANGES;
+
+    /** @var list<array{0: int, 1: int}> */
+    public const UNICODE_FORMAT_RANGES = UnicodeTables::UNICODE_FORMAT_RANGES;
 }
