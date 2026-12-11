@@ -41,6 +41,14 @@ final class HtmlSourceOwnership7113Test extends TestCase
             '<p><span><div onclick=x>1</span>2</div>', 'import-attribute-dropped', 'div', 9, 39,
         ];
 
+        yield 'formatting closer leaves paragraph open' => [
+            '<b><p onclick=x>x</b>y</p>', 'import-attribute-dropped', 'p', 3, 26,
+        ];
+
+        yield 'figure closes paragraph' => [
+            '<p><figure onclick=x>x</p>y</figure>', 'import-attribute-dropped', 'figure', 3, 36,
+        ];
+
         yield 'body closer keeps child' => ['<body><div onclick=x>x</body>y', 'import-attribute-dropped', 'div', 6, 30];
         yield 'body closer ends body' => [
             '<!DOCTYPE html><html><body onclick=x>Hi</body></html>', 'import-attribute-dropped', 'body', 21, 46,
@@ -120,6 +128,17 @@ final class HtmlSourceOwnership7113Test extends TestCase
         ));
         self::assertNotEmpty($entries);
         self::assertSame([0, strlen($html)], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
+    }
+
+    public function testAnchorCloneKeepsSourceAfterParagraphCloser(): void
+    {
+        $entries = array_values(array_filter(
+            HtmlImporter::import('<p><a onclick=x>x</p>y</a>')->diagnostics,
+            static fn ($entry): bool => $entry->foreignType === 'a',
+        ));
+        self::assertCount(2, $entries);
+        self::assertSame([3, 17], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
+        self::assertSame([3, 26], [$entries[1]->range?->startOffset, $entries[1]->range?->endOffset]);
     }
 
     public function testForeignCdataDoesNotClaimFollowingComment(): void

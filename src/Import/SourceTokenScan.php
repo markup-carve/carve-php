@@ -22,9 +22,17 @@ final class SourceTokenScan
         'article' => true,
         'aside' => true,
         'blockquote' => true,
+        'center' => true,
+        'dd' => true,
+        'details' => true,
+        'dialog' => true,
+        'dir' => true,
         'div' => true,
         'dl' => true,
+        'dt' => true,
         'fieldset' => true,
+        'figcaption' => true,
+        'figure' => true,
         'footer' => true,
         'form' => true,
         'h1' => true,
@@ -36,16 +44,41 @@ final class SourceTokenScan
         'header' => true,
         'hgroup' => true,
         'hr' => true,
+        'li' => true,
+        'listing' => true,
         'main' => true,
         'menu' => true,
         'nav' => true,
         'ol' => true,
         'p' => true,
+        'plaintext' => true,
         'pre' => true,
         'search' => true,
         'section' => true,
+        'summary' => true,
         'table' => true,
         'ul' => true,
+        'xmp' => true,
+    ];
+
+    /**
+     * @var array<string, true>
+     */
+    private const FORMATTING = [
+        'a' => true,
+        'b' => true,
+        'big' => true,
+        'code' => true,
+        'em' => true,
+        'font' => true,
+        'i' => true,
+        'nobr' => true,
+        's' => true,
+        'small' => true,
+        'strike' => true,
+        'strong' => true,
+        'tt' => true,
+        'u' => true,
     ];
 
     /**
@@ -305,7 +338,7 @@ final class SourceTokenScan
         return $withoutValues !== null && preg_match('/\s(?:color|face|size)(?=[\s=\/>])/i', $withoutValues) === 1;
     }
 
-    private function closeParagraph(int $offset): void
+    private function closeParagraph(int $offset, ?int $explicitEnd = null): void
     {
         for ($i = count($this->open) - 1; $i >= 0; $i--) {
             [, $id] = $this->open[$i];
@@ -320,14 +353,15 @@ final class SourceTokenScan
             $openCount = count($this->open);
             while ($openCount > $i) {
                 $openCount--;
-                [, $popped] = array_pop($this->open);
+                $popped = $this->open[$openCount][1];
+                array_pop($this->open);
                 [$poppedTag, $index] = $this->active[$popped];
                 if ($poppedTag === 'a') {
                     $anchors[] = ['a', $popped];
 
                     continue;
                 }
-                $this->tokens[$poppedTag][4 * $index + 2] = $offset;
+                $this->tokens[$poppedTag][4 * $index + 2] = $poppedTag === 'p' ? ($explicitEnd ?? $offset) : $offset;
                 $this->tokens[$poppedTag][4 * $index + 3] = $offset;
                 if ($poppedTag === 'p') {
                     $this->paragraphCount--;
@@ -342,6 +376,11 @@ final class SourceTokenScan
 
     private function closeEndTag(string $tag, int $start, int $end): void
     {
+        if ($tag === 'p') {
+            $this->closeParagraph($start, $end);
+
+            return;
+        }
         if ($tag === 'body' && !$this->bodyCloserEnds($end)) {
             return;
         }
@@ -377,29 +416,53 @@ final class SourceTokenScan
                     return;
                 }
             }
+            if (isset(self::FORMATTING[$tag]) && $this->paragraphAbove($i)) {
+                $this->tokens[$tag][4 * $index + 2] = $end;
+                $this->tokens[$tag][4 * $index + 3] = $start;
+                array_splice($this->open, $i, 1);
+                unset($this->active[$id]);
+
+                return;
+            }
             array_pop($this->byTag[$tag]);
             $this->tokens[$tag][4 * $index + 2] = $end;
             $this->tokens[$tag][4 * $index + 3] = $start;
-            while ($this->open !== []) {
-                [, $popped] = array_pop($this->open);
-                if ($popped !== $id && isset($this->active[$popped])) {
-                    [$poppedTag, $poppedIndex] = $this->active[$popped];
-                    $this->tokens[$poppedTag][4 * $poppedIndex + 2] = $start;
-                    $this->tokens[$poppedTag][4 * $poppedIndex + 3] = $start;
-                }
-                if (in_array($this->active[$popped][0] ?? null, ['svg', 'math'], true)) {
-                    $this->foreignCount--;
-                }
-                if (($this->active[$popped][0] ?? null) === 'p') {
-                    $this->paragraphCount--;
-                }
-                unset($this->active[$popped]);
-                if ($popped === $id) {
-                    break;
-                }
-            }
+            $this->popToClose($id, $start);
 
             return;
         }
+    }
+
+    private function popToClose(int $id, int $start): void
+    {
+        while ($this->open !== []) {
+            [, $popped] = array_pop($this->open);
+            if ($popped !== $id && isset($this->active[$popped])) {
+                [$poppedTag, $poppedIndex] = $this->active[$popped];
+                $this->tokens[$poppedTag][4 * $poppedIndex + 2] = $start;
+                $this->tokens[$poppedTag][4 * $poppedIndex + 3] = $start;
+            }
+            if (in_array($this->active[$popped][0] ?? null, ['svg', 'math'], true)) {
+                $this->foreignCount--;
+            }
+            if (($this->active[$popped][0] ?? null) === 'p') {
+                $this->paragraphCount--;
+            }
+            unset($this->active[$popped]);
+            if ($popped === $id) {
+                return;
+            }
+        }
+    }
+
+    private function paragraphAbove(int $index): bool
+    {
+        for ($i = $index + 1, $count = count($this->open); $i < $count; $i++) {
+            if (($this->active[$this->open[$i][1]][0] ?? null) === 'p') {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
