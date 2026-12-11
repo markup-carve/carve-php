@@ -9756,6 +9756,7 @@
         "constants": [],
         "methods": [
             "__construct()",
+            "direction(string $direction): MarkupCarve\\Carve\\ReversiblePatch\\PatchDirection",
             "fromJson(string $json): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch"
         ],
         "properties": []

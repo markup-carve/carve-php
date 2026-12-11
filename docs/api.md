@@ -2853,6 +2853,7 @@ Fields: `array $forward`, `array $inverse`, `string $beforeFingerprint`, `string
 
 Class. Reads a reversible tree patch back from its serialized form.
 
+- `direction(string $direction): PatchDirection`: The direction a caller names as text, refused as the `direction` argument when it is neither (C2-T-071).
 - `fromJson(string $json): ReversibleTreePatch`: Reads a serialized patch, as `json_encode()` of a patch gives it.
 
 ### `MarkupCarve\Carve\ReversiblePatch\PatchDirection`

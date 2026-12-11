@@ -110,8 +110,8 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
    A patch operation holds its value as a `PatchValue` (JSON text). `applyPatch()` and `ReversibleTreePatch` take
    only `PatchOperation` objects: read a stored patch with `PatchOperationReader::fromJson()`. Every public reader
    takes JSON text only: `(new SourcePatchReader())->read($array)` is `->fromJson($json)`,
-   `ReversibleTreePatchReader::fromArray()` is gone (use `fromJson()`), and
-   `ReversibleTreePatchReader::direction($text)` is `PatchDirection::tryFrom($text)`. `decodeTree()` and
+   and `ReversibleTreePatchReader::fromArray()` is gone (use `fromJson()`); `ReversibleTreePatchReader::direction()`
+   stays, as the refusal of a direction given as text (C2-T-071). `decodeTree()` and
    `validateTree()` take the annotation sidecar as `(new AnnotationRangesReader())->fromJson($json)`;
    `AnnotationRanges::check()` is gone.
    `tryRenderHtmlStreaming()` and `StreamOutcome` are gone: 0.2 has no streaming renderer, so call `render()` and

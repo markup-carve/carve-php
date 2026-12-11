@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ReversiblePatch;
 
 use JsonException;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\CarvePatchError;
 use MarkupCarve\Carve\Json\PatchEntryReader;
 use MarkupCarve\Carve\Json\PatchOperation;
@@ -24,6 +25,17 @@ final class ReversibleTreePatchReader
     public function __construct()
     {
         $this->json = new JsonValue();
+    }
+
+    /**
+     * The direction a caller names as text, refused as the `direction` argument when it is neither (C2-T-071).
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     */
+    public function direction(string $direction): PatchDirection
+    {
+        return PatchDirection::tryFrom($direction)
+            ?? throw new CarveOptionError('direction', json_encode($direction) . ' is neither forward nor inverse');
     }
 
     /**

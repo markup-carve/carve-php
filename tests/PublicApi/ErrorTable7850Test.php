@@ -21,7 +21,9 @@ use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\OptionErrorReason;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
 use MarkupCarve\Carve\ReversiblePatch\ReversiblePatchReason;
+use MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatchReader;
 use MarkupCarve\Carve\SourcePatch\CarveSourcePatchError;
 use MarkupCarve\Carve\SourcePatch\SourcePatchErrorReason;
 use MarkupCarve\Carve\SourcePatch\SourcePatchReader;
@@ -99,6 +101,17 @@ final class ErrorTable7850Test extends TestCase
             $this->fail('no CarveOptionError');
         } catch (CarveOptionError $e) {
             $this->assertSame(['alignTables', '/alignTables', OptionErrorReason::UnreadOption], [$e->option, $e->path, $e->reason]);
+        }
+    }
+
+    public function testUnknownDirectionIsAnOptionError(): void
+    {
+        $this->assertSame(PatchDirection::Inverse, (new ReversibleTreePatchReader())->direction('inverse'));
+        try {
+            (new ReversibleTreePatchReader())->direction('sideways');
+            $this->fail('no CarveOptionError');
+        } catch (CarveOptionError $e) {
+            $this->assertSame(['direction', '/direction', OptionErrorReason::InvalidValue], [$e->option, $e->path, $e->reason]);
         }
     }
 
