@@ -624,7 +624,6 @@ final class ProseMirrorToCarve
         if (is_string($value['type'] ?? null)) {
             return $this->strip($value, $path);
         }
-        $value = $this->withRoles($value, false);
         foreach ($value as $key => $child) {
             if (is_array($child)) {
                 $value[$key] = $this->stripValue($child, $path . '/' . $key);

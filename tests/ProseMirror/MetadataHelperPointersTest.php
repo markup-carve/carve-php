@@ -14,14 +14,20 @@ final class MetadataHelperPointersTest extends TestCase
 {
     public function testOpaqueExtensionDataKeepsPointerNamedProperty(): void
     {
-        $props = ['nested' => ['type' => 'foo', '$pointer' => 'legit']];
+        $props = [
+            'nested' => ['type' => 'foo', '$pointer' => 'legit'],
+            'paragraph' => [
+                'type' => 'paragraph',
+                'role' => 'image',
+                'children' => [['type' => 'text', 'value' => 'x']],
+            ],
+        ];
         $doc = [
             'type' => 'doc',
             'content' => [
                 [
                     'type' => 'carveBlock',
                     'attrs' => [
-
                         'carve' => [
                             'type' => 'block_extension',
                             'name' => 'org.example.foo',
