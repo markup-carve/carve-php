@@ -211,7 +211,7 @@ final class TypedTextExportTest extends TestCase
         };
         $matcher = new Matcher(InlineExtensionForm::Inline, 'wiki');
         $definition = (new ExtensionDefinition('x.wiki', '1', matcher: $matcher, transform: $transform))
-            ->withExporter(ExportTarget::Plain, static fn (InlineExtension $node, ExportHost $host): string => '[[' . $host->fallback() . ']]')
+            ->withExporter(ExportTarget::Plain, static fn (InlineExtension $n, ExportHost $host): string => '[[' . $host->fallback() . ']]')
             ->withExporter(ExportTarget::Ansi, static fn (InlineExtension $node, ExportHost $host): string => $host->target->value);
         $options = new Options(extensions: [$definition]);
         $doc = Carve::parse("See :wiki[the *page*].\n", $options);

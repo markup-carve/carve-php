@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
@@ -11,7 +12,6 @@ use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\ExportHost;
 use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Options;
@@ -27,7 +27,7 @@ final class TypedExportTargetTest extends TestCase
         $definition = new ExtensionDefinition(
             'carve.x',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'x'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'x'),
             transform: static fn (Claim $claim): InlineExtension => new InlineExtension([], 'carve.x', '1', fallback: [new Text('x')]),
         );
         foreach (ExportTarget::cases() as $target) {
