@@ -45,10 +45,23 @@ final class LayoutDecoder
      * @var array<string, true>
      */
     private const PLAIN = [
-        'path' => true, 'startByte' => true, 'endByte' => true, 'bare' => true, 'contentColumn' => true,
-        'continuationLines' => true, 'fenced' => true, 'hardBreakOpener' => true, 'markerRaw' => true,
-        'markerColumn' => true, 'metadataSeparatorRaw' => true, 'openerRaw' => true, 'closerRaw' => true,
-        'rawRef' => true, 'headerRows' => true, 'blankLinesBefore' => true, 'blankLinesAfter' => true,
+        'path' => true,
+        'startByte' => true,
+        'endByte' => true,
+        'bare' => true,
+        'contentColumn' => true,
+        'continuationLines' => true,
+        'fenced' => true,
+        'hardBreakOpener' => true,
+        'markerRaw' => true,
+        'markerColumn' => true,
+        'metadataSeparatorRaw' => true,
+        'openerRaw' => true,
+        'closerRaw' => true,
+        'rawRef' => true,
+        'headerRows' => true,
+        'blankLinesBefore' => true,
+        'blankLinesAfter' => true,
     ];
 
     /**
@@ -124,6 +137,8 @@ final class LayoutDecoder
     /**
      * @param array<\MarkupCarve\Carve\Layout\LayoutNode> $nodes
      * @param array<mixed> $record
+     *
+     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      */
     private function document(array $nodes, array $record): Layout
     {
