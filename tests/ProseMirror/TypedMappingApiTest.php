@@ -7,10 +7,12 @@ namespace MarkupCarve\Carve\Test\ProseMirror;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\ProseMirror\MappingEntry;
+use MarkupCarve\Carve\ProseMirror\Placement;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use TypeError;
 
 final class TypedMappingApiTest extends TestCase
 {
@@ -45,7 +47,26 @@ final class TypedMappingApiTest extends TestCase
     {
         $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessage('the mark "badge" needs "as" (span)');
-        new ProseMirrorRenderer(['marks' => ['badge' => MappingEntry::declared('div', 'badge')]]);
+        new ProseMirrorRenderer(['marks' => ['badge' => MappingEntry::declared(Placement::Block, 'badge')]]);
+    }
+
+    public function testDeclaredPlacementIsClosedAtConstruction(): void
+    {
+        $inline = MappingEntry::declared(Placement::Inline, 'badge');
+        $block = MappingEntry::declared(Placement::Block, 'badge');
+        self::assertSame(Placement::Inline, $inline->as);
+        self::assertSame(Placement::Block, $block->as);
+        self::assertSame('span', $inline->as->value);
+        self::assertSame('div', $block->as->value);
+
+        $this->expectException(TypeError::class);
+        MappingEntry::declared('section', 'badge');
+    }
+
+    public function testConstructorRejectsStringPlacement(): void
+    {
+        $this->expectException(TypeError::class);
+        new MappingEntry('section', 'badge');
     }
 
     public function testACustomEntryNeedsAtLeastOneCallback(): void

@@ -26,12 +26,25 @@ also fail at construction. For example:
 
 ```php
 use MarkupCarve\Carve\ProseMirror\MappingEntry;
+use MarkupCarve\Carve\ProseMirror\Placement;
 
 // 0.2.0
 $mapping = ['nodes' => ['badge' => ['as' => 'span', 'class' => 'badge']]];
 
 // 0.2.1
-$mapping = ['nodes' => ['badge' => MappingEntry::declared('span', 'badge')]];
+$mapping = ['nodes' => ['badge' => MappingEntry::declared(Placement::Inline, 'badge')]];
+```
+
+The 0.2.1 preview accepted a string placement in `MappingEntry::declared()` and its public constructor.
+Pass `Placement::Inline` for `span` or `Placement::Block` for `div` in both calls. Entries now store
+`?Placement`, so an invalid placement fails when the entry is constructed instead of when a bridge is built:
+
+```php
+// Before: accepted until bridge construction.
+$entry = MappingEntry::declared('section', 'badge');
+
+// After: only the two placements are constructible.
+$entry = MappingEntry::declared(Placement::Block, 'badge');
 ```
 
 Custom `toTree` callbacks now return an `Ast\BlockContent` or `Ast\InlineContent` node, and `fromTree` callbacks

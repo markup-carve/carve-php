@@ -87,10 +87,11 @@ A placeholder token (an inline atom) and a `textStyle` mark with a color, saved 
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use MarkupCarve\Carve\ProseMirror\MappingEntry;
+use MarkupCarve\Carve\ProseMirror\Placement;
 
 $mapping = [
-    'nodes' => ['placeholderToken' => MappingEntry::declared('span', 'placeholder', ['name'])],
-    'marks' => ['textStyle' => MappingEntry::declared('span', 'text-style', ['color'])],
+    'nodes' => ['placeholderToken' => MappingEntry::declared(Placement::Inline, 'placeholder', ['name'])],
+    'marks' => ['textStyle' => MappingEntry::declared(Placement::Inline, 'text-style', ['color'])],
 ];
 $doc = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [
     ['type' => 'text', 'text' => 'Dear '],

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use MarkupCarve\Carve\ProseMirror\MappingEntry;
+use MarkupCarve\Carve\ProseMirror\Placement;
 
 /**
  * Reads the declared mapping rows in the frozen kit-wire fixture for typed bridge tests.
@@ -22,7 +23,7 @@ final class DeclaredMappings
         foreach ($fixture as $kind => $entries) {
             foreach ($entries as $name => $entry) {
                 $mapping[$kind][$name] = MappingEntry::declared(
-                    as: (string)$entry['as'],
+                    as: Placement::from((string)$entry['as']),
                     class: (string)$entry['class'],
                     attributes: $entry['attributes'] ?? [],
                     content: $entry['content'] ?? false,

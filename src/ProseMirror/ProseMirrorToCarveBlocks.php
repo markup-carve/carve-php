@@ -241,12 +241,12 @@ trait ProseMirrorToCarveBlocks
 
             return Kit::map($encoded);
         }
-        $want = $position === 'block' ? 'div' : 'span';
+        $want = $position === 'block' ? Placement::Block : Placement::Inline;
         if ($entry->as !== $want) {
             throw new InvalidArgumentException(sprintf(
                 'ProseMirrorToCarve: the ProseMirror node "%s" is mapped to a %s and cannot stand as %s',
                 $type,
-                $entry->as,
+                $entry->as->value,
                 $position === 'block' ? 'a block' : 'an inline',
             ));
         }
@@ -257,7 +257,7 @@ trait ProseMirrorToCarveBlocks
         }
 
         return [
-            'type' => $want,
+            'type' => $want->value,
             'attrs' => Kit::mappedAttrs($entry, Kit::map($pm['attrs'] ?? null)),
             'children' => $position === 'block' ? $this->blocks($content, $pointer) : $this->inlines($content, $pointer),
         ];
