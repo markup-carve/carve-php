@@ -41,9 +41,9 @@ use ReflectionProperty;
 final class PlainReadbackProof
 {
     /**
-     * Fields the closed grammar does not spell, by node class and its allowed fields.
+     * Fields the closed grammar does not spell. Each node class has one allowed field list here.
      *
-     * @var array<string, list<\ReflectionProperty>>
+     * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, list<\ReflectionProperty>>
      */
     private array $properties = [];
 
@@ -278,7 +278,7 @@ final class PlainReadbackProof
      */
     private function plain(Node $node, array $fields): bool
     {
-        $key = $node::class . "\0" . implode("\0", $fields);
+        $key = $node::class;
         $this->properties[$key] ??= array_values(array_filter(
             (new ReflectionClass($node))->getProperties(ReflectionProperty::IS_PUBLIC),
             static fn (ReflectionProperty $property): bool => !in_array($property->getName(), $fields, true),
