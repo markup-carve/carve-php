@@ -60,11 +60,11 @@ final class SimpleParagraph
 
     private function tags(string $text): ?string
     {
-        if (preg_match('~\A\#[A-Za-z0-9]+(?: \#[A-Za-z0-9]+)*\z~', $text) !== 1) {
-            return null;
-        }
         $html = [];
         foreach (explode(' ', $text) as $tag) {
+            if (preg_match('~\A\#[A-Za-z][A-Za-z0-9]*\z~', $tag) !== 1) {
+                return null;
+            }
             $html[] = '<span class="tag"><strong>' . $tag . '</strong></span>';
         }
 
@@ -76,19 +76,7 @@ final class SimpleParagraph
         if ($text[0] === '{' && preg_match('~\A(?:\{[.#][A-Za-z][A-Za-z0-9_-]*\})+\z~', $text) === 1) {
             return Escape::text($text);
         }
-        if (strpbrk($text, '<:') !== false && !str_starts_with($text, '<')) {
-            return null;
-        }
-        if (
-            (str_contains($text, '<') && strpbrk($text, '[]') !== false)
-            || str_contains($text, '][ ') || str_contains($text, ' ]')
-        ) {
-            return null;
-        }
-        if (str_contains($text, '{') && str_contains($text, '}')) {
-            return null;
-        }
-        if (str_contains($text, '^') && (!str_contains($text, '{') || str_contains($text, '['))) {
+        if ($this->unsafeLiteralMix($text)) {
             return null;
         }
         if (preg_match('~\A[\p{L}\p{M}\p{N}_ /\\\\\[\]<:{^]+\z~u', $text) !== 1) {
@@ -119,6 +107,25 @@ final class SimpleParagraph
         }
 
         return Escape::text($plain);
+    }
+
+    private function unsafeLiteralMix(string $text): bool
+    {
+        if (strpbrk($text, '<:') !== false && !str_starts_with($text, '<')) {
+            return true;
+        }
+        if (
+            (str_contains($text, '<') && strpbrk($text, '[]') !== false)
+            || str_contains($text, '][ ') || str_contains($text, ' ]')
+            || (str_contains($text, '\\') && strpbrk($text, '[]') !== false)
+        ) {
+            return true;
+        }
+        if (str_contains($text, '{') && strpbrk($text, '}/') !== false) {
+            return true;
+        }
+
+        return str_contains($text, '^') && (!str_contains($text, '{') || str_contains($text, '['));
     }
 
     private function code(string $text): ?string

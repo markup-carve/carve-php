@@ -74,6 +74,10 @@ final class SimpleParagraphTest extends TestCase
             'apostrophe before a digit' => ["'1\n"],
             'adjacent bracket groups with leading space' => ["[][ a]\n"],
             'inline extension after angle text' => ["<:a[x]\n"],
+            'numeric tag' => ["#1\n"],
+            'mixed numeric tag' => ["#a #1\n"],
+            'escaped bracket group' => ["[a][\\[]\n"],
+            'braced double slash pair' => ["{//{//\n"],
         ];
     }
 
