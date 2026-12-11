@@ -7,7 +7,9 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
 
@@ -19,6 +21,114 @@ use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
  */
 trait WriteBareSettledGroups
 {
+    /**
+     * The local writer recorded every escape and the source it wrote was the parsed source. Groups with no local
+     * escape have that source as their bare form. A lone escaped div opener has its C2-W-088 colon kind decided by
+     * C2-B-119 without a parse. The remaining groups still take the ordinary Stage B pass.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param string $source
+     * @param array<int, GroupRange> $ranges
+     * @param array<string, array<int, true>> $escapes
+     *
+     * @return array{string, array<int, GroupRange>, array<int, true>}|null
+     */
+    private function certifiedLocalGroups(AstNode $tree, string $source, array $ranges, array $escapes): ?array
+    {
+        $byBlock = [];
+        foreach ($escapes as $path => $offsets) {
+            if (preg_match('~^/children/(\d+)(?:/|$)~', $path, $match) !== 1) {
+                return null;
+            }
+            $byBlock[(int)$match[1]][$path] = $offsets;
+        }
+        $children = $this->nodeRead->childList($tree);
+        $settled = [];
+        foreach ($ranges as [$first, $last, $start, $end]) {
+            $text = substr($source, $start, $end - $start);
+            $groupEscapes = [];
+            for ($block = $first; $block <= $last; $block++) {
+                $groupEscapes += $byBlock[$block] ?? [];
+            }
+            if (
+                !str_contains($text, '^')
+                || ($first === $last && isset($children[$first])
+                    && $this->nodeRead->kind($children[$first]) === NodeType::CodeBlock)
+            ) {
+                $settled[$first] = true;
+            } elseif (
+                $first === $last && isset($children[$first])
+                && $this->localDivEscape($children[$first], $text, $groupEscapes, $first)
+            ) {
+                $settled[$first] = true;
+            }
+        }
+
+        return $settled === [] ? null : [$source, $ranges, $settled];
+    }
+
+    /**
+     * The format call's local write may stand in for the first group source. Only its proven groups bypass Stage B;
+     * the pass writes every other group from its own bare form and the joined result is checked once.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param string|null $parsed
+     * @param \MarkupCarve\Carve\Writer\WriteResult $result
+     * @param array<string, array<int, true>> $escapes
+     * @param array<string, array<int, true>> $pairs
+     * @param bool $depthCap
+     * @param bool $undecided
+     * @param bool $risk
+     * @param bool $hasExtensions
+     *
+     * @return array{string, array<int, GroupRange>, array<int, true>}|null
+     */
+    private function localSourceForm(
+        AstNode $tree,
+        ?string $parsed,
+        WriteResult $result,
+        array $escapes,
+        array $pairs,
+        bool $risk,
+        bool $undecided,
+        bool $depthCap,
+        bool $hasExtensions,
+    ): ?array {
+        $ranges = $this->localRanges[1] ?? null;
+        if (
+            $parsed === null || $parsed !== $result->source || $result->diagnostics !== []
+            || $ranges === null || count($ranges) < 2 || $this->localSpelling === null
+            || $risk || $undecided || $depthCap || $pairs !== [] || $hasExtensions
+        ) {
+            return null;
+        }
+
+        return $this->certifiedLocalGroups($tree, $parsed, $ranges, $escapes);
+    }
+
+    /**
+     * One text node and one escaped colon at its first byte are the entire source of a paragraph div opener.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $block
+     * @param string $source
+     * @param array<string, array<int, true>> $escapes
+     * @param int $index
+     */
+    private function localDivEscape(AstNode $block, string $source, array $escapes, int $index): bool
+    {
+        if ($this->nodeRead->kind($block) !== NodeType::Paragraph) {
+            return false;
+        }
+        $inlines = $this->nodeRead->childList($block);
+        if (count($inlines) !== 1 || $this->nodeRead->kind($inlines[0]) !== NodeType::Text) {
+            return false;
+        }
+        $bare = $this->nodeRead->value($inlines[0]);
+
+        return $source === '\\' . $bare && $escapes === ['/children/' . $index . '/children/0' => [0 => true]]
+            && LineShapes::div($bare, 0, strlen($bare)) !== null;
+    }
+
     /**
      * The mirror of `tree` the passes compare with, its tables marked as carve-js `addSpanMarks` marks them (C2-W-145).
      *
