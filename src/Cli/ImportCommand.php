@@ -53,6 +53,7 @@ final class ImportCommand
         'no-list-table' => 'listTable',
         'no-math' => 'math',
         'no-highlight' => 'highlight',
+        'no-superscript' => 'superscript',
         'no-abbreviations' => 'abbreviations',
     ];
 
@@ -72,6 +73,7 @@ final class ImportCommand
         'raw-html' => 'switchFlag',
         'math' => 'switchFlag',
         'highlight' => 'switchFlag',
+        'superscript' => 'switchFlag',
         'abbreviations' => 'switchFlag',
         'strict-losses' => 'switchFlag',
         'list-table' => 'switchFlag',
@@ -79,6 +81,7 @@ final class ImportCommand
         'no-raw-html' => 'switchFlag',
         'no-math' => 'switchFlag',
         'no-highlight' => 'switchFlag',
+        'no-superscript' => 'switchFlag',
         'no-abbreviations' => 'switchFlag',
         'no-strict-losses' => 'switchFlag',
         'report-losses' => 'pathFlag',
@@ -95,6 +98,7 @@ final class ImportCommand
         '--list-table' => 'listTable',
         '--math' => 'math',
         '--highlight' => 'highlight',
+        '--superscript' => 'superscript',
         '--abbreviations' => 'abbreviations',
     ];
 
@@ -178,22 +182,9 @@ final class ImportCommand
      */
     private static function importInput(string $input, ImportFormat $from, array &$options): ImportResult
     {
-        $math = array_key_exists('math', $options) ? $options['math'] : false;
-        if (!is_bool($math)) {
-            throw new UsageError('option math: not a boolean');
-        }
-        if (array_key_exists('math', $options) && !in_array($from, self::MARKDOWN_FORMATS, true)) {
-            throw new UsageError('option math: Markdown or GFM only');
-        }
-        unset($options['math']);
-        $highlight = array_key_exists('highlight', $options) ? $options['highlight'] : false;
-        if (!is_bool($highlight)) {
-            throw new UsageError('option highlight: not a boolean');
-        }
-        if (array_key_exists('highlight', $options) && !in_array($from, self::MARKDOWN_FORMATS, true)) {
-            throw new UsageError('option highlight: Markdown or GFM only');
-        }
-        unset($options['highlight']);
+        $math = self::dialectFlag($options, 'math', $from);
+        $highlight = self::dialectFlag($options, 'highlight', $from);
+        $superscript = self::dialectFlag($options, 'superscript', $from);
         $abbreviations = $options['abbreviations'] ?? $from === ImportFormat::Gfm;
         if (!is_bool($abbreviations)) {
             throw new UsageError('option abbreviations: not a boolean');
@@ -224,8 +215,31 @@ final class ImportCommand
                 checksTree: false,
                 math: $math,
                 highlight: $highlight,
+                superscript: $superscript,
                 abbreviations: $abbreviations,
             );
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Option\ImportFormat $from
+     * @param string $name
+     *
+     * @throws \MarkupCarve\Carve\Cli\UsageError
+     */
+    private static function dialectFlag(array &$options, string $name, ImportFormat $from): bool
+    {
+        $present = array_key_exists($name, $options);
+        $value = $present ? $options[$name] : false;
+        if (!is_bool($value)) {
+            throw new UsageError('option ' . $name . ': not a boolean');
+        }
+        if ($present && !in_array($from, self::MARKDOWN_FORMATS, true)) {
+            throw new UsageError('option ' . $name . ': Markdown or GFM only');
+        }
+        unset($options[$name]);
+
+        return $value;
     }
 
     private static function validatePaths(?string $output, ?string $report): void
@@ -468,7 +482,7 @@ final class ImportCommand
     private static function switchFlag(string $name, ?string $embedded, array $args, int &$i, array &$state): void
     {
         $option = self::SWITCHES['--' . $name] ?? self::NEGATED_SWITCHES[$name];
-        if (in_array($name, ['no-list-table', 'no-math', 'no-highlight'], true)) {
+        if (in_array($name, ['no-list-table', 'no-math', 'no-highlight', 'no-superscript'], true)) {
             // These options are refused for some formats even when off.
             unset($state['options'][$option]);
 

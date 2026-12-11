@@ -24,6 +24,7 @@ final readonly class PhpImport
      * @param list<string>|null $preserveHeadingIds
      * @param bool|null $math
      * @param bool|null $highlight
+     * @param bool|null $superscript
      * @param bool|null $fencedDivs
      * @param bool|null $attributes
      * @param bool|null $inlineFootnotes
@@ -37,6 +38,7 @@ final readonly class PhpImport
         public ?array $preserveHeadingIds = null,
         public ?bool $math = null,
         public ?bool $highlight = null,
+        public ?bool $superscript = null,
         public ?bool $fencedDivs = null,
         public ?bool $attributes = null,
         public ?bool $inlineFootnotes = null,
@@ -63,7 +65,7 @@ final readonly class PhpImport
 
     private function checkHubFlags(): void
     {
-        foreach (['math', 'highlight', 'fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
+        foreach (['math', 'highlight', 'superscript', 'fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
             if ($this->{$name} !== null) {
                 throw new CarveOptionError($name, 'Markdown or GFM only', OptionErrorReason::UnreadOption);
             }
