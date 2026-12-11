@@ -126,7 +126,7 @@ final readonly class TabsRenderer implements NodeRenderer
             $pairs[] = ['role', $role];
         }
         if (AuthorAttrs::value($attrs, 'aria-label') === null && AuthorAttrs::value($attrs, 'aria-labelledby') === null) {
-            $pairs[] = ['aria-label', $host->labels['tabsGroup'] ?? ''];
+            $pairs[] = ['aria-label', $host->labels->tabsGroup ?? ''];
         }
         $decorated = NodeAttributes::with($attrs, ['tabs'], $pairs, true);
 

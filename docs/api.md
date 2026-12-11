@@ -95,7 +95,7 @@ Class. An engine with reusable, validated options: every call of `Carve` (C2-T-0
 
 Class. Named, immutable options from the pinned 0.2 options table (C2-H-137). Engine services read it through the internal `OptionsConverter`.
 
-Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?CodeBlockRenderer $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `array $labels`, `bool $listTable`, `?int $maxDepth`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `Renderers $renderers`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `UrlPolicy $urlPolicy`, `bool $xrefDisplay`, `string $idPrefix`.
+Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?CodeBlockRenderer $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `Labels $labels`, `bool $listTable`, `?int $maxDepth`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `Renderers $renderers`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `UrlPolicy $urlPolicy`, `bool $xrefDisplay`, `string $idPrefix`.
 
 - `static defaults(): Options`
 - `withProfile(RenderProfile $profile): Options`
@@ -143,6 +143,12 @@ Fields: `string $name`, `string $value`.
 Class. Include resolver and limits; the legacy validator preserves the normative refusal paths.
 
 Fields: `IncludeResolver|Closure $resolver`, `?string $file`, `?int $depth`, `?int $bytes`, `?int $maxDiagnostics`.
+
+### `MarkupCarve\Carve\Option\Labels`
+
+Class. The generated accessible names and texts (C2-H-125). A null core label keeps the default of `options.json`; an extension reads its own labels from `$extensions` under its qualified name, as `carve.details` or `carve.spoilerBlock`.
+
+Fields: `?string $footnoteBacklink`, `?string $indexBackref`, `?string $tabsGroup`, `?string $codeGroup`, `?string $endnotes`, `?string $tocNav`, `?string $task`, `?string $admonitionNote`, `?string $admonitionTip`, `?string $admonitionWarning`, `?string $admonitionDanger`, `?string $admonitionInfo`, `?string $admonitionSuccess`, `?string $admonitionExample`, `?string $admonitionQuote`, `array $extensions`.
 
 ### `MarkupCarve\Carve\Option\OptionDefault`
 

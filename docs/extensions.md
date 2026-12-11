@@ -166,11 +166,12 @@ $result = Carve::renderWithDocumentTransforms(
 ## Details and spoiler
 
 `Details::bundle()` claims `::: details "Title"` (`carve.details`, slots `summary` and `body`) and writes a native
-`<details>` with the title as `<summary>` (the `details` label, `Details`, without one). Static mode adds `open`
+`<details>` with the title as `<summary>` (the `carve.details` extension label, `Details`, without one). Static mode adds `open`
 unless the author wrote it.
 
 `Spoiler::bundle()` claims `:spoiler[text]` (`carve.spoiler`, a `<span class="spoiler">`) and `::: spoiler "Title"`
-(`carve.spoilerBlock`, a `<details class="spoiler">`). The inline node holds its content in `children`, which the
+(`carve.spoilerBlock`, a `<details class="spoiler">`; an untitled one reads the `carve.spoilerBlock` extension label,
+`Spoiler` by default). The inline node holds its content in `children`, which the
 renderer writes, and a copy in its fallback. Static mode reveals both: the span gains `spoiler-revealed`,
 and the block becomes a `<section class="spoiler spoiler-revealed">` headed by `<h3 class="spoiler-title">`.
 

@@ -9,10 +9,12 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Extension\StandardChoice;
+use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\DiffFragmentTargets;
 use MarkupCarve\Carve\Option\Adapter;
 use MarkupCarve\Carve\Option\HeadingIds;
+use MarkupCarve\Carve\Option\Labels;
 use MarkupCarve\Carve\Option\RenderMode;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Option\SoftBreak;
@@ -309,5 +311,13 @@ final class EngineOptions
     public function label(string $key): string
     {
         return $this->labels[$key] ?? '';
+    }
+
+    /**
+     * The labels as the `RenderHost` of an extension renderer reads them, defaults filled in.
+     */
+    public function typedLabels(): Labels
+    {
+        return (new OptionArrays())->labelsOf($this->labels);
     }
 }

@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Option\ClosureCodeBlockRenderer;
 use MarkupCarve\Carve\Option\CodeBlockRenderer;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\Labels;
 use MarkupCarve\Carve\Option\OptionDefault;
 use MarkupCarve\Carve\Option\OptionSelection;
 use MarkupCarve\Carve\Option\Renderers;
@@ -64,10 +65,7 @@ final readonly class Options extends OptionSelection
 
     public ?Includes $includes;
 
-    /**
-     * @var array<string, string>
-     */
-    public array $labels;
+    public Labels $labels;
 
     public bool $listTable;
 
@@ -133,7 +131,7 @@ final readonly class Options extends OptionSelection
      * @param \MarkupCarve\Carve\Option\Includes|\MarkupCarve\Carve\Option\OptionDefault|null $includes
      * @param \MarkupCarve\Carve\Option\OptionDefault|int $headingShift
      * @param \MarkupCarve\Carve\Option\HeadingIds|\MarkupCarve\Carve\Option\OptionDefault $headingIds
-     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, string> $labels
+     * @param \MarkupCarve\Carve\Option\Labels|\MarkupCarve\Carve\Option\OptionDefault $labels
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $normalize
      * @param \MarkupCarve\Carve\Option\RenderMode|\MarkupCarve\Carve\Option\OptionDefault $mode
      * @param \MarkupCarve\Carve\Option\OptionDefault|int|null $maxNodes
@@ -167,7 +165,7 @@ final readonly class Options extends OptionSelection
         HeadingIds|OptionDefault $headingIds = OptionDefault::Unset,
         OptionDefault|int $headingShift = OptionDefault::Unset,
         Includes|OptionDefault|null $includes = OptionDefault::Unset,
-        OptionDefault|array $labels = OptionDefault::Unset,
+        Labels|OptionDefault $labels = OptionDefault::Unset,
         OptionDefault|bool $listTable = OptionDefault::Unset,
         OptionDefault|int $maxLosses = OptionDefault::Unset,
         OptionDefault|int|null $maxNodes = OptionDefault::Unset,
@@ -237,7 +235,7 @@ final readonly class Options extends OptionSelection
      * @param \MarkupCarve\Carve\Option\Adapter|\MarkupCarve\Carve\Option\OptionDefault $adapter
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $alignTables
      * @param list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode>|\MarkupCarve\Carve\Option\OptionDefault $allowLosses
-     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, string> $labels
+     * @param \MarkupCarve\Carve\Option\Labels|\MarkupCarve\Carve\Option\OptionDefault $labels
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $strictLosses
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $normalize
      * @param \MarkupCarve\Carve\Option\OptionDefault|int|null $maxDepth
@@ -251,7 +249,7 @@ final readonly class Options extends OptionSelection
         Adapter|OptionDefault $adapter,
         OptionDefault|bool $alignTables,
         OptionDefault|array $allowLosses,
-        OptionDefault|array $labels,
+        Labels|OptionDefault $labels,
         OptionDefault|bool $listTable,
         OptionDefault|int $maxLosses,
         OptionDefault|int|null $maxNodes,
@@ -262,7 +260,7 @@ final readonly class Options extends OptionSelection
         $this->adapter = $adapter === OptionDefault::Unset ? Adapter::Generic : $adapter;
         $this->alignTables = $alignTables === OptionDefault::Unset ? false : $alignTables;
         $this->allowLosses = $allowLosses === OptionDefault::Unset ? [] : $this->lossCodes($allowLosses);
-        $this->labels = $labels === OptionDefault::Unset ? Tables::OPTIONS['labels']['default'] : $labels;
+        $this->labels = $labels === OptionDefault::Unset ? new Labels() : $labels;
         $this->listTable = $listTable === OptionDefault::Unset ? false : $listTable;
         $this->maxLosses = $maxLosses === OptionDefault::Unset ? 100 : $maxLosses;
         $this->maxNodes = $maxNodes === OptionDefault::Unset ? null : $maxNodes;
@@ -496,10 +494,7 @@ final readonly class Options extends OptionSelection
         return $this->selected(7) ? $this->includes : OptionDefault::Unset;
     }
 
-    /**
-     * @return \MarkupCarve\Carve\Option\OptionDefault|array<string, string>
-     */
-    private function copyLabels(): OptionDefault|array
+    private function copyLabels(): Labels|OptionDefault
     {
         return $this->selected(8) ? $this->labels : OptionDefault::Unset;
     }

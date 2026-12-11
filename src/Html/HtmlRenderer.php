@@ -2087,7 +2087,7 @@ final class HtmlRenderer
         $services = $this->services($map);
         $host = new RenderHost(
             $services,
-            $this->o->labels,
+            $this->o->typedLabels(),
             $this->o->profile,
             $this->urlPolicy ??= $this->o->urlPolicyOption(),
             $this->o->mode,

@@ -53,6 +53,15 @@ final class ImportFixturesTest extends TestCase
     public const CRASHES = [];
 
     /**
+     * Pinned rows a later ruling replaced, left out until the spec pin updates them.
+     *
+     * @var array<string, string>
+     */
+    public const SUPERSEDED = [
+        'test-html-c0df670900' => 'carve#8042: expects success for the misspelled core label key tabGroup',
+    ];
+
+    /**
      * Rows whose expected tree pins carve-js's document-level import provenance, which the import README leaves out of
      * `expected.tree` (markup-carve/carve#8007); it is not compared until the pin carries the fix.
      *
@@ -98,7 +107,7 @@ final class ImportFixturesTest extends TestCase
             foreach ($entry['files'] as $file) {
                 $data = Corpus::file('conformance/import/' . $file);
                 foreach ($data['cases'] as $case) {
-                    if (isset(self::CRASHES[$case['id']])) {
+                    if (isset(self::CRASHES[$case['id']]) || isset(self::SUPERSEDED[$case['id']])) {
                         continue;
                     }
                     $out[$case['id']] = [$case, $from];

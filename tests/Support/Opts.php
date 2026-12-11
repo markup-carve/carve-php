@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Extension\StandardChoice;
+use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Import\PublishedHeadingIds;
 use MarkupCarve\Carve\Include\IncludeRequest;
 use MarkupCarve\Carve\Include\IncludeResolver;
@@ -456,7 +457,15 @@ final class Opts
                 static fn ($state): mixed => is_string($state) ? RuleState::from($state) : $state,
                 (array)$value,
             ),
+            default => self::objectValue($name, $value),
+        };
+    }
+
+    private static function objectValue(string $name, mixed $value): mixed
+    {
+        return match ($name) {
             'allowLosses' => self::lossCodes($value),
+            'labels' => (new OptionArrays())->labelsOf((array)$value),
             'includes' => self::includes($value),
             'renderers' => self::renderers((array)$value),
             'social' => self::social((array)$value),

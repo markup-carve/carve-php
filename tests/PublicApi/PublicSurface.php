@@ -189,6 +189,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Option\HeadingIds' => 'entry',
         'MarkupCarve\Carve\Option\ImportFormat' => 'entry',
         'MarkupCarve\Carve\Option\Includes' => 'entry',
+        'MarkupCarve\Carve\Option\Labels' => 'entry',
         'MarkupCarve\Carve\Option\OptionDefault' => 'entry',
         'MarkupCarve\Carve\Option\PhpImport' => 'entry',
         'MarkupCarve\Carve\Option\PhpRender' => 'entry',

@@ -192,6 +192,20 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
     // After
     new Options(allowLosses: [DiagnosticCode::DestinationDenied]);
     ```
+21. **Labels.** `labels` is an `Option\Labels` value object instead of a string map. The 15 core labels are named
+    arguments (null keeps the default); extension labels go in `extensions` under their qualified name. The block
+    extensions read `carve.details` and `carve.spoilerBlock` instead of `details` and `spoiler`. A misspelled core
+    key or an unqualified extension key throws `CarveOptionError`, also in an option array (`--labels`).
+    `RenderHost::$labels` is the same type, with the defaults filled in.
+
+    ```php
+    // Before
+    new Options(labels: ['endnotes' => 'Notes', 'details' => 'More']);
+    $label = $host->labels['tabsGroup'];
+    // After
+    new Options(labels: new Labels(endnotes: 'Notes', extensions: ['carve.details' => 'More']));
+    $label = $host->labels->tabsGroup;
+    ```
 
 ## Source ranges, codes and the layout argument (carve#8042)
 
@@ -210,7 +224,7 @@ JSON. There is no alias; a sidecar or patch that still has `startByte` is refuse
 | `Carve::write($tree, null, $json)` with sidecar JSON | `Carve::write($tree, null, (new LayoutReader())->fromJson($json))` |
 | `CarveEngine::format($source)` | `format($source, ?Layout $layout = null)`, as `Carve::format()`; the same for `formatWithDiagnostics()` |
 | `CarveEngine::decodeTree($json)`, `validateTree($tree)` | an optional `?AnnotationRanges $annotations` last, as on `Carve` |
-| `labels: ['details' => ..., 'spoiler' => ...]` for the block extensions | `labels: ['carve.details' => ..., 'carve.spoilerBlock' => ...]` (EXT-162) |
+| `labels: ['details' => ..., 'spoiler' => ...]` for the block extensions | `labels: new Labels(extensions: ['carve.details' => ..., 'carve.spoilerBlock' => ...])` (EXT-162, item 21) |
 
 Before:
 

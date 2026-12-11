@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Extension\StandardChoice;
+use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Option\Adapter;
@@ -65,7 +66,7 @@ trait OptionsSetters
             return;
         }
         match ($name) {
-            'labels' => $this->labels = array_merge($this->labels, self::stringMap($name, $value)),
+            'labels' => $this->setLabels(self::stringMap($name, $value)),
             'symbols' => $this->symbols = self::stringMap($name, $value),
             'rules' => self::rules($value),
             'renderers' => $this->setRenderers($value),
@@ -229,6 +230,17 @@ trait OptionsSetters
             }
             $this->allowLosses[$code] = true;
         }
+    }
+
+    /**
+     * C2-H-125: the 15 core labels and qualified extension labels; a misspelled core key is refused.
+     *
+     * @param array<string, string> $map
+     */
+    private function setLabels(array $map): void
+    {
+        $arrays = new OptionArrays();
+        $this->labels = array_merge($this->labels, $arrays->labels($arrays->labelsOf($map)));
     }
 
     /**

@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\LintResult;
 use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\Labels;
 use MarkupCarve\Carve\Option\PhpImport;
 use MarkupCarve\Carve\Option\Renderers;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -79,7 +80,7 @@ final class TypedOptionsStageBTest extends TestCase
         self::assertSame(RenderProfile::Article, $edited->profile);
         self::assertSame(2, (new OptionsConverter($edited))->toInternal()->headingShift);
         self::assertTrue((new OptionsConverter($edited))->toInternal()->rawHtml);
-        self::assertSame(Tables::OPTIONS['labels']['default'], $defaults->labels);
+        self::assertEquals(new Labels(), $defaults->labels);
         self::assertSame(Tables::OPTIONS['urlPolicy']['default'], (new OptionArrays())->urlPolicy($defaults->urlPolicy));
         $htmlImport = new Options(maxNodes: 25);
         self::assertSame(25, (new OptionsConverter($htmlImport))->toHtmlImportArray()['maxNodes']);

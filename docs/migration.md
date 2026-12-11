@@ -215,6 +215,7 @@ $document = Carve::decodeTree($json, new Options()); // a readonly Document
 | `['adapter' => 'tiptap']` | `Adapter::Tiptap` |
 | `['platforms' => ['github']]` | `platforms: [Platform::Github]` |
 | `['rules' => ['x' => 'off']]` | `rules: ['x' => RuleState::Off]`; a boolean or an unknown rule name is refused when `Options` is built |
+| `['labels' => ['endnotes' => 'Notes', 'details' => 'More']]` | `labels: new Labels(endnotes: 'Notes', extensions: ['carve.details' => 'More'])`; a misspelled core key or an unqualified extension key is refused |
 | `['allowLosses' => ['destination-denied']]` | `allowLosses: [DiagnosticCode::DestinationDenied]`; a string or a code of another channel is refused |
 | `['renderers' => ['carve.tabs' => ['standard' => ['mode' => 'aria']]]]` | `extensions: [Tabs::bundle(TabsMode::Aria)]`; likewise `CodeGroup::bundle(TabsMode::Aria)`, `Citations::bundle(CitationMode::AuthorDate)`, `SmartQuotes::bundle('de')` |
 | `['renderers' => ['carve.toc' => 'standard']]` | `renderers: new Renderers([ClaimName::TOC => new StandardRenderer()])` |
@@ -467,7 +468,7 @@ C2-X-083), which the host checks and writes. The host escapes, filters and maps 
 | `$host->attributes($node, $block = true, $bare, $element): string` | `$host->attributes($node, AttributeMode::Block, style: null): array<Attribute>`; the mode is `Inline` (the default), `Block` (adds `data-source-line`) or `Bare` (only that line) |
 | `($host->nextId)($prefix, $reserve)`, `($host->idTaken)($id)` | `$host->nextId($prefix, $writtenSuffixes)`: no id in use is the result followed by any suffix |
 | `RenderHost::escapeText()`, `escapeAttribute()`, `$host->attribute()` | removed: write `new Text($value)` and `new Attribute($name, $value)` |
-| `$host->label($key, $default)`, `$host->groupLabel` | `$host->labels[$key] ?? $default`; the tabs group label is `$host->labels['tabsGroup']` |
+| `$host->label($key, $default)`, `$host->groupLabel` | `$host->labels->footnoteBacklink ?? $default` for a core label, `$host->labels->extensions['carve.details'] ?? $default` for an extension label; the tabs group label is `$host->labels->tabsGroup` |
 | `$host->profile`, `$host->mode` as strings | `RenderProfile` and `RenderMode` enums |
 | `$host->isUrlAllowed($url)`, `$host->idPrefix`, `$host->stripAuthoredStyle` | removed: the host applies the URL policy, `idPrefix` and `stripAuthoredStyle` when it writes the output; `$host->urlPolicy` holds the policy |
 | `new RenderHost(...)` | built by the engine only |

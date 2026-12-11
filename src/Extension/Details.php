@@ -15,7 +15,7 @@ final class Details
     public static function bundle(): Bundle
     {
         $render = static function (TypedNode $node, RenderHost $host): OutputNode {
-            return TitledDisclosure::disclosure($node, $host, $host->labels['carve.details'] ?? 'Details');
+            return TitledDisclosure::disclosure($node, $host, $host->labels->extensions[ClaimName::DETAILS] ?? 'Details');
         };
 
         return new Bundle([TitledDisclosure::definition('carve.details', 'details', $render, $render)]);

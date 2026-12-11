@@ -84,7 +84,7 @@ final class Toc
     {
         $authored = AuthorAttrs::value($node->attrs, 'aria-label') !== null
             || AuthorAttrs::value($node->attrs, 'aria-labelledby') !== null;
-        $label = $host->labels['tocNav'] ?? 'Table of contents';
+        $label = $host->labels->tocNav ?? 'Table of contents';
 
         return $authored || $label === '' ? null : new Attribute('aria-label', $label);
     }

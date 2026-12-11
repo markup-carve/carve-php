@@ -7181,7 +7181,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Extension\\HostServices $services, array $labels, MarkupCarve\\Carve\\Option\\RenderProfile $profile, MarkupCarve\\Carve\\Option\\UrlPolicy $urlPolicy, MarkupCarve\\Carve\\Option\\RenderMode $mode, bool $sourceLines, int $blockDepth, bool $captioned)",
+            "__construct(MarkupCarve\\Carve\\Extension\\HostServices $services, MarkupCarve\\Carve\\Option\\Labels $labels, MarkupCarve\\Carve\\Option\\RenderProfile $profile, MarkupCarve\\Carve\\Option\\UrlPolicy $urlPolicy, MarkupCarve\\Carve\\Option\\RenderMode $mode, bool $sourceLines, int $blockDepth, bool $captioned)",
             "attributes(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\AttributeMode $mode = MarkupCarve\\Carve\\Extension\\AttributeMode::Inline, ?string $style = NULL): array",
             "blocks(array $nodes, int $depth = 0): MarkupCarve\\Carve\\Extension\\Output\\Content",
             "inlines(array $nodes): MarkupCarve\\Carve\\Extension\\Output\\Content",
@@ -7189,10 +7189,10 @@
             "plainText(array $nodes): string"
         ],
         "properties": [
+            "readonly MarkupCarve\\Carve\\Option\\Labels $labels",
             "readonly MarkupCarve\\Carve\\Option\\RenderMode $mode",
             "readonly MarkupCarve\\Carve\\Option\\RenderProfile $profile",
             "readonly MarkupCarve\\Carve\\Option\\UrlPolicy $urlPolicy",
-            "readonly array $labels",
             "readonly bool $captioned",
             "readonly bool $sourceLines",
             "readonly int $blockDepth"
@@ -8838,6 +8838,39 @@
             "readonly MarkupCarve\\Carve\\Include\\IncludeResolver|Closure $resolver"
         ]
     },
+    "MarkupCarve\\Carve\\Option\\Labels": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(?string $footnoteBacklink = NULL, ?string $indexBackref = NULL, ?string $tabsGroup = NULL, ?string $codeGroup = NULL, ?string $endnotes = NULL, ?string $tocNav = NULL, ?string $task = NULL, ?string $admonitionNote = NULL, ?string $admonitionTip = NULL, ?string $admonitionWarning = NULL, ?string $admonitionDanger = NULL, ?string $admonitionInfo = NULL, ?string $admonitionSuccess = NULL, ?string $admonitionExample = NULL, ?string $admonitionQuote = NULL, array $extensions = array (\n))"
+        ],
+        "properties": [
+            "readonly ?string $admonitionDanger",
+            "readonly ?string $admonitionExample",
+            "readonly ?string $admonitionInfo",
+            "readonly ?string $admonitionNote",
+            "readonly ?string $admonitionQuote",
+            "readonly ?string $admonitionSuccess",
+            "readonly ?string $admonitionTip",
+            "readonly ?string $admonitionWarning",
+            "readonly ?string $codeGroup",
+            "readonly ?string $endnotes",
+            "readonly ?string $footnoteBacklink",
+            "readonly ?string $indexBackref",
+            "readonly ?string $tabsGroup",
+            "readonly ?string $task",
+            "readonly ?string $tocNav",
+            "readonly array $extensions"
+        ]
+    },
     "MarkupCarve\\Carve\\Option\\OptionDefault": {
         "kind": "enum",
         "modifiers": [
@@ -9185,7 +9218,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Option\\Adapter|MarkupCarve\\Carve\\Option\\OptionDefault $adapter = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $alignTables = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $allowLosses = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\CodeBlockRenderer|Closure|MarkupCarve\\Carve\\Option\\OptionDefault|null $codeBlockRenderer = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $extensions = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\HeadingIds|MarkupCarve\\Carve\\Option\\OptionDefault $headingIds = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int $headingShift = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Includes|MarkupCarve\\Carve\\Option\\OptionDefault|null $includes = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $labels = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $listTable = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int $maxLosses = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int|null $maxNodes = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\RenderMode|MarkupCarve\\Carve\\Option\\OptionDefault $mode = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $normalize = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $platforms = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\RenderProfile|MarkupCarve\\Carve\\Option\\OptionDefault $profile = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $rawHtml = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Renderers|MarkupCarve\\Carve\\Option\\OptionDefault $renderers = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $roundtrip = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $rules = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $sections = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $smartTypography = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Social|MarkupCarve\\Carve\\Option\\OptionDefault|null $social = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\SoftBreak|MarkupCarve\\Carve\\Option\\OptionDefault $softBreak = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $sourceLines = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $strictLosses = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $symbols = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $upgrade = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\UrlPolicy|MarkupCarve\\Carve\\Option\\OptionDefault $urlPolicy = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $xrefDisplay = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|string $idPrefix = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int|null $maxDepth = MarkupCarve\\Carve\\Option\\OptionDefault::Unset)",
+            "__construct(MarkupCarve\\Carve\\Option\\Adapter|MarkupCarve\\Carve\\Option\\OptionDefault $adapter = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $alignTables = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $allowLosses = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\CodeBlockRenderer|Closure|MarkupCarve\\Carve\\Option\\OptionDefault|null $codeBlockRenderer = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $extensions = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\HeadingIds|MarkupCarve\\Carve\\Option\\OptionDefault $headingIds = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int $headingShift = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Includes|MarkupCarve\\Carve\\Option\\OptionDefault|null $includes = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Labels|MarkupCarve\\Carve\\Option\\OptionDefault $labels = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $listTable = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int $maxLosses = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int|null $maxNodes = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\RenderMode|MarkupCarve\\Carve\\Option\\OptionDefault $mode = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $normalize = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $platforms = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\RenderProfile|MarkupCarve\\Carve\\Option\\OptionDefault $profile = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $rawHtml = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Renderers|MarkupCarve\\Carve\\Option\\OptionDefault $renderers = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $roundtrip = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $rules = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $sections = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $smartTypography = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Social|MarkupCarve\\Carve\\Option\\OptionDefault|null $social = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\SoftBreak|MarkupCarve\\Carve\\Option\\OptionDefault $softBreak = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $sourceLines = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $strictLosses = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $symbols = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $upgrade = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\UrlPolicy|MarkupCarve\\Carve\\Option\\OptionDefault $urlPolicy = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $xrefDisplay = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|string $idPrefix = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int|null $maxDepth = MarkupCarve\\Carve\\Option\\OptionDefault::Unset)",
             "static defaults(): MarkupCarve\\Carve\\Options",
             "withHeadingShift(int $headingShift): MarkupCarve\\Carve\\Options",
             "withProfile(MarkupCarve\\Carve\\Option\\RenderProfile $profile): MarkupCarve\\Carve\\Options",
@@ -9199,6 +9232,7 @@
             "readonly ?int $maxNodes",
             "readonly MarkupCarve\\Carve\\Option\\Adapter $adapter",
             "readonly MarkupCarve\\Carve\\Option\\HeadingIds $headingIds",
+            "readonly MarkupCarve\\Carve\\Option\\Labels $labels",
             "readonly MarkupCarve\\Carve\\Option\\RenderMode $mode",
             "readonly MarkupCarve\\Carve\\Option\\RenderProfile $profile",
             "readonly MarkupCarve\\Carve\\Option\\Renderers $renderers",
@@ -9206,7 +9240,6 @@
             "readonly MarkupCarve\\Carve\\Option\\UrlPolicy $urlPolicy",
             "readonly array $allowLosses",
             "readonly array $extensions",
-            "readonly array $labels",
             "readonly array $platforms",
             "readonly array $rules",
             "readonly array $symbols",

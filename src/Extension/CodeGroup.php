@@ -182,7 +182,7 @@ final class CodeGroup
             return new Element('div', [], $children);
         }
         $attrs = $node->attrs;
-        $name = $this->groupLabel ?? $host->labels['codeGroup'] ?? 'Code examples';
+        $name = $this->groupLabel ?? $host->labels->codeGroup ?? 'Code examples';
         $pairs = [];
         if (AuthorAttrs::value($attrs, 'role') === null) {
             $pairs[] = ['role', $role];

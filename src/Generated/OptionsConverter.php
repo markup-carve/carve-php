@@ -126,7 +126,7 @@ final readonly class OptionsConverter
         $input = [
             'adapter' => $options->adapter->value,
             'rawHtml' => $options->rawHtml,
-            'labels' => $options->labels,
+            'labels' => (new OptionArrays())->labels($options->labels),
             'listTable' => $options->listTable,
             'strictLosses' => $options->strictLosses,
             'allowLosses' => array_map(static fn (DiagnosticCode $code): string => $code->value, $options->allowLosses),
@@ -241,7 +241,7 @@ final readonly class OptionsConverter
             'extensions' => $o->extensions,
             'headingIds' => $o->headingIds->value,
             'headingShift' => $o->headingShift,
-            'labels' => $o->labels,
+            'labels' => (new OptionArrays())->labels($o->labels),
             'listTable' => $o->listTable,
             'maxLosses' => $o->maxLosses,
             'mode' => $o->mode->value,

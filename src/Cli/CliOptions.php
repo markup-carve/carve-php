@@ -15,12 +15,14 @@ use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Extension\StandardChoice;
+use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Include\ResolverBridge;
 use MarkupCarve\Carve\Option\Adapter;
 use MarkupCarve\Carve\Option\CodeBlockRenderer;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\Labels;
 use MarkupCarve\Carve\Option\OptionDefault;
 use MarkupCarve\Carve\Option\PhpRender;
 use MarkupCarve\Carve\Option\Platform;
@@ -99,7 +101,7 @@ final class CliOptions
             headingIds: $this->enum('headingIds', HeadingIds::class),
             headingShift: $this->int('headingShift'),
             includes: $this->includes(),
-            labels: $this->stringMap('labels'),
+            labels: $this->labels(),
             listTable: $this->bool('listTable'),
             maxLosses: $this->int('maxLosses'),
             maxNodes: array_key_exists('maxNodes', $this->raw) && $this->raw['maxNodes'] === null ? null : $this->int('maxNodes'),
@@ -263,6 +265,13 @@ final class CliOptions
         $codes = $this->strings('allowLosses');
 
         return $codes === OptionDefault::Unset ? $codes : array_map(DiagnosticCode::from(...), $codes);
+    }
+
+    private function labels(): Labels|OptionDefault
+    {
+        $map = $this->stringMap('labels');
+
+        return $map === OptionDefault::Unset ? $map : (new OptionArrays())->labelsOf($map);
     }
 
     /**

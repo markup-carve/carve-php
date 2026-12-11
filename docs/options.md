@@ -27,7 +27,9 @@ that wrote the HTML, `generic` by default; `word` and `google-docs` read exporte
 adapter reads a Tiptap task item, the box in a leading `<label>`, `data-checked` and `data-type`, as a task),
 `PhpImport(alignmentClasses: ['center' => 'text-center'])` (HTML only: map `left`, `center` and `right` CSS `text-align` values outside table cells to one caller-chosen class; existing classes remain; styles with CSS strings, escapes, comments or nested components stay authored),
 `strictLosses`, `allowLosses` and `maxLosses`, `maxNodes` and `maxDepth` (HTML only: the element and nesting budgets, past
-which the import throws `ImportLimitError` naming the option and its `limit`, C2-M-114), and `labels` (the labels used to render generated accessible names). Markdown, GFM and Djot go through
+which the import throws `ImportLimitError` naming the option and its `limit`, C2-M-114), and `labels` (an `Option\Labels`, the labels used to render generated accessible names: the 15 core labels are named
+arguments, `new Labels(footnoteBacklink: 'Zurück')`, and extension labels go in `extensions` under a qualified
+name, `new Labels(extensions: ['carve.details' => 'Mehr'])`; an unqualified extension key throws `CarveOptionError`). Markdown, GFM and Djot go through
 the HTML importer: `league/commonmark` (CommonMark 0.31 and the GFM
 extensions) and `php-collective/djot`, both optional (see the [library guide](README.md#format-write-and-import)), render HTML, which the HTML importer reads. Includes: an
 `Includes` object in the `includes` option, built from an `Include\IncludeResolver` such as

@@ -508,8 +508,9 @@ A renderer receives a `RenderHost` with exactly the members of C2-X-033: `blocks
 return a `Content` node (`blocks()` takes a list of `BlockContent`, `inlines()` of `InlineContent`; a node of the
 other kind throws `CarveOptionError`), `plainText($nodes)` the plain text, `attributes($node, AttributeMode::Block)` the filtered authored
 attributes of a node as `Attribute` pairs, `nextId($prefix, $writtenSuffixes)` a collision-free generated id, and the
-values `labels`, `profile`, `urlPolicy`, `mode`, `sourceLines`, `blockDepth` and `captioned`. The engine builds the
-host; a host never constructs one. In
+values `labels` (an `Option\Labels` with the defaults filled in: `$host->labels->tabsGroup`, and an extension's own
+labels under its qualified name in `$host->labels->extensions`), `profile`, `urlPolicy`, `mode`, `sourceLines`,
+`blockDepth` and `captioned`. The engine builds the host; a host never constructs one. In
 `mode: static` the engine uses the definition's `buildTimeRenderer`, and writes the fallback when there is none
 (C2-X-052). Document transforms (C2-X-053) run in order on a copy of the resolved tree: those of the registered
 definitions (`documentTransform`) in every render, then the `DocumentTransform` objects passed to

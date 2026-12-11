@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Output\Content;
+use MarkupCarve\Carve\Option\Labels;
 use MarkupCarve\Carve\Option\RenderMode;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Option\UrlPolicy;
@@ -23,7 +24,7 @@ final readonly class RenderHost
      * @internal The engine builds the host.
      *
      * @param \MarkupCarve\Carve\Extension\HostServices $services
-     * @param array<string, string> $labels The `labels` render option (C2-H-125).
+     * @param \MarkupCarve\Carve\Option\Labels $labels The `labels` render option with its defaults (C2-H-125).
      * @param \MarkupCarve\Carve\Option\RenderProfile $profile
      * @param \MarkupCarve\Carve\Option\UrlPolicy $urlPolicy
      * @param \MarkupCarve\Carve\Option\RenderMode $mode C2-H-122.
@@ -33,7 +34,7 @@ final readonly class RenderHost
      */
     public function __construct(
         private HostServices $services,
-        public array $labels,
+        public Labels $labels,
         public RenderProfile $profile,
         public UrlPolicy $urlPolicy,
         public RenderMode $mode,
