@@ -590,6 +590,9 @@ trait WriteCheckInitialization
         if ($parsed !== null || $result->diagnostics !== [] || substr_count($result->source, '[') < Tables::INLINE_DEPTH) {
             return null;
         }
+        if ($this->readsBackAsTree($tree, $result->source, $options)) {
+            return null;
+        }
         $rounds = $this->passesResult($tree, $layout, $options, $parsed);
         if ($rounds instanceof WriteResult) {
             return $rounds;

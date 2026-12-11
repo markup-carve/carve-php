@@ -23,6 +23,13 @@ trait PassesStageBRescue
     private const DEPTH_CAP = 200;
 
     /**
+     * @var list<\MarkupCarve\Carve\Ast\NodeType>
+     */
+    private const BRACKET_CONSTRUCTS = [
+        NodeType::Link, NodeType::Image, NodeType::Span, NodeType::InlineFootnote, NodeType::InlineExtension,
+    ];
+
+    /**
      * Keeps only reported openers when the complete candidate did not read back.
      *
      * @param \MarkupCarve\Carve\Writer\Check\Node $document
@@ -45,8 +52,8 @@ trait PassesStageBRescue
         StageBChoices $choices,
     ): void {
         $w = $this->w;
-        $stackCap = false;
-        $capRuns = $this->depthCapRuns(self::groupNodes($group), $group, $stackCap);
+        $preferKinds = false;
+        $capRuns = $this->depthCapRuns(self::groupNodes($group), $group, $preferKinds);
         $verified->kinds()->dropTextBraceRepairs($group);
         $verifiedKinds = $verified->kinds()->constructKinds($group);
         $bulk = $this->save();
@@ -69,9 +76,9 @@ trait PassesStageBRescue
         $fallbackKinds = $fallback->kinds()->constructKinds($group);
         if (
             $this->quoteRescued($group, $first, $fallback)
-            // A cap reached across nodes needs the exact kind rounds. The stack approximation can read back with a
-            // different escape placement, while the verified capped-round jump preserves the first reading form.
-            || (!$stackCap && $capRuns !== [] && $this->depthCapRescued($group, $first, $bulk, $capRuns))
+            // A capped text before the final bracket construct needs the first reading kind round. The stack
+            // approximation can read back with later escapes, which are safe but not that round's spelling.
+            || (!$preferKinds && $capRuns !== [] && $this->depthCapRescued($group, $first, $bulk, $capRuns))
         ) {
             return;
         }
@@ -274,11 +281,11 @@ trait PassesStageBRescue
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
-     * @param bool $stackCap Whether the depth cap was reached across a node boundary.
+     * @param bool $preferKinds Whether a bracket construct follows the final capped text in the group.
      *
      * @return array<int, array{\MarkupCarve\Carve\Writer\Check\Node, list<int>}>
      */
-    private function depthCapRuns(array $nodes, array $group, bool &$stackCap): array
+    private function depthCapRuns(array $nodes, array $group, bool &$preferKinds): array
     {
         $runs = [];
         foreach ($nodes as $node) {
@@ -300,12 +307,38 @@ trait PassesStageBRescue
             }
         }
         $stack = (new DepthCapStack($this->w))->escapes($group);
-        $stackCap = $stack !== [];
         foreach ($stack as $id => [$node, $offsets]) {
             $runs[$id] = [$node, [...$runs[$id][1] ?? [], ...$offsets]];
         }
+        $preferKinds = $stack !== [] && $this->cappedRunBeforeConstruct($group, $runs);
 
         return $runs;
+    }
+
+    /**
+     * The last capped text before a bracket construct is judged by the kind rounds, not the stack's safe bulk form.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param array<int, array{\MarkupCarve\Carve\Writer\Check\Node, list<int>}> $runs
+     */
+    private function cappedRunBeforeConstruct(array $group, array $runs): bool
+    {
+        $pending = array_reverse($group);
+        $seenCap = false;
+        $laterConstruct = false;
+        while (($node = array_pop($pending)) !== null) {
+            if (isset($runs[spl_object_id($node)])) {
+                $seenCap = true;
+                $laterConstruct = false;
+            } elseif ($seenCap && in_array($node->kind, self::BRACKET_CONSTRUCTS, true)) {
+                $laterConstruct = true;
+            }
+            foreach (array_reverse($node->writtenInlines()) as $child) {
+                $pending[] = $child;
+            }
+        }
+
+        return $laterConstruct;
     }
 
     /**
