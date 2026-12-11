@@ -51,11 +51,13 @@ final class DjotWordRun
         $begin = $this->wordStartWithEscapes($run . $word, $escaped, $this->inLink($parent, $futureLink));
         $taken = strlen($run) - min($begin, strlen($run));
         if ($taken === 0) {
+            $this->excludeRawMarkerPrefix($parent, $span);
             $this->excludeEditOpener($parent, $span);
 
             return;
         }
         $this->moveRunSuffix($parent, $span, $taken);
+        $this->excludeRawMarkerPrefix($parent, $span);
         $this->excludeEditOpener($parent, $span);
     }
 
@@ -124,7 +126,38 @@ final class DjotWordRun
     {
         $parts = $span->getChildren();
         $first = $parts[0] ?? null;
-        if (!$first instanceof Text || preg_match('/^\{=[^{}]+\}$/', $first->getContent()) !== 1) {
+        if (!$first instanceof Text) {
+            return;
+        }
+        $children = $parent->getChildren();
+        $previous = $children[count($children) - 2] ?? null;
+        $second = $parts[1] ?? null;
+        if ($first->getContent() === '{' && $second instanceof Text
+            && preg_match('/^(=[^{}]+\})(.+)$/', $second->getContent(), $match) === 1) {
+            $span->removeChildAt(0);
+            $second->setContent($match[2]);
+            $parent->removeChildAt(count($children) - 1);
+            $parent->appendChild(new Text('{' . $match[1]));
+            $parent->appendChild($span);
+
+            return;
+        }
+        if (preg_match('/^(\{=[^{}]+\})(.+)$/', $first->getContent(), $match) === 1) {
+            $first->setContent($match[2]);
+            $parent->removeChildAt(count($children) - 1);
+            $parent->appendChild(new Text($match[1]));
+            $parent->appendChild($span);
+
+            return;
+        }
+        if ($previous instanceof Text && str_ends_with($previous->getContent(), '{')
+            && preg_match('/^(=[^{}]+\})(.+)$/', $first->getContent(), $match) === 1) {
+            $previous->appendContent($match[1]);
+            $first->setContent($match[2]);
+
+            return;
+        }
+        if (count($parts) < 2 || preg_match('/^\{=[^{}]+\}$/', $first->getContent()) !== 1) {
             return;
         }
         $span->removeChildAt(0);

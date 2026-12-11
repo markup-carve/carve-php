@@ -24,4 +24,11 @@ final class DjotWordRunReviewTest extends TestCase
         $expected = "abc[def]{.c}\n";
         self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Djot))->source);
     }
+
+    public function testRawMarkerStaysOutsideFollowingWordAttribute(): void
+    {
+        $host = new PhpImport(from: ImportFormat::Djot);
+        self::assertSame("[{=html}]{.c}\n", Carve::importDocument("{=html}{.c}\n", host: $host)->source);
+        self::assertSame("{=html}[x]{.c}\n", Carve::importDocument("{=html}x{.c}\n", host: $host)->source);
+    }
 }

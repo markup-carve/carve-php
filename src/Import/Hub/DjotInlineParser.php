@@ -374,8 +374,10 @@ final class DjotInlineParser extends InlineParser
             $open = strrpos($before, '[');
             $close = strrpos($before, '](');
             $future = substr($this->parsedText, $this->textOrigin + $pos);
+            $nextOpen = strpos($future, '[');
+            $nextClose = strpos($future, '](');
             $futureLink = $open !== false && ($close === false || $open > $close)
-                && preg_match('/\][ \t]*\(/', $future) === 1;
+                && $nextClose !== false && ($nextOpen === false || $nextClose < $nextOpen);
             $boundary = str_contains(substr($text, 0, $pos), '{}') ? $wordBoundary : 0;
             (new DjotWordRun($parent, $futureLink, $boundary))->repair();
         }
