@@ -114,7 +114,7 @@ final class DjotBlockAttributes7402Test extends TestCase
         $this->assertSame($expected, $result->source);
         $actual = [];
         foreach ($result->diagnostics as $entry) {
-            if ($entry->code !== 'import-attribute-dropped') {
+            if ($entry->code->value !== 'import-attribute-dropped') {
                 continue;
             }
             $this->assertSame('block_attributes', $entry->foreignType);

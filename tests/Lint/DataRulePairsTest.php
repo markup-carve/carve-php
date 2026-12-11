@@ -49,8 +49,8 @@ final class DataRulePairsTest extends TestCase
             // C2-W-156: the bare pair rows are migration notices, on here by id.
             $on = ['deprecated-bare-underline' => 'on', 'deprecated-bare-strike' => 'on', 'deprecated-bare-highlight' => 'on'];
             foreach (Carve::lint($source, Opts::of(['rules' => $on])) as $finding) {
-                if (isset($pairs[$finding->code])) {
-                    $actual[] = [$finding->code, $finding->range?->startOffset, $finding->range?->endOffset, $finding->path];
+                if (isset($pairs[$finding->code->value])) {
+                    $actual[] = [$finding->code->value, $finding->range?->startOffset, $finding->range?->endOffset, $finding->path];
                 }
             }
             self::assertSame($expected, $actual);

@@ -17,7 +17,7 @@ final class SemanticNameFormTest extends TestCase
         $source = 'Press :kbd[Tab] and :abbr[HTML]{title="x"}.';
         $findings = array_values(array_filter(
             Carve::lint($source, Opts::of(['upgrade' => true])),
-            static fn ($finding): bool => $finding->code === 'deprecated-semantic-name-form',
+            static fn ($finding): bool => $finding->code->value === 'deprecated-semantic-name-form',
         ));
         self::assertSame([[6, 15], [20, 31]], array_map(
             static fn ($finding): array => [$finding->range?->startOffset, $finding->range?->endOffset],
@@ -32,7 +32,7 @@ final class SemanticNameFormTest extends TestCase
         $source = ':kbd[:var[x]] :cite[doe] :Kbd[Tab] [Tab]{kbd}';
         $findings = array_values(array_filter(
             Carve::lint($source, Opts::of(['upgrade' => true])),
-            static fn ($finding): bool => $finding->code === 'deprecated-semantic-name-form',
+            static fn ($finding): bool => $finding->code->value === 'deprecated-semantic-name-form',
         ));
         self::assertCount(2, $findings);
         self::assertSame('[[x]{var}]{kbd} :cite[doe] :Kbd[Tab] [Tab]{kbd}', Fixer::fix($source, ['upgrade' => true]));
@@ -119,7 +119,7 @@ final class SemanticNameFormTest extends TestCase
                         $expected = $prefix . '[' . $body . ']{' . $name . '}' . $suffix . "\n";
                         $findings = array_values(array_filter(
                             Carve::lint($source, Opts::of(['upgrade' => true])),
-                            static fn ($finding): bool => $finding->code === 'deprecated-semantic-name-form',
+                            static fn ($finding): bool => $finding->code->value === 'deprecated-semantic-name-form',
                         ));
                         self::assertCount(1, $findings, $source);
                         self::assertSame(

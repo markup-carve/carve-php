@@ -101,7 +101,7 @@ final class ReferenceKeys7492Test extends TestCase
     public function testReadsTheCarrierOnlyWhereALabelHoldsItsKey(string $html, string $source, int $ignored): void
     {
         $result = Carve::importDocument($html, ...Opts::import(['from' => 'html']));
-        $codes = array_column($result->diagnostics, 'code');
+        $codes = $result->codes();
         $this->assertSame($source, $result->source);
         $this->assertCount($ignored, array_keys($codes, self::IGNORED, true));
         $this->assertNotContains('structure-unspellable', $codes);

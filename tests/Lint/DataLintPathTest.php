@@ -63,7 +63,7 @@ final class DataLintPathTest extends TestCase
         try {
             $paths = [];
             foreach (Carve::lint($source, Opts::of(['upgrade' => true])) as $finding) {
-                if ($finding->code === $rule) {
+                if ($finding->code->value === $rule) {
                     $paths[] = $finding->path;
                 }
             }

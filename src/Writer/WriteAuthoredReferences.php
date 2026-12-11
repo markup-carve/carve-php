@@ -158,7 +158,7 @@ trait WriteAuthoredReferences
         $seen = [];
         $diagnostics = [];
         foreach ($written->diagnostics as $entry) {
-            $key = $entry->code . "\0" . $entry->path . "\0" . $entry->message;
+            $key = $entry->code->value . "\0" . $entry->path . "\0" . $entry->message;
             if (!isset($seen[$key])) {
                 $seen[$key] = true;
                 $diagnostics[] = $entry;
@@ -272,7 +272,7 @@ trait WriteAuthoredReferences
 
     private function onlyRefused(WriteResult $written): bool
     {
-        $codes = array_map(fn (Diagnostic $d): string => $d->code, $written->diagnostics);
+        $codes = array_map(fn (Diagnostic $d): string => $d->code->value, $written->diagnostics);
 
         return array_unique($codes) === ['writer-refused'];
     }

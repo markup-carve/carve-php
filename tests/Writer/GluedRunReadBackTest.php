@@ -66,7 +66,7 @@ final class GluedRunReadBackTest extends TestCase
         $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
         $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         $found = array_map(
-            static fn ($d): string => $d->code . ' ' . str_replace('/children/0/children/', '', (string)$d->path),
+            static fn ($d): string => $d->code->value . ' ' . str_replace('/children/0/children/', '', (string)$d->path),
             $result->diagnostics,
         );
         sort($found);

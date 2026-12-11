@@ -127,7 +127,7 @@ final class GfmAssessmentsTest extends TestCase
     {
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
         $rows = array_map(
-            static fn ($d): array => [$d->code, $d->sourceLine, $d->fidelity?->value, $d->severity->value],
+            static fn ($d): array => [$d->code->value, $d->sourceLine, $d->fidelity?->value, $d->severity->value],
             $result->diagnostics,
         );
 

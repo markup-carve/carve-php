@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Diagnostics\IncludeSite;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Import\ImportResult;
@@ -34,7 +35,7 @@ final class DiagnosticRecordShapeTest extends TestCase
 {
     public function testAnEntryWithoutAPositionHasNoRange(): void
     {
-        $entry = new Diagnostic('unclosed-code-fence', Severity::Warning, Channel::Parse, 'm', '');
+        $entry = new Diagnostic(new RecordCode('unclosed-code-fence'), Severity::Warning, Channel::Parse, 'm', '');
 
         self::assertNull($entry->range);
         self::assertSame(
@@ -47,7 +48,7 @@ final class DiagnosticRecordShapeTest extends TestCase
     {
         $site = new IncludeSite('a.crv', new ByteRange(1, 4));
         $range = new ByteRange(0, 3);
-        $entry = new Diagnostic('include-cycle', Severity::Error, Channel::Parse, 'm', '/children/0', $range, 'b.crv', includedBy: [$site]);
+        $entry = new Diagnostic(new RecordCode('include-cycle'), Severity::Error, Channel::Parse, 'm', '/children/0', $range, 'b.crv', includedBy: [$site]);
 
         self::assertSame(
             '{"code":"include-cycle","severity":"error","channel":"parse","message":"m","path":"/children/0",'
@@ -64,8 +65,8 @@ final class DiagnosticRecordShapeTest extends TestCase
 
     public function testKnownCodeReadsOnlyCatalogCodes(): void
     {
-        $known = new Diagnostic('unclosed-code-fence', Severity::Warning, Channel::Parse, 'm');
-        $engine = new Diagnostic('import-construct-read', Severity::Info, Channel::ImportAssessment, 'm');
+        $known = new Diagnostic(new RecordCode('unclosed-code-fence'), Severity::Warning, Channel::Parse, 'm');
+        $engine = new Diagnostic(new RecordCode('import-construct-read'), Severity::Info, Channel::ImportAssessment, 'm');
 
         self::assertSame(DiagnosticCode::UnclosedCodeFence, $known->knownCode());
         self::assertNull($engine->knownCode());

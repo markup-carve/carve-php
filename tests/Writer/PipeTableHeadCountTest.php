@@ -105,7 +105,7 @@ final class PipeTableHeadCountTest extends TestCase
         $result = Carve::writeWithDiagnostics(Carve::decodeTree((string)json_encode($tree, JSON_THROW_ON_ERROR)));
 
         self::assertSame($expected, $result->source);
-        self::assertSame(['field-unspellable'], array_map(static fn ($entry): string => $entry->code, $result->diagnostics));
+        self::assertSame(['field-unspellable'], array_map(static fn ($entry): string => $entry->code->value, $result->diagnostics));
     }
 
     /**

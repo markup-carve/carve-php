@@ -43,7 +43,7 @@ final readonly class TypedDiagnostic
 
     public static function fromLegacy(Diagnostic $entry): ?self
     {
-        $code = DiagnosticCode::tryFrom($entry->code);
+        $code = $entry->code->known();
         if ($code === null) {
             return null;
         }
@@ -70,7 +70,7 @@ final readonly class TypedDiagnostic
     public function toPublic(): Diagnostic
     {
         return new Diagnostic(
-            $this->code->value,
+            new RecordCode($this->code),
             $this->severity,
             $this->channel,
             $this->message,

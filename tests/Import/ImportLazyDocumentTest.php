@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Import;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Import\HtmlImporter;
@@ -165,7 +166,7 @@ final class ImportLazyDocumentTest extends TestCase
     public function testASerializedResultKeepsItsDiagnosticKeys(): void
     {
         $result = HtmlImporter::import('<p><em>a</em></p>');
-        $keyed = new ImportResult($result->tree, ['first' => new Diagnostic('c', Severity::Warning, Channel::RenderLoss, 'm', '')], '');
+        $keyed = new ImportResult($result->tree, ['first' => new Diagnostic(new RecordCode('c'), Severity::Warning, Channel::RenderLoss, 'm', '')], '');
 
         $copy = unserialize(serialize($keyed));
 

@@ -22,7 +22,7 @@ final class NumericColsPastWidthPortTest extends TestCase
             Opts::of(['includes' => ['resolver' => $resolver]]),
         );
 
-        $this->assertSame(['include-cols-invalid'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        $this->assertSame(['include-cols-invalid'], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
         $this->assertSame('<p>{{ data.csv @code:csv @cols:2-9 }}</p>', Carve::render($result->tree));
     }
 

@@ -53,7 +53,7 @@ final class NoHostAttributes7250Test extends TestCase
                 self::assertSame($written, $result->source);
                 self::assertSame(
                     [['field-unspellable', "/children/0/children/$at/$field"]],
-                    array_map(static fn (Diagnostic $d): array => [$d->code, (string)$d->path], $result->diagnostics),
+                    array_map(static fn (Diagnostic $d): array => [$d->code->value, (string)$d->path], $result->diagnostics),
                 );
             }
         }

@@ -28,7 +28,7 @@ final class Next2Fix7RegressionTest extends TestCase
     public function testAttributedParagraphBeyondAnItemContentColumnIsReported(): void
     {
         $source = "- a\n\n    {.c}\n  b\n";
-        $matches = array_values(array_filter(Carve::lint($source), static fn ($d): bool => $d->code === 'list-item-block-overindented'));
+        $matches = array_values(array_filter(Carve::lint($source), static fn ($d): bool => $d->code->value === 'list-item-block-overindented'));
         self::assertCount(1, $matches);
         self::assertSame([9, 13], [$matches[0]->range?->startOffset, $matches[0]->range?->endOffset]);
     }

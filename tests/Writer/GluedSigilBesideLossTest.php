@@ -45,7 +45,7 @@ final class GluedSigilBesideLossTest extends TestCase
 
         $result = Carve::writeWithDiagnostics(WriterTree::document($tree));
 
-        $this->assertSame(['structure-unspellable'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        $this->assertSame(['structure-unspellable'], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
         $this->assertSame($spelled . ' `q``<b>`{=html}', explode("\n", $result->source)[0]);
     }
 
@@ -95,7 +95,7 @@ final class GluedSigilBesideLossTest extends TestCase
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
 
         $this->assertSame($expected, $result->source);
-        $this->assertContains('structure-unspellable', array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        $this->assertContains('structure-unspellable', array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
     }
 
     public function testMathImportWritesTheDollarsOfCarveJs(): void

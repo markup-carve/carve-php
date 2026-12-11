@@ -283,7 +283,7 @@ final class ImportFixturesTest extends TestCase
      */
     private function lossMatches(array $loss, Diagnostic $diagnostic): bool
     {
-        if ($loss['code'] !== $diagnostic->code) {
+        if ($loss['code'] !== $diagnostic->code->value) {
             return false;
         }
         if (isset($loss['path']) && $loss['path'] !== $diagnostic->path) {

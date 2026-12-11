@@ -90,7 +90,7 @@ final class SnippetReferenceLink6963Test extends TestCase
                 ? ['text' => $files[$request['path']], 'id' => $request['path']] : null,
         ];
         $actual = array_map(
-            static fn (Diagnostic $d): array => [$d->code, $d->file ?? '', $d->range->startOffset ?? -1],
+            static fn (Diagnostic $d): array => [$d->code->value, $d->file ?? '', $d->range->startOffset ?? -1],
             Carve::lint($source, Opts::of($options)),
         );
         usort($actual, static fn (array $a, array $b): int => [$a[1], $a[2]] <=> [$b[1], $b[2]]);

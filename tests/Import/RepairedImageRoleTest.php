@@ -19,7 +19,7 @@ final class RepairedImageRoleTest extends TestCase
         self::assertSame('full', ImportTree::array($result)['children'][0]['children'][0]['refForm']);
         self::assertSame(
             ['import-carrier-ignored'],
-            array_map(static fn ($entry): string => $entry->code, $result->diagnostics),
+            array_map(static fn ($entry): string => $entry->code->value, $result->diagnostics),
         );
     }
 

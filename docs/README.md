@@ -52,7 +52,7 @@ $result = Carve::renderWithDiagnostics('{{ part.crv }}');
 assert($result->codes() === ['include-no-resolver', 'include-unresolved']);
 
 $findings = Carve::lint("{#a}\nx\n\n{#a}\ny\n");
-assert($findings[0]->code === 'duplicate-id');
+assert($findings[0]->code->value === 'duplicate-id');
 ```
 
 ## Errors

@@ -48,7 +48,7 @@ final class IdExtensionsTest extends TestCase
     public function testOnlyIdExtensionsSuppressBrokenFragmentLink(array $extensions, bool $reported): void
     {
         $codes = array_map(
-            static fn (Diagnostic $d): string => $d->code,
+            static fn (Diagnostic $d): string => $d->code->value,
             Carve::lint("[x](#missing)\n", Opts::of(['extensions' => $extensions])),
         );
 

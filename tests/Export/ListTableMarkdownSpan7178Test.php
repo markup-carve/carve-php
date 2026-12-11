@@ -47,7 +47,7 @@ final class ListTableMarkdownSpan7178Test extends TestCase
             (new MarkdownExporter())->export($tree, Opts::of(['strictLosses' => true, 'maxLosses' => 1]));
             self::fail('strictLosses accepted flattened span marks');
         } catch (CarveExportError $error) {
-            self::assertSame(['table-header-row-demoted'], array_map(static fn ($d): string => $d->code, $error->diagnostics));
+            self::assertSame(['table-header-row-demoted'], array_map(static fn ($d): string => $d->code->value, $error->diagnostics));
             self::assertSame(2, $error->suppressedDiagnostics);
         }
     }

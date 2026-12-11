@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\CarveExportError;
@@ -98,7 +99,9 @@ final class TypedExportLosses
                 $pos = $node !== null && property_exists($node, 'pos') ? $node->pos : null;
                 $pos = $pos instanceof Position ? $pos : null;
                 $diagnostics[] = new Diagnostic(
-                    $code,
+                    new RecordCode(
+                        $code,
+                    ),
                     Severity::from($severity),
                     Channel::RenderLoss,
                     $message,

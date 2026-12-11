@@ -32,7 +32,7 @@ final class EmptyBlockHostTest extends TestCase
     #[DataProvider('emptyBlocks')]
     public function testEmptyBlockBehindANonSpanHost(string $source, int $count): void
     {
-        $codes = array_column(Carve::lint($source), 'code');
+        $codes = array_map(static fn ($entry): string => $entry->code->value, Carve::lint($source));
         self::assertSame(array_fill(0, $count, 'inline-attribute-as-text'), $codes);
     }
 
@@ -54,7 +54,7 @@ final class EmptyBlockHostTest extends TestCase
     public function testLongLinesStayLinearAndReport(string $source): void
     {
         $start = hrtime(true);
-        $codes = array_column(Carve::lint($source), 'code');
+        $codes = array_map(static fn ($entry): string => $entry->code->value, Carve::lint($source));
         self::assertSame(['inline-attribute-as-text'], $codes);
         self::assertLessThan(60.0, (hrtime(true) - $start) / 1e9);
     }

@@ -122,8 +122,8 @@ final class Next2LintRegressionTest extends TestCase
     {
         $actual = [];
         foreach (Carve::lint($source) as $diagnostic) {
-            if ($diagnostic->code === $rule) {
-                $actual[] = [$diagnostic->code, $diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
+            if ($diagnostic->code->value === $rule) {
+                $actual[] = [$diagnostic->code->value, $diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
             }
         }
         self::assertSame($expected, $actual);
@@ -136,7 +136,7 @@ final class Next2LintRegressionTest extends TestCase
                 static fn ($diagnostic): string => $diagnostic->message,
                 array_filter(
                     Carve::lint($source),
-                    static fn ($diagnostic): bool => $diagnostic->code === 'unattached-block-attribute',
+                    static fn ($diagnostic): bool => $diagnostic->code->value === 'unattached-block-attribute',
                 ),
             ));
             self::assertCount(1, $messages);

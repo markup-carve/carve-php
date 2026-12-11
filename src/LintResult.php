@@ -26,6 +26,6 @@ final readonly class LintResult
      */
     public function codes(): array
     {
-        return array_map(static fn (Diagnostic $entry): string => $entry->code, $this->diagnostics);
+        return array_map(static fn (Diagnostic $entry): string => $entry->code->value, $this->diagnostics);
     }
 }

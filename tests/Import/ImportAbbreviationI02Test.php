@@ -37,7 +37,7 @@ final class ImportAbbreviationI02Test extends TestCase
     {
         $html = '<template data-carve-abbreviations>*[A]: Able</template><p>A b</p>';
         $result = HtmlImporter::import($html);
-        $lost = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'field-unspellable'));
+        $lost = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'field-unspellable'));
         self::assertCount(1, $lost);
         self::assertSame('/children/1/children/0/value', $lost[0]->path);
         // C2-T-034 (carve#7524): the loss is reported and the nearest source is written.
@@ -51,7 +51,7 @@ final class ImportAbbreviationI02Test extends TestCase
     public function testRepeatedTermDrawsOneLossForItsTextField(): void
     {
         $result = HtmlImporter::import('<template data-carve-abbreviations>*[A]: Able</template><p>A A</p>');
-        $lost = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'field-unspellable'));
+        $lost = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'field-unspellable'));
         self::assertCount(1, $lost);
         self::assertSame('/children/1/children/0/value', $lost[0]->path);
     }
@@ -70,7 +70,7 @@ final class ImportAbbreviationI02Test extends TestCase
         $html = "<template data-carve-abbreviations>*[A]: Able\n\n*[B]: Bee</template>"
             . '<p>A<abbr title="Bee">B</abbr></p>';
         $result = HtmlImporter::import($html);
-        $lost = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'structure-unspellable'));
+        $lost = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'structure-unspellable'));
         self::assertCount(1, $lost);
         self::assertSame('/children/2/children/1', $lost[0]->path);
         [$status, $out, $err] = self::cli([], $html);

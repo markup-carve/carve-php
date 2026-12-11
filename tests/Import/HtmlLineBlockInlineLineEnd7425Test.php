@@ -24,7 +24,7 @@ final class HtmlLineBlockInlineLineEnd7425Test extends TestCase
         $result = self::read($html);
 
         self::assertSame("::: |\n" . $source . "\n:::\n", $result->source);
-        self::assertSame($codes, array_column($result->diagnostics, 'code'));
+        self::assertSame($codes, $result->codes());
     }
 
     /**
@@ -54,7 +54,7 @@ final class HtmlLineBlockInlineLineEnd7425Test extends TestCase
         $result = self::read("<a href=\"/u\" data-carve-ref=\"a b\" data-carve-ref-collapsed=\"\">a\nb</a>");
 
         self::assertSame("::: |\n[a][a b]\n[b][a b]\n:::\n\n[a b]: /u\n", $result->source);
-        self::assertSame(['import-carrier-ignored'], array_column($result->diagnostics, 'code'));
+        self::assertSame(['import-carrier-ignored'], $result->codes());
     }
 
     public function testKeepsTheFormOfTheCopyThatStillSpellsIt(): void
@@ -105,7 +105,7 @@ final class HtmlLineBlockInlineLineEnd7425Test extends TestCase
             foreach (self::bodies() as $body) {
                 foreach ($frames as [$before, $after]) {
                     $html = $before . $open . $body . $close . $after;
-                    self::assertNotContains('structure-unspellable', array_column(self::read($html)->diagnostics, 'code'), $html);
+                    self::assertNotContains('structure-unspellable', self::read($html)->codes(), $html);
                     $count++;
                 }
             }

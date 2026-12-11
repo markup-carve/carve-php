@@ -268,6 +268,6 @@ final class ReferenceHrefLoss7218Test extends TestCase
      */
     private static function entries(array $diagnostics): array
     {
-        return array_map(static fn ($entry): array => [$entry->code, $entry->path], $diagnostics);
+        return array_map(static fn ($entry): array => [$entry->code->value, $entry->path], $diagnostics);
     }
 }

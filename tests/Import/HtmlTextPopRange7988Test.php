@@ -48,7 +48,7 @@ final class HtmlTextPopRange7988Test extends TestCase
     {
         $ranges = [];
         foreach (Carve::importDocument($input, ...Opts::import(['from' => 'html']))->diagnostics as $diagnostic) {
-            if ($diagnostic->code === $code && $diagnostic->foreignType === $type) {
+            if ($diagnostic->code->value === $code && $diagnostic->foreignType === $type) {
                 $ranges[] = [$diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
             }
         }

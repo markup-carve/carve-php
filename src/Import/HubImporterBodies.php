@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Import\Hub\AlertQuotes;
 use MarkupCarve\Carve\Import\Hub\DjotCommentSpaces;
 use MarkupCarve\Carve\Import\Hub\GfmComments;
@@ -330,11 +331,11 @@ trait HubImporterBodies
         $authored = $format !== ImportFormat::Djot;
         $out = [];
         foreach ($diagnostics as $d) {
-            if ($d->code === 'import-whitespace-normalized' && !($authored && str_starts_with($d->message, Attrs::VALUE_REPORT))) {
+            if ($d->code->value === 'import-whitespace-normalized' && !($authored && str_starts_with($d->message, Attrs::VALUE_REPORT))) {
                 continue;
             }
-            $out[] = $d->range === null || !str_starts_with($d->code, 'import-') ? $d
-                : new Diagnostic($d->code, $d->severity, $d->channel, $d->message, $d->path, null, $d->file, $d->foreignType);
+            $out[] = $d->range === null || !str_starts_with($d->code->value, 'import-') ? $d
+                : new Diagnostic(new RecordCode($d->code->value), $d->severity, $d->channel, $d->message, $d->path, null, $d->file, $d->foreignType);
         }
 
         return $out;

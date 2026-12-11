@@ -50,7 +50,7 @@ final class DataLintParityTest extends TestCase
         try {
             $found = [];
             foreach (Carve::lint($source) as $finding) {
-                if ($finding->code === $rule) {
+                if ($finding->code->value === $rule) {
                     $found[] = $finding->path;
                 }
             }

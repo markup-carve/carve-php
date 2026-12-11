@@ -40,7 +40,7 @@ final class MultilineCommentLineTest extends TestCase
     {
         $result = Carve::formatWithDiagnostics($source);
         $this->assertSame($expected, $result->source);
-        $this->assertSame([], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+        $this->assertSame([], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
         $this->assertSame($expected, Carve::write(Carve::parse($source)));
     }
 
@@ -51,7 +51,7 @@ final class MultilineCommentLineTest extends TestCase
         $result = Carve::writeWithDiagnostics(Opts::doc($tree));
         $this->assertSame(
             ['field-unspellable /children/0/children/0/value'],
-            array_map(static fn ($d): string => $d->code . ' ' . $d->path, $result->diagnostics),
+            array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics),
         );
     }
 }

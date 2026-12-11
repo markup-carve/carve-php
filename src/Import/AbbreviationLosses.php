@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Writer\Kinds;
@@ -301,7 +302,9 @@ final class AbbreviationLosses
             }
             $this->reported[$path] = true;
             $this->losses[] = new Diagnostic(
-                'structure-unspellable',
+                new RecordCode(
+                    'structure-unspellable',
+                ),
                 Severity::Warning,
                 Channel::RenderLoss,
                 'Carve source cannot spell an abbreviation node here',
@@ -318,7 +321,9 @@ final class AbbreviationLosses
                 }
                 $this->reported[$path] = true;
                 $this->losses[] = new Diagnostic(
-                    'field-unspellable',
+                    new RecordCode(
+                        'field-unspellable',
+                    ),
                     Severity::Warning,
                     Channel::RenderLoss,
                     'Carve source cannot spell the value field of a text node here',

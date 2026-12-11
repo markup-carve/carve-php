@@ -38,7 +38,7 @@ final class Port7103Test extends TestCase
             static fn ($d): int => $d->range?->startOffset,
             array_values(array_filter(
                 Carve::lint($source),
-                static fn ($d): bool => $d->code === 'quote-fence-ends-the-quote-above',
+                static fn ($d): bool => $d->code->value === 'quote-fence-ends-the-quote-above',
             )),
         );
 

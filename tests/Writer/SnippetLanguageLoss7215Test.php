@@ -27,7 +27,7 @@ final class SnippetLanguageLoss7215Test extends TestCase
 
         self::assertSame("{\$x}: Hello{:de}\n\n{{ \$x }}\n", $result->source);
         self::assertCount(1, $result->diagnostics);
-        self::assertSame('field-unspellable', $result->diagnostics[0]->code);
+        self::assertSame('field-unspellable', $result->diagnostics[0]->code->value);
         self::assertSame('/children/0/children/0/value', $result->diagnostics[0]->path);
     }
 
@@ -42,7 +42,7 @@ final class SnippetLanguageLoss7215Test extends TestCase
         $result = Carve::writeWithDiagnostics($tree);
 
         self::assertCount(1, $result->diagnostics);
-        self::assertSame('field-unspellable', $result->diagnostics[0]->code);
+        self::assertSame('field-unspellable', $result->diagnostics[0]->code->value);
         self::assertSame('/children/1/children/0/value', $result->diagnostics[0]->path);
     }
 }

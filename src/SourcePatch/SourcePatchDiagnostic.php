@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\SourcePatch;
 
 use JsonSerializable;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 
 /**
  * A writer or parse diagnostic of a source patch result (C2-T-066): the patch form `{code, path, startOffset?, endOffset?,
@@ -14,7 +15,7 @@ use MarkupCarve\Carve\Diagnostics\ByteRange;
 final readonly class SourcePatchDiagnostic implements JsonSerializable
 {
     public function __construct(
-        public string $code,
+        public RecordCode $code,
         public string $path,
         public string $message,
         public ?ByteRange $range = null,
@@ -26,7 +27,7 @@ final readonly class SourcePatchDiagnostic implements JsonSerializable
      */
     public function jsonSerialize(): array
     {
-        $out = ['code' => $this->code, 'path' => $this->path, 'message' => $this->message];
+        $out = ['code' => $this->code->value, 'path' => $this->path, 'message' => $this->message];
         if ($this->range !== null) {
             $out['startOffset'] = $this->range->startOffset;
             $out['endOffset'] = $this->range->endOffset;

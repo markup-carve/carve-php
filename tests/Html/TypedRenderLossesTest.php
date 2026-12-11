@@ -214,7 +214,7 @@ final class TypedRenderLossesTest extends TestCase
         $result = Carve::renderWithDiagnostics("{{ a.crv }}\n", $options);
 
         self::assertSame(1, $calls);
-        self::assertSame('destination-denied', $result->diagnostics[0]->code);
+        self::assertSame('destination-denied', $result->diagnostics[0]->code->value);
         self::assertSame($this->engineOutput(), $result->jsonSerialize());
     }
 

@@ -101,7 +101,7 @@ final class DegradedLayoutTest extends TestCase
     {
         foreach (["> :: a\n> : b", '> | a |', ":: t\n: | a |\n\n  | b |"] as $input) {
             $codes = array_map(
-                static fn ($d): string => $d->code,
+                static fn ($d): string => $d->code->value,
                 Carve::renderWithDiagnostics($input, ...Opts::render(['profile' => 'comment']))->diagnostics,
             );
             self::assertSame(['profile-construct-degraded'], array_values(array_unique($codes)), $input);

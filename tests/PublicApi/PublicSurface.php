@@ -221,6 +221,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Ast\EditorTokenRole' => 'editor',
         'MarkupCarve\Carve\Diagnostics\Diagnostic' => 'result',
         'MarkupCarve\Carve\Diagnostics\DiagnosticCode' => 'result',
+        'MarkupCarve\Carve\Diagnostics\RecordCode' => 'result',
         'MarkupCarve\Carve\Diagnostics\Severity' => 'result',
         'MarkupCarve\Carve\Diagnostics\Channel' => 'result',
         'MarkupCarve\Carve\Diagnostics\Fidelity' => 'result',

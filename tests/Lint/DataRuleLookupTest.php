@@ -41,7 +41,7 @@ final class DataRuleLookupTest extends TestCase
         try {
             $actual = [];
             foreach (Carve::lint($source, Opts::of(['rules' => [$code => 'on']])) as $finding) {
-                if ($finding->code === $code) {
+                if ($finding->code->value === $code) {
                     $actual[] = [$finding->range?->startOffset, $finding->range?->endOffset, $finding->path];
                 }
             }

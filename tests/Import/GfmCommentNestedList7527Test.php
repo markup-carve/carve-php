@@ -51,7 +51,7 @@ final class GfmCommentNestedList7527Test extends TestCase
                     $input = $items . $gap . $comment . "\n\np\n";
                     $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
 
-                    self::assertNotContains('structure-unspellable', array_column($result->diagnostics, 'code'), $input);
+                    self::assertNotContains('structure-unspellable', $result->codes(), $input);
                     self::assertSame(1, preg_match_all('/%%%?\s+c/u', $result->source), $input);
                     self::assertSame($result->source, Carve::format($result->source), $input);
                 }

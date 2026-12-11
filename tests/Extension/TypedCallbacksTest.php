@@ -158,7 +158,7 @@ final class TypedCallbacksTest extends TestCase
         $result = Carve::renderWithDiagnostics(":y[a]\n", new Options(extensions: [$definition]));
 
         self::assertSame('<p>a</p>', $result->html);
-        self::assertContains('extension-renderer-failed', array_map(static fn ($entry): string => $entry->code, $result->diagnostics));
+        self::assertContains('extension-renderer-failed', array_map(static fn ($entry): string => $entry->code->value, $result->diagnostics));
         self::assertInstanceOf(Paragraph::class, Carve::parse(":y[a]\n", new Options(extensions: [$definition]))->children[0]);
     }
 
@@ -193,7 +193,7 @@ final class TypedCallbacksTest extends TestCase
         foreach ([$identity, $kept] as $transform) {
             $result = Carve::renderWithDocumentTransforms($source, [$transform], new Options(roundtrip: true));
             self::assertStringContainsString('<p data-carve-snippet="1:block:$x">Hello</p>', $result->html);
-            $codes = array_map(static fn ($diagnostic): string => $diagnostic->code, $result->diagnostics);
+            $codes = array_map(static fn ($diagnostic): string => $diagnostic->code->value, $result->diagnostics);
             self::assertNotContains('snippet-unexpanded-transform', $codes);
         }
     }
@@ -429,7 +429,7 @@ final class TypedCallbacksTest extends TestCase
             $engineDiagnostics,
             array_map(static fn ($d): array => $d->jsonSerialize(), $result->diagnostics),
         );
-        self::assertSame('extension-renderer-failed', $result->diagnostics[0]->code);
+        self::assertSame('extension-renderer-failed', $result->diagnostics[0]->code->value);
     }
 
     /**

@@ -20,12 +20,12 @@ final class TaskColumnAndImgFenceAltTest extends TestCase
             foreach (['-', '*', '1.', 'a)'] as $marker) {
                 $pad = str_repeat(' ', strlen($marker) + 1);
                 $input = $marker . ' [' . $mark . "] Another pending item\n\n" . $pad . "With additional content.\n";
-                $codes = array_map(static fn ($d): string => $d->code, Carve::lint($input));
+                $codes = array_map(static fn ($d): string => $d->code->value, Carve::lint($input));
                 $this->assertNotContains('list-item-body-below-content-column', $codes, json_encode($input) ?: '');
                 $this->assertSame(str_replace('[X]', '[x]', $input), Carve::format($input), json_encode($input) ?: '');
             }
         }
-        $codes = array_map(static fn ($d): string => $d->code, Carve::lint("- a\n\n b\n"));
+        $codes = array_map(static fn ($d): string => $d->code->value, Carve::lint("- a\n\n b\n"));
         $this->assertContains('list-item-body-below-content-column', $codes);
     }
 

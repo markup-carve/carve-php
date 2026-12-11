@@ -44,7 +44,7 @@ final class DocumentTransformTest extends TestCase
         $result = Carve::renderWithDocumentTransforms(Opts::doc($case['tree']), $transforms);
 
         self::assertSame($case['expected']['html'], $result->html);
-        $codes = array_map(static fn ($entry): string => $entry->code, $result->diagnostics);
+        $codes = array_map(static fn ($entry): string => $entry->code->value, $result->diagnostics);
         foreach ($case['expected']['diagnostics'] ?? [] as $code) {
             self::assertContains($code, $codes);
         }
@@ -112,7 +112,7 @@ final class DocumentTransformTest extends TestCase
         $result = Carve::renderWithDocumentTransforms($source, $transforms);
 
         self::assertSame(Carve::render(str_replace('Second paragraph.', 'Marked.', $source)), $result->html);
-        $failed = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'extension-transform-failed'));
+        $failed = array_values(array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'extension-transform-failed'));
         self::assertCount(1, $failed);
         self::assertSame('Document transform failed: broken.', $failed[0]->message);
     }

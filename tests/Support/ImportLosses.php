@@ -19,7 +19,7 @@ final class ImportLosses
         $codes = [];
         foreach ($result->diagnostics as $diagnostic) {
             if ($diagnostic->channel->value !== 'import-assessment') {
-                $codes[] = $diagnostic->code;
+                $codes[] = $diagnostic->code->value;
             }
         }
 

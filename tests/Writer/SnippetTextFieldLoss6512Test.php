@@ -26,7 +26,7 @@ final class SnippetTextFieldLoss6512Test extends TestCase
             $written = Carve::writeWithDiagnostics($tree);
 
             self::assertCount(1, $written->diagnostics);
-            self::assertSame('field-unspellable', $written->diagnostics[0]->code);
+            self::assertSame('field-unspellable', $written->diagnostics[0]->code->value);
             $path = $nested ? '/children/0/children/0/children/0/value' : '/children/0/children/0/value';
             self::assertSame($path, $written->diagnostics[0]->path);
         }
@@ -54,7 +54,7 @@ final class SnippetTextFieldLoss6512Test extends TestCase
 
         self::assertSame('{$x}: z' . "\n\n" . '{{ $x }}' . "\n", $written->source);
         self::assertCount(1, $written->diagnostics);
-        self::assertSame('structure-unspellable', $written->diagnostics[0]->code);
+        self::assertSame('structure-unspellable', $written->diagnostics[0]->code->value);
         self::assertSame('/children/0', $written->diagnostics[0]->path);
     }
 }

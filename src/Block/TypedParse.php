@@ -312,7 +312,7 @@ final readonly class TypedParse
             return $entries;
         }
         foreach ($entries as $at => $entry) {
-            if ($entry->code === 'duplicate-id') {
+            if ($entry->code->value === 'duplicate-id') {
                 array_splice($entries, $at, 0, $refused);
 
                 return $entries;

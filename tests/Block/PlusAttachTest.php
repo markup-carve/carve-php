@@ -74,7 +74,7 @@ final class PlusAttachTest extends TestCase
 
     public function testUpgradeLintSkipsLiteralPlusInFence(): void
     {
-        $codes = array_map(static fn ($d): string => $d->code, Carve::lint("```\n+\n```\n", Opts::of(['upgrade' => true])));
+        $codes = array_map(static fn ($d): string => $d->code->value, Carve::lint("```\n+\n```\n", Opts::of(['upgrade' => true])));
         $this->assertNotContains('deprecated-continuation-marker', $codes);
     }
 
@@ -101,7 +101,7 @@ final class PlusAttachTest extends TestCase
     {
         $paths = [];
         foreach (Carve::lint($input, Opts::of(['upgrade' => true])) as $diagnostic) {
-            if ($diagnostic->code === 'deprecated-continuation-marker') {
+            if ($diagnostic->code->value === 'deprecated-continuation-marker') {
                 $paths[] = $diagnostic->path;
             }
         }

@@ -166,7 +166,7 @@ final class TreeNumbersTest extends TestCase
             return $view;
         };
         $result = Carve::renderWithDocumentTransforms("Text.\n", [new DocumentTransform('number', new EngineViewTransform($set))]);
-        $failed = array_filter($result->diagnostics, static fn ($d): bool => $d->code === 'extension-transform-failed');
+        $failed = array_filter($result->diagnostics, static fn ($d): bool => $d->code->value === 'extension-transform-failed');
         $this->assertSame($fails, $failed !== []);
     }
 

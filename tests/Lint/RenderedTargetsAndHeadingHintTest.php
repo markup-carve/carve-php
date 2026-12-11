@@ -14,7 +14,7 @@ final class RenderedTargetsAndHeadingHintTest extends TestCase
 {
     public function testInlineFootnoteIdsAreTargets(): void
     {
-        $codes = array_map(static fn ($d): string => $d->code, Carve::lint("a ^[n] b\n\n[x](#fn1) [y](#fnref1) [z](#fn2)\n"));
+        $codes = array_map(static fn ($d): string => $d->code->value, Carve::lint("a ^[n] b\n\n[x](#fn1) [y](#fnref1) [z](#fn2)\n"));
 
         self::assertSame(['broken-fragment-link'], $codes);
     }
@@ -29,7 +29,7 @@ final class RenderedTargetsAndHeadingHintTest extends TestCase
 
     public function testMetadataKeyIsNoFragmentTarget(): void
     {
-        $codes = array_map(static fn ($d): string => $d->code, Carve::lint("a\n\n{#m}\n---yaml\nk: v\n---\n\n[x](#m)\n"));
+        $codes = array_map(static fn ($d): string => $d->code->value, Carve::lint("a\n\n{#m}\n---yaml\nk: v\n---\n\n[x](#m)\n"));
 
         self::assertSame(['broken-fragment-link'], $codes);
     }

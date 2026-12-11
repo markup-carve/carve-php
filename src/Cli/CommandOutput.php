@@ -58,7 +58,7 @@ trait CommandOutput
         $allowed = $options['allowLosses'] ?? [];
         $losses = array_values(array_filter(
             $export->diagnostics,
-            static fn (Diagnostic $d): bool => !in_array($d->code, is_array($allowed) ? $allowed : [], true),
+            static fn (Diagnostic $d): bool => !in_array($d->code->value, is_array($allowed) ? $allowed : [], true),
         ));
         $strictLoss = ($options['strictLosses'] ?? false) && $losses !== [];
         $limit = $options['maxLosses'] ?? 100;
@@ -377,7 +377,7 @@ trait CommandOutput
         $result = Carve::parseWithDiagnostics($source, $parseOptions);
         $unresolved = array_values(array_filter(
             $result->diagnostics,
-            static fn (Diagnostic $d): bool => str_starts_with($d->code, 'include-'),
+            static fn (Diagnostic $d): bool => str_starts_with($d->code->value, 'include-'),
         ));
         if ($unresolved !== []) {
             fwrite($err, "carve[include-unresolved]: {$display}: include did not expand\n");
@@ -612,7 +612,7 @@ trait CommandOutput
                 $chain[] = ($site['file'] ?? $display) . $at;
             }
             $suffix = $chain === [] ? '' : ' (included from ' . implode(' > ', $chain) . ')';
-            fwrite($out, $where . $finding->severity->value . ' ' . $finding->code . ' ' . $finding->message . $suffix . "
+            fwrite($out, $where . $finding->severity->value . ' ' . $finding->code->value . ' ' . $finding->message . $suffix . "
 ");
         }
 

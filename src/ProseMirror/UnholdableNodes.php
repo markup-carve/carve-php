@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Writer\WriteResult;
@@ -91,7 +92,9 @@ final class UnholdableNodes
         $this->removed[$parent][] = $index;
         sort($this->removed[$parent]);
         $this->losses[] = new Diagnostic(
-            'structure-unspellable',
+            new RecordCode(
+                'structure-unspellable',
+            ),
             Severity::Warning,
             Channel::RenderLoss,
             "Carve source cannot spell a $type node here",
@@ -187,7 +190,9 @@ final class UnholdableNodes
     private function withPath(Diagnostic $entry, string $path): Diagnostic
     {
         return new Diagnostic(
-            $entry->code,
+            new RecordCode(
+                $entry->code->value,
+            ),
             $entry->severity,
             $entry->channel,
             $entry->message,

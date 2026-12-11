@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 
 /**
  * Classify text attribute suffixes absorbed into values and empty text that leaves its slot.
@@ -20,7 +21,7 @@ trait WriteTextFieldShape
         $read = null;
         $diagnostics = $written->diagnostics;
         foreach ($diagnostics as $at => $entry) {
-            if ($entry->code !== 'structure-unspellable' || $entry->path === null) {
+            if ($entry->code->value !== 'structure-unspellable' || $entry->path === null) {
                 continue;
             }
             $owner = $this->nodeAt($tree, $entry->path);
@@ -42,7 +43,9 @@ trait WriteTextFieldShape
                 continue;
             }
             $diagnostics[$at] = new Diagnostic(
-                'field-unspellable',
+                new RecordCode(
+                    'field-unspellable',
+                ),
                 $entry->severity,
                 $entry->channel,
                 'Carve source cannot spell the value field of a text node here',
@@ -105,7 +108,7 @@ trait WriteTextFieldShape
     {
         $candidates = [];
         foreach ($written->diagnostics as $at => $entry) {
-            if ($entry->code !== 'field-unspellable' || $entry->path === null) {
+            if ($entry->code->value !== 'field-unspellable' || $entry->path === null) {
                 continue;
             }
             $end = strrpos($entry->path, '/');
@@ -137,7 +140,9 @@ trait WriteTextFieldShape
             $entry = $diagnostics[$at];
             $type = $ownerNode->type()->value;
             $diagnostics[$at] = new Diagnostic(
-                'structure-unspellable',
+                new RecordCode(
+                    'structure-unspellable',
+                ),
                 $entry->severity,
                 $entry->channel,
                 "Carve source cannot spell a $type node here",

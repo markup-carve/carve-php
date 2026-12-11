@@ -51,7 +51,7 @@ final class RubyPairTextPortTest extends TestCase
         $this->assertSame("漢(kan)字()\n", $result->source);
         $this->assertSame(
             [['structure-unspellable', '/children/0/children/0']],
-            array_map(static fn ($d): array => [$d->code, $d->path], $result->diagnostics),
+            array_map(static fn ($d): array => [$d->code->value, $d->path], $result->diagnostics),
         );
     }
 

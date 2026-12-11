@@ -85,7 +85,7 @@ final class LintClauseTest extends TestCase
         $actual = Carve::lint($source, Opts::of($options));
         foreach ($actual as $diagnostic) {
             if ($diagnostic->file !== null) {
-                $this->assertNotEmpty($diagnostic->includedBy, $case['id'] . ': ' . $diagnostic->code . ' has no includedBy (C2-T-020)');
+                $this->assertNotEmpty($diagnostic->includedBy, $case['id'] . ': ' . $diagnostic->code->value . ' has no includedBy (C2-T-020)');
             }
         }
         // An empty list without diagnosticsComplete constrains nothing (CC-3550): running the lint is the check.
@@ -106,7 +106,7 @@ final class LintClauseTest extends TestCase
             $entry = is_string($entry) ? ['code' => $entry] : $entry;
             $found = false;
             foreach ($actual as $index => $diagnostic) {
-                if (isset($used[$index]) || $diagnostic->code !== $entry['code']) {
+                if (isset($used[$index]) || $diagnostic->code->value !== $entry['code']) {
                     continue;
                 }
                 if ($this->matchesExpected($diagnostic, $entry, $case, $source)) {
@@ -119,7 +119,7 @@ final class LintClauseTest extends TestCase
             $this->assertTrue($found, $case['id'] . ': missing or mispositioned ' . $entry['code']);
         }
         foreach ($expected['notReported'] ?? [] as $code) {
-            $this->assertNotContains($code, array_map(static fn (Diagnostic $d): string => $d->code, $actual));
+            $this->assertNotContains($code, array_map(static fn (Diagnostic $d): string => $d->code->value, $actual));
         }
         if ($expected['diagnosticsComplete'] ?? false) {
             $this->assertCount(count($expected['diagnostics'] ?? []), $actual);
@@ -154,7 +154,7 @@ final class LintClauseTest extends TestCase
             return false;
         }
 
-        return self::catalogMessage($d->code, $d->message, $entry['messageWhen'] ?? null);
+        return self::catalogMessage($d->code->value, $d->message, $entry['messageWhen'] ?? null);
     }
 
     /**

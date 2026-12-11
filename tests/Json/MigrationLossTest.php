@@ -117,7 +117,7 @@ final class MigrationLossTest extends TestCase
 
         return array_map(
             static fn (Diagnostic $d): array => [
-                'code' => $d->code,
+                'code' => $d->code->value,
                 'severity' => $d->severity->value,
                 'channel' => $d->channel->value,
                 'path' => (string)$d->path,

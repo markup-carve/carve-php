@@ -37,7 +37,7 @@ final class FenceTitleSyntax6137Test extends TestCase
     #[DataProvider('openers')]
     public function testMessageUsesParsedOpenerParts(string $source, string $expected): void
     {
-        $found = array_values(array_filter(Carve::lint($source), static fn (Diagnostic $d): bool => $d->code === 'fence-title-syntax'));
+        $found = array_values(array_filter(Carve::lint($source), static fn (Diagnostic $d): bool => $d->code->value === 'fence-title-syntax'));
 
         self::assertCount(1, $found);
         self::assertStringContainsString($expected, $found[0]->message);

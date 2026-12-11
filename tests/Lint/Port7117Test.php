@@ -36,7 +36,7 @@ final class Port7117Test extends TestCase
     {
         $out = [];
         foreach (Carve::lint($source) as $diagnostic) {
-            if ($diagnostic->code === 'table-row-cell-count') {
+            if ($diagnostic->code->value === 'table-row-cell-count') {
                 $out[] = [$diagnostic->range?->startOffset, $diagnostic->message];
             }
         }
@@ -53,7 +53,7 @@ final class Port7117Test extends TestCase
     {
         $out = [];
         foreach (Carve::lint($source) as $diagnostic) {
-            if ($diagnostic->code === 'table-row-cell-count') {
+            if ($diagnostic->code->value === 'table-row-cell-count') {
                 $out[] = [$diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
             }
         }

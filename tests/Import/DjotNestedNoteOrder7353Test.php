@@ -43,7 +43,7 @@ final class DjotNestedNoteOrder7353Test extends TestCase
 
         self::assertSame($expected, $result->source);
         if (str_contains($input, '{.c}')) {
-            self::assertSame(['import-attribute-dropped'], array_map(static fn ($d): string => $d->code, $result->diagnostics));
+            self::assertSame(['import-attribute-dropped'], array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
         }
     }
 }

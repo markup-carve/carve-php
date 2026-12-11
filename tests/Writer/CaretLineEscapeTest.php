@@ -73,7 +73,7 @@ final class CaretLineEscapeTest extends TestCase
 
         $this->assertSame($expected, $written);
         $this->assertSame(Carve::render($source), Carve::render($written));
-        $codes = array_map(static fn ($d): string => $d->code, Carve::lint($written));
+        $codes = array_map(static fn ($d): string => $d->code->value, Carve::lint($written));
         $this->assertNotContains('unattached-caption', $codes);
     }
 }

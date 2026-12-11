@@ -18,6 +18,7 @@ use Djot\Node\Node;
 use Djot\Renderer\HtmlRenderer;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\ReferenceKeys;
@@ -358,7 +359,9 @@ final class DjotHtmlRenderer extends HtmlRenderer
     {
         if ($this->sink !== null) {
             $this->sink->losses[] = new Diagnostic(
-                'structure-unspellable',
+                new RecordCode(
+                    'structure-unspellable',
+                ),
                 Severity::Warning,
                 Channel::RenderLoss,
                 $message,

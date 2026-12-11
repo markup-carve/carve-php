@@ -91,7 +91,7 @@ final class Next2ParityTest extends TestCase
         $options = ['rules' => ['deprecated-cell-alignment' => 'on']];
 
         return array_map(
-            static fn ($d): array => [$d->code, $d->range?->startOffset, $d->range?->endOffset],
+            static fn ($d): array => [$d->code->value, $d->range?->startOffset, $d->range?->endOffset],
             Carve::lint($source, Opts::of($options)),
         );
     }

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Import;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
+use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\ImportTables;
 use SplObjectStorage;
@@ -179,7 +180,9 @@ final class ImportContext
         $start = $range['start'] ?? $node->sourceStart;
         $end = $range['end'] ?? $node->sourceEnd;
         $this->diagnostics[] = new Diagnostic(
-            $code,
+            new RecordCode(
+                $code,
+            ),
             $severity,
             Channel::RenderLoss,
             $message,

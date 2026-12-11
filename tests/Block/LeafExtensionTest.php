@@ -278,6 +278,6 @@ final class LeafExtensionTest extends TestCase
      */
     private static function codes(array $diagnostics): array
     {
-        return array_map(static fn (Diagnostic $d): string => $d->code, $diagnostics);
+        return array_map(static fn (Diagnostic $d): string => $d->code->value, $diagnostics);
     }
 }

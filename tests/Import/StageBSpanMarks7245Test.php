@@ -41,7 +41,7 @@ final class StageBSpanMarks7245Test extends TestCase
         $written = Carve::importDocument($html);
 
         self::assertSame($source, $written->source);
-        $codes = array_map(static fn ($entry): string => $entry->code, $written->diagnostics);
+        $codes = array_map(static fn ($entry): string => $entry->code->value, $written->diagnostics);
         self::assertNotContains('writer-refused', $codes);
     }
 

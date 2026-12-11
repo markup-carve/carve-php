@@ -171,7 +171,7 @@ final class ReadonlyRenderReachTest extends TestCase
         $html = "<ul>\n  <li>\n    <div class=\"line-block\">\n      <p>a<br>\nb</p>\n    </div>\n  </li>\n</ul>";
 
         $this->assertSame($html, $result?->html);
-        $this->assertSame(['unclosed-container-fence'], array_map(static fn ($entry): string => $entry->code, $result->diagnostics));
+        $this->assertSame(['unclosed-container-fence'], array_map(static fn ($entry): string => $entry->code->value, $result->diagnostics));
     }
 
     /**
@@ -204,7 +204,7 @@ final class ReadonlyRenderReachTest extends TestCase
         $this->assertSame("<p>a</p>\n<p># H</p>", $result->html);
         $this->assertSame(
             [['profile-construct-degraded', '/children/1/children/0'], ['profile-construct-degraded', '/children/2']],
-            array_map(static fn ($d): array => [$d->code, (string)$d->path], $result->diagnostics),
+            array_map(static fn ($d): array => [$d->code->value, (string)$d->path], $result->diagnostics),
         );
     }
 
@@ -226,7 +226,7 @@ final class ReadonlyRenderReachTest extends TestCase
                 ['profile-construct-degraded', '/children/1/children/2'],
                 ['profile-construct-degraded', '/children/2/children/1'],
             ],
-            array_map(static fn ($d): array => [$d->code, (string)$d->path], $result->diagnostics),
+            array_map(static fn ($d): array => [$d->code->value, (string)$d->path], $result->diagnostics),
         );
     }
 }

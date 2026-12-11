@@ -91,7 +91,7 @@ final class ParseFindingsTest extends TestCase
     public function testC2B111ParseFinding(string $source, array $expected): void
     {
         $got = array_map(
-            static fn (Diagnostic $d): array => [$d->code, (string)$d->path, $d->range?->startOffset, $d->range?->endOffset],
+            static fn (Diagnostic $d): array => [$d->code->value, (string)$d->path, $d->range?->startOffset, $d->range?->endOffset],
             Carve::parseWithDiagnostics($source)->diagnostics,
         );
         $this->assertSame($expected, $got);
@@ -112,7 +112,7 @@ final class ParseFindingsTest extends TestCase
         $source = "{id=\"foo\"}\np\n\n{id=\"foo\"}\nq";
         $diagnostics = Carve::parseWithDiagnostics($source)->diagnostics;
         $this->assertCount(1, $diagnostics);
-        $this->assertSame('duplicate-id', $diagnostics[0]->code);
+        $this->assertSame('duplicate-id', $diagnostics[0]->code->value);
         $this->assertSame([15, 23], [$diagnostics[0]->range?->startOffset, $diagnostics[0]->range?->endOffset]);
     }
 
@@ -122,7 +122,7 @@ final class ParseFindingsTest extends TestCase
         $options = ['includes' => ['resolver' => $resolver]];
         $diagnostics = Carve::parseWithDiagnostics("{#x}\np\n\n{{ a.crv }}\n", Opts::of($options))->diagnostics;
         $this->assertCount(1, $diagnostics);
-        $this->assertSame('duplicate-id', $diagnostics[0]->code);
+        $this->assertSame('duplicate-id', $diagnostics[0]->code->value);
         $this->assertSame('a.crv', $diagnostics[0]->file);
         $this->assertSame([1, 3], [$diagnostics[0]->range?->startOffset, $diagnostics[0]->range?->endOffset]);
     }

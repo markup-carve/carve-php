@@ -170,6 +170,6 @@ final class EditedSnippetCopiesTest extends TestCase
      */
     private static function shape(RenderResult $result): array
     {
-        return [$result->html, array_map(static fn (Diagnostic $d): array => [$d->code, $d->path], $result->diagnostics)];
+        return [$result->html, array_map(static fn (Diagnostic $d): array => [$d->code->value, $d->path], $result->diagnostics)];
     }
 }

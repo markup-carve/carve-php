@@ -20,7 +20,7 @@ final class ImportLossReviewTest extends TestCase
         $result = HtmlImporter::import($html);
         $ranges = [];
         foreach ($result->diagnostics as $diagnostic) {
-            if ($diagnostic->code === 'import-attribute-dropped') {
+            if ($diagnostic->code->value === 'import-attribute-dropped') {
                 $ranges[] = [$diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
             }
         }
@@ -37,7 +37,7 @@ final class ImportLossReviewTest extends TestCase
             . '<table><tr><td>cell</td></tr></table>after</a></p>';
         $ranges = [];
         foreach (HtmlImporter::import($html)->diagnostics as $diagnostic) {
-            if ($diagnostic->code === 'import-attribute-dropped') {
+            if ($diagnostic->code->value === 'import-attribute-dropped') {
                 $ranges[] = [$diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
             }
         }
@@ -51,7 +51,7 @@ final class ImportLossReviewTest extends TestCase
         self::assertSame('<https://a.test>' . "\n", $result->source);
         self::assertSame(
             [['field-unspellable', '/children/0/children/0/text']],
-            array_map(static fn ($entry): array => [$entry->code, $entry->path], $result->diagnostics),
+            array_map(static fn ($entry): array => [$entry->code->value, $entry->path], $result->diagnostics),
         );
     }
 
@@ -59,7 +59,7 @@ final class ImportLossReviewTest extends TestCase
     {
         foreach (['https://a.test' => 'https://a.test', 'mailto:a@b.org' => 'a@b.org', '#id' => '#id'] as $href => $text) {
             $html = '<p><a href="' . $href . '" data-carve-autolink>' . $text . '</a></p>';
-            $codes = array_map(static fn ($diagnostic): string => $diagnostic->code, HtmlImporter::import($html)->diagnostics);
+            $codes = array_map(static fn ($diagnostic): string => $diagnostic->code->value, HtmlImporter::import($html)->diagnostics);
             self::assertSame($href === '#id', in_array('structure-unspellable', $codes, true), $href);
         }
     }
@@ -70,7 +70,7 @@ final class ImportLossReviewTest extends TestCase
             . '</p></figcaption></figure><ul><li><img src="/z" alt="a&#10;- b"></li></ul>'
             . '<p><a href="#id" data-carve-autolink>#id</a></p>';
         $actual = array_map(
-            static fn ($diagnostic): array => [$diagnostic->code, $diagnostic->path],
+            static fn ($diagnostic): array => [$diagnostic->code->value, $diagnostic->path],
             HtmlImporter::import($html)->diagnostics,
         );
 

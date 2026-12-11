@@ -39,7 +39,7 @@ final class TableCellPrefixAndFenceLineTest extends TestCase
     {
         $found = [];
         foreach (Carve::lint($source) as $finding) {
-            if ($finding->code === 'table-row-attribute-as-cell') {
+            if ($finding->code->value === 'table-row-attribute-as-cell') {
                 $found[] = $finding->path;
             }
         }
@@ -51,7 +51,7 @@ final class TableCellPrefixAndFenceLineTest extends TestCase
         $messages = [];
         // CC-2041: past the footnote's content column the closer is still reported (carve#6585 A2).
         foreach (Carve::lint("x[^1]\n\n[^1]: ```\n  code\n        ```\n\nafter\n") as $finding) {
-            if ($finding->code === 'fence-closer-indented') {
+            if ($finding->code->value === 'fence-closer-indented') {
                 $messages[] = $finding->message;
             }
         }

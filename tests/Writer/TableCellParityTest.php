@@ -81,7 +81,7 @@ final class TableCellParityTest extends TestCase
 
         self::assertSame(
             ['field-unspellable'],
-            array_map(static fn ($d): string => $d->code, $result->diagnostics),
+            array_map(static fn ($d): string => $d->code->value, $result->diagnostics),
         );
         $this->expectException(CarveException::class);
         Carve::write(Carve::parse("| a %% c |\n+ z |\n"));
@@ -127,7 +127,7 @@ final class TableCellParityTest extends TestCase
                 ['field-unspellable', $cellPath . '/children/0/value'],
                 ['structure-unspellable', $cellPath . '/children/1'],
             ],
-            array_map(static fn ($d): array => [$d->code, $d->path], $result->diagnostics),
+            array_map(static fn ($d): array => [$d->code->value, $d->path], $result->diagnostics),
         );
     }
 

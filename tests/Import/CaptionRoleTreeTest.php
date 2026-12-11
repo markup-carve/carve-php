@@ -59,7 +59,7 @@ final class CaptionRoleTreeTest extends TestCase
         $result = HtmlImporter::import($html);
 
         $this->assertSame($source, $result->source);
-        $this->assertSame($losses, array_map(static fn (Diagnostic $d): string => $d->code . ' ' . $d->path, $result->diagnostics));
+        $this->assertSame($losses, array_map(static fn (Diagnostic $d): string => $d->code->value . ' ' . $d->path, $result->diagnostics));
         $this->assertSame($tree, TypedTree::json($result->tree));
     }
 }

@@ -162,7 +162,7 @@ final class PlatformAutolink01PortTest extends TestCase
         $codes = static function (array $rules): array {
             $out = [];
             foreach (Carve::lint("`@a` and `#1`\n", Opts::of(['platforms' => ['github'], 'rules' => $rules])) as $diagnostic) {
-                $out[] = $diagnostic->code;
+                $out[] = $diagnostic->code->value;
             }
 
             return $out;
@@ -184,7 +184,7 @@ final class PlatformAutolink01PortTest extends TestCase
         }
         $out = [];
         foreach (Carve::lint($source, Opts::of(['platforms' => ['github']])) as $diagnostic) {
-            if (!str_starts_with($diagnostic->code, 'platform-')) {
+            if (!str_starts_with($diagnostic->code->value, 'platform-')) {
                 continue;
             }
             $start = $diagnostic->range?->startOffset;
@@ -195,7 +195,7 @@ final class PlatformAutolink01PortTest extends TestCase
                 }
             }
             $text = substr($source, $start, $diagnostic->range?->endOffset - $start);
-            $out[] = [$diagnostic->code, $line + 1, $start - $starts[$line] + 1, $text];
+            $out[] = [$diagnostic->code->value, $line + 1, $start - $starts[$line] + 1, $text];
         }
 
         return $out;
