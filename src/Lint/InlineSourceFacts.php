@@ -183,11 +183,7 @@ final class InlineSourceFacts
     private function attributeMasks(string $source, Node $node, array $bounds, array &$masks): void
     {
         $limit = $bounds[1];
-        $children = Support::kids($node);
-        $last = $children !== [] ? end($children) : null;
-        $from = $last !== null ? (Support::bounds($last)[1] ?? $bounds[0]) : $bounds[0];
-        $allowEmpty = $node->type() === NodeType::Span || $node->type() === NodeType::InlineExtension;
-        $first = strpos($source, '{', $from);
+        $first = strpos($source, '{', $bounds[0]);
         if ($first === false || $first >= $limit) {
             return;
         }
@@ -197,6 +193,11 @@ final class InlineSourceFacts
 
             return;
         }
+        $children = Support::kids($node);
+        $last = $children !== [] ? end($children) : null;
+        $from = $last !== null ? (Support::bounds($last)[1] ?? $bounds[0]) : $bounds[0];
+        $allowEmpty = $node->type() === NodeType::Span || $node->type() === NodeType::InlineExtension;
+        $first = strpos($source, '{', $from);
         for ($at = $first; $at !== false && $at < $limit; $at = strpos($source, '{', $at + 1)) {
             $end = AttributeParser::read($source, $at, $limit, new Attrs(), $allowEmpty);
             if ($end < 0) {
