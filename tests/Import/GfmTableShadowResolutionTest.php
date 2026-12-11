@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Option\ImportFormat;
+use MarkupCarve\Carve\Option\PhpImport;
+use PHPUnit\Framework\TestCase;
+
+final class GfmTableShadowResolutionTest extends TestCase
+{
+    public function testRealDefinitionWinsOverParagraphContinuation(): void
+    {
+        $input = "Para\n    [^a|b]: fake\n\n[^a|b]: real\n\n| T[^a\\|b] |\n|---|\n";
+        $expected = "Para\n[^a%7Cb]: fake\n\n|= T[^a%7Cb] |\n\n[^a%7Cb]: real\n";
+        self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
+    }
+
+    public function testFencedDefinitionDoesNotShadow(): void
+    {
+        $input = "````\nx\n    [^a|b]: fake\n````\n\n[^a|b]: Real\n\n| T[^a\\|b] |\n|---|\n";
+        $expected = "```\nx\n    [^a|b]: fake\n```\n\n|= T[^a%7Cb] |\n\n[^a%7Cb]: Real\n";
+        self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
+    }
+
+    public function testUnresolvedPipeDoesNotBindEncodedLabel(): void
+    {
+        $input = "[^a%7Cb]: N\n\n| T[^a\\|b] |\n|---|\n";
+        $expected = "|= T\\[^a\\|b] |\n\n[^a%7Cb]: N\n";
+        self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
+    }
+}

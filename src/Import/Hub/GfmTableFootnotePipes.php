@@ -24,11 +24,11 @@ final class GfmTableFootnotePipes
         $shadows = str_contains($input, '    [^') || str_contains($input, "\t[^")
             ? new GfmTableShadows($input) : null;
         $decoded = null;
-        $resolves = static function (string $label) use ($input, &$decoded): bool {
+        $resolves = static function (string $label) use ($input, &$decoded): ?string {
             // A cell call whose decoded label names a definition resolves to it (carve#7386).
             $decoded ??= GfmTableNoteLabels::of($input);
 
-            return isset($decoded[GfmNotes::fold(str_replace('\\|', '|', $label))]);
+            return $decoded[GfmNotes::fold(str_replace('\\|', '|', $label))] ?? null;
         };
         $table = false;
         foreach ($lines as $index => $line) {
@@ -74,7 +74,7 @@ final class GfmTableFootnotePipes
     /**
      * @param string $line
      * @param array<string, bool> $definitions
-     * @param \Closure(string): bool $resolves
+     * @param \Closure(string): ?string $resolves
      * @param \Closure(string): ?string $shadowKey
      */
     private static function cell(string $line, array $definitions, Closure $resolves, Closure $shadowKey): string
@@ -84,11 +84,13 @@ final class GfmTableFootnotePipes
 
         return preg_replace_callback($pattern, static function (array $match) use ($definitions, $resolves, $shadowKey): string {
             $label = $match[2] ?? '';
-            $shadow = $label === '' ? null : $shadowKey($label);
+            $resolved = $label === '' ? null : $resolves($label);
+            $shadow = $label === '' || ($resolved !== null && !str_contains($resolved, '\\|'))
+                ? null : $shadowKey($label);
             if ($shadow !== null) {
                 return '[^' . $shadow . ']';
             }
-            if ($label === '' || isset($definitions[GfmNotes::fold($label)]) || $resolves($label)) {
+            if ($label === '' || isset($definitions[GfmNotes::fold($label)]) || $resolved !== null) {
                 return $match[0];
             }
 
