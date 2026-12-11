@@ -174,17 +174,16 @@ final class ImportContext
 
     private function firstSourceStart(HtmlNode $node, HtmlNode $scope): ?int
     {
-        if ($node->sourceStart >= 0 && $this->sourceStartWithinAncestors($scope, $node->sourceStart)) {
-            return $node->sourceStart;
-        }
+        $first = $node->sourceStart >= 0 && $this->sourceStartWithinAncestors($scope, $node->sourceStart)
+            ? $node->sourceStart : null;
         foreach ($node->children as $child) {
             $start = $this->firstSourceStart($child, $scope);
             if ($start !== null) {
-                return $start;
+                $first = min($first ?? $start, $start);
             }
         }
 
-        return null;
+        return $first;
     }
 
     private function sourceStartWithinAncestors(HtmlNode $node, int $start): bool
