@@ -8,17 +8,21 @@ use BackedEnum;
 use Closure;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\NodeRenderer;
+use MarkupCarve\Carve\Extension\StandardChoice;
+use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Include\ResolverBridge;
 use MarkupCarve\Carve\Option\Adapter;
 use MarkupCarve\Carve\Option\CodeBlockRenderer;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\Labels;
 use MarkupCarve\Carve\Option\OptionDefault;
 use MarkupCarve\Carve\Option\PhpRender;
 use MarkupCarve\Carve\Option\Platform;
@@ -91,13 +95,13 @@ final class CliOptions
         return new TypedOptions(
             adapter: $this->enum('adapter', Adapter::class),
             alignTables: $this->bool('alignTables'),
-            allowLosses: $this->strings('allowLosses'),
+            allowLosses: $this->lossCodes(),
             codeBlockRenderer: $this->codeBlockRenderer(),
             extensions: isset($this->raw['extensions']) ? array_values($validated->extensions) : OptionDefault::Unset,
             headingIds: $this->enum('headingIds', HeadingIds::class),
             headingShift: $this->int('headingShift'),
             includes: $this->includes(),
-            labels: $this->stringMap('labels'),
+            labels: $this->labels(),
             listTable: $this->bool('listTable'),
             maxLosses: $this->int('maxLosses'),
             maxNodes: array_key_exists('maxNodes', $this->raw) && $this->raw['maxNodes'] === null ? null : $this->int('maxNodes'),
@@ -154,7 +158,9 @@ final class CliOptions
     }
 
     /**
-     * Providers give their definitions, and a listed `carve.cite` takes the mode of a standard cite renderer (C2-X-058).
+     * Providers give their definitions; a listed catalog name with a standard renderer option (`mode`, `locale`)
+     * becomes the configured bundle, as the typed API spells it (C2-T-010, C2-X-058). A refused value stays a name,
+     * so the option check below refuses it.
      */
     private function expandExtensions(): void
     {
@@ -162,11 +168,11 @@ final class CliOptions
         if (!is_array($extensions)) {
             return;
         }
-        $cite = $this->citeMode();
         $list = [];
         foreach ($extensions as $item) {
-            if ($item === Citations::CITE && $cite !== null) {
-                array_push($list, ...Citations::standardDefinitions($cite));
+            $configured = is_string($item) ? $this->configured($item) : null;
+            if ($configured !== null) {
+                array_push($list, ...$configured);
             } elseif ($item instanceof ExtensionProvider) {
                 array_push($list, ...array_values($item->definitions()));
             } else {
@@ -176,16 +182,24 @@ final class CliOptions
         $this->raw['extensions'] = $list;
     }
 
-    private function citeMode(): ?CitationMode
+    /**
+     * @return array<\MarkupCarve\Carve\Extension\ExtensionDefinition>|null
+     */
+    private function configured(string $name): ?array
     {
-        $renderer = $this->map('renderers')[Citations::CITE] ?? null;
-        if ($renderer === 'standard') {
-            return CitationMode::Numbered;
+        $renderer = $this->map('renderers')[$name] ?? null;
+        if ($renderer === 'standard' && $name === Citations::CITE) {
+            return Citations::standardDefinitions(CitationMode::Numbered);
         }
-        $mode = is_array($renderer) && array_keys($renderer) === ['standard'] && is_array($renderer['standard'])
-            && array_keys($renderer['standard']) === ['mode'] ? $renderer['standard']['mode'] : null;
+        $setting = is_array($renderer) && array_keys($renderer) === ['standard'] && is_array($renderer['standard'])
+            ? $renderer['standard'] : [];
+        $mode = $setting['mode'] ?? null;
+        $locale = $setting['locale'] ?? null;
+        if (count($setting) !== 1 || !is_string($mode ?? $locale)) {
+            return null;
+        }
 
-        return is_string($mode) ? CitationMode::tryFrom($mode) : null;
+        return (new StandardChoice(is_string($mode) ? $mode : null, is_string($locale) ? $locale : null))->definitions($name);
     }
 
     /**
@@ -242,6 +256,25 @@ final class CliOptions
     }
 
     /**
+     * The codes were checked as render-loss codes with the option array.
+     *
+     * @return \MarkupCarve\Carve\Option\OptionDefault|list<\MarkupCarve\Carve\Diagnostics\DiagnosticCode>
+     */
+    private function lossCodes(): OptionDefault|array
+    {
+        $codes = $this->strings('allowLosses');
+
+        return $codes === OptionDefault::Unset ? $codes : array_map(DiagnosticCode::from(...), $codes);
+    }
+
+    private function labels(): Labels|OptionDefault
+    {
+        $map = $this->stringMap('labels');
+
+        return $map === OptionDefault::Unset ? $map : (new OptionArrays())->labelsOf($map);
+    }
+
+    /**
      * @return \MarkupCarve\Carve\Option\OptionDefault|array<string, string>
      */
     private function stringMap(string $name): OptionDefault|array
@@ -289,6 +322,9 @@ final class CliOptions
         return $value instanceof CodeBlockRenderer || $value instanceof Closure ? $value : null;
     }
 
+    /**
+     * A standard renderer option travels with its configured bundle in `extensions`.
+     */
     private function renderers(): Renderers|OptionDefault
     {
         if (!isset($this->raw['renderers'])) {
@@ -298,13 +334,9 @@ final class CliOptions
         foreach ($this->map('renderers') as $name => $renderer) {
             if ($renderer instanceof NodeRenderer || $renderer instanceof Closure) {
                 $byName[(string)$name] = $renderer;
-
-                continue;
+            } elseif ($renderer === 'standard') {
+                $byName[(string)$name] = new StandardRenderer();
             }
-            $setting = is_array($renderer) && is_array($renderer['standard'] ?? null) ? $renderer['standard'] : [];
-            $mode = $setting['mode'] ?? null;
-            $locale = $setting['locale'] ?? null;
-            $byName[(string)$name] = new StandardRenderer(is_string($mode) ? $mode : null, is_string($locale) ? $locale : null);
         }
 
         return new Renderers($byName);

@@ -105,7 +105,7 @@ final class Standard
      */
     private static function tabsDefinitions(string $name): array
     {
-        return Tabs::bundle()->definitions();
+        return Tabs::bundle()->withoutRenderers()->definitions();
     }
 
     /**
@@ -113,7 +113,7 @@ final class Standard
      */
     private static function tabDefinitions(string $name): array
     {
-        return [Tabs::bundle()->definitions()[0]];
+        return [Tabs::bundle()->withoutRenderers()->definitions()[0]];
     }
 
     /**

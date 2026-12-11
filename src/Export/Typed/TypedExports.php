@@ -10,6 +10,7 @@ use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\AnsiText;
 use MarkupCarve\Carve\Export\ExportOptionNames;
 use MarkupCarve\Carve\Export\ExportResult;
+use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Html\Profile;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -26,7 +27,7 @@ final class TypedExports
      * The plain-text or ANSI export with its losses. A tree without a parse is resolved again with the export's
      * options.
      */
-    public function text(Document $tree, ?TypedOptions $options, TypedTextTarget $target, bool $colors = true): ExportResult
+    public function text(Document $tree, ?TypedOptions $options, ExportTarget $target, bool $colors = true): ExportResult
     {
         $selected = (new OptionsConverter($options))->toSelectedArray();
         (new ExportOptionNames())->check($target->value, array_keys($selected));

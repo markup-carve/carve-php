@@ -263,9 +263,9 @@ Options: `smartTypography` (default `true`: the glyph of smart punctuation; `fal
 `strictLosses` (throw `Export\CarveExportError` with the `diagnostics` instead of returning a result that lost
 something) and `urlPolicy` (`['deny' => [...]]` or `['allow' => [...]]`; a denied destination is written empty and
 reported). `extensions` accepts the same registrations and bundles as `parse`. A registration can use
-`withExporter('markdown', $callback)`, `withExporter('plain', $callback)` or `withExporter('ansi', $callback)`.
-The callback receives the resolved readonly extension node and an `Export\ExportHost`; `$host->target` names the
-current target and `$host->fallback()` writes the node's core fallback through that target. An object implementing
+`withExporter(ExportTarget::Markdown, $callback)`, `ExportTarget::Plain` or `ExportTarget::Ansi` (the
+`Export\ExportTarget` enum). The callback receives the resolved readonly extension node and an `Export\ExportHost`;
+`$host->target` is the `ExportTarget` being written and `$host->fallback()` writes the node's core fallback through that target. An object implementing
 `Extension\NodeExporter` (`export(Node $node, ExportHost $host): string`) works in place of the closure. Its returned text replaces
 the fallback for that target. A target without a callback still writes the core fallback. An unknown option
 throws `CarveOptionError`.
@@ -411,6 +411,9 @@ assert(Carve::writeTo('html', $tree, null, $registry) === "<p>a</p>\n<p>b</p>");
 assert(Carve::writeTo('count', $tree, null, $registry) === '2');
 ```
 
+The `target` of `writeTo()` and of a registry stays a string, since a host may register its own targets; the
+built-in export targets are the values of `Export\ExportTarget`, which only the engine's exporters may register.
+
 ## Host helpers
 
 `Carve::plainText()` gives the plain text of a node or a node list of a tree (C2-H-143), the same text an extension
@@ -508,8 +511,9 @@ A renderer receives a `RenderHost` with exactly the members of C2-X-033: `blocks
 return a `Content` node (`blocks()` takes a list of `BlockContent`, `inlines()` of `InlineContent`; a node of the
 other kind throws `CarveOptionError`), `plainText($nodes)` the plain text, `attributes($node, AttributeMode::Block)` the filtered authored
 attributes of a node as `Attribute` pairs, `nextId($prefix, $writtenSuffixes)` a collision-free generated id, and the
-values `labels`, `profile`, `urlPolicy`, `mode`, `sourceLines`, `blockDepth` and `captioned`. The engine builds the
-host; a host never constructs one. In
+values `labels` (an `Option\Labels` with the defaults filled in: `$host->labels->tabsGroup`, and an extension's own
+labels under its qualified name in `$host->labels->extensions`), `profile`, `urlPolicy`, `mode`, `sourceLines`,
+`blockDepth` and `captioned`. The engine builds the host; a host never constructs one. In
 `mode: static` the engine uses the definition's `buildTimeRenderer`, and writes the fallback when there is none
 (C2-X-052). Document transforms (C2-X-053) run in order on a copy of the resolved tree: those of the registered
 definitions (`documentTransform`) in every render, then the `DocumentTransform` objects passed to

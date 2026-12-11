@@ -11,27 +11,31 @@ has any. `Bundle::merge(...)` combines bundles, and two claims of one name fail 
 Every name of the catalog can also be passed as a string in `extensions`. A name with a matcher, as
 `carve.codeGroup` or `carve.fencedRender.d2`, writes its fallback without a renderer. A name marked `transform`
 (C2-X-072), as `carve.headingPermalinks` or `carve.toc`, runs its document transform with its default options.
-Named `carve.tabs` accepts a host renderer option:
+`Tabs::bundle()` registers `carve.tab` and `carve.tabs` with the tabs renderer; its `TabsMode` argument picks the
+output:
 
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Tabs;
-use MarkupCarve\Carve\Option\Renderers;
-use MarkupCarve\Carve\Option\StandardRenderer;
+use MarkupCarve\Carve\Extension\TabsMode;
 use MarkupCarve\Carve\Options;
 
 $source = ":::: tabs\n::: tab \"First\"\nHello.\n:::\n::::\n";
-Carve::render($source, new Options(
-    extensions: [Tabs::bundle()],
-    renderers: new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')]),
-));
+Carve::render($source, new Options(extensions: [Tabs::bundle(TabsMode::Aria)]));
 ```
 
-`mode` defaults to `css`; `aria` writes a tablist with buttons and named panels. Both modes keep authored
-`role`, `aria-label` and `aria-labelledby` on the wrapper before generated defaults.
+`TabsMode::Css`, the default, writes radio controls; `TabsMode::Aria` writes a tablist with buttons and named panels.
+Both modes keep authored `role`, `aria-label` and `aria-labelledby` on the wrapper before generated defaults.
+`Tabs::bundle()->withoutRenderers()` registers the claims only, so each tab group writes its fallback.
+`CodeGroup::bundle(TabsMode::Aria)` switches code groups the same way.
 
-Named `carve.smartQuotes` takes `locale`, one of the 20 locales of its row with `en` the default, for the quote
-glyphs of smart typography: `new Renderers(['carve.smartQuotes' => new StandardRenderer(locale: 'de')])` (C2-X-075).
+`SmartQuotes::bundle('de')` takes one of the 20 locales of its row, `en` by default, for the quote glyphs of smart
+typography (C2-X-075). `Citations::bundle(CitationMode::AuthorDate)` picks the citation style (see
+[citations](#glossary-index-and-citations)). A render mode or locale is always a bundle argument; `StandardRenderer` takes none.
+
+`Option\Renderers` is keyed by claim name. `Extension\ClaimName` holds the name of every standard claim
+(`ClaimName::TOC` is `carve.toc`), so `new Renderers([ClaimName::TOC => new StandardRenderer()])` gives a named
+catalog extension its standard renderer and `new Renderers([ClaimName::TABS => $myRenderer])` replaces one.
 
 On the command line, `--extensions` registers named standard extensions on `render`, `ast`, `lint` and `fmt`, and
 `render` gives each its standard renderer; `--extension-options` sets the renderer options (C2-T-010):
@@ -162,11 +166,12 @@ $result = Carve::renderWithDocumentTransforms(
 ## Details and spoiler
 
 `Details::bundle()` claims `::: details "Title"` (`carve.details`, slots `summary` and `body`) and writes a native
-`<details>` with the title as `<summary>` (the `details` label, `Details`, without one). Static mode adds `open`
+`<details>` with the title as `<summary>` (the `carve.details` extension label, `Details`, without one). Static mode adds `open`
 unless the author wrote it.
 
 `Spoiler::bundle()` claims `:spoiler[text]` (`carve.spoiler`, a `<span class="spoiler">`) and `::: spoiler "Title"`
-(`carve.spoilerBlock`, a `<details class="spoiler">`). The inline node holds its content in `children`, which the
+(`carve.spoilerBlock`, a `<details class="spoiler">`; an untitled one reads the `carve.spoilerBlock` extension label,
+`Spoiler` by default). The inline node holds its content in `children`, which the
 renderer writes, and a copy in its fallback. Static mode reveals both: the span gains `spoiler-revealed`,
 and the block becomes a `<section class="spoiler spoiler-revealed">` headed by `<h3 class="spoiler-title">`.
 
@@ -248,7 +253,8 @@ Carve::render("\"Hi\" it's 'x'", new Options(extensions: [SmartQuotes::bundle('d
 Each of these bundles holds an inline matcher, a document transform that resolves the uses against the whole view
 (C2-X-053 to C2-X-055), and a renderer that writes the same core content in both channels. Pass the bundle in
 `extensions` and its `transforms()` to `renderWithDocumentTransforms()`. Without the transform every construct keeps
-its core reading.
+its core reading. `Citations::bundle()` carries its transform on the `carve.cite` definition, so a plain `render()`
+resolves citations too.
 
 ```php
 use MarkupCarve\Carve\Carve;

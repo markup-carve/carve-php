@@ -95,7 +95,7 @@ Class. An engine with reusable, validated options: every call of `Carve` (C2-T-0
 
 Class. Named, immutable options from the pinned 0.2 options table (C2-H-137). Engine services read it through the internal `OptionsConverter`.
 
-Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?CodeBlockRenderer $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `array $labels`, `bool $listTable`, `?int $maxDepth`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `Renderers $renderers`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `UrlPolicy $urlPolicy`, `bool $xrefDisplay`, `string $idPrefix`.
+Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?CodeBlockRenderer $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `Labels $labels`, `bool $listTable`, `?int $maxDepth`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `Renderers $renderers`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `UrlPolicy $urlPolicy`, `bool $xrefDisplay`, `string $idPrefix`.
 
 - `static defaults(): Options`
 - `withProfile(RenderProfile $profile): Options`
@@ -143,6 +143,12 @@ Fields: `string $name`, `string $value`.
 Class. Include resolver and limits; the legacy validator preserves the normative refusal paths.
 
 Fields: `IncludeResolver|Closure $resolver`, `?string $file`, `?int $depth`, `?int $bytes`, `?int $maxDiagnostics`.
+
+### `MarkupCarve\Carve\Option\Labels`
+
+Class. The generated accessible names and texts (C2-H-125). A null core label keeps the default of `options.json`; an extension reads its own labels from `$extensions` under its qualified name, as `carve.details` or `carve.spoilerBlock`.
+
+Fields: `?string $footnoteBacklink`, `?string $indexBackref`, `?string $tabsGroup`, `?string $codeGroup`, `?string $endnotes`, `?string $tocNav`, `?string $task`, `?string $admonitionNote`, `?string $admonitionTip`, `?string $admonitionWarning`, `?string $admonitionDanger`, `?string $admonitionInfo`, `?string $admonitionSuccess`, `?string $admonitionExample`, `?string $admonitionQuote`, `array $extensions`.
 
 ### `MarkupCarve\Carve\Option\OptionDefault`
 
@@ -256,9 +262,7 @@ Fields: `string $name`, `string $value`.
 
 ### `MarkupCarve\Carve\Option\StandardRenderer`
 
-Class. A standard extension renderer, optionally configured with a mode or locale.
-
-Fields: `?string $mode`, `?string $locale`.
+Class. The standard renderer of a catalog extension registered by name (C2-T-010). A render mode or locale is an argument of the extension's bundle: `Tabs::bundle(TabsMode::Aria)`, `CodeGroup::bundle(TabsMode::Aria)`, `Citations::bundle(CitationMode::AuthorDate)`, `SmartQuotes::bundle('de')`.
 
 ### `MarkupCarve\Carve\Option\UrlPolicy`
 
@@ -3291,7 +3295,7 @@ Class. The registration of an extension (C2-X-001, C2-X-002, C2-X-033): its qual
 - `withRenderer(NodeRenderer|Closure $renderer): ExtensionDefinition`: The same registration with a renderer.
 - `withoutRenderers(): ExtensionDefinition`: The same registration without its renderers, so its nodes write the fallback (C2-X-035).
 - `withBuildTimeRenderer(NodeRenderer|Closure $renderer): ExtensionDefinition`: Register the renderer used only in static mode (C2-X-052).
-- `withExporter(string $target, NodeExporter|Closure $exporter): ExtensionDefinition`: Register an exporter for one built-in target. Its output is trusted host text.
+- `withExporter(ExportTarget $target, NodeExporter|Closure $exporter): ExtensionDefinition`: Register an exporter for one export target. Its output is trusted host text.
 
 ### `MarkupCarve\Carve\Extension\Claim`
 
@@ -3302,6 +3306,10 @@ Class. What a matcher receives for the core node it claims (C2-X-007, C2-X-009, 
 - `divSourceOf(Node $div, string $name): BlockExtensionSource`: C2-X-024: the source record of a div inside the claimed node, as an extension node it becomes carries it.
 - `divAttrs(?Attributes $attrs): ?Attributes`: C2-X-024: the attributes of a named div without its name class.
 - `fallbackInlines(bool $bare = false): array`: The claimed inline content as a fallback can hold it: each core inline extension in it, at any depth, becomes the span the renderer writes for it (C2-X-022, C2-A-124). Empty for a claim of another form. `$bare` writes the span with only its `ext-NAME` class, as the glossary term of 0.1 does.
+
+### `MarkupCarve\Carve\Extension\ClaimName`
+
+Class. The claim names of the standard extensions, the keys of `Option\Renderers` and of a host renderer that replaces a standard one (C2-T-010, `data/extensions.json`). `Name` lists the catalog factories under their configuration names.
 
 ### `MarkupCarve\Carve\Extension\ClaimTransform`
 
@@ -3455,7 +3463,7 @@ Enum. The chip shape of `ColorSwatch::bundle()`.
 
 Class. The standard extensions `carve.tabs` and `carve.tab` (C2-X-039 to C2-X-048).
 
-- `static bundle(?TabsMode $mode = null): Bundle`: The registrations of `carve.tab` and `carve.tabs`; a mode adds the tabs renderer, null keeps the fallback.
+- `static bundle(TabsMode $mode = \MarkupCarve\Carve\Extension\TabsMode::Css): Bundle`: The registrations of `carve.tab` and `carve.tabs` with the tabs renderer in `$mode`; the static channel writes every panel. `Tabs::bundle()->withoutRenderers()` keeps the fallback.
 
 ### `MarkupCarve\Carve\Extension\DocumentTransform`
 
@@ -3652,6 +3660,14 @@ Enum. The configuration names of the extensions a host can switch on, as the fra
 Class. The current target's core fallback writer for a registered extension.
 
 - `fallback(): string`
+
+### `MarkupCarve\Carve\Export\ExportTarget`
+
+Enum. The export targets of the engine (carve-js `ExportTarget`): an extension registers an exporter for one with `ExtensionDefinition::withExporter()`, and `ExportHost::$target` names the one being written.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
 
 ### `MarkupCarve\Carve\Extension\ImgFence`
 

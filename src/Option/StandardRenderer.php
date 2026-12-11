@@ -4,17 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Option;
 
-use MarkupCarve\Carve\CarveOptionError;
-
 /**
- * A standard extension renderer, optionally configured with a mode or locale.
+ * The standard renderer of a catalog extension registered by name (C2-T-010). A render mode or locale is an argument
+ * of the extension's bundle: `Tabs::bundle(TabsMode::Aria)`, `CodeGroup::bundle(TabsMode::Aria)`,
+ * `Citations::bundle(CitationMode::AuthorDate)`, `SmartQuotes::bundle('de')`.
  */
 final readonly class StandardRenderer
 {
-    public function __construct(public ?string $mode = null, public ?string $locale = null)
-    {
-        if ($mode !== null && $locale !== null) {
-            throw new CarveOptionError('renderers', 'one standard renderer setting at a time');
-        }
-    }
 }

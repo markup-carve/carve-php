@@ -16,6 +16,7 @@ use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Export\AnsiExporter;
 use MarkupCarve\Carve\Export\CarveExportError;
 use MarkupCarve\Carve\Export\ExportHost;
+use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\Bundle;
@@ -61,8 +62,8 @@ final class ExtensionExportTest extends TestCase
     {
         $url = '//www.youtube.com/embed/dQw4w9WgXcQ?wmode=transparent';
         $definition = self::inline()
-            ->withExporter('markdown', static fn (TypedNode $node, ExportHost $host): string => '[YouTube](' . $url . ')')
-            ->withExporter('plain', static fn (TypedNode $node, ExportHost $host): string => $url);
+            ->withExporter(ExportTarget::Markdown, static fn (TypedNode $node, ExportHost $host): string => '[YouTube](' . $url . ')')
+            ->withExporter(ExportTarget::Plain, static fn (TypedNode $node, ExportHost $host): string => $url);
         $tree = Carve::parse('Watch :embed[YouTube].', Opts::of(['extensions' => [$definition]]));
 
         $this->assertSame("Watch YouTube.\n", (new MarkdownExporter())->export($tree)->output);
@@ -76,7 +77,7 @@ final class ExtensionExportTest extends TestCase
             (new PlainTextExporter())->export($tree, Opts::of(['extensions' => [new Bundle([$definition])]]))->output,
         );
         $this->assertSame("Watch YouTube.\n", (new AnsiExporter())->export($tree, Opts::of(['extensions' => [$definition]]))->output);
-        $otherVersion = self::inline()->withExporter('markdown', static fn (): string => 'wrong');
+        $otherVersion = self::inline()->withExporter(ExportTarget::Markdown, static fn (): string => 'wrong');
         $otherVersion = new ExtensionDefinition($otherVersion->name, '2', exporters: $otherVersion->exporters);
         $this->assertSame("Watch YouTube.\n", (new MarkdownExporter())->export($tree, Opts::of(['extensions' => [$otherVersion]]))->output);
     }
@@ -96,8 +97,8 @@ final class ExtensionExportTest extends TestCase
             ),
         );
         $definition = $definition
-            ->withExporter('markdown', static fn (TypedNode $node, ExportHost $host): string => '[YouTube](' . $url . ')')
-            ->withExporter('plain', static fn (TypedNode $node, ExportHost $host): string => $url);
+            ->withExporter(ExportTarget::Markdown, static fn (TypedNode $node, ExportHost $host): string => '[YouTube](' . $url . ')')
+            ->withExporter(ExportTarget::Plain, static fn (TypedNode $node, ExportHost $host): string => $url);
         $tree = Carve::parse(':youtube[dQw4w9WgXcQ]', Opts::of(['extensions' => [$definition]]));
 
         // carve#7068 (ruled): the `.` of a bare `www.` not after a letter or digit is escaped (CARVE-P11-060 U2).
@@ -108,7 +109,7 @@ final class ExtensionExportTest extends TestCase
 
     public function testBlockExportMayDelegateToTheCoreFallback(): void
     {
-        $definition = self::block()->withExporter('markdown', static function (TypedNode $node, ExportHost $host): string {
+        $definition = self::block()->withExporter(ExportTarget::Markdown, static function (TypedNode $node, ExportHost $host): string {
             return "Title\n\n" . $host->fallback();
         });
         $tree = Carve::parse("::: card\nDetails.\n:::\n", Opts::of(['extensions' => [$definition]]));
@@ -123,7 +124,7 @@ final class ExtensionExportTest extends TestCase
 
     public function testStrictLossesOnlyReportsThePathTheExporterWrites(): void
     {
-        $definition = self::block()->withExporter('markdown', static fn (): string => "Handled\n\n");
+        $definition = self::block()->withExporter(ExportTarget::Markdown, static fn (): string => "Handled\n\n");
         $tree = Carve::parse("::: card\n```=latex\n\\x\n```\n:::\n", Opts::of(['extensions' => [$definition]]));
         $this->assertSame("Handled\n", (new MarkdownExporter())->export($tree, Opts::of([
             'extensions' => [$definition],
@@ -137,6 +138,6 @@ final class ExtensionExportTest extends TestCase
     public function testExportRegistrationRejectsAnUnknownTarget(): void
     {
         $this->expectException(CarveOptionError::class);
-        self::inline()->withExporter('html', static fn (): string => 'x');
+        new ExtensionDefinition('carve.x', '1', exporters: ['html' => static fn (): string => 'x']);
     }
 }

@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\CitationMode;
 use MarkupCarve\Carve\Extension\Citations;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Include\IncludeResolver;
@@ -452,6 +453,7 @@ trait TreeOperations
         if (isset($options['extensions']) && is_array($options['extensions'])) {
             $list = [];
             $cite = self::citeMode($options['renderers'] ?? null);
+            $configured = is_array($options['renderers'] ?? null) ? array_keys(array_filter($options['renderers'], is_array(...))) : [];
             foreach ($options['extensions'] as $item) {
                 if ($item === Citations::CITE && $cite !== null) {
                     array_push($list, ...Citations::standardDefinitions($cite));
@@ -459,9 +461,13 @@ trait TreeOperations
                     continue;
                 }
                 if ($item instanceof ExtensionProvider) {
-                    foreach ($item->definitions() as $definition) {
-                        $list[] = $definition;
-                    }
+                    // A renderer option for the bundle's row: its catalog name expands to the configured bundle.
+                    $names = array_map(
+                        static fn (ExtensionDefinition $definition): string => $definition->name,
+                        array_values($item->definitions()),
+                    );
+                    $named = array_values(array_intersect($names, $configured))[0] ?? null;
+                    array_push($list, ...($named !== null ? [$named] : array_values($item->definitions())));
 
                     continue;
                 }

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Generated;
 use Closure;
 use LogicException;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Option\PhpImport;
 use MarkupCarve\Carve\Option\Platform;
@@ -125,10 +126,10 @@ final readonly class OptionsConverter
         $input = [
             'adapter' => $options->adapter->value,
             'rawHtml' => $options->rawHtml,
-            'labels' => $options->labels,
+            'labels' => (new OptionArrays())->labels($options->labels),
             'listTable' => $options->listTable,
             'strictLosses' => $options->strictLosses,
-            'allowLosses' => $options->allowLosses,
+            'allowLosses' => array_map(static fn (DiagnosticCode $code): string => $code->value, $options->allowLosses),
             'maxLosses' => $options->maxLosses,
         ];
         if ($options->maxNodes !== null) {
@@ -235,12 +236,12 @@ final readonly class OptionsConverter
         $input = [
             'adapter' => $o->adapter->value,
             'alignTables' => $o->alignTables,
-            'allowLosses' => $o->allowLosses,
+            'allowLosses' => array_map(static fn (DiagnosticCode $code): string => $code->value, $o->allowLosses),
             'codeBlockRenderer' => $o->codeBlockRenderer === null ? null : $o->codeBlockRenderer->render(...),
             'extensions' => $o->extensions,
             'headingIds' => $o->headingIds->value,
             'headingShift' => $o->headingShift,
-            'labels' => $o->labels,
+            'labels' => (new OptionArrays())->labels($o->labels),
             'listTable' => $o->listTable,
             'maxLosses' => $o->maxLosses,
             'mode' => $o->mode->value,

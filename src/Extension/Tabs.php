@@ -19,9 +19,10 @@ use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 final class Tabs
 {
     /**
-     * The registrations of `carve.tab` and `carve.tabs`; a mode adds the tabs renderer, null keeps the fallback.
+     * The registrations of `carve.tab` and `carve.tabs` with the tabs renderer in `$mode`; the static channel writes
+     * every panel. `Tabs::bundle()->withoutRenderers()` keeps the fallback.
      */
-    public static function bundle(?TabsMode $mode = null): Bundle
+    public static function bundle(TabsMode $mode = TabsMode::Css): Bundle
     {
         $tab = new ExtensionDefinition('carve.tab', '1', ['title', 'body'], parent: new ParentSlot('carve.tabs', 'tabs'));
         $tabs = new ExtensionDefinition(
@@ -30,8 +31,8 @@ final class Tabs
             ['tabs'],
             matcher: new Matcher(BlockExtensionForm::Div, 'tabs'),
             transform: new ClosureTransform(self::transform(...)),
-            renderer: $mode !== null ? new TabsRenderer($mode === TabsMode::Aria ? TabsView::Aria : TabsView::Css) : null,
-            buildTimeRenderer: $mode !== null ? new TabsRenderer(TabsView::Static) : null,
+            renderer: new TabsRenderer($mode === TabsMode::Aria ? TabsView::Aria : TabsView::Css),
+            buildTimeRenderer: new TabsRenderer(TabsView::Static),
         );
 
         return new Bundle([$tab, $tabs]);

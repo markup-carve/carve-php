@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Html;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveRenderError;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Option\PhpRender;
 use MarkupCarve\Carve\Options;
@@ -70,7 +71,7 @@ final class TypedRenderLossesTest extends TestCase
             'strict' => new Options(strictLosses: true),
             'shift' => new Options(headingShift: 2),
             'max one' => new Options(maxLosses: 1),
-            'allowed' => new Options(allowLosses: ['destination-denied']),
+            'allowed' => new Options(allowLosses: [DiagnosticCode::DestinationDenied]),
         ];
         $out = [];
         foreach ($places as $p => $place) {

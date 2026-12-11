@@ -6,9 +6,9 @@ namespace MarkupCarve\Carve\Test\Export;
 
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Export\ExportTarget;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\Typed\TypedExports;
-use MarkupCarve\Carve\Export\Typed\TypedTextTarget;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Corpus;
@@ -41,7 +41,7 @@ final class TypedExportResolveTest extends TestCase
         $doc = Carve::decodeTree((string)json_encode($json));
 
         $markdown = (new TypedExports())->markdown($doc, null);
-        $plain = (new TypedExports())->text($doc, null, TypedTextTarget::Plain);
+        $plain = (new TypedExports())->text($doc, null, ExportTarget::Plain);
 
         self::assertNotNull($markdown);
         self::assertNotNull($plain);
@@ -66,7 +66,7 @@ final class TypedExportResolveTest extends TestCase
         self::assertSame('/children/0/children/0', $result->diagnostics[1]->path);
 
         $wrapped = Carve::parse("{\$v .c}: X\n\na {{ \$v }}\n");
-        $text = (new TypedExports())->text($wrapped, new Options(profile: RenderProfile::Minimal), TypedTextTarget::Plain);
+        $text = (new TypedExports())->text($wrapped, new Options(profile: RenderProfile::Minimal), ExportTarget::Plain);
 
         self::assertNotNull($text);
         self::assertSame('/children/1/children/1', $text->diagnostics[0]->path);
@@ -176,7 +176,7 @@ final class TypedExportResolveTest extends TestCase
             $doc = Carve::decodeTree((string)json_encode($strip ? $this->stripped($json) : $json));
             $typed = $target === 'markdown'
                 ? (new TypedExports())->markdown($doc, $options)
-                : (new TypedExports())->text($doc, $options, TypedTextTarget::from($target));
+                : (new TypedExports())->text($doc, $options, ExportTarget::from($target));
             self::assertNotNull($typed, (string)$id);
             if ($this->assertEngineExportDigest($typed, (string)$id)) {
                 $taken++;
@@ -234,7 +234,7 @@ final class TypedExportResolveTest extends TestCase
         $doc = Carve::decodeTree((string)json_encode($tree));
 
         self::assertSame($markdown, (new MarkdownExporter())->write($doc));
-        $text = (new TypedExports())->text($doc, null, TypedTextTarget::Plain);
+        $text = (new TypedExports())->text($doc, null, ExportTarget::Plain);
         self::assertSame($plain, $text->output);
         self::assertSame($plainCodes, $text->codes());
     }

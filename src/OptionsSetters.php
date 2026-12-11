@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Extension\Standard;
+use MarkupCarve\Carve\Extension\StandardChoice;
+use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Option\Adapter;
@@ -18,7 +20,6 @@ use MarkupCarve\Carve\Option\RenderMode;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Option\RuleState;
 use MarkupCarve\Carve\Option\SoftBreak;
-use MarkupCarve\Carve\Option\StandardRenderer;
 use MarkupCarve\Carve\Option\UrlPolicy as UrlPolicyOption;
 use function in_array;
 use function is_array;
@@ -65,7 +66,7 @@ trait OptionsSetters
             return;
         }
         match ($name) {
-            'labels' => $this->labels = array_merge($this->labels, self::stringMap($name, $value)),
+            'labels' => $this->setLabels(self::stringMap($name, $value)),
             'symbols' => $this->symbols = self::stringMap($name, $value),
             'rules' => self::rules($value),
             'renderers' => $this->setRenderers($value),
@@ -232,6 +233,17 @@ trait OptionsSetters
     }
 
     /**
+     * C2-H-125: the 15 core labels and qualified extension labels; a misspelled core key is refused.
+     *
+     * @param array<string, string> $map
+     */
+    private function setLabels(array $map): void
+    {
+        $arrays = new OptionArrays();
+        $this->labels = array_merge($this->labels, $arrays->labels($arrays->labelsOf($map)));
+    }
+
+    /**
      * C2-H-205: a count.
      *
      * @param mixed $value
@@ -318,7 +330,7 @@ trait OptionsSetters
                 continue;
             }
             if ($renderer === 'standard' && (Standard::rendered($name) || Standard::definitions($name) !== null)) {
-                $validated[$name] = new StandardRenderer();
+                $validated[$name] = new StandardChoice();
 
                 continue;
             }
@@ -333,7 +345,7 @@ trait OptionsSetters
                 throw new CarveOptionError('renderers', 'invalid renderer ' . (string)$name);
             }
             $setting = $renderer['standard'][$option[0]];
-            $validated[$name] = $option[0] === 'mode' ? new StandardRenderer(mode: $setting) : new StandardRenderer(locale: $setting);
+            $validated[$name] = $option[0] === 'mode' ? new StandardChoice(mode: $setting) : new StandardChoice(locale: $setting);
         }
         $this->rendererOptions = $validated + self::registeredRenderers($validated);
     }
@@ -341,15 +353,15 @@ trait OptionsSetters
     /**
      * C2-X-072: a row that registers others, as `carve.glossary` does `carve.term`, gives each its standard renderer.
      *
-     * @param array<string, \MarkupCarve\Carve\Extension\NodeRenderer|\MarkupCarve\Carve\Option\StandardRenderer> $renderers
+     * @param array<string, \MarkupCarve\Carve\Extension\NodeRenderer|\MarkupCarve\Carve\Extension\StandardChoice> $renderers
      *
-     * @return array<string, \MarkupCarve\Carve\Option\StandardRenderer>
+     * @return array<string, \MarkupCarve\Carve\Extension\StandardChoice>
      */
     private static function registeredRenderers(array $renderers): array
     {
         $registered = [];
         foreach ($renderers as $name => $renderer) {
-            if (!$renderer instanceof StandardRenderer || $renderer->mode !== null || $renderer->locale !== null) {
+            if (!$renderer instanceof StandardChoice || $renderer->mode !== null || $renderer->locale !== null) {
                 continue;
             }
             foreach (Standard::definitions($name) ?? [] as $definition) {

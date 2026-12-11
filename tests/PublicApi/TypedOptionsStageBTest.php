@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Import\ImportLimitError;
 use MarkupCarve\Carve\LintResult;
 use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Option\Labels;
 use MarkupCarve\Carve\Option\PhpImport;
 use MarkupCarve\Carve\Option\Renderers;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -79,7 +80,7 @@ final class TypedOptionsStageBTest extends TestCase
         self::assertSame(RenderProfile::Article, $edited->profile);
         self::assertSame(2, (new OptionsConverter($edited))->toInternal()->headingShift);
         self::assertTrue((new OptionsConverter($edited))->toInternal()->rawHtml);
-        self::assertSame(Tables::OPTIONS['labels']['default'], $defaults->labels);
+        self::assertEquals(new Labels(), $defaults->labels);
         self::assertSame(Tables::OPTIONS['urlPolicy']['default'], (new OptionArrays())->urlPolicy($defaults->urlPolicy));
         $htmlImport = new Options(maxNodes: 25);
         self::assertSame(25, (new OptionsConverter($htmlImport))->toHtmlImportArray()['maxNodes']);
@@ -149,15 +150,15 @@ final class TypedOptionsStageBTest extends TestCase
 
     public function testRendererAndPhpImportCompanionsValidateTheirOwnFields(): void
     {
-        $renderers = new Renderers(['carve.tabs' => new StandardRenderer(mode: 'aria')]);
-        self::assertSame(['carve.tabs' => ['standard' => ['mode' => 'aria']]], (new OptionArrays())->renderers($renderers));
+        $renderers = new Renderers(['carve.toc' => new StandardRenderer()]);
+        self::assertSame(['carve.toc' => 'standard'], (new OptionArrays())->renderers($renderers));
         self::assertSame(ImportFormat::Markdown, (new PhpImport(
             from: ImportFormat::Markdown,
             preserveHeadingIds: ['published-id'],
         ))->from);
 
         try {
-            new Renderers(['carve.tabs' => new StandardRenderer(mode: 'invalid')]);
+            new Renderers(['carve.unknown' => new StandardRenderer()]);
             self::fail('expected an invalid renderer refusal');
         } catch (CarveOptionError $error) {
             self::assertSame('/renderers', $error->path);

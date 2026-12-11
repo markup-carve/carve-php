@@ -189,6 +189,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Option\HeadingIds' => 'entry',
         'MarkupCarve\Carve\Option\ImportFormat' => 'entry',
         'MarkupCarve\Carve\Option\Includes' => 'entry',
+        'MarkupCarve\Carve\Option\Labels' => 'entry',
         'MarkupCarve\Carve\Option\OptionDefault' => 'entry',
         'MarkupCarve\Carve\Option\PhpImport' => 'entry',
         'MarkupCarve\Carve\Option\PhpRender' => 'entry',
@@ -320,6 +321,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Extension\ExtensionProvider' => 'extension',
         'MarkupCarve\Carve\Extension\ExtensionDefinition' => 'extension',
         'MarkupCarve\Carve\Extension\Claim' => 'extension',
+        'MarkupCarve\Carve\Extension\ClaimName' => 'extension',
         'MarkupCarve\Carve\Extension\ClaimTransform' => 'extension',
         'MarkupCarve\Carve\Extension\NodeExporter' => 'extension',
         'MarkupCarve\Carve\Extension\NodeRenderer' => 'extension',
@@ -371,6 +373,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Extension\SvgSanitizeResult' => 'extension',
         'MarkupCarve\Carve\Extension\Name' => 'extension',
         'MarkupCarve\Carve\Export\ExportHost' => 'extension',
+        'MarkupCarve\Carve\Export\ExportTarget' => 'extension',
         'MarkupCarve\Carve\Extension\ImgFence' => 'extension',
     ];
 

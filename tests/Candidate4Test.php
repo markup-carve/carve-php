@@ -268,7 +268,8 @@ final class Candidate4Test extends TestCase
 
     public function testC2X032ResolutionVisitsOneViewOfAnExtensionNode(): void
     {
-        $result = Carve::renderWithDiagnostics(Opts::doc(self::TABS), ...Opts::render(['extensions' => [Tabs::bundle()]]));
+        $claimsOnly = Tabs::bundle()->withoutRenderers();
+        $result = Carve::renderWithDiagnostics(Opts::doc(self::TABS), ...Opts::render(['extensions' => [$claimsOnly]]));
         $this->assertStringContainsString('<h1 id="Head">Head</h1>', $result->html);
         $this->assertSame(1, substr_count($result->html, 'id="fnref1"'));
         $this->assertSame(1, substr_count($result->html, 'role="doc-backlink"'));
