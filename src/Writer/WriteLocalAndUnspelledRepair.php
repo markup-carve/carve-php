@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\AffectedLeaves;
@@ -343,8 +344,7 @@ trait WriteLocalAndUnspelledRepair
      *   that loses only nodes with no spelling and the paths it marked, whose groups `unspelledSettled()` may keep bare.
      * @param array{string, array<int, array{int, int, int, int, bool}>|null, array<int, true>|null}|null $form A source with its
      *   group ranges and the groups, by first block, that keep their range in it; the bare write is not made.
-     * @param array{string, array<int, array{int, int, int, int, bool}>}|null $localForm The local write and its groups,
-     *   whose read-back settles the groups it writes as the bare form does.
+     * @param array{string, array<int, array{int, int, int, int, bool}>}|null $localForm The local write and its groups.
      *
      * @return array{string, bool, bool, string|null} The source, whether a group lost a node or field, whether one
      *   refused, and the source where every lossy group takes its authored source (null unless each one reads back so).
@@ -367,7 +367,11 @@ trait WriteLocalAndUnspelledRepair
         $children = array_values($this->nodeRead->childList($tree));
         $document = $this->passesMirror($tree);
         $nodes = $document->children();
-        $settled ??= $this->passesSettled($tree, $layout, $options, $local, [$bare, $ranges], $localForm, $nodes);
+        $plainWrite = $layout === null && !isset($options['extensions']);
+        $read = fn (string $source): Document => $this->compare->read($source, $options);
+        $settled ??= $local !== null && $ranges !== null
+            ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
+            : $this->bareSettledGroups($tree, $plainWrite, $read, [$bare, $ranges], $localForm, $nodes);
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
         [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children, $options);
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];

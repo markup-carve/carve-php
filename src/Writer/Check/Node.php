@@ -583,15 +583,16 @@ final class Node
             $position = $node['pos'] ?? null;
             unset($node['pos']);
         }
-        foreach ($this->slotLists() as $name => $list) {
+        $lists = $this->slotLists();
+        // An empty node list has no slot, but the array form holds it, with the marks of a row a span fills (C2-W-145).
+        if ($this->read !== null && !isset($lists['children']) && !array_key_exists('children', $node) && $this->hasChildren()) {
+            $lists['children'] = [];
+        }
+        foreach ($lists as $name => $list) {
             $list = $name === 'children' ? $this->compared() : $list;
             $node[$name] = $name === 'caption' && count($list) === 1 && $list[0]->path === "{$this->path}/caption"
                 ? $list[0]->toArray()
                 : array_map(static fn (self $child): array => $child->toArray(), $list);
-        }
-        // An empty node list has no slot, but the array form holds it, with the marks of a row a span fills (C2-W-145).
-        if ($this->read !== null && !array_key_exists('children', $node) && $this->hasChildren()) {
-            $node['children'] = array_map(static fn (self $child): array => $child->toArray(), $this->compared());
         }
         if ($position !== null) {
             $node['pos'] = $position;

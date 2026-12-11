@@ -20,18 +20,20 @@ use MarkupCarve\Carve\Writer\SpanMarks;
 final class SpanMarkRows
 {
     /**
-     * @param array<string, array<array{0: \MarkupCarve\Carve\Ast\Node, 1: string}>> $rows The cells of each changed
-     *   row, marks added, by row path.
-     * @param array<string, true> $holders The paths of the changed rows and of every node above them.
+     * The cells of each changed row, marks added, by row path; empty where no table needs a mark.
+     *
+     * @var array<string, array<array{0: \MarkupCarve\Carve\Ast\Node, 1: string}>>
      */
-    private function __construct(public readonly array $rows, private readonly array $holders)
-    {
-    }
+    public readonly array $rows;
 
     /**
-     * The marked rows of `tree`, or null where no table needs a mark.
+     * The paths of the changed rows and of every node above them.
+     *
+     * @var array<string, true>
      */
-    public static function of(NodeRead $read, ReadonlyNode $tree): ?self
+    private readonly array $holders;
+
+    public function __construct(NodeRead $read, ReadonlyNode $tree)
     {
         $rows = [];
         $pending = [[$tree, '']];
@@ -54,17 +56,15 @@ final class SpanMarkRows
                 }
             }
         }
-        if ($rows === []) {
-            return null;
-        }
-        $holders = ['' => true];
+        $this->rows = $rows;
+        $holders = $rows === [] ? [] : ['' => true];
         foreach (array_keys($rows) as $row) {
             for ($path = (string)$row; $path !== '' && !isset($holders[$path]); $path = substr($path, 0, (int)strrpos($path, '/'))) {
                 $holders[$path] = true;
             }
         }
 
-        return new self($rows, $holders);
+        $this->holders = $holders;
     }
 
     /**

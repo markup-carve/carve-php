@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Value\Position;
-use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
 
@@ -27,48 +27,14 @@ trait WriteBareSettledGroups
     private function passesMirror(AstNode $tree): Node
     {
         $positions = $this->parsedSource === null;
+        $marks = new SpanMarkRows($this->nodeRead, $tree);
 
         return Node::mirrorReadonly(
             $tree,
             new ReadbackPrint(new ReadonlyInput(kinds: true, positions: $positions, nodeIds: false), written: true),
             '',
-            SpanMarkRows::of($this->nodeRead, $tree),
+            $marks->rows === [] ? null : $marks,
         );
-    }
-
-    /**
-     * The groups the passes keep as they stand in `bareForm`: those `unspelledSettled()` keeps where the local write
-     * lost only unspelled nodes (`local`), else those `bareSettledGroups()` settles from the read-back of `localForm`,
-     * or of the bare form without it.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, mixed> $options
-     * @param array{\MarkupCarve\Carve\Writer\WriteResult, array<string, mixed>}|null $local
-     * @param array{string, array<int, GroupRange>|null} $bareForm
-     * @param array{string, array<int, GroupRange>}|null $localForm
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
-     *
-     * @return array<int, true>
-     */
-    private function passesSettled(
-        AstNode $tree,
-        ?Layout $layout,
-        array $options,
-        ?array $local,
-        array $bareForm,
-        ?array $localForm,
-        array $nodes,
-    ): array {
-        [$bare, $ranges] = $bareForm;
-        if ($ranges === null) {
-            return [];
-        }
-        if ($local !== null) {
-            return $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges);
-        }
-
-        return $this->bareSettledGroups($tree, $layout, $options, [$bare, $ranges], $localForm ?? [$bare, $ranges], $nodes);
     }
 
     /**
@@ -99,32 +65,33 @@ trait WriteBareSettledGroups
      * escapes elsewhere keep a neighbor that misreads bare from taking the group in, as for a pass that reads it alone.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, mixed> $options
-     * @param array{string, array<int, GroupRange>} $bareForm The bare form and its groups.
-     * @param array{string, array<int, GroupRange>} $readForm The form to read back, the bare form or the local write.
+     * @param bool $plainWrite Whether the write has no layout and no extensions, whose groups the passes scope themselves.
+     * @param \Closure(string): \MarkupCarve\Carve\Ast\Node\Document $read The read-back of a whole form.
+     * @param array{string, array<int, GroupRange>|null} $bareForm The bare form and its groups.
+     * @param array{string, array<int, GroupRange>}|null $localForm The local write and its groups, read back in place of
+     *   the bare form where known.
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes The blocks of the passes' mirror of the tree.
      *
      * @return array<int, true>
      */
     private function bareSettledGroups(
         AstNode $tree,
-        ?Layout $layout,
-        array $options,
+        bool $plainWrite,
+        Closure $read,
         array $bareForm,
-        array $readForm,
+        ?array $localForm,
         array $nodes,
     ): array {
+        [$bare, $ranges] = $bareForm;
         $children = $this->nodeRead->childList($tree);
-        if ($layout !== null || isset($options['extensions']) || $this->inGroups || !array_is_list($children)) {
+        if ($ranges === null || !$plainWrite || $this->inGroups || !array_is_list($children)) {
             return [];
         }
         $paired = [];
         foreach (array_keys(Text::treePairOpeners($tree, [])) as $path) {
             $paired[(int)explode('/', (string)$path)[2]] = true;
         }
-        [$bare, $ranges] = $bareForm;
-        [$source, $readRanges] = $readForm;
+        [$source, $readRanges] = $localForm ?? [$bare, $ranges];
         $readAt = [];
         foreach ($readRanges as $range) {
             $readAt[$range[0]] = $range;
@@ -132,19 +99,19 @@ trait WriteBareSettledGroups
         $candidates = [];
         foreach ($ranges as $range) {
             $form = substr($bare, $range[2], $range[3] - $range[2]);
-            $read = $readAt[$range[0]] ?? null;
+            $within = $readAt[$range[0]] ?? null;
             if (
-                $read !== null && $read[1] === $range[1] && substr($source, $read[2], $read[3] - $read[2]) === $form
+                $within !== null && $within[1] === $range[1]
+                && substr($source, $within[2], $within[3] - $within[2]) === $form
                 && $this->settlesBare($children, $range, $form, $paired)
             ) {
-                $candidates[] = $read;
+                $candidates[] = $within;
             }
         }
         if ($candidates === []) {
             return [];
         }
-        $read = $this->compare->read($source, $options);
-        $readBlocks = $this->nodeRead->childList($read);
+        $readBlocks = $this->nodeRead->childList($read($source));
         $spans = $this->readBlockSpans($readBlocks);
         if ($spans === null) {
             return [];
