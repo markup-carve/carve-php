@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Writer\Check\WriterState;
+
 /**
  * @internal
  */
@@ -14,15 +16,15 @@ trait WriteAuthoredLeafLines
      * fallback compares its lines with (carve-js `authoredGroupReadsBack` after `authoredReadsBack`); null where a
      * read gives no block spans.
      *
-     * @param array<int, string> $lines The written group.
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w The group state, with its written lines.
      * @param string $authored The authored source of the group.
-     * @param array<string, mixed> $options
      *
      * @return array<int, string>|null
      */
-    private function authoredLeafLines(array $lines, string $authored, array $options): ?array
+    private function authoredLeafLines(WriterState $w, string $authored): ?array
     {
-        $written = implode("\n", $lines) . "\n";
+        $options = $w->options;
+        $written = implode("\n", $w->lines) . "\n";
         $authoredLayout = $this->compare->readWithLayout($authored, $options);
         $parsed = $this->compare->readWithLayout($written, $options);
         $from = $this->blockSpans($authoredLayout->layout);
