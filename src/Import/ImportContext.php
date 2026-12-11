@@ -203,10 +203,7 @@ final class ImportContext
 
     private function nextSourceStart(HtmlNode $node, int $after): ?int
     {
-        if ($node->sourceStart >= $after) {
-            return $node->sourceStart;
-        }
-        $next = null;
+        $next = $node->sourceStart >= $after ? $node->sourceStart : null;
         foreach ($node->children as $child) {
             $candidate = $this->nextSourceStart($child, $after);
             if ($candidate !== null) {

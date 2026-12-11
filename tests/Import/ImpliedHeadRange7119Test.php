@@ -38,6 +38,12 @@ final class ImpliedHeadRange7119Test extends TestCase
         self::assertSame([14, 30], $this->headRange('<html></head> <title>x</title>'));
     }
 
+    public function testBodyParagraphPrecedesALateBodyOpener(): void
+    {
+        $this->requireHtml5();
+        self::assertSame([6, 22], $this->headRange('<html><title>x</title><p>z</p><body id=a>'));
+    }
+
     public function testLateHeadContentExtendsPastAnInterveningSibling(): void
     {
         $this->requireHtml5();
