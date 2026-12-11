@@ -94,7 +94,7 @@ final class RenderState
      *
      * @var array<string, true>
      */
-    private const NEEDS_END = ['inline_footnote' => true];
+    private const NEEDS_END = ['inline_footnote' => true, 'footnote' => true];
 
     /**
      * @var array<int, \MarkupCarve\Carve\Node>
@@ -288,6 +288,7 @@ final class RenderState
             $this->placingDirective = null;
         }
         $body = Walk::bodyRanges($doc, $this->pos, $this->end);
+        $body = BodyNoteRanges::withoutDefinitions($body, $this->nodes, $this->end);
         $this->allAdmonitionIds($body);
         $this->allRefs($body);
         $this->nodes = [];
@@ -693,7 +694,7 @@ final class RenderState
             if ($id !== null) {
                 $key = Resolver::nfc($id);
                 if (!isset($this->xrefText[$key])) {
-                    $this->xrefText[$key] = $text . self::panelLetter($index);
+                    $this->xrefText[$key] = $text . PanelLetter::of($index);
                     if ($this->o->xrefDisplay) {
                         $caption = ClaimedFence::caption($child);
                         $this->xrefTitle[$key] = $caption instanceof Node ? self::captionTitle($caption) : '';
@@ -701,18 +702,6 @@ final class RenderState
                 }
             }
         }
-    }
-
-    private static function panelLetter(int $index): string
-    {
-        $out = '';
-        while ($index > 0) {
-            $index--;
-            $out = chr(97 + $index % 26) . $out;
-            $index = intdiv($index, 26);
-        }
-
-        return $out;
     }
 
     /**

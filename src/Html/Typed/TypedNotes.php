@@ -141,6 +141,7 @@ final class TypedNotes
         bool $placed = true,
     ) {
         $this->extensionView = $extensionView;
+        $this->extensionView?->declare($doc);
         $this->resolution = $resolution ?? new TypedResolution();
         foreach ($doc->children as $child) {
             if ($child instanceof Footnote) {
@@ -169,7 +170,7 @@ final class TypedNotes
         }
         foreach ($this->notes as $note) {
             if ($note instanceof Footnote) {
-                $this->titlesAndMarks([$note], true);
+                $this->titlesAndMarks([$note], true, true);
             } else {
                 $this->assign($note->children);
             }
@@ -281,10 +282,14 @@ final class TypedNotes
      *
      * @param array<object> $nodes
      * @param bool $marks
+     * @param bool $definitionRoot Whether this pass starts at a numbered note's definition.
      */
-    private function titlesAndMarks(array $nodes, bool $marks): void
+    private function titlesAndMarks(array $nodes, bool $marks, bool $definitionRoot = false): void
     {
         foreach ($nodes as $node) {
+            if ($node instanceof Footnote && !$definitionRoot) {
+                continue;
+            }
             [$attrs, $children] = $this->kidsOf($node);
             if (
                 $node instanceof Admonition && $node->title !== null && !$this->namedByAuthor($attrs)
@@ -380,7 +385,12 @@ final class TypedNotes
         }
         $this->scopes[] = $scope;
         try {
-            $this->scan($blocks, true);
+            foreach ($blocks as $block) {
+                $collecting = $this->collecting;
+                $this->collecting = $collecting && !$block instanceof Footnote;
+                $this->scan([$block], true);
+                $this->collecting = $collecting;
+            }
         } finally {
             array_pop($this->scopes);
         }

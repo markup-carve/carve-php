@@ -512,6 +512,10 @@ final class TypedViewResolver
     private function noteRefs(array $nodes): void
     {
         foreach ($nodes as $node) {
+            // Definitions inside expanded includes stand among their file's blocks, not in the body's note walk.
+            if ($node instanceof Footnote) {
+                continue;
+            }
             if ($node instanceof InlineFootnote) {
                 $this->notes[] = $node;
                 $this->results[$node] = count($this->notes);
