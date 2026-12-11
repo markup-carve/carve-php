@@ -109,30 +109,6 @@ parameters:
 			path: ../../src/Export/Exporter.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Export\\Markdown\:\:bodyAligns\(\) should return array\<int, mixed\> but returns array\<mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Export/Markdown.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\Export\\Markdown\:\:marker\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Export/Markdown.php
-
-		-
-			message: '#^Parameter \#2 \$array of function implode expects array\<string\>, array given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Export/Markdown.php
-
-		-
-			message: '#^Parameter \#3 \$subject of function preg_replace expects array\<float\|int\|string\>\|string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Export/Markdown.php
-
-		-
 			message: '#^Parameter \#1 of closure expects array\<MarkupCarve\\Carve\\Node\>, list given\.$#'
 			identifier: argument.type
 			count: 1
