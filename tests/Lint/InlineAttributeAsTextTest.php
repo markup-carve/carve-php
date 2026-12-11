@@ -23,6 +23,8 @@ final class InlineAttributeAsTextTest extends TestCase
             'code boundary' => ['`[x`]{#café}', []],
             'formed attribute value' => ['*x*{title="["} ]{#?}', []],
             'formed attribute value in quote' => ['> *x*{title="["} ]{#?}', []],
+            'attributed paragraph with invalid inline block' => ["{#p}\n[x]{bad {#a}", ['inline-attribute-as-text']],
+            'unquoted value contains a brace' => ['*x*{title=[{x=y}{#?}', ['inline-attribute-as-text']],
             'nested link host' => ['[a [b](u)](dest){#café}', ['inline-attribute-as-text']],
             'bracket across lines' => ["[first\nsecond]{#café}", ['inline-attribute-as-text']],
             'empty attribute block' => ['[a]{}', []],

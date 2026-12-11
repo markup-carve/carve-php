@@ -70,6 +70,35 @@ final class InlineSourceFacts
     ];
 
     /**
+     * @var array<string, true>
+     */
+    private const ATTRIBUTE_HOSTS = [
+        'autolink' => true,
+        'code' => true,
+        'comment' => true,
+        'critic_comment' => true,
+        'delete' => true,
+        'emphasis' => true,
+        'footnote_ref' => true,
+        'highlight' => true,
+        'image' => true,
+        'inline_extension' => true,
+        'inline_footnote' => true,
+        'insert' => true,
+        'link' => true,
+        'literal_inline' => true,
+        'math' => true,
+        'reference' => true,
+        'span' => true,
+        'strike' => true,
+        'strong' => true,
+        'subscript' => true,
+        'superscript' => true,
+        'symbol' => true,
+        'underline' => true,
+    ];
+
+    /**
      * @param array<int, \stdClass> $lines
      */
     public function populate(array $lines): void
@@ -138,7 +167,7 @@ final class InlineSourceFacts
                 continue;
             }
             $type = $node->type()->value;
-            if (($node->attrs ?? null) !== null) {
+            if (isset(self::ATTRIBUTE_HOSTS[$type]) && ($node->attrs ?? null) !== null) {
                 $this->attributeMasks($source, $bounds, $masks);
             }
             if (isset(self::OPAQUE[$type])) {
@@ -174,16 +203,24 @@ final class InlineSourceFacts
      */
     private function attributeMasks(string $source, array $bounds, array &$masks): void
     {
-        $end = $bounds[1];
-        $raw = substr($source, $bounds[0], $end - $bounds[0]);
-        $length = strlen($raw);
-        for ($at = strrpos($raw, '{'); $at !== false;) {
-            $start = $bounds[0] + $at;
-            if (AttributeParser::read($source, $start, $end, new Attrs(), false) === $end) {
-                $masks[] = [$start, $end];
-                $end = $start;
+        $limit = $bounds[1];
+        for ($at = strpos($source, '{', $bounds[0]); $at !== false && $at < $limit; $at = strpos($source, '{', $at + 1)) {
+            $end = AttributeParser::read($source, $at, $limit, new Attrs(), false);
+            if ($end < 0) {
+                continue;
             }
-            $at = $at > 0 ? strrpos($raw, '{', $at - $length - 1) : false;
+            while (($source[$end] ?? '') === '{') {
+                $next = AttributeParser::read($source, $end, $limit, new Attrs(), false);
+                if ($next < 0) {
+                    break;
+                }
+                $end = $next;
+            }
+            if ($end === $limit) {
+                $masks[] = [$at, $limit];
+
+                return;
+            }
         }
     }
 
