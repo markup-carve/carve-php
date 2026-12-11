@@ -138,8 +138,12 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
 16. **Enum fields.** Closed string fields of the tree are backed enums from `MarkupCarve\Carve\Ast\Enum`: `dir` is a
     `Dir`, table `align` a `TableAlign`, a comment `form` a `CommentForm`, a reference `refForm` a `RefForm`, and so
     on. Write `$node->dir === Dir::Rtl` instead of `$node->dir === 'rtl'`, or `$node->dir?->value` for the string, and
-    pass cases to constructors. `TreeChange::$nodeType` and `LocatedNode::$type` are `NodeType` cases, and
-    `Carve::NODE_TYPES` lists `NodeType` cases. `nodeId()` is gone; read `$node->id`. AST JSON is unchanged.
+    pass cases to constructors. `TreeChange::$nodeType` and `LocatedNode::$type` are `NodeType` cases.
+    `Carve::NODE_TYPES` is gone: its lists are `NodeType::BLOCK` and `NodeType::INLINE`. `Carve::SPEC_VERSION` is
+    the version string instead of an array, and the pinned commit is `Carve::SPEC_COMMIT`:
+    `Carve::SPEC_VERSION['commit']` becomes `Carve::SPEC_COMMIT`, and
+    `in_array(NodeType::Text, Carve::NODE_TYPES['inline'], true)` becomes
+    `in_array(NodeType::Text, NodeType::INLINE, true)`. `nodeId()` is gone; read `$node->id`. AST JSON is unchanged.
 17. **Command line flags.** The command line takes exactly the flags of `spec/data/cli.json` and the engine flags it
     lists for carve-php (C2-T-003). `carve format` is gone; use `carve fmt`. `--tree` is gone; use `carve ast`, which
     takes the same `--positions` and `--no-positions`. `carve --version` still prints `carve-php X.Y.Z`, the form

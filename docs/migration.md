@@ -287,10 +287,12 @@ is now a readonly `Document`, or a readonly `Ast\Node` where 0.2.0 took any node
 | `assessTablePreservation(Node, TableTarget\|string, array)` | `assessTablePreservation(Document, TableTarget, ?Options, ?TablePreservationOptions)`; `maxDiagnostics`, `strictPreservation` and `useColors` move to the companion |
 | `renderWithTablePreservation(Node\|string, TableTarget\|string, array)` | `renderWithTablePreservation(Document\|string, TableTarget, ?Options, ?TablePreservationOptions)` |
 
-Beyond the calls of C2-T-005, `Carve` keeps `SPEC_VERSION`, `NODE_TYPES`, `version()`, `headingId()`,
+Beyond the calls of C2-T-005, `Carve` keeps `SPEC_VERSION`, `version()`, `headingId()`,
 `includeRegion()`, `plainText()`, `tableGrid()`, `safeCodeFence()`, `writers()`, `writeTo()`,
 `createEditorSession()` and `renderWithDocumentTransforms()`, which
-carve-js and carve-rs offer too. `lint()` keeps one call for source and a `PreparedLint` handle, as the specification
+carve-js and carve-rs offer too. `SPEC_VERSION` is the version string (`'0.2'`) and `SPEC_COMMIT` the pinned
+commit, the two fields of the carve-js `SPEC_VERSION` record. The node type lists of carve-js `NODE_TYPES` are
+`NodeType::BLOCK` and `NodeType::INLINE`. `lint()` keeps one call for source and a `PreparedLint` handle, as the specification
 lists it; options passed with a handle throw `CarveOptionError` because they belong to `prepareLint()`.
 
 ### `CarveEngine`
