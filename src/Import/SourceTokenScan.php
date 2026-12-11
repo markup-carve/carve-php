@@ -250,7 +250,7 @@ final class SourceTokenScan
     {
         if (preg_match('/^<([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
             $tag = strtolower($name[1]);
-            if (isset(self::TABLE_CHILD[$tag]) && !$this->hasOpen('table')) {
+            if (isset(self::TABLE_CHILD[$tag]) && !$this->hasOpen('table') && $this->isHtmlTextContext()) {
                 return null;
             }
             if ($tag === 'head' && $this->hasOpen('table') && !$this->hasOpen('template')) {
