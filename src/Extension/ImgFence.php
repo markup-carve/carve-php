@@ -21,12 +21,15 @@ use function strlen;
  */
 final class ImgFence
 {
-    public static function bundle(): Bundle
+    /**
+     * The fence languages default to `img` and `image`.
+     */
+    public static function bundle(string ...$languages): Bundle
     {
         return new Bundle(array_map(
             static fn (string $language): ExtensionDefinition => self::definition($language)
                 ->withRenderer(new ClosureRenderer(self::render(...)))->withBuildTimeRenderer(new ClosureRenderer(self::render(...))),
-            ['img', 'image'],
+            $languages === [] ? ['img', 'image'] : array_values($languages),
         ));
     }
 
@@ -96,20 +99,15 @@ final class ImgFence
         );
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function transform(Claim $claim): ?TypedNode
+    private static function transform(Claim $claim): ?TypedNode
     {
         return (new FenceExtension('carve.imgFence.' . $claim->name, 'image/svg+xml'))->of($claim);
     }
 
     /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     *
      * @throws \RuntimeException
      */
-    public static function render(TypedNode $node, RenderHost $host): Element
+    private static function render(TypedNode $node, RenderHost $host): Element
     {
         $first = $node instanceof BlockExtension ? $node->payload[0] ?? null : null;
         $payload = $first === null ? null : json_decode($first->value->json, false, 512, JSON_THROW_ON_ERROR);

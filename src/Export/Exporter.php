@@ -26,6 +26,7 @@ use MarkupCarve\Carve\Html\RenderState;
 use MarkupCarve\Carve\Html\Social;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Include\Expander;
+use MarkupCarve\Carve\Json\TypedNodeMap;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Resolve\Facts;
@@ -301,9 +302,7 @@ final class Exporter
             return $fallback();
         }
 
-        $host = new ExportHost($this->target, $fallback, $this->texts);
-
-        return $exporter->export($host->typedMap()->typed($node), $host);
+        return $exporter->export((new TypedNodeMap($this->texts))->typed($node), new ExportHost($this->target, $fallback));
     }
 
     /**

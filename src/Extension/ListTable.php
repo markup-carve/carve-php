@@ -57,10 +57,7 @@ final class ListTable
         ]);
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function transform(Claim $claim): ?BlockExtension
+    private static function transform(Claim $claim): ?BlockExtension
     {
         $div = $claim->typedNode();
         if ($claim->form !== BlockExtensionForm::Div || !$div instanceof Div) {
@@ -153,10 +150,7 @@ final class ListTable
         return $text->value === '^' || $text->value === '<' ? $text->value : null;
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function render(TypedNode $node, RenderHost $host): OutputNode
+    private static function render(TypedNode $node, RenderHost $host): OutputNode
     {
         if (!$node instanceof BlockExtension) {
             return new Fragment();

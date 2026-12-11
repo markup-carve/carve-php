@@ -274,6 +274,22 @@ These changes land with the freeze of the extension host in 0.2.1.
   // After
   new Fragment([$host->blocks($node->children), $host->inlines([$titleText])]);
   ```
+- **Internal helpers left the public extension classes.** Methods that were public but marked `@internal` are now
+  private or moved to internal classes, so the frozen surface no longer lists them: the render and transform methods
+  of `CodeCallouts`, `CodeGroup`, `ColorSwatch`, `FencedRender`, `Glossary`, `ImgFence`, `IndexTerms`, `ListTable`,
+  `MathBlock` and `Spoiler`; `Details::definition()`, `container()`, `attrs()`, `disclosure()` and
+  `titledFallback()`; `FencedRender::source()` and `bareFallback()`; `ExportHost::typedMap()` (the `ExportHost`
+  constructor no longer takes `texts`); `TablePreservationOptions::toArray()`; `QuoteGlyphs::toArray()` and
+  `ClaimSource::fromRecord()` (see above). Register the bundles instead. `ImgFence::bundle()` takes the fence
+  languages, which replaces building the definitions from `ImgFence::definition()` and `ImgFence::render()`:
+
+  ```php
+  // Before
+  new Bundle([ImgFence::definition('svg')->withRenderer(new ClosureRenderer(ImgFence::render(...)))]);
+
+  // After
+  ImgFence::bundle('svg');
+  ```
 - **`Ast\Enum\CitationMode` is `Ast\Enum\CitationForm`.** The AST field `Citation::$mode` (`AuthorInText`,
   `SuppressAuthor`) keeps its cases under the new name, so it no longer shares a short name with the render style
   `Extension\CitationMode` (`Numbered`, `AuthorDate`) that `Citations::bundle()` takes:

@@ -28,13 +28,13 @@ final class MathBlock
         $render = static fn (TypedNode $node, RenderHost $host): OutputNode => self::open(
             $node,
             $host,
-            new Text('\\[' . FencedRender::source($node) . '\\]'),
+            new Text('\\[' . FenceExtension::source($node) . '\\]'),
         );
         // C2-X-086: the build output is host HTML the host vouches for.
         $static = $build === null ? null : static fn (TypedNode $node, RenderHost $host): OutputNode => self::open(
             $node,
             $host,
-            new Raw($build(FencedRender::source($node), true)),
+            new Raw($build(FenceExtension::source($node), true)),
         );
 
         return new Bundle([
@@ -62,10 +62,7 @@ final class MathBlock
         return new Element('div', $host->attributes($node->withAttrs($decorated), AttributeMode::Block), [$body]);
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function transform(Claim $claim): ?TypedNode
+    private static function transform(Claim $claim): ?TypedNode
     {
         return $claim->form === BlockExtensionForm::Fence
             ? (new FenceExtension('carve.mathBlock', 'application/x-tex', false))->of($claim) : null;

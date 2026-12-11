@@ -6210,9 +6210,8 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $target, Closure $fallback, array $texts = array (\n))",
-            "fallback(): string",
-            "typedMap(): MarkupCarve\\Carve\\Json\\TypedNodeMap"
+            "__construct(string $target, Closure $fallback)",
+            "fallback(): string"
         ],
         "properties": [
             "readonly string $target"
@@ -6455,9 +6454,7 @@
             "const LIST = \"carve.codeCallouts.list\""
         ],
         "methods": [
-            "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static renderCode(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): MarkupCarve\\Carve\\Extension\\Output\\OutputNode",
-            "static renderList(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): MarkupCarve\\Carve\\Extension\\Output\\OutputNode"
+            "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle"
         ],
         "properties": []
     },
@@ -6472,8 +6469,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "static bundle(MarkupCarve\\Carve\\Extension\\TabsMode $mode = MarkupCarve\\Carve\\Extension\\TabsMode::Css, string $wrapperClass = 'code-group', string $panelClass = 'code-group-panel', string $labelClass = 'code-group-label', string $radioClass = 'code-group-radio', string $idPrefix = 'codegroup', ?string $groupLabel = NULL, ?Closure $highlighter = NULL): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static transform(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Ast\\Node\\BlockExtension"
+            "static bundle(MarkupCarve\\Carve\\Extension\\TabsMode $mode = MarkupCarve\\Carve\\Extension\\TabsMode::Css, string $wrapperClass = 'code-group', string $panelClass = 'code-group-panel', string $labelClass = 'code-group-label', string $radioClass = 'code-group-radio', string $idPrefix = 'codegroup', ?string $groupLabel = NULL, ?Closure $highlighter = NULL): MarkupCarve\\Carve\\Extension\\Bundle"
         ],
         "properties": []
     },
@@ -6488,8 +6484,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "static bundle(MarkupCarve\\Carve\\Extension\\SwatchPosition $position = MarkupCarve\\Carve\\Extension\\SwatchPosition::Before, MarkupCarve\\Carve\\Extension\\SwatchShape $shape = MarkupCarve\\Carve\\Extension\\SwatchShape::Square, bool $tint = false, bool $reveal = false): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static transform(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Ast\\Node\\InlineExtension"
+            "static bundle(MarkupCarve\\Carve\\Extension\\SwatchPosition $position = MarkupCarve\\Carve\\Extension\\SwatchPosition::Before, MarkupCarve\\Carve\\Extension\\SwatchShape $shape = MarkupCarve\\Carve\\Extension\\SwatchShape::Square, bool $tint = false, bool $reveal = false): MarkupCarve\\Carve\\Extension\\Bundle"
         ],
         "properties": []
     },
@@ -6550,12 +6545,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "static attrs(MarkupCarve\\Carve\\Ast\\Node\\BlockExtension $node, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs, MarkupCarve\\Carve\\Extension\\RenderHost $host, ?string $base = NULL): array",
-            "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static container(MarkupCarve\\Carve\\Extension\\Output\\Element $head, MarkupCarve\\Carve\\Extension\\Output\\OutputNode $inner, array $body, MarkupCarve\\Carve\\Extension\\RenderHost $host): MarkupCarve\\Carve\\Extension\\Output\\Element",
-            "static definition(string $name, string $source, Closure $render, Closure $static): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
-            "static disclosure(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host, string $label, ?string $base = NULL): MarkupCarve\\Carve\\Extension\\Output\\OutputNode",
-            "static titledFallback(array $title, array $body): array"
+            "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle"
         ],
         "properties": []
     },
@@ -6664,7 +6654,6 @@
         "constants": [],
         "methods": [
             "static abc(?string $cssClass = NULL, ?string $tag = NULL, bool $wrapInFigure = false, ?string $figureClass = NULL, ?string $label = NULL, ?Closure $build = NULL): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static bareFallback(MarkupCarve\\Carve\\Node $node): MarkupCarve\\Carve\\Node",
             "static bundle(array|string $language, ?string $cssClass = NULL, ?string $tag = NULL, MarkupCarve\\Carve\\Extension\\FenceContent $contentMode = MarkupCarve\\Carve\\Extension\\FenceContent::Text, bool $wrapInFigure = false, ?string $figureClass = NULL, ?string $label = NULL, ?Closure $build = NULL): MarkupCarve\\Carve\\Extension\\Bundle",
             "static chart(?string $cssClass = NULL, ?string $tag = NULL, bool $wrapInFigure = false, ?string $figureClass = NULL, ?string $label = NULL, ?Closure $build = NULL): MarkupCarve\\Carve\\Extension\\Bundle",
             "static d2(?string $cssClass = NULL, ?string $tag = NULL, bool $wrapInFigure = false, ?string $figureClass = NULL, ?string $label = NULL, ?Closure $build = NULL): MarkupCarve\\Carve\\Extension\\Bundle",
@@ -6673,8 +6662,6 @@
             "static name(string $word): string",
             "static plantuml(?string $cssClass = NULL, ?string $tag = NULL, bool $wrapInFigure = false, ?string $figureClass = NULL, ?string $label = NULL, ?Closure $build = NULL): MarkupCarve\\Carve\\Extension\\Bundle",
             "static presets(array $builders = array (\n)): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static source(MarkupCarve\\Carve\\Ast\\Node $node): string",
-            "static transform(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Ast\\Node",
             "static vegaLite(?string $cssClass = NULL, ?string $tag = NULL, bool $wrapInFigure = false, ?string $figureClass = NULL, ?string $label = NULL, ?Closure $build = NULL): MarkupCarve\\Carve\\Extension\\Bundle",
             "static wavedrom(?string $cssClass = NULL, ?string $tag = NULL, bool $wrapInFigure = false, ?string $figureClass = NULL, ?string $label = NULL, ?Closure $build = NULL): MarkupCarve\\Carve\\Extension\\Bundle"
         ],
@@ -6695,7 +6682,6 @@
         ],
         "methods": [
             "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static renderTerm(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): MarkupCarve\\Carve\\Extension\\Output\\OutputNode",
             "static termDefinition(): MarkupCarve\\Carve\\Extension\\ExtensionDefinition"
         ],
         "properties": []
@@ -6711,10 +6697,8 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static definition(string $language): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
-            "static render(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): MarkupCarve\\Carve\\Extension\\Output\\Element",
-            "static transform(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Ast\\Node"
+            "static bundle(string ...$languages): MarkupCarve\\Carve\\Extension\\Bundle",
+            "static definition(string $language): MarkupCarve\\Carve\\Extension\\ExtensionDefinition"
         ],
         "properties": []
     },
@@ -6733,8 +6717,7 @@
         ],
         "methods": [
             "static bundle(string $backrefLabel = 'Back to'): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static markerDefinition(): MarkupCarve\\Carve\\Extension\\ExtensionDefinition",
-            "static renderMarker(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): MarkupCarve\\Carve\\Extension\\Output\\OutputNode"
+            "static markerDefinition(): MarkupCarve\\Carve\\Extension\\ExtensionDefinition"
         ],
         "properties": []
     },
@@ -6749,9 +6732,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static render(MarkupCarve\\Carve\\Ast\\Node $node, MarkupCarve\\Carve\\Extension\\RenderHost $host): MarkupCarve\\Carve\\Extension\\Output\\OutputNode",
-            "static transform(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Ast\\Node\\BlockExtension"
+            "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle"
         ],
         "properties": []
     },
@@ -6785,8 +6766,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "static bundle(string $language = 'math', ?Closure $build = NULL): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static transform(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Ast\\Node"
+            "static bundle(string $language = 'math', ?Closure $build = NULL): MarkupCarve\\Carve\\Extension\\Bundle"
         ],
         "properties": []
     },
@@ -7176,8 +7156,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle",
-            "static transform(MarkupCarve\\Carve\\Extension\\Claim $claim): ?MarkupCarve\\Carve\\Ast\\Node\\InlineExtension"
+            "static bundle(): MarkupCarve\\Carve\\Extension\\Bundle"
         ],
         "properties": []
     },
@@ -9355,8 +9334,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(int $maxDiagnostics = 100, bool $strictPreservation = false, ?bool $useColors = NULL, ?MarkupCarve\\Carve\\Option\\PhpRender $render = NULL)",
-            "toArray(): array"
+            "__construct(int $maxDiagnostics = 100, bool $strictPreservation = false, ?bool $useColors = NULL, ?MarkupCarve\\Carve\\Option\\PhpRender $render = NULL)"
         ],
         "properties": [
             "readonly ?MarkupCarve\\Carve\\Option\\PhpRender $render",

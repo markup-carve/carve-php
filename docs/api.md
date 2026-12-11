@@ -3651,5 +3651,5 @@ Class. The current target's core fallback writer for a registered extension.
 
 Class. C2-X-059 and C2-X-060: claim an image fence and sanitize its SVG when rendering.
 
-- `static bundle(): Bundle`
+- `static bundle(string ...$languages): Bundle`: The fence languages default to `img` and `image`.
 - `static definition(string $language): ExtensionDefinition`

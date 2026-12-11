@@ -37,10 +37,10 @@ final class Spoiler
                 ['spoiler', 'spoiler-revealed'],
             )),
         );
-        $block = Details::definition(
+        $block = TitledDisclosure::definition(
             'carve.spoilerBlock',
             'spoiler',
-            static fn (TypedNode $node, RenderHost $host): OutputNode => Details::disclosure(
+            static fn (TypedNode $node, RenderHost $host): OutputNode => TitledDisclosure::disclosure(
                 $node,
                 $host,
                 $host->labels['carve.spoilerBlock'] ?? 'Spoiler',
@@ -52,10 +52,7 @@ final class Spoiler
         return new Bundle([$inline, $block]);
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function transform(Claim $claim): ?InlineExtension
+    private static function transform(Claim $claim): ?InlineExtension
     {
         $core = $claim->typedNode();
         if ($claim->form !== InlineExtensionForm::Inline || !$core instanceof InlineExtension) {
@@ -93,8 +90,8 @@ final class Spoiler
         $heading = new Element('h3', [new Attribute('class', 'spoiler-title')], [$title]);
         $attrs = AuthorAttrs::withClass($node->attrs, 'spoiler-revealed');
 
-        return Details::container(
-            new Element('section', Details::attrs($node, $attrs, $host, 'spoiler')),
+        return TitledDisclosure::container(
+            new Element('section', TitledDisclosure::attrs($node, $attrs, $host, 'spoiler')),
             $heading,
             $slots['body'] ?? [],
             $host,

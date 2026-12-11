@@ -227,10 +227,7 @@ final class CodeGroup
         ]);
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function transform(Claim $claim): ?BlockExtension
+    private static function transform(Claim $claim): ?BlockExtension
     {
         $div = $claim->typedNode();
         if ($claim->form !== BlockExtensionForm::Div || !$div instanceof Div) {

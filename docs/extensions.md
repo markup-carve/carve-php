@@ -89,7 +89,7 @@ $html = Carve::render($source, new Options(extensions: $extensions));
 ```
 
 `tabs` takes `mode` (`css` or `aria`), `plantuml` takes `css_class`, `img_fence` takes `language` (one fence name or a
-list), and `wikilinks` takes `url_template` (with `{page}`), `css_class` and `new_window`. `index` is the same as
+list, as `ImgFence::bundle('svg', 'img')` does in code), and `wikilinks` takes `url_template` (with `{page}`), `css_class` and `new_window`. `index` is the same as
 `index_terms`. `Name::values()` lists every name. An option a factory types as an enum takes the case value, as
 `'list_type' => 'ol'` or `'shape' => 'round'`; any other value is refused.
 

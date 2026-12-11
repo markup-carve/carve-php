@@ -446,8 +446,10 @@ pass `json_encode()` of the data instead. A direction that arrives as text goes 
   (C2-X-022). The claimed nodes it keeps retain their source positions. A claim holds no engine node:
   `Claim::copyNode()`, `Claim::apply()` and the engine node of a claim are gone.
 - The renderer and transform methods of the standard extensions (`Tabs::render()`, `Citations::transform()`,
-  `ImgFence::render()` and the like) are internal. Register the bundles instead: `Tabs::bundle()`,
-  `Citations::bundle()`, `ImgFence::bundle()`.
+  `ImgFence::render()` and the like) are private or live in internal classes. Register the bundles instead:
+  `Tabs::bundle()`, `Citations::bundle()`, `ImgFence::bundle()` (`ImgFence::bundle('svg')` for other fence
+  languages). `Details::definition()`, `container()`, `attrs()` and `disclosure()`, `FencedRender::source()`,
+  `ExportHost::typedMap()` and `TablePreservationOptions::toArray()` are gone from the public classes.
 - `Options(extensions: ...)` takes bundles (`ExtensionProvider`) as well as single `ExtensionDefinition`s and names.
 
 ### Extension renderers return structured output

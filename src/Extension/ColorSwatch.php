@@ -244,10 +244,7 @@ final class ColorSwatch
         ]);
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function transform(Claim $claim): ?InlineExtension
+    private static function transform(Claim $claim): ?InlineExtension
     {
         $core = $claim->typedNode();
         if ($claim->form !== InlineExtensionForm::Inline || !$core instanceof InlineExtension) {

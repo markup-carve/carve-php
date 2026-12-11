@@ -73,10 +73,7 @@ final class IndexTerms
         );
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function renderMarker(TypedNode $node, RenderHost $host): OutputNode
+    private static function renderMarker(TypedNode $node, RenderHost $host): OutputNode
     {
         $id = $node instanceof InlineExtension ? (new Props($node->props))->string('id') : null;
         $class = new Attribute('class', 'index-term');

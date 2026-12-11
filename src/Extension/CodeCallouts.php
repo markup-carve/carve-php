@@ -67,10 +67,7 @@ final class CodeCallouts
         );
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function renderCode(TypedNode $node, RenderHost $host): OutputNode
+    private static function renderCode(TypedNode $node, RenderHost $host): OutputNode
     {
         $body = [];
         foreach (explode("\n", self::payload($node)) as $at => $line) {
@@ -93,10 +90,7 @@ final class CodeCallouts
         return new Element('pre', $host->attributes($node, AttributeMode::Block), [new Element('code', $code, $body)]);
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function renderList(TypedNode $node, RenderHost $host): OutputNode
+    private static function renderList(TypedNode $node, RenderHost $host): OutputNode
     {
         if (!$node instanceof BlockExtension) {
             return new Fragment();

@@ -65,10 +65,7 @@ final class Glossary
         );
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function renderTerm(TypedNode $node, RenderHost $host): OutputNode
+    private static function renderTerm(TypedNode $node, RenderHost $host): OutputNode
     {
         if (!$node instanceof InlineExtension) {
             return new Fragment();

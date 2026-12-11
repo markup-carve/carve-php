@@ -373,13 +373,7 @@ enum Name: string
             throw $this->refused('img_fence language must be a fence name or a list of them.', 'language');
         }
 
-        // ImgFence::definition() carries no renderer; the bundle only knows the default languages.
-        return new Bundle(array_values(array_map(
-            static fn (string $language): ExtensionDefinition => ImgFence::definition($language)
-                ->withRenderer(new ClosureRenderer(ImgFence::render(...)))
-                ->withBuildTimeRenderer(new ClosureRenderer(ImgFence::render(...))),
-            $languages,
-        )));
+        return ImgFence::bundle(...array_values($languages));
     }
 
     /**
