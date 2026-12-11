@@ -19,12 +19,15 @@ final class GfmSuperscriptOptionTest extends TestCase
             'a \\^b^ c' => "a ^b^ c\n",
             'a [^x] b [^y]' => "a \\[^x] b \\[^y]\n",
             '[x](/ü.png)' => "[x](/ü.png)\n",
+            'https://example.com/^x^' => "[https://example.com/^x^](https://example.com/^x^)\n",
         ];
         foreach ($cases as $input => $expected) {
             $actual = Carve::importDocument($input, ...Opts::import(['from' => 'gfm', 'superscript' => true]))->source;
             self::assertSame($expected, $actual, $input);
         }
         self::assertSame("x^2^ end\n", Carve::importDocument('x^2^ end', ...Opts::import(['from' => 'gfm']))->source);
+        $both = Opts::import(['from' => 'gfm', 'highlight' => true, 'superscript' => true]);
+        self::assertSame("a ^b^ {=c=} {^d^}\n", Carve::importDocument('a \\^b^ ==c== ^d^', ...$both)->source);
     }
 
     public function testDjotRefusesTheOption(): void

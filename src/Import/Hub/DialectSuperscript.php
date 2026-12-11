@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use League\CommonMark\Event\DocumentParsedEvent;
+use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
 use League\CommonMark\Node\Inline\AdjacentTextMerger;
 use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Node\Node;
@@ -36,6 +37,7 @@ final class DialectSuperscript
 
     private function applyRuns(Node $parent): void
     {
+        $skip = $parent instanceof Link && $this->isAutolink($parent);
         $run = [];
         $split = false;
         foreach ($parent->children() as $child) {
@@ -44,17 +46,32 @@ final class DialectSuperscript
 
                 continue;
             }
-            $this->rewrite($run);
+            if (!$skip) {
+                $this->rewrite($run);
+            }
             $run = [];
             if ($child instanceof DialectBoundary) {
                 $child->detach();
                 $split = true;
             }
         }
-        $this->rewrite($run);
+        if (!$skip) {
+            $this->rewrite($run);
+        }
         if ($split) {
             AdjacentTextMerger::mergeChildNodes($parent);
         }
+    }
+
+    private function isAutolink(Link $link): bool
+    {
+        $text = $link->firstChild();
+        if (!$text instanceof Text || $text->next() !== null) {
+            return false;
+        }
+        $label = $text->getLiteral();
+
+        return in_array($link->getUrl(), [$label, 'mailto:' . $label, 'http://' . $label], true);
     }
 
     /**

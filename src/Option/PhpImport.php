@@ -38,12 +38,12 @@ final readonly class PhpImport
         public ?array $preserveHeadingIds = null,
         public ?bool $math = null,
         public ?bool $highlight = null,
-        public ?bool $superscript = null,
         public ?bool $fencedDivs = null,
         public ?bool $attributes = null,
         public ?bool $inlineFootnotes = null,
         public ?bool $abbreviations = null,
         public ?array $alignmentClasses = null,
+        public ?bool $superscript = null,
     ) {
         if ($alignmentClasses !== null) {
             if ($from !== ImportFormat::Html) {

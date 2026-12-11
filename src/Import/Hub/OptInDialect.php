@@ -22,7 +22,7 @@ final class OptInDialect
             $environment->addInlineParser(new DialectBoundaryParser(), $priority);
         }
         if ($highlight) {
-            $environment->addEventListener(DocumentParsedEvent::class, [new DialectHighlight(), 'apply'], $priority);
+            $environment->addEventListener(DocumentParsedEvent::class, [new DialectHighlight($superscript), 'apply'], $priority);
             $environment->addRenderer(Mark::class, new MarkRenderer());
         }
         if ($superscript) {
