@@ -36,8 +36,27 @@ final class GfmTableShadows
     {
         $previousParagraph = false;
         $serial = 0;
+        $fence = '';
+        $fenceSize = 0;
         foreach (explode("\n", $input) as $index => $line) {
             $content = trim($line);
+            if (preg_match('/^ {0,3}(`{3,}|~{3,})/', $line, $fenceMatch)) {
+                $run = $fenceMatch[1];
+                if ($fence === '') {
+                    $fence = $run[0];
+                    $fenceSize = strlen($run);
+                } elseif ($run[0] === $fence && strlen($run) >= $fenceSize) {
+                    $fence = '';
+                }
+                $previousParagraph = false;
+
+                continue;
+            }
+            if ($fence !== '') {
+                $previousParagraph = false;
+
+                continue;
+            }
             if ($previousParagraph && preg_match('/^(?: {0,3}>[ \t]?)* {4,}\[\^([^\]\n]*\|[^\]\n]*)\]:/u', $line, $match)) {
                 $folded = GfmNotes::fold($match[1]);
                 if (!isset($this->keys[$folded])) {

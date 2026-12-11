@@ -92,7 +92,8 @@ final class GfmTableFootnotePipes
                 return $match[0];
             }
 
-            return '[^' . str_replace('\\|', '%7C', $match[2]) . ']';
+            // An entity keeps the call literal through CommonMark's footnote pass, even if an encoded label exists.
+            return '&#91;^' . $label . ']';
         }, $line) ?? $line;
     }
 
