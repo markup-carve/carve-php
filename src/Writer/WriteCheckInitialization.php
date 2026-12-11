@@ -431,6 +431,18 @@ trait WriteCheckInitialization
         ?array $groups,
         array $marked,
     ): ?WriteResult {
+        // A stable plain paragraph or independently escaped caret line settles with one read-back.
+        if (
+            $parsed !== null && $result->diagnostics === [] && !$undecided && !$risk
+            && (
+                ($parsed === $result->source && $this->stablePlainParagraph($tree, $result->source))
+                || $this->onlyLineCaretEscapes($parsed, $result->source)
+            )
+        ) {
+            if ($this->readsBack($result->source, $this->trimmedPrint($tree, $layout, $options), $options)) {
+                return $result;
+            }
+        }
         // C2-A-175: as in carve-js, a tree that loses only nodes with no spelling is repaired around them.
         if ($this->onlyUnspelledLosses($tree, $result)) {
             return $this->unspelledRepair($tree, $layout, $options, $result, $marked);
@@ -457,6 +469,24 @@ trait WriteCheckInitialization
         // C2-W-088 repairs group by group (carve-php#6119 ruling): where each group alone settles, the whole-document
         // checks after this one are not needed.
         return $risk || $undecided ? $this->settledAlone($tree, $layout, $options, $result, $groups, $parsed) : null;
+    }
+
+    /**
+     * A text-only paragraph with no pair escape left for C2-W-146.
+     */
+    private function stablePlainParagraph(Node $tree, string $source): bool
+    {
+        $blocks = $this->nodeRead->childList($tree);
+        if (count($blocks) !== 1 || !$this->nodeRead->is($blocks[0], NodeType::Paragraph)) {
+            return false;
+        }
+        foreach ($this->nodeRead->childList($blocks[0]) as $child) {
+            if (!$this->nodeRead->isAny($child, [NodeType::Text, NodeType::SoftBreak])) {
+                return false;
+            }
+        }
+
+        return strpbrk($source, '_~*=') === false || Text::treePairOpeners($tree, []) === [];
     }
 
     /**
