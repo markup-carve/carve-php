@@ -428,6 +428,7 @@ trait OutputOperations
         self::refuseHtmlBudgets($options);
         $math = self::hubFlag($options, 'math', $format);
         $highlight = self::hubFlag($options, 'highlight', $format);
+        $superscript = self::hubFlag($options, 'superscript', $format);
         $fencedDivs = self::hubFlag($options, 'fencedDivs', $format);
         $attributes = self::hubFlag($options, 'attributes', $format);
         $inlineFootnotes = self::hubFlag($options, 'inlineFootnotes', $format);
@@ -441,6 +442,7 @@ trait OutputOperations
             $options,
             math: $math,
             highlight: $highlight,
+            superscript: $superscript,
             headingIds: $headingIds,
             fencedDivs: $fencedDivs,
             attributes: $attributes,
