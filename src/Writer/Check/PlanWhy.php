@@ -14,6 +14,9 @@ use Closure;
  */
 final class PlanWhy
 {
+    /**
+     * @var (\Closure(): ?string)|null
+     */
     private ?Closure $resolve;
 
     private ?string $reason = null;
