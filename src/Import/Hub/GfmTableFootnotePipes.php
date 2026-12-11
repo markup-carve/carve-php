@@ -21,7 +21,8 @@ final class GfmTableFootnotePipes
         }
         $lines = explode("\n", $input);
         [$definitions, $ignored] = self::sourceContext($lines);
-        $shadows = new GfmTableShadows($input);
+        $shadows = str_contains($input, '    [^') || str_contains($input, "\t[^")
+            ? new GfmTableShadows($input) : null;
         $decoded = null;
         $resolves = static function (string $label) use ($input, &$decoded): bool {
             // A cell call whose decoded label names a definition resolves to it (carve#7386).
@@ -44,12 +45,14 @@ final class GfmTableFootnotePipes
                 $table = false;
             }
             if ($table && !self::separator($content)) {
-                $lines[$index] = self::cell($line, $definitions, $resolves, $shadows->keyFor(...));
+                $lines[$index] = self::cell($line, $definitions, $resolves, fn (string $label): ?string => $shadows?->keyFor($label));
             }
         }
 
-        $shadows->replaceDefinitions($lines);
-        $sink->tableShadowRestore = $shadows->restorations();
+        if ($shadows !== null) {
+            $shadows->replaceDefinitions($lines);
+            $sink->tableShadowRestore = $shadows->restorations();
+        }
 
         return implode("\n", $lines);
     }
