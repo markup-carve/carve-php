@@ -20,6 +20,7 @@ final class ColdRenderParityTest extends TestCase
         return [
             'empty source' => ['', "\n"],
             'literal paragraph' => ["x x \n", "<p>x x</p>\n"],
+            'empty anonymous div' => ["::::\n", "<div>\n\n</div>\n"],
             'code spans' => ["`a``b` `` x ` y ``\n", "<p><code>a``b</code> <code> x ` y </code></p>\n"],
             'plus continuation' => [
                 " | a | b ^[fn]|\n+ c | d | \n",
