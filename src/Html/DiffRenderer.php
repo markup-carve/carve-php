@@ -958,8 +958,8 @@ final class DiffRenderer
             $nextIndex = 0;
             foreach (self::align($a['children'] ?? [], $b['children'] ?? []) as $step) {
                 $rows[] = $this->rowStep($step, $oldRows, $liveOldRows, $nextRows, $oldIndex, $nextIndex);
-                $oldIndex += isset($step['old']) ? 1 : 0;
-                $nextIndex += isset($step['next']) ? 1 : 0;
+                $oldIndex += ($step['old']['type'] ?? null) === 'table_row' ? 1 : 0;
+                $nextIndex += ($step['next']['type'] ?? null) === 'table_row' ? 1 : 0;
             }
             $replacement = '<' . $tag . ">\n" . implode("\n", array_map(
                 fn (string $row): string => $this->markup->indent($row, 2),

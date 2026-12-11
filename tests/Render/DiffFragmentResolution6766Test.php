@@ -49,6 +49,48 @@ final class DiffFragmentResolution6766Test extends TestCase
         );
     }
 
+    public function testACommentBetweenRowsDoesNotShiftTheRenderedRowIndex(): void
+    {
+        $row = static fn (string $text): array => [
+            'type' => 'table_row',
+            'children' => [
+                [
+
+                    'type' => 'table_cell',
+                    'header' => false,
+                    'children' => [
+                        [
+                            'type' => 'cell_paragraph',
+                            'children' => [['type' => 'text', 'value' => $text]],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        $tree = static fn (string $text): array => [
+            'type' => 'document',
+            'astVersion' => '3.0', 'children' => [
+                [
+                    'type' => 'table',
+                    'columns' => [['type' => 'table_column']], 'children' => [
+                        [
+                            'type' => 'table_body', 'children' => [
+                                $row('A'), ['type' => 'comment', 'form' => 'line', 'value' => 'hidden'], $row($text),
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        $before = Engine::decodeTree(json_encode($tree('Old'), JSON_THROW_ON_ERROR));
+        $after = Engine::decodeTree(json_encode($tree('New'), JSON_THROW_ON_ERROR));
+
+        self::assertStringContainsString(
+            '<tr><td><del class="carve-diff">Old</del><ins class="carve-diff">New</ins></td></tr>',
+            Engine::renderDiff($before, $after),
+        );
+    }
+
     private function engineDiff(string $before, string $after): string
     {
         return Engine::renderDiff(TypedSources::input(Carve::parse($before)), TypedSources::input(Carve::parse($after)));
