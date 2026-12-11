@@ -66,8 +66,8 @@ trait DiffRendererBlocks
         }
         $old = $step['old'];
         $next = $step['next'];
-        $before = $this->fragment($old, true, inner: $inner, taskNames: !$inner && $old['type'] === 'list');
-        $after = $this->fragment($next, inner: $inner, taskNames: !$inner && $next['type'] === 'list');
+        $before = $this->fragment($old, true, inner: $inner, taskNames: $old['type'] === 'list');
+        $after = $this->fragment($next, inner: $inner, taskNames: $next['type'] === 'list');
         if ($step['kind'] === 'same' && $this->markup->inert($before) === $this->markup->inert($after)) {
             return $after;
         }

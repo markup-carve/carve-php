@@ -220,7 +220,8 @@ final class DiffRenderer
      */
     private static function equal(mixed $a, mixed $b): bool
     {
-        return TreeEquality::normalize($a) === TreeEquality::normalize($b);
+        return TreeEquality::normalize(is_array($a) ? DiffTaskLabels::strip($a) : $a)
+        === TreeEquality::normalize(is_array($b) ? DiffTaskLabels::strip($b) : $b);
     }
 
     private static function compatible(mixed $a, mixed $b): bool
@@ -230,7 +231,8 @@ final class DiffRenderer
         }
 
         return ($a['type'] ?? null) === ($b['type'] ?? null)
-            && TreeEquality::normalize(self::normalized($a, false, false)) === TreeEquality::normalize(self::normalized($b, false, false));
+            && TreeEquality::normalize(self::normalized(DiffTaskLabels::strip($a), false, false))
+        === TreeEquality::normalize(self::normalized(DiffTaskLabels::strip($b), false, false));
     }
 
     /**
@@ -249,7 +251,7 @@ final class DiffRenderer
         $ids = [[], []];
         foreach ([$a, $b] as $side => $items) {
             foreach ($items as $item) {
-                $value = TreeEquality::normalize($item);
+                $value = TreeEquality::normalize(is_array($item) ? DiffTaskLabels::strip($item) : $item);
                 if (is_array($value)) {
                     // `===` holds for -0.0 and 0.0, serialize() tells them apart.
                     array_walk_recursive($value, static function (string|int|float|bool|null &$leaf): void {

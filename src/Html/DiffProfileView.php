@@ -34,6 +34,7 @@ final readonly class DiffProfileView
         $opts = EngineOptions::from($options, ['render']);
         $profile = new Profile($opts->profile, new RenderLog(), $opts);
         $profile->measure($view);
+        $profile->renderState = new RenderState($view, $opts, $profile);
         $form = new self($profile, new TaskName($opts));
         $doc = clone $view;
         $doc->children = $form->blocks($view->children ?? []);
@@ -54,6 +55,9 @@ final readonly class DiffProfileView
     {
         $out = [];
         foreach ($blocks as $block) {
+            if (!HtmlRenderer::visible($block)) {
+                continue;
+            }
             if (!$this->profile->allowsBlock($block, 0)) {
                 $paragraphs = $this->profile->degradedParagraphs($block);
                 if ($paragraphs !== []) {

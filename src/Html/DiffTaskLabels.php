@@ -88,8 +88,6 @@ final readonly class DiffTaskLabels
     /**
      * Remove the private name before the tree is read as interchange data.
      *
-     * @phpstan-param DiffNode $node
-     *
      * @param array<mixed> $node
      *
      * @return array<mixed>
@@ -97,8 +95,12 @@ final readonly class DiffTaskLabels
     public static function strip(array $node): array
     {
         unset($node['diffTaskName']);
-        foreach ($node['children'] ?? [] as $index => $child) {
-            $node['children'][$index] = self::strip($child);
+        if (isset($node['children']) && is_array($node['children'])) {
+            foreach ($node['children'] as $index => $child) {
+                if (is_array($child)) {
+                    $node['children'][$index] = self::strip($child);
+                }
+            }
         }
 
         return $node;
