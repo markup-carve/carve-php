@@ -118,14 +118,16 @@ final class GfmTableFootnotePipes
     }
 
     /**
-     * @param array<string> $lines
+     * @param list<string> $lines
      *
      * @return array{array<string, bool>, array<int, bool>, array<int, bool>}
      */
     private static function sourceContext(array $lines): array
     {
         $definitions = [];
+        /** @var array<int, bool> $ignored */
         $ignored = [];
+        /** @var array<int, bool> $nonParagraph */
         $nonParagraph = [];
         $fence = '';
         $fenceQuoteDepth = 0;
