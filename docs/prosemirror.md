@@ -114,6 +114,7 @@ A declared entry takes:
 - `attributes`: the ProseMirror attributes to keep, each as a key/value pair: a string as it is, any other value as
   JSON. On load the value is a string. The list cannot contain `id` or `class` in any letter case because Carve folds
   those names into its node id or classes (C2-A-034). Use the closure route below with `data-id` for a host id.
+- `ignoredAttributes`: editor attribute names intentionally excluded from Carve, such as a view-only color. The declaration is checked for duplicate names and for overlap with `attributes`. Undeclared attributes are still reported as ignored.
 - `content`: `true` for a node with content (inlines in a span, blocks in a div). Without it the node is an atom.
 - `marks`: `true` to give a mapped inline atom the surrounding source marks. An atom has no inherited marks by
   default, as in 0.1. A `fromTree` closure can instead return its own `marks` field; the loader preserves it.
@@ -125,7 +126,7 @@ A declared entry takes:
 
 Only a span or div of exactly that shape loads back as the application type: the one class, the listed keys and
 nothing else. Any other span or div stays a kit node, so nothing it carries is lost. `ignoredAttributes()` lists an
-attribute of a declared node that its entry does not name.
+attribute of a declared node that its entry does not keep. Each finding is an `IgnoredAttribute` with a JSON `value`.
 
 For other shapes, use `MappingEntry::custom(toTree: ..., fromTree: ...)`. `toTree` gets the ProseMirror JSON node and
 helpers (`position`, `blocks`, and `inlines`) and returns a typed `Ast\BlockContent` or `Ast\InlineContent` node.
@@ -168,8 +169,8 @@ $loaded = (new ProseMirrorRenderer($mapping))->renderSource($source);
 assert($loaded['content'][0]['content'][1] === $doc['content'][0]['content'][1]);
 ```
 
-To find out which names the kit reads, `ProseMirrorToCarve::carveTypeFor($name)` gives the Carve tree type of a
-node or mark name (`'tableHeader'` gives `'table_cell'`), or null for a name the kit does not map. `proseMirrorNames()`
+To find out which names the kit reads, `ProseMirrorToCarve::carveTypeFor($name)` gives the Carve `NodeType` of a
+node or mark name (`'tableHeader'` gives `NodeType::TableCell`), or null for a name the kit does not map. `proseMirrorNames()`
 lists them all. `carveBlock` and `carveInline` give null, since they carry a node of any type.
 
 ## Editor positions for findings
@@ -219,7 +220,7 @@ Documents saved by the 0.1 kit also load for its inline nodes: `carveMention` an
 tag), and `carveLiteral` and `carveCommentInline` with their text as child content or in the older `content`
 attribute.
 
-`ignoredAttributes()` lists every attribute the last save did not read, with the JSON pointer of its node or mark.
+`ignoredAttributes()` lists typed `IgnoredAttribute` records for every attribute the last save did not read, with the JSON pointer of its node or mark. `toTreeWithOrigins()` also includes these records in its `ignoredAttributes` field.
 Examples are the `textAlign` of a TextAlign extension, a link's `target` and the `colwidth` of a resized column. Null
 values and the defaults the kit's Link gives every link are not listed. A host that must not lose editor state can
 refuse the save:
@@ -232,9 +233,10 @@ $doc = ['type' => 'doc', 'content' => [
 ]];
 $bridge = new ProseMirrorToCarve();
 $source = $bridge->convert($doc);
-assert($bridge->ignoredAttributes() === [
-    ['path' => '/content/0', 'type' => 'paragraph', 'attribute' => 'textAlign', 'value' => 'center'],
-]);
+assert($bridge->ignoredAttributes()[0]->path === '/content/0');
+assert($bridge->ignoredAttributes()[0]->nodeType === 'paragraph');
+assert($bridge->ignoredAttributes()[0]->attribute === 'textAlign');
+assert($bridge->ignoredAttributes()[0]->value->json === '"center"');
 ```
 
 The `Document` of `toTree()` goes to `Carve::render()` and to the Markdown, plain text and ANSI exporters as it is.

@@ -60,7 +60,7 @@ final class RoundTripTest extends TestCase
             ],
         ];
         $this->assertSame("oneX\nYtwo\n", (new ProseMirrorToCarve())->convert($doc));
-        $this->assertSame('soft_break', ProseMirrorToCarve::carveTypeFor('carveSoftBreak'));
+        $this->assertSame('soft_break', ProseMirrorToCarve::carveTypeFor('carveSoftBreak')?->value);
     }
 
     /**
