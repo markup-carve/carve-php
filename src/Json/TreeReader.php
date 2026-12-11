@@ -129,6 +129,71 @@ final class TreeReader
     }
 
     /**
+     * Read an already decoded AST tree from an internal producer. The input is consumed as its JSON object shape is
+     * assembled, then passed through the same schema and semantic checks as `document()`.
+     *
+     * @param-out array<array-key, mixed> $tree
+     *
+     * @param array<string, mixed> $tree
+     * @param array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\Json\CarveTreeError
+     */
+    public static function documentFromArray(array &$tree, array $options = []): Document
+    {
+        $decoded = self::decodedArray($tree);
+        if (!$decoded instanceof stdClass) {
+            throw new CarveTreeError('', TreeErrorReason::NotATree, 'not a tree');
+        }
+        $root = self::checked($decoded, $options);
+
+        return TypedTree::document($root);
+    }
+
+    /**
+     * Convert the bridge's PHP values to the objects and lists that JSON decoding would produce. Consume arrays to
+     * keep the input and checked tree from being retained together.
+     *
+     * @param-out array<array-key, mixed> $value
+     *
+     * @param array<array-key, mixed> $value
+     *
+     * @return \stdClass|list<mixed>
+     */
+    private static function decodedArray(array &$value): stdClass|array
+    {
+        $list = array_is_list($value);
+        if ($list) {
+            $out = [];
+            foreach ($value as $item) {
+                $out[] = self::decodedItem($item);
+            }
+        } else {
+            $out = new stdClass();
+            foreach ($value as $key => $item) {
+                $out->{$key} = self::decodedItem($item);
+            }
+        }
+        $value = [];
+
+        return $out;
+    }
+
+    private static function decodedItem(mixed $item): mixed
+    {
+        if (is_array($item)) {
+            return self::decodedArray($item);
+        }
+        if ($item instanceof stdClass) {
+            foreach (get_object_vars($item) as $key => $value) {
+                $item->{$key} = self::decodedItem($value);
+            }
+        }
+
+        return $item;
+    }
+
+    /**
      * `read()` of the JSON of a tree with no source. The positions TreeDecoder packed skip the JSON and move to the
      * copy, so a large tree and its decoded JSON are not both held; any tree that does not pair up is read in full.
      *

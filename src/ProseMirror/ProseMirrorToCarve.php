@@ -385,14 +385,13 @@ final class ProseMirrorToCarve
     }
 
     /**
-     * @param array<string, mixed> $tree Emptied once encoded, so it is not held next to the decoded JSON.
+     * @param-out array<array-key, mixed> $tree
+     *
+     * @param array<string, mixed> $tree Consumed into the checked readonly document.
      */
     private function read(array &$tree): Document
     {
-        $json = Kit::encode($tree);
-        $tree = [];
-
-        return TreeReader::document($json);
+        return TreeReader::documentFromArray($tree);
     }
 
     /**
