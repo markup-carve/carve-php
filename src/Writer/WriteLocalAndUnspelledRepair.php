@@ -391,6 +391,7 @@ trait WriteLocalAndUnspelledRepair
         $planWhy = $this->passesPlanWhy($tree, $layout, $options, $children, $nodes, $authored);
         $charged = 0;
         $rewritten = 0;
+        $groupMemo = new Check\GroupPassMemo($plainWrite && $authored === null && $this->verbatimLayout === null);
         foreach ($ranges as [$first, $last, $start, $end]) {
             if (isset($settled[$first])) {
                 $joined .= substr($bare, $at, $end - $at);
@@ -419,9 +420,8 @@ trait WriteLocalAndUnspelledRepair
                 $planWhy,
             );
             $groupNodes = array_slice($nodes, $first, $last - $first + 1);
-            $w->passes()->writeGroup($document, $groupNodes, !$written);
             $span = [$blockSpans["/children/{$first}"][0] ?? null, $blockSpans["/children/{$last}"][1] ?? null];
-            $authoredLines = $this->deferredKindRescue($w, $groupNodes, !$written, $authored, $span);
+            $authoredLines = $this->passGroup($groupMemo, $w, $document, $groupNodes, [$first, $end - $start, !$written], $authored, $span);
             $charged = $w->shared->chars;
             $rewritten = $w->shared->rewritten;
             $lost = $lost || $w->lost !== [];

@@ -115,8 +115,9 @@ trait WriteBareSettledGroups
         }
         $prints = $this->compare->prints();
         $settled = [];
+        $from = 0;
         foreach ($candidates as [$first, $last, $start, $end]) {
-            $at = $this->readBlocksWithin($spans, $start, $end, $last - $first + 1);
+            $at = $this->readBlocksWithin($spans, $start, $end, $last - $first + 1, $from);
             if ($at === null) {
                 continue;
             }
@@ -202,12 +203,16 @@ trait WriteBareSettledGroups
      * @param int $count
      * @param int $end
      * @param int $start
+     * @param int $skip The first span that can end after `start`; a later call with a later `start` resumes there.
      */
-    private function readBlocksWithin(array $spans, int $start, int $end, int $count): ?int
+    private function readBlocksWithin(array $spans, int $start, int $end, int $count, int &$skip = 0): ?int
     {
         $at = null;
-        foreach ($spans as $index => [$from, $to]) {
+        for ($index = $skip, $n = count($spans); $index < $n; $index++) {
+            [$from, $to] = $spans[$index];
             if ($to <= $start) {
+                $skip = $index + 1;
+
                 continue;
             }
             if ($from < $start) {
