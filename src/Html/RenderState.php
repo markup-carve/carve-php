@@ -439,6 +439,9 @@ final class RenderState
             $i = $n++;
             $f = $node->f;
             $type = $node->type;
+            if ($type === 'footnote') {
+                $this->pos[spl_object_id($node)] = $i;
+            }
             $kids = Walk::children($node);
             foreach ($f as $key => $value) {
                 if (($value instanceof Node || is_array($value) && Walk::nests($value)) && !isset(Walk::OPAQUE[$key])) {
