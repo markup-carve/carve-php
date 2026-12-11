@@ -36,6 +36,10 @@ trait WritePassesResult
         if ($form === null) {
             return null;
         }
+        $canonical = $this->canonicalBraceGroups($options, $form);
+        if ($canonical !== null) {
+            return new WriteResult($canonical, []);
+        }
         $result = $this->passesResult($tree, $layout, $options, $parsed, localSourceForm: $form);
 
         return is_string($result) ? new WriteResult($result, []) : null;
