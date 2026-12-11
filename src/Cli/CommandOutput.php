@@ -123,10 +123,11 @@ trait CommandOutput
         // Plus continuations retain the typed path for their source-render reading.
         if (
             is_string($input) && ($options === [] || array_keys($options) === ['includes'])
+            && !array_key_exists('includes', $parsed['options'])
             && !(str_contains($input, '{{') && str_contains($input, '}}'))
             && !str_contains($input, '+')
         ) {
-            $plain = $input === '' ? '' : (new SimpleParagraph())->render($input);
+            $plain = (new SimpleParagraph())->render($input);
             $result = $plain === null ? Engine::renderWithDiagnostics($input) : new RenderResult($plain, []);
         } else {
             $typed = new CliOptions($options, CliOptions::RENDER);

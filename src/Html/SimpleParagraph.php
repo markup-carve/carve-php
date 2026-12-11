@@ -41,6 +41,9 @@ final class SimpleParagraph
         if (preg_match('~\A[\p{L}\p{M}\p{N}_ /\\\\]+\z~u', $text) !== 1) {
             return null;
         }
+        if (strpbrk($text, '/\\') === false) {
+            return Escape::text($text);
+        }
         $plain = '';
         $length = strlen($text);
         for ($i = 0; $i < $length; $i++) {

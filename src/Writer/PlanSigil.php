@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\UnicodeTables;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -75,7 +75,7 @@ final class PlanSigil
             && ($this->leaf->kinds[$end + 1] ?? null) === PlanLeaf::TEXT
             ? ($high - 0xD800) * 0x400 + ($low - 0xDC00) + 0x10000 : $high;
 
-        return Chars::isWord($code) || Chars::inRanges($code, Tables::UNICODE_MARK_RANGES);
+        return Chars::isWord($code) || Chars::inRanges($code, UnicodeTables::UNICODE_MARK_RANGES);
     }
 
     public function sigilName(int $at): int

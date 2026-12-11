@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\UnicodeTables;
 use MarkupCarve\Carve\Snippet\Syntax;
 use MarkupCarve\Carve\Utf8;
 use function array_slice;
@@ -1743,7 +1744,7 @@ final class Scanner
         $run = $i + 1 + strspn($t, $chars . '.', $i + 1);
         if ($run > $i + 1 && $run < $this->n && ord($t[$run]) >= 0x80) {
             $cp = Chars::at($t, $run);
-            if (Chars::isWord($cp) || Chars::inRanges($cp, Tables::UNICODE_MARK_RANGES)) {
+            if (Chars::isWord($cp) || Chars::inRanges($cp, UnicodeTables::UNICODE_MARK_RANGES)) {
                 return $run;
             }
         }

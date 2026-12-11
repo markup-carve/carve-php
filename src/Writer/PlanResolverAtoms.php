@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\UnicodeTables;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -446,7 +446,7 @@ trait PlanResolverAtoms
                 $next = ($next - 0xD800) * 0x400 + $low - 0xDC00 + 0x10000;
             }
         }
-        if (Chars::isWord($next) || Chars::inRanges($next, Tables::UNICODE_MARK_RANGES)) {
+        if (Chars::isWord($next) || Chars::inRanges($next, UnicodeTables::UNICODE_MARK_RANGES)) {
             return -1;
         }
         $p = 0;

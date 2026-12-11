@@ -46,4 +46,21 @@ final class ColdRenderParityTest extends TestCase
         self::assertSame($expected, stream_get_contents($out));
         self::assertSame('', stream_get_contents($err));
     }
+
+    public function testExplicitIncludesOptionIsValidated(): void
+    {
+        $in = fopen('php://memory', 'r+');
+        $out = fopen('php://memory', 'r+');
+        $err = fopen('php://memory', 'r+');
+        self::assertIsResource($in);
+        self::assertIsResource($out);
+        self::assertIsResource($err);
+        fwrite($in, "x x\n");
+        rewind($in);
+        self::assertSame(2, Command::main(['render', '--option', 'includes=42', '-'], $in, $out, $err));
+        rewind($out);
+        rewind($err);
+        self::assertSame('', stream_get_contents($out));
+        self::assertSame("carve[usage]: option includes: invalid resolver\n", stream_get_contents($err));
+    }
 }
