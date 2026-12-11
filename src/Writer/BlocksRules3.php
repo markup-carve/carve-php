@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockOutline;
@@ -86,12 +87,8 @@ trait BlocksRules3
      */
     private function vanishes(AstNode $child): bool
     {
-        $read = $this->w->read;
-        $type = $read->kind($child);
-        $value = $read->string($child, 'value');
-
-        return $type === NodeType::SoftBreak || $type === NodeType::HardBreak
-            || ($type === NodeType::Text && $value !== null && trim($value, " \t") === '');
+        return $child instanceof SoftBreak || $child instanceof HardBreak
+            || ($child instanceof ReadonlyText && trim($child->value, " \t") === '');
     }
 
     /**

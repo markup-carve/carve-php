@@ -207,7 +207,9 @@ trait WriteLossAudit
             $parsed->diagnostics,
             fn (Diagnostic $entry): bool => $entry->code !== 'include-no-resolver',
         ));
-        $tree = $parsed->tree;
+        // A document of repeated lines writes from one copy of each equal subtree, which bounds its memory.
+        $shared = new SharedDocument();
+        $tree = $shared->pays($source) ? $shared->document($parsed->tree) : $parsed->tree;
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
         $writeLayout = $layout ?? $parsed->layout;
         $tickPaths = str_contains($source, '\\`') ? $this->wrappedHeadingLinkTickPaths($tree) : [];

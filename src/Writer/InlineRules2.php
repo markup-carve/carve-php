@@ -505,16 +505,11 @@ trait InlineRules2
      */
     private static function emptyTextRun(array $nodes, int $at): ?array
     {
-        $read = new NodeRead();
         $node = $nodes[$at] ?? null;
-        if (
-            (!$node instanceof AstNode) || !$node instanceof ReadonlyText
-            || $read->string($node, 'value') !== ''
-        ) {
+        if (!$node instanceof ReadonlyText || $node->value !== '') {
             return null;
         }
-        $empty = static fn (mixed $node): bool => $node instanceof AstNode && $node instanceof ReadonlyText
-            && $read->string($node, 'value') === '';
+        $empty = static fn (mixed $node): bool => $node instanceof ReadonlyText && $node->value === '';
         $first = $at;
         $last = $at;
         while (Kinds::of($nodes[$first - 1] ?? null) === NodeType::Text) {

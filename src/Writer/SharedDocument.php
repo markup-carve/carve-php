@@ -1,0 +1,150 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use UnitEnum;
+
+/**
+ * The parsed document `format()` writes from where its source repeats its lines: without node positions, which the writer
+ * does not read there, and with equal subtrees shared as one object, as `SharedTree` shares the array form.
+ *
+ * Generated AST classes take each public property as the constructor argument of the same name.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
+ * @internal
+ */
+final class SharedDocument
+{
+    /**
+     * @var string
+     */
+    private const AST_NAMESPACE = 'MarkupCarve\\Carve\\Ast\\';
+
+    /**
+     * @var array<string, object> Shared objects by content key.
+     */
+    private array $seen = [];
+
+    /**
+     * @var array<int, string> Content keys by object id, for objects this walk returned.
+     */
+    private array $keys = [];
+
+    /**
+     * Whether a source repeats enough of its lines for shared subtrees to save memory: over three quarters of its bytes
+     * stand in lines an earlier line spells the same. Below that the copy costs more than the write saves.
+     */
+    public function pays(string $source): bool
+    {
+        $seen = [];
+        $repeated = 0;
+        foreach (explode("\n", $source) as $line) {
+            if (isset($seen[$line])) {
+                $repeated += strlen($line) + 1;
+            } else {
+                $seen[$line] = true;
+            }
+        }
+
+        return $repeated * 4 > strlen($source) * 3;
+    }
+
+    public function document(Document $document): Document
+    {
+        $shared = $this->share($document);
+        assert($shared instanceof Document);
+
+        return $shared;
+    }
+
+    /**
+     * The shared copy of an AST object.
+     */
+    private function share(object $object): object
+    {
+        $fields = [];
+        $key = $object::class;
+        $node = $object instanceof Node;
+        foreach ((array)$object as $name => $value) {
+            // A null field adds nothing to the key: the class fixes the fields, and each set one names itself.
+            if ($value === null || ($node && $name === 'pos')) {
+                $fields[$name] = null;
+
+                continue;
+            }
+            if (is_string($value)) {
+                $fields[$name] = $value;
+                $key .= "\1" . $name . "\1" . strlen($value) . ':' . $value;
+
+                continue;
+            }
+            assert(is_array($value) || is_object($value) || is_scalar($value));
+            [$fields[$name], $part] = $this->value($value);
+            $key .= "\2" . $name . "\2" . $part;
+        }
+        $key = hash('xxh128', $key, true);
+        if (!isset($this->seen[$key])) {
+            $class = $object::class;
+            $shared = new $class(...$fields);
+            $this->seen[$key] = $shared;
+            $this->keys[spl_object_id($shared)] = $key;
+        }
+
+        return $this->seen[$key];
+    }
+
+    /**
+     * A field value without positions, and its content key.
+     *
+     * @param object|array<array-key, DecodedValue>|float|int|bool $value
+     *
+     * @return array{array<array-key, DecodedValue>|object|string|int|float|bool|null, string}
+     */
+    private function value(object|array|float|int|bool $value): array
+    {
+        if (is_array($value)) {
+            $out = [];
+            $key = 'a' . count($value);
+            foreach ($value as $at => $item) {
+                if ($item instanceof Node) {
+                    $out[$at] = $this->share($item);
+                    $key .= "\3" . $at . "\4" . $this->keys[spl_object_id($out[$at])];
+
+                    continue;
+                }
+                if (is_array($item) || is_object($item) || is_int($item) || is_float($item) || is_bool($item)) {
+                    [$out[$at], $part] = $this->value($item);
+                } else {
+                    $out[$at] = $item;
+                    $part = is_string($item) ? 's' . strlen($item) . ':' . $item : 'N';
+                }
+                $key .= "\3" . $at . "\4" . $part;
+            }
+
+            return [$out, $key . "\5"];
+        }
+        if ($value instanceof UnitEnum) {
+            return [$value, 'e' . $value::class . '::' . $value->name];
+        }
+        if (is_bool($value)) {
+            return [$value, $value ? 'b1' : 'b0'];
+        }
+        if (is_int($value)) {
+            return [$value, 'i' . $value];
+        }
+        if (!is_object($value)) {
+            return [$value, serialize($value)];
+        }
+        if (!str_starts_with($value::class, self::AST_NAMESPACE)) {
+            return [$value, 'x' . spl_object_id($value)];
+        }
+        $shared = $this->share($value);
+
+        return [$shared, 'o' . $this->keys[spl_object_id($shared)]];
+    }
+}
