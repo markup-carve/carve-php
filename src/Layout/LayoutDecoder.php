@@ -40,6 +40,18 @@ final class LayoutDecoder
     private const OPTIONS = ['lines', 'region', 'rows', 'cols', 'shift', 'code'];
 
     /**
+     * The entry fields `LayoutNode` takes as a record spells them; `node()` converts the others.
+     *
+     * @var array<string, true>
+     */
+    private const PLAIN = [
+        'path' => true, 'startByte' => true, 'endByte' => true, 'bare' => true, 'contentColumn' => true,
+        'continuationLines' => true, 'fenced' => true, 'hardBreakOpener' => true, 'markerRaw' => true,
+        'markerColumn' => true, 'metadataSeparatorRaw' => true, 'openerRaw' => true, 'closerRaw' => true,
+        'rawRef' => true, 'headerRows' => true, 'blankLinesBefore' => true, 'blankLinesAfter' => true,
+    ];
+
+    /**
      * A record an engine caller passes as an array, read once; a `Layout` or null passes through.
      *
      * @param \MarkupCarve\Carve\Layout\Layout|array<mixed>|null $record
@@ -68,6 +80,53 @@ final class LayoutDecoder
             $nodes[] = $this->node($entry, '/nodes/' . $index);
         }
 
+        return $this->document($nodes, $record);
+    }
+
+    /**
+     * `layout()` of a record a layout builder gave. An entry of plain and enum fields is passed to `LayoutNode` by name,
+     * so a parse does not check each field again; any other entry is read as `layout()` reads it.
+     *
+     * @param array{nodes: array<int, array<string, mixed>>} $record
+     */
+    public function built(array $record): Layout
+    {
+        $nodes = [];
+        foreach ($record['nodes'] as $index => $entry) {
+            $nodes[] = $this->builtNode($entry) ?? $this->node($entry, '/nodes/' . $index);
+        }
+
+        return $this->document($nodes, $record);
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     */
+    private function builtNode(array $entry): ?LayoutNode
+    {
+        foreach (array_diff_key($entry, self::PLAIN) as $key => $value) {
+            $enum = is_string($value) ? match ($key) {
+                'attachment' => Attachment::tryFrom($value),
+                'continuationStyle' => ContinuationStyle::tryFrom($value),
+                'sourceFormat' => SourceFormat::tryFrom($value),
+                default => null,
+            } : null;
+            if ($enum === null) {
+                return null;
+            }
+            $entry[$key] = $enum;
+        }
+
+        // @phpstan-ignore argument.type (each field now has the type of the parameter of the same name)
+        return new LayoutNode(...$entry);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Layout\LayoutNode> $nodes
+     * @param array<mixed> $record
+     */
+    private function document(array $nodes, array $record): Layout
+    {
         return new Layout(
             $nodes,
             isset($record['encoding']) ? LayoutEncoding::tryFrom($this->string($record, 'encoding', ''))
