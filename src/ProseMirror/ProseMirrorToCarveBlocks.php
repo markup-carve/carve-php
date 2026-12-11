@@ -37,12 +37,13 @@ trait ProseMirrorToCarveBlocks
     /**
      * @param array<string, mixed> $pm
      * @param string $path
+     * @param bool $mark Whether `$pm` is a mark.
      */
-    private function collectIgnored(array $pm, string $path): void
+    private function collectIgnored(array $pm, string $path, bool $mark = false): void
     {
         $type = Kit::str($pm['type'] ?? null);
         $attrs = Kit::map($pm['attrs'] ?? null);
-        $read = $this->reads($type, $attrs, $path);
+        $read = $this->reads($type, $attrs, $mark);
         foreach ($attrs as $attribute => $value) {
             if ($attribute === 'carve' || $value === null || in_array($attribute, $read, true)) {
                 continue;
@@ -60,7 +61,7 @@ trait ProseMirrorToCarveBlocks
             $this->ignored[] = ['path' => $path, 'type' => $type, 'attribute' => 'rowspan', 'value' => $attrs['rowspan']];
         }
         foreach (Kit::nodes($pm['marks'] ?? null) as $index => $mark) {
-            $this->collectIgnored($mark, $path . '/marks/' . $index);
+            $this->collectIgnored($mark, $path . '/marks/' . $index, true);
         }
         foreach (self::content($pm) as $index => $child) {
             $this->collectIgnored($child, $path . '/content/' . $index);
@@ -72,13 +73,13 @@ trait ProseMirrorToCarveBlocks
      *
      * @param string $type
      * @param array<string, mixed> $attrs
-     * @param string $path
+     * @param bool $mark
      *
      * @return array<string>
      */
-    private function reads(string $type, array $attrs, string $path): array
+    private function reads(string $type, array $attrs, bool $mark): array
     {
-        $host = $this->mapping[preg_match('~/marks/\d+$~', $path) === 1 ? 'marks' : 'nodes'][$type] ?? null;
+        $host = $this->mapping[$mark ? 'marks' : 'nodes'][$type] ?? null;
         if ($host !== null) {
             return $host->attributes ?? array_map('strval', array_keys($attrs));
         }
@@ -163,7 +164,11 @@ trait ProseMirrorToCarveBlocks
         $host = $this->mapping['nodes'][Kit::str($pm['type'] ?? null)] ?? null;
         $node = $host !== null ? $this->saveMapped($pm, $host, 'block', $pointer) : $this->blockOf($pm, $pointer);
 
-        return $node === null ? null : $this->tag($node, $pointer);
+        if ($node !== null && !array_key_exists('$pointer', $node)) {
+            $node['$pointer'] = $pointer;
+        }
+
+        return $node;
     }
 
     /**
