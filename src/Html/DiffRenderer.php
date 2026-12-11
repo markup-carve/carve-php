@@ -98,6 +98,10 @@ final class DiffRenderer
     {
         $old = self::readView($before, $options, $oldView);
         $next = self::readView($after, $options, $nextView);
+        if (($options['profile'] ?? RenderProfile::Full->value) !== RenderProfile::Full->value) {
+            $old = DiffProfileView::of($oldView, $options);
+            $next = DiffProfileView::of($nextView, $options);
+        }
         if (self::equal($old, $next)) {
             return Engine::render($after, $options);
         }
@@ -153,7 +157,7 @@ final class DiffRenderer
      *
      * @throws \UnexpectedValueException
      */
-    private static function validateNode(mixed $value): void
+    public static function validateNode(mixed $value): void
     {
         if (!is_array($value) || !is_string($value['type'] ?? null)) {
             throw new UnexpectedValueException('render view node is invalid');
@@ -845,25 +849,45 @@ final class DiffRenderer
         if ($kind === 'old' || $kind === 'new') {
             $target = $kind === 'old' ? $before : $after;
 
-            return $this->markup->withInside($target, $this->markup->mark($kind, $this->markup->inside($target)));
+            return (new DiffWholeItem($this->markup))->mark(
+                $kind,
+                ($step[$kind === 'old' ? 'old' : 'next']['children'] ?? []),
+                $target,
+                $this->fragment(...),
+            );
         }
         $live = $step['kind'] === 'same' ? $this->itemHtml($old, $step['old'], false, true) : null;
         if ($live !== null && $this->markup->inert($live) === $this->markup->inert($after)) {
             return $after;
         }
+
+        return $this->pairedListItem($step, $after);
+    }
+
+    /**
+     * @phpstan-param Step $step
+     *
+     * @param array<mixed> $step
+     * @param string $after
+     */
+    private function pairedListItem(array $step, string $after): string
+    {
         $left = $step['old']['children'] ?? [];
         $right = $step['next']['children'] ?? [];
         $task = isset($step['next']['task']);
-        if (count($left) > 1 || count($right) > 1) {
-            return $this->nestedItem($left, $right, $after, $task);
-        }
-        $a = $left[0] ?? null;
-        $b = $right[0] ?? null;
-        if ($a !== null && $b !== null && $a['type'] === 'paragraph' && $b['type'] === 'paragraph') {
-            return $this->markup->replaceItemText($after, $this->inlineSteps($a['children'] ?? [], $b['children'] ?? []), $task);
+        if (count($left) === 1 && count($right) === 1) {
+            $a = $left[0];
+            $b = $right[0];
+            if ($a['type'] === 'paragraph' && $b['type'] === 'paragraph') {
+                return $this->markup->replaceItemText(
+                    $after,
+                    $this->inlineSteps($a['children'] ?? [], $b['children'] ?? []),
+                    $task,
+                );
+            }
         }
 
-        return $this->markup->pairInside($before, $after);
+        return $this->nestedItem($left, $right, $after, $task);
     }
 
     /**
@@ -876,19 +900,81 @@ final class DiffRenderer
      */
     private function nestedItem(array $a, array $b, string $after, bool $task): string
     {
-        $content = $this->blockSteps($a, $b);
-        if (!str_contains($after, '<p')) {
-            $content = preg_replace('~^<p\b[^>]*>(.*?)</p>~s', '$1', $content) ?? $content;
+        if (!preg_match('/^<(li|dd)\b[^>]*>/', $after, $open)) {
+            return $after;
         }
-        if ($task && preg_match('/<input\b[^>]*>/', $after, $control)) {
-            $at = str_starts_with($content, '<p') ? (int)strpos($content, '>') + 1 : 0;
-            $content = substr($content, 0, $at) . $control[0] . ' ' . substr($content, $at);
+        $lead = substr($after, strlen($open[0]));
+        $control = $task && preg_match('/^<input\b[^>]*>/', $lead, $input) ? $input[0] : '';
+        $lead = ltrim(substr($lead, strlen($control)), ' ');
+        $steps = self::align($a, $b);
+        $onLine = ($b[0]['type'] ?? null) === 'paragraph' && $lead !== '' && !str_starts_with($lead, "\n");
+        [$first, $rest] = $onLine ? $this->liftedLead($steps, $b[0], preg_match('/^<p[\s>]/', $lead) === 1)
+            : ['', $this->itemBlocks($steps)];
+        if ($control !== '') {
+            if ($first !== '' || !preg_match('/^<p[\s>]/', $rest)) {
+                $first = $control . ' ' . $first;
+            } elseif (preg_match('/^<p\b[^>]*>/', $rest, $tag)) {
+                $rest = $tag[0] . $control . ' ' . substr($rest, strlen($tag[0]));
+            }
         }
 
-        // As render() lays out an item holding blocks: the lead where render puts it, the closing tag on its own line.
-        $content = $this->markup->indent($content, 1);
+        return $open[0] . $first . ($rest === '' ? '' : "\n" . $this->markup->indent($rest, 1) . "\n")
+            . '</' . $open[1] . '>';
+    }
 
-        return $this->markup->withInside($after, (preg_match('~^<li\b[^>]*>\n~', $after) ? "\n" . $content : ltrim($content, ' ')) . "\n");
+    /**
+     * @phpstan-param list<Step> $steps
+     * @phpstan-param DiffNode $head
+     *
+     * @param array<mixed> $steps
+     * @param array<mixed> $head
+     * @param bool $element
+     *
+     * @return array{string, string}
+     */
+    private function liftedLead(array $steps, array $head, bool $element): array
+    {
+        foreach ($steps as $index => $step) {
+            if (($step['next'] ?? null) !== $head) {
+                continue;
+            }
+            if (($step['old']['type'] ?? null) === 'paragraph') {
+                $html = $this->blockStep($step, true);
+                if (preg_match('~^(<p\b[^>]*>)(.*?)</p>~s', $html, $parts)) {
+                    return [$element ? $parts[1] . $parts[2] . '</p>' : $parts[2], $this->itemBlocks($steps, $index)];
+                }
+            }
+            $html = $this->fragment($head, inner: true);
+            if (!preg_match('~^(<p\b[^>]*>)(.*?)</p>~s', $html, $parts)) {
+                break;
+            }
+            $old = isset($step['old']) ? $this->markup->mark('old', $this->fragment($step['old'], true, inner: true), true) : '';
+            $first = $this->markup->mark('new', $parts[2]);
+
+            return [$element ? $parts[1] . $first . '</p>' : $first, $this->itemBlocks($steps, $index, $old)];
+        }
+
+        return ['', $this->itemBlocks($steps)];
+    }
+
+    /**
+     * @phpstan-param list<Step> $steps
+     *
+     * @param array<mixed> $steps
+     * @param int|null $skip
+     * @param string $kept
+     */
+    private function itemBlocks(array $steps, ?int $skip = null, string $kept = ''): string
+    {
+        $out = [];
+        foreach ($steps as $index => $step) {
+            $html = $index === $skip ? $kept : $this->blockStep($step, true);
+            if ($html !== '') {
+                $out[] = $html;
+            }
+        }
+
+        return implode("\n", $out);
     }
 
     /**
@@ -1152,7 +1238,10 @@ final class DiffRenderer
             $items[] = $this->definitionStep($step, $old, $next);
         }
 
-        return $this->markup->withInside($html, "\n  " . implode("\n  ", $items) . "\n");
+        return $this->markup->withInside($html, "\n" . implode("\n", array_map(
+            fn (string $item): string => $this->markup->indent($item, 1),
+            $items,
+        )) . "\n");
     }
 
     /**
@@ -1175,7 +1264,14 @@ final class DiffRenderer
         if ($step['kind'] === 'old' || $step['kind'] === 'new') {
             $target = $step['kind'] === 'old' ? $before : $after;
 
-            return $this->markup->withInside($target, $this->markup->mark($step['kind'], $this->markup->inside($target)));
+            return $a !== null && $a['type'] === 'definition_term' || $b !== null && $b['type'] === 'definition_term'
+                ? $this->markup->withInside($target, $this->markup->mark($step['kind'], $this->markup->inside($target)))
+                : (new DiffWholeItem($this->markup))->mark(
+                    $step['kind'],
+                    ($step[$step['kind'] === 'old' ? 'old' : 'next']['children'] ?? []),
+                    $target,
+                    $this->fragment(...),
+                );
         }
         if ($step['kind'] === 'same' && $this->markup->inert($before) === $this->markup->inert($after)) {
             return $after;
@@ -1200,6 +1296,9 @@ final class DiffRenderer
      */
     private function pairedDefinition(array $a, array $b, string $before, string $after): string
     {
+        if ($b['type'] === 'definition_description') {
+            return $this->nestedItem($a['children'] ?? [], $b['children'] ?? [], $after, false);
+        }
         $left = $a['type'] === 'definition_term' ? ($a['children'] ?? []) : ($a['children'][0]['children'] ?? null);
         $right = $b['type'] === 'definition_term' ? ($b['children'] ?? []) : ($b['children'][0]['children'] ?? null);
 
