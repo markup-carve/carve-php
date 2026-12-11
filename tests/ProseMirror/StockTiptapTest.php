@@ -106,7 +106,7 @@ final class StockTiptapTest extends TestCase
         $this->assertSame("| a | < |\n| b | c |\n", $bridge->convert($doc));
         $this->assertSame(
             [['path' => '/content/0/content/0/content/0', 'type' => 'tableCell', 'attribute' => 'rowspan', 'value' => 2]],
-            $bridge->ignoredAttributes(),
+            IgnoredReport::rows($bridge),
         );
     }
 
@@ -260,20 +260,20 @@ final class StockTiptapTest extends TestCase
             ['path' => '/content/0/content/0/marks/0', 'type' => 'link', 'attribute' => 'target', 'value' => '_self'],
             ['path' => '/content/0/content/0/marks/1', 'type' => 'highlight', 'attribute' => 'color', 'value' => '#ff0'],
             ['path' => '/content/0/content/1', 'type' => 'image', 'attribute' => 'width', 'value' => 120],
-        ], $bridge->ignoredAttributes());
+        ], IgnoredReport::rows($bridge));
 
         $bridge->toTree(['type' => 'doc', 'attrs' => ['lang' => 'de'], 'content' => []]);
-        $this->assertSame([['path' => '', 'type' => 'doc', 'attribute' => 'lang', 'value' => 'de']], $bridge->ignoredAttributes());
+        $this->assertSame([['path' => '', 'type' => 'doc', 'attribute' => 'lang', 'value' => 'de']], IgnoredReport::rows($bridge));
 
         $bridge->toTree((new ProseMirrorRenderer())->renderSource("|= a | b |\n| [x](https://a) | ![i](i.png) |\n"));
-        $this->assertSame([], $bridge->ignoredAttributes());
+        $this->assertSame([], IgnoredReport::rows($bridge));
     }
 
     public function testTheKitNamesArePublic(): void
     {
-        $this->assertSame('table_cell', ProseMirrorToCarve::carveTypeFor('tableHeader'));
-        $this->assertSame('div', ProseMirrorToCarve::carveTypeFor('carveDiv'));
-        $this->assertSame('strong', ProseMirrorToCarve::carveTypeFor('bold'));
+        $this->assertSame('table_cell', ProseMirrorToCarve::carveTypeFor('tableHeader')?->value);
+        $this->assertSame('div', ProseMirrorToCarve::carveTypeFor('carveDiv')?->value);
+        $this->assertSame('strong', ProseMirrorToCarve::carveTypeFor('bold')?->value);
         $this->assertNull(ProseMirrorToCarve::carveTypeFor('carveBlock'));
         $this->assertNull(ProseMirrorToCarve::carveTypeFor('mention'));
         foreach (array_keys(ProseMirrorToCarve::proseMirrorNames()) as $name) {

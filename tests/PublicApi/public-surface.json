@@ -9604,15 +9604,16 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(?MarkupCarve\\Carve\\ProseMirror\\Placement $as, string $class = '', ?array $attributes = NULL, bool $content = false, ?Closure $toTree = NULL, ?Closure $fromTree = NULL, bool $carve = false, bool $marks = false)",
-            "static custom(?Closure $toTree = NULL, ?Closure $fromTree = NULL, bool $carve = false, bool $marks = false): MarkupCarve\\Carve\\ProseMirror\\MappingEntry",
-            "static declared(MarkupCarve\\Carve\\ProseMirror\\Placement $as, string $class, array $attributes = array (\n), bool $content = false, bool $carve = false, bool $marks = false): MarkupCarve\\Carve\\ProseMirror\\MappingEntry"
+            "__construct(?MarkupCarve\\Carve\\ProseMirror\\Placement $as, string $class = '', ?array $attributes = NULL, bool $content = false, ?Closure $toTree = NULL, ?Closure $fromTree = NULL, bool $carve = false, bool $marks = false, array $ignoredAttributes = array (\n))",
+            "static custom(?Closure $toTree = NULL, ?Closure $fromTree = NULL, bool $carve = false, bool $marks = false, array $ignoredAttributes = array (\n)): MarkupCarve\\Carve\\ProseMirror\\MappingEntry",
+            "static declared(MarkupCarve\\Carve\\ProseMirror\\Placement $as, string $class, array $attributes = array (\n), bool $content = false, bool $carve = false, bool $marks = false, array $ignoredAttributes = array (\n)): MarkupCarve\\Carve\\ProseMirror\\MappingEntry"
         ],
         "properties": [
             "readonly ?Closure $fromTree",
             "readonly ?Closure $toTree",
             "readonly ?MarkupCarve\\Carve\\ProseMirror\\Placement $as",
             "readonly ?array $attributes",
+            "readonly array $ignoredAttributes",
             "readonly bool $carve",
             "readonly bool $content",
             "readonly bool $marks",
@@ -9686,7 +9687,7 @@
             "ignoredAttributes(): array",
             "pointerFor(string $treePath): ?string",
             "savedTree(array|string $doc): array",
-            "static carveTypeFor(string $proseMirrorName): ?string",
+            "static carveTypeFor(string $proseMirrorName): ?MarkupCarve\\Carve\\Ast\\NodeType",
             "static proseMirrorNames(): array",
             "toTree(array|string $doc): MarkupCarve\\Carve\\Ast\\Node\\Document",
             "toTreeWithOrigins(array|string $doc): MarkupCarve\\Carve\\ProseMirror\\ProseMirrorTree"
@@ -9705,10 +9706,11 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Ast\\Node\\Document $tree, array $origins, array $pointers)"
+            "__construct(MarkupCarve\\Carve\\Ast\\Node\\Document $tree, array $origins, array $pointers, array $ignoredAttributes)"
         ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Ast\\Node\\Document $tree",
+            "readonly array $ignoredAttributes",
             "readonly array $origins",
             "readonly array $pointers"
         ]

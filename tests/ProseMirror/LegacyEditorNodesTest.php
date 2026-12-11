@@ -90,7 +90,7 @@ final class LegacyEditorNodesTest extends TestCase
                 ['path' => '/content/0/content/1', 'type' => 'mention', 'attribute' => 'label', 'value' => 'Alice'],
                 ['path' => '/content/0/content/1', 'type' => 'mention', 'attribute' => 'data-team', 'value' => 'core'],
             ],
-            $bridge->ignoredAttributes(),
+            IgnoredReport::rows($bridge),
         );
     }
 
@@ -102,7 +102,7 @@ final class LegacyEditorNodesTest extends TestCase
         $this->assertSame("ping \\@Lea\n", $source);
         $this->assertSame(
             [['path' => '/content/0/content/1', 'type' => 'mention', 'attribute' => 'id', 'value' => 'u 1']],
-            $bridge->ignoredAttributes(),
+            IgnoredReport::rows($bridge),
         );
     }
 
@@ -127,7 +127,7 @@ final class LegacyEditorNodesTest extends TestCase
             $doc = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => $content]]];
 
             $this->assertSame("!`A B` and %% note\n", $bridge->convert($doc));
-            $this->assertSame([], $bridge->ignoredAttributes());
+            $this->assertSame([], IgnoredReport::rows($bridge));
         }
     }
 

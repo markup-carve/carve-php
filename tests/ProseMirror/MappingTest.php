@@ -83,7 +83,7 @@ final class MappingTest extends TestCase
     {
         $bridge = new ProseMirrorToCarve(mapping: DeclaredMappings::fromFixture(self::MAPPING));
         $this->assertSame(self::SOURCE, $bridge->convert(self::hostDoc()));
-        $this->assertSame([], $bridge->ignoredAttributes());
+        $this->assertSame([], IgnoredReport::rows($bridge));
 
         $loaded = (new ProseMirrorRenderer(mapping: DeclaredMappings::fromFixture(self::MAPPING)))->renderSource(self::SOURCE);
         $paragraph = $loaded['content'][0]['content'];
@@ -194,7 +194,7 @@ final class MappingTest extends TestCase
         ]);
         $this->assertSame(
             [['path' => '/content/0/content/0', 'type' => 'placeholderToken', 'attribute' => 'size', 'value' => 2]],
-            $bridge->ignoredAttributes(),
+            IgnoredReport::rows($bridge),
         );
     }
 
