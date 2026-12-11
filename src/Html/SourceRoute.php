@@ -30,6 +30,12 @@ final class SourceRoute
         if (str_contains($source, '{{') && str_contains($source, '}}')) {
             return null;
         }
+        if (($source[0] ?? '') === '|') {
+            $table = CoreLayout::render($source);
+            if ($table !== null) {
+                return $table;
+            }
+        }
 
         return (new SmallSource())->render($source, $strict);
     }
