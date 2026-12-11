@@ -20,6 +20,8 @@ final class SimpleReferencesTest extends TestCase
             'adjacent definitions' => ["[a]: u\n[b]: path/to\n[a] [b] \n"],
             'separated definitions' => ["[a]: u\n\n[a]\n"],
             'definitions alone' => ["[a]: u\n"],
+            'unreferenced footnote definitions' => ["[^a]: note\n[^b]: another note\n[^a] [^b]\n"],
+            'unreferenced footnote alone' => ["[^a]: note\n"],
         ];
     }
 
@@ -39,7 +41,10 @@ final class SimpleReferencesTest extends TestCase
             'duplicate definition' => ["[a]: u\n[a]: v\n[a]\n"],
             'other inline content' => ["[a]: u\n[a] text\n"],
             'unsafe destination' => ["[a]: x?y\n[a]\n"],
-            'footnote definition' => ["[^a]: t\n[^a]\n"],
+            'formatted footnote definition' => ["[^a]: *text*\n[^a]\n"],
+            'duplicate footnote definition' => ["[^a]: t\n[^a]: x\n[^a]\n"],
+            'footnote then visible paragraph' => ["[^a]: t\n\n[^a]\n"],
+            'footnote without content' => ["[^a]:   \n"],
         ];
     }
 

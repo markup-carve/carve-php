@@ -13,6 +13,9 @@ final class SimpleReferences
 {
     public function render(string $source): ?string
     {
+        if (str_starts_with($source, '[^')) {
+            return $this->unreferencedFootnotes($source);
+        }
         $lines = explode("\n", rtrim($source, "\n"));
         $destinations = [];
         $i = 0;
@@ -50,5 +53,34 @@ final class SimpleReferences
         }
 
         return '<p>' . implode(' ', $anchors) . '</p>';
+    }
+
+    private function unreferencedFootnotes(string $source): ?string
+    {
+        $lines = explode("\n", rtrim($source, "\n"));
+        $labels = [];
+        $referenceLine = false;
+        foreach ($lines as $line) {
+            if (!$referenceLine && preg_match('~\A\[\^([a-z0-9]+)\]: [A-Za-z0-9]+(?: [A-Za-z0-9]+)*\z~', $line, $match) === 1) {
+                if (isset($labels[$match[1]])) {
+                    return null;
+                }
+                $labels[$match[1]] = true;
+
+                continue;
+            }
+            if ($labels === [] || $referenceLine || preg_match('~\A\[\^[a-z0-9]+\](?: \[\^[a-z0-9]+\])* ?\z~', $line) !== 1) {
+                return null;
+            }
+            preg_match_all('~\[\^([a-z0-9]+)\]~', $line, $references);
+            foreach ($references[1] as $key) {
+                if (!isset($labels[$key])) {
+                    return null;
+                }
+            }
+            $referenceLine = true;
+        }
+
+        return $labels === [] ? null : '';
     }
 }
