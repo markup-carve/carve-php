@@ -33,6 +33,13 @@ final class SpanMarkRows
      */
     private readonly array $holders;
 
+    /**
+     * The views of each marked row's cells, by row path, made on first use.
+     *
+     * @var array<string, list<\MarkupCarve\Carve\Writer\Check\Node>>
+     */
+    private array $views = [];
+
     public function __construct(NodeRead $read, ReadonlyNode $tree)
     {
         $rows = [];
@@ -65,6 +72,25 @@ final class SpanMarkRows
         }
 
         $this->holders = $holders;
+    }
+
+    /**
+     * The views `keep()` stored for the row at `path`.
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Node>|null
+     */
+    public function views(string $path): ?array
+    {
+        return $this->views[$path] ?? null;
+    }
+
+    /**
+     * @param string $path
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $views
+     */
+    public function keep(string $path, array $views): void
+    {
+        $this->views[$path] = $views;
     }
 
     /**

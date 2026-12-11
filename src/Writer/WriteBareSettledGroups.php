@@ -29,12 +29,9 @@ trait WriteBareSettledGroups
         $positions = $this->parsedSource === null;
         $marks = new SpanMarkRows($this->nodeRead, $tree);
 
-        return Node::mirrorReadonly(
-            $tree,
-            new ReadbackPrint(new ReadonlyInput(kinds: true, positions: $positions, nodeIds: false), written: true),
-            '',
-            $marks->rows === [] ? null : $marks,
-        );
+        $input = new ReadonlyInput(kinds: true, positions: $positions, nodeIds: false);
+
+        return Node::mirrorReadonly($tree, new ReadbackPrint($input, written: true, marks: $marks->rows === [] ? null : $marks));
     }
 
     /**
