@@ -593,42 +593,25 @@ trait WriteUnspelledGroupChecks
         array $nodes,
         ?string $authored,
     ): PlanWhy {
-        $why = new PlanWhy(fn (): ?string => $this->planReason($tree, $layout, $options, $children, $nodes, $authored));
+        $why = new PlanWhy(function () use ($tree, $layout, $options, $children, $nodes, $authored): ?string {
+            if ($authored === null || count($nodes) !== 1 || !Counter::modeledTree($nodes[0])) {
+                return null;
+            }
+            $plan = new Plan();
+            PlanPlaces::note($plan, $children, '/children', true);
+            if ($plan->undecided !== null) {
+                return null;
+            }
+            $planned = $this->writeInternal($tree, $layout, $options + ['__plan' => $plan], null);
+
+            return PlanReason::forGroup($plan, $children, '/children', $planned);
+        });
         // A recorded check keeps the plan write among its records, so it is written there as before.
         if ($this->captured !== null) {
             $why->reason();
         }
 
         return $why;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, mixed> $options
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
-     * @param array<\MarkupCarve\Carve\Writer\Check\Node> $nodes
-     * @param string|null $authored
-     */
-    private function planReason(
-        Node $tree,
-        ?Layout $layout,
-        array $options,
-        array $children,
-        array $nodes,
-        ?string $authored,
-    ): ?string {
-        if ($authored === null || count($nodes) !== 1 || !Counter::modeledTree($nodes[0])) {
-            return null;
-        }
-        $plan = new Plan();
-        PlanPlaces::note($plan, $children, '/children', true);
-        if ($plan->undecided !== null) {
-            return null;
-        }
-        $planned = $this->writeInternal($tree, $layout, $options + ['__plan' => $plan], null);
-
-        return PlanReason::forGroup($plan, $children, '/children', $planned);
     }
 
     /**

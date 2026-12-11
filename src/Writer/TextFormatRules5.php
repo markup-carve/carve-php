@@ -44,7 +44,7 @@ trait TextFormatRules5
      *
      * @var array<string, array<int, true>>
      */
-    private static array $lineStarts = [];
+    private array $keptLineStarts = [];
 
     /**
      * C2-W-146: `unattached-caption` reads a line without its line comment, so a comment alone behind the caret and its
@@ -81,9 +81,9 @@ trait TextFormatRules5
      *
      * @return array<int, true>
      */
-    protected static function markerLineOpeners(string $line, Context $c): array
+    protected function markerLineOpeners(string $line, Context $c): array
     {
-        return strlen($line) > 1 && str_contains('-*+>', $line[0]) ? self::nestedOpeners($line, 0, $c) : [];
+        return strlen($line) > 1 && str_contains('-*+>', $line[0]) ? $this->nestedOpeners($line, 0, $c) : [];
     }
 
     /**
@@ -96,10 +96,10 @@ trait TextFormatRules5
      *
      * @return array<int, true>
      */
-    protected static function nestedOpeners(string $line, int $mark, Context $c): array
+    protected function nestedOpeners(string $line, int $mark, Context $c): array
     {
         $c->writerState?->chargeRepair($c->textPath, 'nested-opener', $line . "\n");
-        $starts = self::lineStarts($line);
+        $starts = $this->lineStarts($line);
         $own = [];
         foreach (array_keys($starts) as $at) {
             if ($at <= $mark) {
@@ -124,9 +124,9 @@ trait TextFormatRules5
     /**
      * @return array<int, true>
      */
-    private static function lineStarts(string $line): array
+    private function lineStarts(string $line): array
     {
-        $starts = self::$lineStarts[$line] ?? null;
+        $starts = $this->keptLineStarts[$line] ?? null;
         if ($starts !== null) {
             return $starts;
         }
@@ -135,10 +135,10 @@ trait TextFormatRules5
         if (strlen($line) > self::LINE_STARTS_LINE_BYTES) {
             return $starts;
         }
-        if (count(self::$lineStarts) >= self::LINE_STARTS_KEPT) {
-            self::$lineStarts = [];
+        if (count($this->keptLineStarts) >= self::LINE_STARTS_KEPT) {
+            $this->keptLineStarts = [];
         }
-        self::$lineStarts[$line] = $starts;
+        $this->keptLineStarts[$line] = $starts;
 
         return $starts;
     }
