@@ -19,10 +19,6 @@ use League\CommonMark\Node\Node;
  */
 final class DialectHighlight
 {
-    public function __construct(private readonly bool $keepBoundaries = false)
-    {
-    }
-
     /**
      * @var string
      */
@@ -54,7 +50,7 @@ final class DialectHighlight
             }
             $skip || self::rewrite($run);
             $run = [];
-            if ($child instanceof DialectBoundary && !$this->keepBoundaries) {
+            if ($child instanceof DialectBoundary) {
                 $child->detach();
                 $split = true;
             }
