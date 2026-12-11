@@ -106,9 +106,9 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
     `source`, `lineEndings`, `bom`, with enums for the fixed values), and `write()`, `writeWithDiagnostics()`,
     `format()` and `formatWithDiagnostics()` take one instead of an array. Build a sidecar with
     `new Layout([new LayoutNode('/children/0', bare: false)])`; `json_encode()` and `toArray()` give the record's
-    JSON as before. `validateLayout()` is gone (carve#7849): `write()` and `writeWithDiagnostics()` take the stored
-    JSON too, read the sidecar against the tree they write and throw `Layout\CarveLayoutError` with `path` and
-    `reason` for a record C2-L-058 refuses.
+    JSON as before. `validateLayout()` is gone (carve#7849): `(new Layout\LayoutReader())->fromJson($json)` reads
+    stored JSON, and the write calls check the sidecar against the tree they write; both throw
+    `Layout\CarveLayoutError` with `path` and `reason` for a record C2-L-058 refuses.
 11. **Include resolvers.** `IncludeResolver::resolve()` takes an `IncludeRequest` (`path`, `budget`, `options` as the
     tree's `IncludeNodeOptions`, `section`, `from`) and returns an `IncludeResponse` (`text` and `id`, or a `failure`
     from `IncludeFailure`). `Includes` takes the resolver object itself, or a closure of the same shape, instead of an
@@ -145,6 +145,46 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
     In 0.2.0 `children` was empty. A reference or footnote inside a spoiler now resolves on every path, from source,
     from a parsed tree and from a decoded tree, and a spoiler nested in a spoiler renders as a spoiler. A host
     renderer for `carve.spoiler` that read `fallback` reads `children` instead.
+
+## Source ranges, codes and the layout argument (carve#8042)
+
+One spelling for a range of the source, as in the spec (carve 8045): `startOffset` and `endOffset`, in PHP and in
+JSON. There is no alias; a sidecar or patch that still has `startByte` is refused (C2-L-009, C2-T-068).
+
+| 0.2.0 | 0.2.1 |
+| --- | --- |
+| `LayoutNode::$startByte`, `$endByte`; JSON `"startByte"`, `"endByte"` | `$startOffset`, `$endOffset`; JSON `"startOffset"`, `"endOffset"` |
+| `SourceEdit::$startByte`, `$endByte`; edit JSON `{startByte, endByte, replacement}` | `$startOffset`, `$endOffset`; `{startOffset, endOffset, replacement}` |
+| `EditorNode` and `EditorToken` `$startByte`, `$endByte` | `$startOffset`, `$endOffset` |
+| `SourcePatchDiagnostic::$startByte`, `$endByte` | `?Diagnostics\ByteRange $range`, as on `Diagnostic` |
+| `Include\IncludeRange` (`IncludeDependency::$range`) | `Diagnostics\ByteRange` |
+| `ContinuationStyle::MarkerLine->value` `'marker_line'` | `'marker-line'` |
+| `IncludeFailure` values `'not_found'`, `'outside_root'`, `'non_text'`, `'size_exceeded'` | `'not-found'`, `'outside-root'`, `'non-text'`, `'size-exceeded'` |
+| `Carve::write($tree, null, $json)` with sidecar JSON | `Carve::write($tree, null, (new LayoutReader())->fromJson($json))` |
+| `CarveEngine::format($source)` | `format($source, ?Layout $layout = null)`, as `Carve::format()`; the same for `formatWithDiagnostics()` |
+| `CarveEngine::decodeTree($json)`, `validateTree($tree)` | an optional `?AnnotationRanges $annotations` last, as on `Carve` |
+| `labels: ['details' => ..., 'spoiler' => ...]` for the block extensions | `labels: ['carve.details' => ..., 'carve.spoilerBlock' => ...]` (EXT-162) |
+
+Before:
+
+```php
+$written = Carve::write($tree, null, $storedLayoutJson);
+$start = $layout->nodes[0]->startByte;
+$resolver = static fn (array $request): array => ['error' => 'not_found'];
+```
+
+After:
+
+```php
+use MarkupCarve\Carve\Layout\LayoutReader;
+
+$written = Carve::write($tree, null, (new LayoutReader())->fromJson($storedLayoutJson));
+$start = $layout->nodes[0]->startOffset;
+$resolver = static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse(failure: IncludeFailure::NotFound);
+```
+
+A stored 0.2.0 sidecar or source patch is rewritten once with the two keys renamed, or produced again from the source.
+The diagnostic codes (`include-not-found` and the rest) do not change.
 
 ## New
 

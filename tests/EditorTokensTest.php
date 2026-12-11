@@ -88,7 +88,7 @@ final class EditorTokensTest extends TestCase
         $found = [];
         foreach ((new EditorSession($source))->snapshot()->nodes as $node) {
             foreach ($node->tokens as $token) {
-                $found[] = $token->role->value . ' ' . $token->startByte . '-' . $token->endByte;
+                $found[] = $token->role->value . ' ' . $token->startOffset . '-' . $token->endOffset;
             }
         }
 

@@ -115,7 +115,7 @@ final readonly class TypedParse
             }
         }
 
-        $record = (new LayoutDecoder())->layout($layout);
+        $record = (new LayoutDecoder())->built($layout);
         $tree = $positions ? $parsed->tree : $this->unplaced($parsed->tree);
 
         return new LayoutResult($tree, $record, $parsed->diagnostics, $parsed->suppressedDiagnostics);

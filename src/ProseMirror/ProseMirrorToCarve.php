@@ -479,6 +479,8 @@ final class ProseMirrorToCarve
                 $this->restoreCallbackPointers($value, $encoded[$field]);
             } elseif (is_array($value) && is_array($encoded[$field] ?? null)) {
                 $this->restoreCallbackItems($value, $encoded[$field]);
+            } elseif (is_object($value) && is_array($encoded[$field] ?? null)) {
+                $this->restoreCallbackValueObject($value, $encoded[$field]);
             }
         }
     }
@@ -497,6 +499,32 @@ final class ProseMirrorToCarve
                 $this->restoreCallbackPointers($node, $encoded[$key]);
             } elseif (is_array($node) && is_array($encoded[$key] ?? null)) {
                 $this->restoreCallbackItems($node, $encoded[$key]);
+            } elseif (is_object($node) && is_array($encoded[$key] ?? null)) {
+                $this->restoreCallbackValueObject($node, $encoded[$key]);
+            }
+        }
+    }
+
+    /**
+     * Restore helper origins inside typed value objects such as metadata.
+     *
+     * @phpstan-param CallbackTree $encoded
+     *
+     * @param object $value
+     * @param array<array-key, array|bool|float|int|string|null|object> $encoded
+     */
+    private function restoreCallbackValueObject(object $value, array &$encoded): void
+    {
+        foreach (get_object_vars($value) as $field => $child) {
+            if (!is_array($encoded[$field] ?? null)) {
+                continue;
+            }
+            if ($child instanceof Node) {
+                $this->restoreCallbackPointers($child, $encoded[$field]);
+            } elseif (is_array($child)) {
+                $this->restoreCallbackItems($child, $encoded[$field]);
+            } elseif (is_object($child)) {
+                $this->restoreCallbackValueObject($child, $encoded[$field]);
             }
         }
     }
@@ -571,28 +599,37 @@ final class ProseMirrorToCarve
             unset($node['$pointer']);
         }
         foreach ($node as $key => $value) {
-            if (!is_array($value)) {
-                continue;
+            if (is_array($value) && !isset(TreeDepth::OPAQUE_FIELDS[$key]) && !in_array($key, ['attrs', 'pos'], true)) {
+                $node[$key] = $this->stripValue($value, $path . '/' . $key);
             }
-            if (!array_is_list($value)) {
-                if (is_string($value['type'] ?? null)) {
-                    $node[$key] = $this->strip($value, $path . '/' . $key);
-                } else {
-                    $node[$key] = $this->withRoles($value, false);
-                }
-
-                continue;
-            }
-            foreach ($value as $index => $item) {
-                if (is_array($item) && is_string($item['type'] ?? null)) {
-                    $value[$index] = $this->strip($item, $path . '/' . $key . '/' . $index);
-                } elseif (is_array($item)) {
-                    $value[$index] = $this->withRoles($item, false);
-                }
-            }
-            $node[$key] = $value;
         }
 
         return $node;
+    }
+
+    /**
+     * Descend through value objects represented as arrays until a typed node carries an editor pointer.
+     *
+     * @phpstan-param CallbackTree $value
+     *
+     * @phpstan-return CallbackTree
+     *
+     * @param array<array-key, array|bool|float|int|string|null|object> $value
+     * @param string $path
+     *
+     * @return array<array-key, array|bool|float|int|string|null|object>
+     */
+    private function stripValue(array $value, string $path): array
+    {
+        if (is_string($value['type'] ?? null)) {
+            return $this->strip($value, $path);
+        }
+        foreach ($value as $key => $child) {
+            if (is_array($child)) {
+                $value[$key] = $this->stripValue($child, $path . '/' . $key);
+            }
+        }
+
+        return $value;
     }
 }

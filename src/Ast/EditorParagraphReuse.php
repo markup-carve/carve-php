@@ -156,12 +156,12 @@ final readonly class EditorParagraphReuse
         $path = '/children/' . $index;
         $nodes = [];
         foreach ($layout->nodes as $node) {
-            if ($node->startByte === null || $node->endByte === null) {
+            if ($node->startOffset === null || $node->endOffset === null) {
                 $nodes[] = $node;
             } elseif ($node->path === $path) {
-                $nodes[] = $node->withByteRange($node->startByte, $node->endByte + $delta);
-            } elseif ($node->startByte >= $oldEnd) {
-                $nodes[] = $node->withByteRange($node->startByte + $delta, $node->endByte + $delta);
+                $nodes[] = $node->withByteRange($node->startOffset, $node->endOffset + $delta);
+            } elseif ($node->startOffset >= $oldEnd) {
+                $nodes[] = $node->withByteRange($node->startOffset + $delta, $node->endOffset + $delta);
             } else {
                 $nodes[] = $node;
             }

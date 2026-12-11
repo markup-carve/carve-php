@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Test\Layout;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
-use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Layout\SidecarReader;
 use MarkupCarve\Carve\Test\Support\EngineOracleOutputs;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -21,8 +21,8 @@ final class LayoutRecordTest extends TestCase
         $record = Carve::parseWithLayout("{{ a.crv }}\n")->layout->toArray();
         $record['nodes'][0]['optionSpelling'] = new stdClass();
 
-        $read = (new LayoutReader())->json((string)json_encode($record));
-        $again = (new LayoutReader())->json((string)json_encode($read));
+        $read = (new SidecarReader())->json((string)json_encode($record));
+        $again = (new SidecarReader())->json((string)json_encode($read));
 
         self::assertSame('{}', json_encode($again->toArray()['nodes'][0]['optionSpelling']));
     }

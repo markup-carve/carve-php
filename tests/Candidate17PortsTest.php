@@ -38,7 +38,7 @@ final class Candidate17PortsTest extends TestCase
         $default = FileResolver::closure('/var/tmp');
         $restricted = FileResolver::closure('/var/tmp', false);
 
-        self::assertSame(['error' => 'not_found'], $default(['path' => $path]));
-        self::assertSame(['error' => 'outside_root'], $restricted(['path' => $path]));
+        self::assertSame(['error' => 'not-found'], $default(['path' => $path]));
+        self::assertSame(['error' => 'outside-root'], $restricted(['path' => $path]));
     }
 }

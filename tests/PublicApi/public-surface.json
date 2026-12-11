@@ -99,15 +99,15 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $path, int $startByte, int $endByte, MarkupCarve\\Carve\\Ast\\NodeType $type, array $tokens = array (\n))",
+            "__construct(string $path, int $startOffset, int $endOffset, MarkupCarve\\Carve\\Ast\\NodeType $type, array $tokens = array (\n))",
             "jsonSerialize(): array",
             "withTokens(array $tokens): MarkupCarve\\Carve\\Ast\\EditorNode"
         ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Ast\\NodeType $type",
             "readonly array $tokens",
-            "readonly int $endByte",
-            "readonly int $startByte",
+            "readonly int $endOffset",
+            "readonly int $startOffset",
             "readonly string $path"
         ]
     },
@@ -171,13 +171,13 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Ast\\EditorTokenRole $role, int $startByte, int $endByte)",
+            "__construct(MarkupCarve\\Carve\\Ast\\EditorTokenRole $role, int $startOffset, int $endOffset)",
             "jsonSerialize(): array"
         ],
         "properties": [
             "readonly MarkupCarve\\Carve\\Ast\\EditorTokenRole $role",
-            "readonly int $endByte",
-            "readonly int $startByte"
+            "readonly int $endOffset",
+            "readonly int $startOffset"
         ]
     },
     "MarkupCarve\\Carve\\Ast\\EditorTokenRole": {
@@ -5562,7 +5562,7 @@
         "backing": null,
         "constants": [
             "const NODE_TYPES = {\"block\":[\"frontmatter\",\"admonition\",\"block_extension\",\"block_quote\",\"code_block\",\"comment\",\"definition_list\",\"directive\",\"div\",\"figure_group\",\"heading\",\"include\",\"leaf_extension\",\"line_block\",\"list\",\"paragraph\",\"raw_block\",\"section\",\"snippet_use\",\"table\",\"thematic_break\",\"footnote\",\"link_reference_definition\",\"abbreviation_def\",\"snippet_definition\",\"citation_definition\"],\"inline\":[\"abbreviation\",\"autolink\",\"caption_number\",\"citation_group\",\"code\",\"comment\",\"critic_comment\",\"delete\",\"emphasis\",\"footnote_ref\",\"hard_break\",\"highlight\",\"image\",\"inline_extension\",\"inline_footnote\",\"insert\",\"link\",\"literal_inline\",\"math\",\"mention\",\"non_breaking_space\",\"raw_inline\",\"ruby\",\"small_caps\",\"smart_punctuation\",\"snippet_use\",\"soft_break\",\"span\",\"strike\",\"strong\",\"subscript\",\"superscript\",\"symbol\",\"tag\",\"text\",\"underline\",\"xref\"]}",
-            "const SPEC_VERSION = {\"version\":\"0.2\",\"commit\":\"015c76ac13af4373aad76a86a38a3542a122a59c\"}"
+            "const SPEC_VERSION = {\"version\":\"0.2\",\"commit\":\"ca6dc399a0b8dd175d5e73341399a7c03946040c\"}"
         ],
         "methods": [
             "static applyPatch(MarkupCarve\\Carve\\Ast\\Node\\Document $tree, array $patch, ?string $fingerprint = NULL, ?MarkupCarve\\Carve\\Options $options = NULL): MarkupCarve\\Carve\\Ast\\Node\\Document",
@@ -5606,9 +5606,9 @@
             "static treeFingerprint(MarkupCarve\\Carve\\Ast\\Node\\Document $tree): string",
             "static validateTree(MarkupCarve\\Carve\\Ast\\Node\\Document|string $tree, ?MarkupCarve\\Carve\\Options $options = NULL, ?MarkupCarve\\Carve\\Json\\AnnotationRanges $annotations = NULL): void",
             "static version(): ?string",
-            "static write(MarkupCarve\\Carve\\Ast\\Node\\Document $tree, ?MarkupCarve\\Carve\\Options $options = NULL, MarkupCarve\\Carve\\Layout\\Layout|string|null $layout = NULL): string",
+            "static write(MarkupCarve\\Carve\\Ast\\Node\\Document $tree, ?MarkupCarve\\Carve\\Options $options = NULL, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): string",
             "static writeTo(string $target, MarkupCarve\\Carve\\Ast\\Node\\Document $tree, ?MarkupCarve\\Carve\\Options $options = NULL, ?MarkupCarve\\Carve\\Output\\WriterRegistry $registry = NULL): string",
-            "static writeWithDiagnostics(MarkupCarve\\Carve\\Ast\\Node\\Document $tree, ?MarkupCarve\\Carve\\Options $options = NULL, MarkupCarve\\Carve\\Layout\\Layout|string|null $layout = NULL): MarkupCarve\\Carve\\Writer\\WriteResult",
+            "static writeWithDiagnostics(MarkupCarve\\Carve\\Ast\\Node\\Document $tree, ?MarkupCarve\\Carve\\Options $options = NULL, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): MarkupCarve\\Carve\\Writer\\WriteResult",
             "static writers(): MarkupCarve\\Carve\\Output\\WriterRegistry"
         ],
         "properties": []
@@ -5631,10 +5631,10 @@
             "createEditorSession(string $source, ?MarkupCarve\\Carve\\Ast\\Node\\Document $priorTree = NULL): MarkupCarve\\Carve\\Ast\\EditorSession",
             "createReversibleTreePatch(MarkupCarve\\Carve\\Ast\\Node\\Document $before, MarkupCarve\\Carve\\Ast\\Node\\Document $after): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch",
             "createSourcePatch(MarkupCarve\\Carve\\SourcePatch\\SourceSnapshot $snapshot, MarkupCarve\\Carve\\Ast\\Node\\Document $targetTree): MarkupCarve\\Carve\\SourcePatch\\SourcePatchResult",
-            "decodeTree(string $json): MarkupCarve\\Carve\\Ast\\Node\\Document",
-            "format(string $source): string",
+            "decodeTree(string $json, ?MarkupCarve\\Carve\\Json\\AnnotationRanges $annotations = NULL): MarkupCarve\\Carve\\Ast\\Node\\Document",
+            "format(string $source, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): string",
             "formatSourcePatch(string $source): MarkupCarve\\Carve\\SourcePatch\\SourcePatchResult",
-            "formatWithDiagnostics(string $source): MarkupCarve\\Carve\\Writer\\WriteResult",
+            "formatWithDiagnostics(string $source, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): MarkupCarve\\Carve\\Writer\\WriteResult",
             "importDocument(string $input, ?MarkupCarve\\Carve\\Option\\PhpImport $host = NULL): MarkupCarve\\Carve\\Import\\ImportResult",
             "includeDependencies(MarkupCarve\\Carve\\Ast\\Node\\Document|string $input, bool $ranges = false): array",
             "lint(MarkupCarve\\Carve\\PreparedLint|string $source): array",
@@ -5651,10 +5651,10 @@
             "renderWithTablePreservation(MarkupCarve\\Carve\\Ast\\Node\\Document|string $sourceOrTree, MarkupCarve\\Carve\\Preservation\\TableTarget $target, ?MarkupCarve\\Carve\\Preservation\\TablePreservationOptions $run = NULL): MarkupCarve\\Carve\\Preservation\\TablePreservationOutput",
             "smartTypographyTree(MarkupCarve\\Carve\\Ast\\Node\\Document $document, string $locale = 'en'): MarkupCarve\\Carve\\Ast\\Node\\Document",
             "summarizeTreeChanges(MarkupCarve\\Carve\\Ast\\Node\\Document $before, MarkupCarve\\Carve\\Ast\\Node\\Document $after): array",
-            "validateTree(MarkupCarve\\Carve\\Ast\\Node\\Document|string $tree): void",
-            "write(MarkupCarve\\Carve\\Ast\\Node\\Document $tree, MarkupCarve\\Carve\\Layout\\Layout|string|null $layout = NULL): string",
+            "validateTree(MarkupCarve\\Carve\\Ast\\Node\\Document|string $tree, ?MarkupCarve\\Carve\\Json\\AnnotationRanges $annotations = NULL): void",
+            "write(MarkupCarve\\Carve\\Ast\\Node\\Document $tree, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): string",
             "writeTo(string $target, MarkupCarve\\Carve\\Ast\\Node\\Document $tree, ?MarkupCarve\\Carve\\Output\\WriterRegistry $registry = NULL): string",
-            "writeWithDiagnostics(MarkupCarve\\Carve\\Ast\\Node\\Document $tree, MarkupCarve\\Carve\\Layout\\Layout|string|null $layout = NULL): MarkupCarve\\Carve\\Writer\\WriteResult"
+            "writeWithDiagnostics(MarkupCarve\\Carve\\Ast\\Node\\Document $tree, ?MarkupCarve\\Carve\\Layout\\Layout $layout = NULL): MarkupCarve\\Carve\\Writer\\WriteResult"
         ],
         "properties": []
     },
@@ -7602,10 +7602,10 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $path, ?string $from, ?string $file, bool $read, ?MarkupCarve\\Carve\\Include\\IncludeRange $range = NULL)"
+            "__construct(string $path, ?string $from, ?string $file, bool $read, ?MarkupCarve\\Carve\\Diagnostics\\ByteRange $range = NULL)"
         ],
         "properties": [
-            "readonly ?MarkupCarve\\Carve\\Include\\IncludeRange $range",
+            "readonly ?MarkupCarve\\Carve\\Diagnostics\\ByteRange $range",
             "readonly ?string $file",
             "readonly ?string $from",
             "readonly bool $read",
@@ -7625,10 +7625,10 @@
         "traits": [],
         "backing": "string",
         "constants": [
-            "case NonText = \"non_text\"",
-            "case NotFound = \"not_found\"",
-            "case OutsideRoot = \"outside_root\"",
-            "case SizeExceeded = \"size_exceeded\"",
+            "case NonText = \"non-text\"",
+            "case NotFound = \"not-found\"",
+            "case OutsideRoot = \"outside-root\"",
+            "case SizeExceeded = \"size-exceeded\"",
             "case Unreadable = \"unreadable\""
         ],
         "methods": [
@@ -7639,25 +7639,6 @@
         "properties": [
             "readonly string $name",
             "readonly string $value"
-        ]
-    },
-    "MarkupCarve\\Carve\\Include\\IncludeRange": {
-        "kind": "class",
-        "modifiers": [
-            "final",
-            "readonly"
-        ],
-        "parent": null,
-        "interfaces": [],
-        "traits": [],
-        "backing": null,
-        "constants": [],
-        "methods": [
-            "__construct(int $startOffset, int $endOffset)"
-        ],
-        "properties": [
-            "readonly int $endOffset",
-            "readonly int $startOffset"
         ]
     },
     "MarkupCarve\\Carve\\Include\\IncludeRegion": {
@@ -8167,7 +8148,7 @@
         "constants": [
             "case Indent = \"indent\"",
             "case Lazy = \"lazy\"",
-            "case MarkerLine = \"marker_line\"",
+            "case MarkerLine = \"marker-line\"",
             "case None = \"none\""
         ],
         "methods": [
@@ -8282,9 +8263,9 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $path, ?int $startByte = NULL, ?int $endByte = NULL, ?array $wraps = NULL, ?array $lazyComments = NULL, ?MarkupCarve\\Carve\\Layout\\OptionSpelling $optionSpelling = NULL, ?MarkupCarve\\Carve\\Layout\\Attachment $attachment = NULL, ?bool $bare = NULL, ?int $contentColumn = NULL, ?int $continuationLines = NULL, ?MarkupCarve\\Carve\\Layout\\ContinuationStyle $continuationStyle = NULL, ?bool $fenced = NULL, ?bool $hardBreakOpener = NULL, ?string $markerRaw = NULL, ?int $markerColumn = NULL, ?string $metadataSeparatorRaw = NULL, ?string $openerRaw = NULL, ?string $closerRaw = NULL, ?string $rawRef = NULL, ?MarkupCarve\\Carve\\Layout\\SourceFormat $sourceFormat = NULL, ?int $headerRows = NULL, ?int $blankLinesBefore = NULL, ?int $blankLinesAfter = NULL)",
+            "__construct(string $path, ?int $startOffset = NULL, ?int $endOffset = NULL, ?array $wraps = NULL, ?array $lazyComments = NULL, ?MarkupCarve\\Carve\\Layout\\OptionSpelling $optionSpelling = NULL, ?MarkupCarve\\Carve\\Layout\\Attachment $attachment = NULL, ?bool $bare = NULL, ?int $contentColumn = NULL, ?int $continuationLines = NULL, ?MarkupCarve\\Carve\\Layout\\ContinuationStyle $continuationStyle = NULL, ?bool $fenced = NULL, ?bool $hardBreakOpener = NULL, ?string $markerRaw = NULL, ?int $markerColumn = NULL, ?string $metadataSeparatorRaw = NULL, ?string $openerRaw = NULL, ?string $closerRaw = NULL, ?string $rawRef = NULL, ?MarkupCarve\\Carve\\Layout\\SourceFormat $sourceFormat = NULL, ?int $headerRows = NULL, ?int $blankLinesBefore = NULL, ?int $blankLinesAfter = NULL)",
             "toArray(): array",
-            "withByteRange(?int $startByte, ?int $endByte): MarkupCarve\\Carve\\Layout\\LayoutNode",
+            "withByteRange(?int $startOffset, ?int $endOffset): MarkupCarve\\Carve\\Layout\\LayoutNode",
             "withPath(string $path): MarkupCarve\\Carve\\Layout\\LayoutNode",
             "withWraps(?array $wraps): MarkupCarve\\Carve\\Layout\\LayoutNode",
             "withoutRawRef(): MarkupCarve\\Carve\\Layout\\LayoutNode"
@@ -8303,10 +8284,10 @@
             "readonly ?int $blankLinesBefore",
             "readonly ?int $contentColumn",
             "readonly ?int $continuationLines",
-            "readonly ?int $endByte",
+            "readonly ?int $endOffset",
             "readonly ?int $headerRows",
             "readonly ?int $markerColumn",
-            "readonly ?int $startByte",
+            "readonly ?int $startOffset",
             "readonly ?string $closerRaw",
             "readonly ?string $markerRaw",
             "readonly ?string $metadataSeparatorRaw",
@@ -8314,6 +8295,21 @@
             "readonly ?string $rawRef",
             "readonly string $path"
         ]
+    },
+    "MarkupCarve\\Carve\\Layout\\LayoutReader": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "fromJson(string $json): MarkupCarve\\Carve\\Layout\\Layout"
+        ],
+        "properties": []
     },
     "MarkupCarve\\Carve\\Layout\\LayoutWrap": {
         "kind": "class",
@@ -9804,12 +9800,12 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(int $startByte, int $endByte, string $replacement)",
+            "__construct(int $startOffset, int $endOffset, string $replacement)",
             "jsonSerialize(): array"
         ],
         "properties": [
-            "readonly int $endByte",
-            "readonly int $startByte",
+            "readonly int $endOffset",
+            "readonly int $startOffset",
             "readonly string $replacement"
         ]
     },
@@ -9851,12 +9847,11 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $code, string $path, string $message, ?int $startByte = NULL, ?int $endByte = NULL)",
+            "__construct(string $code, string $path, string $message, ?MarkupCarve\\Carve\\Diagnostics\\ByteRange $range = NULL)",
             "jsonSerialize(): array"
         ],
         "properties": [
-            "readonly ?int $endByte",
-            "readonly ?int $startByte",
+            "readonly ?MarkupCarve\\Carve\\Diagnostics\\ByteRange $range",
             "readonly string $code",
             "readonly string $message",
             "readonly string $path"

@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
+use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
@@ -34,6 +36,7 @@ final class WriterClauseCasesTest extends TestCase
         'CC-3453' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
         'CC-3454' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
         'CC-3455' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
+        'CC-3569' => 'carve-php#7251 snippet text language loss at the field (carve 8048)',
     ];
 
     /**
@@ -268,14 +271,16 @@ final class WriterClauseCasesTest extends TestCase
     }
 
     /**
-     * The sidecar as the JSON a host stores, which the write calls read (C2-W-001).
+     * The sidecar read from the JSON a host stores; the write calls check it again (C2-W-001).
      *
      * @param array<string, mixed> $case
      */
-    private static function layout(array $case): ?string
+    private static function layout(array $case): ?Layout
     {
         $layout = $case['layout'] ?? null;
 
-        return is_array($layout) ? (string)json_encode($layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : null;
+        return is_array($layout)
+            ? (new LayoutReader())->fromJson((string)json_encode($layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))
+            : null;
     }
 }

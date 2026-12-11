@@ -202,9 +202,13 @@ final class TypedViewCopies
         $pairs = [];
         $used = [];
         $unmatched = [];
+        $byIdentity = [];
+        foreach ($after as $at => $new) {
+            $byIdentity[spl_object_id($new)] ??= $at;
+        }
         foreach ($before as $old) {
-            $at = array_search($old, $after, true);
-            if ($at === false) {
+            $at = $byIdentity[spl_object_id($old)] ?? null;
+            if ($at === null) {
                 $unmatched[] = $old;
 
                 continue;
@@ -212,14 +216,13 @@ final class TypedViewCopies
             $used[$at] = true;
             $pairs[] = [$old, $after[$at]];
         }
+        if ($unmatched === []) {
+            return $pairs;
+        }
+        $descendants = $this->descendantPositions($after);
         foreach ($unmatched as $old) {
-            $match = null;
-            foreach ($after as $at => $new) {
-                if (!isset($used[$at]) && $old::class === $new::class && $this->sharesDescendant($old, $new)) {
-                    $match = $match === null ? $at : false;
-                }
-            }
-            if (is_int($match)) {
+            $match = $this->sharedDescendantPosition($old, $after, $descendants, $used);
+            if ($match !== null) {
                 $used[$match] = true;
                 $pairs[] = [$old, $after[$match]];
             }
@@ -228,21 +231,49 @@ final class TypedViewCopies
         return $pairs;
     }
 
-    private function sharesDescendant(Node $before, Node $after): bool
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     *
+     * @return array<int, array<int, true>>
+     */
+    private function descendantPositions(array $nodes): array
     {
-        $seen = [];
-        foreach ((new NodeWalker($before))->walk() as $node) {
-            if ($node !== $before) {
-                $seen[spl_object_id($node)] = true;
-            }
-        }
-        foreach ((new NodeWalker($after))->walk() as $node) {
-            if ($node !== $after && isset($seen[spl_object_id($node)])) {
-                return true;
+        $positions = [];
+        foreach ($nodes as $at => $root) {
+            foreach ((new NodeWalker($root))->walk() as $node) {
+                if ($node !== $root) {
+                    $positions[spl_object_id($node)][$at] = true;
+                }
             }
         }
 
-        return false;
+        return $positions;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $old
+     * @param list<\MarkupCarve\Carve\Ast\Node> $after
+     * @param array<int, array<int, true>> $descendants
+     * @param array<int, true> $used
+     */
+    private function sharedDescendantPosition(Node $old, array $after, array $descendants, array $used): ?int
+    {
+        $matches = [];
+        foreach ((new NodeWalker($old))->walk() as $node) {
+            if ($node === $old) {
+                continue;
+            }
+            foreach ($descendants[spl_object_id($node)] ?? [] as $at => $_) {
+                if (!isset($used[$at]) && $old::class === $after[$at]::class) {
+                    $matches[$at] = true;
+                    if (count($matches) > 1) {
+                        return null;
+                    }
+                }
+            }
+        }
+
+        return array_key_first($matches);
     }
 
     /**

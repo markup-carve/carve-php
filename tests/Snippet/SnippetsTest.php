@@ -526,7 +526,7 @@ final class SnippetsTest extends TestCase
     private static function files(array $files): Closure
     {
         return static fn (array $request): array => isset($files[$request['path']])
-            ? ['text' => $files[$request['path']], 'id' => $request['path']] : ['error' => 'not_found'];
+            ? ['text' => $files[$request['path']], 'id' => $request['path']] : ['error' => 'not-found'];
     }
 
     private static function paragraph(string $text): Paragraph

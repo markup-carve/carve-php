@@ -21,7 +21,7 @@ final class SourcePatchReader
     /**
      * @var array<string>
      */
-    private const EDIT_FIELDS = ['startByte', 'endByte', 'replacement'];
+    private const EDIT_FIELDS = ['startOffset', 'endOffset', 'replacement'];
 
     /**
      * @param array<array-key, Json> $data
@@ -89,12 +89,12 @@ final class SourcePatchReader
 
         return new SourceEdit(
             $this->integer(
-                $edit['startByte'] ?? null,
-                $path . '/startByte',
+                $edit['startOffset'] ?? null,
+                $path . '/startOffset',
                 SourcePatchErrorReason::OutOfBounds,
                 'invalid start',
             ),
-            $this->integer($edit['endByte'] ?? null, $path . '/endByte', SourcePatchErrorReason::OutOfBounds, 'invalid end'),
+            $this->integer($edit['endOffset'] ?? null, $path . '/endOffset', SourcePatchErrorReason::OutOfBounds, 'invalid end'),
             $this->text(
                 $edit['replacement'] ?? null,
                 $path . '/replacement',

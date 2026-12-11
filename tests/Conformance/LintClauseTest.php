@@ -88,6 +88,8 @@ final class LintClauseTest extends TestCase
                 $this->assertNotEmpty($diagnostic->includedBy, $case['id'] . ': ' . $diagnostic->code . ' has no includedBy (C2-T-020)');
             }
         }
+        // An empty list without diagnosticsComplete constrains nothing (CC-3550): running the lint is the check.
+        $this->addToAssertionCount(1);
         $this->assertDiagnostics($case, $source, $expected, $actual);
     }
 

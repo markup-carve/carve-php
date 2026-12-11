@@ -122,7 +122,7 @@ final class CatalogTest extends TestCase
             $options['includes']['resolver'] = static function (array $request) use ($files): array {
                 $file = $files[$request['path']] ?? null;
                 if ($file === null) {
-                    return ['error' => 'not_found'];
+                    return ['error' => 'not-found'];
                 }
 
                 return ['text' => $file['text'] ?? hex2bin(str_replace(' ', '', $file['bytes'])), 'id' => $request['path']];

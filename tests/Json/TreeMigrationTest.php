@@ -163,8 +163,8 @@ final class TreeMigrationTest extends TestCase
         self::assertSame($input['vocabulary'], self::at($result->envelope ?? [], ['vocabulary']));
         self::assertSame([
             'path' => '/children/0',
-            'startByte' => 0,
-            'endByte' => 0,
+            'startOffset' => 0,
+            'endOffset' => 0,
             'fenced' => true,
         ], self::at($result->layout, ['nodes', 0]));
     }

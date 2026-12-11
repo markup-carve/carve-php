@@ -22,7 +22,7 @@ final class EditorSessionTest extends TestCase
         $tokens = [];
         foreach ($nodes as $node) {
             foreach ($node->tokens as $token) {
-                $tokens[] = [$token->role->value, substr($source, $token->startByte, $token->endByte - $token->startByte)];
+                $tokens[] = [$token->role->value, substr($source, $token->startOffset, $token->endOffset - $token->startOffset)];
             }
         }
         self::assertContains(['attribute', '{#hero}'], $tokens);

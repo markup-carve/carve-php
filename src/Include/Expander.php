@@ -178,15 +178,15 @@ final class Expander
         if (!is_array($answer)) {
             return ['error' => 'include-unreadable'];
         }
-        if (($answer['error'] ?? null) === 'size_exceeded' && is_string($answer['id'] ?? null)) {
+        if (($answer['error'] ?? null) === 'size-exceeded' && is_string($answer['id'] ?? null)) {
             return ['error' => 'include-budget', 'id' => $answer['id']];
         }
         if (isset($answer['error'])) {
             $codes = [
-                'outside_root' => 'include-outside-root',
-                'not_found' => 'include-not-found',
+                'outside-root' => 'include-outside-root',
+                'not-found' => 'include-not-found',
                 'unreadable' => 'include-unreadable',
-                'non_text' => 'include-non-text',
+                'non-text' => 'include-non-text',
             ];
 
             return [
