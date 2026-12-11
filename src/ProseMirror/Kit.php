@@ -364,8 +364,15 @@ final class Kit
      */
     public static function map(mixed $value): array
     {
-        // A PHP array stores integer-like string keys as integers, so a copy with string keys would equal the input.
-        return is_array($value) ? $value : [];
+        if (!is_array($value)) {
+            return [];
+        }
+        $out = [];
+        foreach ($value as $key => $item) {
+            $out[(string)$key] = $item;
+        }
+
+        return $out;
     }
 
     /**

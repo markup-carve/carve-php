@@ -330,13 +330,28 @@ final class ProseMirrorToCarve
      * The tree with the role on every paragraph that its content gives on read-back (C2-B-157, C2-B-158). The saved
      * tree leaves `role` as the editor kit does; the source must not lose it.
      *
-     * @param array<mixed> $node Updated in place, so the tree is never held twice.
+     * @param array<string, mixed> $tree The document, updated in place so it is never held twice.
      */
-    private function withRoles(array &$node): void
+    private function withRoles(array &$tree): void
+    {
+        foreach ($tree as &$value) {
+            if (is_array($value)) {
+                $this->rolesBelow($value);
+            }
+        }
+        unset($value);
+    }
+
+    /**
+     * @phpstan-param CallbackTree $node
+     *
+     * @param array<array-key, array|bool|float|int|string|null|object> $node
+     */
+    private function rolesBelow(array &$node): void
     {
         foreach ($node as &$value) {
             if (is_array($value)) {
-                $this->withRoles($value);
+                $this->rolesBelow($value);
             }
         }
         unset($value);
