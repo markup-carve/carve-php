@@ -200,7 +200,7 @@ trait WriteLossAudit
     public function formatWithDiagnostics(string $source, array $options = [], ?Layout $layout = null): WriteResult
     {
         Options::from($options, ['format']);
-        $parsed = $this->compare->readWithLayout($source, $options);
+        $parsed = $this->compare->readWithLayout($source, $options, false);
         HeapPages::release();
         // C2-W-103: formatting keeps parse findings even when the canonical source closes an open construct.
         $parseDiagnostics = array_values(array_filter(

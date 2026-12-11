@@ -9,7 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use UnitEnum;
 
 /**
- * The parsed document `format()` writes from where its source repeats its lines: without node positions, which the writer
+ * The parsed document `format()` writes from where its source repeats itself: without node positions, which the writer
  * does not read there, and with equal subtrees shared as one object, as `SharedTree` shares the array form.
  *
  * Generated AST classes take each public property as the constructor argument of the same name.
@@ -26,6 +26,11 @@ final class SharedDocument
     private const AST_NAMESPACE = 'MarkupCarve\\Carve\\Ast\\';
 
     /**
+     * @var int The bytes of a long line `pays()` compares at a time.
+     */
+    private const PIECE = 256;
+
+    /**
      * @var array<string, object> Shared objects by content key.
      */
     private array $seen = [];
@@ -36,18 +41,23 @@ final class SharedDocument
     private array $keys = [];
 
     /**
-     * Whether a source repeats enough of its lines for shared subtrees to save memory: over three quarters of its bytes
-     * stand in lines an earlier line spells the same. Below that the copy costs more than the write saves.
+     * Whether a source repeats enough of itself for shared subtrees to save memory: over three quarters of its bytes
+     * stand in pieces an earlier piece spells the same. A piece is a line, or `PIECE` bytes of a longer line from its
+     * start, so a long line repeated with another ending still counts. Below that the copy costs more than it saves.
      */
     public function pays(string $source): bool
     {
         $seen = [];
         $repeated = 0;
         foreach (explode("\n", $source) as $line) {
-            if (isset($seen[$line])) {
-                $repeated += strlen($line) + 1;
-            } else {
-                $seen[$line] = true;
+            $length = strlen($line);
+            for ($at = 0; $at === 0 || $at < $length; $at += self::PIECE) {
+                $piece = substr($line, $at, self::PIECE);
+                if (isset($seen[$piece])) {
+                    $repeated += strlen($piece) + 1;
+                } else {
+                    $seen[$piece] = true;
+                }
             }
         }
 

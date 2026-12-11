@@ -85,12 +85,18 @@ final class InlineCloser implements InlineLeaves
      */
     private ?ClaimScope $scope;
 
+    /**
+     * `$positions` where inline texts and soft breaks take positions (`TypedPositions::$texts`), null elsewhere.
+     */
+    private ?TypedPositions $textPositions;
+
     public function __construct(
         private ?TypedPositions $positions,
         private ?TypedFindings $findings = null,
         private ?LayoutFacts $layout = null,
     ) {
         $this->scope = $positions?->scope;
+        $this->textPositions = $positions?->texts === true ? $positions : null;
     }
 
     /**
@@ -109,15 +115,19 @@ final class InlineCloser implements InlineLeaves
     public function text(string $value, int $start, int $end): Text
     {
         // Positional, and the position inline: this runs once per text of the document.
-        return new Text($value, null, null, $start < 0 || $this->positions === null || $this->scope?->depth === 0
-            ? null : $this->positions->typedPosition($start, $end));
+        return new Text($value, null, null, $start < 0 || $this->textPositions === null || $this->scope?->depth === 0
+            ? null : $this->textPositions->typedPosition($start, $end));
     }
 
     public function lineBreak(bool $hard, int $start, int $end): SoftBreak|HardBreak
     {
-        $pos = $this->position($start, $end);
+        if ($hard) {
+            return new HardBreak(null, null, $this->position($start, $end));
+        }
 
-        return $hard ? new HardBreak(null, null, $pos) : new SoftBreak(null, null, $pos);
+        $positions = $start < 0 ? null : $this->textPositions;
+
+        return new SoftBreak(null, null, $positions?->typedPosition($start, $end));
     }
 
     /**
@@ -220,9 +230,11 @@ final class InlineCloser implements InlineLeaves
 
     public function close(InlineBuilder $node): InlineContent
     {
-        $pos = $node->start < 0 || $this->positions === null || $this->scope?->depth === 0
-            ? null : $this->positions->typedPosition($node->start, $node->end);
-        if ($node->type === 'text' && $node->attrs === null) {
+        $text = $node->type === 'text' && $node->attrs === null;
+        $positions = $text ? $this->textPositions : $this->positions;
+        $pos = $node->start < 0 || $positions === null || $this->scope?->depth === 0
+            ? null : $positions->typedPosition($node->start, $node->end);
+        if ($text) {
             // Positional: named arguments that skip defaults take a slower call path, once per text node.
             return new Text((string)$node->value, null, null, $pos, null, null, null, $node->lang);
         }

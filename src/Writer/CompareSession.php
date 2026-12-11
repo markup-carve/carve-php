@@ -412,14 +412,15 @@ final class CompareSession
      *
      * @param string $source
      * @param array<string, mixed> $options The writer options; only `extensions` is read.
+     * @param bool $textPositions Whether texts and soft breaks carry them too; the tree a format writes needs none.
      */
-    public function readWithLayout(string $source, array $options = []): LayoutResult
+    public function readWithLayout(string $source, array $options = [], bool $textPositions = true): LayoutResult
     {
         if (!isset($options['extensions'])) {
             $this->parseOptions ??= Options::from([], ['parse', 'resolve']);
             $parse = new TypedParse($this->parseOptions);
             if ($parse->takesLayout($source)) {
-                return $parse->withLayout($source);
+                return $parse->withLayout($source, textPositions: $textPositions);
             }
         }
 
