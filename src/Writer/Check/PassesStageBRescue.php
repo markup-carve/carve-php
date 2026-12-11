@@ -533,7 +533,8 @@ trait PassesStageBRescue
             }
         }
         $chains = new BracketChains($failed);
-        foreach ([...$this->laterClosers($failed), ...$chains->laterClosers(), ...$chains->cappedOpeners($group, $escapes)] as $escape) {
+        $bulkCapped = CappedRuns::from($this->w, $failed) === null ? $chains->cappedOpeners($group, $escapes) : [];
+        foreach ([...$this->laterClosers($failed), ...$chains->laterClosers(), ...$bulkCapped] as $escape) {
             $id = spl_object_id($escape->node);
             if (
                 !isset($newOffsets[$id][$escape->at])
