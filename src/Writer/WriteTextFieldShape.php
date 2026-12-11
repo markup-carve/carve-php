@@ -9,12 +9,98 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
 /**
- * An empty text node that leaves its slot has a structural loss, not a field loss.
+ * Classify text attribute suffixes absorbed into values and empty text that leaves its slot.
  *
  * @internal
  */
 trait WriteTextFieldShape
 {
+    private function withAbsorbedTextAttribute(WriteResult $written, Node $tree): WriteResult
+    {
+        $read = null;
+        $diagnostics = $written->diagnostics;
+        foreach ($diagnostics as $at => $entry) {
+            if ($entry->code !== 'structure-unspellable' || $entry->path === null) {
+                continue;
+            }
+            $owner = $this->nodeAt($tree, $entry->path);
+            if ($owner === null) {
+                continue;
+            }
+            $read ??= $this->compare->unpositioned($written->source);
+            $readOwner = $this->nodeAt($read, $entry->path);
+            if ($readOwner === null) {
+                continue;
+            }
+            $absorbed = $this->oneAbsorbedText($owner, $readOwner, $entry->path);
+            if ($absorbed === null) {
+                continue;
+            }
+            [$path, $expected, $actual] = $absorbed;
+            $normalized = $this->replaceAbsorbedText($owner, $expected, $actual);
+            if (!$this->compare->readEquals($readOwner, $normalized)) {
+                continue;
+            }
+            $diagnostics[$at] = new Diagnostic(
+                'field-unspellable',
+                $entry->severity,
+                $entry->channel,
+                'Carve source cannot spell the value field of a text node here',
+                $path . '/value',
+                $entry->range,
+                $entry->file,
+            );
+        }
+
+        return new WriteResult($written->source, $diagnostics);
+    }
+
+    /**
+     * @return array{string, \MarkupCarve\Carve\Ast\Node\Text, \MarkupCarve\Carve\Ast\Node\Text}|null
+     */
+    private function oneAbsorbedText(Node $expected, Node $actual, string $path): ?array
+    {
+        $pending = [[$expected, $path]];
+        $found = null;
+        while ($pending !== []) {
+            [$node, $at] = array_pop($pending);
+            if ($node instanceof Text) {
+                $other = $this->nodeAt($actual, substr($at, strlen($path)));
+                $suffix = BraceBlock::of($node);
+                if ($other instanceof Text && $suffix !== '' && $other->value === $node->value . $suffix) {
+                    if ($found !== null) {
+                        return null;
+                    }
+                    $found = [$at, $node, $other];
+                }
+
+                continue;
+            }
+            foreach ($this->nodeRead->childList($node) as $index => $child) {
+                $pending[] = [$child, $at . '/children/' . $index];
+            }
+        }
+
+        return $found;
+    }
+
+    private function replaceAbsorbedText(Node $node, Text $target, Text $actual): Node
+    {
+        if ($node === $target) {
+            return $this->nodeRead->with($target, [
+                'value' => $actual->value,
+                'attrs' => $actual->attrs,
+                'lang' => $actual->lang,
+            ]);
+        }
+        $children = $this->nodeRead->childList($node);
+        foreach ($children as $index => $child) {
+            $children[$index] = $this->replaceAbsorbedText($child, $target, $actual);
+        }
+
+        return $children === [] ? $node : $this->nodeRead->withChildren($node, $children);
+    }
+
     private function withLostTextShape(WriteResult $written, Node $tree): WriteResult
     {
         $candidates = [];

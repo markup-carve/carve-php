@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Tag;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Snippet\Syntax;
@@ -321,6 +322,9 @@ trait InlineRules4
             // C2-W-016: a CR at the end of a line is part of the line ending.
             if (str_ends_with($out, "\r")) {
                 $this->reportTrailingCr($path, $next, $c->inCell);
+            }
+            if ($node instanceof Text && ($node->attrs !== null || $node->lang !== null)) {
+                $out .= $this->attributeBlock($node, $type, $path, $c);
             }
             $this->moved($c, $out);
 

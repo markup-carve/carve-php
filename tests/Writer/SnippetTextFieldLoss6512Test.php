@@ -27,7 +27,7 @@ final class SnippetTextFieldLoss6512Test extends TestCase
 
             self::assertCount(1, $written->diagnostics);
             self::assertSame('field-unspellable', $written->diagnostics[0]->code);
-            $path = $nested ? '/children/0/children/0/children/0/attrs' : '/children/0/children/0/attrs';
+            $path = $nested ? '/children/0/children/0/children/0/value' : '/children/0/children/0/value';
             self::assertSame($path, $written->diagnostics[0]->path);
         }
     }
