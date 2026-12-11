@@ -530,29 +530,28 @@ trait InlineRules4
      */
     private static function onlyEmptyText(mixed $children, ?Closure $inside = null): bool
     {
-        $read = new NodeRead();
         if (!is_array($children) || $children === []) {
             return false;
         }
         // The flat test first, so a deep nest is not walked again at every level.
         $nested = [];
         foreach ($children as $k => $child) {
-            if (!$child instanceof Node) {
-                return false;
-            }
-            $type = $read->kind($child);
-            if ($type === NodeType::Text) {
-                if ($read->value($child) !== '') {
+            if ($child instanceof Text) {
+                if ($child->value !== '') {
                     return false;
                 }
 
                 continue;
             }
+            if (!$child instanceof Node) {
+                return false;
+            }
+            $type = $child->type();
             // An empty link or span still writes its brackets.
             if (!isset(self::PAIRED[$type->value ?? '']) && !isset(self::BRACED[$type->value ?? ''])) {
                 return false;
             }
-            $grand = $read->children($child);
+            $grand = is_array($child->children ?? null) ? $child->children : null;
             if ($grand !== []) {
                 $nested[$k] = $grand;
             }
@@ -663,9 +662,7 @@ trait InlineRules4
      */
     public static function gluesTick(string $value, mixed $before): bool
     {
-        $read = new NodeRead();
-
-        return ($value[0] ?? '') === '`' && $before instanceof Node && !$read->has($before, 'attrs')
-            && $read->isAny($before, self::KINDS_CODE_LITERAL_INLINE_MATH);
+        return ($value[0] ?? '') === '`' && $before instanceof Node && !isset($before->attrs)
+            && in_array($before->type(), self::KINDS_CODE_LITERAL_INLINE_MATH, true);
     }
 }

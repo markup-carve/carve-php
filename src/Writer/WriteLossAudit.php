@@ -200,14 +200,16 @@ trait WriteLossAudit
     public function formatWithDiagnostics(string $source, array $options = [], ?Layout $layout = null): WriteResult
     {
         Options::from($options, ['format']);
-        $parsed = $this->compare->readWithLayout($source, $options);
+        $parsed = $this->compare->readWithLayout($source, $options, false);
         HeapPages::release();
         // C2-W-103: formatting keeps parse findings even when the canonical source closes an open construct.
         $parseDiagnostics = array_values(array_filter(
             $parsed->diagnostics,
             fn (Diagnostic $entry): bool => $entry->code !== 'include-no-resolver',
         ));
-        $tree = (new SharedDocument())->document($parsed->tree);
+        // A document of repeated lines writes from one copy of each equal subtree, which bounds its memory.
+        $shared = new SharedDocument();
+        $tree = $shared->pays($source) ? $shared->document($parsed->tree) : $parsed->tree;
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
         $writeLayout = $layout ?? $parsed->layout;
         $tickPaths = str_contains($source, '\\`') ? $this->wrappedHeadingLinkTickPaths($tree) : [];

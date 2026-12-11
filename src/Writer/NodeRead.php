@@ -142,7 +142,10 @@ final class NodeRead
 
     public function string(?Node $node, string $field): ?string
     {
-        return $this->stringOf($node->{$field} ?? null);
+        // `stringOf()` inline: this runs for most fields the writer reads.
+        $value = $node->{$field} ?? null;
+
+        return is_string($value) ? $value : ($value instanceof BackedEnum ? (string)$value->value : null);
     }
 
     public function int(?Node $node, string $field): ?int

@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockOutline;
@@ -86,12 +87,8 @@ trait BlocksRules3
      */
     private function vanishes(AstNode $child): bool
     {
-        $read = $this->w->read;
-        $type = $read->kind($child);
-        $value = $read->string($child, 'value');
-
-        return $type === NodeType::SoftBreak || $type === NodeType::HardBreak
-            || ($type === NodeType::Text && $value !== null && trim($value, " \t") === '');
+        return $child instanceof SoftBreak || $child instanceof HardBreak
+            || ($child instanceof ReadonlyText && trim($child->value, " \t") === '');
     }
 
     /**
@@ -225,7 +222,7 @@ trait BlocksRules3
         $head ??= '';
         $key = null;
         if ($context?->leadMemo !== null) {
-            $key = self::leadKey($head, $text, $children);
+            $key = self::leadKey($head, $text, $children, $context->nodeKeys);
             if (isset($context->leadMemo[$key])) {
                 return $context->leadMemo[$key];
             }
@@ -276,15 +273,16 @@ trait BlocksRules3
      * @param string $head
      * @param string $text
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param \MarkupCarve\Carve\Writer\NodeKeys $keys
      *
      * @return string
      */
-    private static function leadKey(string $head, string $text, array $children): string
+    private static function leadKey(string $head, string $text, array $children, NodeKeys $keys): string
     {
         $hash = hash_init('xxh128');
         hash_update($hash, $head . "\0" . $text . "\0" . count($children) . "\0");
         foreach ($children as $at => $child) {
-            hash_update($hash, serialize($at) . serialize($child));
+            hash_update($hash, serialize($at) . $keys->of($child));
         }
 
         return hash_final($hash);

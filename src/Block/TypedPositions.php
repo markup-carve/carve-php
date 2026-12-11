@@ -80,12 +80,14 @@ final class TypedPositions
      * @param int $delta Added to every offset: where the parsed text starts in `$source` (an include selection, a BOM).
      * @param string|null $file The include id of an expanded file.
      * @param \MarkupCarve\Carve\Block\ClaimScope|null $scope Positions only inside claimable nodes.
+     * @param bool $texts Whether inline texts and soft breaks take positions; a layout parse for the writer reads none.
      */
     public function __construct(
         private string $source,
         private int $delta = 0,
         private ?string $file = null,
         public readonly ?ClaimScope $scope = null,
+        public readonly bool $texts = true,
     ) {
         $this->ascii = preg_match('/[\x80-\xFF]/', $source) === 0;
         if (!$this->ascii) {

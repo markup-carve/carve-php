@@ -87,6 +87,7 @@ final class TypedLeafFactory
      * @param \MarkupCarve\Carve\Layout\LayoutFacts|null $layout
      * @param \MarkupCarve\Carve\Block\OwnLines|null $ownLines
      * @param \MarkupCarve\Carve\Block\TypedPositions|null $positions Positions of an included file, in place of the source's own.
+     * @param bool $textPositions Whether inline texts and soft breaks take positions (`TypedPositions::$texts`).
      */
     public function __construct(
         private string $source,
@@ -95,8 +96,9 @@ final class TypedLeafFactory
         private ?LayoutFacts $layout = null,
         ?OwnLines $ownLines = null,
         ?TypedPositions $positions = null,
+        bool $textPositions = true,
     ) {
-        $this->positions = $withPositions ? $positions ?? new TypedPositions($source) : null;
+        $this->positions = $withPositions ? $positions ?? new TypedPositions($source, texts: $textPositions) : null;
         $this->inlines = new TypedInlineFactory($source, $this->positions, $findings, $layout, $ownLines);
         $this->tables = new TypedTableFactory($this->positions, $this->inlines, $findings, $layout);
         $this->sourceNames = new WeakMap();
