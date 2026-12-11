@@ -15,6 +15,8 @@ use function is_string;
 /**
  * Reads a layout record array, as the builders and `LayoutReader` give it, into `Layout`.
  *
+ * @phpstan-import-type ParserFact from \MarkupCarve\Carve\Layout\SourceFacts
+ *
  * @internal
  */
 final class LayoutDecoder
@@ -93,14 +95,22 @@ final class LayoutDecoder
             $nodes[] = $this->node($entry, '/nodes/' . $index);
         }
 
-        return $this->document($nodes, $record);
+        return new Layout(
+            $nodes,
+            isset($record['encoding']) ? LayoutEncoding::tryFrom($this->string($record, 'encoding', ''))
+                ?? throw new CarveLayoutError('/encoding', LayoutErrorReason::InvalidRecord, 'unknown encoding') : null,
+            isset($record['source']) ? $this->string($record, 'source', '') : null,
+            isset($record['lineEndings']) ? LineEndings::tryFrom($this->string($record, 'lineEndings', ''))
+                ?? throw new CarveLayoutError('/lineEndings', LayoutErrorReason::InvalidRecord, 'unknown line endings') : null,
+            is_bool($record['bom'] ?? null) ? $record['bom'] : null,
+        );
     }
 
     /**
      * `layout()` of a record a layout builder gave. An entry of plain and enum fields is passed to `LayoutNode` by name,
      * so a parse does not check each field again; any other entry is read as `layout()` reads it.
      *
-     * @param array{nodes: array<int, array<string, mixed>>} $record
+     * @param array{nodes: array<int, array<string, ParserFact>>} $record
      */
     public function built(array $record): Layout
     {
@@ -109,11 +119,12 @@ final class LayoutDecoder
             $nodes[] = $this->builtNode($entry) ?? $this->node($entry, '/nodes/' . $index);
         }
 
-        return $this->document($nodes, $record);
+        // The header is read as `layout()` reads it; a record without entries costs no entry checks.
+        return $this->layout(['nodes' => []] + $record)->withNodes($nodes);
     }
 
     /**
-     * @param array<string, mixed> $entry
+     * @param array<string, ParserFact> $entry
      */
     private function builtNode(array $entry): ?LayoutNode
     {
@@ -132,25 +143,6 @@ final class LayoutDecoder
 
         // @phpstan-ignore argument.type (each field now has the type of the parameter of the same name)
         return new LayoutNode(...$entry);
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Layout\LayoutNode> $nodes
-     * @param array<mixed> $record
-     *
-     * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
-     */
-    private function document(array $nodes, array $record): Layout
-    {
-        return new Layout(
-            $nodes,
-            isset($record['encoding']) ? LayoutEncoding::tryFrom($this->string($record, 'encoding', ''))
-                ?? throw new CarveLayoutError('/encoding', LayoutErrorReason::InvalidRecord, 'unknown encoding') : null,
-            isset($record['source']) ? $this->string($record, 'source', '') : null,
-            isset($record['lineEndings']) ? LineEndings::tryFrom($this->string($record, 'lineEndings', ''))
-                ?? throw new CarveLayoutError('/lineEndings', LayoutErrorReason::InvalidRecord, 'unknown line endings') : null,
-            is_bool($record['bom'] ?? null) ? $record['bom'] : null,
-        );
     }
 
     /**
