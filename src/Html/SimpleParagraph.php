@@ -31,11 +31,43 @@ final class SimpleParagraph
         if ($text === '' || $text[0] === ' ' || str_contains($text, '  ') || strspn($text, '`') >= 3) {
             return null;
         }
+        if (str_contains($text, "\n")) {
+            return $this->multiline($text);
+        }
+        if ($text[0] === '#') {
+            return $this->tags($text);
+        }
         $html = str_starts_with($text, '$`') ? $this->math($text)
             : (str_contains($text, '`') ? $this->code($text)
                 : (strpbrk($text, "\"'") === false ? $this->literal($text) : $this->quotes($text)));
 
         return $html === null ? null : '<p>' . $html . '</p>';
+    }
+
+    private function multiline(string $text): ?string
+    {
+        if (
+            str_starts_with($text, "\n") || str_ends_with($text, "\n")
+            || str_contains($text, "\n\n") || str_contains($text, '::') || str_contains($text, " \n")
+            || preg_match('~\A[\p{L}\p{M}\p{N} :^\n]+\z~u', $text) !== 1
+        ) {
+            return null;
+        }
+
+        return '<p>' . Escape::text($text) . '</p>';
+    }
+
+    private function tags(string $text): ?string
+    {
+        if (preg_match('~\A\#[A-Za-z0-9]+(?: \#[A-Za-z0-9]+)*\z~', $text) !== 1) {
+            return null;
+        }
+        $html = [];
+        foreach (explode(' ', $text) as $tag) {
+            $html[] = '<span class="tag"><strong>' . $tag . '</strong></span>';
+        }
+
+        return '<p>' . implode(' ', $html) . '</p>';
     }
 
     private function literal(string $text): ?string

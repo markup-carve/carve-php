@@ -11,8 +11,11 @@ namespace MarkupCarve\Carve\Html;
  */
 final class SimpleReferences
 {
-    public function render(string $source): ?string
+    public function render(string $source, bool $strict = false): ?string
     {
+        if (str_starts_with($source, '*[')) {
+            return $this->abbreviations($source, $strict);
+        }
         if (str_starts_with($source, '[^')) {
             return $this->unreferencedFootnotes($source);
         }
@@ -55,6 +58,43 @@ final class SimpleReferences
         return '<p>' . implode(' ', $anchors) . '</p>';
     }
 
+    private function abbreviations(string $source, bool $strict): ?string
+    {
+        $lines = explode("\n", rtrim($source, "\n"));
+        $definitions = [];
+        $i = 0;
+        $count = count($lines);
+        while ($i < $count && preg_match('~\A\*\[([A-Za-z0-9]+)\]: ([A-Za-z0-9]+(?: [A-Za-z0-9]+)*)\z~', $lines[$i], $match) === 1) {
+            if (isset($definitions[$match[1]]) && $strict) {
+                return null;
+            }
+            $definitions[$match[1]] ??= $match[2];
+            $i++;
+        }
+        if ($definitions === []) {
+            return null;
+        }
+        if ($i === $count) {
+            return '';
+        }
+        if ($i !== $count - 1) {
+            return null;
+        }
+        $paragraph = rtrim($lines[$i], ' ');
+        if (preg_match('~\A[A-Za-z0-9]+(?: [A-Za-z0-9]+)*\z~', $paragraph) !== 1) {
+            return null;
+        }
+        $html = [];
+        foreach (explode(' ', $paragraph) as $word) {
+            if (!isset($definitions[$word])) {
+                return null;
+            }
+            $html[] = '<abbr title="' . Escape::attr($definitions[$word]) . '">' . $word . '</abbr>';
+        }
+
+        return '<p>' . implode(' ', $html) . '</p>';
+    }
+
     private function unreferencedFootnotes(string $source): ?string
     {
         $lines = explode("\n", rtrim($source, "\n"));
@@ -81,6 +121,6 @@ final class SimpleReferences
             $referenceLine = true;
         }
 
-        return $labels === [] ? null : '';
+        return '';
     }
 }

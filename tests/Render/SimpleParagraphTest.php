@@ -33,6 +33,8 @@ final class SimpleParagraphTest extends TestCase
             'simple inline math spans' => ['$`x`$`é`$`$`' . "\n"],
             'open quote runs' => ["\"'\"'\"'\n"],
             'ordinary quoted words' => ["\"a\" 'b'\n"],
+            'plain caption markers without a table' => ["^ c\n^ d\n"],
+            'description markers inside a paragraph' => ["term\n: d\nterm\n: e\n"],
             'code with other backtick runs' => ["`a``b` `` x ` y ``\n"],
         ];
     }
@@ -65,6 +67,9 @@ final class SimpleParagraphTest extends TestCase
             'empty math span' => ['$``' . "\n"],
             'display math span' => ['$$`x`' . "\n"],
             'nested closing quotes' => ["\"'a'\"\n"],
+            'definition marker' => [":: term\n: description\n"],
+            'leading blank line' => ["\ntail\n"],
+            'trailing blank line' => ["p\n\n"],
         ];
     }
 

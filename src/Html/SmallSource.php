@@ -11,10 +11,10 @@ namespace MarkupCarve\Carve\Html;
  */
 final class SmallSource
 {
-    public function render(string $source): ?string
+    public function render(string $source, bool $strict = false): ?string
     {
-        if (str_starts_with($source, '[') && str_contains($source, ']: ')) {
-            return (new SimpleReferences())->render($source);
+        if ((str_starts_with($source, '[') || str_starts_with($source, '*[')) && str_contains($source, ']: ')) {
+            return (new SimpleReferences())->render($source, $strict);
         }
 
         return strpbrk($source, '*~|!()=') === false ? (new SimpleParagraph())->render($source) : null;

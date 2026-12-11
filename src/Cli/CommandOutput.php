@@ -127,7 +127,7 @@ trait CommandOutput
             && !(str_contains($input, '{{') && str_contains($input, '}}'))
             && !str_contains($input, '+')
         ) {
-            $plain = (new SmallSource())->render($input);
+            $plain = (new SmallSource())->render($input, (bool)($parsed['values']['strict'] ?? false));
             $result = $plain === null ? Engine::renderWithDiagnostics($input) : new RenderResult($plain, []);
         } else {
             $typed = new CliOptions($options, CliOptions::RENDER);

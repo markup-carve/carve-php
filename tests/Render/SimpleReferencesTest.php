@@ -22,6 +22,8 @@ final class SimpleReferencesTest extends TestCase
             'definitions alone' => ["[a]: u\n"],
             'unreferenced footnote definitions' => ["[^a]: note\n[^b]: another note\n[^a] [^b]\n"],
             'unreferenced footnote alone' => ["[^a]: note\n"],
+            'plain abbreviation definitions' => ["*[A]: brief\n*[B]: longer name\nA B A \n"],
+            'duplicate abbreviation definitions' => ["*[A]: brief\n*[A]: other\nA A \n"],
         ];
     }
 
@@ -52,5 +54,10 @@ final class SimpleReferencesTest extends TestCase
     public function testOtherSourceFallsBack(string $source): void
     {
         self::assertNull((new SimpleReferences())->render($source));
+    }
+
+    public function testStrictDuplicateAbbreviationFallsBack(): void
+    {
+        self::assertNull((new SimpleReferences())->render("*[A]: brief\n*[A]: other\nA\n", true));
     }
 }
