@@ -356,7 +356,9 @@ and `parse()` throws `CarveOptionError` for it.
 
 The errors follow the spec error table (`data/errors.json`, C2-T-006, C2-T-080): the spec names, the fields of
 each row and a backed enum of reason codes. The prose that 0.2.0 kept in `reason` is now only in the message, and
-the message is engine text, so match on the class and the fields.
+the message is engine text, so match on the class and the fields. The import errors and `Ast\EditorChangeError`
+keep their names without the `Carve` prefix, as the spec error table (`ImportInputError`, `ImportLimitError`) and
+carve-js (`EditorChangeError`) spell them.
 
 | 0.2.0 | Typed API |
 |---|---|
