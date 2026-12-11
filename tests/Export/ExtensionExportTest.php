@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Div;
@@ -18,7 +20,6 @@ use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -31,7 +32,7 @@ final class ExtensionExportTest extends TestCase
         return new ExtensionDefinition(
             'media.embed',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'embed'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'embed'),
             transform: static function (Claim $claim): ?InlineExtension {
                 $core = $claim->typedNode();
 
@@ -47,7 +48,7 @@ final class ExtensionExportTest extends TestCase
         return new ExtensionDefinition(
             'media.card',
             '1',
-            matcher: new Matcher(ClaimForm::Div, 'card'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'card'),
             transform: static function (Claim $claim): ?BlockExtension {
                 $core = $claim->typedNode();
 
@@ -86,7 +87,7 @@ final class ExtensionExportTest extends TestCase
         $definition = new ExtensionDefinition(
             'media.youtube',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'youtube'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'youtube'),
             transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
                 [],
                 'media.youtube',

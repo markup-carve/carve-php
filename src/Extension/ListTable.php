@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Div;
@@ -48,7 +49,7 @@ final class ListTable
                 'carve.listTable',
                 '1',
                 ['rows', 'caption'],
-                matcher: new Matcher(ClaimForm::Div, 'list-table'),
+                matcher: new Matcher(BlockExtensionForm::Div, 'list-table'),
                 transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer(self::render(...)),
                 buildTimeRenderer: new ClosureRenderer(self::render(...)),
@@ -62,7 +63,7 @@ final class ListTable
     public static function transform(Claim $claim): ?BlockExtension
     {
         $div = $claim->typedNode();
-        if ($claim->form !== ClaimForm::Div || !$div instanceof Div) {
+        if ($claim->form !== BlockExtensionForm::Div || !$div instanceof Div) {
             return null;
         }
         $list = self::tableList($div->children);

@@ -297,7 +297,7 @@
             "readonly string $value"
         ]
     },
-    "MarkupCarve\\Carve\\Ast\\Enum\\CitationMode": {
+    "MarkupCarve\\Carve\\Ast\\Enum\\CitationForm": {
         "kind": "enum",
         "modifiers": [
             "final"
@@ -1580,7 +1580,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(string $key, string $namespace, ?array $prefix = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\CitationLocator $locator = NULL, ?array $suffix = NULL, ?MarkupCarve\\Carve\\Ast\\Enum\\CitationMode $mode = NULL, ?int $number = NULL, ?bool $useIndex = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?MarkupCarve\\Carve\\Ast\\Enum\\Dir $dir = NULL, ?string $lang = NULL, ?string $id = NULL)",
+            "__construct(string $key, string $namespace, ?array $prefix = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\CitationLocator $locator = NULL, ?array $suffix = NULL, ?MarkupCarve\\Carve\\Ast\\Enum\\CitationForm $mode = NULL, ?int $number = NULL, ?bool $useIndex = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\NodeData $data = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Position $pos = NULL, ?array $segments = NULL, ?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata = NULL, ?MarkupCarve\\Carve\\Ast\\Enum\\Dir $dir = NULL, ?string $lang = NULL, ?string $id = NULL)",
             "attributes(): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
             "nodeData(): ?MarkupCarve\\Carve\\Ast\\Value\\NodeData",
             "type(): MarkupCarve\\Carve\\Ast\\NodeType",
@@ -1592,7 +1592,7 @@
             "withLang(?string $lang): MarkupCarve\\Carve\\Ast\\Node\\Citation",
             "withLocator(?MarkupCarve\\Carve\\Ast\\Value\\CitationLocator $locator): MarkupCarve\\Carve\\Ast\\Node\\Citation",
             "withMetadata(?MarkupCarve\\Carve\\Ast\\Value\\Metadata $metadata): MarkupCarve\\Carve\\Ast\\Node\\Citation",
-            "withMode(?MarkupCarve\\Carve\\Ast\\Enum\\CitationMode $mode): MarkupCarve\\Carve\\Ast\\Node\\Citation",
+            "withMode(?MarkupCarve\\Carve\\Ast\\Enum\\CitationForm $mode): MarkupCarve\\Carve\\Ast\\Node\\Citation",
             "withNamespace(string $namespace): MarkupCarve\\Carve\\Ast\\Node\\Citation",
             "withNumber(?int $number): MarkupCarve\\Carve\\Ast\\Node\\Citation",
             "withPos(?MarkupCarve\\Carve\\Ast\\Value\\Position $pos): MarkupCarve\\Carve\\Ast\\Node\\Citation",
@@ -1602,7 +1602,7 @@
             "withUseIndex(?bool $useIndex): MarkupCarve\\Carve\\Ast\\Node\\Citation"
         ],
         "properties": [
-            "readonly ?MarkupCarve\\Carve\\Ast\\Enum\\CitationMode $mode",
+            "readonly ?MarkupCarve\\Carve\\Ast\\Enum\\CitationForm $mode",
             "readonly ?MarkupCarve\\Carve\\Ast\\Enum\\Dir $dir",
             "readonly ?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs",
             "readonly ?MarkupCarve\\Carve\\Ast\\Value\\CitationLocator $locator",
@@ -6411,69 +6411,17 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Extension\\ClaimForm $form, string $name, MarkupCarve\\Carve\\Extension\\ClaimSource $source, MarkupCarve\\Carve\\Extension\\ClaimSite $site, ?array $quotes = NULL)",
+            "__construct(MarkupCarve\\Carve\\Ast\\Enum\\BlockExtensionForm|MarkupCarve\\Carve\\Ast\\Enum\\InlineExtensionForm $form, string $name, MarkupCarve\\Carve\\Ast\\Value\\BlockExtensionSource|MarkupCarve\\Carve\\Ast\\Value\\InlineExtensionSource $source, MarkupCarve\\Carve\\Extension\\ClaimSite $site, ?array $quotes = NULL)",
             "divAttrs(?MarkupCarve\\Carve\\Ast\\Value\\Attributes $attrs): ?MarkupCarve\\Carve\\Ast\\Value\\Attributes",
             "divName(MarkupCarve\\Carve\\Ast\\Node $div): ?string",
-            "divSourceOf(MarkupCarve\\Carve\\Ast\\Node $div, string $name): array",
+            "divSourceOf(MarkupCarve\\Carve\\Ast\\Node $div, string $name): MarkupCarve\\Carve\\Ast\\Value\\BlockExtensionSource",
             "fallbackInlines(bool $bare = false): array",
             "typedNode(): MarkupCarve\\Carve\\Ast\\Node"
         ],
         "properties": [
             "readonly ?array $quotes",
-            "readonly MarkupCarve\\Carve\\Extension\\ClaimForm $form",
-            "readonly MarkupCarve\\Carve\\Extension\\ClaimSource $source",
-            "readonly string $name"
-        ]
-    },
-    "MarkupCarve\\Carve\\Extension\\ClaimForm": {
-        "kind": "enum",
-        "modifiers": [
-            "final"
-        ],
-        "parent": null,
-        "interfaces": [
-            "BackedEnum",
-            "UnitEnum"
-        ],
-        "traits": [],
-        "backing": "string",
-        "constants": [
-            "case Div = \"div\"",
-            "case Fence = \"fence\"",
-            "case Inline = \"inline\"",
-            "case Leaf = \"leaf\""
-        ],
-        "methods": [
-            "static cases(): array",
-            "static from(string|int $value): static",
-            "static tryFrom(string|int $value): ?static"
-        ],
-        "properties": [
-            "readonly string $name",
-            "readonly string $value"
-        ]
-    },
-    "MarkupCarve\\Carve\\Extension\\ClaimSource": {
-        "kind": "class",
-        "modifiers": [
-            "final",
-            "readonly"
-        ],
-        "parent": null,
-        "interfaces": [],
-        "traits": [],
-        "backing": null,
-        "constants": [],
-        "methods": [
-            "__construct(MarkupCarve\\Carve\\Extension\\ClaimForm $form, string $name, string $body, ?string $title = NULL, ?string $groupLabel = NULL)",
-            "static fromRecord(array $record): MarkupCarve\\Carve\\Extension\\ClaimSource",
-            "toArray(): array"
-        ],
-        "properties": [
-            "readonly ?string $groupLabel",
-            "readonly ?string $title",
-            "readonly MarkupCarve\\Carve\\Extension\\ClaimForm $form",
-            "readonly string $body",
+            "readonly MarkupCarve\\Carve\\Ast\\Enum\\BlockExtensionForm|MarkupCarve\\Carve\\Ast\\Enum\\InlineExtensionForm $form",
+            "readonly MarkupCarve\\Carve\\Ast\\Value\\BlockExtensionSource|MarkupCarve\\Carve\\Ast\\Value\\InlineExtensionSource $source",
             "readonly string $name"
         ]
     },
@@ -6799,10 +6747,10 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Extension\\ClaimForm $form, string $name)"
+            "__construct(MarkupCarve\\Carve\\Ast\\Enum\\BlockExtensionForm|MarkupCarve\\Carve\\Ast\\Enum\\InlineExtensionForm $form, string $name)"
         ],
         "properties": [
-            "readonly MarkupCarve\\Carve\\Extension\\ClaimForm $form",
+            "readonly MarkupCarve\\Carve\\Ast\\Enum\\BlockExtensionForm|MarkupCarve\\Carve\\Ast\\Enum\\InlineExtensionForm $form",
             "readonly string $name"
         ]
     },

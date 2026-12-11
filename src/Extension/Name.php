@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use BackedEnum;
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
@@ -375,7 +376,7 @@ enum Name: string
             $name,
             '1',
             [],
-            matcher: new Matcher(ClaimForm::Fence, $language),
+            matcher: new Matcher(BlockExtensionForm::Fence, $language),
             transform: new ClosureTransform(static function (Claim $claim) use ($name): ?BlockExtension {
                 $fence = $claim->typedNode();
 

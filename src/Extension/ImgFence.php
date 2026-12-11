@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use DOMDocument;
 use DOMElement;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Extension\Output\Attribute;
@@ -90,7 +91,7 @@ final class ImgFence
         return new ExtensionDefinition(
             'carve.imgFence.' . $language,
             '1',
-            matcher: new Matcher(ClaimForm::Fence, $language),
+            matcher: new Matcher(BlockExtensionForm::Fence, $language),
             transform: new ClosureTransform(self::transform(...)),
         );
     }

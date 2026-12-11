@@ -498,10 +498,11 @@ typed values instead of arrays and strings.
 
 | 0.2.0 | Typed API |
 |---|---|
-| `matcher: ['form' => 'fence', 'name' => 'embed']` | `matcher: new Matcher(ClaimForm::Fence, 'embed')` |
+| `matcher: ['form' => 'fence', 'name' => 'embed']` | `matcher: new Matcher(BlockExtensionForm::Fence, 'embed')`; an inline claim takes `InlineExtensionForm::Inline` (both from `Ast\Enum`) |
 | `parent: ['name' => 'carve.tabs', 'slot' => 'body']` | `parent: new ParentSlot('carve.tabs', 'body')` |
-| `$claim->form === 'div'` | `$claim->form === ClaimForm::Div` |
-| `$claim->source['body']`, `['title']`, `['groupLabel']` | `$claim->source->body`, `->title`, `->groupLabel` (`ClaimSource`); `toArray()` gives the AST record |
+| `$claim->form === 'div'` | `$claim->form === BlockExtensionForm::Div` |
+| `$claim->source['body']`, `['title']`, `['groupLabel']` | `$claim->source->body`, `->title`, `->groupLabel`: the `Ast\Value\BlockExtensionSource` or `InlineExtensionSource` the extension node carries |
+| `$claim->divSourceOf($div, 'tab')['body']` | `$claim->divSourceOf($div, 'tab')->body` (a `BlockExtensionSource`) |
 | `semanticKeys: [['abbr', 'title'], ['kbd', null]]` | `semanticKeys: [new SemanticKey('abbr', 'title'), new SemanticKey('kbd')]` |
 | `quotes: ['„', '“', '‚', '‘']` | `quotes: new QuoteGlyphs('„', '“', '‚', '‘')`; `apostrophe` stays a string |
 | `Citations::bundle('author-date')`, `Citations::MODES` | `Citations::bundle(CitationMode::AuthorDate)`; `MODES` is gone, `CitationMode::cases()` lists the modes |

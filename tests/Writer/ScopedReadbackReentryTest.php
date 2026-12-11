@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -21,7 +21,7 @@ final class ScopedReadbackReentryTest extends TestCase
         $extension = new ExtensionDefinition(
             'review.example',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'example'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'example'),
             transform: static function (Claim $claim) use (&$nested): null {
                 $tree = Carve::parse('[key]');
                 $nested[] = $tree->children[0]->children[0]->type()->value;

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Include;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Test\Support\Opts;
@@ -64,7 +64,7 @@ final class IncludeCoreTest extends TestCase
         $extension = new ExtensionDefinition(
             'test.ping',
             '1',
-            matcher: new Matcher(ClaimForm::Div, 'ping'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'ping'),
             transform: static function () use (&$seen): null {
                 $seen[] = Carve::parse("---\nx\n---")->children[0]->type()->value;
 

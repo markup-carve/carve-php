@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Test\Support\EngineOracleFixture;
@@ -44,7 +44,7 @@ final class ReadbackClaimPositionsTest extends TestCase
         return new ExtensionDefinition(
             'm.item',
             '1',
-            matcher: new Matcher(ClaimForm::Div, 'item'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'item'),
             transform: function (Claim $claim): BlockExtension {
                 $positions = [];
                 foreach ((new NodeWalker($claim->typedNode()))->walk() as $node) {

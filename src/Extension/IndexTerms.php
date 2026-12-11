@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
@@ -50,10 +51,10 @@ final class IndexTerms
             self::MARKER,
             '1',
             ['term'],
-            matcher: new Matcher(ClaimForm::Inline, 'index'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'index'),
             transform: new ClosureTransform(static function (Claim $claim): ?InlineExtension {
                 $core = $claim->typedNode();
-                if ($claim->form !== ClaimForm::Inline || !$core instanceof InlineExtension) {
+                if ($claim->form !== InlineExtensionForm::Inline || !$core instanceof InlineExtension) {
                     return null;
                 }
                 $term = array_values(array_filter($core->children, static fn (object $n): bool => $n instanceof TypedNode));

@@ -205,6 +205,47 @@ $resolver = static fn (IncludeRequest $request): IncludeResponse => new IncludeR
 A stored 0.2.0 sidecar or source patch is rewritten once with the two keys renamed, or produced again from the source.
 The diagnostic codes (`include-not-found` and the rest) do not change.
 
+## Extension host types (carve#8042)
+
+These changes land with the freeze of the extension host in 0.2.1.
+
+- **One claim form and source type.** `Extension\ClaimForm` and `Extension\ClaimSource` are gone. A matcher and a
+  claim use the AST enums, and `Claim::$source` is the source record the extension node carries:
+
+  ```php
+  // Before
+  new Matcher(ClaimForm::Fence, 'embed');
+  $claim->form === ClaimForm::Inline;
+  $claim->source->toArray();                 // ClaimSource
+  $claim->divSourceOf($div, 'tab')['body'];  // array<string, string>
+
+  // After
+  use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+  use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
+
+  new Matcher(BlockExtensionForm::Fence, 'embed');
+  $claim->form === InlineExtensionForm::Inline;
+  $claim->source;                            // BlockExtensionSource|InlineExtensionSource
+  $claim->divSourceOf($div, 'tab')->body;    // BlockExtensionSource
+  ```
+
+  A div, fence or leaf claim takes a `BlockExtensionForm` and carries a `BlockExtensionSource`; an inline claim
+  takes `InlineExtensionForm::Inline` and carries an `InlineExtensionSource`. Pass the source straight to the node:
+  `new BlockExtension(..., source: $claim->divSourceOf($div, 'tab'))`.
+- **`Ast\Enum\CitationMode` is `Ast\Enum\CitationForm`.** The AST field `Citation::$mode` (`AuthorInText`,
+  `SuppressAuthor`) keeps its cases under the new name, so it no longer shares a short name with the render style
+  `Extension\CitationMode` (`Numbered`, `AuthorDate`) that `Citations::bundle()` takes:
+
+  ```php
+  // Before
+  use MarkupCarve\Carve\Ast\Enum\CitationMode;
+  $citation->mode === CitationMode::AuthorInText;
+
+  // After
+  use MarkupCarve\Carve\Ast\Enum\CitationForm;
+  $citation->mode === CitationForm::AuthorInText;
+  ```
+
 ## New
 
 - `carve lint --llms` writes a rule-grouped summary of the findings (C2-T-062). `-h` and `-V` are `--help` and

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -84,7 +85,7 @@ final class FencedRender
             $definitions[] = new ExtensionDefinition(
                 self::name($word),
                 '1',
-                matcher: new Matcher(ClaimForm::Fence, $word),
+                matcher: new Matcher(BlockExtensionForm::Fence, $word),
                 transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer($render),
                 buildTimeRenderer: $static === null ? null : new ClosureRenderer($static),
@@ -100,7 +101,7 @@ final class FencedRender
      */
     public static function transform(Claim $claim): ?TypedNode
     {
-        return $claim->form === ClaimForm::Fence ? (new FenceExtension(self::name($claim->name), 'text/plain'))->of($claim) : null;
+        return $claim->form === BlockExtensionForm::Fence ? (new FenceExtension(self::name($claim->name), 'text/plain'))->of($claim) : null;
     }
 
     /**

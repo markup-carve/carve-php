@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
@@ -24,7 +25,7 @@ final class Spoiler
         $inline = new ExtensionDefinition(
             'carve.spoiler',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'spoiler'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'spoiler'),
             transform: new ClosureTransform(self::transform(...)),
             renderer: new ClosureRenderer(
                 static fn (TypedNode $node, RenderHost $host): OutputNode => self::span($node, $host, ['spoiler']),
@@ -57,7 +58,7 @@ final class Spoiler
     public static function transform(Claim $claim): ?InlineExtension
     {
         $core = $claim->typedNode();
-        if ($claim->form !== ClaimForm::Inline || !$core instanceof InlineExtension) {
+        if ($claim->form !== InlineExtensionForm::Inline || !$core instanceof InlineExtension) {
             return null;
         }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
@@ -75,7 +76,7 @@ final class CodeGroup
                 'carve.codeGroup',
                 '1',
                 ['panels'],
-                matcher: new Matcher(ClaimForm::Div, 'code-group'),
+                matcher: new Matcher(BlockExtensionForm::Div, 'code-group'),
                 transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer($mode === TabsMode::Aria ? $group->renderAria(...) : $group->renderCss(...)),
                 buildTimeRenderer: new ClosureRenderer($group->renderStatic(...)),
@@ -232,7 +233,7 @@ final class CodeGroup
     public static function transform(Claim $claim): ?BlockExtension
     {
         $div = $claim->typedNode();
-        if ($claim->form !== ClaimForm::Div || !$div instanceof Div) {
+        if ($claim->form !== BlockExtensionForm::Div || !$div instanceof Div) {
             return null;
         }
         $panels = array_values(array_filter($div->children, static fn (object $n): bool => !$n instanceof Comment));

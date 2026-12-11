@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
@@ -12,7 +13,6 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\DefinitionTerm;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\Tables;
@@ -304,7 +304,7 @@ trait BlocksRules5
             $definitions = is_string($extension) ? Standard::definitions($extension) ?? [] : [$extension];
             foreach ($definitions as $definition) {
                 $matcher = $definition instanceof ExtensionDefinition ? $definition->matcher : null;
-                if ($matcher?->form === ClaimForm::Div && $matcher->name === $first) {
+                if ($matcher?->form === BlockExtensionForm::Div && $matcher->name === $first) {
                     return null;
                 }
             }

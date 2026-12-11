@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
@@ -15,7 +16,6 @@ use MarkupCarve\Carve\CarveInputError;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Matcher;
@@ -358,7 +358,7 @@ final class PublicApiTest extends TestCase
                         'media.embed',
                         '1',
                         ['caption'],
-                        matcher: new Matcher(ClaimForm::Fence, 'embed'),
+                        matcher: new Matcher(BlockExtensionForm::Fence, 'embed'),
                         transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                             children: [],
                             name: 'media.embed',

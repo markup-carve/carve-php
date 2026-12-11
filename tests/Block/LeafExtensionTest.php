@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\LeafExtension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Test\Support\ImportTree;
@@ -200,10 +200,10 @@ final class LeafExtensionTest extends TestCase
         return new ExtensionDefinition(
             'test.leaf',
             '1',
-            matcher: new Matcher(ClaimForm::Leaf, 'a'),
+            matcher: new Matcher(BlockExtensionForm::Leaf, 'a'),
             transform: static function (Claim $claim): ?BlockExtension {
                 $core = $claim->typedNode();
-                if ($claim->form !== ClaimForm::Leaf || !$core instanceof LeafExtension) {
+                if ($claim->form !== BlockExtensionForm::Leaf || !$core instanceof LeafExtension) {
                     return null;
                 }
 

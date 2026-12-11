@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
@@ -123,7 +124,7 @@ final class Standard
             new ExtensionDefinition(
                 'carve.wiki',
                 '1',
-                matcher: new Matcher(ClaimForm::Inline, 'wiki'),
+                matcher: new Matcher(InlineExtensionForm::Inline, 'wiki'),
                 transform: new ClosureTransform(self::inline(...)),
             ),
         ];

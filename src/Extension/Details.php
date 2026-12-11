@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Div;
@@ -51,10 +52,10 @@ final class Details
             $name,
             '1',
             ['title', 'body'],
-            matcher: new Matcher(ClaimForm::Div, $source),
+            matcher: new Matcher(BlockExtensionForm::Div, $source),
             transform: new ClosureTransform(static function (Claim $claim) use ($name): ?BlockExtension {
                 $div = $claim->typedNode();
-                if ($claim->form !== ClaimForm::Div || !$div instanceof Div) {
+                if ($claim->form !== BlockExtensionForm::Div || !$div instanceof Div) {
                     return null;
                 }
                 $title = $div->title ?? [];

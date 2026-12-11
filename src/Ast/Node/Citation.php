@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Ast\Node;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
-use MarkupCarve\Carve\Ast\Enum\CitationMode;
+use MarkupCarve\Carve\Ast\Enum\CitationForm;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\InlineContent;
@@ -129,7 +129,7 @@ final readonly class Citation extends Node implements Attributed
      */
     public ?array $suffix;
 
-    public ?CitationMode $mode;
+    public ?CitationForm $mode;
 
     public ?int $number;
 
@@ -163,7 +163,7 @@ final readonly class Citation extends Node implements Attributed
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param bool|null $useIndex
      * @param int|null $number
-     * @param \MarkupCarve\Carve\Ast\Enum\CitationMode|null $mode
+     * @param \MarkupCarve\Carve\Ast\Enum\CitationForm|null $mode
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
      * @param string|null $lang
@@ -178,7 +178,7 @@ final readonly class Citation extends Node implements Attributed
         ?array $prefix = null,
         ?CitationLocator $locator = null,
         ?array $suffix = null,
-        ?CitationMode $mode = null,
+        ?CitationForm $mode = null,
         ?int $number = null,
         ?bool $useIndex = null,
         ?Attributes $attrs = null,
@@ -396,7 +396,7 @@ final readonly class Citation extends Node implements Attributed
         );
     }
 
-    public function withMode(?CitationMode $mode): self
+    public function withMode(?CitationForm $mode): self
     {
         return new self(
             key: $this->key,

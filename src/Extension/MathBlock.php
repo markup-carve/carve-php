@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Extension\Output\Element;
@@ -40,7 +41,7 @@ final class MathBlock
             new ExtensionDefinition(
                 'carve.mathBlock',
                 '1',
-                matcher: new Matcher(ClaimForm::Fence, $language),
+                matcher: new Matcher(BlockExtensionForm::Fence, $language),
                 transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer($render),
                 buildTimeRenderer: $static === null ? null : new ClosureRenderer($static),
@@ -66,6 +67,7 @@ final class MathBlock
      */
     public static function transform(Claim $claim): ?TypedNode
     {
-        return $claim->form === ClaimForm::Fence ? (new FenceExtension('carve.mathBlock', 'application/x-tex', false))->of($claim) : null;
+        return $claim->form === BlockExtensionForm::Fence
+            ? (new FenceExtension('carve.mathBlock', 'application/x-tex', false))->of($claim) : null;
     }
 }

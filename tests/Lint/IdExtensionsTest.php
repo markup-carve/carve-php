@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Standard;
@@ -29,9 +29,12 @@ final class IdExtensionsTest extends TestCase
             'catalog name not marked ids' => [['carve.colorSwatch'], true],
             'definitions of a row marked ids' => [Standard::definitions('carve.glossary') ?? [], false],
             'a row registered alone that another row also brings' => [Standard::definitions('carve.term') ?? [], true],
-            'host extension' => [[new ExtensionDefinition('org.example.x', '1', matcher: new Matcher(ClaimForm::Inline, 'x'))], false],
+            'host extension' => [
+                [new ExtensionDefinition('org.example.x', '1', matcher: new Matcher(InlineExtensionForm::Inline, 'x'))],
+                false,
+            ],
             'host extension under a catalog name' => [
-                [new ExtensionDefinition('carve.wiki.foo', '1', matcher: new Matcher(ClaimForm::Inline, 'foo'))],
+                [new ExtensionDefinition('carve.wiki.foo', '1', matcher: new Matcher(InlineExtensionForm::Inline, 'foo'))],
                 false,
             ],
         ];
