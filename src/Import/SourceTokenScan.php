@@ -196,7 +196,7 @@ final class SourceTokenScan
                 if ($this->raw === 'plaintext') {
                     break;
                 }
-                $rawCloser = '~</\s*' . preg_quote($this->raw, '~') . '(?=[\s/>])(?:[^>"\']|"[^"]*"|\'[^\']*\')*>~i';
+                $rawCloser = '~</' . preg_quote($this->raw, '~') . SourceLocations::RAW_CLOSER_TAIL . '~i';
                 if (preg_match($rawCloser, $html, $match, PREG_OFFSET_CAPTURE, $at) !== 1) {
                     break;
                 }

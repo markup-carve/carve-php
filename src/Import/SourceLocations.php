@@ -25,6 +25,11 @@ final class SourceLocations
     public const MARKUP_TOKEN = '<\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>'
         . '|<!--(?:-?>|.*?(?:--!?>|\z))|<!doctype[^>]*>|<![^>]*>|<\?[^>]*>|<\/\s*>';
 
+    /**
+     * @var string
+     */
+    public const RAW_CLOSER_TAIL = '(?=[\s/>])(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
+
     public static function assign(string $html, HtmlNode $root): SourceAnchorMatches
     {
         $tokens = (new SourceTokenScan())->scan($html);
@@ -174,20 +179,40 @@ final class SourceLocations
         $all = [];
         $stack = [];
         // A bare `<` is text, including `< b` in a fostered run; only complete markup tokens change the stack.
-        preg_match_all('~(' . self::MARKUP_TOKEN . ')|([^<]+|<)~is', $html, $matches, PREG_OFFSET_CAPTURE);
-        foreach ($matches[0] as $at => [$token]) {
-            if ($matches[1][$at][1] >= 0) {
+        $pattern = '~(' . self::MARKUP_TOKEN . ')|([^<]+|<)~is';
+        $at = 0;
+        $length = strlen($html);
+        while ($at < $length) {
+            $raw = self::rawTextTag($stack);
+            if ($raw !== null) {
+                if ($raw === 'plaintext') {
+                    break;
+                }
+                $closer = '~</' . preg_quote($raw, '~') . self::RAW_CLOSER_TAIL . '~i';
+                if (preg_match($closer, $html, $match, PREG_OFFSET_CAPTURE, $at) !== 1) {
+                    break;
+                }
+                $at = $match[0][1] + strlen($match[0][0]);
+                self::textTagStack($match[0][0], $stack);
+
+                continue;
+            }
+            if (preg_match($pattern, $html, $match, PREG_OFFSET_CAPTURE, $at) !== 1) {
+                break;
+            }
+            [$token, $offset] = $match[0];
+            $at = $offset + strlen($token);
+            if ($match[1][1] >= 0) {
                 self::textTagStack($token, $stack);
 
                 continue;
             }
-            if (self::rawTextTag($stack) !== null || !self::fosterableText($stack)) {
+            if (!self::fosterableText($stack)) {
                 continue;
             }
-            $at = $matches[2][$at][1];
             $decoded = self::sourceTextValue($token);
-            $groups[$decoded][] = [$at, $at + strlen($token)];
-            $all[] = [$at, $at + strlen($token), $decoded];
+            $groups[$decoded][] = [$offset, $at];
+            $all[] = [$offset, $at, $decoded];
         }
         $byText = [];
         foreach ($groups as $value => $ranges) {

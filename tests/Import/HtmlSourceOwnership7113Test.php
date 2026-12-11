@@ -210,6 +210,19 @@ final class HtmlSourceOwnership7113Test extends TestCase
         yield 'raw textarea closes after unclosed comment text' => [
             '<textarea><!-- x </textarea><p onclick=x>ok</p>', 'import-attribute-dropped', 'p', 28, 47,
         ];
+
+        yield 'raw comment in table leaves fostered text visible' => [
+            '<table><script><!-- x </script> foo </table>', 'import-whitespace-normalized', '#text', 31, 36,
+        ];
+
+        yield 'raw style in table leaves fostered text visible' => [
+            '<table><style><!-- x </style> foo </table>', 'import-whitespace-normalized', '#text', 29, 34,
+        ];
+
+        yield 'whitespace after slash does not close raw script' => [
+            '<script>foo</ script><p onclick=x>fake</p></script><p onclick=y>real</p>',
+            'import-attribute-dropped', 'p', 51, 72,
+        ];
     }
 
     #[DataProvider('ranges')]
