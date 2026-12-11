@@ -38,12 +38,15 @@ final class Unheld
             return;
         }
         $candidate = $writer->marked($this->c->w, $this->c->w->group);
-        $spelling = $candidate['source'];
+        $spelling = $candidate['source'] ?? null;
+        if (!is_string($spelling)) {
+            return;
+        }
         $shift = $source === $spelling ? 0 : (substr($source, 1) === $spelling ? 1 : -1);
         if ($shift < 0) {
             return;
         }
-        $this->reportMarked($block, $parsed, $stop, $source, $candidate, $shift);
+        $this->reportMarked($block, $parsed, $stop, $source, $spelling, $candidate, $shift);
     }
 
     /**
@@ -71,11 +74,19 @@ final class Unheld
      * @param \MarkupCarve\Carve\Writer\Check\Node $parsed
      * @param \MarkupCarve\Carve\Writer\Check\Node|null $stop
      * @param string $source
+     * @param string $spelling The marked spelling of the candidate.
      * @param array<string, mixed> $candidate
      * @param int $shift
      */
-    private function reportMarked(Node $block, Node $parsed, ?Node $stop, string $source, array $candidate, int $shift): void
-    {
+    private function reportMarked(
+        Node $block,
+        Node $parsed,
+        ?Node $stop,
+        string $source,
+        string $spelling,
+        array $candidate,
+        int $shift,
+    ): void {
         [$ranges, $types] = $this->traced($candidate);
         if ($ranges === null) {
             return;
@@ -89,7 +100,7 @@ final class Unheld
         // C2-W-088 Stage B: every construct of the block is reported, also before and behind the stop.
         $behind = $stageB ? 0 : $span[1] + $shift;
         // As carve-js maps the written content of the block alone: no other block's text lies in its span.
-        $texts = $this->writtenTexts([$block], $ranges, $rebase, $shift);
+        $texts = $this->writtenTexts([$block], $ranges, $rebase, $shift, $spelling);
         $held = is_string($candidate['compactNodes'] ?? null) ? $candidate['compactNodes'] : '';
         $pending = array_reverse($parsed->children());
         $offsets = [];
@@ -232,10 +243,11 @@ final class Unheld
      * @param array<string, array{int, int}> $ranges
      * @param \Closure(string): string $rebase
      * @param int $shift
+     * @param string $spelling The marked spelling, without the optional leading read-back blank.
      *
      * @return list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int, int}>
      */
-    private function writtenTexts(array $group, array $ranges, Closure $rebase, int $shift): array
+    private function writtenTexts(array $group, array $ranges, Closure $rebase, int $shift, string $spelling): array
     {
         $texts = [];
         $pending = [];
@@ -246,7 +258,8 @@ final class Unheld
             [$node, $owner] = $item;
             $range = $ranges[$rebase($node->path)] ?? null;
             if ($node->kind === NodeType::Text && $range !== null) {
-                $texts[] = [$node, $owner, $range[0] + $shift, $range[1] + $shift];
+                $mapped = $this->pairedPrefixRange($spelling, $node, $owner, $range);
+                $texts[] = [$node, $owner, $mapped[0] + $shift, $mapped[1] + $shift];
             }
             // C2-A-175: as in carve-js `mapWritten`, ruby pair text is no text of the map.
             foreach ($node->kind === NodeType::Ruby ? [] : $node->slotLists() as $children) {
@@ -258,6 +271,35 @@ final class Unheld
         usort($texts, static fn (array $a, array $b): int => $a[2] <=> $b[2]);
 
         return $texts;
+    }
+
+    /**
+     * A braced pair's opening mark can have the same bytes as its first text child. The written-content comparison
+     * finds the child's spelling at the pair opener in that case, before its traced range (C2-W-088).
+     *
+     * @param string $spelling
+     * @param \MarkupCarve\Carve\Writer\Check\Node $text
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     * @param array{int, int} $range
+     *
+     * @return array{int, int}
+     */
+    private function pairedPrefixRange(string $spelling, Node $text, Node $owner, array $range): array
+    {
+        $mark = Compare::CLOSING_MARKS[$owner->type] ?? null;
+        if ($mark === null || isset(Compare::BRACKETED[$owner->type]) || ($owner->children()[0] ?? null) !== $text) {
+            return $range;
+        }
+        $prefix = '{' . $mark;
+        if (!str_starts_with($text->value ?? '', $prefix) || $range[0] < 2 || substr($spelling, $range[0] - 2, 2) !== $prefix) {
+            return $range;
+        }
+        $length = $range[1] - $range[0];
+        if (substr($spelling, $range[0] - 2, $length) !== substr($spelling, $range[0], $length)) {
+            return $range;
+        }
+
+        return [$range[0] - 2, $range[1] - 2];
     }
 
     /**
