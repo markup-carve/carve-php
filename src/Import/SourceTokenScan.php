@@ -162,7 +162,10 @@ final class SourceTokenScan
                 return null;
             }
             $this->closeForeign($tag, $source, $offset);
-            if ($this->paragraphCount > 0 && $this->foreignCount === 0 && isset(self::PARAGRAPH_BREAKOUT[$tag])) {
+            if (
+                $this->paragraphCount > 0 && $this->foreignCount === 0
+                && !$this->hasOpen('select') && isset(self::PARAGRAPH_BREAKOUT[$tag])
+            ) {
                 $this->closeParagraph($offset);
             }
             if (
@@ -313,12 +316,18 @@ final class SourceTokenScan
             if ($tag !== 'p') {
                 continue;
             }
-            $index = $this->active[$id][1];
-            $this->tokens['p'][4 * $index + 2] = $offset;
-            $this->tokens['p'][4 * $index + 3] = $offset;
-            unset($this->active[$id]);
-            $this->paragraphCount--;
-            array_splice($this->open, $i, 1);
+            $openCount = count($this->open);
+            while ($openCount > $i) {
+                $openCount--;
+                [, $popped] = array_pop($this->open);
+                [$poppedTag, $index] = $this->active[$popped];
+                $this->tokens[$poppedTag][4 * $index + 2] = $offset;
+                $this->tokens[$poppedTag][4 * $index + 3] = $offset;
+                if ($poppedTag === 'p') {
+                    $this->paragraphCount--;
+                }
+                unset($this->active[$popped]);
+            }
 
             return;
         }

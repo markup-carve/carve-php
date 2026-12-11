@@ -33,6 +33,14 @@ final class HtmlSourceOwnership7113Test extends TestCase
         yield 'table pops svg' => ['<!DOCTYPE html><table><svg><title onclick=x></table>', 'import-element-dropped', 'svg', 22, 44];
         yield 'foreign breakout' => ['<svg><head onclick=x>abc', 'import-element-dropped', 'svg', 0, 5];
         yield 'paragraph closed by block' => ['<p><div onclick=x>x</p>y</div>', 'import-attribute-dropped', 'div', 3, 30];
+        yield 'block ignored inside select' => [
+            '<p onclick=x><select><div>ignored</div></select>tail</p>', 'import-attribute-dropped', 'p', 0, 56,
+        ];
+
+        yield 'paragraph closes inline descendants' => [
+            '<p><span><div onclick=x>1</span>2</div>', 'import-attribute-dropped', 'div', 9, 39,
+        ];
+
         yield 'body closer keeps child' => ['<body><div onclick=x>x</body>y', 'import-attribute-dropped', 'div', 6, 30];
         yield 'body closer ends body' => [
             '<!DOCTYPE html><html><body onclick=x>Hi</body></html>', 'import-attribute-dropped', 'body', 21, 46,
