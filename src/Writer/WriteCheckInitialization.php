@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -81,9 +82,25 @@ trait WriteCheckInitialization
         $parsed = $this->parsedSource;
         $this->parsedSource = null;
 
-        return $this->separateNoteGroups($tree, $layout, $options, $parsed)
+        $result = $this->separateNoteGroups($tree, $layout, $options, $parsed)
             ?? $this->canonicalRepeatedGroups($tree, $layout, $options, $parsed)
             ?? $this->writeCheckedOrdinary($tree, $layout, $options, $parsed);
+
+        if (
+            $parsed !== null || $result->diagnostics !== [] || !$this->hasBracketCapRisk($result->source)
+            || $this->readsBackAsTree($tree, $result->source, $options)
+        ) {
+            return $result;
+        }
+        $rounds = $this->passesResult($tree, $layout, $options, $parsed);
+        if ($rounds instanceof WriteResult) {
+            return $rounds;
+        }
+        if ($this->readsBackAsTree($tree, $rounds, $options)) {
+            return new WriteResult($rounds, []);
+        }
+
+        return $this->unrepaired($tree, new WriteResult($rounds, []), $options);
     }
 
     /**
@@ -566,6 +583,82 @@ trait WriteCheckInitialization
         }
 
         return new WriteResult($rounds, []);
+    }
+
+    /**
+     * C2-I-118 only counts openers still on the bracket stack, not earlier closed spans.
+     */
+    private function hasBracketCapRisk(string $source): bool
+    {
+        if (substr_count($source, '[') < Tables::INLINE_DEPTH) {
+            return false;
+        }
+        $depth = 0;
+        $codeClosers = str_contains($source, '`') ? $this->codeSpanClosers($source) : [];
+        for ($at = 0, $length = strlen($source); $at < $length;) {
+            $at += strcspn($source, '[]\\`', $at);
+            if ($at >= $length) {
+                break;
+            }
+            $char = $source[$at++];
+            if ($char === '\\') {
+                $at++;
+
+                continue;
+            }
+            if ($char === '`') {
+                $width = strspn($source, '`', $at - 1);
+                $at += $width - 1;
+                $close = $codeClosers[$at - $width] ?? null;
+                if ($close !== null && strcspn($source, "\n", $at, $close - $at) < $close - $at) {
+                    // A line break may end the inline block before this apparent closer.
+                    return true;
+                }
+                $at = $close ?? $at;
+
+                continue;
+            }
+            if ($char === '[') {
+                if (++$depth >= Tables::INLINE_DEPTH) {
+                    return true;
+                }
+
+                continue;
+            }
+            if ($char === ']' && $depth > 0) {
+                $depth--;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The next equal-width run closes a code span. Index all runs once so unmatched runs cannot make the probe
+     * quadratic, and leave brackets after an unmatched run visible.
+     *
+     * @return array<int, int> Opener byte offset to closer end offset.
+     */
+    private function codeSpanClosers(string $source): array
+    {
+        $closers = [];
+        foreach (preg_split('/\n[ \t]*\n/', $source, -1, PREG_SPLIT_OFFSET_CAPTURE) ?: [] as [$block, $offset]) {
+            $runs = [];
+            for ($at = strpos($block, '`'); $at !== false; $at = strpos($block, '`', $at + $run)) {
+                $run = strspn($block, '`', $at);
+                $runs[] = [$at, $run];
+            }
+            $next = [];
+            for ($at = count($runs) - 1; $at >= 0; $at--) {
+                [$start, $width] = $runs[$at];
+                if (isset($next[$width])) {
+                    $closers[$offset + $start] = $offset + $next[$width];
+                }
+                $next[$width] = $start + $width;
+            }
+        }
+
+        return $closers;
     }
 
     private function parsedCaretCandidate(?string $parsed, WriteResult $result): ?WriteResult
