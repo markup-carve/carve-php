@@ -54,7 +54,7 @@ final class SharedDocument
             for ($at = 0; $at === 0 || $at < $length; $at += self::PIECE) {
                 $piece = substr($line, $at, self::PIECE);
                 if (isset($seen[$piece])) {
-                    $repeated += strlen($piece) + 1;
+                    $repeated += strlen($piece);
                 } else {
                     $seen[$piece] = true;
                 }

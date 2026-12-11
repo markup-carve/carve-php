@@ -81,15 +81,15 @@ final class InlineCloser implements InlineLeaves
     ];
 
     /**
-     * Set in a parse that writes positions only inside claimable nodes; read inline, as this runs once per node.
-     */
-    /**
      * The builder types that take `$textPositions`.
      *
      * @var array<string, true>
      */
     private const TEXT_TYPES = ['text' => true, 'soft_break' => true];
 
+    /**
+     * Set in a parse that writes positions only inside claimable nodes; read inline, as this runs once per node.
+     */
     private ?ClaimScope $scope;
 
     /**
