@@ -42,6 +42,7 @@ use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\ViewCheck;
 use MarkupCarve\Carve\Layout\LayoutBuilder;
 use MarkupCarve\Carve\Option\PhpRender;
+use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Preservation\TablePreservation;
 use MarkupCarve\Carve\Preservation\TablePreservationOutput;
@@ -161,6 +162,7 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Node|array<string, mixed>|string $input Carve source, or a tree (see `render()`).
      * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
+     * @param bool $parseEntries Whether the caller reads the parse channel.
      *
      * @return \MarkupCarve\Carve\RenderResult
      */
@@ -168,8 +170,9 @@ trait ParseOperations
         Node|array|string $input,
         TypedOptions|array $options = [],
         ?PhpRender $host = null,
+        bool $parseEntries = true,
     ): RenderResult {
-        return self::renderDetailed($input, [], $options, $host);
+        return self::renderDetailed($input, [], $options, $host, parseEntries: $parseEntries);
     }
 
     /**
@@ -262,6 +265,7 @@ trait ParseOperations
      * @param \MarkupCarve\Carve\Option\PhpRender|null $host PHP-only render switches.
      * @param bool $withRegistered False when `$transforms` already holds the transforms of the registered extensions.
      * @param \Closure|null $assess
+     * @param bool $parseEntries Whether the caller reads the parse channel.
      */
     private static function renderDetailed(
         Node|array|string $input,
@@ -270,6 +274,7 @@ trait ParseOperations
         ?PhpRender $host = null,
         bool $withRegistered = true,
         ?Closure $assess = null,
+        bool $parseEntries = true,
     ): RenderResult {
         $opts = $options instanceof TypedOptions
             ? (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render'])
@@ -282,7 +287,7 @@ trait ParseOperations
         return PlainText::withTextTypography(
             $opts->smartTypography,
             $opts->quotes,
-            static fn (): RenderResult => self::renderDetailedWith($input, $transforms, $opts, $assess),
+            static fn (): RenderResult => self::renderDetailedWith($input, $transforms, $opts, $assess, $parseEntries),
         );
     }
 
@@ -313,12 +318,14 @@ trait ParseOperations
      * @param array<\MarkupCarve\Carve\Extension\DocumentTransform> $transforms
      * @param \MarkupCarve\Carve\EngineOptions $opts
      * @param (\Closure(\MarkupCarve\Carve\Node): void)|null $assess Reads the parsed tree of a source before it renders.
+     * @param bool $parseEntries Whether the caller reads the parse channel.
      */
     private static function renderDetailedWith(
         Node|array|string $input,
         array $transforms,
         EngineOptions $opts,
         ?Closure $assess = null,
+        bool $parseEntries = true,
     ): RenderResult {
         [$doc, $source, $facts, $findings] = is_string($input)
             ? self::renderInput($input, $opts, $assess)
@@ -340,7 +347,7 @@ trait ParseOperations
             }
         }
         [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true, $shiftAbove, true);
-        $entries = $findings->finish($findingsRoot);
+        $entries = $parseEntries ? $findings->finish($findingsRoot) : [];
         array_push($entries, ...$transformEntries);
         foreach ((new RenderLossRange())->findings($log, $source)->finish($doc) as $i => $loss) {
             $entry = $log->entries[$i];
@@ -561,7 +568,7 @@ trait ParseOperations
 
     private static function checkRenderInput(string $source, EngineOptions $opts): void
     {
-        $max = Profile::maxLength($opts->profile);
+        $max = $opts->profile === RenderProfile::Full ? null : Profile::maxLength($opts->profile);
         if ($max !== null && strlen($source) > $max) {
             throw new CarveInputError($opts->profile, $max);
         }
