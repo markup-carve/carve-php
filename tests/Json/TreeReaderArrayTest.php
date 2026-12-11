@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Json;
 
+use JsonException;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeReader;
+use MarkupCarve\Carve\ProseMirror\Kit;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -66,6 +68,14 @@ final class TreeReaderArrayTest extends TestCase
      */
     private static function rootArray(string $json): array
     {
+        try {
+            $value = Kit::decode($json);
+            if (is_array($value)) {
+                return $value;
+            }
+        } catch (JsonException) {
+            // The editor's JSON decoder has a lower depth limit than the tree reader.
+        }
         $value = json_decode($json, false, TreeReader::JSON_DEPTH, JSON_THROW_ON_ERROR);
         self::assertInstanceOf(stdClass::class, $value);
 

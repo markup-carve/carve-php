@@ -86,7 +86,7 @@ final class TableSpanCheck
         }
         $out = [];
         foreach ($children as $child) {
-            $out[] = $child instanceof stdClass ? $child : null;
+            $out[] = $child instanceof stdClass ? $child : (is_array($child) && !array_is_list($child) ? (object)$child : null);
         }
 
         return $out;

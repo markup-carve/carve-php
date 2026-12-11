@@ -136,10 +136,160 @@ final class TreeReader
      *
      * @param array<string, mixed> $tree
      * @param array<string, mixed> $options
+     */
+    public static function documentFromArray(array &$tree, array $options = []): Document
+    {
+        if (
+            ($tree['type'] ?? null) !== 'document' || isset($tree['extensions'])
+            || array_key_exists('annotations', $options) || TreeDepth::exceeds($tree)
+        ) {
+            return self::decodedDocumentFromArray($tree, $options);
+        }
+        $headers = new HeaderReferences();
+        $annotationIds = [];
+        $resourceReferences = 0;
+        $needsIdentityCheck = false;
+        $extensions = false;
+        $visit = static function (
+            stdClass $node,
+            string $path,
+        ) use (
+            $headers,
+            &$annotationIds,
+            &$resourceReferences,
+            &$needsIdentityCheck,
+            &$extensions,
+        ): void {
+            $type = $node->type ?? '';
+            if (self::checkSimpleNode($node, $type, $path)) {
+                return;
+            }
+            $view = self::nodeView($node);
+            $extensions = $extensions || $type === 'block_extension' || $type === 'inline_extension';
+            self::checkNode($view, $path, []);
+            self::checkBounds($view, $path, $resourceReferences);
+            $headers->add($view, $path);
+            self::checkAnnotationIds($view, $path, $annotationIds);
+            $needsIdentityCheck = $needsIdentityCheck || isset($view->id);
+        };
+        try {
+            $valid = (new FastTreeValidator(self::schema()))->validArray($tree, $visit);
+            $headers->check();
+        } catch (CarveTreeError) {
+            return self::decodedDocumentFromArray($tree, $options);
+        }
+        if (!$valid || $needsIdentityCheck || $extensions) {
+            return self::decodedDocumentFromArray($tree, $options);
+        }
+
+        return TypedTree::consumeArray($tree);
+    }
+
+    /**
+     * These field sets have no metadata, IDs or extension data. The schema traversal already checked every field and
+     * child type; run the applicable structural rule without creating another node view.
+     *
+     * @var array<string, int>
+     */
+    private const SIMPLE_FIELDS = [
+        'document' => 3,
+        'paragraph' => 2,
+        'heading' => 3,
+        'strong' => 2,
+        'emphasis' => 2,
+        'block_quote' => 2,
+        'div' => 2,
+        'list' => 4,
+        'list_item' => 2,
+        'table' => 3,
+        'table_head' => 2,
+        'table_body' => 2,
+        'table_foot' => 2,
+        'table_row' => 2,
+        'table_cell' => 3,
+        'table_column' => 1,
+        'cell_paragraph' => 2,
+    ];
+
+    /**
+     * @var array<string, true>
+     */
+    private const SIMPLE_SNIPPET_LISTS = [
+        'document' => true,
+        'paragraph' => true,
+        'heading' => true,
+        'strong' => true,
+        'emphasis' => true,
+        'block_quote' => true,
+        'div' => true,
+        'list_item' => true,
+        'cell_paragraph' => true,
+    ];
+
+    private static function checkSimpleNode(stdClass $node, string $type, string $path): bool
+    {
+        if (!isset(self::SIMPLE_FIELDS[$type]) || count(get_object_vars($node)) !== self::SIMPLE_FIELDS[$type]) {
+            return false;
+        }
+        if (isset(self::SIMPLE_SNIPPET_LISTS[$type])) {
+            self::useModes($node->children, $path . '/children', isset(self::BLOCK_CHILDREN[$type]));
+        }
+        if ($type === 'table') {
+            self::groupOrder($node, $path);
+        } elseif (in_array($type, ['table_head', 'table_body', 'table_foot'], true)) {
+            (new TableSpanCheck())->check($node, $path);
+        } elseif ($type === 'table_cell') {
+            self::cellChildren($node, $path);
+        }
+
+        return true;
+    }
+
+    /**
+     * The value objects a node's semantic checks inspect, in the reader's decoded-object form. Child lists stay as
+     * arrays; the schema traversal calls this once for each child node.
+     */
+    private static function nodeView(stdClass $node): stdClass
+    {
+        $view = clone $node;
+        foreach (['attrs', 'data', 'props', 'metadata', 'options', 'source', 'slots', 'payload'] as $name) {
+            if (is_array($view->{$name} ?? null)) {
+                $view->{$name} = self::valueView($view->{$name});
+            }
+        }
+
+        return $view;
+    }
+
+    /**
+     * @param array<array-key, mixed> $value
+     *
+     * @return \stdClass|list<mixed>
+     */
+    private static function valueView(array $value): stdClass|array
+    {
+        if (array_is_list($value)) {
+            return array_map(static fn (mixed $item): mixed => is_array($item) ? self::valueView($item) : $item, $value);
+        }
+        $out = new stdClass();
+        foreach ($value as $key => $item) {
+            $out->{$key} = is_array($item) ? self::valueView($item) : $item;
+        }
+
+        return $out;
+    }
+
+    /**
+     * The shared reader path for a producer shape needing object identity or the schema's general validator.
+     *
+     * @param-out array<array-key, mixed> $tree
+     *
+     * @param array<string, mixed> $tree
+     * @param array<string, mixed> $options
      *
      * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
-    public static function documentFromArray(array &$tree, array $options = []): Document
+    private static function decodedDocumentFromArray(array &$tree, array $options): Document
     {
         $decoded = self::decodedArray($tree);
         if (!$decoded instanceof stdClass) {
@@ -165,16 +315,19 @@ final class TreeReader
         $list = array_is_list($value);
         if ($list) {
             $out = [];
-            foreach ($value as $item) {
+            foreach (array_keys($value) as $key) {
+                $item = $value[$key];
+                unset($value[$key]);
                 $out[] = self::decodedItem($item);
             }
         } else {
             $out = new stdClass();
-            foreach ($value as $key => $item) {
+            foreach (array_keys($value) as $key) {
+                $item = $value[$key];
+                unset($value[$key]);
                 $out->{$key} = self::decodedItem($item);
             }
         }
-        $value = [];
 
         return $out;
     }

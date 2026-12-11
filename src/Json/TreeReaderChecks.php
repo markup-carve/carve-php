@@ -470,7 +470,8 @@ trait TreeReaderChecks
     private static function useModes(array $list, string $path, bool $blocks): void
     {
         foreach ($list as $i => $child) {
-            $mode = $child instanceof stdClass && ($child->type ?? null) === 'snippet_use' ? $child->mode ?? null : false;
+            $mode = $child instanceof stdClass && ($child->type ?? null) === 'snippet_use' ? $child->mode ?? null
+                : (is_array($child) && ($child['type'] ?? null) === 'snippet_use' ? $child['mode'] ?? null : false);
             if ($mode !== false && $mode !== ($blocks ? 'block' : 'inline')) {
                 throw new CarveTreeError($path . '/' . $i . '/mode', TreeErrorReason::ReaderCheck, 'snippet-use-mode-mismatch');
             }
@@ -515,7 +516,10 @@ trait TreeReaderChecks
             return;
         }
         foreach ($children as $i => $child) {
-            if ($child instanceof stdClass && ($child->type ?? null) === 'cell_paragraph') {
+            if (
+                ($child instanceof stdClass && ($child->type ?? null) === 'cell_paragraph')
+                || (is_array($child) && ($child['type'] ?? null) === 'cell_paragraph')
+            ) {
                 throw new CarveTreeError($path . '/children/' . $i, TreeErrorReason::ReaderCheck, 'table-cell-children');
             }
         }
@@ -534,7 +538,7 @@ trait TreeReaderChecks
         $rank = ['table_head' => 0, 'table_body' => 1, 'table_foot' => 2, 'comment' => 3];
         $last = -1;
         foreach ($node->children ?? [] as $i => $child) {
-            $r = $rank[$child->type ?? ''] ?? 3;
+            $r = $rank[$child instanceof stdClass ? ($child->type ?? '') : (is_array($child) ? ($child['type'] ?? '') : '')] ?? 3;
             if ($r < $last || ($r === $last && $r !== 1 && $r !== 3)) {
                 throw new CarveTreeError($path . '/children/' . $i, TreeErrorReason::ReaderCheck, 'table-group-order');
             }

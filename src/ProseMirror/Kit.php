@@ -364,15 +364,7 @@ final class Kit
      */
     public static function map(mixed $value): array
     {
-        if (!is_array($value)) {
-            return [];
-        }
-        $out = [];
-        foreach ($value as $key => $item) {
-            $out[(string)$key] = $item;
-        }
-
-        return $out;
+        return is_array($value) ? $value : [];
     }
 
     /**
@@ -385,6 +377,41 @@ final class Kit
         if (!is_array($value) || !array_is_list($value)) {
             return [];
         }
+        if (self::stringKeyedNodes($value)) {
+            return $value;
+        }
+
+        return self::arrayNodes($value);
+    }
+
+    /**
+     * @phpstan-assert-if-true list<array<string, mixed>> $value
+     *
+     * @param list<mixed> $value
+     */
+    private static function stringKeyedNodes(array $value): bool
+    {
+        foreach ($value as $item) {
+            if (!is_array($item)) {
+                return false;
+            }
+            foreach (array_keys($item) as $key) {
+                if (!is_string($key)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param list<mixed> $value
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function arrayNodes(array $value): array
+    {
         $out = [];
         foreach ($value as $item) {
             if (is_array($item)) {
