@@ -106,6 +106,11 @@ final class HtmlSourceOwnership7113Test extends TestCase
             'import-attribute-dropped', 'div', 6, 44,
         ];
 
+        yield 'block inside button does not close outer paragraph' => [
+            '<p onclick=x><button><div onclick=y>x</div></button>tail</p>',
+            'import-attribute-dropped', 'p', 0, 60,
+        ];
+
         yield 'body closer before child end tag' => [
             '<!doctype html><html><body onclick=x><div>x</body></div></html>',
             'import-attribute-dropped', 'body', 21, 50,

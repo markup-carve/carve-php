@@ -454,7 +454,7 @@ final class SourceTokenScan
         for ($i = count($this->open) - 1; $i >= 0; $i--) {
             [, $id] = $this->open[$i];
             $tag = $this->active[$id][0] ?? null;
-            if ($tag === 'template') {
+            if ($tag === 'template' || $tag === 'button') {
                 return;
             }
             if ($tag !== 'p') {
