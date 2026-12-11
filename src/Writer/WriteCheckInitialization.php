@@ -610,17 +610,18 @@ trait WriteCheckInitialization
      */
     private function hasBracketCapRisk(string $source): bool
     {
+        if (substr_count($source, '[') < Tables::INLINE_DEPTH) {
+            return false;
+        }
         $depth = 0;
-        $escaped = false;
-        for ($at = 0, $length = strlen($source); $at < $length; $at++) {
-            $char = $source[$at];
-            if ($escaped) {
-                $escaped = false;
-
-                continue;
+        for ($at = 0, $length = strlen($source); $at < $length;) {
+            $at += strcspn($source, '[]\\', $at);
+            if ($at >= $length) {
+                break;
             }
+            $char = $source[$at++];
             if ($char === '\\') {
-                $escaped = true;
+                $at++;
 
                 continue;
             }
