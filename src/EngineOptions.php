@@ -31,6 +31,8 @@ final class EngineOptions
 {
     use OptionsSetters;
 
+    public ?EngineReplay $replay = null;
+
     /**
      * @var array<string, array{type: string}>
      */

@@ -84,6 +84,7 @@ final class Extensions
      * @param \Closure(\MarkupCarve\Carve\Node): string $body
      * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings Where a refused transform is noted.
      * @param string|null $source The main source, for the positions of a claimed node read as a readonly node.
+     * @param \MarkupCarve\Carve\Extension\ClaimReplay|null $replay
      *
      * @return void
      */
@@ -93,13 +94,13 @@ final class Extensions
         Closure $body,
         ?Findings $findings = null,
         ?string $source = null,
+        ?ClaimReplay $replay = null,
     ): void {
         if ($definitions === []) {
             return;
         }
         $pass = new self($definitions, $body, $findings, $source === null ? [] : ['' => $source] + $doc->includeSources);
-        $pass->replay = ClaimReplay::$pending;
-        ClaimReplay::$pending = null;
+        $pass->replay = $replay;
         $pass->replaceIn($doc);
         $used = [];
         $pass->used($doc, $used);

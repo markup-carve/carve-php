@@ -51,12 +51,14 @@ final class Expander
      *     array<string, true>, \MarkupCarve\Carve\Inline\InlineTally): array{0: \MarkupCarve\Carve\Node,
      *     1: \MarkupCarve\Carve\Diagnostics\Findings} $parse
      * @param \MarkupCarve\Carve\Inline\InlineTally $tally What the inline pass of each included file read.
+     * @param \MarkupCarve\Carve\Include\IncludeReplay|null $replay
      */
     public function __construct(
         private Options $options,
         private Findings $findings,
         private Closure $parse,
         private InlineTally $tally,
+        private ?IncludeReplay $replay = null,
     ) {
     }
 
@@ -171,7 +173,7 @@ final class Expander
             $resolver = $this->options->includeResolver;
             $answer = $resolver === null
                 ? ['error' => 'unreadable']
-                : (IncludeReplay::$pending?->answer(serialize($request)) ?? $resolver($request));
+                : ($this->replay?->answer(serialize($request)) ?? $resolver($request));
         } catch (Throwable) {
             return ['error' => 'include-unreadable'];
         }

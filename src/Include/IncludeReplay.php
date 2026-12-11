@@ -18,11 +18,6 @@ use function is_string;
 final class IncludeReplay
 {
     /**
-     * The replay for the next engine expansion. The caller that sets it clears it when its engine call returns.
-     */
-    public static ?self $pending = null;
-
-    /**
      * The answers in call order, each with its request serialized.
      *
      * @var array<int, array{string, array<string, string>}>
