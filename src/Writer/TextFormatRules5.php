@@ -33,6 +33,13 @@ trait TextFormatRules5
     private const LINE_STARTS_KEPT = 1024;
 
     /**
+     * The longest line kept, so the cache holds at most `LINE_STARTS_KEPT` times this many bytes of keys.
+     *
+     * @var int
+     */
+    private const LINE_STARTS_LINE_BYTES = 512;
+
+    /**
      * The block starts `nestedOpeners()` parsed, by line: the parse reads the line alone, without options or scope.
      *
      * @var array<string, array<int, true>>
@@ -125,6 +132,9 @@ trait TextFormatRules5
         }
         $starts = [];
         self::blockStarts((new ReadbackParse())->tree($line . "\n", true), strlen($line), $starts, new NodeRead());
+        if (strlen($line) > self::LINE_STARTS_LINE_BYTES) {
+            return $starts;
+        }
         if (count(self::$lineStarts) >= self::LINE_STARTS_KEPT) {
             self::$lineStarts = [];
         }
