@@ -316,11 +316,17 @@ final class SourceTokenScan
             if ($tag !== 'p') {
                 continue;
             }
+            $anchors = [];
             $openCount = count($this->open);
             while ($openCount > $i) {
                 $openCount--;
                 [, $popped] = array_pop($this->open);
                 [$poppedTag, $index] = $this->active[$popped];
+                if ($poppedTag === 'a') {
+                    $anchors[] = ['a', $popped];
+
+                    continue;
+                }
                 $this->tokens[$poppedTag][4 * $index + 2] = $offset;
                 $this->tokens[$poppedTag][4 * $index + 3] = $offset;
                 if ($poppedTag === 'p') {
@@ -328,6 +334,7 @@ final class SourceTokenScan
                 }
                 unset($this->active[$popped]);
             }
+            array_push($this->open, ...array_reverse($anchors));
 
             return;
         }
