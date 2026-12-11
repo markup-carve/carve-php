@@ -35,8 +35,12 @@ final class TypedPublicCode7267Test extends TestCase
         self::assertSame('writer-refused', $catalog->jsonSerialize()['code']);
         self::assertSame('vendor-finding', $extension->jsonSerialize()['code']);
         self::assertSame('writer-refused', $patch->jsonSerialize()['code']);
-        self::assertSame('writer-refused', new Diagnostic(new RecordCode(
-            'writer-refused',
-        ), Severity::Warning, Channel::RenderLoss, 'refused')->code->value);
+        $catalogFromString = new Diagnostic(
+            new RecordCode('writer-refused'),
+            Severity::Warning,
+            Channel::RenderLoss,
+            'refused',
+        );
+        self::assertSame('writer-refused', $catalogFromString->code->value);
     }
 }
