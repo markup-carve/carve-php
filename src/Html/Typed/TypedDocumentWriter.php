@@ -36,13 +36,12 @@ final class TypedDocumentWriter
 
     public function write(Document $doc): string
     {
-        $blocks = $this->r->expanded($doc->children);
-        [$definitions, $placing] = $this->facts($blocks);
+        [$definitions, $placing] = $this->facts($doc);
         $templates = $this->abbreviationTemplates($doc);
         $snippets = $this->snippetTemplates($doc);
         $out = [];
         $open = [];
-        foreach ($blocks as $child) {
+        foreach ($this->r->expanded($doc->children) as $child) {
             if ($snippets?->take($child, count($open), $out, $templates) === true) {
                 continue;
             }
@@ -76,7 +75,7 @@ final class TypedDocumentWriter
             array_pop($open);
             $out[] = $this->r->pad(count($open)) . '</section>';
         }
-        $section = $placing === null ? $this->notesSection($definitions) : null;
+        $section = $placing === null ? $this->notesSection($doc, $definitions) : null;
         if ($section !== null) {
             $out[] = $section;
         }
@@ -86,20 +85,18 @@ final class TypedDocumentWriter
     }
 
     /**
-     * The link definitions of the written blocks (C2-B-085), whether one of them is a footnote, and the first
+     * The link definitions of the document's blocks (C2-B-085), whether one of them is a footnote, and the first
      * `footnotes` directive among them, which places the notes (C2-H-093).
-     *
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $blocks
      *
      * @return array{0: bool, 1: \MarkupCarve\Carve\Ast\Node\Directive|null}
      */
-    private function facts(array $blocks): array
+    private function facts(Document $doc): array
     {
         $definitions = false;
         $placing = null;
         // A profile that admits no part of the notes numbers none and places none (C2-H-165).
         $notes = $this->inline->profile?->notes !== false;
-        foreach ($blocks as $child) {
+        foreach ($doc->children as $child) {
             if ($child instanceof LinkReferenceDefinition) {
                 $this->inline->linkDefs[$child->key] ??= $child;
             }
@@ -116,7 +113,7 @@ final class TypedDocumentWriter
      * C2-H-093: the notes after the document's blocks, where no directive placed them. A profile that admits no part
      * of the notes writes none (C2-H-165).
      */
-    private function notesSection(bool $definitions): ?string
+    private function notesSection(Document $doc, bool $definitions): ?string
     {
         if ($this->inline->profile?->notes === false) {
             return null;

@@ -542,8 +542,14 @@ final class Resolver
      */
     private function numberFootnotes(): void
     {
+        $definitions = [];
+        foreach ($this->nodes as $i => $node) {
+            if ($node->kind === NodeType::Footnote) {
+                $definitions[] = [$i, $this->end[$i]];
+            }
+        }
         foreach ($this->body as [$from, $to]) {
-            $this->noteRefs($from, $to);
+            $this->noteRefs($from, $to, $definitions);
         }
         // The queue grows while it is read: a note can reference a later note.
         $i = 0;
@@ -561,19 +567,27 @@ final class Resolver
      *
      * @param int $from
      * @param int $to
+     * @param array<int, array{int, int}> $definitions Ranges of definition content excluded from the body pass.
      *
      * @return void
      */
-    private function noteRefs(int $from, int $to): void
+    private function noteRefs(int $from, int $to, array $definitions = []): void
     {
         $marks = $this->noteMarks;
         $count = count($marks);
+        $definitionIndex = 0;
         for ($m = Walk::firstAtOrAfter($marks, $from); $m < $count; $m++) {
             $i = $marks[$m];
             if ($i >= $to) {
                 break;
             }
             if ($i < $from) {
+                continue;
+            }
+            while (isset($definitions[$definitionIndex]) && $definitions[$definitionIndex][1] <= $i) {
+                $definitionIndex++;
+            }
+            if (isset($definitions[$definitionIndex]) && $i >= $definitions[$definitionIndex][0]) {
                 continue;
             }
             $node = $this->nodes[$i];

@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 
 final class IncludedSelfNote6765Test extends TestCase
 {
-    public function testIncludedDefinitionCanBeReachedFromItsOwnBody(): void
+    public function testUnusedIncludedDefinitionCannotNumberItself(): void
     {
         $source = "{{ a.crv }}\n";
         $options = new Options(includes: new Includes(static fn (IncludeRequest $request): IncludeResponse => new IncludeResponse(
@@ -22,10 +22,7 @@ final class IncludedSelfNote6765Test extends TestCase
             $request->path,
         )));
 
-        $html = Carve::render(Carve::parse($source, $options));
-
-        self::assertSame(Engine::render($source, $options), $html);
-        self::assertStringContainsString('role="doc-endnotes"', $html);
-        self::assertStringContainsString('href="#fnref1-2"', $html);
+        self::assertSame('', Engine::render($source, $options));
+        self::assertSame('', Carve::render(Carve::parse($source, $options)));
     }
 }

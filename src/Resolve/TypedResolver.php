@@ -137,7 +137,18 @@ final class TypedResolver
         $this->byOwner = $collector->byOwner;
         $this->innerNotes = $collector->innerNotes;
         $this->noteContents = $collector->byFootnote;
-        $this->numberFootnotes($body);
+        // Included definitions are collected with their host block. Their contents
+        // still wait until a body reference reaches the definition (C2-H-087).
+        $definitionContents = [];
+        foreach ($this->noteContents as $contents) {
+            foreach ($contents as $content) {
+                $definitionContents[spl_object_id($content)] = true;
+            }
+        }
+        $this->numberFootnotes(array_values(array_filter(
+            $body,
+            static fn (TypedContent $content): bool => !isset($definitionContents[spl_object_id($content)]),
+        )));
         $ranges = [$body];
         foreach ($this->notes as $note) {
             if ($note instanceof TypedFrameBuilder) {
