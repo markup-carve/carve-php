@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
@@ -15,7 +16,6 @@ use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Name;
@@ -133,7 +133,7 @@ final class ClaimedFindingPathsTest extends TestCase
         $definition = new ExtensionDefinition(
             'test.box',
             '1',
-            matcher: new Matcher(ClaimForm::Div, 'box'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'box'),
             transform: static function (Claim $claim) use ($mode): BlockExtension {
                 $div = $claim->typedNode();
                 self::assertInstanceOf(Div::class, $div);
@@ -187,7 +187,7 @@ final class ClaimedFindingPathsTest extends TestCase
         $definition = new ExtensionDefinition(
             'test.fence',
             '1',
-            matcher: new Matcher(ClaimForm::Fence, 'tf'),
+            matcher: new Matcher(BlockExtensionForm::Fence, 'tf'),
             transform: static fn (Claim $claim): BlockExtension => new BlockExtension([], 'test.fence', [self::block($claim)], '1'),
         );
         $entries = array_map(

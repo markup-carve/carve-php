@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Output\Attribute;
@@ -213,7 +214,7 @@ final class TypedExtensionRenderTest extends TestCase
         $definition = new ExtensionDefinition(
             'shop.card',
             '1',
-            matcher: new Matcher(ClaimForm::Div, 'card'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'card'),
             transform: static function (Claim $claim): ?BlockExtension {
                 $core = $claim->typedNode();
 
@@ -235,7 +236,7 @@ final class TypedExtensionRenderTest extends TestCase
         return new ExtensionDefinition(
             'shop.item',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'shop'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'shop'),
             transform: static function (Claim $claim): ?InlineExtension {
                 $core = $claim->typedNode();
 

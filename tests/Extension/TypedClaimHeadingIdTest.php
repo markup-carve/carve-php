@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Output\Element;
@@ -73,7 +73,7 @@ final class TypedClaimHeadingIdTest extends TestCase
         return new ExtensionDefinition(
             'shop.product',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'product'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'product'),
             transform: static function (Claim $claim) use (&$calls): InlineExtension {
                 $calls++;
 

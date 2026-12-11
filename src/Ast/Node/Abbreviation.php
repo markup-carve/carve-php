@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Node;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\InlineNode;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -59,7 +59,7 @@ final readonly class Abbreviation extends InlineNode implements Attributed
      * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(
         string $key,
@@ -76,7 +76,7 @@ final readonly class Abbreviation extends InlineNode implements Attributed
     ) {
         $this->key = $key;
         if ($namespace !== 'abbr') {
-            throw new InvalidArgumentException('Invalid namespace');
+            throw new CarveNodeError(self::class, 'namespace', 'Invalid namespace');
         }
         $this->namespace = $namespace;
         $this->expansion = $expansion;
@@ -84,17 +84,17 @@ final readonly class Abbreviation extends InlineNode implements Attributed
         $this->data = $data;
         $this->pos = $pos;
         if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
+            throw new CarveNodeError(self::class, 'segments', 'Invalid segments');
         }
         if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
+            ListValidator::elements(self::class, 'segments', $segments, Position::class);
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
         $this->dir = $dir;
         $this->lang = $lang;
         if ($id !== null && $id === '') {
-            throw new InvalidArgumentException('Invalid id');
+            throw new CarveNodeError(self::class, 'id', 'Invalid id');
         }
         parent::__construct($id);
     }

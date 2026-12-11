@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTreeCheck;
@@ -66,9 +67,26 @@ final class TreeChanges
         ?TypedOptions $options,
         ?TablePreservationOptions $run,
     ): TablePreservation {
-        $settings = ($run ?? new TablePreservationOptions())->toArray() + (new OptionsConverter($options))->toSelectedArray();
+        $settings = $this->preservationSettings($run ?? new TablePreservationOptions())
+            + (new OptionsConverter($options))->toSelectedArray();
 
         return new TablePreservation($target, $settings, $options, $run);
+    }
+
+    /**
+     * The engine's array form of the run switches.
+     *
+     * @return array<string, int|bool>
+     */
+    private function preservationSettings(TablePreservationOptions $run): array
+    {
+        $out = ['maxDiagnostics' => $run->maxDiagnostics, 'strictPreservation' => $run->strictPreservation];
+        $out += $run->render === null ? [] : (new OptionArrays())->phpRender($run->render);
+        if ($run->useColors !== null) {
+            $out['useColors'] = $run->useColors;
+        }
+
+        return $out;
     }
 
     /**

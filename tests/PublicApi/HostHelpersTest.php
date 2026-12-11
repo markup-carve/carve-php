@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Table;
@@ -13,7 +14,6 @@ use MarkupCarve\Carve\Ast\TableGridRow;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Export\FenceMarker;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Output\Fragment;
@@ -50,7 +50,7 @@ final class HostHelpersTest extends TestCase
         $definition = new ExtensionDefinition(
             'shop.product',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'product'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'product'),
             transform: static fn (Claim $claim): InlineExtension => new InlineExtension(
                 children: [],
                 name: 'shop.product',

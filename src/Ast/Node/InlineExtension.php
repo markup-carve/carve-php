@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Node;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\InlineContent;
@@ -181,7 +181,7 @@ final readonly class InlineExtension extends InlineNode implements Attributed
      * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(
         array $children,
@@ -203,14 +203,14 @@ final readonly class InlineExtension extends InlineNode implements Attributed
         ?string $id = null,
     ) {
         if (!array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
+            throw new CarveNodeError(self::class, 'children', 'Invalid children');
         }
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
             ) {
-                ListValidator::elements([$item], InlineContent::class, [
+                ListValidator::elements(self::class, 'children', [$item], InlineContent::class, [
                     NodeType::Abbreviation,
                     NodeType::Autolink,
                     NodeType::CaptionNumber,
@@ -258,15 +258,15 @@ final readonly class InlineExtension extends InlineNode implements Attributed
                 $name,
             ) !== 1
         ) {
-            throw new InvalidArgumentException('Invalid name');
+            throw new CarveNodeError(self::class, 'name', 'Invalid name');
         }
         $this->name = $name;
         if ($version !== null && $version === '') {
-            throw new InvalidArgumentException('Invalid version');
+            throw new CarveNodeError(self::class, 'version', 'Invalid version');
         }
         $this->version = $version;
         if ($props !== null && !$props->isNonEmptyObject()) {
-            throw new InvalidArgumentException('Invalid props');
+            throw new CarveNodeError(self::class, 'props', 'Invalid props');
         }
         $this->props = $props;
         $this->slots = $slots;
@@ -289,7 +289,7 @@ final readonly class InlineExtension extends InlineNode implements Attributed
     private function validateRelations(): void
     {
         if (str_contains($this->name, '.') && ($this->fallback === null || $this->version === null)) {
-            throw new InvalidArgumentException('Namespaced extension requires fallback and version');
+            throw new CarveNodeError(self::class, 'fallback', 'Namespaced extension requires fallback and version');
         }
     }
 
@@ -728,14 +728,14 @@ final readonly class InlineExtension extends InlineNode implements Attributed
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $fallback
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
      */
     private function validateFallback(?array $fallback): ?array
     {
         if ($fallback !== null && !array_is_list($fallback)) {
-            throw new InvalidArgumentException('Invalid fallback');
+            throw new CarveNodeError(self::class, 'fallback', 'Invalid fallback');
         }
         if ($fallback !== null) {
             foreach ($fallback as $item) {
@@ -743,7 +743,7 @@ final readonly class InlineExtension extends InlineNode implements Attributed
                     !isset(self::FALLBACK_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
                 ) {
-                    ListValidator::elements([$item], InlineContent::class, [
+                    ListValidator::elements(self::class, 'fallback', [$item], InlineContent::class, [
                         NodeType::Abbreviation,
                         NodeType::Autolink,
                         NodeType::CaptionNumber,
@@ -791,20 +791,20 @@ final readonly class InlineExtension extends InlineNode implements Attributed
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Value\InlineExtensionPayloadItem>|null $payload
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      *
      * @return list<\MarkupCarve\Carve\Ast\Value\InlineExtensionPayloadItem>|null
      */
     private function validatePayload(?array $payload): ?array
     {
         if ($payload !== null && !array_is_list($payload)) {
-            throw new InvalidArgumentException('Invalid payload');
+            throw new CarveNodeError(self::class, 'payload', 'Invalid payload');
         }
         if ($payload !== null && count($payload) < 1) {
-            throw new InvalidArgumentException('Invalid payload');
+            throw new CarveNodeError(self::class, 'payload', 'Invalid payload');
         }
         if ($payload !== null) {
-            ListValidator::elements($payload, InlineExtensionPayloadItem::class);
+            ListValidator::elements(self::class, 'payload', $payload, InlineExtensionPayloadItem::class);
         }
 
         return $payload;
@@ -813,20 +813,20 @@ final readonly class InlineExtension extends InlineNode implements Attributed
     /**
      * @param array<int, string>|null $resourceIds
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      *
      * @return list<string>|null
      */
     private function validateResourceIds(?array $resourceIds): ?array
     {
         if ($resourceIds !== null && !array_is_list($resourceIds)) {
-            throw new InvalidArgumentException('Invalid resourceIds');
+            throw new CarveNodeError(self::class, 'resourceIds', 'Invalid resourceIds');
         }
         if ($resourceIds !== null && count($resourceIds) < 1) {
-            throw new InvalidArgumentException('Invalid resourceIds');
+            throw new CarveNodeError(self::class, 'resourceIds', 'Invalid resourceIds');
         }
         if ($resourceIds !== null) {
-            ListValidator::elements($resourceIds, 'string');
+            ListValidator::elements(self::class, 'resourceIds', $resourceIds, 'string');
         }
 
         return $resourceIds;
@@ -835,17 +835,17 @@ final readonly class InlineExtension extends InlineNode implements Attributed
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      *
      * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
      */
     private function validateSegments(?array $segments): ?array
     {
         if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
+            throw new CarveNodeError(self::class, 'segments', 'Invalid segments');
         }
         if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
+            ListValidator::elements(self::class, 'segments', $segments, Position::class);
         }
 
         return $segments;
@@ -854,7 +854,7 @@ final readonly class InlineExtension extends InlineNode implements Attributed
     private function validateId(?string $id): ?string
     {
         if ($id !== null && $id === '') {
-            throw new InvalidArgumentException('Invalid id');
+            throw new CarveNodeError(self::class, 'id', 'Invalid id');
         }
 
         return $id;

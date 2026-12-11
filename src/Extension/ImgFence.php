@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Extension;
 
 use DOMDocument;
 use DOMElement;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Extension\Output\Attribute;
@@ -20,12 +21,15 @@ use function strlen;
  */
 final class ImgFence
 {
-    public static function bundle(): Bundle
+    /**
+     * The fence languages default to `img` and `image`.
+     */
+    public static function bundle(string ...$languages): Bundle
     {
         return new Bundle(array_map(
             static fn (string $language): ExtensionDefinition => self::definition($language)
                 ->withRenderer(new ClosureRenderer(self::render(...)))->withBuildTimeRenderer(new ClosureRenderer(self::render(...))),
-            ['img', 'image'],
+            $languages === [] ? ['img', 'image'] : array_values($languages),
         ));
     }
 
@@ -90,25 +94,20 @@ final class ImgFence
         return new ExtensionDefinition(
             'carve.imgFence.' . $language,
             '1',
-            matcher: new Matcher(ClaimForm::Fence, $language),
+            matcher: new Matcher(BlockExtensionForm::Fence, $language),
             transform: new ClosureTransform(self::transform(...)),
         );
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function transform(Claim $claim): ?TypedNode
+    private static function transform(Claim $claim): ?TypedNode
     {
         return (new FenceExtension('carve.imgFence.' . $claim->name, 'image/svg+xml'))->of($claim);
     }
 
     /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     *
      * @throws \RuntimeException
      */
-    public static function render(TypedNode $node, RenderHost $host): Element
+    private static function render(TypedNode $node, RenderHost $host): Element
     {
         $first = $node instanceof BlockExtension ? $node->payload[0] ?? null : null;
         $payload = $first === null ? null : json_decode($first->value->json, false, 512, JSON_THROW_ON_ERROR);

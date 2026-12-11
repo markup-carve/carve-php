@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Spoiler;
@@ -59,7 +59,7 @@ HTML;
             $extension = new ExtensionDefinition(
                 'test.ping',
                 '1',
-                matcher: new Matcher(ClaimForm::Inline, 'ping'),
+                matcher: new Matcher(InlineExtensionForm::Inline, 'ping'),
                 transform: static function () use (&$calls): null {
                     $calls++;
 

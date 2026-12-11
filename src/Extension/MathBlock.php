@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Extension\Output\Element;
@@ -27,20 +28,20 @@ final class MathBlock
         $render = static fn (TypedNode $node, RenderHost $host): OutputNode => self::open(
             $node,
             $host,
-            new Text('\\[' . FencedRender::source($node) . '\\]'),
+            new Text('\\[' . FenceExtension::source($node) . '\\]'),
         );
         // C2-X-086: the build output is host HTML the host vouches for.
         $static = $build === null ? null : static fn (TypedNode $node, RenderHost $host): OutputNode => self::open(
             $node,
             $host,
-            new Raw($build(FencedRender::source($node), true)),
+            new Raw($build(FenceExtension::source($node), true)),
         );
 
         return new Bundle([
             new ExtensionDefinition(
                 'carve.mathBlock',
                 '1',
-                matcher: new Matcher(ClaimForm::Fence, $language),
+                matcher: new Matcher(BlockExtensionForm::Fence, $language),
                 transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer($render),
                 buildTimeRenderer: $static === null ? null : new ClosureRenderer($static),
@@ -61,11 +62,9 @@ final class MathBlock
         return new Element('div', $host->attributes($node->withAttrs($decorated), AttributeMode::Block), [$body]);
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function transform(Claim $claim): ?TypedNode
+    private static function transform(Claim $claim): ?TypedNode
     {
-        return $claim->form === ClaimForm::Fence ? (new FenceExtension('carve.mathBlock', 'application/x-tex', false))->of($claim) : null;
+        return $claim->form === BlockExtensionForm::Fence
+            ? (new FenceExtension('carve.mathBlock', 'application/x-tex', false))->of($claim) : null;
     }
 }

@@ -89,7 +89,7 @@ $html = Carve::render($source, new Options(extensions: $extensions));
 ```
 
 `tabs` takes `mode` (`css` or `aria`), `plantuml` takes `css_class`, `img_fence` takes `language` (one fence name or a
-list), and `wikilinks` takes `url_template` (with `{page}`), `css_class` and `new_window`. `index` is the same as
+list, as `ImgFence::bundle('svg', 'img')` does in code), and `wikilinks` takes `url_template` (with `{page}`), `css_class` and `new_window`. `index` is the same as
 `index_terms`. `Name::values()` lists every name. An option a factory types as an enum takes the case value, as
 `'list_type' => 'ol'` or `'shape' => 'round'`; any other value is refused.
 
@@ -236,8 +236,10 @@ Carve::render("\"Hi\" it's 'x'", new Options(extensions: [SmartQuotes::bundle('d
 
 `Transforms` holds three bundles with one document transform each and no definitions:
 
-- `defaultAttributes(['heading' => ['class' => 'h', 'data-a' => '1']])`: default attributes per node type, under
-  the authored ones (`class` adds classes, `id` sets a missing id, other keys a missing pair).
+- `defaultAttributes(new DefaultAttributes(NodeType::Heading, new Attributes(classes: ['h'], keyValues: [['data-a', '1']])))`:
+  default attributes per node type, under the authored ones (each class is added, the id sets a missing id, each
+  key-value pair a missing key). It takes any number of `Extension\DefaultAttributes` entries. The configuration
+  name `default_attributes` keeps the map form `{defaults: {heading: {class: h, data-a: '1'}}}`.
 - `tabNormalize($width = 2)`: each tab in code blocks and code spans becomes `$width` spaces (0 to 16).
 - `inlineFootnotesToParentheses()`: each inline footnote becomes its content in parentheses after a space.
 

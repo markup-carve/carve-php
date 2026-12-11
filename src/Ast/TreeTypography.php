@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast;
 
 use LogicException;
+use MarkupCarve\Carve\Extension\QuoteGlyphs;
 use MarkupCarve\Carve\Extension\SmartQuotes;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Node;
@@ -42,10 +43,7 @@ final class TreeTypography
      */
     private const AFTER_NODE = 0x27C2;
 
-    /**
-     * @var array{0: string, 1: string, 2: string, 3: string}
-     */
-    private array $quotes;
+    private QuoteGlyphs $quotes;
 
     /**
      * @param string $locale Matched as C2-X-075.
@@ -59,7 +57,7 @@ final class TreeTypography
         if ($quotes === null) {
             throw new LogicException('carve.smartQuotes has no quote glyphs');
         }
-        $this->quotes = $quotes->toArray();
+        $this->quotes = $quotes;
     }
 
     /**
@@ -249,7 +247,10 @@ final class TreeTypography
         }
         $opens = Chars::isSpace($before) || $before === 0x201C || $before === 0x2018 || $context->convertedOpener
             || PlanCharacterClasses::contains($before, PlanCharacterClasses::QUOTE_OPENS_AFTER);
-        $glyph = $mark === '"' ? $this->quotes[$opens ? 0 : 1] : $this->quotes[$opens ? 2 : 3];
+        $glyph = match (true) {
+            $mark === '"' => $opens ? $this->quotes->openDouble : $this->quotes->closeDouble,
+            default => $opens ? $this->quotes->openSingle : $this->quotes->closeSingle,
+        };
 
         return [$glyph, $opens];
     }

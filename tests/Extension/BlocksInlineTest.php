@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Extension\ColorSwatch;
+use MarkupCarve\Carve\Extension\DefaultAttributes;
 use MarkupCarve\Carve\Extension\Details;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ListTable;
@@ -430,10 +433,10 @@ final class BlocksInlineTest extends TestCase
 
     public function testDocumentTransforms(): void
     {
-        $defaults = Transforms::defaultAttributes([
-            'heading' => ['class' => 'h', 'id' => 'x', 'data-a' => '1'],
-            'code_block' => ['class' => 'c'],
-        ]);
+        $defaults = Transforms::defaultAttributes(
+            new DefaultAttributes(NodeType::Heading, new Attributes('x', ['h'], [['data-a', '1']])),
+            new DefaultAttributes(NodeType::CodeBlock, new Attributes(classes: ['c'])),
+        );
         $this->assertSame(
             "<h1 id=\"own\" class=\"h\" data-a=\"2\">H</h1>\n<pre class=\"c\"><code>x\n</code></pre>",
             self::transformed("{#own data-a=2}\n# H\n\n```\nx\n```\n", $defaults, ['sections' => false]),

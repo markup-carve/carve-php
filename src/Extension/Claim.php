@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\Delete;
@@ -21,6 +23,8 @@ use MarkupCarve\Carve\Ast\Node\Subscript;
 use MarkupCarve\Carve\Ast\Node\Superscript;
 use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Ast\Value\Attributes;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
+use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use function array_slice;
 
 /**
@@ -29,22 +33,36 @@ use function array_slice;
 final readonly class Claim
 {
     /**
+     * C2-X-075: the quote glyphs smart punctuation is written with in plain text, as the render that runs the claim
+     * writes them; null writes each node's glyph.
+     */
+    public ?QuoteGlyphs $quotes;
+
+    /**
+     * C2-I-105: the apostrophe glyph written with `$quotes`; null when `$quotes` is null.
+     */
+    public ?string $apostrophe;
+
+    /**
      * @internal
      *
-     * @param \MarkupCarve\Carve\Extension\ClaimForm $form
+     * @param \MarkupCarve\Carve\Ast\Enum\BlockExtensionForm|\MarkupCarve\Carve\Ast\Enum\InlineExtensionForm $form
      * @param string $name The source name.
-     * @param \MarkupCarve\Carve\Extension\ClaimSource $source The source record (C2-X-024).
+     * @param \MarkupCarve\Carve\Ast\Value\BlockExtensionSource|\MarkupCarve\Carve\Ast\Value\InlineExtensionSource $source The
+     *   source record (C2-X-024), as the extension node the claim becomes carries it.
      * @param \MarkupCarve\Carve\Extension\ClaimSite $site The claimed node and the divs inside it.
-     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs smart punctuation
-     *   is written with in plain text, as the render that runs the claim writes them; null writes each node's glyph.
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $glyphs The engine's quote glyphs and
+     *   apostrophe, in that order.
      */
     public function __construct(
-        public ClaimForm $form,
+        public BlockExtensionForm|InlineExtensionForm $form,
         public string $name,
-        public ClaimSource $source,
+        public BlockExtensionSource|InlineExtensionSource $source,
         private ClaimSite $site,
-        public ?array $quotes = null,
+        ?array $glyphs = null,
     ) {
+        $this->quotes = $glyphs === null ? null : new QuoteGlyphs($glyphs[0], $glyphs[1], $glyphs[2], $glyphs[3]);
+        $this->apostrophe = $glyphs[4] ?? null;
     }
 
     /**
@@ -65,10 +83,8 @@ final readonly class Claim
 
     /**
      * C2-X-024: the source record of a div inside the claimed node, as an extension node it becomes carries it.
-     *
-     * @return array<string, string>
      */
-    public function divSourceOf(TypedNode $div, string $name): array
+    public function divSourceOf(TypedNode $div, string $name): BlockExtensionSource
     {
         return $this->site->divSource($div, $name);
     }

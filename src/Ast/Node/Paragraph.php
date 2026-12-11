@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Node;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
 use MarkupCarve\Carve\Ast\BlockNode;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
@@ -109,7 +109,7 @@ final readonly class Paragraph extends BlockNode implements Attributed
      * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(
         array $children,
@@ -125,14 +125,14 @@ final readonly class Paragraph extends BlockNode implements Attributed
         ?string $id = null,
     ) {
         if (!array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
+            throw new CarveNodeError(self::class, 'children', 'Invalid children');
         }
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
             ) {
-                ListValidator::elements([$item], InlineContent::class, [
+                ListValidator::elements(self::class, 'children', [$item], InlineContent::class, [
                     NodeType::Abbreviation,
                     NodeType::Autolink,
                     NodeType::CaptionNumber,
@@ -179,10 +179,10 @@ final readonly class Paragraph extends BlockNode implements Attributed
         $this->data = $data;
         $this->pos = $pos;
         if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
+            throw new CarveNodeError(self::class, 'segments', 'Invalid segments');
         }
         if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
+            ListValidator::elements(self::class, 'segments', $segments, Position::class);
         }
         $this->segments = $segments;
         $this->metadata = $metadata;
@@ -190,7 +190,7 @@ final readonly class Paragraph extends BlockNode implements Attributed
         $this->lang = $lang;
         $this->role = $role;
         if ($id !== null && $id === '') {
-            throw new InvalidArgumentException('Invalid id');
+            throw new CarveNodeError(self::class, 'id', 'Invalid id');
         }
         parent::__construct($id);
         if ($caption !== null || $role !== null) {
@@ -201,7 +201,7 @@ final readonly class Paragraph extends BlockNode implements Attributed
     private function validateRelations(): void
     {
         if ($this->caption !== null && $this->role === null) {
-            throw new InvalidArgumentException('Missing role for caption');
+            throw new CarveNodeError(self::class, 'role', 'Missing role for caption');
         }
         if ($this->role !== null) {
             $count = 0;
@@ -212,11 +212,11 @@ final readonly class Paragraph extends BlockNode implements Attributed
                 if ($primary) {
                     ++$count;
                 } elseif (!$child instanceof SoftBreak && !$child instanceof Comment) {
-                    throw new InvalidArgumentException('Invalid paragraph role child');
+                    throw new CarveNodeError(self::class, 'children', 'Invalid paragraph role child');
                 }
             }
             if ($count !== 1) {
-                throw new InvalidArgumentException('Paragraph role requires one primary child');
+                throw new CarveNodeError(self::class, 'children', 'Paragraph role requires one primary child');
             }
         }
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Export;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
@@ -16,7 +17,6 @@ use MarkupCarve\Carve\Export\Typed\TypedExports;
 use MarkupCarve\Carve\Export\Typed\TypedTextExport;
 use MarkupCarve\Carve\Export\Typed\TypedTextTarget;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Option\HeadingIds;
@@ -209,7 +209,8 @@ final class TypedTextExportTest extends TestCase
                 ? new InlineExtension([], 'x.wiki', '1', fallback: $core->children)
                 : null;
         };
-        $definition = (new ExtensionDefinition('x.wiki', '1', matcher: new Matcher(ClaimForm::Inline, 'wiki'), transform: $transform))
+        $matcher = new Matcher(InlineExtensionForm::Inline, 'wiki');
+        $definition = (new ExtensionDefinition('x.wiki', '1', matcher: $matcher, transform: $transform))
             ->withExporter('plain', static fn (InlineExtension $node, ExportHost $host): string => '[[' . $host->fallback() . ']]')
             ->withExporter('ansi', static fn (InlineExtension $node, ExportHost $host): string => $host->target);
         $options = new Options(extensions: [$definition]);

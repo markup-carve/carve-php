@@ -67,10 +67,7 @@ final class CodeCallouts
         );
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function renderCode(TypedNode $node, RenderHost $host): OutputNode
+    private static function renderCode(TypedNode $node, RenderHost $host): OutputNode
     {
         $body = [];
         foreach (explode("\n", self::payload($node)) as $at => $line) {
@@ -93,10 +90,7 @@ final class CodeCallouts
         return new Element('pre', $host->attributes($node, AttributeMode::Block), [new Element('code', $code, $body)]);
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function renderList(TypedNode $node, RenderHost $host): OutputNode
+    private static function renderList(TypedNode $node, RenderHost $host): OutputNode
     {
         if (!$node instanceof BlockExtension) {
             return new Fragment();
@@ -109,7 +103,8 @@ final class CodeCallouts
             }
             preg_match(self::ITEM, $head->value, $m);
             $first = $head->withValue((string)preg_replace(self::ITEM, '', $head->value));
-            $items[] = new Element('li', [new Attribute('value', $m[1] ?? '')], [$host->inlines([$first, ...array_slice($line, 1)])]);
+            $text = $host->inlines((new ContentKinds([$first, ...array_slice($line, 1)]))->inlines());
+            $items[] = new Element('li', [new Attribute('value', $m[1] ?? '')], [$text]);
         }
         $attributes = $host->attributes($node->withAttrs(AuthorAttrs::withClass($node->attrs, 'callouts')), AttributeMode::Block);
 

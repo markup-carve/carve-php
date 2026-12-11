@@ -343,7 +343,7 @@ Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spell
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 
-### `MarkupCarve\Carve\Ast\Enum\CitationMode`
+### `MarkupCarve\Carve\Ast\Enum\CitationForm`
 
 Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.
 
@@ -731,7 +731,7 @@ Class. Readonly AST type generated from the pinned 0.2 schema.
 - `withPrefix(?array $prefix): Citation`
 - `withLocator(?CitationLocator $locator): Citation`
 - `withSuffix(?array $suffix): Citation`
-- `withMode(?CitationMode $mode): Citation`
+- `withMode(?CitationForm $mode): Citation`
 - `withNumber(?int $number): Citation`
 - `withUseIndex(?bool $useIndex): Citation`
 - `withAttrs(?Attributes $attrs): Citation`
@@ -2928,6 +2928,12 @@ Class.
 
 Fields: `array $diagnostics`.
 
+### `MarkupCarve\Carve\Ast\CarveNodeError`
+
+Class. A value a typed AST constructor refuses: a field outside the schema or fields that contradict each other. It still extends `InvalidArgumentException`, so a catch of that keeps working.
+
+Fields: `string $owner`, `string $field`.
+
 ### `MarkupCarve\Carve\Writer\CarveWriteError`
 
 Class. C2-W-134: a `format` or `write` call that returns only source and whose writer reported a loss.
@@ -3293,7 +3299,7 @@ Class. What a matcher receives for the core node it claims (C2-X-007, C2-X-009, 
 
 - `typedNode(): Node`: The claimed core node.
 - `divName(Node $div): ?string`: The source name of a div inside the claimed node (`::: tab` is `tab`), or null for one written without a name.
-- `divSourceOf(Node $div, string $name): array`: C2-X-024: the source record of a div inside the claimed node, as an extension node it becomes carries it.
+- `divSourceOf(Node $div, string $name): BlockExtensionSource`: C2-X-024: the source record of a div inside the claimed node, as an extension node it becomes carries it.
 - `divAttrs(?Attributes $attrs): ?Attributes`: C2-X-024: the attributes of a named div without its name class.
 - `fallbackInlines(bool $bare = false): array`: The claimed inline content as a fallback can hold it: each core inline extension in it, at any depth, becomes the span the renderer writes for it (C2-X-022, C2-A-124). Empty for a claim of another form. `$bare` writes the span with only its `ext-NAME` class, as the glossary term of 0.1 does.
 
@@ -3391,25 +3397,11 @@ Class. C2-X-086: HTML the host writes unchanged; only a renderer registered with
 
 ### `MarkupCarve\Carve\Extension\Matcher`
 
-Class. C2-X-005: what an extension claims, a core form and its source name (`::: name`, a fence language, `:name[...]`).
+Class. C2-X-005: what an extension claims, a core form and its source name (`::: name`, a fence language, `:name[...]`). The form is the `source.form` of the extension node the claim becomes: a div, fence or leaf claim a block, an inline claim an inline extension.
 
 ### `MarkupCarve\Carve\Extension\ParentSlot`
 
 Class. C2-X-002: the extension and the slot of it that alone may hold a node of this extension.
-
-### `MarkupCarve\Carve\Extension\ClaimForm`
-
-Enum. C2-X-005 to C2-X-010: the core form a matcher claims.
-
-- `static cases(): array`
-- `static from(string|int $value): static`
-- `static tryFrom(string|int $value): ?static`
-
-### `MarkupCarve\Carve\Extension\ClaimSource`
-
-Class. C2-X-024: the source record of a claimed core node, which the extension node keeps for the writer.
-
-- `toArray(): array`: The record as the AST `source` field writes it.
 
 ### `MarkupCarve\Carve\Extension\TabsMode`
 
@@ -3518,6 +3510,10 @@ Class. `<n>` markers that end a code line become callout bubbles, and a followin
 
 - `static bundle(): Bundle`
 
+### `MarkupCarve\Carve\Extension\DefaultAttributes`
+
+Class. One entry of `Transforms::defaultAttributes()`: the attributes every node of `$type` gets under its authored ones. Each class is added, the id sets a missing id, and each key-value pair a missing key.
+
 ### `MarkupCarve\Carve\Extension\Details`
 
 Class. `::: details "Title"` as a native disclosure (`carve.details`); static mode writes it expanded.
@@ -3567,7 +3563,7 @@ Class. Locale quote glyphs for smart typography (`carve.smartQuotes`); the `smar
 
 Class. The standard document transforms (C2-X-053): each returns a bundle with one transform and no definitions; pass `$bundle->transforms()` to `Carve::renderWithDocumentTransforms()`.
 
-- `static defaultAttributes(array $defaults): Bundle`: Default attributes per node type, merged under the authored ones: `class` adds classes, `id` sets a missing id, any other key a missing pair.
+- `static defaultAttributes(DefaultAttributes ...$defaults): Bundle`: Default attributes per node type, merged under the authored ones: each class is added, the id sets a missing id, each key-value pair a missing key. Entries for one type apply in the order given.
 - `static tabNormalize(int $width = 2): Bundle`: Replaces each tab in code blocks and code spans with `$width` spaces.
 - `static inlineFootnotesToParentheses(): Bundle`: Writes each inline footnote as its content in parentheses after a space, for targets without notes.
 
@@ -3661,5 +3657,5 @@ Class. The current target's core fallback writer for a registered extension.
 
 Class. C2-X-059 and C2-X-060: claim an image fence and sanitize its SVG when rendering.
 
-- `static bundle(): Bundle`
+- `static bundle(string ...$languages): Bundle`: The fence languages default to `img` and `image`.
 - `static definition(string $language): ExtensionDefinition`

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Delete;
@@ -235,7 +236,7 @@ final class ColorSwatch
                 'carve.colorSwatch',
                 '1',
                 ['value'],
-                matcher: new Matcher(ClaimForm::Inline, 'color'),
+                matcher: new Matcher(InlineExtensionForm::Inline, 'color'),
                 transform: new ClosureTransform(self::transform(...)),
                 renderer: new ClosureRenderer($render),
                 buildTimeRenderer: new ClosureRenderer($render),
@@ -243,13 +244,10 @@ final class ColorSwatch
         ]);
     }
 
-    /**
-     * @internal Called by the extension bundle; hosts use the bundle.
-     */
-    public static function transform(Claim $claim): ?InlineExtension
+    private static function transform(Claim $claim): ?InlineExtension
     {
         $core = $claim->typedNode();
-        if ($claim->form !== ClaimForm::Inline || !$core instanceof InlineExtension) {
+        if ($claim->form !== InlineExtensionForm::Inline || !$core instanceof InlineExtension) {
             return null;
         }
         $children = $core->children;

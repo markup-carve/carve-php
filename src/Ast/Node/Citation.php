@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Node;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\Attributed;
-use MarkupCarve\Carve\Ast\Enum\CitationMode;
+use MarkupCarve\Carve\Ast\CarveNodeError;
+use MarkupCarve\Carve\Ast\Enum\CitationForm;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\InlineContent;
@@ -129,7 +129,7 @@ final readonly class Citation extends Node implements Attributed
      */
     public ?array $suffix;
 
-    public ?CitationMode $mode;
+    public ?CitationForm $mode;
 
     public ?int $number;
 
@@ -163,14 +163,14 @@ final readonly class Citation extends Node implements Attributed
      * @param \MarkupCarve\Carve\Ast\Value\Attributes|null $attrs
      * @param bool|null $useIndex
      * @param int|null $number
-     * @param \MarkupCarve\Carve\Ast\Enum\CitationMode|null $mode
+     * @param \MarkupCarve\Carve\Ast\Enum\CitationForm|null $mode
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      * @param string|null $id
      * @param string|null $lang
      * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\Metadata|null $metadata
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(
         string $key,
@@ -178,7 +178,7 @@ final readonly class Citation extends Node implements Attributed
         ?array $prefix = null,
         ?CitationLocator $locator = null,
         ?array $suffix = null,
-        ?CitationMode $mode = null,
+        ?CitationForm $mode = null,
         ?int $number = null,
         ?bool $useIndex = null,
         ?Attributes $attrs = null,
@@ -192,11 +192,11 @@ final readonly class Citation extends Node implements Attributed
     ) {
         $this->key = $key;
         if ($namespace !== 'citation') {
-            throw new InvalidArgumentException('Invalid namespace');
+            throw new CarveNodeError(self::class, 'namespace', 'Invalid namespace');
         }
         $this->namespace = $namespace;
         if ($prefix !== null && !array_is_list($prefix)) {
-            throw new InvalidArgumentException('Invalid prefix');
+            throw new CarveNodeError(self::class, 'prefix', 'Invalid prefix');
         }
         if ($prefix !== null) {
             foreach ($prefix as $item) {
@@ -204,7 +204,7 @@ final readonly class Citation extends Node implements Attributed
                     !isset(self::PREFIX_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
                 ) {
-                    ListValidator::elements([$item], InlineContent::class, [
+                    ListValidator::elements(self::class, 'prefix', [$item], InlineContent::class, [
                         NodeType::Abbreviation,
                         NodeType::Autolink,
                         NodeType::CaptionNumber,
@@ -251,7 +251,7 @@ final readonly class Citation extends Node implements Attributed
         $this->suffix = $suffix === null ? null : $this->validateSuffix($suffix);
         $this->mode = $mode;
         if ($number !== null && $number < 0) {
-            throw new InvalidArgumentException('Invalid number');
+            throw new CarveNodeError(self::class, 'number', 'Invalid number');
         }
         $this->number = $number;
         $this->useIndex = $useIndex;
@@ -396,7 +396,7 @@ final readonly class Citation extends Node implements Attributed
         );
     }
 
-    public function withMode(?CitationMode $mode): self
+    public function withMode(?CitationForm $mode): self
     {
         return new self(
             key: $this->key,
@@ -644,14 +644,14 @@ final readonly class Citation extends Node implements Attributed
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent>|null $suffix
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>|null
      */
     private function validateSuffix(?array $suffix): ?array
     {
         if ($suffix !== null && !array_is_list($suffix)) {
-            throw new InvalidArgumentException('Invalid suffix');
+            throw new CarveNodeError(self::class, 'suffix', 'Invalid suffix');
         }
         if ($suffix !== null) {
             foreach ($suffix as $item) {
@@ -659,7 +659,7 @@ final readonly class Citation extends Node implements Attributed
                     !isset(self::SUFFIX_CLASSES[get_debug_type($item)])
                     || ($item instanceof SnippetUse && $item->mode === SnippetMode::Block)
                 ) {
-                    ListValidator::elements([$item], InlineContent::class, [
+                    ListValidator::elements(self::class, 'suffix', [$item], InlineContent::class, [
                         NodeType::Abbreviation,
                         NodeType::Autolink,
                         NodeType::CaptionNumber,
@@ -708,17 +708,17 @@ final readonly class Citation extends Node implements Attributed
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      *
      * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
      */
     private function validateSegments(?array $segments): ?array
     {
         if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
+            throw new CarveNodeError(self::class, 'segments', 'Invalid segments');
         }
         if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
+            ListValidator::elements(self::class, 'segments', $segments, Position::class);
         }
 
         return $segments;
@@ -727,7 +727,7 @@ final readonly class Citation extends Node implements Attributed
     private function validateId(?string $id): ?string
     {
         if ($id !== null && $id === '') {
-            throw new InvalidArgumentException('Invalid id');
+            throw new CarveNodeError(self::class, 'id', 'Invalid id');
         }
 
         return $id;

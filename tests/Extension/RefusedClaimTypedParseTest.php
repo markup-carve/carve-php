@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\ListItem;
@@ -15,7 +16,6 @@ use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Name;
@@ -91,7 +91,7 @@ final class RefusedClaimTypedParseTest extends TestCase
         $good = new ExtensionDefinition(
             'test.good',
             '1',
-            matcher: new Matcher(ClaimForm::Div, 'good'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'good'),
             transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                 [],
                 'test.good',
@@ -110,7 +110,7 @@ final class RefusedClaimTypedParseTest extends TestCase
         $good = new ExtensionDefinition(
             'test.good',
             '1',
-            matcher: new Matcher(ClaimForm::Div, 'good'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'good'),
             transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                 [],
                 'test.good',
@@ -138,7 +138,7 @@ final class RefusedClaimTypedParseTest extends TestCase
         $box = new ExtensionDefinition(
             'test.box',
             '1',
-            matcher: new Matcher(ClaimForm::Div, 'box'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'box'),
             transform: static function (Claim $claim) use (&$calls): BlockExtension {
                 $calls++;
 
@@ -148,7 +148,7 @@ final class RefusedClaimTypedParseTest extends TestCase
         $good = new ExtensionDefinition(
             'test.good',
             '1',
-            matcher: new Matcher(ClaimForm::Div, 'good'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'good'),
             transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                 [],
                 'test.good',
@@ -182,7 +182,7 @@ final class RefusedClaimTypedParseTest extends TestCase
         $multi = new ExtensionDefinition(
             'test.multi',
             '1',
-            matcher: new Matcher(ClaimForm::Div, 'multi'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'multi'),
             transform: static function (Claim $claim): BlockExtension {
                 $div = $claim->typedNode();
                 self::assertInstanceOf(Div::class, $div);
@@ -229,7 +229,7 @@ final class RefusedClaimTypedParseTest extends TestCase
             new ExtensionDefinition(
                 'test.box',
                 '1',
-                matcher: new Matcher(ClaimForm::Div, 'box'),
+                matcher: new Matcher(BlockExtensionForm::Div, 'box'),
                 transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                     [],
                     'test.other',

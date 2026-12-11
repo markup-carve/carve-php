@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast;
 
 use Generator;
-use InvalidArgumentException;
 use LogicException;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -100,7 +99,7 @@ final readonly class NodeWalker
      * @param \MarkupCarve\Carve\Ast\Node\BlockExtension|\MarkupCarve\Carve\Ast\Node\InlineExtension $extension
      * @param bool $deep
      *
-     * @throws \InvalidArgumentException When a slot is absent from the document's extension declaration.
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError When a slot is absent from the document's extension declaration.
      *
      * @return \Generator<\MarkupCarve\Carve\Ast\Node>
      */
@@ -111,7 +110,7 @@ final readonly class NodeWalker
         if ($declared !== null) {
             $extra = array_diff(array_keys($items), $declared);
             if ($extra !== []) {
-                throw new InvalidArgumentException('Undeclared extension slot ' . $extension->name . '/' . reset($extra));
+                throw new CarveNodeError($extension::class, 'slots', 'Undeclared extension slot ' . $extension->name . '/' . reset($extra));
             }
         }
         $names = $declared ?? array_keys($items);

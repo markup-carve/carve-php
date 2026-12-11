@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
+use MarkupCarve\Carve\Ast\Value\InlineExtensionSource;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ClaimRecord;
 use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\ClaimSite;
-use MarkupCarve\Carve\Extension\ClaimSource;
 use MarkupCarve\Carve\Extension\ClosureTransform;
 use PHPUnit\Framework\TestCase;
 
@@ -49,16 +51,15 @@ final class ClaimReplayTest extends TestCase
                 return null;
             }
 
-            /**
-             * @return array<string, string>
-             */
-            public function divSource(Node $div, string $name): array
+            public function divSource(Node $div, string $name): BlockExtensionSource
             {
-                return [];
+                return new BlockExtensionSource(BlockExtensionForm::Div, $name, '');
             }
         };
 
-        return new Claim(ClaimForm::Inline, 'product', new ClaimSource(ClaimForm::Inline, 'product', $body), $site);
+        $source = new InlineExtensionSource(InlineExtensionForm::Inline, 'product', $body);
+
+        return new Claim(InlineExtensionForm::Inline, 'product', $source, $site);
     }
 
     private static function text(?Node $node): ?string

@@ -444,7 +444,6 @@ same option goes to `parse`, `render`, `lint`, `format`, `write` and `decodeTree
 ```php
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Matcher;
@@ -454,6 +453,7 @@ use MarkupCarve\Carve\Extension\Output\OutputNode;
 use MarkupCarve\Carve\Extension\Output\Text;
 use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
@@ -465,7 +465,7 @@ $embed = new class implements ExtensionProvider {
             'media.embed',
             '1',
             ['caption'],
-            matcher: new Matcher(ClaimForm::Fence, 'embed'),
+            matcher: new Matcher(BlockExtensionForm::Fence, 'embed'),
             transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
                 children: [],
                 name: 'media.embed',
@@ -505,7 +505,8 @@ writes unprefixed ids. `Raw` HTML is written unchanged only for a definition bui
 renderer wrapped in `TrustedRawRenderer` (C2-X-086).
 
 A renderer receives a `RenderHost` with exactly the members of C2-X-033: `blocks($nodes, $depth)` and `inlines($nodes)`
-return a `Content` node, `plainText($nodes)` the plain text, `attributes($node, AttributeMode::Block)` the filtered authored
+return a `Content` node (`blocks()` takes a list of `BlockContent`, `inlines()` of `InlineContent`; a node of the
+other kind throws `CarveOptionError`), `plainText($nodes)` the plain text, `attributes($node, AttributeMode::Block)` the filtered authored
 attributes of a node as `Attribute` pairs, `nextId($prefix, $writtenSuffixes)` a collision-free generated id, and the
 values `labels`, `profile`, `urlPolicy`, `mode`, `sourceLines`, `blockDepth` and `captioned`. The engine builds the
 host; a host never constructs one. In

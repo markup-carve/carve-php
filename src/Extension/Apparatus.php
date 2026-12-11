@@ -274,7 +274,7 @@ final class Apparatus
     {
         $slots = $node instanceof BlockExtension || $node instanceof InlineExtension ? $node->slots?->items : null;
 
-        return $host->blocks($slots['body'] ?? []);
+        return $host->blocks((new ContentKinds($slots['body'] ?? []))->blocks());
     }
 
     /**

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Value;
 
-use InvalidArgumentException;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
@@ -20,18 +20,19 @@ use MarkupCarve\Carve\Ast\Node\SnippetUse;
 final class ListValidator
 {
     /**
+     * @param class-string $owner The value class that checks the map, for the error.
      * @param array<array-key, object> $items
      * @param class-string $type
      * @param int $maxProperties
      * @param int $minLength
      * @param string|null $pattern
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
-    public static function map(array $items, string $type, ?string $pattern, int $minLength, int $maxProperties): void
+    public static function map(string $owner, array $items, string $type, ?string $pattern, int $minLength, int $maxProperties): void
     {
         if (count($items) > $maxProperties) {
-            throw new InvalidArgumentException('Too many map entries');
+            throw new CarveNodeError($owner, '', 'Too many map entries');
         }
         foreach ($items as $key => $value) {
             $name = (string)$key;
@@ -39,12 +40,14 @@ final class ListValidator
                 strlen($name) < $minLength
                 || ($pattern !== null && preg_match($pattern, $name) !== 1) || !is_a($value, $type)
             ) {
-                throw new InvalidArgumentException('Invalid map entry');
+                throw new CarveNodeError($owner, $name, 'Invalid map entry');
             }
         }
     }
 
     /**
+     * @param class-string $owner The class whose field holds the list, for the error.
+     * @param string $field
      * @param iterable<array-key, scalar|object|array<array-key, scalar|object|null>|null> $items
      * @param string $expected
      * @param list<\MarkupCarve\Carve\Ast\NodeType|string> $allowed
@@ -53,9 +56,11 @@ final class ListValidator
      * @param string|null $tupleKeyPattern
      * @param \MarkupCarve\Carve\Ast\Enum\SnippetMode|null $forbiddenSnippetMode
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public static function elements(
+        string $owner,
+        string $field,
         iterable $items,
         string $expected,
         array $allowed = [],
@@ -72,29 +77,29 @@ final class ListValidator
                 default => is_a($type, $expected, true),
             };
             if (!$valid) {
-                throw new InvalidArgumentException('Invalid list element');
+                throw new CarveNodeError($owner, $field, 'Invalid list element');
             }
             $identity = $item instanceof Node ? $item->type() : $item;
             if ($allowed !== [] && !in_array($identity, $allowed, true)) {
-                throw new InvalidArgumentException('Invalid list value');
+                throw new CarveNodeError($owner, $field, 'Invalid list value');
             }
             if ($item instanceof SnippetUse && $item->mode === $forbiddenSnippetMode) {
-                throw new InvalidArgumentException('Invalid snippet mode in slot');
+                throw new CarveNodeError($owner, $field, 'Invalid snippet mode in slot');
             }
             if ($tupleKeyPattern !== null && (!is_array($item) || count($item) !== 2 || !array_is_list($item))) {
-                throw new InvalidArgumentException('Invalid attribute pair');
+                throw new CarveNodeError($owner, $field, 'Invalid attribute pair');
             }
             if (
                 $tupleKeyPattern !== null && (get_debug_type($item[0]) !== 'string' || get_debug_type($item[1]) !== 'string'
                 || (is_string($item[0]) && preg_match($tupleKeyPattern, $item[0]) !== 1))
             ) {
-                throw new InvalidArgumentException('Invalid attribute pair');
+                throw new CarveNodeError($owner, $field, 'Invalid attribute pair');
             }
             if ($itemMinLength !== null && (!is_string($item) || strlen($item) < $itemMinLength)) {
-                throw new InvalidArgumentException('Invalid list item length');
+                throw new CarveNodeError($owner, $field, 'Invalid list item length');
             }
             if ($itemPattern !== null && (!is_string($item) || preg_match($itemPattern, $item) !== 1)) {
-                throw new InvalidArgumentException('Invalid list item pattern');
+                throw new CarveNodeError($owner, $field, 'Invalid list item pattern');
             }
         }
     }

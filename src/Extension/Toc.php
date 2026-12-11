@@ -94,7 +94,7 @@ final class Toc
         if (!$node instanceof BlockExtension) {
             return new Fragment();
         }
-        $list = $host->blocks($node->slots?->items['list'] ?? [], $host->blockDepth + 1);
+        $list = $host->blocks((new ContentKinds($node->slots?->items['list'] ?? []))->blocks(), $host->blockDepth + 1);
         $close = new Text("\n" . str_repeat('  ', $host->blockDepth));
         $attributes = $host->attributes($node, AttributeMode::Block);
         if (self::flag($node, 'collapsible')) {
@@ -144,7 +144,7 @@ final class Toc
                 }
             }
             if ($list !== []) {
-                $inner[] = $host->blocks($list, $host->blockDepth + 1);
+                $inner[] = $host->blocks((new ContentKinds($list))->blocks(), $host->blockDepth + 1);
             }
             $inner[] = new Text("\n" . str_repeat('  ', $host->blockDepth));
         }
@@ -153,7 +153,9 @@ final class Toc
             return $nav;
         }
 
-        return new Fragment([$host->blocks($body, $host->blockDepth), new Text("\n" . str_repeat('  ', $host->blockDepth)), $nav]);
+        $blocks = $host->blocks((new ContentKinds($body))->blocks(), $host->blockDepth);
+
+        return new Fragment([$blocks, new Text("\n" . str_repeat('  ', $host->blockDepth)), $nav]);
     }
 
     /**
@@ -198,7 +200,7 @@ final class Toc
                 $name = new Attribute('aria-labelledby', $id);
                 $attributes[] = new Attribute('id', $id);
             }
-            $head[] = new Element('p', $attributes, [$host->inlines($title)]);
+            $head[] = new Element('p', $attributes, [$host->inlines((new ContentKinds($title))->inlines())]);
         }
         $label = (new Props($node->props))->string('label');
         if ($label !== null && $label !== '') {

@@ -374,6 +374,7 @@ carve-js (`EditorChangeError`) spell them.
 | `Import\ImportLimitError extends ImportInputError`, `limit` `'nodes'` or `'depth'` | `Import\ImportLimitError` on its own: `from`, `option` (`Import\ImportLimitOption::MaxNodes` or `MaxDepth`) and `limit`, the integer budget. Catch both import errors where 0.2.0 caught `ImportInputError` |
 | `Import\Bbcode\BbcodeInputTooLargeError` | `ImportInputError` with `from` `ImportFormat::Bbcode` and `reason` `ImportInputReason::InputTooLong` |
 | `InvalidArgumentException` from `new Diagnostics\ByteRange()` | `CarveOptionError` with `option` `range` and `path` `/range/startOffset` or `/range/endOffset` (it still extends `InvalidArgumentException`) |
+| `InvalidArgumentException` from a typed AST constructor (`new Heading([], 0)`) and from `NodeWalker` | `Ast\CarveNodeError` (still an `InvalidArgumentException`) with `owner` (the refusing class) and `field` (empty for the value as a whole) |
 
 ```php
 use MarkupCarve\Carve\Carve;
@@ -446,8 +447,10 @@ pass `json_encode()` of the data instead. A direction that arrives as text goes 
   (C2-X-022). The claimed nodes it keeps retain their source positions. A claim holds no engine node:
   `Claim::copyNode()`, `Claim::apply()` and the engine node of a claim are gone.
 - The renderer and transform methods of the standard extensions (`Tabs::render()`, `Citations::transform()`,
-  `ImgFence::render()` and the like) are internal. Register the bundles instead: `Tabs::bundle()`,
-  `Citations::bundle()`, `ImgFence::bundle()`.
+  `ImgFence::render()` and the like) are private or live in internal classes. Register the bundles instead:
+  `Tabs::bundle()`, `Citations::bundle()`, `ImgFence::bundle()` (`ImgFence::bundle('svg')` for other fence
+  languages). `Details::definition()`, `container()`, `attrs()` and `disclosure()`, `FencedRender::source()`,
+  `ExportHost::typedMap()` and `TablePreservationOptions::toArray()` are gone from the public classes.
 - `Options(extensions: ...)` takes bundles (`ExtensionProvider`) as well as single `ExtensionDefinition`s and names.
 
 ### Extension renderers return structured output
@@ -498,14 +501,17 @@ typed values instead of arrays and strings.
 
 | 0.2.0 | Typed API |
 |---|---|
-| `matcher: ['form' => 'fence', 'name' => 'embed']` | `matcher: new Matcher(ClaimForm::Fence, 'embed')` |
+| `matcher: ['form' => 'fence', 'name' => 'embed']` | `matcher: new Matcher(BlockExtensionForm::Fence, 'embed')`; an inline claim takes `InlineExtensionForm::Inline` (both from `Ast\Enum`) |
 | `parent: ['name' => 'carve.tabs', 'slot' => 'body']` | `parent: new ParentSlot('carve.tabs', 'body')` |
-| `$claim->form === 'div'` | `$claim->form === ClaimForm::Div` |
-| `$claim->source['body']`, `['title']`, `['groupLabel']` | `$claim->source->body`, `->title`, `->groupLabel` (`ClaimSource`); `toArray()` gives the AST record |
+| `$claim->form === 'div'` | `$claim->form === BlockExtensionForm::Div` |
+| `$claim->source['body']`, `['title']`, `['groupLabel']` | `$claim->source->body`, `->title`, `->groupLabel`: the `Ast\Value\BlockExtensionSource` or `InlineExtensionSource` the extension node carries |
+| `$claim->divSourceOf($div, 'tab')['body']` | `$claim->divSourceOf($div, 'tab')->body` (a `BlockExtensionSource`) |
 | `semanticKeys: [['abbr', 'title'], ['kbd', null]]` | `semanticKeys: [new SemanticKey('abbr', 'title'), new SemanticKey('kbd')]` |
 | `quotes: ['„', '“', '‚', '‘']` | `quotes: new QuoteGlyphs('„', '“', '‚', '‘')`; `apostrophe` stays a string |
+| `$claim->quotes[0]`, `$claim->quotes[4]` | `$claim->quotes?->openDouble`, `$claim->apostrophe` (`QuoteGlyphs` has no `toArray()`) |
 | `Citations::bundle('author-date')`, `Citations::MODES` | `Citations::bundle(CitationMode::AuthorDate)`; `MODES` is gone, `CitationMode::cases()` lists the modes |
 | `FencedRender::bundle(..., contentMode: 'json')` | `contentMode: FenceContent::Json` |
+| `Transforms::defaultAttributes(['heading' => ['class' => 'h']])` | `Transforms::defaultAttributes(new DefaultAttributes(NodeType::Heading, new Attributes(classes: ['h'])))` |
 | `SvgSanitizer::sanitize($svg, ['allowLinks' => true])`, `SvgSanitizeOptions::fromArray()` | `SvgSanitizer::sanitize($svg, new SvgSanitizeOptions(allowLinks: true))`; `urlPolicy` is a `Option\UrlPolicy`; the result is an `SvgSanitizeResult` (`svg`, `ok`) |
 | `Navigation::headingPermalinks()`, `headingNumbers()`, `headingReference()`, `externalLinks()`, `linkPolicy()`, `autolink()`, `tableOfContents()`, `tocPlacement()` returning an `ExtensionDefinition` | each returns a `Bundle`; pass it in `extensions` as before |
 | `headingNumbers(crossref: 'number-title')` | `crossref: CrossReference::NumberTitle` (`Number`, `NumberTitle`, `Title`) |

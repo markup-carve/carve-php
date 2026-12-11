@@ -16,14 +16,4 @@ final readonly class QuoteGlyphs
         public string $closeSingle,
     ) {
     }
-
-    /**
-     * @internal
-     *
-     * @return array{0: string, 1: string, 2: string, 3: string}
-     */
-    public function toArray(): array
-    {
-        return [$this->openDouble, $this->closeDouble, $this->openSingle, $this->closeSingle];
-    }
 }

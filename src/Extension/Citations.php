@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
@@ -112,7 +113,7 @@ final class Citations
         return new ExtensionDefinition(
             self::CITE,
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'cite'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'cite'),
             transform: new ClosureTransform(self::claim(...)),
         );
     }
@@ -123,7 +124,7 @@ final class Citations
     public static function claim(Claim $claim): ?InlineExtension
     {
         $core = $claim->typedNode();
-        if ($claim->form !== ClaimForm::Inline || !$core instanceof InlineExtension) {
+        if ($claim->form !== InlineExtensionForm::Inline || !$core instanceof InlineExtension) {
             return null;
         }
         $text = (new TypedPlainText(false, null))->of($core->children);
@@ -152,7 +153,7 @@ final class Citations
     private static function render(TypedNode $node, RenderHost $host, string $mode): OutputNode
     {
         if (!$node instanceof InlineExtension) {
-            return $host->inlines(self::fallbackOf($node));
+            return $host->inlines((new ContentKinds(self::fallbackOf($node)))->inlines());
         }
         $refs = (new Props($node->props))->citationRefs();
         if ($refs === null) {

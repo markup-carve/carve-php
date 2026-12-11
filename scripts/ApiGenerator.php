@@ -406,7 +406,7 @@ PHP
         if (($schema['minProperties'] ?? 0) === 1 && $fields !== []) {
             $empty = array_map(static fn (array $field): string => '$' . $field['name'] . ' === null', $fields);
             $code .= '        if (' . implode(' && ', $empty) . ") {\n"
-                . "            throw new \\InvalidArgumentException('At least one field is required');\n        }\n";
+                . "            throw new \\MarkupCarve\\Carve\\Ast\\CarveNodeError(self::class, '', 'At least one field is required');\n        }\n";
         }
         // Checks run inline: on every node a method call per field costs more than the check itself. Fields past the
         // complexity budget keep a validation method, so a constructor stays under the cap of 15.
@@ -756,7 +756,7 @@ PHP
             $element = $this->describe($option['items'], $this->name($name) . 'Item')['php'];
             $arguments = $this->validatorArguments($option, []);
             $checks[] = "if (is_array($var)) {\n            "
-                . "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements($var, '$element'$arguments);\n        }";
+                . $this->elementsCall($name, $var, "'$element'", $arguments, 12) . "\n        }";
         }
         if ($info['item'] !== null) {
             $checks[] = $this->guard($prefix . "!array_is_list($var)", $name);
@@ -846,9 +846,10 @@ PHP
             return [];
         }
         $arguments = $this->validatorArguments($schema, $info['nodeTypes']);
-        $call = "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements(\$$name, $itemType::class$arguments);";
+        $indent = $optional ? 12 : 8;
+        $call = $this->elementsCall($name, "\$$name", "$itemType::class", $arguments, $indent);
         if (in_array($itemType, ['string', 'int', 'float', 'bool', 'array'], true)) {
-            $call = "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements(\$$name, '$itemType'$arguments);";
+            $call = $this->elementsCall($name, "\$$name", "'$itemType'", $arguments, $indent);
         } elseif ($info['nodeTypes'] !== []) {
             $call = $this->nodeListCheck($name, $itemType, $info['nodeTypes'], $arguments, $schema);
         }
@@ -862,7 +863,7 @@ PHP
      * @param list<string> $nodeTypes
      * @param array<string, scalar|array|null> $schema
      */
-    private function nodeListCheck(string $name, string $itemType, array $nodeTypes, string $arguments, array $schema): string
+    private function nodeListCheck(string $name, string $itemType, array $nodeTypes, array $arguments, array $schema): string
     {
         $constant = strtoupper((string) preg_replace('/(?<!^)[A-Z]/', '_$0', $name)) . '_CLASSES';
         $classes = array_map(
@@ -877,13 +878,32 @@ PHP
                 . $this->snippetMode($mode) . ')';
         }
         return "foreach (\$$name as \$item) {\n            if ($condition) {\n                "
-            . "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements([\$item], $itemType::class$arguments);\n            }\n        }";
+            . $this->elementsCall($name, '[$item]', "$itemType::class", $arguments, 16) . "\n            }\n        }";
+    }
+
+    /**
+     * One `ListValidator::elements()` call, its arguments one per line where a single line would pass 140 columns.
+     *
+     * @param list<string> $arguments
+     */
+    private function elementsCall(string $name, string $items, string $type, array $arguments, int $indent): string
+    {
+        $all = ['self::class', "'$name'", $items, $type, ...$arguments];
+        $joined = implode(', ', $all);
+        if (str_contains($joined, "\n") || $indent + strlen("ListValidator::elements($joined);") <= 140) {
+            return "\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements($joined);";
+        }
+        $pad = "\n" . str_repeat(' ', $indent + 4);
+
+        return '\\MarkupCarve\\Carve\\Ast\\Value\\ListValidator::elements(' . $pad . implode(',' . $pad, $all) . ",\n"
+            . str_repeat(' ', $indent) . ');';
     }
 
     /** @param array<string, scalar|array|null> $schema
      *  @param list<string> $nodeTypes
+     *  @return list<string>
      */
-    private function validatorArguments(array $schema, array $nodeTypes): string
+    private function validatorArguments(array $schema, array $nodeTypes): array
     {
         $items = $schema['items'] ?? [];
         $allowed = '[]';
@@ -908,7 +928,7 @@ PHP
         while (count($arguments) > 1 && strtolower((string) end($arguments)) === 'null') {
             array_pop($arguments);
         }
-        return count($arguments) === 1 && $allowed === '[]' ? '' : ', ' . implode(', ', $arguments);
+        return count($arguments) === 1 && $allowed === '[]' ? [] : $arguments;
     }
 
     private function snippetMode(?string $mode): string
@@ -918,6 +938,6 @@ PHP
 
     private function guard(string $condition, string $field): string
     {
-        return "if ($condition) {\n            throw new \\InvalidArgumentException('Invalid $field');\n        }";
+        return "if ($condition) {\n            throw new \\MarkupCarve\\Carve\\Ast\\CarveNodeError(self::class, '$field', 'Invalid $field');\n        }";
     }
 }

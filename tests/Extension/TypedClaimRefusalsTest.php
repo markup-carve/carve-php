@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Extension;
 
 use Closure;
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
@@ -13,10 +14,10 @@ use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
@@ -83,8 +84,11 @@ final class TypedClaimRefusalsTest extends TestCase
         });
         $this->tree("::: box\n> q\n\n``` js \"T *x*\"\ncode\n```\n:::\n", $box);
 
-        self::assertSame(
-            [['form' => 'div', 'name' => 'x', 'body' => "q\n"], ['form' => 'div', 'name' => 'x', 'body' => '', 'title' => 'T \\*x*']],
+        self::assertEquals(
+            [
+                new BlockExtensionSource(BlockExtensionForm::Div, 'x', "q\n"),
+                new BlockExtensionSource(BlockExtensionForm::Div, 'x', '', 'T \\*x*'),
+            ],
             $sources,
         );
     }
@@ -134,7 +138,7 @@ final class TypedClaimRefusalsTest extends TestCase
             'test.outer',
             '1',
             ['other', 'items'],
-            matcher: new Matcher(ClaimForm::Div, 'outer'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'outer'),
             transform: static function (Claim $claim): ?BlockExtension {
                 $div = $claim->typedNode();
                 if (!$div instanceof Div) {
@@ -181,7 +185,7 @@ final class TypedClaimRefusalsTest extends TestCase
             'test.fence',
             '1',
             ['body'],
-            matcher: new Matcher(ClaimForm::Fence, 'boxf'),
+            matcher: new Matcher(BlockExtensionForm::Fence, 'boxf'),
             transform: static function (Claim $claim): ?BlockExtension {
                 $fence = $claim->typedNode();
 
@@ -211,7 +215,7 @@ final class TypedClaimRefusalsTest extends TestCase
             'test.outer',
             '1',
             ['items'],
-            matcher: new Matcher(ClaimForm::Div, 'outer'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'outer'),
             transform: static fn (Claim $claim): ?BlockExtension => self::slotted($claim, 'test.outer', 'items'),
             renderer: $render ? self::renderer() : null,
         );
@@ -219,7 +223,7 @@ final class TypedClaimRefusalsTest extends TestCase
             'test.inner',
             '1',
             ['body'],
-            matcher: new Matcher(ClaimForm::Div, 'inner'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'inner'),
             parent: new ParentSlot('test.outer', 'items'),
             transform: static fn (Claim $claim): ?BlockExtension => self::slotted($claim, 'test.inner', 'body'),
             renderer: $render ? self::renderer() : null,
@@ -252,7 +256,7 @@ final class TypedClaimRefusalsTest extends TestCase
                 'test.box',
                 '1',
                 ['body'],
-                matcher: new Matcher(ClaimForm::Div, 'box'),
+                matcher: new Matcher(BlockExtensionForm::Div, 'box'),
                 transform: static function (Claim $claim) use ($build): ?BlockExtension {
                     $div = $claim->typedNode();
 

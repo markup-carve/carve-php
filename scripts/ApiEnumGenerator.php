@@ -23,7 +23,7 @@ final class ApiEnumGenerator
         'BlockExtensionSourceForm' => 'BlockExtensionForm',
         'InlineExtensionSourceForm' => 'InlineExtensionForm',
         'SnippetUseMode' => 'SnippetMode',
-        'CitationMode' => 'CitationMode',
+        'CitationMode' => 'CitationForm',
         'DocumentStagesItem' => 'DocumentStage',
     ];
 

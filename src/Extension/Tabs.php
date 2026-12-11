@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Strong;
-use MarkupCarve\Carve\Ast\Value\BlockExtensionSource;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Html\Typed\TypedPlainText;
 
@@ -29,7 +28,7 @@ final class Tabs
             'carve.tabs',
             '1',
             ['tabs'],
-            matcher: new Matcher(ClaimForm::Div, 'tabs'),
+            matcher: new Matcher(BlockExtensionForm::Div, 'tabs'),
             transform: new ClosureTransform(self::transform(...)),
             renderer: $mode !== null ? new TabsRenderer($mode === TabsMode::Aria ? TabsView::Aria : TabsView::Css) : null,
             buildTimeRenderer: $mode !== null ? new TabsRenderer(TabsView::Static) : null,
@@ -46,7 +45,7 @@ final class Tabs
     public static function transform(Claim $claim): ?BlockExtension
     {
         $tabs = $claim->typedNode();
-        if ($claim->form !== ClaimForm::Div || !$tabs instanceof Div || $tabs->children === []) {
+        if ($claim->form !== BlockExtensionForm::Div || !$tabs instanceof Div || $tabs->children === []) {
             return null;
         }
         $plain = new TypedPlainText(false, null);
@@ -81,7 +80,6 @@ final class Tabs
         $title = array_values(array_filter($div->title ?? [], static fn (object $n): bool => $n instanceof Node));
         $body = array_values(array_filter($div->children, static fn (object $n): bool => $n instanceof Node));
         $fallback = $title === [] ? [] : [new Paragraph([new Strong($title)])];
-        $source = $claim->divSourceOf($div, 'tab');
 
         return new BlockExtension(
             [],
@@ -91,13 +89,7 @@ final class Tabs
             slots: new NodeSlots($title === [] ? ['body' => $body] : ['title' => $title, 'body' => $body]),
             attrs: $claim->divAttrs($div->attrs),
             pos: $div->pos,
-            source: new BlockExtensionSource(
-                BlockExtensionForm::from($source['form'] ?? 'div'),
-                $source['name'] ?? 'tab',
-                $source['body'] ?? '',
-                $source['title'] ?? null,
-                $source['groupLabel'] ?? null,
-            ),
+            source: $claim->divSourceOf($div, 'tab'),
         );
     }
 }

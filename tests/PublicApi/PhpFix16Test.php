@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\PublicApi;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -11,7 +12,6 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\Claim;
-use MarkupCarve\Carve\Extension\ClaimForm;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Matcher;
 use MarkupCarve\Carve\Extension\Output\Element;
@@ -112,7 +112,7 @@ final class PhpFix16Test extends TestCase
         return new ExtensionDefinition(
             'media.embed',
             '1',
-            matcher: new Matcher(ClaimForm::Inline, 'embed'),
+            matcher: new Matcher(InlineExtensionForm::Inline, 'embed'),
             transform: static function (Claim $claim): InlineExtension {
                 $core = $claim->typedNode();
 

@@ -205,6 +205,123 @@ $resolver = static fn (IncludeRequest $request): IncludeResponse => new IncludeR
 A stored 0.2.0 sidecar or source patch is rewritten once with the two keys renamed, or produced again from the source.
 The diagnostic codes (`include-not-found` and the rest) do not change.
 
+## Extension host types (carve#8042)
+
+These changes land with the freeze of the extension host in 0.2.1.
+
+- **One claim form and source type.** `Extension\ClaimForm` and `Extension\ClaimSource` are gone. A matcher and a
+  claim use the AST enums, and `Claim::$source` is the source record the extension node carries:
+
+  ```php
+  // Before
+  new Matcher(ClaimForm::Fence, 'embed');
+  $claim->form === ClaimForm::Inline;
+  $claim->source->toArray();                 // ClaimSource
+  $claim->divSourceOf($div, 'tab')['body'];  // array<string, string>
+
+  // After
+  use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+  use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
+
+  new Matcher(BlockExtensionForm::Fence, 'embed');
+  $claim->form === InlineExtensionForm::Inline;
+  $claim->source;                            // BlockExtensionSource|InlineExtensionSource
+  $claim->divSourceOf($div, 'tab')->body;    // BlockExtensionSource
+  ```
+
+  A div, fence or leaf claim takes a `BlockExtensionForm` and carries a `BlockExtensionSource`; an inline claim
+  takes `InlineExtensionForm::Inline` and carries an `InlineExtensionSource`. Pass the source straight to the node:
+  `new BlockExtension(..., source: $claim->divSourceOf($div, 'tab'))`.
+- **`Claim::$quotes` is a `QuoteGlyphs`.** The five-glyph array is gone: the four quotes are a `QuoteGlyphs` and the
+  apostrophe is its own field. `QuoteGlyphs::toArray()` is gone too; read the properties.
+
+  ```php
+  // Before
+  [$open, $close] = $claim->quotes ?? ['"', '"'];
+  $apostrophe = $claim->quotes[4] ?? "'";
+
+  // After
+  $open = $claim->quotes?->openDouble ?? '"';
+  $close = $claim->quotes?->closeDouble ?? '"';
+  $apostrophe = $claim->apostrophe ?? "'";
+  ```
+- **`Transforms::defaultAttributes()` takes typed entries.** Each entry is an `Extension\DefaultAttributes` of a
+  `NodeType` and the `Ast\Value\Attributes` to merge under the authored ones. The configuration name
+  `default_attributes` of `Extension\Name::create()` keeps its map form and refuses an unknown node type with
+  `CarveOptionError`.
+
+  ```php
+  // Before
+  Transforms::defaultAttributes(['heading' => ['class' => 'h', 'data-a' => '1']]);
+
+  // After
+  use MarkupCarve\Carve\Ast\NodeType;
+  use MarkupCarve\Carve\Ast\Value\Attributes;
+  use MarkupCarve\Carve\Extension\DefaultAttributes;
+
+  Transforms::defaultAttributes(
+      new DefaultAttributes(NodeType::Heading, new Attributes(classes: ['h'], keyValues: [['data-a', '1']])),
+  );
+  ```
+- **`RenderHost::blocks()` and `inlines()` refuse the wrong kind.** `blocks()` takes a `list<BlockContent>` and
+  `inlines()` a `list<InlineContent>`. In 0.2.0 they dropped a node of the other kind without a word; now it throws
+  `CarveOptionError` whose `path` points at the node (`/blocks/1`). Pass the nodes of the kind you mean:
+
+  ```php
+  // Before: the inline title node was dropped silently
+  $host->blocks([...$node->children, $titleText]);
+
+  // After
+  new Fragment([$host->blocks($node->children), $host->inlines([$titleText])]);
+  ```
+- **Internal helpers left the public extension classes.** Methods that were public but marked `@internal` are now
+  private or moved to internal classes, so the frozen surface no longer lists them: the render and transform methods
+  of `CodeCallouts`, `CodeGroup`, `ColorSwatch`, `FencedRender`, `Glossary`, `ImgFence`, `IndexTerms`, `ListTable`,
+  `MathBlock` and `Spoiler`; `Details::definition()`, `container()`, `attrs()`, `disclosure()` and
+  `titledFallback()`; `FencedRender::source()` and `bareFallback()`; `ExportHost::typedMap()` (the `ExportHost`
+  constructor no longer takes `texts`); `TablePreservationOptions::toArray()`; `QuoteGlyphs::toArray()` and
+  `ClaimSource::fromRecord()` (see above). Register the bundles instead. `ImgFence::bundle()` takes the fence
+  languages, which replaces building the definitions from `ImgFence::definition()` and `ImgFence::render()`:
+
+  ```php
+  // Before
+  new Bundle([ImgFence::definition('svg')->withRenderer(new ClosureRenderer(ImgFence::render(...)))]);
+
+  // After
+  ImgFence::bundle('svg');
+  ```
+- **Typed AST constructors throw `Ast\CarveNodeError`.** A value outside the schema (`new Heading([], 0)`), a list
+  element of the wrong kind and fields that contradict each other used to throw a bare `InvalidArgumentException`.
+  They now throw `Ast\CarveNodeError`, which implements `CarveException` and still extends
+  `InvalidArgumentException`, so existing catches keep working. `owner` names the refusing class and `field` the
+  field (empty for the value as a whole); the message is unchanged. `NodeWalker` throws it for an undeclared
+  extension slot.
+
+  ```php
+  // Before
+  try { new Heading([], 0); } catch (InvalidArgumentException $e) { /* "Invalid level" */ }
+
+  // After
+  try {
+      new Heading([], 0);
+  } catch (CarveNodeError $e) {
+      [$e->owner, $e->field]; // [Heading::class, 'level']
+  }
+  ```
+- **`Ast\Enum\CitationMode` is `Ast\Enum\CitationForm`.** The AST field `Citation::$mode` (`AuthorInText`,
+  `SuppressAuthor`) keeps its cases under the new name, so it no longer shares a short name with the render style
+  `Extension\CitationMode` (`Numbered`, `AuthorDate`) that `Citations::bundle()` takes:
+
+  ```php
+  // Before
+  use MarkupCarve\Carve\Ast\Enum\CitationMode;
+  $citation->mode === CitationMode::AuthorInText;
+
+  // After
+  use MarkupCarve\Carve\Ast\Enum\CitationForm;
+  $citation->mode === CitationForm::AuthorInText;
+  ```
+
 ## New
 
 - `carve lint --llms` writes a rule-grouped summary of the findings (C2-T-062). `-h` and `-V` are `--help` and

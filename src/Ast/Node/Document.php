@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast\Node;
 
-use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\Dir;
 use MarkupCarve\Carve\Ast\Enum\DocumentStage;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
@@ -118,7 +118,7 @@ final readonly class Document extends Node
      * @param \MarkupCarve\Carve\Ast\Enum\Dir|null $dir
      * @param \MarkupCarve\Carve\Ast\Value\MetadataRoot|null $metadata
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      */
     public function __construct(
         array $children,
@@ -137,14 +137,14 @@ final readonly class Document extends Node
         ?string $id = null,
     ) {
         if (!array_is_list($children)) {
-            throw new InvalidArgumentException('Invalid children');
+            throw new CarveNodeError(self::class, 'children', 'Invalid children');
         }
         foreach ($children as $item) {
             if (
                 !isset(self::CHILDREN_CLASSES[get_debug_type($item)])
                 || ($item instanceof SnippetUse && $item->mode === SnippetMode::Inline)
             ) {
-                ListValidator::elements([$item], BlockContent::class, [
+                ListValidator::elements(self::class, 'children', [$item], BlockContent::class, [
                     NodeType::Frontmatter,
                     NodeType::Admonition,
                     NodeType::BlockExtension,
@@ -181,25 +181,25 @@ final readonly class Document extends Node
                 $astVersion,
             ) !== 1
         ) {
-            throw new InvalidArgumentException('Invalid astVersion');
+            throw new CarveNodeError(self::class, 'astVersion', 'Invalid astVersion');
         }
         $this->astVersion = $astVersion;
         if ($srcByteLength !== null && $srcByteLength < 0) {
-            throw new InvalidArgumentException('Invalid srcByteLength');
+            throw new CarveNodeError(self::class, 'srcByteLength', 'Invalid srcByteLength');
         }
         $this->srcByteLength = $srcByteLength;
         if ($extensions !== null && !array_is_list($extensions)) {
-            throw new InvalidArgumentException('Invalid extensions');
+            throw new CarveNodeError(self::class, 'extensions', 'Invalid extensions');
         }
         if ($extensions !== null) {
-            ListValidator::elements($extensions, DocumentExtensionsItem::class);
+            ListValidator::elements(self::class, 'extensions', $extensions, DocumentExtensionsItem::class);
         }
         $this->extensions = $extensions;
         if ($stages !== null && !array_is_list($stages)) {
-            throw new InvalidArgumentException('Invalid stages');
+            throw new CarveNodeError(self::class, 'stages', 'Invalid stages');
         }
         if ($stages !== null) {
-            ListValidator::elements($stages, DocumentStage::class);
+            ListValidator::elements(self::class, 'stages', $stages, DocumentStage::class);
         }
         $this->stages = $stages;
         $this->resources = $this->validateResources($resources);
@@ -527,17 +527,17 @@ final readonly class Document extends Node
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Value\DocumentResourcesItem>|null $resources
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      *
      * @return list<\MarkupCarve\Carve\Ast\Value\DocumentResourcesItem>|null
      */
     private function validateResources(?array $resources): ?array
     {
         if ($resources !== null && !array_is_list($resources)) {
-            throw new InvalidArgumentException('Invalid resources');
+            throw new CarveNodeError(self::class, 'resources', 'Invalid resources');
         }
         if ($resources !== null) {
-            ListValidator::elements($resources, DocumentResourcesItem::class);
+            ListValidator::elements(self::class, 'resources', $resources, DocumentResourcesItem::class);
         }
 
         return $resources;
@@ -546,17 +546,17 @@ final readonly class Document extends Node
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\Value\Position>|null $segments
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\Ast\CarveNodeError
      *
      * @return list<\MarkupCarve\Carve\Ast\Value\Position>|null
      */
     private function validateSegments(?array $segments): ?array
     {
         if ($segments !== null && !array_is_list($segments)) {
-            throw new InvalidArgumentException('Invalid segments');
+            throw new CarveNodeError(self::class, 'segments', 'Invalid segments');
         }
         if ($segments !== null) {
-            ListValidator::elements($segments, Position::class);
+            ListValidator::elements(self::class, 'segments', $segments, Position::class);
         }
 
         return $segments;
@@ -565,7 +565,7 @@ final readonly class Document extends Node
     private function validateId(?string $id): ?string
     {
         if ($id !== null && $id === '') {
-            throw new InvalidArgumentException('Invalid id');
+            throw new CarveNodeError(self::class, 'id', 'Invalid id');
         }
 
         return $id;
