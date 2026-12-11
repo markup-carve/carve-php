@@ -435,7 +435,7 @@ trait WriteCheckInitialization
         if (
             $parsed !== null && $result->diagnostics === [] && !$undecided && !$risk
             && (
-                ($parsed === $result->source && $this->stablePlainParagraph($tree))
+                ($parsed === $result->source && $this->stablePlainParagraph($tree, $result->source))
                 || $this->onlyLineCaretEscapes($parsed, $result->source)
             )
         ) {
@@ -474,7 +474,7 @@ trait WriteCheckInitialization
     /**
      * A text-only paragraph with no pair escape left for C2-W-146.
      */
-    private function stablePlainParagraph(Node $tree): bool
+    private function stablePlainParagraph(Node $tree, string $source): bool
     {
         $blocks = $this->nodeRead->childList($tree);
         if (count($blocks) !== 1 || !$this->nodeRead->is($blocks[0], NodeType::Paragraph)) {
@@ -486,7 +486,7 @@ trait WriteCheckInitialization
             }
         }
 
-        return Text::treePairOpeners($tree, []) === [];
+        return strpbrk($source, '_~*=') === false || Text::treePairOpeners($tree, []) === [];
     }
 
     /**
