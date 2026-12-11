@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 
@@ -69,34 +70,18 @@ final class InlineSourceFacts
         'symbol' => true,
     ];
 
-    /**
-     * @var array<string, true>
-     */
-    private const ATTRIBUTE_HOSTS = [
-        'autolink' => true,
-        'code' => true,
-        'comment' => true,
-        'critic_comment' => true,
-        'delete' => true,
-        'emphasis' => true,
-        'footnote_ref' => true,
-        'highlight' => true,
-        'image' => true,
-        'inline_extension' => true,
-        'inline_footnote' => true,
-        'insert' => true,
-        'link' => true,
-        'literal_inline' => true,
-        'math' => true,
-        'reference' => true,
-        'span' => true,
-        'strike' => true,
-        'strong' => true,
-        'subscript' => true,
-        'superscript' => true,
-        'symbol' => true,
-        'underline' => true,
-    ];
+    private static function attributeHost(NodeType $type): bool
+    {
+        return match ($type) {
+            NodeType::Autolink, NodeType::Code, NodeType::Comment, NodeType::CriticComment,
+            NodeType::Delete, NodeType::Emphasis, NodeType::FootnoteRef, NodeType::Highlight,
+            NodeType::Image, NodeType::InlineExtension, NodeType::InlineFootnote, NodeType::Insert,
+            NodeType::Link, NodeType::LiteralInline, NodeType::Math, NodeType::Span,
+            NodeType::Strike, NodeType::Strong, NodeType::Subscript, NodeType::Superscript,
+            NodeType::Symbol, NodeType::Underline => true,
+            default => false,
+        };
+    }
 
     /**
      * @param array<int, \stdClass> $lines
@@ -167,7 +152,7 @@ final class InlineSourceFacts
                 continue;
             }
             $type = $node->type()->value;
-            if (isset(self::ATTRIBUTE_HOSTS[$type]) && ($node->attrs ?? null) !== null) {
+            if (self::attributeHost($node->type()) && ($node->attrs ?? null) !== null) {
                 $this->attributeMasks($source, $bounds, $masks);
             }
             if (isset(self::OPAQUE[$type])) {
