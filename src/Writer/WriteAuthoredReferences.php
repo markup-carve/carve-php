@@ -589,8 +589,8 @@ trait WriteAuthoredReferences
     {
         $spans = [];
         foreach ($layout === null ? [] : $layout->nodes as $entry) {
-            if ($entry->startByte !== null && $entry->endByte !== null) {
-                $spans[$entry->path] ??= [$entry->startByte, $entry->endByte];
+            if ($entry->startOffset !== null && $entry->endOffset !== null) {
+                $spans[$entry->path] ??= [$entry->startOffset, $entry->endOffset];
             }
         }
 

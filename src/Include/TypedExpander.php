@@ -49,10 +49,10 @@ final class TypedExpander
      * @var array<string, \MarkupCarve\Carve\Diagnostics\DiagnosticCode>
      */
     private const RESOLVER_ERRORS = [
-        'outside_root' => DiagnosticCode::IncludeOutsideRoot,
-        'not_found' => DiagnosticCode::IncludeNotFound,
+        'outside-root' => DiagnosticCode::IncludeOutsideRoot,
+        'not-found' => DiagnosticCode::IncludeNotFound,
         'unreadable' => DiagnosticCode::IncludeUnreadable,
-        'non_text' => DiagnosticCode::IncludeNonText,
+        'non-text' => DiagnosticCode::IncludeNonText,
     ];
 
     private int $bytes = 0;
@@ -686,7 +686,7 @@ final class TypedExpander
         }
         $error = $answer['error'] ?? null;
         $id = $answer['id'] ?? null;
-        if ($error === 'size_exceeded' && is_string($id)) {
+        if ($error === 'size-exceeded' && is_string($id)) {
             return new TypedIncludeAnswer('', $id, DiagnosticCode::IncludeBudget);
         }
         if ($error !== null) {

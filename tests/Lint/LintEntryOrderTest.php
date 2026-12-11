@@ -54,7 +54,7 @@ final class LintEntryOrderTest extends TestCase
     {
         $resolver = static fn (array $request): array => isset($files[$request['path']])
             ? ['text' => $files[$request['path']], 'id' => $request['path']]
-            : ['error' => 'not_found'];
+            : ['error' => 'not-found'];
         $texts = $files + ['' => $source];
 
         return array_map(

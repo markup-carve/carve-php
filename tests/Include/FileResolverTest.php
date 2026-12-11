@@ -21,10 +21,10 @@ final class FileResolverTest extends TestCase
             $resolver = FileResolver::closure($root);
             $one = $resolver(['path' => '../outside.crv', 'options' => []]);
             $two = $resolver(['path' => '../missing.crv', 'options' => []]);
-            $this->assertSame(['error' => 'outside_root'], $one);
+            $this->assertSame(['error' => 'outside-root'], $one);
             $this->assertSame($one, $two);
-            $this->assertSame(['error' => 'outside_root'], $resolver(['path' => '/etc/passwd', 'options' => []]));
-            $this->assertSame(['error' => 'outside_root'], $resolver(['path' => 'https://host/a', 'options' => []]));
+            $this->assertSame(['error' => 'outside-root'], $resolver(['path' => '/etc/passwd', 'options' => []]));
+            $this->assertSame(['error' => 'outside-root'], $resolver(['path' => 'https://host/a', 'options' => []]));
             $result = Carve::renderWithDiagnostics('{{ "' . $root . '/../secret.crv" }}', ...Opts::render(['includes' => $resolver]));
             foreach ($result->diagnostics as $diagnostic) {
                 $this->assertStringNotContainsString($root, $diagnostic->message);
@@ -72,8 +72,8 @@ final class FileResolverTest extends TestCase
         symlink($base . '/outside', $base . '/root/linkdir');
         try {
             $resolver = FileResolver::closure($base . '/root');
-            $this->assertSame(['error' => 'outside_root'], $resolver(['path' => 'link.crv', 'options' => []]));
-            $this->assertSame(['error' => 'outside_root'], $resolver(['path' => 'linkdir/secret.crv', 'options' => []]));
+            $this->assertSame(['error' => 'outside-root'], $resolver(['path' => 'link.crv', 'options' => []]));
+            $this->assertSame(['error' => 'outside-root'], $resolver(['path' => 'linkdir/secret.crv', 'options' => []]));
             $result = Carve::renderWithDiagnostics('{{ link.crv }}', ...Opts::render(['includes' => $resolver]));
             $this->assertContains('include-outside-root', $result->codes());
             foreach ($result->diagnostics as $diagnostic) {
@@ -179,9 +179,9 @@ final class FileResolverTest extends TestCase
             $resolver = FileResolver::closure($root);
             $before = memory_get_usage();
             $big = $resolver(['path' => 'big.txt', 'options' => [], 'budget' => 1000]);
-            $this->assertSame(['error' => 'size_exceeded', 'id' => 'big.txt'], $big);
+            $this->assertSame(['error' => 'size-exceeded', 'id' => 'big.txt'], $big);
             $this->assertLessThan(1 << 20, memory_get_peak_usage() - $before);
-            $this->assertSame(['error' => 'non_text'], $resolver(['path' => 'bad.txt', 'options' => [], 'budget' => 1000]));
+            $this->assertSame(['error' => 'non-text'], $resolver(['path' => 'bad.txt', 'options' => [], 'budget' => 1000]));
             $this->assertSame('big.txt', $resolver(['path' => 'big.txt', 'options' => []])['id'] ?? null);
             $options = ['includes' => ['resolver' => $resolver, 'bytes' => 30]];
             $this->assertContains(

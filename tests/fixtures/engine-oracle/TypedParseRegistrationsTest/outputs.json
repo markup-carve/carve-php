@@ -10,22 +10,22 @@
             "nodes": [
                 {
                     "path": "/children/0",
-                    "startByte": 0,
-                    "endByte": 22,
+                    "startOffset": 0,
+                    "endOffset": 22,
                     "blankLinesBefore": 0,
                     "blankLinesAfter": 1
                 },
                 {
                     "path": "/children/1",
-                    "startByte": 24,
-                    "endByte": 57,
+                    "startOffset": 24,
+                    "endOffset": 57,
                     "blankLinesBefore": 1,
                     "blankLinesAfter": 0
                 },
                 {
                     "path": "/children/1/children/0",
-                    "startByte": 37,
-                    "endByte": 53,
+                    "startOffset": 37,
+                    "endOffset": 53,
                     "blankLinesBefore": 0,
                     "blankLinesAfter": 0
                 }

@@ -311,8 +311,8 @@ final class Context
             $this->rawRefsBySpan = [];
             foreach ($this->layoutEntries as $entry) {
                 $raw = $entry['rawRef'] ?? null;
-                $from = $entry['startByte'] ?? null;
-                $to = $entry['endByte'] ?? null;
+                $from = $entry['startOffset'] ?? null;
+                $to = $entry['endOffset'] ?? null;
                 if (is_string($raw) && is_int($from) && is_int($to)) {
                     $this->rawRefsBySpan[$from . ':' . $to] = $raw;
                 }

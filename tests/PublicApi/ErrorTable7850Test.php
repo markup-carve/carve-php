@@ -127,11 +127,11 @@ final class ErrorTable7850Test extends TestCase
             'unknown field' => [$patch + ['edits' => [], 'extra' => 1], '/extra', SourcePatchErrorReason::InvalidPatch],
             'version no count' => [['version' => 'two'] + $patch + ['edits' => []], '/version', SourcePatchErrorReason::UnsupportedVersion],
             'start no count' => [
-                $patch + ['edits' => [['startByte' => -1.5, 'endByte' => 0, 'replacement' => '']]],
-                '/edits/0/startByte', SourcePatchErrorReason::OutOfBounds,
+                $patch + ['edits' => [['startOffset' => -1.5, 'endOffset' => 0, 'replacement' => '']]],
+                '/edits/0/startOffset', SourcePatchErrorReason::OutOfBounds,
             ],
             'replacement no text' => [
-                $patch + ['edits' => [['startByte' => 0, 'endByte' => 0, 'replacement' => 1]]],
+                $patch + ['edits' => [['startOffset' => 0, 'endOffset' => 0, 'replacement' => 1]]],
                 '/edits/0/replacement', SourcePatchErrorReason::InvalidPatch,
             ],
         ];

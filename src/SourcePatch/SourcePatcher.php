@@ -11,7 +11,7 @@ use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreePatch;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Layout\LayoutErrorReason;
-use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Layout\SidecarReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\Options;
@@ -129,7 +129,7 @@ final class SourcePatcher
         $tree = $this->encoded($snapshot->tree);
         $layout = $snapshot->layout->toArray();
         $json = (string)json_encode($snapshot->layout, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        (new LayoutReader(new TreeSlots($snapshot->tree)))->json($json);
+        (new SidecarReader(new TreeSlots($snapshot->tree)))->json($json);
         if ($snapshot->layout->bytes() !== $snapshot->source) {
             throw new CarveLayoutError('/source', LayoutErrorReason::TreeMismatch, 'does not describe the snapshot source');
         }
@@ -177,8 +177,7 @@ final class SourcePatcher
             $entry->code,
             $entry->path ?? '',
             $entry->message,
-            $entry->range?->startOffset,
-            $entry->range?->endOffset,
+            $entry->range,
         );
     }
 }

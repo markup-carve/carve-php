@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\EditorSession;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Import\ImportResult;
+use MarkupCarve\Carve\Json\AnnotationRanges;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Merge\MergeResult;
 use MarkupCarve\Carve\Option\OptionDefault;
@@ -68,30 +69,30 @@ final readonly class CarveEngine
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|string|null $layout The source-layout sidecar, typed or as JSON (C2-L-046).
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout The source-layout sidecar (C2-L-046).
      */
-    public function write(Document $tree, Layout|string|null $layout = null): string
+    public function write(Document $tree, ?Layout $layout = null): string
     {
         return Carve::write($tree, $this->options, $layout);
     }
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|string|null $layout The source-layout sidecar, typed or as JSON (C2-L-046).
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout The source-layout sidecar (C2-L-046).
      */
-    public function writeWithDiagnostics(Document $tree, Layout|string|null $layout = null): WriteResult
+    public function writeWithDiagnostics(Document $tree, ?Layout $layout = null): WriteResult
     {
         return Carve::writeWithDiagnostics($tree, $this->options, $layout);
     }
 
-    public function format(string $source): string
+    public function format(string $source, ?Layout $layout = null): string
     {
-        return Carve::format($source, $this->options);
+        return Carve::format($source, $this->options, $layout);
     }
 
-    public function formatWithDiagnostics(string $source): WriteResult
+    public function formatWithDiagnostics(string $source, ?Layout $layout = null): WriteResult
     {
-        return Carve::formatWithDiagnostics($source, $this->options);
+        return Carve::formatWithDiagnostics($source, $this->options, $layout);
     }
 
     /**
@@ -226,14 +227,14 @@ final readonly class CarveEngine
         return Carve::writeTo($target, $tree, $this->options, $registry);
     }
 
-    public function decodeTree(string $json): Document
+    public function decodeTree(string $json, ?AnnotationRanges $annotations = null): Document
     {
-        return Carve::decodeTree($json, $this->treeOptions());
+        return Carve::decodeTree($json, $this->treeOptions(), $annotations);
     }
 
-    public function validateTree(Document|string $tree): void
+    public function validateTree(Document|string $tree, ?AnnotationRanges $annotations = null): void
     {
-        Carve::validateTree($tree, $this->treeOptions());
+        Carve::validateTree($tree, $this->treeOptions(), $annotations);
     }
 
     /**

@@ -70,10 +70,10 @@ final class FileResolver
         return static function (array $request) use ($canonicalRoot, $allowAbsolute): array {
             $path = $request['path'];
             if (!$allowAbsolute && str_starts_with($path, '/')) {
-                return ['error' => 'outside_root'];
+                return ['error' => 'outside-root'];
             }
             if (preg_match('~^[A-Za-z][A-Za-z0-9+.-]*:~', $path) === 1) {
-                return ['error' => 'outside_root'];
+                return ['error' => 'outside-root'];
             }
             $from = $request['from'] ?? null;
             $base = $from === null ? $canonicalRoot : (str_starts_with($from, '/') ? dirname($from)
@@ -83,10 +83,10 @@ final class FileResolver
             $inside = $canonicalRoot === '/' || ($canonical !== null
                 && ($canonical === $canonicalRoot || str_starts_with($canonical, $canonicalRoot . '/')));
             if ($canonical === null || !$inside) {
-                return ['error' => 'outside_root'];
+                return ['error' => 'outside-root'];
             }
             if (!file_exists($canonical)) {
-                return ['error' => 'not_found'];
+                return ['error' => 'not-found'];
             }
             if (!is_file($canonical)) {
                 return ['error' => 'unreadable'];
@@ -120,7 +120,7 @@ final class FileResolver
                 return ['error' => 'unreadable'];
             }
             if ($budget !== null && $opened['size'] > $budget) {
-                return self::isText($handle) ? ['error' => 'size_exceeded', 'id' => $id] : ['error' => 'non_text'];
+                return self::isText($handle) ? ['error' => 'size-exceeded', 'id' => $id] : ['error' => 'non-text'];
             }
             $text = stream_get_contents($handle);
         } finally {
@@ -130,7 +130,7 @@ final class FileResolver
             return ['error' => 'unreadable'];
         }
         if (!mb_check_encoding($text, 'UTF-8') || str_contains($text, "\0")) {
-            return ['error' => 'non_text'];
+            return ['error' => 'non-text'];
         }
 
         return ['text' => $text, 'id' => $id];

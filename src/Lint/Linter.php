@@ -211,7 +211,7 @@ final class Linter
         foreach ($entries as $entry) {
             if (
                 is_array($entry) && is_string($entry['path'] ?? null)
-                && is_int($entry['startByte'] ?? null) && is_int($entry['endByte'] ?? null)
+                && is_int($entry['startOffset'] ?? null) && is_int($entry['endOffset'] ?? null)
             ) {
                 $byPath[$entry['path']] = $entry;
             }

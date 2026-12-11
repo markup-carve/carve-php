@@ -96,18 +96,18 @@ final class LineEdits
         return $found;
     }
 
-    private function gap(int $oldStart, int $oldEnd, int $newStart, int $newEnd, int $startByte): void
+    private function gap(int $oldStart, int $oldEnd, int $newStart, int $newEnd, int $startOffset): void
     {
         if ($oldEnd - $oldStart !== $newEnd - $newStart) {
             $this->add($this->units->narrow(
                 implode('', array_slice($this->old, $oldStart, $oldEnd - $oldStart)),
                 implode('', array_slice($this->new, $newStart, $newEnd - $newStart)),
-                $startByte,
+                $startOffset,
             ));
 
             return;
         }
-        $offset = $startByte;
+        $offset = $startOffset;
         for ($at = 0; $at < $oldEnd - $oldStart; $at++) {
             $old = $this->old[$oldStart + $at];
             $this->add($this->units->narrow($old, $this->new[$newStart + $at], $offset));

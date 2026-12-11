@@ -10,7 +10,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\CarvePatchError;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
-use MarkupCarve\Carve\Layout\LayoutReader;
+use MarkupCarve\Carve\Layout\SidecarReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -120,12 +120,12 @@ final class ReadonlyTreeReadTest extends TestCase
             'lineEndings' => 'none',
             'bom' => false,
             'nodes' => [
-                ['path' => '/children/0/slots/b/0', 'startByte' => 0, 'endByte' => 1],
-                ['path' => '/children/0/slots/a/0', 'startByte' => 0, 'endByte' => 1],
+                ['path' => '/children/0/slots/b/0', 'startOffset' => 0, 'endOffset' => 1],
+                ['path' => '/children/0/slots/a/0', 'startOffset' => 0, 'endOffset' => 1],
             ],
         ];
 
-        $reader = new LayoutReader(new TreeSlots($tree));
+        $reader = new SidecarReader(new TreeSlots($tree));
         $this->assertCount(2, $reader->json((string)json_encode($record))->nodes);
 
         $record['nodes'] = array_reverse($record['nodes']);

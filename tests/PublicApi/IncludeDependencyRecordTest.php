@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\PublicApi;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Include\IncludeDependency;
-use MarkupCarve\Carve\Include\IncludeRange;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -28,7 +28,7 @@ final class IncludeDependencyRecordTest extends TestCase
         $fromSource = Carve::includeDependencies($source, ranges: true);
         $fromTree = Carve::includeDependencies(Carve::parse($source), ranges: true);
 
-        self::assertEquals(new IncludeRange(8, 19), $fromSource[0]->range);
+        self::assertEquals(new ByteRange(8, 19), $fromSource[0]->range);
         self::assertSame('{{ a.crv }}', substr($source, 8, 11));
         self::assertEquals($fromSource, $fromTree);
     }

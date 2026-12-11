@@ -33,6 +33,7 @@ use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutReader;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Output\OutputWriter;
@@ -115,7 +116,11 @@ final class PublicApiTest extends TestCase
         $this->assertInstanceOf(Layout::class, $layout->layout);
         $json = json_encode($layout->layout);
         $this->assertIsString($json);
-        $this->assertSame("- a\n", Carve::write($layout->tree, null, $json), 'C2-W-001: write reads the sidecar JSON');
+        $this->assertSame(
+            "- a\n",
+            Carve::write($layout->tree, null, (new LayoutReader())->fromJson($json)),
+            'C2-W-001: LayoutReader reads the sidecar JSON that write checks',
+        );
     }
 
     public function testLintFormatAndWrite(): void
@@ -298,7 +303,7 @@ final class PublicApiTest extends TestCase
             ],
             'not JSON' => [static fn () => Carve::decodeTree('{'), CarveTreeError::class],
             'bad tree' => [static fn () => Carve::render(Opts::doc(['type' => 'nope'])), CarveTreeError::class],
-            'bad layout' => [static fn () => Carve::write(Carve::parse("a\n"), null, '{'), CarveLayoutError::class],
+            'bad layout' => [static fn () => (new LayoutReader())->fromJson('{'), CarveLayoutError::class],
             'unspellable' => [
                 static fn () => Carve::write(Opts::document([
                     'type' => 'document',

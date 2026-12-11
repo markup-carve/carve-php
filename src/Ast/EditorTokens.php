@@ -77,10 +77,10 @@ final class EditorTokens
         }
         $count = count($nodes);
         foreach ($nodes as $i => $node) {
-            $this->starts[$node->path] = $node->startByte;
+            $this->starts[$node->path] = $node->startOffset;
             if ($node->type === NodeType::TableCell) {
                 $at = (int)strrpos($node->path, '/children/');
-                $this->cells[substr($node->path, 0, $at)][] = [$node->startByte, $node->endByte];
+                $this->cells[substr($node->path, 0, $at)][] = [$node->startOffset, $node->endOffset];
             } elseif ($node->type === NodeType::Link) {
                 // Only direct children mark the label bounds; their types do not matter.
                 $prefix = $node->path . '/';
@@ -91,8 +91,8 @@ final class EditorTokens
                     }
                     $range = $this->labelRanges[$node->path] ?? null;
                     $this->labelRanges[$node->path] = $range === null
-                        ? [$nodes[$j]->startByte, $nodes[$j]->endByte]
-                        : [min($range[0], $nodes[$j]->startByte), max($range[1], $nodes[$j]->endByte)];
+                        ? [$nodes[$j]->startOffset, $nodes[$j]->endOffset]
+                        : [min($range[0], $nodes[$j]->startOffset), max($range[1], $nodes[$j]->endOffset)];
                 }
             }
         }
@@ -124,8 +124,8 @@ final class EditorTokens
             return [];
         }
         $tokens = [];
-        $start = $node->startByte;
-        $end = $node->endByte;
+        $start = $node->startOffset;
+        $end = $node->endOffset;
         // The attribute lines above a block lie inside its range; the block's own markers start behind them.
         $content = $attributed && !$this->attrs[$node->path] ? $this->attributeLines($start, $end, $tokens) : $start;
         match ($node->type) {
@@ -142,7 +142,7 @@ final class EditorTokens
         if (count($tokens) > 1) {
             usort(
                 $tokens,
-                static fn (EditorToken $a, EditorToken $b): int => [$a->startByte, $a->endByte] <=> [$b->startByte, $b->endByte],
+                static fn (EditorToken $a, EditorToken $b): int => [$a->startOffset, $a->endOffset] <=> [$b->startOffset, $b->endOffset],
             );
         }
 

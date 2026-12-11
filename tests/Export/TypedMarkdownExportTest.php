@@ -217,7 +217,7 @@ final class TypedMarkdownExportTest extends TestCase
         $resolver = static function (array $request) use ($files): array {
             $text = $files[$request['path']] ?? null;
 
-            return $text === null ? ['error' => 'not_found'] : ['text' => $text, 'id' => $request['path']];
+            return $text === null ? ['error' => 'not-found'] : ['text' => $text, 'id' => $request['path']];
         };
 
         return [

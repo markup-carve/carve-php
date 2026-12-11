@@ -25,8 +25,8 @@ Class. The public entry of the 0.2 engine (tooling.md C2-T-005): parse, render, 
 - `static importDocument(string $input, ?Options $options = null, ?PhpImport $host = null): ImportResult`: C2-T-005 `importDocument`: the tree, the canonical source and the diagnostics of the input, read by the importer of the format the host companion names (HTML by default). HTML needs `ext-dom`.
 - `static includeDependencies(Document|string $input, ?Options $options = null, bool $ranges = false): array`: C2-N-083: the includes of a tree in tree order. Source is parsed first with `$options`, which then needs `includes` for any include to be read. With `$ranges`, each dependency whose node has a position carries the directive's byte range; source is then parsed with positions.
 - `static includeRegion(string $text, string $name, bool $code = false): IncludeRegion`: C2-N-037 to C2-N-043: the region `$name` of the file text `$text` as an include directive with `@region:name` selects it, `$code` as `@code` does: its text and its first and last line, from 1, or the reason the directive reports `include-region-invalid`.
-- `static write(Document $tree, ?Options $options = null, Layout|string|null $layout = null): string`: C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
-- `static writeWithDiagnostics(Document $tree, ?Options $options = null, Layout|string|null $layout = null): WriteResult`: `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
+- `static write(Document $tree, ?Options $options = null, ?Layout $layout = null): string`: C2-W-001: the canonical source of a tree; throws `CarveWriteError` when the tree holds what no source spells.
+- `static writeWithDiagnostics(Document $tree, ?Options $options = null, ?Layout $layout = null): WriteResult`: `write()` with the writer losses as diagnostics instead of a `CarveWriteError` (C2-W-134).
 - `static format(string $source, ?Options $options = null, ?Layout $layout = null): string`: C2-W-100: parse and write again.
 - `static formatWithDiagnostics(string $source, ?Options $options = null, ?Layout $layout = null): WriteResult`: `format()` with the writer losses as diagnostics (C2-W-134).
 - `static positionOf(string $source, int $offset): SourcePosition`: C2-T-041: the line and column of C2-T-019 for a range that starts at the UTF-8 byte offset `$offset` of `$source`.
@@ -65,10 +65,10 @@ Class. An engine with reusable, validated options: every call of `Carve` (C2-T-0
 - `parseWithDiagnostics(string $source, bool $positions = true): ParseResult`
 - `render(Document|string $input, ?PhpRender $host = null): string`
 - `renderWithDiagnostics(Document|string $input, ?PhpRender $host = null): RenderResult`
-- `write(Document $tree, Layout|string|null $layout = null): string`
-- `writeWithDiagnostics(Document $tree, Layout|string|null $layout = null): WriteResult`
-- `format(string $source): string`
-- `formatWithDiagnostics(string $source): WriteResult`
+- `write(Document $tree, ?Layout $layout = null): string`
+- `writeWithDiagnostics(Document $tree, ?Layout $layout = null): WriteResult`
+- `format(string $source, ?Layout $layout = null): string`
+- `formatWithDiagnostics(string $source, ?Layout $layout = null): WriteResult`
 - `lint(PreparedLint|string $source): array`: The lint diagnostics in source order.
 - `prepareLint(string $source): PreparedLint`
 - `smartTypographyTree(Document $document, string $locale = 'en'): Document`: C2-T-061 (staged): `Carve::smartTypographyTree()` with the engine's `extensions`.
@@ -88,8 +88,8 @@ Class. An engine with reusable, validated options: every call of `Carve` (C2-T-0
 - `assessTablePreservation(Document $tree, TableTarget $target, ?TablePreservationOptions $run = null): TablePreservationReport`: The engine's options are those of the target renderer.
 - `renderWithTablePreservation(Document|string $sourceOrTree, TableTarget $target, ?TablePreservationOptions $run = null): TablePreservationOutput`
 - `writeTo(string $target, Document $tree, ?WriterRegistry $registry = null): string`
-- `decodeTree(string $json): Document`
-- `validateTree(Document|string $tree): void`
+- `decodeTree(string $json, ?AnnotationRanges $annotations = null): Document`
+- `validateTree(Document|string $tree, ?AnnotationRanges $annotations = null): void`
 
 ### `MarkupCarve\Carve\Options`
 
@@ -2544,13 +2544,7 @@ Fields: `bool $ok`, `string $text`, `int $start`, `int $end`, `?RegionError $rea
 
 Class. One include node of a tree (C2-N-083, C2-N-084): its path as written, the id of its including file (null for the top level without an `includeFile`), its file if read, and when asked for and the node has a position, the byte range of the directive in its including file.
 
-Fields: `string $path`, `?string $from`, `?string $file`, `bool $read`, `?IncludeRange $range`.
-
-### `MarkupCarve\Carve\Include\IncludeRange`
-
-Class. The UTF-8 byte range of an include directive in its including file (C2-N-083).
-
-Fields: `int $startOffset`, `int $endOffset`.
+Fields: `string $path`, `?string $from`, `?string $file`, `bool $read`, `?ByteRange $range`.
 
 ### `MarkupCarve\Carve\Ast\TableGridRow`
 
@@ -2612,13 +2606,19 @@ Fields: `array $nodes`, `?LayoutEncoding $encoding`, `?string $source`, `?LineEn
 - `toArray(): array`
 - `jsonSerialize(): array`
 
+### `MarkupCarve\Carve\Layout\LayoutReader`
+
+Class. Reads a source-layout sidecar from its JSON (C2-L-058) for `write()`, `format()` and their diagnostics forms, which check it again against the tree they write.
+
+- `fromJson(string $json): Layout`: A record the layout schema or C2-L-008 refuses throws `CarveLayoutError`.
+
 ### `MarkupCarve\Carve\Layout\LayoutNode`
 
 Class. The layout facts of one node of the tree (C2-L-047): its RFC 6901 path, its byte range in the source and the facts the source spells. A fact the source does not set is null.
 
-Fields: `string $path`, `?int $startByte`, `?int $endByte`, `?array $wraps`, `?array $lazyComments`, `?OptionSpelling $optionSpelling`, `?Attachment $attachment`, `?bool $bare`, `?int $contentColumn`, `?int $continuationLines`, `?ContinuationStyle $continuationStyle`, `?bool $fenced`, `?bool $hardBreakOpener`, `?string $markerRaw`, `?int $markerColumn`, `?string $metadataSeparatorRaw`, `?string $openerRaw`, `?string $closerRaw`, `?string $rawRef`, `?SourceFormat $sourceFormat`, `?int $headerRows`, `?int $blankLinesBefore`, `?int $blankLinesAfter`.
+Fields: `string $path`, `?int $startOffset`, `?int $endOffset`, `?array $wraps`, `?array $lazyComments`, `?OptionSpelling $optionSpelling`, `?Attachment $attachment`, `?bool $bare`, `?int $contentColumn`, `?int $continuationLines`, `?ContinuationStyle $continuationStyle`, `?bool $fenced`, `?bool $hardBreakOpener`, `?string $markerRaw`, `?int $markerColumn`, `?string $metadataSeparatorRaw`, `?string $openerRaw`, `?string $closerRaw`, `?string $rawRef`, `?SourceFormat $sourceFormat`, `?int $headerRows`, `?int $blankLinesBefore`, `?int $blankLinesAfter`.
 
-- `withByteRange(?int $startByte, ?int $endByte): LayoutNode`: The same facts at another byte range.
+- `withByteRange(?int $startOffset, ?int $endOffset): LayoutNode`: The same facts at another byte range.
 - `withPath(string $path): LayoutNode`: The same facts at another path.
 - `withoutRawRef(): LayoutNode`: The same facts without the authored reference spelling (C2-W-075).
 - `withWraps(?array $wraps): LayoutNode`: The same facts with other wraps.
@@ -2755,9 +2755,9 @@ Class. Reads a version 2 source patch from its decoded JSON, as `json_decode($js
 
 ### `MarkupCarve\Carve\SourcePatch\SourceEdit`
 
-Class. One byte range `[startByte, endByte)` of a UTF-8 source and its replacement text (C2-T-068).
+Class. One byte range `[startOffset, endOffset)` of a UTF-8 source and its replacement text (C2-T-068).
 
-Fields: `int $startByte`, `int $endByte`, `string $replacement`.
+Fields: `int $startOffset`, `int $endOffset`, `string $replacement`.
 
 - `jsonSerialize(): array`
 
@@ -2835,9 +2835,9 @@ Fields: `string $name`, `string $value`.
 
 ### `MarkupCarve\Carve\SourcePatch\SourcePatchDiagnostic`
 
-Class. A writer or parse diagnostic of a source patch result (C2-T-066): the patch form `{code, path, startByte?, endByte?, message}`, not the diagnostics record of `Diagnostic` (C2-A-173).
+Class. A writer or parse diagnostic of a source patch result (C2-T-066): the patch form `{code, path, startOffset?, endOffset?, message}`, not the diagnostics record of `Diagnostic` (C2-A-173).
 
-Fields: `string $code`, `string $path`, `string $message`, `?int $startByte`, `?int $endByte`.
+Fields: `string $code`, `string $path`, `string $message`, `?ByteRange $range`.
 
 - `jsonSerialize(): array`
 
@@ -3205,7 +3205,7 @@ Fields: `string $source`, `int $revision`, `Document $tree`, `Layout $layout`, `
 
 Class. A node of an editor snapshot's tree: its RFC 6901 path, its byte range in the source and its syntax tokens.
 
-Fields: `string $path`, `int $startByte`, `int $endByte`, `NodeType $type`, `array $tokens`.
+Fields: `string $path`, `int $startOffset`, `int $endOffset`, `NodeType $type`, `array $tokens`.
 
 - `withTokens(array $tokens): EditorNode`: The same node with other syntax tokens.
 - `jsonSerialize(): array`
@@ -3214,7 +3214,7 @@ Fields: `string $path`, `int $startByte`, `int $endByte`, `NodeType $type`, `arr
 
 Class. One syntax token of a mapped node: its role and its byte range in the snapshot's source.
 
-Fields: `EditorTokenRole $role`, `int $startByte`, `int $endByte`.
+Fields: `EditorTokenRole $role`, `int $startOffset`, `int $endOffset`.
 
 - `jsonSerialize(): array`
 
