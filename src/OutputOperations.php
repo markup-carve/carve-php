@@ -91,7 +91,11 @@ trait OutputOperations
         }
         self::checkRenderInput($source, $opts);
         $unselected = $options === [] || ($options instanceof TypedOptions && (new OptionsConverter($options))->isUnselected());
-        if ($unselected && $opts->extensions === [] && !$opts->xhtml && !$opts->stripAuthoredStyle) {
+        // A colon opener is outside CoreLayout's block subset. Avoid loading that reader for a source it will refuse.
+        if (
+            $unselected && $opts->extensions === [] && !$opts->xhtml && !$opts->stripAuthoredStyle
+            && (ltrim($source, " \t\r\n")[0] ?? '') !== ':'
+        ) {
             $html = CoreLayout::render($source);
             if ($html !== null) {
                 return $html;

@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Export\ExportResult;
 use MarkupCarve\Carve\Extension\Bundle;
 use MarkupCarve\Carve\Html\SmallSource;
+use MarkupCarve\Carve\Html\SourceRoute;
 use MarkupCarve\Carve\Include\ArrayFileResolver;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TypedSources;
@@ -119,17 +120,10 @@ trait CommandOutput
                 array_push($transforms, ...$extension->transforms());
             }
         }
-        // A file's implicit resolver changes nothing until an include opener appears in its source.
-        // Plus continuations retain the typed path for their source-render reading.
-        if (
-            is_string($input) && ($options === [] || array_keys($options) === ['includes'])
-            && !array_key_exists('includes', $parsed['options'])
-            && !(str_contains($input, '{{') && str_contains($input, '}}'))
-            && !str_contains($input, '+')
-        ) {
-            $plain = (new SmallSource())->render($input, (bool)($parsed['values']['strict'] ?? false));
-            $result = $plain === null ? Engine::renderWithDiagnostics($input) : new RenderResult($plain, []);
-        } else {
+        $strict = (bool)($parsed['values']['strict'] ?? false);
+        $result = is_string($input)
+            ? self::sourceResult($input, $options, $strict, array_key_exists('includes', $parsed['options'])) : null;
+        if ($result === null) {
             $typed = new CliOptions($options, CliOptions::RENDER);
             // Without bundle transforms this is the same render; that entry also reads includes on the readonly path.
             $result = $transforms === []
@@ -153,9 +147,33 @@ trait CommandOutput
         $record['suppressed'] = $result->suppressedDiagnostics;
 
         return [
-            $strictLoss || (($parsed['values']['strict'] ?? false) && $result->diagnostics !== []) ? 1 : 0, $record,
+            $strictLoss || ($strict && $result->diagnostics !== []) ? 1 : 0, $record,
             isset($parsed['values']['report-includes']) ? ['file' => $display, 'dependencies' => $dependencies] : null,
         ];
+    }
+
+    /**
+     * The implicit file resolver changes nothing until an include opener appears. Default source render can therefore
+     * use the internal source route without first constructing readonly nodes.
+     *
+     * @param string $input
+     * @param array<string, mixed> $options The validated CLI render options.
+     * @param bool $strict
+     * @param bool $explicitIncludes
+     */
+    private static function sourceResult(string $input, array $options, bool $strict, bool $explicitIncludes): ?RenderResult
+    {
+        if (
+            $explicitIncludes || ($options !== [] && array_keys($options) !== ['includes'])
+            || (str_contains($input, '+') && !SourceRoute::internal($input))
+        ) {
+            return null;
+        }
+        $hasInclude = str_contains($input, '{{') && str_contains($input, '}}');
+        $plain = $hasInclude ? null : (new SmallSource())->render($input, $strict);
+
+        return $plain === null ? Engine::renderWithDiagnostics($input, $hasInclude ? $options : [], parseEntries: $strict)
+            : new RenderResult($plain, []);
     }
 
     /**

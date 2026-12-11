@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Extension\ClaimReplay;
 use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Html\SourceRoute;
 use MarkupCarve\Carve\Html\Typed\ReadonlyDiff;
 use MarkupCarve\Carve\Html\Typed\ReadonlyHtml;
 use MarkupCarve\Carve\Html\Typed\ReadonlyRenderView;
@@ -146,6 +147,12 @@ final class Carve
      */
     public static function render(Document|string $input, ?TypedOptions $options = null, ?PhpRender $host = null): string
     {
+        if (
+            is_string($input) && $options === null && $host === null
+            && (!str_contains($input, '+') || SourceRoute::internal($input))
+        ) {
+            return Engine::toHtml($input);
+        }
         if ((new RegisteredTransforms())->apply($options)) {
             return (new RegisteredTransforms())->html($input, $options, $host);
         }
