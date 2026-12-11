@@ -459,7 +459,10 @@ final class SourceTokenScan
 
     private function terminalDocumentTail(int $end): bool
     {
-        return preg_match('/\A(?:\s|<!--.*?-->|<![^>]*>|<\?[^>]*>|<\/html\s*>)*\z/is', substr($this->html, $end)) === 1;
+        return preg_match(
+            '/\A(?:\s|<!--.*?-->|<![^>]*>|<\?[^>]*>|<\/\s*>|<\/(?!body(?=[\s>]))[A-Za-z][A-Za-z0-9:-]*\s*>)*\z/is',
+            substr($this->html, $end),
+        ) === 1;
     }
 
     private function close(string $tag, int $start, int $end): void

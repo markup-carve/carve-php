@@ -70,6 +70,15 @@ final class HtmlSourceOwnership7113Test extends TestCase
             '<html><body onclick=b>x</body></html><!x>', 'import-attribute-dropped', 'body', 6, 30,
         ];
 
+        yield 'body closer before unmatched end tag' => [
+            '<!doctype html><html><body onclick=x>x</body></div></html>', 'import-attribute-dropped', 'body', 21, 45,
+        ];
+
+        yield 'body closer before child end tag' => [
+            '<!doctype html><html><body onclick=x><div>x</body></div></html>',
+            'import-attribute-dropped', 'body', 21, 50,
+        ];
+
         yield 'duplicate body closer follows reference importer' => [
             '<html><body onclick=x>x</body></body></html>', 'import-attribute-dropped', 'body', 6, 37,
         ];
