@@ -134,6 +134,75 @@ final class TreeReaderArrayTest extends TestCase
         }
     }
 
+    public function testCaptionSemanticsHaveTheSameErrorAsTheJsonReader(): void
+    {
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                [
+                    'type' => 'table',
+                    'children' => [],
+                    'caption' => ['type' => 'caption', 'children' => [], 'data' => (object)['foo' => 'bar']],
+                ],
+            ],
+        ];
+        self::assertSameReaderError($tree);
+    }
+
+    public function testObjectFormChildrenHaveTheSameDepthErrorAsTheJsonReader(): void
+    {
+        $child = ['type' => 'text', 'value' => 'x'];
+        for ($depth = 0; $depth < 202; $depth++) {
+            $child = (object)['type' => 'strong', 'children' => [$child]];
+        }
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [['type' => 'paragraph', 'children' => [$child]]],
+        ];
+        self::assertSameReaderError($tree);
+    }
+
+    public function testAssociativeSegmentsHaveTheSameErrorAsTheJsonReader(): void
+    {
+        $position = [
+            'startLine' => 1,
+            'endLine' => 1,
+            'startColumn' => 1,
+            'endColumn' => 2,
+            'startOffset' => 0,
+            'endOffset' => 1,
+        ];
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [['type' => 'paragraph', 'children' => [], 'segments' => ['first' => $position]]],
+        ];
+        self::assertSameReaderError($tree);
+    }
+
+    /**
+     * @param array<string, mixed> $tree
+     */
+    private static function assertSameReaderError(array $tree): void
+    {
+        try {
+            TreeReader::document(Kit::encode($tree));
+            self::fail('JSON reader accepted a refused tree');
+        } catch (CarveTreeError $expected) {
+        }
+        try {
+            (new TreeReader())->documentFromArray($tree);
+            self::fail('Array reader accepted a refused tree');
+        } catch (CarveTreeError $actual) {
+            self::assertSame(
+                [$expected::class, $expected->reason, $expected->path, $expected->getMessage()],
+                [$actual::class, $actual->reason, $actual->path, $actual->getMessage()],
+            );
+        }
+    }
+
     /**
      * Keep empty objects distinguishable from lists, as the bridge does.
      *

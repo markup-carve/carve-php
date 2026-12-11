@@ -264,7 +264,7 @@ final class FastTreeValidator
                     return false;
                 }
             } elseif ($name === 'segments') {
-                if (!is_array($item)) {
+                if (!is_array($item) || !array_is_list($item)) {
                     return false;
                 }
                 foreach ($item as $segment) {
@@ -346,6 +346,11 @@ final class FastTreeValidator
 
     private function property(mixed $value, stdClass $rule, string $path = ''): bool
     {
+        $reference = $rule->{'$ref'} ?? null;
+        if ($this->arrayVisit !== null && is_string($reference) && str_starts_with($reference, '#/$defs/')) {
+            return (is_array($value) || $value instanceof stdClass)
+                && $this->referencedNode($value, $reference, $path);
+        }
         if (($rule->type ?? null) === 'array' && isset($rule->items)) {
             $types = $rule->items instanceof stdClass ? $this->nodeTypes($rule->items) : null;
             if ($types !== null) {
@@ -381,6 +386,20 @@ final class FastTreeValidator
         }
 
         return $this->fallback->valid(is_array($value) ? $this->decodedCopy($value) : $value, $rule);
+    }
+
+    /**
+     * Visit a node in a single-node property, such as a caption, after checking its declared node type.
+     *
+     * @param \stdClass|array<array-key, DecodedValue> $value
+     * @param string $reference
+     * @param string $path
+     */
+    private function referencedNode(stdClass|array $value, string $reference, string $path): bool
+    {
+        $type = is_array($value) ? $value['type'] ?? null : $value->type ?? null;
+
+        return is_string($type) && $type === substr($reference, 8) && $this->node($value, $path);
     }
 
     /**
