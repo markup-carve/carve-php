@@ -312,7 +312,7 @@ final class ProseMirrorRenderer
     private function loadDeclared(string $name, MappingEntry $entry, Node|BlockContent|InlineContent $node, string $position): ?array
     {
         $declared = $position === 'block' ? ($node instanceof Div ? $node : null) : ($node instanceof Span ? $node : null);
-        if ($declared === null || $entry->as !== ($position === 'block' ? 'div' : 'span')) {
+        if ($declared === null || $entry->as !== ($position === 'block' ? Placement::Block : Placement::Inline)) {
             return null;
         }
         $fields = $this->json->fields($declared);

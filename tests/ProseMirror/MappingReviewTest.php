@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\ProseMirror\MappingEntry;
+use MarkupCarve\Carve\ProseMirror\Placement;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use PHPUnit\Framework\TestCase;
@@ -51,8 +52,8 @@ final class MappingReviewTest extends TestCase
     public function testDeclaredErrorsEscapeMappingNames(): void
     {
         $invalid = [
-            'a/b' => [MappingEntry::declared('bad', 'x'), '/mapping/nodes/a~1b'],
-            'a~b' => [MappingEntry::declared('span', 'x', ['id']), '/mapping/nodes/a~0b'],
+            'a/b' => [MappingEntry::declared(Placement::Inline, ''), '/mapping/nodes/a~1b'],
+            'a~b' => [MappingEntry::declared(Placement::Inline, 'x', ['id']), '/mapping/nodes/a~0b'],
         ];
         foreach ($invalid as $name => [$entry, $expected]) {
             try {

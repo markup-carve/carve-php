@@ -12,7 +12,7 @@ use Closure;
 final class MappingEntry
 {
     /**
-     * @param string|null $as `span` or `div`; null for a callback entry.
+     * @param \MarkupCarve\Carve\ProseMirror\Placement|null $as Null for a callback entry.
      * @param string $class
      * @param array<string>|null $attributes The attributes a declared entry keeps; null for a callback entry, which reads them all.
      * @param bool $content Whether a declared node has content; without it the node is an atom.
@@ -22,7 +22,7 @@ final class MappingEntry
      * @param bool $marks Whether a mapped inline atom inherits surrounding marks.
      */
     public function __construct(
-        public readonly ?string $as,
+        public readonly ?Placement $as,
         public readonly string $class = '',
         public readonly ?array $attributes = null,
         public readonly bool $content = false,
@@ -34,7 +34,7 @@ final class MappingEntry
     }
 
     /**
-     * @param string $as
+     * @param \MarkupCarve\Carve\ProseMirror\Placement $as
      * @param string $class
      * @param list<string> $attributes
      * @param bool $marks
@@ -42,7 +42,7 @@ final class MappingEntry
      * @param bool $content
      */
     public static function declared(
-        string $as,
+        Placement $as,
         string $class,
         array $attributes = [],
         bool $content = false,

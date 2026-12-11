@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use InvalidArgumentException;
 use MarkupCarve\Carve\ProseMirror\MappingEntry;
+use MarkupCarve\Carve\ProseMirror\Placement;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -28,7 +29,7 @@ final class ReservedMappingTest extends TestCase
     #[DataProvider('reservedAttributes')]
     public function testDeclaredMappingRefusesReservedAttributeAtConstruction(string $kind, string $attribute): void
     {
-        $mapping = [$kind => ['mention' => MappingEntry::declared('span', 'mention', [$attribute])]];
+        $mapping = [$kind => ['mention' => MappingEntry::declared(Placement::Inline, 'mention', [$attribute])]];
         $label = $kind === 'nodes' ? 'node' : 'mark';
         $message = sprintf(
             'option mapping: the %s "mention" cannot keep the attribute "%s": '

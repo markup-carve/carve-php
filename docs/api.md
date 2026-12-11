@@ -3247,10 +3247,20 @@ Fields: `string $name`, `string $value`.
 
 Class. One entry of the ProseMirror mapping: a declared span or div, or callbacks for a custom node.
 
-Fields: `?string $as`, `string $class`, `?array $attributes`, `bool $content`, `?Closure $toTree`, `?Closure $fromTree`, `bool $carve`, `bool $marks`.
+Fields: `?Placement $as`, `string $class`, `?array $attributes`, `bool $content`, `?Closure $toTree`, `?Closure $fromTree`, `bool $carve`, `bool $marks`.
 
-- `static declared(string $as, string $class, array $attributes = [], bool $content = false, bool $carve = false, bool $marks = false): MappingEntry`
+- `static declared(Placement $as, string $class, array $attributes = [], bool $content = false, bool $carve = false, bool $marks = false): MappingEntry`
 - `static custom(?Closure $toTree = null, ?Closure $fromTree = null, bool $carve = false, bool $marks = false): MappingEntry`
+
+### `MarkupCarve\Carve\ProseMirror\Placement`
+
+Enum. Where a declared ProseMirror node is saved in the Carve tree.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
 
 ### `MarkupCarve\Carve\ProseMirror\ProseMirrorTree`
 

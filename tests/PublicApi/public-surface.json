@@ -9604,19 +9604,45 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(?string $as, string $class = '', ?array $attributes = NULL, bool $content = false, ?Closure $toTree = NULL, ?Closure $fromTree = NULL, bool $carve = false, bool $marks = false)",
+            "__construct(?MarkupCarve\\Carve\\ProseMirror\\Placement $as, string $class = '', ?array $attributes = NULL, bool $content = false, ?Closure $toTree = NULL, ?Closure $fromTree = NULL, bool $carve = false, bool $marks = false)",
             "static custom(?Closure $toTree = NULL, ?Closure $fromTree = NULL, bool $carve = false, bool $marks = false): MarkupCarve\\Carve\\ProseMirror\\MappingEntry",
-            "static declared(string $as, string $class, array $attributes = array (\n), bool $content = false, bool $carve = false, bool $marks = false): MarkupCarve\\Carve\\ProseMirror\\MappingEntry"
+            "static declared(MarkupCarve\\Carve\\ProseMirror\\Placement $as, string $class, array $attributes = array (\n), bool $content = false, bool $carve = false, bool $marks = false): MarkupCarve\\Carve\\ProseMirror\\MappingEntry"
         ],
         "properties": [
             "readonly ?Closure $fromTree",
             "readonly ?Closure $toTree",
+            "readonly ?MarkupCarve\\Carve\\ProseMirror\\Placement $as",
             "readonly ?array $attributes",
-            "readonly ?string $as",
             "readonly bool $carve",
             "readonly bool $content",
             "readonly bool $marks",
             "readonly string $class"
+        ]
+    },
+    "MarkupCarve\\Carve\\ProseMirror\\Placement": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case Block = \"div\"",
+            "case Inline = \"span\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
         ]
     },
     "MarkupCarve\\Carve\\ProseMirror\\ProseMirrorRenderer": {

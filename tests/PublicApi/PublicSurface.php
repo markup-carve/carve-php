@@ -315,6 +315,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Export\ExportResult' => 'export',
         'MarkupCarve\Carve\Export\CarveExportError' => 'export',
         'MarkupCarve\Carve\ProseMirror\MappingEntry' => 'editor',
+        'MarkupCarve\Carve\ProseMirror\Placement' => 'editor',
         'MarkupCarve\Carve\Export\FenceMarker' => 'export',
         'MarkupCarve\Carve\ProseMirror\ProseMirrorTree' => 'editor',
         'MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer' => 'editor',

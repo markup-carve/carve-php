@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\OptionErrorReason;
 use MarkupCarve\Carve\ProseMirror\Kit;
 use MarkupCarve\Carve\ProseMirror\MappingEntry;
+use MarkupCarve\Carve\ProseMirror\Placement;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -154,7 +155,7 @@ final class MappingTest extends TestCase
 
     public function testADeclaredNodeWithContentHoldsItsBlocks(): void
     {
-        $mapping = ['nodes' => ['note' => MappingEntry::declared('div', 'note', content: true)]];
+        $mapping = ['nodes' => ['note' => MappingEntry::declared(Placement::Block, 'note', content: true)]];
         $doc = [
 
             'type' => 'doc',
@@ -167,14 +168,14 @@ final class MappingTest extends TestCase
         $this->assertSame('note', (new ProseMirrorRenderer(mapping: $mapping))->renderSource($source)['content'][0]['type']);
 
         $this->expectExceptionMessage('the ProseMirror node "note" has content; map it with content: true');
-        (new ProseMirrorToCarve(mapping: ['nodes' => ['note' => MappingEntry::declared('div', 'note')]]))->convert($doc);
+        (new ProseMirrorToCarve(mapping: ['nodes' => ['note' => MappingEntry::declared(Placement::Block, 'note')]]))->convert($doc);
     }
 
     public function testAHostBlockKeepsItsPlaceOnlyWithTheCarveAttribute(): void
     {
         $source = "{.poll question=Lunch?}\n:::\n:::\n\nText.\n";
         foreach ([true => [0, 1], false => [null, 1]] as $carve => $origins) {
-            $mapping = ['nodes' => ['poll' => MappingEntry::declared('div', 'poll', ['question'], carve: (bool)$carve)]];
+            $mapping = ['nodes' => ['poll' => MappingEntry::declared(Placement::Block, 'poll', ['question'], carve: (bool)$carve)]];
             $doc = (new ProseMirrorRenderer(mapping: $mapping))->renderSource($source);
             $this->assertSame($carve ? ['$index' => 0] : null, $doc['content'][0]['attrs']['carve'] ?? null);
             $this->assertSame($origins, (new ProseMirrorToCarve(mapping: $mapping))->savedTree($doc)['origins']);
@@ -219,12 +220,11 @@ final class MappingTest extends TestCase
         return [
             'unregistered node' => [self::hostDoc(), [], 'no Carve node for the ProseMirror inline "placeholderToken"'],
             'unregistered mark' => [$mark, [], 'no Carve node for the ProseMirror mark "textStyle"'],
-            'bad node kind' => [
-                self::hostDoc(),
-                ['nodes' => ['poll' => MappingEntry::declared('section', 'x')]],
-                'mapping: the node "poll" needs',
+            'bad mark kind' => [
+                $mark,
+                ['marks' => ['textStyle' => MappingEntry::declared(Placement::Block, 'x')]],
+                'mapping: the mark "textStyle"',
             ],
-            'bad mark kind' => [$mark, ['marks' => ['textStyle' => MappingEntry::declared('div', 'x')]], 'mapping: the mark "textStyle"'],
             'span as a block' => [
                 ['type' => 'doc', 'content' => [['type' => 'placeholderToken', 'attrs' => ['name' => 'a']]]],
                 DeclaredMappings::fromFixture(self::MAPPING),
