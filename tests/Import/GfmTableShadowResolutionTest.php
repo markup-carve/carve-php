@@ -31,4 +31,18 @@ final class GfmTableShadowResolutionTest extends TestCase
         $expected = "|= T\\[^a\\|b] |\n\n[^a%7Cb]: N\n";
         self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
     }
+
+    public function testQuotedFenceKeepsLiteralLabel(): void
+    {
+        $input = "> ```\n>     [^a|b]: fake\n> ```\n\n| T[^a\\|b] |\n|---|\n";
+        $expected = "> ```\n>     [^a|b]: fake\n> ```\n\n|= T\\[^a\\|b] |\n";
+        self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
+    }
+
+    public function testRawBlockKeepsLiteralLabel(): void
+    {
+        $input = "<div>\n    [^a|b]: fake\n</div>\n\n| T[^a\\|b] |\n|---|\n";
+        $expected = "```=html\n<div>\n    [^a|b]: fake\n</div>\n```\n\n|= T\\[^a\\|b] |\n";
+        self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
+    }
 }

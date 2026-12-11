@@ -13,6 +13,13 @@ use MarkupCarve\Carve\Import\ImportResult;
  */
 final class Sink
 {
+    /**
+     * First authored GFM table note label by its folded form, shared by the source scan and HTML renderer.
+     *
+     * @var array<string, string>|null
+     */
+    public ?array $gfmTableDefinitions = null;
+
     public function restoreTableShadows(ImportResult $result): ImportResult
     {
         if ($this->tableShadowRestore === []) {

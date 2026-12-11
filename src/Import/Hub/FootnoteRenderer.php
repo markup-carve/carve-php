@@ -96,7 +96,8 @@ final class FootnoteRenderer implements NodeRendererInterface
             return $this->tableKeys[$folded];
         }
         if ($this->tableDefinitions === null) {
-            $this->tableDefinitions = GfmTableNoteLabels::of($this->sink->markdownBody);
+            $this->sink->gfmTableDefinitions ??= GfmTableNoteLabels::of($this->sink->markdownBody);
+            $this->tableDefinitions = $this->sink->gfmTableDefinitions;
             foreach ($this->tableDefinitions as $definition) {
                 $this->usedTableKeys[GfmNotes::fold($definition)] = true;
             }

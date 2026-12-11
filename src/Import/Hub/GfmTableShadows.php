@@ -32,27 +32,17 @@ final class GfmTableShadows
      */
     private array $used = [];
 
-    public function __construct(string $input)
+    /**
+     * @param string $input
+     * @param array<int, bool> $nonParagraph Lines inside code fences or raw blocks.
+     */
+    public function __construct(string $input, array $nonParagraph)
     {
         $previousParagraph = false;
         $serial = 0;
-        $fence = '';
-        $fenceSize = 0;
         foreach (explode("\n", $input) as $index => $line) {
             $content = trim($line);
-            if (preg_match('/^ {0,3}(`{3,}|~{3,})/', $line, $fenceMatch)) {
-                $run = $fenceMatch[1];
-                if ($fence === '') {
-                    $fence = $run[0];
-                    $fenceSize = strlen($run);
-                } elseif ($run[0] === $fence && strlen($run) >= $fenceSize) {
-                    $fence = '';
-                }
-                $previousParagraph = false;
-
-                continue;
-            }
-            if ($fence !== '') {
+            if (isset($nonParagraph[$index])) {
                 $previousParagraph = false;
 
                 continue;
