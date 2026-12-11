@@ -205,12 +205,6 @@ parameters:
 			path: ../../src/Import/Hub/GfmReferences.php
 
 		-
-			message: '#^Method MarkupCarve\\Carve\\Import\\Hub\\GfmTableFootnotePipes\:\:sourceContext\(\) should return array\{array\<string, bool\>, array\<int, bool\>\} but returns array\{array\<string, true\>, array\<true\>\}\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/Import/Hub/GfmTableFootnotePipes.php
-
-		-
 			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Import\\Hub\\MarkdownDialect\:\:restoreCarrier\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 1
