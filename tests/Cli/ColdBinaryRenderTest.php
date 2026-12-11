@@ -9,6 +9,33 @@ use PHPUnit\Framework\TestCase;
 
 final class ColdBinaryRenderTest extends TestCase
 {
+    public function testCommandWordTakesPrecedenceOverSameNamedFile(): void
+    {
+        $directory = sys_get_temp_dir() . '/carve-cold-' . bin2hex(random_bytes(6));
+        self::assertTrue(mkdir($directory));
+        file_put_contents($directory . '/render', "FILE\n");
+        try {
+            $process = proc_open([PHP_BINARY, dirname(__DIR__, 2) . '/bin/carve', 'render'], [
+                0 => ['pipe', 'r'],
+                1 => ['pipe', 'w'],
+                2 => ['pipe', 'w'],
+            ], $pipes, $directory);
+            self::assertIsResource($process);
+            fwrite($pipes[0], "STDIN\n");
+            fclose($pipes[0]);
+            $actual = stream_get_contents($pipes[1]);
+            $errors = stream_get_contents($pipes[2]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            self::assertSame(0, proc_close($process));
+            self::assertSame("<p>STDIN</p>\n", $actual);
+            self::assertSame('', $errors);
+        } finally {
+            unlink($directory . '/render');
+            rmdir($directory);
+        }
+    }
+
     public function testDefaultFileRenderMatchesGeneralCommand(): void
     {
         $child = tmpfile();
