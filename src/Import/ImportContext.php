@@ -187,6 +187,20 @@ final class ImportContext
         return null;
     }
 
+    private function sourceStartWithinAncestors(HtmlNode $node, int $start): bool
+    {
+        for ($parent = $node->parent; $parent !== null; $parent = $parent->parent) {
+            if ($parent->sourceStart >= 0 && $start < $parent->sourceStart) {
+                return false;
+            }
+            if ($parent->sourceEnd >= 0 && $start >= $parent->sourceEnd) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private function nextSourceStart(HtmlNode $node, int $after): ?int
     {
         if ($node->sourceStart >= $after) {
@@ -256,8 +270,11 @@ final class ImportContext
         $start = $range['start'] ?? $node->sourceStart;
         $end = $range['end'] ?? $node->sourceEnd;
         if ($start < 0 && $node->isElement()) {
-            $start = $this->firstSourceStart($node) ?? $start;
-            $end = $this->impliedEnd($node, $start) ?? $end;
+            $candidate = $this->firstSourceStart($node);
+            if ($candidate !== null && $this->sourceStartWithinAncestors($node, $candidate)) {
+                $start = $candidate;
+                $end = $this->impliedEnd($node, $start) ?? $end;
+            }
         }
         $this->diagnostics[] = new Diagnostic(
             new RecordCode(
