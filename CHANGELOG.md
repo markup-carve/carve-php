@@ -21,6 +21,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - `ProseMirror\MappingEntry::declared()` and the `MappingEntry` constructor take a `Placement` case (`Placement::Inline` or `Placement::Block`) instead of a placement string, so an invalid placement fails when the entry is built (#7270).
 - The `ListNodeMarkerBullet`, `ListNodeMarkerOrdered` and `MetadataValue*` constructors no longer take a `kind` argument, and their `withKind()` is removed. The `kind` property and the AST JSON are unchanged (#7269).
 - `Node::nodeId()` is removed; read `$node->id`.
+- `ProseMirrorToCarve::ignoredAttributes()` and `ProseMirrorTree::$ignoredAttributes` return `IgnoredAttribute` records (`path`, `nodeType`, `attribute`, `value`) instead of arrays; read `$entry->nodeType` and `$entry->value->json` instead of the former array keys (carve#8042, #7287).
 - `ProseMirror\ProseMirrorToCarve::carveTypeFor()` returns a `NodeType` case instead of a type string, and `proseMirrorNames()` maps to `NodeType` cases (carve#8042, #7287).
 - Invalid public input that used to throw `InvalidArgumentException` now throws `CarveOptionError` with the argument name and path: an empty `RecordCode`, an invalid ProseMirror document or mapping, and a mismatched prior tree path in the editor session. Catch `CarveException` or `CarveOptionError` (#7284).
 - The typed API replaces the 0.2.0 engine tree and option arrays (#6658). Every step is in UPGRADING.md and `docs/migration.md`:
