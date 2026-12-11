@@ -52,7 +52,7 @@ final class AuthoredContent
             return (string)preg_replace('/\n[ \t]+/', "\n", $trimmed);
         }
         $head = $children === [] ? null : $this->nodeRead->pos(array_values($children)[0]);
-        $firstLine = $head?->startLine ?? $this->nodeRead->pos($leaf)?->startLine ?? 1;
+        $firstLine = $head->startLine ?? $this->nodeRead->pos($leaf)->startLine ?? 1;
         $indent = '/^[ \t]{0,' . $this->contentIndent($authored, $from, $prefix, $quotes) . '}/';
         $lines = explode("\n", $trimmed);
         foreach ($lines as $index => $line) {
@@ -80,7 +80,8 @@ final class AuthoredContent
         $newline = $from === 0 ? false : strrpos($authored, "\n", $from - 1 - strlen($authored));
         $start = $newline === false ? 0 : $newline + 1;
         $leading = substr($authored, $start, $from - $start);
-        $marked = $quotes !== null && preg_match($quotes, $leading, $m) === 1 ? strlen($m[0]) : 0;
+        // The quote markers take the host indentation before them off each later line too, as of `- > `.
+        $marked = $quotes !== null && preg_match('/^.*>[ \t]?/', $leading, $m) === 1 ? strlen($m[0]) : 0;
 
         return strlen($leading) - $marked;
     }
