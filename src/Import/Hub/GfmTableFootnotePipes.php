@@ -90,7 +90,7 @@ final class GfmTableFootnotePipes
     private static function cell(string $line, array $definitions, Closure $resolves, Closure $shadowKey, Closure $spaceKey): string
     {
         // Consume complete code spans first; their bracket text must remain literal.
-        $pattern = '/(?<!\\\\)(?:\\\\\\\\)*\K(?<!`)(`+)(?!`).*?\1(?!`)|\[\^([^\]\r\n]*\\\\\|[^\]\r\n]*)\](\([^()\r\n]*\))?/';
+        $pattern = '/(?<!\\\\)(?:\\\\\\\\)*\K(?<!`)(`+)(?!`).*?\1(?!`)|(?<!\\\\)\[\^([^\]\r\n]*\\\\\|[^\]\r\n]*)\](\([^()\r\n]*\)|\[[^\]\r\n]*\])?/';
 
         return preg_replace_callback($pattern, static function (array $match) use ($definitions, $resolves, $shadowKey, $spaceKey): string {
             $label = $match[2] ?? '';
