@@ -63,6 +63,7 @@ final class DiffEngineFallbackBatchTest extends TestCase
             'quoted table break' => ["> x\n", "> |= H |\n> | X |\n"],
             'invisible footnote' => ["x\n", "x\n\n[^a]: Hidden note\n"],
             'cross reference' => ["= Long title\n\nx\n", "= Long title\n\n::: note \"t\"\n</#Long-title>\n:::\n"],
+            'reference link' => ["a [x][r]\n\n[r]: https://a.test\n", "b [x][r]\n\n[r]: https://a.test\n"],
             'task paragraph' => ["- [ ] a\n", "- [ ] a\n\n  b\n"],
             'nested task' => ["> - [ ] a\n", "> - [ ] a\n>\n>   ::: note \"t\"\n>   b\n>   :::\n>\n>   c\n"],
         ];

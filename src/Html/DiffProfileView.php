@@ -56,6 +56,8 @@ final readonly class DiffProfileView
         $out = [];
         foreach ($blocks as $block) {
             if (!HtmlRenderer::visible($block)) {
+                $out[] = $block;
+
                 continue;
             }
             if (!$this->profile->allowsBlock($block, 0)) {
