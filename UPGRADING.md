@@ -163,6 +163,7 @@ JSON. There is no alias; a sidecar or patch that still has `startByte` is refuse
 | `Carve::write($tree, null, $json)` with sidecar JSON | `Carve::write($tree, null, (new LayoutReader())->fromJson($json))` |
 | `CarveEngine::format($source)` | `format($source, ?Layout $layout = null)`, as `Carve::format()`; the same for `formatWithDiagnostics()` |
 | `CarveEngine::decodeTree($json)`, `validateTree($tree)` | an optional `?AnnotationRanges $annotations` last, as on `Carve` |
+| `labels: ['details' => ..., 'spoiler' => ...]` for the block extensions | `labels: ['carve.details' => ..., 'carve.spoilerBlock' => ...]` (EXT-162) |
 
 Before:
 
