@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Enum\ListSpacing;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Emphasis;
 use MarkupCarve\Carve\Ast\Node\Heading;
@@ -40,7 +41,7 @@ use ReflectionProperty;
 final class PlainReadbackProof
 {
     /**
-     * Declared public fields of each typed node class.
+     * Fields the closed grammar does not spell. Each node class has one allowed field list here.
      *
      * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, list<\ReflectionProperty>>
      */
@@ -48,7 +49,8 @@ final class PlainReadbackProof
 
     public function proves(Document $tree, string $source): bool
     {
-        if ($tree->astVersion !== AstVersion::CURRENT || !$this->plain($tree, ['children', 'astVersion'])) {
+        // The parser fills stages, but the writer never spells them or compares them on read-back.
+        if ($tree->astVersion !== AstVersion::CURRENT || !$this->plain($tree, ['children', 'astVersion', 'stages'])) {
             return false;
         }
         $blocks = [];
@@ -104,13 +106,27 @@ final class PlainReadbackProof
         }
         $lines = [];
         foreach ($node->children as $item) {
-            if (!$item instanceof ListItem || !$this->plain($item, ['children']) || count($item->children) !== 1) {
+            if (
+                !$item instanceof ListItem || !$this->plain($item, ['children']) || count($item->children) < 1
+                || count($item->children) > 2
+            ) {
                 return null;
             }
             $paragraph = $item->children[0];
             $text = $paragraph instanceof Paragraph ? $this->block($paragraph) : null;
             if ($text === null) {
                 return null;
+            }
+            $nested = $item->children[1] ?? null;
+            if ($nested !== null) {
+                if (!$nested instanceof ListNode) {
+                    return null;
+                }
+                $nestedText = $this->list($nested);
+                if ($nestedText === null) {
+                    return null;
+                }
+                $text .= "\n  " . str_replace("\n", "\n  ", $nestedText);
             }
             $lines[] = '- ' . $text;
         }
@@ -168,7 +184,7 @@ final class PlainReadbackProof
                 return null;
             }
             $text = $this->inlines($paragraph->children);
-            if (!$this->safeLead($text)) {
+            if (!$this->safeCell($text)) {
                 return null;
             }
             $cells[] = ($header ? '|= ' : '| ') . $text . ' ';
@@ -214,6 +230,10 @@ final class PlainReadbackProof
             return $this->plain($node, ['value']) && preg_match('/\A[A-Za-z0-9 ,]+\z/D', $node->value) === 1
                 ? $node->value : null;
         }
+        if ($node instanceof Code) {
+            return $this->plain($node, ['value']) && preg_match('/\A[A-Za-z0-9]+\z/D', $node->value) === 1
+                ? '`' . $node->value . '`' : null;
+        }
         if ($node instanceof Strong || $node instanceof Emphasis) {
             if (!$this->plain($node, ['children'])) {
                 return null;
@@ -246,19 +266,25 @@ final class PlainReadbackProof
         return $text !== null && ctype_alpha($text[0]) && !str_ends_with($text, ' ');
     }
 
+    private function safeCell(?string $text): bool
+    {
+        return $text !== null && !str_ends_with($text, ' ')
+            && (ctype_alnum($text[0]) || preg_match('/\A(?:\*[A-Za-z0-9]+\*|`[A-Za-z0-9]+`)\z/D', $text) === 1);
+    }
+
     /**
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param list<string> $fields The only non-null fields this closed grammar reads.
      */
     private function plain(Node $node, array $fields): bool
     {
-        $class = $node::class;
-        $this->properties[$class] ??= (new ReflectionClass($class))->getProperties(ReflectionProperty::IS_PUBLIC);
-        foreach ($this->properties[$class] as $property) {
-            if (
-                !in_array($property->getName(), $fields, true)
-                && (!$property->isInitialized($node) || $property->getValue($node) !== null)
-            ) {
+        $key = $node::class;
+        $this->properties[$key] ??= array_values(array_filter(
+            (new ReflectionClass($node))->getProperties(ReflectionProperty::IS_PUBLIC),
+            static fn (ReflectionProperty $property): bool => !in_array($property->getName(), $fields, true),
+        ));
+        foreach ($this->properties[$key] as $property) {
+            if (!$property->isInitialized($node) || $property->getValue($node) !== null) {
                 return false;
             }
         }
