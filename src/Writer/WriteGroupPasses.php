@@ -235,7 +235,9 @@ trait WriteGroupPasses
             // A control comment reads the lines of the whole source around it (`ControlLines::keepAbove()`).
             $key = str_contains($text, 'carve-lint-')
                 ? null
-                : md5(serialize([$this->nodeRead->childList($sub), $this->facts($subLayout), $subSeed, $text]));
+                : md5(serialize([
+                    $this->text->nodeKeys->inputs($this->nodeRead->childList($sub)), $this->facts($subLayout), $subSeed, $text,
+                ]));
             $form = $key !== null && array_key_exists($key, $forms)
                 ? $forms[$key]
                 : $this->groupRepair($sub, $subLayout, $options, $subSeed, $text);

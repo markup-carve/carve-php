@@ -48,8 +48,8 @@ final class LayoutDecoder
      */
     private const PLAIN = [
         'path' => true,
-        'startByte' => true,
-        'endByte' => true,
+        'startOffset' => true,
+        'endOffset' => true,
         'bare' => true,
         'contentColumn' => true,
         'continuationLines' => true,

@@ -95,7 +95,7 @@ final class PlanSession
         if ($this->entries === null) {
             return $write();
         }
-        $key = self::key([$inputs, $this->text->writeState()]);
+        $key = self::key([$inputs, $this->text->writeState()], $this->text->nodeKeys);
         $entry = $this->entries[$kind][$key] ?? null;
         if ($entry !== null) {
             unset($this->entries[$kind][$key]);
@@ -130,7 +130,7 @@ final class PlanSession
         if ($this->entries === null) {
             return $run();
         }
-        $key = self::key([$inputs, $this->text->writeState()]);
+        $key = self::key([$inputs, $this->text->writeState()], $this->text->nodeKeys);
         $kept = $this->entries['probe'][$key] ?? null;
         if ($kept !== null && is_array($kept[0]) && is_int($kept[0][1] ?? null) && $kept[0][1] <= $budget) {
             if ($kept[1] !== null) {
@@ -163,7 +163,7 @@ final class PlanSession
         if ($this->entries === null) {
             return $read();
         }
-        $key = self::key($inputs);
+        $key = self::key($inputs, $this->text->nodeKeys);
         if (isset($this->entries[$kind][$key])) {
             return $this->entries[$kind][$key][0];
         }
@@ -228,11 +228,12 @@ final class PlanSession
      * An extension registered with closures is keyed by the identity of its objects, which live as long as the write.
      *
      * @param array<mixed> $inputs
+     * @param \MarkupCarve\Carve\Writer\NodeKeys $keys
      */
-    public static function key(array $inputs): string
+    public static function key(array $inputs, NodeKeys $keys): string
     {
         try {
-            return hash('xxh128', serialize($inputs));
+            return hash('xxh128', serialize($keys->inputs($inputs)));
         } catch (Exception) {
             return hash('xxh128', serialize(self::objectIds($inputs)));
         }

@@ -507,7 +507,9 @@ trait WriteLossAndStandaloneChecks
             $authored = $this->authoredGroup($subLayout);
             $key = str_contains($text, 'carve-lint-')
                 ? null
-                : md5(serialize([$this->nodeRead->childList($sub), $this->facts($subLayout), $text, $authored]));
+                : md5(serialize([
+                    $this->text->nodeKeys->inputs($this->nodeRead->childList($sub)), $this->facts($subLayout), $text, $authored,
+                ]));
             $groupParsed = $parsed && $authored !== null ? $authored . "\n" : null;
             $verbatim = $this->verbatimLayout === null ? null : $this->remapRange($this->verbatimLayout, $verbatimIndex, $first, $last);
             $form = $key !== null && array_key_exists($key, $forms)
