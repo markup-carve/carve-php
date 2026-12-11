@@ -38,7 +38,7 @@ final class TreeReaderArrayTest extends TestCase
     public function testAcceptedTreeMatchesJsonReader(string $json): void
     {
         $tree = self::rootArray($json);
-        self::assertSame(Carve::encodeTree(TreeReader::document($json)), Carve::encodeTree(TreeReader::documentFromArray($tree)));
+        self::assertSame(Carve::encodeTree(TreeReader::document($json)), Carve::encodeTree((new TreeReader())->documentFromArray($tree)));
     }
 
     #[DataProvider('refused')]
@@ -51,7 +51,7 @@ final class TreeReaderArrayTest extends TestCase
         }
         $tree = self::rootArray($json);
         try {
-            TreeReader::documentFromArray($tree);
+            (new TreeReader())->documentFromArray($tree);
             self::fail('Decoded reader accepted a refused tree');
         } catch (CarveTreeError $error) {
             self::assertSame(
@@ -59,6 +59,28 @@ final class TreeReaderArrayTest extends TestCase
                 [$error::class, $error->reason, $error->path, $error->getMessage()],
             );
         }
+    }
+
+    public function testDerivedTextBudgetMatchesTheJsonReader(): void
+    {
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'srcByteLength' => 1,
+            'children' => [[
+                'type' => 'paragraph',
+                'children' => [
+                    ['type' => 'abbreviation', 'key' => 'A', 'namespace' => 'abbr', 'expansion' => str_repeat('e', 600000)],
+                    ['type' => 'abbreviation', 'key' => 'B', 'namespace' => 'abbr', 'expansion' => str_repeat('e', 600000)],
+                ],
+            ]],
+        ];
+        $json = Kit::encode($tree);
+
+        self::assertSame(
+            Carve::encodeTree(TreeReader::document($json)),
+            Carve::encodeTree((new TreeReader())->documentFromArray($tree)),
+        );
     }
 
     /**

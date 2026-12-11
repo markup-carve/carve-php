@@ -21,11 +21,38 @@ use function strlen;
 /**
  * Internal engine type.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ *
  * @internal
  */
 final class TreeReader
 {
     use TreeReaderChecks;
+
+    /**
+     * @var array<string, true>
+     */
+    private const DOCUMENT_TYPE = ['document' => true];
+
+    /**
+     * @var array<string, true>
+     */
+    private const FULL_READER_TYPES = ['abbreviation' => true, 'block_extension' => true, 'inline_extension' => true];
+
+    /**
+     * @var array<string, true>
+     */
+    private const TABLE_TYPE = ['table' => true];
+
+    /**
+     * @var array<string, true>
+     */
+    private const TABLE_GROUP_TYPES = ['table_head' => true, 'table_body' => true, 'table_foot' => true];
+
+    /**
+     * @var array<string, true>
+     */
+    private const TABLE_CELL_TYPE = ['table_cell' => true];
 
     /**
      * C2-A-171: three JSON levels per tree level at most (object, slot list, a wrapper such as `caption`), for the document and
@@ -132,25 +159,25 @@ final class TreeReader
      * Read an already decoded AST tree from an internal producer. The input is consumed as its JSON object shape is
      * assembled, then passed through the same schema and semantic checks as `document()`.
      *
-     * @param-out array<array-key, mixed> $tree
+     * @param-out array<array-key, DecodedValue> $tree
      *
-     * @param array<string, mixed> $tree
-     * @param array<string, mixed> $options
+     * @param array<string, DecodedValue> $tree
+     * @param array<string, DecodedValue> $options
      */
-    public static function documentFromArray(array &$tree, array $options = []): Document
+    public function documentFromArray(array &$tree, array $options = []): Document
     {
         if (
-            ($tree['type'] ?? null) !== 'document' || isset($tree['extensions'])
-            || array_key_exists('annotations', $options) || TreeDepth::exceeds($tree)
+            !is_string($tree['type'] ?? null) || !isset(self::DOCUMENT_TYPE[$tree['type']])
+            || isset($tree['extensions']) || $options !== [] || TreeDepth::exceeds($tree)
         ) {
-            return self::decodedDocumentFromArray($tree, $options);
+            return $this->decodedDocumentFromArray($tree, $options);
         }
         $headers = new HeaderReferences();
         $annotationIds = [];
         $resourceReferences = 0;
         $needsIdentityCheck = false;
-        $extensions = false;
-        $visit = static function (
+        $needsFullReader = false;
+        $visit = function (
             stdClass $node,
             string $path,
         ) use (
@@ -158,14 +185,14 @@ final class TreeReader
             &$annotationIds,
             &$resourceReferences,
             &$needsIdentityCheck,
-            &$extensions,
+            &$needsFullReader,
         ): void {
-            $type = $node->type ?? '';
-            if (self::checkSimpleNode($node, $type, $path)) {
+            $type = is_string($node->type ?? null) ? $node->type : '';
+            if ($this->checkSimpleNode($node, $type, $path)) {
                 return;
             }
-            $view = self::nodeView($node);
-            $extensions = $extensions || $type === 'block_extension' || $type === 'inline_extension';
+            $view = $this->nodeView($node);
+            $needsFullReader = $needsFullReader || isset(self::FULL_READER_TYPES[$type]);
             self::checkNode($view, $path, []);
             self::checkBounds($view, $path, $resourceReferences);
             $headers->add($view, $path);
@@ -176,10 +203,10 @@ final class TreeReader
             $valid = (new FastTreeValidator(self::schema()))->validArray($tree, $visit);
             $headers->check();
         } catch (CarveTreeError) {
-            return self::decodedDocumentFromArray($tree, $options);
+            return $this->decodedDocumentFromArray($tree, $options);
         }
-        if (!$valid || $needsIdentityCheck || $extensions) {
-            return self::decodedDocumentFromArray($tree, $options);
+        if (!$valid || $needsIdentityCheck || $needsFullReader) {
+            return $this->decodedDocumentFromArray($tree, $options);
         }
 
         return TypedTree::consumeArray($tree);
@@ -226,19 +253,19 @@ final class TreeReader
         'cell_paragraph' => true,
     ];
 
-    private static function checkSimpleNode(stdClass $node, string $type, string $path): bool
+    private function checkSimpleNode(stdClass $node, string $type, string $path): bool
     {
         if (!isset(self::SIMPLE_FIELDS[$type]) || count(get_object_vars($node)) !== self::SIMPLE_FIELDS[$type]) {
             return false;
         }
-        if (isset(self::SIMPLE_SNIPPET_LISTS[$type])) {
+        if (isset(self::SIMPLE_SNIPPET_LISTS[$type]) && is_array($node->children ?? null)) {
             self::useModes($node->children, $path . '/children', isset(self::BLOCK_CHILDREN[$type]));
         }
-        if ($type === 'table') {
+        if (isset(self::TABLE_TYPE[$type])) {
             self::groupOrder($node, $path);
-        } elseif (in_array($type, ['table_head', 'table_body', 'table_foot'], true)) {
+        } elseif (isset(self::TABLE_GROUP_TYPES[$type])) {
             (new TableSpanCheck())->check($node, $path);
-        } elseif ($type === 'table_cell') {
+        } elseif (isset(self::TABLE_CELL_TYPE[$type])) {
             self::cellChildren($node, $path);
         }
 
@@ -249,12 +276,12 @@ final class TreeReader
      * The value objects a node's semantic checks inspect, in the reader's decoded-object form. Child lists stay as
      * arrays; the schema traversal calls this once for each child node.
      */
-    private static function nodeView(stdClass $node): stdClass
+    private function nodeView(stdClass $node): stdClass
     {
         $view = clone $node;
         foreach (['attrs', 'data', 'props', 'metadata', 'options', 'source', 'slots', 'payload'] as $name) {
             if (is_array($view->{$name} ?? null)) {
-                $view->{$name} = self::valueView($view->{$name});
+                $view->{$name} = $this->valueView($view->{$name});
             }
         }
 
@@ -262,18 +289,23 @@ final class TreeReader
     }
 
     /**
-     * @param array<array-key, mixed> $value
+     * @param array<array-key, DecodedValue> $value
      *
-     * @return \stdClass|list<mixed>
+     * @return \stdClass|list<DecodedValue>
      */
-    private static function valueView(array $value): stdClass|array
+    private function valueView(array $value): stdClass|array
     {
         if (array_is_list($value)) {
-            return array_map(static fn (mixed $item): mixed => is_array($item) ? self::valueView($item) : $item, $value);
+            $out = [];
+            foreach ($value as $item) {
+                $out[] = is_array($item) ? $this->valueView($item) : $item;
+            }
+
+            return $out;
         }
         $out = new stdClass();
         foreach ($value as $key => $item) {
-            $out->{$key} = is_array($item) ? self::valueView($item) : $item;
+            $out->{$key} = is_array($item) ? $this->valueView($item) : $item;
         }
 
         return $out;
@@ -282,16 +314,16 @@ final class TreeReader
     /**
      * The shared reader path for a producer shape needing object identity or the schema's general validator.
      *
-     * @param-out array<array-key, mixed> $tree
+     * @param-out array<array-key, DecodedValue> $tree
      *
-     * @param array<string, mixed> $tree
-     * @param array<string, mixed> $options
+     * @param array<string, DecodedValue> $tree
+     * @param array<string, DecodedValue> $options
      *
      * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
-    private static function decodedDocumentFromArray(array &$tree, array $options): Document
+    private function decodedDocumentFromArray(array &$tree, array $options): Document
     {
-        $decoded = self::decodedArray($tree);
+        $decoded = $this->decodedArray($tree);
         if (!$decoded instanceof stdClass) {
             throw new CarveTreeError('', TreeErrorReason::NotATree, 'not a tree');
         }
@@ -304,13 +336,13 @@ final class TreeReader
      * Convert the bridge's PHP values to the objects and lists that JSON decoding would produce. Consume arrays to
      * keep the input and checked tree from being retained together.
      *
-     * @param-out array<array-key, mixed> $value
+     * @param-out array<array-key, DecodedValue> $value
      *
-     * @param array<array-key, mixed> $value
+     * @param array<array-key, DecodedValue> $value
      *
-     * @return \stdClass|list<mixed>
+     * @return \stdClass|list<DecodedValue>
      */
-    private static function decodedArray(array &$value): stdClass|array
+    private function decodedArray(array &$value): stdClass|array
     {
         $list = array_is_list($value);
         if ($list) {
@@ -318,28 +350,33 @@ final class TreeReader
             foreach (array_keys($value) as $key) {
                 $item = $value[$key];
                 unset($value[$key]);
-                $out[] = self::decodedItem($item);
+                $out[] = $this->decodedItem($item);
             }
         } else {
             $out = new stdClass();
             foreach (array_keys($value) as $key) {
                 $item = $value[$key];
                 unset($value[$key]);
-                $out->{$key} = self::decodedItem($item);
+                $out->{$key} = $this->decodedItem($item);
             }
         }
 
         return $out;
     }
 
-    private static function decodedItem(mixed $item): mixed
+    /**
+     * @param DecodedValue $item
+     *
+     * @return DecodedValue
+     */
+    private function decodedItem($item)
     {
         if (is_array($item)) {
-            return self::decodedArray($item);
+            return $this->decodedArray($item);
         }
         if ($item instanceof stdClass) {
             foreach (get_object_vars($item) as $key => $value) {
-                $item->{$key} = self::decodedItem($value);
+                $item->{$key} = $this->decodedItem($value);
             }
         }
 

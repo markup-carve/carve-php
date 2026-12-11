@@ -19,9 +19,20 @@ use function is_string;
  * Internal engine type.
  *
  * @internal
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  */
 final class FastTreeValidator
 {
+    /**
+     * @var array<string, true>
+     */
+    private const DOCUMENT_TYPE = ['document' => true];
+
+    /**
+     * @var array<string, true>
+     */
+    private const ROLE_PARAGRAPH = ['paragraph' => true];
+
     /**
      * These node definitions require only `type` and `children`. A paragraph's conditional role rule does not apply
      * when it has only those fields.
@@ -79,12 +90,12 @@ final class FastTreeValidator
      * The same schema fast path for an internal tree producer that already has the JSON object in PHP array form.
      * A value requiring the general validator is converted only for that rule.
      *
-     * @param array<string, mixed> $value
+     * @param array<string, DecodedValue> $value
      * @param \Closure|null $visit
      */
     public function validArray(array $value, ?Closure $visit = null): bool
     {
-        if (($value['type'] ?? null) !== 'document') {
+        if (!is_string($value['type'] ?? null) || !isset(self::DOCUMENT_TYPE[$value['type']])) {
             return false;
         }
         $this->arrayVisit = $visit;
@@ -107,7 +118,7 @@ final class FastTreeValidator
     }
 
     /**
-     * @param \stdClass|array<array-key, mixed> $node
+     * @param \stdClass|array<array-key, DecodedValue> $node
      * @param string $path
      */
     private function node(stdClass|array $node, string $path = ''): bool
@@ -126,6 +137,9 @@ final class FastTreeValidator
             return false;
         }
         $definition = $this->schema->{'$defs'}->{$type};
+        if (!$definition instanceof stdClass) {
+            return false;
+        }
         if (($definition->properties->type->const ?? null) !== $type) {
             return false;
         }
@@ -142,11 +156,17 @@ final class FastTreeValidator
 
     private function simpleChildren(stdClass $node, stdClass $definition, string $path): ?bool
     {
-        if (!isset(self::CHILDREN_ONLY[$node->type]) || count(get_object_vars($node)) !== 2 || !isset($node->children)) {
+        if (
+            !is_string($node->type ?? null) || !isset(self::CHILDREN_ONLY[$node->type])
+            || count(get_object_vars($node)) !== 2 || !isset($node->children)
+        ) {
             return null;
         }
 
-        return $this->property($node->children, $definition->properties->children, $path . '/children');
+        $properties = $definition->properties ?? null;
+        $rule = $properties instanceof stdClass ? $properties->children ?? null : null;
+
+        return $rule instanceof stdClass ? $this->property($node->children, $rule, $path . '/children') : false;
     }
 
     private function plainText(stdClass $node): bool
@@ -192,7 +212,7 @@ final class FastTreeValidator
                         return false;
                     }
                 }
-            } elseif (!$this->property($item, $rule, $path . '/' . $name)) {
+            } elseif (!$rule instanceof stdClass || !$this->property($item, $rule, $path . '/' . $name)) {
                 return false;
             }
         }
@@ -228,10 +248,13 @@ final class FastTreeValidator
     {
         // A role paragraph's conditional schema inspects its children. The common paragraph without a role only
         // needs its scalar condition, so avoid materializing children for it.
-        if (isset($value->role) && ($value->type ?? null) === 'paragraph') {
+        if (isset($value->role) && is_string($value->type ?? null) && isset(self::ROLE_PARAGRAPH[$value->type])) {
             $value = $this->decodedObject(get_object_vars($value));
         }
         foreach ($schema->allOf ?? [] as $rule) {
+            if (!$rule instanceof stdClass) {
+                return false;
+            }
             if ($this->unmetCondition($value, $rule)) {
                 continue;
             }
@@ -248,11 +271,12 @@ final class FastTreeValidator
 
     private function unmetCondition(stdClass $value, stdClass $rule): bool
     {
-        if (!isset($rule->if->required) || isset($rule->else)) {
+        $condition = $rule->if ?? null;
+        if (!$condition instanceof stdClass || !is_array($condition->required ?? null) || isset($rule->else)) {
             return false;
         }
-        foreach ($rule->if->required as $name) {
-            if (!property_exists($value, $name)) {
+        foreach ($condition->required as $name) {
+            if (is_string($name) && !property_exists($value, $name)) {
                 return true;
             }
         }
@@ -263,7 +287,7 @@ final class FastTreeValidator
     private function property(mixed $value, stdClass $rule, string $path = ''): bool
     {
         if (($rule->type ?? null) === 'array' && isset($rule->items)) {
-            $types = $this->nodeTypes($rule->items);
+            $types = $rule->items instanceof stdClass ? $this->nodeTypes($rule->items) : null;
             if ($types !== null) {
                 if (
                     !is_array($value) || (isset($rule->minItems) && count($value) < $rule->minItems)
@@ -296,7 +320,7 @@ final class FastTreeValidator
     }
 
     /**
-     * @param \stdClass|array<array-key, mixed> $item
+     * @param \stdClass|array<array-key, DecodedValue> $item
      * @param array<string, true> $types
      * @param \stdClass $rule
      * @param string $path
@@ -310,21 +334,26 @@ final class FastTreeValidator
     }
 
     /**
-     * @param array<array-key, mixed> $value
+     * @param array<array-key, DecodedValue> $value
      *
-     * @return \stdClass|list<mixed>
+     * @return \stdClass|list<DecodedValue>
      */
     private function decodedCopy(array $value): stdClass|array
     {
         if (array_is_list($value)) {
-            return array_map(fn (mixed $item): mixed => is_array($item) ? $this->decodedCopy($item) : $item, $value);
+            $out = [];
+            foreach ($value as $item) {
+                $out[] = is_array($item) ? $this->decodedCopy($item) : $item;
+            }
+
+            return $out;
         }
 
         return $this->decodedObject($value);
     }
 
     /**
-     * @param array<array-key, mixed> $value
+     * @param array<array-key, DecodedValue> $value
      */
     private function decodedObject(array $value): stdClass
     {
@@ -393,7 +422,13 @@ final class FastTreeValidator
         }
         $branches = $items->oneOf ?? [$items];
         $types = [];
+        if (!is_array($branches)) {
+            return $this->nodeLists[$id] = null;
+        }
         foreach ($branches as $branch) {
+            if (!$branch instanceof stdClass) {
+                return $this->nodeLists[$id] = null;
+            }
             $ref = $branch->{'$ref'} ?? null;
             if (!is_string($ref) || !str_starts_with($ref, '#/$defs/')) {
                 return $this->nodeLists[$id] = null;

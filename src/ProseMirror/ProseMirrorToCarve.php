@@ -32,6 +32,7 @@ use WeakMap;
  * Carve node in the kit or the `mapping` option is an error, not a skip.
  *
  * @phpstan-type CallbackTree array<array-key, mixed>
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  */
 final class ProseMirrorToCarve
 {
@@ -385,13 +386,13 @@ final class ProseMirrorToCarve
     }
 
     /**
-     * @param-out array<array-key, mixed> $tree
+     * @param-out array<array-key, DecodedValue> $tree
      *
      * @param array<string, mixed> $tree Consumed into the checked readonly document.
      */
     private function read(array &$tree): Document
     {
-        return TreeReader::documentFromArray($tree);
+        return (new TreeReader())->documentFromArray($tree);
     }
 
     /**
