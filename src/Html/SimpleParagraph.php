@@ -32,7 +32,8 @@ final class SimpleParagraph
             return null;
         }
         $html = str_starts_with($text, '$`') ? $this->math($text)
-            : (str_contains($text, '`') ? $this->code($text) : $this->literal($text));
+            : (str_contains($text, '`') ? $this->code($text)
+                : (strpbrk($text, "\"'") === false ? $this->literal($text) : $this->quotes($text)));
 
         return $html === null ? null : '<p>' . $html . '</p>';
     }
@@ -138,6 +139,35 @@ final class SimpleParagraph
             }
             $html .= '<span class="math inline" role="math">\\(' . Escape::text($value) . '\\)</span>';
             $i = $close + 1;
+        }
+
+        return $html;
+    }
+
+    private function quotes(string $text): ?string
+    {
+        if (preg_match('~\A[\p{L}\p{M}\p{N} "\']+\z~u', $text) !== 1) {
+            return null;
+        }
+        $onlyQuotes = preg_match('~\A[ "\']+\z~', $text) === 1;
+        $chars = preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY);
+        if ($chars === false) {
+            return null;
+        }
+        $html = '';
+        $previous = '';
+        foreach ($chars as $char) {
+            if ($char === '"' || $char === "'") {
+                if (!$onlyQuotes && ($previous === '"' || $previous === "'")) {
+                    return null;
+                }
+                $close = !$onlyQuotes && $previous !== ''
+                    && preg_match('~[\p{L}\p{M}\p{N}]~u', $previous) === 1;
+                $html .= $char === '"' ? ($close ? '”' : '“') : ($close ? '’' : '‘');
+            } else {
+                $html .= Escape::text($char);
+            }
+            $previous = $char;
         }
 
         return $html;

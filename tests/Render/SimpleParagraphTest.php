@@ -31,6 +31,8 @@ final class SimpleParagraphTest extends TestCase
             'unclosed caret braces' => ["^{^{^{ x\n"],
             'attribute groups without a host' => ["{.a}{#x}{.b}\n"],
             'simple inline math spans' => ['$`x`$`é`$`$`' . "\n"],
+            'open quote runs' => ["\"'\"'\"'\n"],
+            'ordinary quoted words' => ["\"a\" 'b'\n"],
             'code with other backtick runs' => ["`a``b` `` x ` y ``\n"],
         ];
     }
@@ -62,6 +64,7 @@ final class SimpleParagraphTest extends TestCase
             'unclosed code fence' => ["```\n"],
             'empty math span' => ['$``' . "\n"],
             'display math span' => ['$$`x`' . "\n"],
+            'nested closing quotes' => ["\"'a'\"\n"],
         ];
     }
 
