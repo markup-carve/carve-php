@@ -373,11 +373,26 @@ final class SourceLocations
      */
     private static function assignNodes(array $nodes, array &$positions, array $tokens, SourceAnchorMatches $anchors): void
     {
-        if (count($nodes) > 1 && self::hasSourceInversion($nodes, $positions, $tokens)) {
-            usort($nodes, static function (HtmlNode $a, HtmlNode $b) use ($positions, $tokens): int {
-                return $tokens[$a->tag()][4 * ($positions[$a->tag()] ?? 0)]
-                    <=> $tokens[$b->tag()][4 * ($positions[$b->tag()] ?? 0)];
-            });
+        if (count($nodes) > 1) {
+            $previous = -1;
+            $inverted = false;
+            $unique = true;
+            foreach ($nodes as $node) {
+                $tag = $node->tag();
+                if (count($tokens[$tag] ?? []) !== 4 || ($positions[$tag] ?? 0) !== 0) {
+                    $unique = false;
+
+                    break;
+                }
+                $start = $tokens[$tag][0];
+                $inverted = $inverted || $start < $previous;
+                $previous = $start;
+            }
+            if ($unique && $inverted) {
+                usort($nodes, static function (HtmlNode $a, HtmlNode $b) use ($tokens): int {
+                    return $tokens[$a->tag()][0] <=> $tokens[$b->tag()][0];
+                });
+            }
         }
         foreach ($nodes as $node) {
             $tag = $node->tag();
@@ -401,27 +416,6 @@ final class SourceLocations
                 self::assignNodes($node->content, $positions, $tokens, $anchors);
             }
         }
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $nodes
-     * @param array<string, int> $positions
-     * @param array<string, array<int, int>> $tokens
-     */
-    private static function hasSourceInversion(array $nodes, array $positions, array $tokens): bool
-    {
-        $previous = -1;
-        $inverted = false;
-        foreach ($nodes as $node) {
-            $start = $tokens[$node->tag()][4 * ($positions[$node->tag()] ?? 0)] ?? null;
-            if ($start === null) {
-                return false;
-            }
-            $inverted = $inverted || $start < $previous;
-            $previous = $start;
-        }
-
-        return $inverted;
     }
 
     /**
