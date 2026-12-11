@@ -73,4 +73,18 @@ final class GfmTableShadowResolutionTest extends TestCase
         $expected = "|= T[^x y\\|z] |\n\n[^x%20y%7Cz]: Encoded.\n\n[^x y\\|z]: Space.\n";
         self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
     }
+
+    public function testExplicitLinkContainingNoteShapeRemainsALink(): void
+    {
+        $input = "| [^a\\|b](/url) |\n|---|\n";
+        $expected = "|= [\\^a\\|b](/url) |\n";
+        self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
+    }
+
+    public function testEncodedAndEscapedCollisionsKeepRawDefinitionBody(): void
+    {
+        $input = "[^x%20y%7Cz]: Encoded.\n\n[^x y\\|z]: Escaped.\n\n[^x y|z]: Space.\n\n| T[^x y\\|z] |\n|---|\n";
+        $expected = "|= T[^x%20y%7Cz-2] |\n\n[^x%20y%7Cz]: Encoded.\n\n[^x%20y%7Cz-2]: Space.\n";
+        self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
+    }
 }

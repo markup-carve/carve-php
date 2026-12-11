@@ -46,7 +46,9 @@ final class GfmTableSpaceLabels
             ) {
                 $folded = GfmNotes::fold($match[2]);
                 $labels[$folded] ??= $match[2];
-                $this->definitions[$index] = $match[2];
+                if (!str_contains($match[2], '\\|')) {
+                    $this->definitions[$index] = $match[2];
+                }
             }
             $previous = $line;
         }
@@ -58,7 +60,7 @@ final class GfmTableSpaceLabels
             if (!str_contains($label, '|') || preg_match('/[ \t]/', $label) !== 1) {
                 continue;
             }
-            $encoded = rawurlencode($label);
+            $encoded = strtr(rawurlencode($label), ['%21' => '!', '%27' => "'", '%28' => '(', '%29' => ')', '%2A' => '*']);
             $key = $encoded;
             for ($suffix = 2; isset($taken[GfmNotes::fold($key)]); $suffix++) {
                 $key = $encoded . '-' . $suffix;
@@ -66,7 +68,8 @@ final class GfmTableSpaceLabels
             $taken[GfmNotes::fold($key)] = true;
             $this->keys[$folded] = $key;
             if ($key !== $encoded) {
-                $this->outputKeys[$key] = str_replace('|', '\\|', $label);
+                $escaped = str_replace('|', '\\|', $label);
+                $this->outputKeys[$key] = isset($taken[GfmNotes::fold($escaped)]) ? $key : $escaped;
             }
         }
     }
