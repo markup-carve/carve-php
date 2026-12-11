@@ -38,12 +38,15 @@ final class Unheld
             return;
         }
         $candidate = $writer->marked($this->c->w, $this->c->w->group);
-        $spelling = $candidate['source'];
+        $spelling = $candidate['source'] ?? null;
+        if (!is_string($spelling)) {
+            return;
+        }
         $shift = $source === $spelling ? 0 : (substr($source, 1) === $spelling ? 1 : -1);
         if ($shift < 0) {
             return;
         }
-        $this->reportMarked($block, $parsed, $stop, $source, $candidate, $shift);
+        $this->reportMarked($block, $parsed, $stop, $source, $spelling, $candidate, $shift);
     }
 
     /**
@@ -71,11 +74,19 @@ final class Unheld
      * @param \MarkupCarve\Carve\Writer\Check\Node $parsed
      * @param \MarkupCarve\Carve\Writer\Check\Node|null $stop
      * @param string $source
+     * @param string $spelling The marked spelling of the candidate.
      * @param array<string, mixed> $candidate
      * @param int $shift
      */
-    private function reportMarked(Node $block, Node $parsed, ?Node $stop, string $source, array $candidate, int $shift): void
-    {
+    private function reportMarked(
+        Node $block,
+        Node $parsed,
+        ?Node $stop,
+        string $source,
+        string $spelling,
+        array $candidate,
+        int $shift,
+    ): void {
         [$ranges, $types] = $this->traced($candidate);
         if ($ranges === null) {
             return;
@@ -89,7 +100,7 @@ final class Unheld
         // C2-W-088 Stage B: every construct of the block is reported, also before and behind the stop.
         $behind = $stageB ? 0 : $span[1] + $shift;
         // As carve-js maps the written content of the block alone: no other block's text lies in its span.
-        $texts = $this->writtenTexts([$block], $ranges, $rebase, $shift);
+        $texts = $this->writtenTexts([$block], $ranges, $rebase, $shift, $spelling);
         $held = is_string($candidate['compactNodes'] ?? null) ? $candidate['compactNodes'] : '';
         $pending = array_reverse($parsed->children());
         $offsets = [];
@@ -232,32 +243,61 @@ final class Unheld
      * @param array<string, array{int, int}> $ranges
      * @param \Closure(string): string $rebase
      * @param int $shift
+     * @param string $spelling The marked spelling, without the optional leading read-back blank.
      *
      * @return list<array{\MarkupCarve\Carve\Writer\Check\Node, \MarkupCarve\Carve\Writer\Check\Node, int, int}>
      */
-    private function writtenTexts(array $group, array $ranges, Closure $rebase, int $shift): array
+    private function writtenTexts(array $group, array $ranges, Closure $rebase, int $shift, string $spelling): array
     {
         $texts = [];
         $pending = [];
         foreach ($group as $node) {
-            $pending[] = [$node, $node];
+            $pending[] = [$node, $node, $ranges[$rebase($node->path)] ?? null];
         }
         while (($item = array_pop($pending)) !== null) {
-            [$node, $owner] = $item;
-            $range = $ranges[$rebase($node->path)] ?? null;
+            [$node, $owner, $range] = $item;
             if ($node->kind === NodeType::Text && $range !== null) {
                 $texts[] = [$node, $owner, $range[0] + $shift, $range[1] + $shift];
             }
             // C2-A-175: as in carve-js `mapWritten`, ruby pair text is no text of the map.
             foreach ($node->kind === NodeType::Ruby ? [] : $node->slotLists() as $children) {
+                $at = $range[0] ?? 0;
+                $end = $range[1] ?? strlen($spelling);
                 foreach ($this->mappedChildren($children, $ranges, $rebase) as $child) {
-                    $pending[] = [$child, $node];
+                    $actual = $ranges[$rebase($child->path)] ?? null;
+                    $mapped = $actual === null ? null : $this->mapRange($spelling, $actual, $at, $end);
+                    $pending[] = [$child, $node, $mapped];
+                    if ($mapped !== null) {
+                        $at = $mapped[1];
+                    }
                 }
             }
         }
         usort($texts, static fn (array $a, array $b): int => $a[2] <=> $b[2]);
 
         return $texts;
+    }
+
+    /**
+     * The earliest spelling of a child inside its parent's mapped range. A paired mark can spell the same bytes as the
+     * start of its text, so the comparison's written-content map must find that earlier occurrence too (C2-W-088).
+     *
+     * @param string $spelling
+     * @param array{int, int} $actual
+     * @param int $at
+     * @param int $end
+     *
+     * @return array{int, int}
+     */
+    private function mapRange(string $spelling, array $actual, int $at, int $end): array
+    {
+        $length = $actual[1] - $actual[0];
+        if ($length === 0) {
+            return $actual;
+        }
+        $found = strpos($spelling, substr($spelling, $actual[0], $length), $at);
+
+        return $found !== false && $found + $length <= $end ? [$found, $found + $length] : $actual;
     }
 
     /**
