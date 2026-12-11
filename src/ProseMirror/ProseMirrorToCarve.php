@@ -256,6 +256,9 @@ final class ProseMirrorToCarve
         $this->withRoles($tree);
         $document = $this->readonly($tree);
         if ($document !== null) {
+            // Released before the write, so the writer does not run next to the array tree.
+            $tree = [];
+
             return Carve::write($document, $options);
         }
         $written = $this->unholdable($tree, $options);
@@ -278,8 +281,12 @@ final class ProseMirrorToCarve
         $tree = $this->saved($doc)['tree'];
         $this->withRoles($tree);
         $document = $this->readonly($tree);
+        if ($document === null) {
+            return $this->unholdable($tree, $options);
+        }
+        $tree = [];
 
-        return $document !== null ? Carve::writeWithDiagnostics($document, $options) : $this->unholdable($tree, $options);
+        return Carve::writeWithDiagnostics($document, $options);
     }
 
     /**
