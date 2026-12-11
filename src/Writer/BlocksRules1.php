@@ -595,6 +595,7 @@ trait BlocksRules1
             NodeType::LineBlock,
             NodeType::Table,
             NodeType::Heading,
+            NodeType::DefinitionTerm,
         ], true)
             ? 'closed' : 'unknown';
     }
