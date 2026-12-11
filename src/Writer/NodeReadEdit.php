@@ -177,7 +177,13 @@ trait NodeReadEdit
      */
     public function fullReference(?string $key, string $href): Link
     {
-        return new Link([], href: $href, key: $key, namespace: $key === null ? null : 'link', refForm: $key === null ? null : RefForm::Full);
+        return new Link(
+            [],
+            href: $href,
+            key: $key,
+            namespace: $key === null ? null : 'link',
+            refForm: $key === null ? null : RefForm::Full,
+        );
     }
 
     /**
