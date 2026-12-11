@@ -577,7 +577,7 @@ final class ProseMirrorToCarve
      *
      * @param array<string, mixed>|string $doc
      *
-     * @throws \InvalidArgumentException
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array{tree: array<string, mixed>, origins: array<int|null>}
      */
@@ -587,7 +587,7 @@ final class ProseMirrorToCarve
             $doc = Kit::decode($doc);
         }
         if (!is_array($doc) || ($doc['type'] ?? null) !== 'doc') {
-            throw new InvalidArgumentException('ProseMirrorToCarve expects a ProseMirror doc node');
+            throw new CarveOptionError('doc', 'expected a ProseMirror doc node');
         }
         $this->mappedBlocks = [];
         $children = [];
