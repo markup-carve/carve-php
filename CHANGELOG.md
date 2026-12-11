@@ -48,6 +48,9 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 - New calls: `Carve::mergeTree()`, `createSourcePatch()`, `applySourcePatch()`, `formatSourcePatch()` and `carve merge` (C2-T-065, #6680); `createReversibleTreePatch()`, `applyReversibleTreePatch()` and `summarizeTreeChanges()` (#6689); `assessTablePreservation()` and `renderWithTablePreservation()` (#6685); `smartTypographyTree()` (C2-T-061, #6791); `renderView()` (#6642), `renderDiff()` (#6647), `prepareLint()` (#6656) and `parse(..., positions: false)` (#6678).
 - ProseMirror mapping entries declare `ignoredAttributes`; an ignored editor value is reported as an `IgnoredAttribute` record on the bridge and on `ProseMirrorTree`, and repeated marks on one text range are merged (carve#8042, #7287).
+- A render in a fresh process loads far fewer classes: a plain 2 KiB document loads 10 source files instead of 120 (#7262).
+- Render without diagnostics no longer builds the parse findings it discards (#7294).
+- Import of Markdown, GFM, Djot and HTML no longer re-reads documents with fenced code and many links, and walks the GFM census without generators (#7295).
 - `CarveEngine` keeps validated options for repeated calls (#6678). `Diagnostic::knownCode()` gives the catalog case of a code (#6905).
 - `carve lint --llms` writes a rule-grouped summary of the findings (C2-T-062), and `-h` and `-V` are `--help` and `--version` on every command (#6903).
 - Reading a tree the caller built, which every export of a ProseMirror bridge tree or decoded AST does, is 1.5 to 1.8 times faster: a schema-driven fast path checks the common node shapes and falls back to the full schema check for the rest.
