@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Import\HtmlImporter;
+use PHPUnit\Framework\TestCase;
+
+final class ImpliedHeadRange7119Test extends TestCase
+{
+    public function testTheTitleTokenStartsTheImpliedHead(): void
+    {
+        $head = $this->headRange('<html><title onclick=x>');
+        self::assertSame([6, 23], $head);
+    }
+
+    public function testHeadChildrenAcross648PrefixesAndSiblings(): void
+    {
+        $tags = ['title', 'style', 'template', 'noframes'];
+        $prefixes = ['<html>', '<html lang=en>', '<!doctype html><html>'];
+        $gaps = ['', ' ', "\t"];
+        $contents = ['x', 'é', "x\ny"];
+        $siblings = ['', '<p>x</p>', '<div>x</div>', '<body><p>x</p></body>', '<section>x</section>', '<h2>x</h2>'];
+        $count = 0;
+        foreach ($tags as $tag) {
+            foreach ($prefixes as $prefix) {
+                foreach ($gaps as $gap) {
+                    foreach ($contents as $content) {
+                        foreach ($siblings as $sibling) {
+                            $before = $prefix . $gap;
+                            $head = $before . '<' . $tag . '>' . $content . '</' . $tag . '>';
+                            $html = $head . $sibling;
+                            self::assertSame([strlen($before), strlen($head)], $this->headRange($html), $html);
+                            $count++;
+                        }
+                    }
+                }
+            }
+        }
+        self::assertSame(648, $count);
+    }
+
+    /**
+     * @return array{int, int}|null
+     */
+    private function headRange(string $html): ?array
+    {
+        foreach (HtmlImporter::import($html)->diagnostics as $entry) {
+            if ($entry->code->value === 'import-element-dropped' && $entry->foreignType === 'head') {
+                return [$entry->range?->startOffset, $entry->range?->endOffset];
+            }
+        }
+
+        return null;
+    }
+}

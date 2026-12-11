@@ -172,8 +172,52 @@ final class ImportContext
         $this->referenceAttrs = new ReferenceAttrs($this);
     }
 
+    private function firstSourceStart(HtmlNode $node): ?int
+    {
+        if ($node->sourceStart >= 0) {
+            return $node->sourceStart;
+        }
+        foreach ($node->children as $child) {
+            $start = $this->firstSourceStart($child);
+            if ($start !== null) {
+                return $start;
+            }
+        }
+
+        return null;
+    }
+
+    private function impliedEnd(HtmlNode $node): ?int
+    {
+        $current = $node;
+        while ($current->parent !== null) {
+            $parent = $current->parent;
+            $found = false;
+            foreach ($parent->children as $sibling) {
+                if ($sibling === $current) {
+                    $found = true;
+
+                    continue;
+                }
+                $start = $found ? $this->firstSourceStart($sibling) : null;
+                if ($start !== null) {
+                    return $start;
+                }
+            }
+            if ($parent->sourceCloseStart >= 0) {
+                return $parent->sourceCloseStart;
+            }
+            if ($parent->sourceEnd >= 0) {
+                return $parent->sourceEnd;
+            }
+            $current = $parent;
+        }
+
+        return null;
+    }
+
     /**
-     * C2-M-081: the entry names the HTML node in `foreignType` and uses its source token where available.
+     * C2-M-081: an inserted element begins at the token that caused the parser to insert it.
      */
     public function report(HtmlNode $node, string $code, string $message): void
     {
@@ -181,6 +225,10 @@ final class ImportContext
         $range = $this->reportRanges?->reportRange($node);
         $start = $range['start'] ?? $node->sourceStart;
         $end = $range['end'] ?? $node->sourceEnd;
+        if ($start < 0 && $node->isElement()) {
+            $start = $this->firstSourceStart($node) ?? $start;
+            $end = $this->impliedEnd($node) ?? $end;
+        }
         $this->diagnostics[] = new Diagnostic(
             new RecordCode(
                 $code,
