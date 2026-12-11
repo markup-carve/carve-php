@@ -629,7 +629,12 @@ trait WriteCheckInitialization
             if ($char === '`') {
                 $width = strspn($source, '`', $at - 1);
                 $at += $width - 1;
-                $at = $codeClosers[$at - $width] ?? $at;
+                $close = $codeClosers[$at - $width] ?? null;
+                if ($close !== null && strcspn($source, "\n", $at, $close - $at) < $close - $at) {
+                    // A line break may end the inline block before this apparent closer.
+                    return true;
+                }
+                $at = $close ?? $at;
 
                 continue;
             }
@@ -656,19 +661,21 @@ trait WriteCheckInitialization
      */
     private function codeSpanClosers(string $source): array
     {
-        $runs = [];
-        for ($at = strpos($source, '`'); $at !== false; $at = strpos($source, '`', $at + $run)) {
-            $run = strspn($source, '`', $at);
-            $runs[] = [$at, $run];
-        }
-        $next = [];
         $closers = [];
-        for ($at = count($runs) - 1; $at >= 0; $at--) {
-            [$start, $width] = $runs[$at];
-            if (isset($next[$width])) {
-                $closers[$start] = $next[$width];
+        foreach (preg_split('/\n[ \t]*\n/', $source, -1, PREG_SPLIT_OFFSET_CAPTURE) ?: [] as [$block, $offset]) {
+            $runs = [];
+            for ($at = strpos($block, '`'); $at !== false; $at = strpos($block, '`', $at + $run)) {
+                $run = strspn($block, '`', $at);
+                $runs[] = [$at, $run];
             }
-            $next[$width] = $start + $width;
+            $next = [];
+            for ($at = count($runs) - 1; $at >= 0; $at--) {
+                [$start, $width] = $runs[$at];
+                if (isset($next[$width])) {
+                    $closers[$offset + $start] = $offset + $next[$width];
+                }
+                $next[$width] = $start + $width;
+            }
         }
 
         return $closers;

@@ -57,4 +57,29 @@ final class CappedBracketImport7241Test extends TestCase
             TreeEquality::fingerprint((new ReadonlyInput())->tree(Carve::parse($result->source, null, false))),
         );
     }
+
+    public function testCodeSpanRunsDoNotCrossBlankBlocks(): void
+    {
+        $input = "`\n\n" . str_repeat('[', 205) . '`[a](x)';
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
+
+        self::assertSame(222, strlen($result->source));
+        self::assertNotContains('writer-refused', $result->codes());
+        self::assertSame(
+            TreeEquality::fingerprint((new ReadonlyInput())->tree($result->tree)),
+            TreeEquality::fingerprint((new ReadonlyInput())->tree(Carve::parse($result->source, null, false))),
+        );
+    }
+
+    public function testPossibleCodeSpanAcrossBlockMarkerGetsReadBackCheck(): void
+    {
+        $input = "`\n# " . str_repeat('[', 205) . '`[a](x)';
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'gfm']));
+
+        self::assertNotContains('writer-refused', $result->codes());
+        self::assertSame(
+            TreeEquality::fingerprint((new ReadonlyInput())->tree($result->tree)),
+            TreeEquality::fingerprint((new ReadonlyInput())->tree(Carve::parse($result->source, null, false))),
+        );
+    }
 }
