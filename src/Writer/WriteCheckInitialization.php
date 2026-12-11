@@ -431,10 +431,13 @@ trait WriteCheckInitialization
         ?array $groups,
         array $marked,
     ): ?WriteResult {
-        // A stable local form or independently escaped caret line settles with one read-back.
+        // A stable plain paragraph or independently escaped caret line settles with one read-back.
         if (
             $parsed !== null && $result->diagnostics === [] && !$undecided && !$risk
-            && ($parsed === $result->source || $this->onlyLineCaretEscapes($parsed, $result->source))
+            && (
+                ($parsed === $result->source && $this->stablePlainParagraph($tree))
+                || $this->onlyLineCaretEscapes($parsed, $result->source)
+            )
         ) {
             if ($this->readsBack($result->source, $this->trimmedPrint($tree, $layout, $options), $options)) {
                 return $result;
@@ -466,6 +469,24 @@ trait WriteCheckInitialization
         // C2-W-088 repairs group by group (carve-php#6119 ruling): where each group alone settles, the whole-document
         // checks after this one are not needed.
         return $risk || $undecided ? $this->settledAlone($tree, $layout, $options, $result, $groups, $parsed) : null;
+    }
+
+    /**
+     * A text-only paragraph with no pair escape left for C2-W-146.
+     */
+    private function stablePlainParagraph(Node $tree): bool
+    {
+        $blocks = $this->nodeRead->childList($tree);
+        if (count($blocks) !== 1 || !$this->nodeRead->is($blocks[0], NodeType::Paragraph)) {
+            return false;
+        }
+        foreach ($this->nodeRead->childList($blocks[0]) as $child) {
+            if (!$this->nodeRead->isAny($child, [NodeType::Text, NodeType::SoftBreak])) {
+                return false;
+            }
+        }
+
+        return Text::treePairOpeners($tree, []) === [];
     }
 
     /**
