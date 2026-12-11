@@ -488,6 +488,9 @@ final class SourceTokenScan
 
     private function closeEndTag(string $tag, int $start, int $end): void
     {
+        if ($tag === 'head' && ($this->open === [] || $this->open[array_key_last($this->open)][0] !== 'head')) {
+            return;
+        }
         if ($tag === 'p') {
             $this->closeParagraph($start, $end);
 
@@ -620,7 +623,7 @@ final class SourceTokenScan
             if ($poppedTag !== null) {
                 $this->openCounts[$poppedTag]--;
             }
-            if ($popped !== $id && isset($this->active[$popped])) {
+            if ($popped !== $id && $poppedTag !== 'a' && isset($this->active[$popped])) {
                 [$poppedTag, $poppedIndex] = $this->active[$popped];
                 $this->tokens[$poppedTag][4 * $poppedIndex + 2] = $start;
                 $this->tokens[$poppedTag][4 * $poppedIndex + 3] = $start;

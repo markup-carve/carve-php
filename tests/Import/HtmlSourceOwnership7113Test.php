@@ -101,6 +101,11 @@ final class HtmlSourceOwnership7113Test extends TestCase
             'import-attribute-dropped', 'span', 17, 66,
         ];
 
+        yield 'ignored head closer cannot close body descendant' => [
+            '<head><div onclick=x>hello</head>world</div>',
+            'import-attribute-dropped', 'div', 6, 44,
+        ];
+
         yield 'body closer before child end tag' => [
             '<!doctype html><html><body onclick=x><div>x</body></div></html>',
             'import-attribute-dropped', 'body', 21, 50,
@@ -308,6 +313,17 @@ final class HtmlSourceOwnership7113Test extends TestCase
         self::assertCount(2, $entries);
         self::assertSame([3, 17], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
         self::assertSame([3, 26], [$entries[1]->range?->startOffset, $entries[1]->range?->endOffset]);
+    }
+
+    public function testAnchorCloneKeepsSourceAfterListCloser(): void
+    {
+        $entries = array_values(array_filter(
+            HtmlImporter::import('<ul><a onclick=x><div>x</ul>y')->diagnostics,
+            static fn ($entry): bool => $entry->foreignType === 'a',
+        ));
+        self::assertCount(3, $entries);
+        self::assertSame([4, 23], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
+        self::assertSame([4, 29], [$entries[1]->range?->startOffset, $entries[1]->range?->endOffset]);
     }
 
     public function testDocumentCloserKeepsUnclosedChildRange(): void
