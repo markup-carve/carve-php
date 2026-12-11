@@ -405,6 +405,9 @@ trait TextFormatRules2
      */
     protected static function spelledEntry(string $path, string $value, array $offsets): RunEntry
     {
+        if ($offsets === [] && !str_contains($value, '\\')) {
+            return new RunEntry($path, $value, 0, [], $value);
+        }
         $out = '';
         $escaped = [];
         $n = strlen(rtrim($value, "\r\n"));
@@ -550,10 +553,14 @@ trait TextFormatRules2
         if (strpbrk($out, '_~=*') === false) {
             return [];
         }
-        // The offset in `$value` of each byte of `$out` that a character of the value starts.
+        // The offset in `$value` of each byte of `$out` that a character of the value starts; without escapes, its own.
         $place = [];
-        $at = 0;
         $n = strlen($value);
+        if ($escaped === [] && $n > 0) {
+            $place = range(0, $n - 1);
+            $n = 0;
+        }
+        $at = 0;
         for ($i = 0; $i < $n; $i++) {
             $at += (int)($escaped[$i] ?? 0);
             $place[$at] = $i;

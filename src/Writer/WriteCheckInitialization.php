@@ -357,7 +357,7 @@ trait WriteCheckInitialization
         ] = $localRound;
         $spans = null;
         if (getenv('CARVE_LEGACY_REPAIR') === false) {
-            $localForm = $this->localForm($localRanges, $result->source, $removed);
+            $localForm = $this->localForm($localRanges, $result->source, $removed, $localSpelling !== null);
             $repaired = $this->passesResult($tree, $layout, $options, $parsed, $removed, $plainBare, $localForm);
             if ($repaired instanceof WriteResult) {
                 return $repaired;

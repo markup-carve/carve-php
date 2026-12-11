@@ -41,16 +41,44 @@ trait WriteBareSettledGroups
      * @param array{string, array<int, GroupRange>|null}|null $localRanges
      * @param string $source
      * @param array<string, array<int>> $removed
+     * @param bool $spelled Whether the local write recorded every backslash it wrote (`TextWriteContext::spelling()`).
      *
-     * @return array{string, array<int, GroupRange>}|null
+     * @return array{string, array<int, GroupRange>, bool}|null
      */
-    private function localForm(?array $localRanges, string $source, array $removed): ?array
+    private function localForm(?array $localRanges, string $source, array $removed, bool $spelled): ?array
     {
         if ($localRanges === null || $removed !== [] || $localRanges[0] !== $source || $localRanges[1] === null) {
             return null;
         }
 
-        return [$localRanges[0], $localRanges[1]];
+        return [$localRanges[0], $localRanges[1], $spelled];
+    }
+
+    /**
+     * The form the passes start from, its group ranges, the groups that keep their range in it and whether the local
+     * write stands in for the bare form; null where the bare write is needed. A given `form` is used as it is. The local
+     * write stands in where the write has no layout and no extensions (`plain`) and it recorded every backslash it
+     * wrote: a group it spells without a backslash is spelled so bare too, and the gaps between groups take no escape.
+     * Its groups with a backslash go to the passes, which write them bare themselves.
+     *
+     * @param array{string, array<int, GroupRange>|null, array<int, true>|null}|null $form
+     * @param array{string, array<int, GroupRange>, bool}|null $localForm
+     * @param bool $plain
+     *
+     * @return array{string, array<int, GroupRange>|null, array<int, true>|null, bool}|null
+     */
+    private function passesStart(?array $form, ?array $localForm, bool $plain): ?array
+    {
+        if ($form !== null) {
+            return [...$form, false];
+        }
+        if ($localForm === null || !$localForm[2] || !$plain || $this->inGroups) {
+            return null;
+        }
+        // The bare write would place no backslash of C2-W-125 itself, which only an unrecorded local one stands for.
+        $this->bareRepaired = false;
+
+        return [$localForm[0], $localForm[1], null, true];
     }
 
     /**
@@ -64,8 +92,9 @@ trait WriteBareSettledGroups
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param bool $plainWrite Whether the write has no layout and no extensions, whose groups the passes scope themselves.
      * @param \Closure(string): \MarkupCarve\Carve\Ast\Node\Document $read The read-back of a whole form.
-     * @param array{string, array<int, GroupRange>|null} $bareForm The bare form and its groups.
-     * @param array{string, array<int, GroupRange>}|null $localForm The local write and its groups, read back in place of
+     * @param array{string, array<int, GroupRange>|null, bool} $bareForm The bare form, its groups and whether the local
+     *   write stands in for it (`passesBare()`), where only a group without a backslash is known to be spelled bare.
+     * @param array{string, array<int, GroupRange>, bool}|null $localForm The local write and its groups, read back in place of
      *   the bare form where known.
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes The blocks of the passes' mirror of the tree.
      *
@@ -79,7 +108,7 @@ trait WriteBareSettledGroups
         ?array $localForm,
         array $nodes,
     ): array {
-        [$bare, $ranges] = $bareForm;
+        [$bare, $ranges, $standIn] = $bareForm;
         $children = $this->nodeRead->childList($tree);
         if ($ranges === null || !$plainWrite || $this->inGroups || !array_is_list($children)) {
             return [];
@@ -100,6 +129,7 @@ trait WriteBareSettledGroups
             if (
                 $within !== null && $within[1] === $range[1]
                 && substr($source, $within[2], $within[3] - $within[2]) === $form
+                && (!$standIn || !str_contains($form, '\\'))
                 && $this->settlesBare($children, $range, $form, $paired)
             ) {
                 $candidates[] = $within;
@@ -115,8 +145,9 @@ trait WriteBareSettledGroups
         }
         $prints = $this->compare->prints();
         $settled = [];
+        $from = 0;
         foreach ($candidates as [$first, $last, $start, $end]) {
-            $at = $this->readBlocksWithin($spans, $start, $end, $last - $first + 1);
+            $at = $this->readBlocksWithin($spans, $start, $end, $last - $first + 1, $from);
             if ($at === null) {
                 continue;
             }
@@ -202,12 +233,16 @@ trait WriteBareSettledGroups
      * @param int $count
      * @param int $end
      * @param int $start
+     * @param int $skip The first span that can end after `start`; a later call with a later `start` resumes there.
      */
-    private function readBlocksWithin(array $spans, int $start, int $end, int $count): ?int
+    private function readBlocksWithin(array $spans, int $start, int $end, int $count, int &$skip = 0): ?int
     {
         $at = null;
-        foreach ($spans as $index => [$from, $to]) {
+        for ($index = $skip, $n = count($spans); $index < $n; $index++) {
+            [$from, $to] = $spans[$index];
             if ($to <= $start) {
+                $skip = $index + 1;
+
                 continue;
             }
             if ($from < $start) {
