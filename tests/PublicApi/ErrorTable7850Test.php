@@ -21,9 +21,7 @@ use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\OptionErrorReason;
 use MarkupCarve\Carve\Options;
-use MarkupCarve\Carve\ReversiblePatch\PatchDirection;
 use MarkupCarve\Carve\ReversiblePatch\ReversiblePatchReason;
-use MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatchReader;
 use MarkupCarve\Carve\SourcePatch\CarveSourcePatchError;
 use MarkupCarve\Carve\SourcePatch\SourcePatchErrorReason;
 use MarkupCarve\Carve\SourcePatch\SourcePatchReader;
@@ -104,17 +102,6 @@ final class ErrorTable7850Test extends TestCase
         }
     }
 
-    public function testUnknownDirectionIsAnOptionError(): void
-    {
-        $this->assertSame(PatchDirection::Inverse, (new ReversibleTreePatchReader())->direction('inverse'));
-        try {
-            (new ReversibleTreePatchReader())->direction('sideways');
-            $this->fail('no CarveOptionError');
-        } catch (CarveOptionError $e) {
-            $this->assertSame(['direction', '/direction', OptionErrorReason::InvalidValue], [$e->option, $e->path, $e->reason]);
-        }
-    }
-
     /**
      * @return array<string, array{array<string, mixed>, string, \MarkupCarve\Carve\SourcePatch\SourcePatchErrorReason}>
      */
@@ -146,10 +133,22 @@ final class ErrorTable7850Test extends TestCase
     public function testSourcePatchReaderRefusesWithPathAndReason(array $data, string $path, SourcePatchErrorReason $reason): void
     {
         try {
-            (new SourcePatchReader())->read($data);
+            (new SourcePatchReader())->fromJson((string)json_encode($data));
             $this->fail('no CarveSourcePatchError');
         } catch (CarveSourcePatchError $e) {
             $this->assertSame([$path, $reason], [$e->path, $e->reason]);
+        }
+    }
+
+    public function testSourcePatchReaderRefusesTextThatIsNoObject(): void
+    {
+        foreach (['{', '[]', '"patch"'] as $json) {
+            try {
+                (new SourcePatchReader())->fromJson($json);
+                $this->fail('no CarveSourcePatchError for ' . $json);
+            } catch (CarveSourcePatchError $e) {
+                $this->assertSame(['', SourcePatchErrorReason::InvalidPatch], [$e->path, $e->reason]);
+            }
         }
     }
 

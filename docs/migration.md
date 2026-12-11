@@ -387,9 +387,11 @@ try {
 }
 ```
 
-`SourcePatchReader::read()` and `ReversibleTreePatchReader::fromJson()` throw the patch error with its `path` and
-`reason`. A direction that arrives as text goes through `ReversibleTreePatchReader::direction()`, which throws
-`CarveOptionError` for `direction`.
+Every public reader takes JSON text: `SourcePatchReader::fromJson()`, `ReversibleTreePatchReader::fromJson()`,
+`PatchOperationReader::fromJson()` and `AnnotationRangesReader::fromJson()`. The patch readers throw the patch error
+with its `path` and `reason`. `SourcePatchReader::read(array)` and `ReversibleTreePatchReader::fromArray()` are gone:
+pass `json_encode()` of the data instead. `ReversibleTreePatchReader::direction()` is gone: a direction that arrives
+as text is `PatchDirection::tryFrom($text)`, null for anything but `forward` and `inverse`.
 
 ### Exporters and output writers
 

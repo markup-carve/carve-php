@@ -94,12 +94,12 @@ final class TypedPatchApiTest extends TestCase
         self::assertSame($deep, (new PatchValue($deep))->json);
     }
 
-    public function testAReversiblePatchReadsBackFromItsArrayAndRefusesNonOperations(): void
+    public function testAReversiblePatchReadsBackFromItsJsonAndRefusesNonOperations(): void
     {
         $before = Carve::parse("a\n", positions: false);
         $after = Carve::parse("b\n", positions: false);
         $patch = Carve::createReversibleTreePatch($before, $after);
-        $read = (new ReversibleTreePatchReader())->fromArray($patch->jsonSerialize());
+        $read = (new ReversibleTreePatchReader())->fromJson((string)json_encode($patch));
         self::assertEquals($patch, $read);
         $undone = Carve::applyReversibleTreePatch($after, $read, PatchDirection::Inverse);
         self::assertSame(Carve::encodeTree($before), Carve::encodeTree($undone));

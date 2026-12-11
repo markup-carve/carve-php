@@ -9755,8 +9755,6 @@
         "constants": [],
         "methods": [
             "__construct()",
-            "direction(string $direction): MarkupCarve\\Carve\\ReversiblePatch\\PatchDirection",
-            "fromArray(array $data): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch",
             "fromJson(string $json): MarkupCarve\\Carve\\ReversiblePatch\\ReversibleTreePatch"
         ],
         "properties": []
@@ -9950,7 +9948,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "read(array $data): MarkupCarve\\Carve\\SourcePatch\\SourcePatch"
+            "fromJson(string $json): MarkupCarve\\Carve\\SourcePatch\\SourcePatch"
         ],
         "properties": []
     },

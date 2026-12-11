@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ReversiblePatch;
 
 use JsonException;
-use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\CarvePatchError;
 use MarkupCarve\Carve\Json\PatchEntryReader;
 use MarkupCarve\Carve\Json\PatchOperation;
@@ -14,7 +13,7 @@ use MarkupCarve\Carve\Merge\JsonValue;
 use stdClass;
 
 /**
- * Reads a reversible tree patch back from its serialized form or from the members of `toArray()`.
+ * Reads a reversible tree patch back from its serialized form.
  *
  * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  */
@@ -25,17 +24,6 @@ final class ReversibleTreePatchReader
     public function __construct()
     {
         $this->json = new JsonValue();
-    }
-
-    /**
-     * The direction a caller names as text, refused as the `direction` argument when it is neither (C2-T-071).
-     *
-     * @throws \MarkupCarve\Carve\CarveOptionError
-     */
-    public function direction(string $direction): PatchDirection
-    {
-        return PatchDirection::tryFrom($direction)
-            ?? throw new CarveOptionError('direction', json_encode($direction) . ' is neither forward nor inverse');
     }
 
     /**
@@ -58,20 +46,19 @@ final class ReversibleTreePatchReader
             throw new CarveReversiblePatchError('', ReversiblePatchReason::InvalidPatch);
         }
 
-        return $this->fromArray($this->json->members($data));
+        return $this->members($this->json->members($data));
     }
 
     /**
-     * Reads a patch held as an array with the members of `toArray()`, whose operations may be `PatchOperation`
-     * objects or decoded entries.
+     * Reads the decoded members of a serialized patch.
      *
-     * @param array<array-key, Json|array<\MarkupCarve\Carve\Json\PatchOperation>> $data
+     * @param array<array-key, Json> $data
      *
      * @throws \MarkupCarve\Carve\ReversiblePatch\CarveReversiblePatchError
      *
      * @return \MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatch
      */
-    public function fromArray(array $data): ReversibleTreePatch
+    private function members(array $data): ReversibleTreePatch
     {
         if ($data !== [] && array_is_list($data)) {
             throw new CarveReversiblePatchError('', ReversiblePatchReason::InvalidPatch);
@@ -93,7 +80,7 @@ final class ReversibleTreePatchReader
     }
 
     /**
-     * @param array<array-key, Json|array<\MarkupCarve\Carve\Json\PatchOperation>> $data
+     * @param array<array-key, Json> $data
      * @param string $field
      *
      * @throws \MarkupCarve\Carve\ReversiblePatch\CarveReversiblePatchError
@@ -109,7 +96,7 @@ final class ReversibleTreePatchReader
     }
 
     /**
-     * @param array<array-key, Json|array<\MarkupCarve\Carve\Json\PatchOperation>> $data
+     * @param array<array-key, Json> $data
      * @param string $field
      *
      * @throws \MarkupCarve\Carve\ReversiblePatch\CarveReversiblePatchError
@@ -124,9 +111,7 @@ final class ReversibleTreePatchReader
         }
         $operations = [];
         foreach ($value as $index => $operation) {
-            $operations[] = $operation instanceof PatchOperation
-                ? $operation
-                : $this->operation($operation, '/' . $field . '/' . $index . '/');
+            $operations[] = $this->operation($operation, '/' . $field . '/' . $index . '/');
         }
 
         return $operations;

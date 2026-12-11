@@ -2747,9 +2747,9 @@ Fields: `int $version`, `string $sourceFingerprint`, `int $sourceBytes`, `string
 
 ### `MarkupCarve\Carve\SourcePatch\SourcePatchReader`
 
-Class. Reads a version 2 source patch from its decoded JSON, as `json_decode($json, true)` gives it (C2-T-068).
+Class. Reads a version 2 source patch from its JSON, as `json_encode()` of a `SourcePatch` gives it (C2-T-068).
 
-- `read(array $data): SourcePatch`
+- `fromJson(string $json): SourcePatch`
 
 ### `MarkupCarve\Carve\SourcePatch\SourceEdit`
 
@@ -2850,11 +2850,9 @@ Fields: `array $forward`, `array $inverse`, `string $beforeFingerprint`, `string
 
 ### `MarkupCarve\Carve\ReversiblePatch\ReversibleTreePatchReader`
 
-Class. Reads a reversible tree patch back from its serialized form or from the members of `toArray()`.
+Class. Reads a reversible tree patch back from its serialized form.
 
-- `direction(string $direction): PatchDirection`: The direction a caller names as text, refused as the `direction` argument when it is neither (C2-T-071).
 - `fromJson(string $json): ReversibleTreePatch`: Reads a serialized patch, as `json_encode()` of a patch gives it.
-- `fromArray(array $data): ReversibleTreePatch`: Reads a patch held as an array with the members of `toArray()`, whose operations may be `PatchOperation` objects or decoded entries.
 
 ### `MarkupCarve\Carve\ReversiblePatch\PatchDirection`
 

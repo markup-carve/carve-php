@@ -284,18 +284,18 @@ final class ReversibleTreePatchTest extends TestCase
         $this->assertRefused(
             '/version',
             ReversiblePatchReason::InvalidPatch,
-            static fn () => (new ReversibleTreePatchReader())->fromArray([]),
+            static fn () => (new ReversibleTreePatchReader())->fromJson('{}'),
         );
         $this->assertRefused('', ReversiblePatchReason::InvalidPatch, static fn () => (new ReversibleTreePatchReader())->fromJson('[]'));
         $this->assertRefused(
             '/version',
             ReversiblePatchReason::InvalidPatch,
-            static fn () => (new ReversibleTreePatchReader())->fromArray(['version' => '2'] + $patch),
+            static fn () => (new ReversibleTreePatchReader())->fromJson((string)json_encode(['version' => '2'] + $patch)),
         );
         $this->assertRefused(
             '/version',
             ReversiblePatchReason::UnsupportedVersion,
-            static fn () => (new ReversibleTreePatchReader())->fromArray(['version' => 1] + $patch),
+            static fn () => (new ReversibleTreePatchReader())->fromJson((string)json_encode(['version' => 1] + $patch)),
         );
         $this->assertRefused(
             '/version',
@@ -315,12 +315,14 @@ final class ReversibleTreePatchTest extends TestCase
         $this->assertRefused(
             '/beforeFingerprint',
             ReversiblePatchReason::InvalidPatch,
-            static fn () => (new ReversibleTreePatchReader())->fromArray(['beforeFingerprint' => 'sha256:00', 'forward' => null] + $patch),
+            static fn () => (new ReversibleTreePatchReader())->fromJson(
+                (string)json_encode(['beforeFingerprint' => 'sha256:00', 'forward' => null] + $patch),
+            ),
         );
         $this->assertRefused(
             '/inverse',
             ReversiblePatchReason::InvalidPatch,
-            static fn () => (new ReversibleTreePatchReader())->fromArray(['inverse' => ['op' => 'remove']] + $patch),
+            static fn () => (new ReversibleTreePatchReader())->fromJson((string)json_encode(['inverse' => ['op' => 'remove']] + $patch)),
         );
     }
 
@@ -340,13 +342,6 @@ final class ReversibleTreePatchTest extends TestCase
                 static fn () => self::read([], $inverse, $fingerprint),
             );
         }
-        $cyclic = new stdClass();
-        $cyclic->self = $cyclic;
-        $this->assertRefused(
-            '/forward/0/value',
-            ReversiblePatchReason::InvalidPatch,
-            static fn () => self::read([['op' => 'replace', 'path' => '/children/0', 'value' => $cyclic]], [], $fingerprint),
-        );
         $this->assertRefused(
             '/forward/0/op',
             ReversiblePatchReason::InvalidPatch,
@@ -406,7 +401,7 @@ final class ReversibleTreePatchTest extends TestCase
     }
 
     /**
-     * Operations as decoded PHP values reach a patch through the reader.
+     * Operations as decoded PHP values reach a patch through the reader as JSON.
      *
      * @param array<mixed> $forward
      * @param array<mixed> $inverse
@@ -414,13 +409,13 @@ final class ReversibleTreePatchTest extends TestCase
      */
     private static function read(array $forward, array $inverse, string $fingerprint): ReversibleTreePatch
     {
-        return (new ReversibleTreePatchReader())->fromArray([
+        return (new ReversibleTreePatchReader())->fromJson((string)json_encode([
             'version' => ReversibleTreePatch::VERSION,
             'forward' => $forward,
             'inverse' => $inverse,
             'beforeFingerprint' => $fingerprint,
             'afterFingerprint' => $fingerprint,
-        ]);
+        ]));
     }
 
     private function assertRefused(?string $path, ReversiblePatchReason $reason, Closure $call): CarveReversiblePatchError
