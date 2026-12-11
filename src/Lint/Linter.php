@@ -29,6 +29,7 @@ use MarkupCarve\Carve\Extension\SlotCopies;
 use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\Option\Platform;
 use MarkupCarve\Carve\Option\RuleState;
@@ -42,8 +43,6 @@ use MarkupCarve\Carve\Writer\HeapPages;
  * the control comments of C2-B-215 and C2-B-216.
  *
  * @internal
- *
- * @phpstan-import-type ParserFact from \MarkupCarve\Carve\Layout\SourceFacts
  */
 final class Linter
 {
@@ -202,22 +201,6 @@ final class Linter
     }
 
     /**
-     * @return array<int, array<string, ParserFact>>
-     */
-    private static function layoutNodes(LayoutResult|LayoutEntries $parsed): array
-    {
-        if ($parsed instanceof LayoutEntries) {
-            return $parsed->record['nodes'];
-        }
-        $nodes = [];
-        foreach ($parsed->layout->nodes as $node) {
-            $nodes[] = $node->jsonSerialize();
-        }
-
-        return $nodes;
-    }
-
-    /**
      * @param array<mixed> $entries
      *
      * @return array<string, array<string, mixed>>
@@ -257,7 +240,7 @@ final class Linter
         ));
         $document = $parsed->tree;
         $options['upgrade'] = ($options['upgrade'] ?? false) === true || self::declaresBelow02($document);
-        $layoutNodes = self::layoutNodes($parsed);
+        $layoutNodes = $parsed instanceof LayoutEntries ? $parsed->record['nodes'] : (new LayoutDecoder())->entries($parsed->layout);
         $rawRefs = [];
         foreach ($layoutNodes as $entry) {
             if (isset($entry['rawRef'])) {

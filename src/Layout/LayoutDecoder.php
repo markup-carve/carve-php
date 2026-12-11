@@ -124,6 +124,21 @@ final class LayoutDecoder
     }
 
     /**
+     * The entries of `$layout` as a layout builder gives them: what `built()` reads back.
+     *
+     * @return array<int, array<string, ParserFact>>
+     */
+    public function entries(Layout $layout): array
+    {
+        $entries = [];
+        foreach ($layout->nodes as $node) {
+            $entries[] = $node->jsonSerialize();
+        }
+
+        return $entries;
+    }
+
+    /**
      * @param array<string, ParserFact> $entry
      */
     private function builtNode(array $entry): ?LayoutNode
