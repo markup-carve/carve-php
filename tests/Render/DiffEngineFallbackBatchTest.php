@@ -54,9 +54,11 @@ final class DiffEngineFallbackBatchTest extends TestCase
             'quote' => ["> x\n", "> ::: note \"t\"\n> b\n> :::\n"],
             'list' => ["- x\n", "- ::: note \"t\"\n  b\n  :::\n"],
             'description' => [":: t\n: x\n", ":: t\n: ::: note \"t\"\n  b\n  :::\n"],
+            'task name' => ["- [ ] a\n", "- [ ] a\n\n  ::: note \"t\"\n  b\n  :::\n"],
             'table' => ["a\n", "|= H |\n| X |\n"],
             'code' => ["a\n", "```\ncode\n```\n"],
             'caption' => ["a\n", "x\n^ cap\n"],
+            'quoted table break' => ["> x\n", "> |= H |\n> | X |\n"],
         ];
     }
 

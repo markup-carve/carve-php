@@ -19,6 +19,7 @@ use UnexpectedValueException;
  * @phpstan-type DiffNode array{
  *     type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,
  *     task?:array<string, string>,key?:string,name?:string,marker?:array{kind:string,start?:int|null},
+ *     pos?:array{startOffset?:int,endOffset?:int,file?:string},
  * }
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *
@@ -61,6 +62,10 @@ final class DiffRenderer
 
     private DiffFragmentTargets $nextTargets;
 
+    private ?DiffTaskLabels $oldTaskLabels = null;
+
+    private ?DiffTaskLabels $nextTaskLabels = null;
+
     /**
      * Hold both render views and the options for this diff call.
      *
@@ -82,6 +87,10 @@ final class DiffRenderer
     ) {
         $this->oldTargets = new DiffFragmentTargets($oldView);
         $this->nextTargets = new DiffFragmentTargets($nextView);
+        if (($options['profile'] ?? RenderProfile::Full->value) !== RenderProfile::Full->value) {
+            $this->oldTaskLabels = new DiffTaskLabels($oldView, $options);
+            $this->nextTaskLabels = new DiffTaskLabels($nextView, $options);
+        }
         $this->markup = new DiffMarkup();
         $this->oldDefinitions = new DiffDefinitions($old);
         $this->nextDefinitions = new DiffDefinitions($next);
@@ -350,9 +359,15 @@ final class DiffRenderer
      * @param bool $deleted
      * @param bool $oldLive
      * @param bool $inner A block inside a quote, item or description: a heading there has no section wrapper.
+     * @param bool $taskNames Keep the authored task names of an aligned list item.
      */
-    private function fragment(array $node, bool $deleted = false, bool $oldLive = false, bool $inner = false): string
-    {
+    private function fragment(
+        array $node,
+        bool $deleted = false,
+        bool $oldLive = false,
+        bool $inner = false,
+        bool $taskNames = false,
+    ): string {
         $doc = $deleted || $oldLive ? $this->old : $this->next;
         $definitions = $deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions;
         $doc['children'] = [$node, ...$definitions->for($node)];
@@ -362,6 +377,10 @@ final class DiffRenderer
         }
         $targets = $deleted || $oldLive ? $this->oldTargets : $this->nextTargets;
         $html = $this->markup->withoutNotes(Engine::render($doc, $options, fragment: $targets));
+        $labels = $deleted || $oldLive ? $this->oldTaskLabels : $this->nextTaskLabels;
+        if ($taskNames) {
+            $html = $labels?->restore($html, $node) ?? $html;
+        }
 
         return $deleted ? $this->markup->inert($html) : $html;
     }
@@ -680,10 +699,19 @@ final class DiffRenderer
     private function blockStep(array $step, bool $inner = false): string
     {
         if ($step['kind'] === 'old') {
-            return $this->markup->mark('old', $this->fragment($step['old'], true, inner: $inner), true);
+            return $this->markup->mark('old', $this->fragment(
+                $step['old'],
+                true,
+                inner: $inner,
+                taskNames: !$inner && $step['old']['type'] === 'list',
+            ), true);
         }
         if ($step['kind'] === 'new') {
-            return $this->markup->mark('new', $this->fragment($step['next'], inner: $inner), true);
+            return $this->markup->mark('new', $this->fragment(
+                $step['next'],
+                inner: $inner,
+                taskNames: !$inner && $step['next']['type'] === 'list',
+            ), true);
         }
         $old = $step['old'];
         $next = $step['next'];
@@ -757,7 +785,7 @@ final class DiffRenderer
         $b = $next['children'] ?? [];
         if (
             count($a) === 1 && count($b) === 1 && $a[0]['type'] === 'paragraph' && $b[0]['type'] === 'paragraph'
-            && !str_contains($html, "\n")
+            && preg_match('/^<blockquote\b[^>]*><p\b/', $html) === 1
         ) {
             return $this->markup->replaceText($html, $this->inlineSteps($a[0]['children'] ?? [], $b[0]['children'] ?? []));
         }
@@ -789,7 +817,7 @@ final class DiffRenderer
     private function itemHtml(array $list, array $item, bool $deleted, bool $oldLive = false): string
     {
         $list['children'] = [$item];
-        $html = $this->fragment($list, $deleted, $oldLive);
+        $html = $this->fragment($list, $deleted, $oldLive, taskNames: true);
         $start = strpos($html, '<li');
         $end = strrpos($html, '</li>');
 
