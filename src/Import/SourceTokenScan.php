@@ -88,6 +88,23 @@ final class SourceTokenScan
     ];
 
     /**
+     * Table children ignored by the HTML5 tree builder outside a table.
+     *
+     * @var array<string, true>
+     */
+    private const TABLE_CHILD = [
+        'caption' => true,
+        'col' => true,
+        'colgroup' => true,
+        'tbody' => true,
+        'td' => true,
+        'tfoot' => true,
+        'th' => true,
+        'thead' => true,
+        'tr' => true,
+    ];
+
+    /**
      * HTML start tags that leave SVG or MathML foreign-content mode.
      *
      * @var array<string, true>
@@ -233,6 +250,9 @@ final class SourceTokenScan
     {
         if (preg_match('/^<([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
             $tag = strtolower($name[1]);
+            if (isset(self::TABLE_CHILD[$tag]) && !$this->hasOpen('table')) {
+                return null;
+            }
             if ($tag === 'head' && $this->hasOpen('table') && !$this->hasOpen('template')) {
                 return null;
             }

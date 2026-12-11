@@ -95,6 +95,11 @@ final class HtmlSourceOwnership7113Test extends TestCase
             'import-attribute-dropped', 'body', 6, 30,
         ];
 
+        yield 'ignored table section cannot close live descendant' => [
+            '<tbody onclick=x><span onclick=x>x</tbody><div onclick=z>end</div>',
+            'import-attribute-dropped', 'span', 17, 66,
+        ];
+
         yield 'body closer before child end tag' => [
             '<!doctype html><html><body onclick=x><div>x</body></div></html>',
             'import-attribute-dropped', 'body', 21, 50,
