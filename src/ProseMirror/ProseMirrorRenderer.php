@@ -28,7 +28,6 @@ use MarkupCarve\Carve\Export\Typed\TypedResolvedView;
 use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Html\UrlPolicy;
-use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Node as EngineNode;
@@ -261,11 +260,13 @@ final class ProseMirrorRenderer
         array $marks = [],
         bool $uncaptioned = false,
     ): ?array {
-        $tree = null;
+        $callbackNode = null;
         foreach ($this->mapping['nodes'] as $name => $entry) {
             if ($entry->as === null) {
-                $tree ??= $uncaptioned ? array_diff_key($this->json->node($node), ['caption' => true]) : $this->json->node($node);
-                $pm = $this->fromTree($entry, $tree, $position);
+                if ($uncaptioned) {
+                    $callbackNode ??= TypedTree::fromEncoded(array_diff_key($this->json->node($node), ['caption' => true]));
+                }
+                $pm = $this->fromTree($entry, $uncaptioned ? $callbackNode : $node, $position);
             } else {
                 $pm = $this->loadDeclared($name, $entry, $node, $position);
             }
@@ -281,18 +282,18 @@ final class ProseMirrorRenderer
      * What a callback entry's `fromTree` loads the tree node as, or null.
      *
      * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
-     * @param array<string, mixed> $tree
+     * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
      * @param string $position
      *
      * @return array<string, mixed>|null
      */
-    private function fromTree(MappingEntry $entry, array $tree, string $position): ?array
+    private function fromTree(MappingEntry $entry, Node|BlockContent|InlineContent $node, string $position): ?array
     {
         $fromTree = $entry->fromTree;
-        $pm = $fromTree !== null ? $fromTree($tree, [
+        $pm = $fromTree !== null ? $fromTree($node, [
             'position' => $position,
-            'blocks' => fn (mixed $children): array => $this->blocks($this->decoded($children)),
-            'inlines' => fn (mixed $children): array => $this->inlines($this->decoded($children)),
+            'blocks' => $this->blocks(...),
+            'inlines' => $this->inlines(...),
         ]) : null;
 
         return is_array($pm) ? Kit::map($pm) : null;
@@ -328,24 +329,5 @@ final class ProseMirrorRenderer
         }
 
         return $pm;
-    }
-
-    /**
-     * The readonly nodes of tree children a mapping callback hands back; anything else is no node.
-     *
-     * @return array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent>
-     */
-    private function decoded(mixed $children): array
-    {
-        $out = [];
-        foreach (Kit::nodes($children) as $child) {
-            try {
-                $out[] = TypedTree::fromEncoded($child);
-            } catch (CarveTreeError) {
-                continue;
-            }
-        }
-
-        return $out;
     }
 }

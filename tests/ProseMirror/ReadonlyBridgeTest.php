@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\ProseMirror\MappingEntry;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
-use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -59,34 +60,27 @@ final class ReadonlyBridgeTest extends TestCase
      * @param array<string, mixed> $node
      */
     #[DataProvider('refusedTrees')]
-    public function testAHostTreeNoReadonlyNodeHoldsIsReportedAsUnspellable(array $node): void
+    public function testAHostCallbackCannotReturnAnArrayTree(array $node): void
     {
-        $mapping = ['nodes' => ['hostBlock' => ['toTree' => static fn (): array => $node, 'fromTree' => static fn (): null => null]]];
+        $mapping = ['nodes' => ['hostBlock' => MappingEntry::custom(toTree: static fn (): array => $node)]];
         $doc = ['type' => 'doc', 'content' => [['type' => 'hostBlock']]];
         $bridge = new ProseMirrorToCarve($mapping);
 
-        $written = $bridge->convertWithDiagnostics($doc);
-        $this->assertSame("\n", $written->source);
-        $this->assertCount(1, $written->diagnostics);
-
-        $this->expectException(CarveWriteError::class);
-        $this->expectExceptionMessage('structure-unspellable');
+        $this->expectException(CarveOptionError::class);
+        $this->expectExceptionMessage('must return a typed block node, not an array');
         $bridge->convert($doc);
     }
 
-    public function testTheNodesAroundAnUnholdableHostNodeAreWrittenWithTheirOwnPaths(): void
+    public function testArrayReturnIsAlsoRefusedByTheDiagnosticsPath(): void
     {
         $bad = ['type' => 'heading', 'level' => 'x', 'children' => []];
-        $mapping = ['nodes' => ['hostBlock' => ['toTree' => static fn (): array => $bad, 'fromTree' => static fn (): null => null]]];
+        $mapping = ['nodes' => ['hostBlock' => MappingEntry::custom(toTree: static fn (): array => $bad)]];
         $text = static fn (string $value): array => ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $value]]];
         $doc = ['type' => 'doc', 'content' => [$text('a'), ['type' => 'hostBlock'], $text('b'), ['type' => 'hostBlock']]];
 
-        $written = (new ProseMirrorToCarve($mapping))->convertWithDiagnostics($doc);
-        $this->assertSame("a\n\nb\n", $written->source);
-        $this->assertSame(
-            ['structure-unspellable /children/1', 'structure-unspellable /children/3'],
-            array_map(static fn ($d): string => $d->code . ' ' . $d->path, $written->diagnostics),
-        );
+        $this->expectException(CarveOptionError::class);
+        $this->expectExceptionMessage('must return a typed block node, not an array');
+        (new ProseMirrorToCarve($mapping))->convertWithDiagnostics($doc);
     }
 
     public function testAnIntegralJsonNumberIsTheInteger(): void

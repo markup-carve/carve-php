@@ -9452,6 +9452,32 @@
             "readonly string $value"
         ]
     },
+    "MarkupCarve\\Carve\\ProseMirror\\MappingEntry": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(?string $as, string $class = '', ?array $attributes = NULL, bool $content = false, ?Closure $toTree = NULL, ?Closure $fromTree = NULL, bool $carve = false, bool $marks = false)",
+            "static custom(?Closure $toTree = NULL, ?Closure $fromTree = NULL, bool $carve = false, bool $marks = false): MarkupCarve\\Carve\\ProseMirror\\MappingEntry",
+            "static declared(string $as, string $class, array $attributes = array (\n), bool $content = false, bool $carve = false, bool $marks = false): MarkupCarve\\Carve\\ProseMirror\\MappingEntry"
+        ],
+        "properties": [
+            "readonly ?Closure $fromTree",
+            "readonly ?Closure $toTree",
+            "readonly ?array $attributes",
+            "readonly ?string $as",
+            "readonly bool $carve",
+            "readonly bool $content",
+            "readonly bool $marks",
+            "readonly string $class"
+        ]
+    },
     "MarkupCarve\\Carve\\ProseMirror\\ProseMirrorRenderer": {
         "kind": "class",
         "modifiers": [

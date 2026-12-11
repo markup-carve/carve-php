@@ -10,10 +10,13 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use stdClass;
+use WeakMap;
 
 /**
  * The AST JSON of readonly nodes as the kit carries it in `carve`: what `Kit::decode(Carve::encodeTree())` gives for
  * the node, so keys in canonical order and an empty object as a `stdClass`.
+ *
+ * @phpstan-import-type CallbackTree from \MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve
  *
  * @internal
  */
@@ -28,9 +31,17 @@ final class TreeJson
 
     private ReadonlyInput $input;
 
+    /**
+     * The encoded subtrees returned by a typed child helper.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, CallbackTree>
+     */
+    private WeakMap $converted;
+
     public function __construct()
     {
         $this->input = new ReadonlyInput(jsonObjects: true);
+        $this->converted = new WeakMap();
     }
 
     /**
@@ -40,7 +51,39 @@ final class TreeJson
      */
     public function node(Node|BlockContent|InlineContent $node): array
     {
-        return Kit::map($this->normalized($this->input->subtree($node)));
+        if (isset($this->converted[$node])) {
+            return Kit::map($this->converted[$node]);
+        }
+        $out = Kit::map($this->normalized($this->input->fields($node)));
+        $children = get_object_vars($node)['children'] ?? null;
+        if (is_array($children)) {
+            $out['children'] = [];
+            foreach ($children as $child) {
+                $out['children'][] = $child instanceof Node
+                    ? $this->node($child) : $this->normalized($this->input->value($child));
+            }
+        }
+        TreeEncoder::sortKeys($out);
+
+        return Kit::map($out);
+    }
+
+    /**
+     * Reuse a helper's already converted subtree when its parent callback returns it.
+     *
+     * @phpstan-param CallbackTree $encoded
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<array-key, array|bool|float|int|string|null|object> $encoded
+     */
+    public function remember(Node $node, array $encoded): void
+    {
+        $this->converted[$node] = $encoded;
+    }
+
+    public function forget(Node $node): void
+    {
+        unset($this->converted[$node]);
     }
 
     /**
