@@ -398,8 +398,8 @@ final class DjotInlineParser extends InlineParser
     private function rescueEscapedBraceWord(Node $parent, string $text, int $pos): void
     {
         $children = $parent->getChildren();
-        $last = array_key_last($children);
-        if ($last === null || $children[$last] instanceof Span || !str_starts_with(substr($text, $pos), '{.')) {
+        $last = count($children) - 1;
+        if ($last < 0 || $children[$last] instanceof Span || !str_starts_with(substr($text, $pos), '{.')) {
             return;
         }
         $word = '';
