@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
  * C2-W-088: the groups of the bare form that the Stage B passes leave as they are, so the passes skip them.
  *
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WriteBareSettledGroups
@@ -51,7 +52,7 @@ trait WriteBareSettledGroups
                 $groupEscapes += $byBlock[$block] ?? [];
             }
             if (
-                !str_contains($text, '^')
+                (!str_contains($text, '^') && !str_contains($text, '\\{'))
                 || ($first === $last && isset($children[$first])
                     && $this->nodeRead->kind($children[$first]) === NodeType::CodeBlock)
             ) {
@@ -65,6 +66,47 @@ trait WriteBareSettledGroups
         }
 
         return $settled === [] ? null : [$source, $ranges, $settled];
+    }
+
+    /**
+     * Canonicalize context-independent brace groups on their own. The blank line between groups preserves their block
+     * boundaries; brackets and includes can use definitions outside a group, so those take the document check. More
+     * than one brace group uses Stage B together instead of starting a format session for each group.
+     *
+     * @param array<string, DecodedValue> $options
+     * @param array{string, array<int, GroupRange>, array<int, true>} $form
+     */
+    private function canonicalBraceGroups(array $options, array $form): ?string
+    {
+        [$source, $ranges, $settled] = $form;
+        $joined = '';
+        $at = 0;
+        $found = false;
+        $braceGroups = 0;
+        foreach ($ranges as [$first, , $start, $end]) {
+            $group = substr($source, $start, $end - $start);
+            $joined .= substr($source, $at, $start - $at);
+            $at = $end;
+            if (isset($settled[$first]) || !str_contains($group, '\\{')) {
+                $joined .= $group;
+
+                continue;
+            }
+            if (++$braceGroups > 1) {
+                return null;
+            }
+            if (strpbrk($group, '[]') !== false || str_contains($group, '{{')) {
+                return null;
+            }
+            $written = (new WriteSession())->formatWithDiagnostics($group . "\n", $options);
+            if ($written->diagnostics !== [] || !str_ends_with($written->source, "\n")) {
+                return null;
+            }
+            $joined .= substr($written->source, 0, -1);
+            $found = true;
+        }
+
+        return $found ? $joined . substr($source, $at) : null;
     }
 
     /**
