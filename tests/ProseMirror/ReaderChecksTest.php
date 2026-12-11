@@ -27,4 +27,21 @@ final class ReaderChecksTest extends TestCase
             self::assertSame('identity-duplicate at /children/1/id', $error->getMessage());
         }
     }
+
+    public function testTheBridgeRefusesAnUnsafeJsonNumber(): void
+    {
+        $doc = [
+            'type' => 'doc',
+            'attrs' => ['carve' => ['srcByteLength' => 9007199254740993]],
+            'content' => [],
+        ];
+
+        try {
+            (new ProseMirrorToCarve())->toTree($doc);
+            self::fail('The bridge accepted a number binary64 cannot keep');
+        } catch (CarveTreeError $error) {
+            self::assertSame('/srcByteLength', $error->path);
+            self::assertSame('number at /srcByteLength', $error->getMessage());
+        }
+    }
 }

@@ -170,7 +170,7 @@ final class TreeReader
             !is_string($tree['type'] ?? null) || !isset(self::DOCUMENT_TYPE[$tree['type']])
             || isset($tree['extensions']) || $options !== [] || TreeDepth::exceeds($tree)
         ) {
-            return $this->decodedDocumentFromArray($tree, $options);
+            return $this->documentViaJson($tree, $options);
         }
         $headers = new HeaderReferences();
         $annotationIds = [];
@@ -200,13 +200,14 @@ final class TreeReader
             $needsIdentityCheck = $needsIdentityCheck || isset($view->id);
         };
         try {
-            $valid = (new FastTreeValidator(self::schema()))->validArray($tree, $visit);
+            $validator = new FastTreeValidator(self::schema());
+            $valid = $validator->validArray($tree, $visit);
             $headers->check();
         } catch (CarveTreeError) {
-            return $this->decodedDocumentFromArray($tree, $options);
+            return $this->documentViaJson($tree, $options);
         }
-        if (!$valid || $needsIdentityCheck || $needsFullReader) {
-            return $this->decodedDocumentFromArray($tree, $options);
+        if (!$valid || $validator->hasUnsafeNumber() || $needsIdentityCheck || $needsFullReader) {
+            return $this->documentViaJson($tree, $options);
         }
 
         return TypedTree::consumeArray($tree);
@@ -312,75 +313,19 @@ final class TreeReader
     }
 
     /**
-     * The shared reader path for a producer shape needing object identity or the schema's general validator.
+     * The shared reader path for a producer shape needing JSON number spelling, object identity, or a full check.
      *
      * @param-out array<array-key, DecodedValue> $tree
      *
      * @param array<string, DecodedValue> $tree
      * @param array<string, DecodedValue> $options
-     *
-     * @throws \MarkupCarve\Carve\Json\CarveTreeError
      */
-    private function decodedDocumentFromArray(array &$tree, array $options): Document
+    private function documentViaJson(array &$tree, array $options): Document
     {
-        $decoded = $this->decodedArray($tree);
-        if (!$decoded instanceof stdClass) {
-            throw new CarveTreeError('', TreeErrorReason::NotATree, 'not a tree');
-        }
-        $root = self::checked($decoded, $options);
+        $json = json_encode($tree, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $tree = [];
 
-        return TypedTree::document($root);
-    }
-
-    /**
-     * Convert the bridge's PHP values to the objects and lists that JSON decoding would produce. Consume arrays to
-     * keep the input and checked tree from being retained together.
-     *
-     * @param-out array<array-key, DecodedValue> $value
-     *
-     * @param array<array-key, DecodedValue> $value
-     *
-     * @return \stdClass|list<DecodedValue>
-     */
-    private function decodedArray(array &$value): stdClass|array
-    {
-        $list = array_is_list($value);
-        if ($list) {
-            $out = [];
-            foreach (array_keys($value) as $key) {
-                $item = $value[$key];
-                unset($value[$key]);
-                $out[] = $this->decodedItem($item);
-            }
-        } else {
-            $out = new stdClass();
-            foreach (array_keys($value) as $key) {
-                $item = $value[$key];
-                unset($value[$key]);
-                $out->{$key} = $this->decodedItem($item);
-            }
-        }
-
-        return $out;
-    }
-
-    /**
-     * @param DecodedValue $item
-     *
-     * @return DecodedValue
-     */
-    private function decodedItem($item)
-    {
-        if (is_array($item)) {
-            return $this->decodedArray($item);
-        }
-        if ($item instanceof stdClass) {
-            foreach (get_object_vars($item) as $key => $value) {
-                $item->{$key} = $this->decodedItem($value);
-            }
-        }
-
-        return $item;
+        return self::document($json, $options);
     }
 
     /**

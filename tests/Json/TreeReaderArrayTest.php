@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Json;
 
 use JsonException;
+use MarkupCarve\Carve\Ast\Node\Abbreviation;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeReader;
@@ -79,10 +81,34 @@ final class TreeReaderArrayTest extends TestCase
         ];
         $json = Kit::encode($tree);
 
-        self::assertSame(
-            Carve::encodeTree(TreeReader::document($json)),
-            Carve::encodeTree((new TreeReader())->documentFromArray($tree)),
-        );
+        $expected = TreeReader::document($json);
+        $actual = (new TreeReader())->documentFromArray($tree);
+        self::assertSame(Carve::encodeTree($expected), Carve::encodeTree($actual));
+        $block = $actual->children[0];
+        self::assertInstanceOf(Paragraph::class, $block);
+        $abbreviation = $block->children[1];
+        self::assertInstanceOf(Abbreviation::class, $abbreviation);
+        self::assertNull($abbreviation->expansion);
+    }
+
+    public function testUnsafeNumberHasTheSameErrorAsTheJsonReader(): void
+    {
+        $tree = ['type' => 'document', 'astVersion' => '3.0', 'srcByteLength' => 9007199254740993, 'children' => []];
+        $json = Kit::encode($tree);
+        try {
+            TreeReader::document($json);
+            self::fail('JSON reader accepted a number binary64 cannot keep');
+        } catch (CarveTreeError $expected) {
+        }
+        try {
+            (new TreeReader())->documentFromArray($tree);
+            self::fail('Array reader accepted a number binary64 cannot keep');
+        } catch (CarveTreeError $actual) {
+            self::assertSame(
+                [$expected::class, $expected->reason, $expected->path, $expected->getMessage()],
+                [$actual::class, $actual->reason, $actual->path, $actual->getMessage()],
+            );
+        }
     }
 
     /**

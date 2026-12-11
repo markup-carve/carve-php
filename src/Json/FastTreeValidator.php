@@ -65,6 +65,8 @@ final class FastTreeValidator
      */
     private ?Closure $arrayVisit = null;
 
+    private bool $unsafeNumber = false;
+
     public function __construct(private stdClass $schema)
     {
         $this->fallback = new SchemaValidator($schema);
@@ -98,12 +100,18 @@ final class FastTreeValidator
         if (!is_string($value['type'] ?? null) || !isset(self::DOCUMENT_TYPE[$value['type']])) {
             return false;
         }
+        $this->unsafeNumber = false;
         $this->arrayVisit = $visit;
         try {
             return $this->node($value);
         } finally {
             $this->arrayVisit = null;
         }
+    }
+
+    public function hasUnsafeNumber(): bool
+    {
+        return $this->unsafeNumber;
     }
 
     private function envelopeSchema(): ?stdClass
@@ -311,12 +319,49 @@ final class FastTreeValidator
                 return true;
             }
         }
+        if ($this->arrayVisit !== null && $this->unsafeNumberIn($value)) {
+            $this->unsafeNumber = true;
+        }
         $simple = false;
         if ($this->simple($value, $rule, $simple)) {
             return $simple;
         }
 
         return $this->fallback->valid(is_array($value) ? $this->decodedCopy($value) : $value, $rule);
+    }
+
+    /**
+     * The current JSON encoder sends these numbers to the shared binary64 check. Child-node lists are visited by
+     * `node()` instead, so nested values are scanned only once.
+     *
+     * @param DecodedValue $value
+     */
+    private function unsafeNumberIn($value): bool
+    {
+        if (is_float($value)) {
+            return true;
+        }
+        if (is_int($value)) {
+            return $value > 9007199254740992 || $value < -9007199254740992;
+        }
+        if (!is_array($value) && !$value instanceof stdClass) {
+            return false;
+        }
+        $pending = [$value];
+        while ($pending !== []) {
+            $current = array_pop($pending);
+            $fields = $current instanceof stdClass ? get_object_vars($current) : $current;
+            foreach ($fields as $item) {
+                if (is_float($item) || (is_int($item) && ($item > 9007199254740992 || $item < -9007199254740992))) {
+                    return true;
+                }
+                if (is_array($item) || $item instanceof stdClass) {
+                    $pending[] = $item;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -461,6 +506,9 @@ final class FastTreeValidator
             return false;
         }
         $fields = get_object_vars($value);
+        if ($this->arrayVisit !== null && $this->unsafeNumberIn($fields)) {
+            $this->unsafeNumber = true;
+        }
         foreach (['startLine', 'endLine', 'startColumn', 'endColumn', 'startOffset', 'endOffset'] as $name) {
             if (
                 !array_key_exists($name, $fields) || !(is_int($fields[$name])
