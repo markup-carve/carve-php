@@ -543,8 +543,6 @@ final class ProseMirrorToCarve
         }
         $tree['children'] = $children;
         $tree['$pointer'] = '';
-        // A loaded role stays in `carve` after an edit; the content decides it. A paragraph without one stays as the kit saves it.
-        $tree = $this->withRoles($tree, false);
         $this->pointers = [];
         $this->mappedBlocks = [];
         $tree = $this->strip($tree, '');
@@ -564,6 +562,10 @@ final class ProseMirrorToCarve
      */
     private function strip(array $node, string $path): array
     {
+        // The role can remove blank children, so update it before assigning child paths.
+        if (($node['type'] ?? null) === 'paragraph' && array_key_exists('role', $node)) {
+            $node = Kit::map($this->withRole($node));
+        }
         if (array_key_exists('$pointer', $node)) {
             $this->pointers[$path] = Kit::str($node['$pointer']);
             unset($node['$pointer']);
@@ -575,6 +577,8 @@ final class ProseMirrorToCarve
             if (!array_is_list($value)) {
                 if (is_string($value['type'] ?? null)) {
                     $node[$key] = $this->strip($value, $path . '/' . $key);
+                } else {
+                    $node[$key] = $this->withRoles($value, false);
                 }
 
                 continue;
@@ -582,6 +586,8 @@ final class ProseMirrorToCarve
             foreach ($value as $index => $item) {
                 if (is_array($item) && is_string($item['type'] ?? null)) {
                     $value[$index] = $this->strip($item, $path . '/' . $key . '/' . $index);
+                } elseif (is_array($item)) {
+                    $value[$index] = $this->withRoles($item, false);
                 }
             }
             $node[$key] = $value;
