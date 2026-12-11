@@ -123,6 +123,7 @@ final class TypedTreeSink implements Sink
      *   transform may be handed.
      * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes The quote glyphs heading ids resolve with.
      * @param bool $textPositions Whether inline texts and soft breaks take positions (`TypedPositions::$texts`).
+     * @param bool $findings Whether the caller reads the parse findings; without them the duplicate id walk is skipped.
      */
     public function __construct(
         private string $source,
@@ -138,6 +139,7 @@ final class TypedTreeSink implements Sink
         private ?ClaimScope $claimScope = null,
         private ?array $quotes = null,
         bool $textPositions = true,
+        private bool $findingsRead = true,
     ) {
         $this->findings = new TypedFindings($source, $included?->origin);
         $this->definitionFrames = new SplObjectStorage();
@@ -371,7 +373,9 @@ final class TypedTreeSink implements Sink
         $frame->handle = null;
         $this->recordIncludeFindings();
         $this->findings->finishDefinitions($root);
-        $this->findings->duplicateAuthoredIds($root);
+        if ($this->findingsRead) {
+            $this->findings->duplicateAuthoredIds($root);
+        }
     }
 
     /**

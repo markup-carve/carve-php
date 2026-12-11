@@ -500,7 +500,7 @@ final class ReadonlyHtml
         bool $lossless,
     ): array {
         $ownLines = $this->ownLines($renderer->o, $lossless);
-        $parsed = $parse->parse($source, $positions, $ownLines);
+        $parsed = $parse->parse($source, $positions, $ownLines, findings: $lossless);
         if ($this->assess !== null) {
             ($this->assess)($parsed->tree);
             $this->assess = null;
