@@ -371,6 +371,7 @@ the message is engine text, so match on the class and the fields.
 | `Import\ImportInputError` | adds `from` (`ImportFormat`) and `reason` (`Import\ImportInputReason`); the class is final |
 | `Import\ImportLimitError extends ImportInputError`, `limit` `'nodes'` or `'depth'` | `Import\ImportLimitError` on its own: `from`, `option` (`Import\ImportLimitOption::MaxNodes` or `MaxDepth`) and `limit`, the integer budget. Catch both import errors where 0.2.0 caught `ImportInputError` |
 | `Import\Bbcode\BbcodeInputTooLargeError` | `ImportInputError` with `from` `ImportFormat::Bbcode` and `reason` `ImportInputReason::InputTooLong` |
+| `InvalidArgumentException` from `new Diagnostics\ByteRange()` | `CarveOptionError` with `option` `range` and `path` `/range/startOffset` or `/range/endOffset` (it still extends `InvalidArgumentException`) |
 
 ```php
 use MarkupCarve\Carve\Carve;

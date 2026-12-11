@@ -85,7 +85,8 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
    (`Extension\Name::create()`, `FencedRender::bundle()`, `Navigation::externalLinks()`,
    `Transforms::tabNormalize()`) refuse a bad option with `CarveOptionError` instead of a plain
    `InvalidArgumentException` (which it still extends): `option` is the extension's configuration name and `path`
-   points at the key, as `/color_swatch/colour`.
+   points at the key, as `/color_swatch/colour`. `new Diagnostics\ByteRange()` refuses a negative start or an end
+   before the start with `CarveOptionError` (option `range`) instead of a plain `InvalidArgumentException`.
 8. **Diagnostics.** `Diagnostic::$severity` is a `Severity` enum (`Error`, `Warning`, `Hint`, `Info`),
    `$channel` a `Channel` enum, and `$fidelity` and `$confidence` are `Fidelity` and `Confidence` enums, all from
    `MarkupCarve\Carve\Diagnostics`. Compare with the case (`$d->channel === Channel::RenderLoss`) or read `->value`
