@@ -62,7 +62,7 @@ final class Opts
      * @var array
      */
     private const IMPORT_HOST = [
-        'from', 'preserveHeadingIds', 'math', 'highlight', 'fencedDivs',
+        'from', 'preserveHeadingIds', 'math', 'highlight', 'superscript', 'fencedDivs',
         'attributes', 'inlineFootnotes', 'abbreviations',
     ];
 
@@ -153,7 +153,7 @@ final class Opts
         if (array_key_exists('preserveHeadingIds', $host) && !is_array($host['preserveHeadingIds'])) {
             PublishedHeadingIds::read($host['preserveHeadingIds']);
         }
-        foreach (['math', 'highlight', 'fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
+        foreach (['math', 'highlight', 'superscript', 'fencedDivs', 'attributes', 'inlineFootnotes', 'abbreviations'] as $name) {
             if (array_key_exists($name, $host) && !is_bool($host[$name])) {
                 throw new CarveOptionError($name, 'not a boolean');
             }

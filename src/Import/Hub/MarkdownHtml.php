@@ -15,8 +15,6 @@ use League\CommonMark\Extension\Footnote\Node\Footnote;
 use League\CommonMark\Extension\Footnote\Node\FootnoteBackref;
 use League\CommonMark\Extension\Footnote\Node\FootnoteContainer;
 use League\CommonMark\Extension\Footnote\Node\FootnoteRef;
-use League\CommonMark\Extension\Highlight\Mark;
-use League\CommonMark\Extension\Highlight\MarkRenderer;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\Extension\TaskList\TaskListItemMarker;
 use League\CommonMark\Extension\TaskList\TaskListItemMarkerRenderer;
@@ -63,6 +61,7 @@ final class MarkdownHtml
         Sink $sink,
         bool $math = false,
         bool $highlight = false,
+        bool $superscript = false,
         bool $fencedDivs = false,
         bool $attributes = false,
         bool $inlineFootnotes = false,
@@ -82,7 +81,7 @@ final class MarkdownHtml
         if ($gfm) {
             $input = GfmTableFootnotePipes::protect($input);
         }
-        $probe = fn (string $probe): array => self::probe($probe, $gfm, $math, $highlight, $references, $footnoteLabels);
+        $probe = fn (string $probe): array => self::probe($probe, $gfm, $math, $highlight, $superscript, $references, $footnoteLabels);
         $titles = TitleEscapes::protect($input, $probe);
         $environment = self::environment(
             $titles ?? $input,
@@ -90,6 +89,7 @@ final class MarkdownHtml
             $sink,
             $math,
             $highlight,
+            $superscript,
             $assessments,
             $fencedDivs,
             $attributes,
@@ -123,6 +123,7 @@ final class MarkdownHtml
         bool $gfm,
         bool $math,
         bool $highlight,
+        bool $superscript,
         ?ReferenceMapInterface $references = null,
         array $footnoteLabels = [],
     ): array {
@@ -133,6 +134,7 @@ final class MarkdownHtml
             $sink,
             $math,
             $highlight,
+            $superscript,
             null,
             references: $references,
             footnoteLabels: $footnoteLabels,
@@ -157,6 +159,7 @@ final class MarkdownHtml
         Sink $sink,
         bool $math,
         bool $highlight,
+        bool $superscript,
         ?GfmAssessments $assessments,
         bool $fencedDivs = false,
         bool $attributes = false,
@@ -185,6 +188,7 @@ final class MarkdownHtml
             $gfm,
             $math,
             $highlight,
+            $superscript,
             $fencedDivs,
             $attributes,
             $inlineFootnotes,
@@ -198,11 +202,7 @@ final class MarkdownHtml
             $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsedEarly'], 21);
             $environment->addEventListener(DocumentParsedEvent::class, [$gfmReferences, 'onDocumentParsed'], -10);
         }
-        if ($highlight) {
-            $environment->addInlineParser(new DialectBoundaryParser(), self::PRIORITY);
-            $environment->addEventListener(DocumentParsedEvent::class, [new DialectHighlight(), 'apply'], self::PRIORITY);
-            $environment->addRenderer(Mark::class, new MarkRenderer());
-        }
+        (new OptInDialect())->register($environment, $highlight, $superscript, self::PRIORITY);
         $chains = $gfm ? new CappedQuoteChains() : null;
         if ($chains !== null) {
             $environment->addEventListener(DocumentParsedEvent::class, [$chains, 'apply']);
@@ -306,6 +306,7 @@ final class MarkdownHtml
         bool $gfm,
         bool $math,
         bool $highlight,
+        bool $superscript,
         bool $fencedDivs,
         bool $attributes,
         bool $inlineFootnotes,
@@ -330,6 +331,7 @@ final class MarkdownHtml
                     $inlineFootnotes,
                     $math,
                     $highlight,
+                    $superscript,
                     $footnotes,
                     $references,
                     $dialect,

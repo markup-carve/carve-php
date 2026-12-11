@@ -12,6 +12,7 @@ use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
 use League\CommonMark\Extension\CommonMark\Parser\Inline\CloseBracketParser;
 use League\CommonMark\Extension\Table\TableCell;
 use League\CommonMark\Node\Inline\Text;
+use League\CommonMark\Node\Node;
 use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\Inline\InlineParserInterface;
 use League\CommonMark\Parser\Inline\InlineParserMatch;
@@ -28,6 +29,11 @@ use League\CommonMark\Util\RegexHelper;
  */
 final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareInterface
 {
+    /**
+     * @var string
+     */
+    public const BRACKETED = 'carveBracketed';
+
     private CloseBracketParser $inner;
 
     private ?LinkRecovery $recovery = null;
@@ -67,6 +73,7 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
         $block = $context->getContainer();
         if ($this->recovery !== null && $cursor->peek() === '(' && $this->recovery->parse($context)) {
             $link = $block->lastChild();
+            $this->markBracketed($link);
             if ($this->assessments !== null && $link !== null) {
                 $this->assessments->bracketed[$link] = true;
             }
@@ -86,6 +93,7 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
             return true;
         }
         $link = $block->lastChild();
+        $this->markBracketed($link);
         if ($this->assessments !== null && $link instanceof Link) {
             $this->assessments->bracketed[$link] = true;
         }
@@ -111,6 +119,13 @@ final class InlineLinkParser implements InlineParserInterface, EnvironmentAwareI
         }
 
         return true;
+    }
+
+    private function markBracketed(?Node $node): void
+    {
+        if ($node instanceof Link) {
+            $node->data->set(self::BRACKETED, true);
+        }
     }
 
     /**

@@ -68,6 +68,7 @@ final class OptionArrays
         $switches = [
             'math' => $import->math,
             'highlight' => $import->highlight,
+            'superscript' => $import->superscript,
             'fencedDivs' => $import->fencedDivs,
             'attributes' => $import->attributes,
             'inlineFootnotes' => $import->inlineFootnotes,

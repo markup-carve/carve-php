@@ -162,7 +162,7 @@ Fields: `string $name`.
 
 Class. PHP host import format, kept separate from normative Options.
 
-Fields: `ImportFormat $from`, `?array $preserveHeadingIds`, `?bool $math`, `?bool $highlight`, `?bool $fencedDivs`, `?bool $attributes`, `?bool $inlineFootnotes`, `?bool $abbreviations`, `?array $alignmentClasses`.
+Fields: `ImportFormat $from`, `?array $preserveHeadingIds`, `?bool $math`, `?bool $highlight`, `?bool $fencedDivs`, `?bool $attributes`, `?bool $inlineFootnotes`, `?bool $abbreviations`, `?array $alignmentClasses`, `?bool $superscript`.
 
 ### `MarkupCarve\Carve\Option\PhpRender`
 
