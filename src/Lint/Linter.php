@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Ast\Node\TableColumn;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\PlusEventStore;
+use MarkupCarve\Carve\Block\LayoutEntries;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -143,14 +144,21 @@ final class Linter
      */
     private static function parse(string $source, array $options): LayoutResult
     {
+        return self::typedParse($options)->withLayout($source);
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    private static function typedParse(array $options): TypedParse
+    {
         $parseOptions = array_intersect_key($options, ['extensions' => true, 'headingIds' => true]);
-        $parse = new TypedParse(
+
+        return new TypedParse(
             Options::from($parseOptions, ['parse', 'resolve']),
             claimPositions: true,
             slotCopies: SlotCopies::Resolved,
         );
-
-        return $parse->withLayout($source);
     }
 
     /**
@@ -201,6 +209,22 @@ final class Linter
     }
 
     /**
+     * @return array<int, array<string, mixed>>
+     */
+    private static function layoutNodes(LayoutResult|LayoutEntries $parsed): array
+    {
+        if ($parsed instanceof LayoutEntries) {
+            return $parsed->record['nodes'];
+        }
+        $nodes = [];
+        foreach ($parsed->layout->nodes as $node) {
+            $nodes[] = $node->jsonSerialize();
+        }
+
+        return $nodes;
+    }
+
+    /**
      * @param array<mixed> $entries
      *
      * @return array<string, array<string, mixed>>
@@ -230,7 +254,9 @@ final class Linter
      */
     private static function lintRun(string $source, array $options, array &$parseDiagnostics, ?LayoutResult $prepared): array
     {
-        $parsed = $prepared ?? self::parse($source, $options);
+        // The entries are read as arrays: decoding them into layout nodes only to serialize them again costs a parse
+        // about a tenth of its time (carve-php#7243).
+        $parsed = $prepared ?? self::typedParse($options)->withLayoutEntries($source);
         // A refused extension transform is a render loss, not a lint finding (carve-js lints the same way).
         $parseDiagnostics = array_values(array_filter(
             $parsed->diagnostics,
@@ -238,10 +264,7 @@ final class Linter
         ));
         $document = $parsed->tree;
         $options['upgrade'] = ($options['upgrade'] ?? false) === true || self::declaresBelow02($document);
-        $layoutNodes = [];
-        foreach ($parsed->layout->nodes as $node) {
-            $layoutNodes[] = $node->jsonSerialize();
-        }
+        $layoutNodes = self::layoutNodes($parsed);
         $rawRefs = [];
         foreach ($layoutNodes as $entry) {
             if (isset($entry['rawRef'])) {

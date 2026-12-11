@@ -71,16 +71,11 @@ final class Support
      */
     public static function kids(Node $node): array
     {
+        // A node's constructor admits only a list of nodes as its children, so the list needs no filter.
+        /** @var array<int, \MarkupCarve\Carve\Ast\Node>|null $children */
         $children = $node->children ?? null;
-        $children = is_array($children) ? $children : [];
-        $out = [];
-        foreach ($children as $i => $child) {
-            if ($child instanceof Node) {
-                $out[(int)$i] = $child;
-            }
-        }
 
-        return $out;
+        return $children ?? [];
     }
 
     /**
