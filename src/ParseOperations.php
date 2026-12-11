@@ -400,7 +400,7 @@ trait ParseOperations
     private static function transformedHtml(Node|array|string $input, TypedOptions|array $options, EngineOptions $opts): string
     {
         $host = new PhpRender($opts->xhtml, $opts->stripAuthoredStyle);
-        $result = self::renderDetailed($input, [], $options, $host);
+        $result = self::renderDetailed($input, [], $options, $host, replay: $opts->replay);
         $lost = array_values(array_filter(
             $result->diagnostics,
             static fn (Diagnostic $d): bool => $d->channel === Channel::RenderLoss,
