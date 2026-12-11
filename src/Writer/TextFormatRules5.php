@@ -27,6 +27,9 @@ trait TextFormatRules5
         NodeType::HardBreak,
     ];
 
+    /**
+     * @var int
+     */
     private const LINE_STARTS_KEPT = 1024;
 
     /**
