@@ -38,7 +38,7 @@ final class SpanMarkRows
         while (($entry = array_pop($pending)) !== null) {
             [$node, $path] = $entry;
             if ($node instanceof Table) {
-                $rows += SpanMarks::of($read, $node, $path)?->rows ?? [];
+                $rows += SpanMarks::of($read, $node, $path)->rows ?? [];
 
                 continue;
             }

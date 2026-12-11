@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\Check\Node;
+use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
 
 /**
  * C2-W-088: the groups of the bare form that the Stage B passes leave as they are, so the passes skip them.
@@ -17,6 +19,77 @@ use MarkupCarve\Carve\Layout\Layout;
  */
 trait WriteBareSettledGroups
 {
+    /**
+     * The mirror of `tree` the passes compare with, its tables marked as carve-js `addSpanMarks` marks them (C2-W-145).
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     */
+    private function passesMirror(AstNode $tree): Node
+    {
+        $positions = $this->parsedSource === null;
+
+        return Node::mirrorReadonly(
+            $tree,
+            new ReadbackPrint(new ReadonlyInput(kinds: true, positions: $positions, nodeIds: false), written: true),
+            '',
+            SpanMarkRows::of($this->nodeRead, $tree),
+        );
+    }
+
+    /**
+     * The groups the passes keep as they stand in `bareForm`: those `unspelledSettled()` keeps where the local write
+     * lost only unspelled nodes (`local`), else those `bareSettledGroups()` settles from the read-back of `localForm`,
+     * or of the bare form without it.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, mixed> $options
+     * @param array{\MarkupCarve\Carve\Writer\WriteResult, array<string, mixed>}|null $local
+     * @param array{string, array<int, GroupRange>|null} $bareForm
+     * @param array{string, array<int, GroupRange>}|null $localForm
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     *
+     * @return array<int, true>
+     */
+    private function passesSettled(
+        AstNode $tree,
+        ?Layout $layout,
+        array $options,
+        ?array $local,
+        array $bareForm,
+        ?array $localForm,
+        array $nodes,
+    ): array {
+        [$bare, $ranges] = $bareForm;
+        if ($ranges === null) {
+            return [];
+        }
+        if ($local !== null) {
+            return $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges);
+        }
+
+        return $this->bareSettledGroups($tree, $layout, $options, [$bare, $ranges], $localForm ?? [$bare, $ranges], $nodes);
+    }
+
+    /**
+     * The local write's source and groups where the passes may read it back: it wrote `source` and the compare trimmed
+     * nothing from the tree.
+     *
+     * @param array{string, array<int, GroupRange>|null}|null $localRanges
+     * @param string $source
+     * @param array<string, array<int>> $removed
+     *
+     * @return array{string, array<int, GroupRange>}|null
+     */
+    private function localForm(?array $localRanges, string $source, array $removed): ?array
+    {
+        if ($localRanges === null || $removed !== [] || $localRanges[0] !== $source || $localRanges[1] === null) {
+            return null;
+        }
+
+        return [$localRanges[0], $localRanges[1]];
+    }
+
     /**
      * The groups a pass would keep in their bare form, by the index of their first block. A pass writes its group bare
      * and keeps that form where it reads back as the group and the lint step (C2-W-146) asks for no pair or caret escape.
@@ -100,7 +173,7 @@ trait WriteBareSettledGroups
      * holds no caret the lint step could escape.
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
-     * @param GroupRange $range
+     * @param array{int, int, int, int, bool} $range
      * @param string $form
      * @param array<int, true> $paired The blocks whose text takes a pair escape (C2-W-146).
      */
@@ -128,7 +201,7 @@ trait WriteBareSettledGroups
             return $this->plain($node);
         }
         foreach ($node->children as $child) {
-            if (!$this->plain($child)) {
+            if (!$child instanceof AstNode || !$this->plain($child)) {
                 return false;
             }
         }
@@ -162,6 +235,9 @@ trait WriteBareSettledGroups
      * ones there, or null where a block crosses either edge or the count differs.
      *
      * @param list<array{int, int}> $spans
+     * @param int $count
+     * @param int $end
+     * @param int $start
      */
     private function readBlocksWithin(array $spans, int $start, int $end, int $count): ?int
     {

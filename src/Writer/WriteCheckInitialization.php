@@ -180,7 +180,7 @@ trait WriteCheckInitialization
             ),
         );
         [$result, $localEscapes, $undecided, $localDecided, $pairEscapes, $groups] = $first;
-        [$localSource, $localGroups] = $this->localRanges ?? [null, null];
+        $localRanges = $this->localRanges;
         $localOwn = $this->localOwn;
         $localSpelling = $this->localSpelling;
         $cellTicks = $this->cellTicks;
@@ -340,8 +340,7 @@ trait WriteCheckInitialization
         ] = $localRound;
         $spans = null;
         if (getenv('CARVE_LEGACY_REPAIR') === false) {
-            $localForm = $removed === [] && $localSource === $result->source && $localGroups !== null
-                ? [$localSource, $localGroups] : null;
+            $localForm = $this->localForm($localRanges, $result->source, $removed);
             $repaired = $this->passesResult($tree, $layout, $options, $parsed, $removed, $plainBare, $localForm);
             if ($repaired instanceof WriteResult) {
                 return $repaired;

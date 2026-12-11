@@ -9,8 +9,6 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\AffectedLeaves;
 use MarkupCarve\Carve\Writer\Check\Compare;
-use MarkupCarve\Carve\Writer\Check\Node;
-use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
 use MarkupCarve\Carve\Writer\Check\WriterState;
 
 /**
@@ -367,20 +365,9 @@ trait WriteLocalAndUnspelledRepair
             $bare = $this->recordedBare($tree, $layout, $options, [], $ranges);
         }
         $children = array_values($this->nodeRead->childList($tree));
-        $positions = $this->parsedSource === null;
-        $document = Node::mirrorReadonly(
-            $tree,
-            new ReadbackPrint(new ReadonlyInput(kinds: true, positions: $positions, nodeIds: false), written: true),
-            '',
-            SpanMarkRows::of($this->nodeRead, $tree),
-        );
+        $document = $this->passesMirror($tree);
         $nodes = $document->children();
-        if ($ranges !== null) {
-            $settled ??= $local !== null
-                ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
-                : $this->bareSettledGroups($tree, $layout, $options, [$bare, $ranges], $localForm ?? [$bare, $ranges], $nodes);
-        }
-        $settled ??= [];
+        $settled ??= $this->passesSettled($tree, $layout, $options, $local, [$bare, $ranges], $localForm, $nodes);
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
         [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children, $options);
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
@@ -402,9 +389,6 @@ trait WriteLocalAndUnspelledRepair
         $rewritten = 0;
         foreach ($ranges as [$first, $last, $start, $end]) {
             if (isset($settled[$first])) {
-                // C2-W-133: the pass this group skips would have written it and read it once.
-                $rewritten += $end - $start + 1;
-                $charged += $end - $start + ($written ? 2 : 1);
                 $joined .= substr($bare, $at, $end - $at);
                 $joinedAuthored .= substr($bare, $at, $end - $at);
                 $at = $end;
