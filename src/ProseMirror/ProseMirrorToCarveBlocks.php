@@ -35,6 +35,8 @@ trait ProseMirrorToCarveBlocks
     }
 
     /**
+     * @phpstan-param CallbackTree $pm
+     *
      * @param array<string, mixed> $pm
      * @param string $path
      * @param bool $mark Whether `$pm` is a mark.
@@ -43,9 +45,13 @@ trait ProseMirrorToCarveBlocks
     {
         $type = Kit::str($pm['type'] ?? null);
         $attrs = Kit::map($pm['attrs'] ?? null);
-        $read = $this->reads($type, $attrs, $mark);
+        $read = null;
         foreach ($attrs as $attribute => $value) {
-            if ($attribute === 'carve' || $value === null || in_array($attribute, $read, true)) {
+            if ($attribute === 'carve' || $value === null) {
+                continue;
+            }
+            $read ??= $this->reads($type, $attrs, $mark);
+            if (in_array($attribute, $read, true)) {
                 continue;
             }
             if ((self::STOCK[$type][$attribute] ?? null) === $value) {
@@ -64,11 +70,35 @@ trait ProseMirrorToCarveBlocks
                 json_encode($attrs['rowspan'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             ));
         }
-        foreach (Kit::nodes($pm['marks'] ?? null) as $index => $mark) {
-            $this->collectIgnored($mark, $path . '/marks/' . $index, true);
+        $this->ignoredChildren($pm, 'marks', $path, true);
+        $this->ignoredChildren($pm, 'content', $path);
+    }
+
+    /**
+     * Visit editor children without copying every node merely to inspect its attributes.
+     * The index still counts only object children, as Kit::nodes does.
+     *
+     * @phpstan-param CallbackTree $pm
+     * @phpstan-param 'marks'|'content' $key
+     *
+     * @param array<array-key, array|bool|float|int|string|null|object> $pm
+     * @param string $key
+     * @param string $path
+     * @param bool $mark
+     */
+    private function ignoredChildren(array $pm, string $key, string $path, bool $mark = false): void
+    {
+        $children = $pm[$key] ?? null;
+        if (!is_array($children) || !array_is_list($children)) {
+            return;
         }
-        foreach (self::content($pm) as $index => $child) {
-            $this->collectIgnored($child, $path . '/content/' . $index);
+        $index = 0;
+        foreach ($children as $child) {
+            if (!is_array($child)) {
+                continue;
+            }
+            $this->collectIgnored($child, $path . '/' . $key . '/' . $index, $mark);
+            $index++;
         }
     }
 
