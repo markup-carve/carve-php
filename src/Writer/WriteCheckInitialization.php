@@ -82,9 +82,11 @@ trait WriteCheckInitialization
         $parsed = $this->parsedSource;
         $this->parsedSource = null;
 
-        return $this->separateNoteGroups($tree, $layout, $options, $parsed)
+        $result = $this->separateNoteGroups($tree, $layout, $options, $parsed)
             ?? $this->canonicalRepeatedGroups($tree, $layout, $options, $parsed)
             ?? $this->writeCheckedOrdinary($tree, $layout, $options, $parsed);
+
+        return $this->cappedSuppliedPasses($tree, $layout, $options, $parsed, $result) ?? $result;
     }
 
     /**
@@ -438,8 +440,7 @@ trait WriteCheckInitialization
 
         // C2-W-088 repairs group by group (carve-php#6119 ruling): where each group alone settles, the whole-document
         // checks after this one are not needed.
-        return ($risk || $undecided ? $this->settledAlone($tree, $layout, $options, $result, $groups, $parsed) : null)
-            ?? $this->cappedSuppliedPasses($tree, $layout, $options, $parsed, $result);
+        return $risk || $undecided ? $this->settledAlone($tree, $layout, $options, $result, $groups, $parsed) : null;
     }
 
     /**
@@ -571,7 +572,7 @@ trait WriteCheckInitialization
     }
 
     /**
-     * An imported tree has no parsed Carve source to mark a depth-cap risk. Count its written brackets before local
+     * An imported tree has no parsed Carve source to mark a depth-cap risk. Count unmatched written openers before local
      * settlement; runs across lines or text nodes can fill the reader's stack without any local escape.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
@@ -587,7 +588,7 @@ trait WriteCheckInitialization
         ?string $parsed,
         WriteResult $result,
     ): ?WriteResult {
-        if ($parsed !== null || $result->diagnostics !== [] || substr_count($result->source, '[') < Tables::INLINE_DEPTH) {
+        if ($parsed !== null || $result->diagnostics !== [] || !$this->hasBracketCapRisk($result->source)) {
             return null;
         }
         if ($this->readsBackAsTree($tree, $result->source, $options)) {
@@ -602,6 +603,40 @@ trait WriteCheckInitialization
         }
 
         return $this->unrepaired($tree, new WriteResult($rounds, []), $options);
+    }
+
+    /**
+     * C2-I-118 only counts openers still on the bracket stack, not earlier closed spans.
+     */
+    private function hasBracketCapRisk(string $source): bool
+    {
+        $depth = 0;
+        $escaped = false;
+        for ($at = 0, $length = strlen($source); $at < $length; $at++) {
+            $char = $source[$at];
+            if ($escaped) {
+                $escaped = false;
+
+                continue;
+            }
+            if ($char === '\\') {
+                $escaped = true;
+
+                continue;
+            }
+            if ($char === '[') {
+                if (++$depth >= Tables::INLINE_DEPTH) {
+                    return true;
+                }
+
+                continue;
+            }
+            if ($char === ']' && $depth > 0) {
+                $depth--;
+            }
+        }
+
+        return false;
     }
 
     private function parsedCaretCandidate(?string $parsed, WriteResult $result): ?WriteResult

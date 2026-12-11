@@ -328,8 +328,12 @@ trait PassesStageBRescue
         $laterConstruct = false;
         while (($node = array_pop($pending)) !== null) {
             if (isset($runs[spl_object_id($node)])) {
-                $seenCap = true;
-                $laterConstruct = false;
+                foreach ($runs[spl_object_id($node)][1] as $at) {
+                    if (($node->value[$at] ?? '') === '[') {
+                        $seenCap = true;
+                        $laterConstruct = false;
+                    }
+                }
             } elseif ($seenCap && in_array($node->kind, self::BRACKET_CONSTRUCTS, true)) {
                 $laterConstruct = true;
             }
@@ -529,7 +533,7 @@ trait PassesStageBRescue
             }
         }
         $chains = new BracketChains($failed);
-        foreach ([...$this->laterClosers($failed), ...$chains->laterClosers()] as $escape) {
+        foreach ([...$this->laterClosers($failed), ...$chains->laterClosers(), ...$chains->cappedOpeners($group, $escapes)] as $escape) {
             $id = spl_object_id($escape->node);
             if (
                 !isset($newOffsets[$id][$escape->at])
