@@ -363,9 +363,6 @@ final class DjotInlineParser extends InlineParser
                 return null;
             }
         }
-        if ($pos >= 2 && $text[$pos - 2] === '\\' && ctype_punct($text[$pos - 1])) {
-            $this->attributeWordBoundary = max($this->attributeWordBoundary, count($parent->getChildren()) - 1);
-        }
         $read = $this->hasOddKeys($text, $pos)
             ? $this->readOddKeys($text, $pos, $textBuffer, $parent)
             : parent::parseInlineAttributes($text, $pos, $textBuffer, $parent);
@@ -381,6 +378,26 @@ final class DjotInlineParser extends InlineParser
         }
 
         return $read;
+    }
+
+    protected function attributeWordStart(string $text): int
+    {
+        $at = strlen($text);
+        while ($at > 0) {
+            $char = $text[$at - 1];
+            if (ctype_space($char) || str_contains("\"'[`>|]", $char)) {
+                break;
+            }
+            if ($char === '{' && !preg_match('/^[a-zA-Z.#% ]/', substr($text, $at))) {
+                break;
+            }
+            if ($char === '}' && !str_contains(substr($text, 0, $at - 1), '{')) {
+                break;
+            }
+            $at--;
+        }
+
+        return $at;
     }
 
     private function hasOddKeys(string $text, int $pos): bool
