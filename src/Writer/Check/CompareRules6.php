@@ -472,7 +472,7 @@ trait CompareRules6
             $this->c->stopNode = null;
             $this->compareInlines($consumed === 0 ? $e->children() : array_slice($e->children(), $consumed), $a->children(), $e);
             if (($this->c->stageB && isset(self::LEAF_BLOCKS[$e->type])) || ($this->c->stopNode !== null && $this->c->w->kindRounds)) {
-                $this->c->unheld()->report($a);
+                $this->c->unheld()->report($e, $a);
             }
             $this->c->stopNode = $outerStop ?? $this->c->stopNode;
         } else {
