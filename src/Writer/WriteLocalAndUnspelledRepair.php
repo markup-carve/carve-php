@@ -117,7 +117,7 @@ trait WriteLocalAndUnspelledRepair
             unset($bareCompared, $bare);
         }
         $noteRound = $noteSource && $localDecided !== [];
-        if ($local && !$needsKindRound && !$noteRound && $this->takesLocalForm($unchecked, $undecided, $localDecided)) {
+        if ($local && !$needsKindRound && !$noteRound && $unchecked) {
             $procedure = $parsed === null && $removed === []
                 ? $this->suppliedProcedure($tree, $layout, $options, $result, $localEscapes, $localOwn, $pairEscapes, $treePrint)
                 : null;
