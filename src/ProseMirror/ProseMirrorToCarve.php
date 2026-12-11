@@ -127,10 +127,7 @@ final class ProseMirrorToCarve
      */
     private array $mapping;
 
-    /**
-     * @var array<string, string>
-     */
-    private array $pointers = [];
+    private PointerLog $pointers;
 
     private NamedAtoms $named;
 
@@ -161,6 +158,7 @@ final class ProseMirrorToCarve
         $this->named = new NamedAtoms();
         $this->json = new TreeJson();
         $this->helperCalls = new WeakMap();
+        $this->pointers = new PointerLog();
     }
 
     /**
@@ -170,10 +168,11 @@ final class ProseMirrorToCarve
      */
     public function pointerFor(string $treePath): ?string
     {
+        $pointers = $this->pointers->map();
         $at = $treePath;
         while (true) {
-            if (array_key_exists($at, $this->pointers)) {
-                return $this->pointers[$at];
+            if (array_key_exists($at, $pointers)) {
+                return $pointers[$at];
             }
             if ($at === '') {
                 return null;
@@ -253,7 +252,7 @@ final class ProseMirrorToCarve
      */
     public function convert(array|string $doc, ?TypedOptions $options = null): string
     {
-        $tree = $this->savedTree($doc)['tree'];
+        $tree = $this->saved($doc)['tree'];
         $this->withRoles($tree);
         $document = $this->readonly($tree);
         if ($document !== null) {
@@ -276,7 +275,7 @@ final class ProseMirrorToCarve
      */
     public function convertWithDiagnostics(array|string $doc, ?TypedOptions $options = null): WriteResult
     {
-        $tree = $this->savedTree($doc)['tree'];
+        $tree = $this->saved($doc)['tree'];
         $this->withRoles($tree);
         $document = $this->readonly($tree);
 
@@ -346,7 +345,7 @@ final class ProseMirrorToCarve
      */
     public function toTree(array|string $doc): Document
     {
-        $tree = $this->savedTree($doc)['tree'];
+        $tree = $this->saved($doc)['tree'];
 
         return $this->read($tree);
     }
@@ -541,11 +540,23 @@ final class ProseMirrorToCarve
      *
      * @param array<string, mixed>|string $doc
      *
-     * @throws \InvalidArgumentException
-     *
      * @return array{tree: array<string, mixed>, origins: array<int|null>, pointers: array<string, string>}
      */
     public function savedTree(array|string $doc): array
+    {
+        return $this->saved($doc) + ['pointers' => $this->pointers->map()];
+    }
+
+    /**
+     * `savedTree()` with the pointers left in `$this->pointers`.
+     *
+     * @param array<string, mixed>|string $doc
+     *
+     * @throws \InvalidArgumentException
+     *
+     * @return array{tree: array<string, mixed>, origins: array<int|null>}
+     */
+    private function saved(array|string $doc): array
     {
         if (is_string($doc)) {
             $doc = Kit::decode($doc);
@@ -575,13 +586,13 @@ final class ProseMirrorToCarve
         $tree['children'] = $children;
         unset($children);
         $tree['$pointer'] = '';
-        $this->pointers = [];
+        $this->pointers = new PointerLog();
         $this->mappedBlocks = [];
         $this->strip($tree, '');
         $this->ignored = [];
         $this->collectIgnored(Kit::map($doc), '');
 
-        return ['tree' => $tree, 'origins' => $origins, 'pointers' => $this->pointers];
+        return ['tree' => $tree, 'origins' => $origins];
     }
 
     /**
@@ -597,7 +608,7 @@ final class ProseMirrorToCarve
             $node = Kit::map($this->withRole($node));
         }
         if (array_key_exists('$pointer', $node)) {
-            $this->pointers[$path] = Kit::str($node['$pointer']);
+            $this->pointers->add($path, Kit::str($node['$pointer']));
             unset($node['$pointer']);
         }
         foreach ($node as $key => &$value) {
