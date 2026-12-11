@@ -197,6 +197,9 @@ trait WriteCheckInitialization
             ),
         );
         [$result, $localEscapes, $undecided, $localDecided, $pairEscapes, $groups] = $first;
+        if ($parsed !== null && $parsed === $result->source && $result->diagnostics === [] && !$risk && !$undecided && $pairEscapes === []) {
+            return $result;
+        }
         $localRanges = $this->localRanges;
         $localOwn = $this->localOwn;
         $localSpelling = $this->localSpelling;
