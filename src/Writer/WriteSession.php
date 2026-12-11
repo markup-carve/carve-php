@@ -42,6 +42,7 @@ final class WriteSession
     use WriteGroupReadback;
     use WriteCandidateAndSourceRules;
     use WriteLossAudit;
+    use WriteTextFieldShape;
     use WriteWrappedLinkTicks;
 
     public readonly TextWriteContext $text;

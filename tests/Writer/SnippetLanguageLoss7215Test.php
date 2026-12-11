@@ -25,10 +25,10 @@ final class SnippetLanguageLoss7215Test extends TestCase
 
         $result = Carve::writeWithDiagnostics($tree);
 
-        self::assertSame("{\$x}: Hello\n\n{{ \$x }}\n", $result->source);
+        self::assertSame("{\$x}: Hello{:de}\n\n{{ \$x }}\n", $result->source);
         self::assertCount(1, $result->diagnostics);
         self::assertSame('field-unspellable', $result->diagnostics[0]->code);
-        self::assertSame('/children/0/children/0/lang', $result->diagnostics[0]->path);
+        self::assertSame('/children/0/children/0/value', $result->diagnostics[0]->path);
     }
 
     public function testLanguageOnAnotherDefinitionKeepsItsOwnPath(): void
@@ -43,6 +43,6 @@ final class SnippetLanguageLoss7215Test extends TestCase
 
         self::assertCount(1, $result->diagnostics);
         self::assertSame('field-unspellable', $result->diagnostics[0]->code);
-        self::assertSame('/children/1/children/0/lang', $result->diagnostics[0]->path);
+        self::assertSame('/children/1/children/0/value', $result->diagnostics[0]->path);
     }
 }

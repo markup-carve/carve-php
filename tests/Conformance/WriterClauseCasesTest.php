@@ -36,7 +36,6 @@ final class WriterClauseCasesTest extends TestCase
         'CC-3453' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
         'CC-3454' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
         'CC-3455' => 'carve#7915 carve-php line (authored fallback of a braced comment in a quote)',
-        'CC-3569' => 'carve-php#7251 snippet text language loss at the field (carve 8048)',
     ];
 
     /**
