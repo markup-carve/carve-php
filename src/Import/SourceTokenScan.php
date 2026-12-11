@@ -13,6 +13,94 @@ namespace MarkupCarve\Carve\Import;
 final class SourceTokenScan
 {
     /**
+     * HTML start tags that close an open paragraph in the tree builder.
+     *
+     * @var array<string, true>
+     */
+    private const PARAGRAPH_BREAKOUT = [
+        'address' => true,
+        'article' => true,
+        'aside' => true,
+        'blockquote' => true,
+        'div' => true,
+        'dl' => true,
+        'fieldset' => true,
+        'footer' => true,
+        'form' => true,
+        'h1' => true,
+        'h2' => true,
+        'h3' => true,
+        'h4' => true,
+        'h5' => true,
+        'h6' => true,
+        'header' => true,
+        'hgroup' => true,
+        'hr' => true,
+        'main' => true,
+        'menu' => true,
+        'nav' => true,
+        'ol' => true,
+        'p' => true,
+        'pre' => true,
+        'search' => true,
+        'section' => true,
+        'table' => true,
+        'ul' => true,
+    ];
+
+    /**
+     * HTML start tags that leave SVG or MathML foreign-content mode.
+     *
+     * @var array<string, true>
+     */
+    private const FOREIGN_BREAKOUT = [
+        'b' => true,
+        'big' => true,
+        'blockquote' => true,
+        'body' => true,
+        'br' => true,
+        'center' => true,
+        'code' => true,
+        'dd' => true,
+        'div' => true,
+        'dl' => true,
+        'dt' => true,
+        'em' => true,
+        'embed' => true,
+        'h1' => true,
+        'h2' => true,
+        'h3' => true,
+        'h4' => true,
+        'h5' => true,
+        'h6' => true,
+        'head' => true,
+        'hr' => true,
+        'i' => true,
+        'img' => true,
+        'li' => true,
+        'listing' => true,
+        'menu' => true,
+        'meta' => true,
+        'nobr' => true,
+        'ol' => true,
+        'p' => true,
+        'pre' => true,
+        'ruby' => true,
+        's' => true,
+        'small' => true,
+        'span' => true,
+        'strong' => true,
+        'strike' => true,
+        'sub' => true,
+        'sup' => true,
+        'table' => true,
+        'tt' => true,
+        'u' => true,
+        'ul' => true,
+        'var' => true,
+    ];
+
+    /**
      * @var array<string, array<int, int>>
      */
     private array $tokens = [];
@@ -37,6 +125,8 @@ final class SourceTokenScan
     private ?string $raw = null;
 
     private int $foreignCount = 0;
+
+    private int $paragraphCount = 0;
 
     /**
      * @return array<string, array<int, int>>
@@ -68,6 +158,9 @@ final class SourceTokenScan
                 return null;
             }
             $this->closeForeign($tag, $offset);
+            if ($this->paragraphCount > 0 && isset(self::PARAGRAPH_BREAKOUT[$tag])) {
+                $this->closeParagraph($offset);
+            }
             if (
                 in_array(
                     $tag,
@@ -114,6 +207,9 @@ final class SourceTokenScan
         if ($tag === 'svg' || $tag === 'math') {
             $this->foreignCount++;
         }
+        if ($tag === 'p') {
+            $this->paragraphCount++;
+        }
     }
 
     private function consumesRaw(string $source): bool
@@ -159,13 +255,7 @@ final class SourceTokenScan
 
     private function closeForeign(string $tag, int $offset): void
     {
-        if (
-            $this->foreignCount === 0 || !in_array(
-                $tag,
-                ['head', 'body', 'html', 'p', 'div', 'table', 'ul', 'ol', 'li', 'br', 'section', 'article'],
-                true,
-            )
-        ) {
+        if ($this->foreignCount === 0 || !isset(self::FOREIGN_BREAKOUT[$tag])) {
             return;
         }
         for ($i = count($this->open) - 1; $i >= 0; $i--) {
@@ -184,10 +274,35 @@ final class SourceTokenScan
                 if ($poppedTag === 'svg' || $poppedTag === 'math') {
                     $this->foreignCount--;
                 }
+                if ($poppedTag === 'p') {
+                    $this->paragraphCount--;
+                }
                 $this->tokens[$poppedTag][4 * $index + 2] = $offset;
                 $this->tokens[$poppedTag][4 * $index + 3] = $offset;
                 unset($this->active[$id]);
             }
+
+            return;
+        }
+    }
+
+    private function closeParagraph(int $offset): void
+    {
+        for ($i = count($this->open) - 1; $i >= 0; $i--) {
+            [, $id] = $this->open[$i];
+            $tag = $this->active[$id][0] ?? null;
+            if ($tag === 'template') {
+                return;
+            }
+            if ($tag !== 'p') {
+                continue;
+            }
+            $index = $this->active[$id][1];
+            $this->tokens['p'][4 * $index + 2] = $offset;
+            $this->tokens['p'][4 * $index + 3] = $offset;
+            unset($this->active[$id]);
+            $this->paragraphCount--;
+            array_splice($this->open, $i, 1);
 
             return;
         }
@@ -222,6 +337,9 @@ final class SourceTokenScan
                 }
                 if (in_array($this->active[$popped][0] ?? null, ['svg', 'math'], true)) {
                     $this->foreignCount--;
+                }
+                if (($this->active[$popped][0] ?? null) === 'p') {
+                    $this->paragraphCount--;
                 }
                 unset($this->active[$popped]);
                 if ($popped === $id) {
