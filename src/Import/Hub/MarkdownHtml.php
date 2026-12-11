@@ -79,7 +79,7 @@ final class MarkdownHtml
         }
         $input = self::protectDefinitionFollowers($input);
         if ($gfm) {
-            $input = GfmTableFootnotePipes::protect($input);
+            $input = GfmTableFootnotePipes::protect($input, $sink);
         }
         $probe = fn (string $probe): array => self::probe($probe, $gfm, $math, $highlight, $superscript, $references, $footnoteLabels);
         $titles = TitleEscapes::protect($input, $probe);
