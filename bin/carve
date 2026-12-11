@@ -18,7 +18,11 @@ if (($args[0] ?? null) === 'import' && !in_array('--version', $args, true) && !i
 
 if (count($args) === 1 && ($args[0][0] ?? '-') !== '-' && is_file($args[0])) {
     $source = @file_get_contents($args[0]);
-    if ($source !== false) {
+    // Keep source with both includes and complex inline or continuation syntax on the general command's typed path.
+    if (
+        $source !== false
+        && !(str_contains($source, '{{') && (str_contains($source, '^') || str_contains($source, '<') || str_contains($source, '+')))
+    ) {
         $cold = (new ColdRenderCommand())->tryFile($args[0], $source, STDOUT);
         if ($cold !== null) {
             exit($cold);

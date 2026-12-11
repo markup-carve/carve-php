@@ -10,6 +10,7 @@ use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Html\SourceRoute;
 use MarkupCarve\Carve\Include\ArrayFileResolver;
+use MarkupCarve\Carve\RenderResult;
 
 /**
  * A single default file render can start without compiling the general command and its option handlers.
@@ -77,6 +78,7 @@ final class ColdRenderCommand
         } catch (CarveInputError|CarveOptionError) {
             return null;
         }
+
         return $this->unsafeInclude ? null : $this->output($result, $out);
     }
 
@@ -84,7 +86,7 @@ final class ColdRenderCommand
      * @param \MarkupCarve\Carve\RenderResult $result
      * @param resource $out
      */
-    private function output(\MarkupCarve\Carve\RenderResult $result, $out): ?int
+    private function output(RenderResult $result, $out): ?int
     {
         if ($result->diagnostics !== [] || $result->suppressedDiagnostics !== 0) {
             return null;

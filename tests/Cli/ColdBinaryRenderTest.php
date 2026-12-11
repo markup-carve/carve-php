@@ -20,6 +20,7 @@ final class ColdBinaryRenderTest extends TestCase
             "- first\n- second\n",
             "A [link](https://example.test) and [^n].\n\n[^n]: A note.\n",
             "head\n\n{{ " . basename($childPath) . " }}\n",
+            "head\n\n{{ absent-" . basename($childPath) . " }}\n",
         ];
         foreach ($sources as $source) {
             $main = tmpfile();
@@ -30,16 +31,18 @@ final class ColdBinaryRenderTest extends TestCase
             $this->assertBinaryMatchesCommand($path);
             fclose($main);
         }
-        ftruncate($child, 0);
-        rewind($child);
-        fwrite($child, "| a^[n] | b |\n+c | d |\n");
-        $main = tmpfile();
-        self::assertIsResource($main);
-        $path = stream_get_meta_data($main)['uri'];
-        self::assertIsString($path);
-        fwrite($main, "head\n\n{{ " . basename($childPath) . " }}\n");
-        $this->assertBinaryMatchesCommand($path);
-        fclose($main);
+        foreach (["[link](https://example.test)\n", "Text[^n].\n\n[^n]: Note.\n", "| a^[n] | b |\n+c | d |\n"] as $body) {
+            ftruncate($child, 0);
+            rewind($child);
+            fwrite($child, $body);
+            $main = tmpfile();
+            self::assertIsResource($main);
+            $path = stream_get_meta_data($main)['uri'];
+            self::assertIsString($path);
+            fwrite($main, "head\n\n{{ " . basename($childPath) . " }}\n");
+            $this->assertBinaryMatchesCommand($path);
+            fclose($main);
+        }
         fclose($child);
     }
 
