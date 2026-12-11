@@ -213,6 +213,7 @@ final class TypedHtmlRenderer
         if (!$this->supports()) {
             return null;
         }
+        $this->inline->extensionRenderer?->view->declare($doc);
         $resolution ??= new TypedResolution();
         if ($this->used || $resolution->changed()) {
             $this->resolution = $resolution;

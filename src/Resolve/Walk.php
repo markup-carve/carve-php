@@ -42,12 +42,43 @@ final class Walk
     public static array $rendered = [];
 
     /**
+     * The named slots of each declared extension, in structural walk order.
+     *
+     * @var array<string, list<string>>
+     */
+    public static array $declaredSlots = [];
+
+    public static function declare(Node $doc): void
+    {
+        self::$declaredSlots = [];
+        $extensions = $doc->f['extensions'] ?? [];
+        if (!is_array($extensions)) {
+            return;
+        }
+        foreach ($extensions as $extension) {
+            if (!is_array($extension) || !is_string($extension['name'] ?? null) || !is_array($extension['slots'] ?? null)) {
+                continue;
+            }
+            $slots = [];
+            foreach ($extension['slots'] as $slot) {
+                if (is_string($slot)) {
+                    $slots[] = $slot;
+                }
+            }
+            self::$declaredSlots[$extension['name']] = $slots;
+        }
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Node $node
      *
      * @return array<\MarkupCarve\Carve\Node>
      */
     public static function kids(Node $node): array
     {
+        if ($node->kind === NodeType::Document) {
+            self::declare($node);
+        }
         // C2-N-090: a snippet definition renders nothing, and its notes take no number.
         if ($node->kind === NodeType::SnippetDefinition) {
             return [];
@@ -129,16 +160,34 @@ final class Walk
         foreach ($node->children ?? [] as $child) {
             $out[] = $child;
         }
-        foreach (is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [] as $list) {
-            foreach (is_array($list) ? $list : [] as $kid) {
+        array_push($out, ...self::slotChildren($node));
+        if ($caption instanceof Node) {
+            $out[] = $caption;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\Node>
+     */
+    private static function slotChildren(Node $node): array
+    {
+        $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
+        $name = $node->f['name'] ?? null;
+        $order = is_string($name) ? self::$declaredSlots[$name] ?? array_keys($slots) : array_keys($slots);
+        $out = [];
+        foreach ($order as $slot) {
+            $list = $slots[$slot] ?? [];
+            if (!is_array($list)) {
+                continue;
+            }
+            foreach ($list as $kid) {
                 if ($kid instanceof Node) {
                     $kid->slotView = true;
                     $out[] = $kid;
                 }
             }
-        }
-        if ($caption instanceof Node) {
-            $out[] = $caption;
         }
 
         return $out;

@@ -235,6 +235,7 @@ final class TypedViewResolver
      */
     public function resolve(Document $view): TypedResolution
     {
+        $this->extensionView?->declare($view);
         $this->walker = $this->wholeTree ? new NodeWalker($view) : null;
         $this->slots = $this->walker ?? ($this->export ? new NodeWalker($view) : null);
         $this->results = new WeakMap();
