@@ -419,16 +419,7 @@ trait WriteLocalAndUnspelledRepair
             );
             $groupNodes = array_slice($nodes, $first, $last - $first + 1);
             $span = [$blockSpans["/children/{$first}"][0] ?? null, $blockSpans["/children/{$last}"][1] ?? null];
-            $authoredLines = $this->passGroup(
-                $groupMemo,
-                $w,
-                $document,
-                $groupNodes,
-                [$first, $end - $start, !$written],
-                $authored,
-                $span,
-                substr($bare, $start, $end - $start),
-            );
+            $authoredLines = $this->passGroup($groupMemo, $w, $document, $groupNodes, [$first, $end - $start, !$written], $authored, $span);
             $charged = $w->shared->chars;
             $rewritten = $w->shared->rewritten;
             $lost = $lost || $w->lost !== [];
