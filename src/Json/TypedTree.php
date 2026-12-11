@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
@@ -205,6 +206,13 @@ final class TypedTree
     private function node(stdClass|array $value): TypedNode
     {
         $type = is_array($value) ? $value['type'] ?? null : $value->type ?? null;
+        // A decoded plain text node, the most common one, is read without the constructor plan.
+        if (
+            $type === NodeType::Text->value && $value instanceof stdClass && is_string($value->value ?? null)
+            && count(get_object_vars($value)) === 2
+        ) {
+            return new Text($this->text($value->value, Text::class));
+        }
         if (!is_string($type)) {
             throw new CarveTreeError('', TreeErrorReason::InvalidValue, 'node without a type');
         }

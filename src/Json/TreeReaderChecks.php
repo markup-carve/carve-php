@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Merge\SemanticTree;
 use stdClass;
@@ -44,6 +45,10 @@ trait TreeReaderChecks
         $ids = false;
         while ($nodes !== []) {
             [$node, $path, $blocks, $inlines, $qualified, $unqualified] = self::popFrame($nodes, $paths, $counters);
+            // A plain text node, the most common one, carries nothing these checks read; its depth is its parent's.
+            if (($node->type ?? null) === NodeType::Text->value && count(get_object_vars($node)) === 2) {
+                continue;
+            }
             self::checkNode($node, $path, $declared);
             $ids = $ids || isset($node->id);
             self::checkBounds($node, $path, $resourceReferences);
@@ -67,10 +72,10 @@ trait TreeReaderChecks
                 $unqualified = 0;
             }
             if (isset(self::INLINE[$type])) {
-                $inlines += isset($node->children) ? 1 : 0;
+                $inlines += (int)isset($node->children);
             } else {
                 $inlines = 0;
-                $blocks += isset(self::CONTAINERS[$type]) ? 1 : 0;
+                $blocks += (int)isset(self::CONTAINERS[$type]);
             }
             if ($blocks > Tables::BLOCK_DEPTH || $inlines > Tables::INLINE_DEPTH) {
                 throw new CarveTreeError($path, TreeErrorReason::TooDeep, 'depth');
@@ -353,7 +358,7 @@ trait TreeReaderChecks
             }
             $seen[$key] = true;
         }
-        foreach (get_object_vars($node->data ?? new stdClass()) as $key => $value) {
+        foreach (isset($node->data) ? get_object_vars($node->data) : [] as $key => $value) {
             $keyPath = $path . '/data/' . self::escape($key);
             if (!isset($declared[$key])) {
                 throw new CarveTreeError($keyPath, TreeErrorReason::ReaderCheck, 'data-undeclared');
