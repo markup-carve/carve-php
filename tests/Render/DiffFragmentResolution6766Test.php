@@ -85,9 +85,11 @@ final class DiffFragmentResolution6766Test extends TestCase
         $before = Engine::decodeTree(json_encode($tree('Old'), JSON_THROW_ON_ERROR));
         $after = Engine::decodeTree(json_encode($tree('New'), JSON_THROW_ON_ERROR));
 
+        $html = Engine::renderDiff($before, $after);
+        self::assertSame(2, substr_count($html, '<tr>'));
         self::assertStringContainsString(
             '<tr><td><del class="carve-diff">Old</del><ins class="carve-diff">New</ins></td></tr>',
-            Engine::renderDiff($before, $after),
+            $html,
         );
     }
 
