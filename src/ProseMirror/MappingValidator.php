@@ -73,8 +73,14 @@ final class MappingValidator
         } elseif ($entry->toTree === null && $entry->fromTree === null) {
             throw new CarveOptionError('mapping', sprintf('the %s "%s" needs toTree or fromTree', $what, $name), below: $path);
         }
-        if (count($entry->ignoredAttributes) !== count(array_unique($entry->ignoredAttributes))) {
-            throw new CarveOptionError('mapping', sprintf('the %s "%s" needs distinct ignoredAttributes', $what, $name), below: $path);
+        $nextIndex = 0;
+        foreach (array_keys($entry->ignoredAttributes) as $index) {
+            if ($index !== $nextIndex++) {
+                throw new CarveOptionError('mapping', sprintf('the %s "%s" needs a list of ignoredAttributes', $what, $name), below: $path);
+            }
+        }
+        if (array_diff(array_map('gettype', $entry->ignoredAttributes), ['string']) !== []) {
+            throw new CarveOptionError('mapping', sprintf('the %s "%s" needs a list of ignoredAttributes', $what, $name), below: $path);
         }
         foreach ($entry->ignoredAttributes as $attribute) {
             if (
@@ -83,6 +89,9 @@ final class MappingValidator
             ) {
                 throw new CarveOptionError('mapping', sprintf('the %s "%s" has an invalid ignored attribute', $what, $name), below: $path);
             }
+        }
+        if (count($entry->ignoredAttributes) !== count(array_unique($entry->ignoredAttributes))) {
+            throw new CarveOptionError('mapping', sprintf('the %s "%s" needs distinct ignoredAttributes', $what, $name), below: $path);
         }
 
         return $entry;

@@ -13,6 +13,7 @@ use MarkupCarve\Carve\ProseMirror\Placement;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 final class Extras8042Test extends TestCase
 {
@@ -67,6 +68,27 @@ final class Extras8042Test extends TestCase
                 ),
             ],
         ]);
+    }
+
+    public function testMalformedIgnoredAttributeListsFailAtConstruction(): void
+    {
+        foreach ([[new stdClass()], ['name' => 'displayColor'], ['carve'], ['a', 'a']] as $ignored) {
+            try {
+                new ProseMirrorToCarve([
+
+                    'nodes' => [
+
+                        'badge' => MappingEntry::custom(
+                            toTree: static fn (): null => null,
+                            ignoredAttributes: $ignored,
+                        ),
+                    ],
+                ]);
+                self::fail('Malformed ignoredAttributes passed validation');
+            } catch (CarveOptionError) {
+                self::addToAssertionCount(1);
+            }
+        }
     }
 
     public function testStockStrikeAndLinkMarksSaveAndLoad(): void

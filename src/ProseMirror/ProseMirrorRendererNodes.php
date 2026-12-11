@@ -168,7 +168,7 @@ trait ProseMirrorRendererNodes
         $unique = [];
         foreach ([...Kit::nodes($pm['marks']), ...$marks] as $mark) {
             $type = Kit::str($mark['type'] ?? null);
-            if ($type === '' || isset($seen[$type])) {
+            if (strlen($type) === 0 || isset($seen[$type])) {
                 continue;
             }
             $seen[$type] = true;
