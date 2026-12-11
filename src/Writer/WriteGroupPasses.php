@@ -537,6 +537,14 @@ trait WriteGroupPasses
     private function readsBackUnread(Node $tree, ?string $parsed, WriteResult $result, array $options): bool
     {
         if ($parsed === null && !$this->hasBracedCloserRisk($tree) && !$this->hasPairMarkRisk($tree)) {
+            if (
+                $result->diagnostics === [] && !$this->lossReported && $this->lossTarget === null
+                && $options === [] && $tree instanceof Document
+                && (new PlainReadbackProof())->proves($tree, $result->source)
+            ) {
+                return true;
+            }
+
             // No punctuation in a supplied tree's strings proves nothing: a shortcut link whose text is not its key misreads.
             return $result->diagnostics !== [] || $this->lossReported || !$this->comparable($tree)
                 || $this->readsBackAsTree($tree, $result->source, $options) || !$this->readerAccepts($tree, $options);
