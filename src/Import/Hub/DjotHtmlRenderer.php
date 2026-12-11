@@ -433,9 +433,14 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
 
         $label = $this->escapeAttribute(NoteKeys::djot($node->getLabel()));
+        $authoredRole = $node->getAttributes()['role'] ?? null;
+        $roleCarrier = $this->sink?->djotNoteRoleCarrier;
+        $roleAttribute = $authoredRole === null || $roleCarrier === null
+            ? '' : ' ' . $roleCarrier . '="' . $this->escapeAttribute($authoredRole) . '"';
         $html = substr_replace(
             $html,
-            ' data-carve-footnote-label="' . $label . '"' . $this->renderAttributesExcluding($node, ['id', 'href', 'role']),
+            ' data-carve-footnote-label="' . $label . '"' . $roleAttribute
+                . $this->renderAttributesExcluding($node, ['id', 'href', 'role']),
             $end,
             0,
         );
