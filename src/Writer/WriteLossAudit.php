@@ -370,10 +370,12 @@ trait WriteLossAudit
         }
         $changed = null;
         foreach (['attrs', 'data', 'metadata', 'dir', 'lang', 'id'] as $field) {
-            if ($expected->$field == $read->$field) {
+            $expectedValue = $this->nodeRead->field($expected, $field);
+            $readValue = $this->nodeRead->field($read, $field);
+            if ($expectedValue == $readValue) {
                 continue;
             }
-            if ($changed !== null || $expected->$field === null || $read->$field !== null) {
+            if ($changed !== null || $expectedValue === null || $readValue !== null) {
                 return null;
             }
             $changed = $field;
