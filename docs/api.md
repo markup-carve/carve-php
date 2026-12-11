@@ -320,6 +320,7 @@ Enum. Readonly AST type generated from the pinned 0.2 schema.
 Class. Visits a readonly tree in the pinned schema's structural slot order.
 
 - `walk(): Generator`
+- `all(): array`: The nodes `walk()` yields, collected eagerly: one call per node instead of a generator frame per depth level.
 - `filter(NodeType|string $filter): Generator`
 - `children(Node $node): array`: The direct child nodes of a node, in slot order.
 

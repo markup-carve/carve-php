@@ -58,7 +58,7 @@ final class GfmCensus
             return;
         }
         $this->destinations = [];
-        foreach ((new NodeWalker($this->document))->walk() as $node) {
+        foreach ((new NodeWalker($this->document))->all() as $node) {
             $type = $node->type()->value;
             $this->counts[$type] = ($this->counts[$type] ?? 0) + 1;
             $url = match (true) {
