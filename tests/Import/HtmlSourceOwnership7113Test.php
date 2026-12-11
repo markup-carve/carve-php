@@ -54,6 +54,14 @@ final class HtmlSourceOwnership7113Test extends TestCase
             '<!DOCTYPE html><html><body onclick=x>Hi</body></html>', 'import-attribute-dropped', 'body', 21, 46,
         ];
 
+        yield 'body closer before document comment' => [
+            '<html><body onclick=x>x</body></html><!--c-->', 'import-attribute-dropped', 'body', 6, 30,
+        ];
+
+        yield 'html closer bounds unclosed body' => [
+            '<html><body onclick=x>x</html>', 'import-attribute-dropped', 'body', 6, 23,
+        ];
+
         yield 'foreign font breakout' => [
             '<svg><font color=red><script><p onclick=x></script></font></svg><p onclick=y>ok</p>',
             'import-attribute-dropped', 'p', 64, 83,
@@ -147,6 +155,18 @@ final class HtmlSourceOwnership7113Test extends TestCase
         self::assertCount(2, $entries);
         self::assertSame([3, 17], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
         self::assertSame([3, 26], [$entries[1]->range?->startOffset, $entries[1]->range?->endOffset]);
+    }
+
+    public function testDocumentCloserKeepsUnclosedChildRange(): void
+    {
+        $entries = array_values(array_filter(
+            HtmlImporter::import('<html><body onclick=x><p onclick=y>x</body></html>')->diagnostics,
+            static fn ($entry): bool => $entry->code->value === 'import-attribute-dropped',
+        ));
+        self::assertSame(
+            [['body', 6, 43], ['p', 22, 50]],
+            array_map(static fn ($entry): array => [$entry->foreignType, $entry->range?->startOffset, $entry->range?->endOffset], $entries),
+        );
     }
 
     public function testForeignCdataDoesNotClaimFollowingComment(): void

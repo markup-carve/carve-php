@@ -163,6 +163,8 @@ final class SourceTokenScan
 
     private string $html = '';
 
+    private bool $bodyTerminalClosed = false;
+
     /**
      * @return array<string, array<int, int>>
      */
@@ -387,22 +389,45 @@ final class SourceTokenScan
 
             return;
         }
-        if ($tag === 'body' && !$this->bodyCloserEnds($end)) {
-            return;
-        }
-        if ($tag === 'html' && ($this->open === [] || $this->open[array_key_last($this->open)][0] !== 'html')) {
+        if ($tag === 'body' || $tag === 'html') {
+            $this->closeDocumentTag($tag, $start, $end);
+
             return;
         }
         $this->close($tag, $start, $end);
     }
 
-    private function bodyCloserEnds(int $end): bool
+    private function closeDocumentTag(string $tag, int $start, int $end): void
     {
-        if ($this->open === [] || $this->open[array_key_last($this->open)][0] !== 'body') {
-            return false;
+        if (!$this->terminalDocumentTail($end)) {
+            return;
         }
+        if ($tag === 'body') {
+            $this->endDocumentOwner('body', $end);
+            $this->bodyTerminalClosed = true;
 
-        return preg_match('/\A(?:\s*<\/html\s*>)?\s*\z/is', substr($this->html, $end)) === 1;
+            return;
+        }
+        if (!$this->bodyTerminalClosed) {
+            $this->endDocumentOwner('body', $start);
+        }
+        $this->endDocumentOwner('html', $end);
+    }
+
+    private function endDocumentOwner(string $tag, int $end): void
+    {
+        foreach (array_reverse($this->byTag[$tag] ?? []) as [$id, $index]) {
+            if (isset($this->active[$id])) {
+                $this->tokens[$tag][4 * $index + 2] = $end;
+
+                return;
+            }
+        }
+    }
+
+    private function terminalDocumentTail(int $end): bool
+    {
+        return preg_match('/\A(?:\s|<!--.*?-->|<\/html\s*>)*\z/is', substr($this->html, $end)) === 1;
     }
 
     private function close(string $tag, int $start, int $end): void
