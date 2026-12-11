@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
@@ -152,19 +153,24 @@ final class InlineSourceFacts
                 continue;
             }
             $type = $node->type()->value;
-            if (self::attributeHost($node->type()) && ($node->attrs ?? null) !== null) {
-                $this->attributeMasks($source, $bounds, $masks);
-            }
             if (isset(self::OPAQUE[$type])) {
                 $masks[] = $bounds;
-            } elseif ($type === 'link') {
+
+                continue;
+            }
+            if ($type === 'link') {
                 $children = Support::kids($node);
                 $last = $children !== [] ? end($children) : null;
                 $from = $last !== null ? (Support::bounds($last)[1] ?? $bounds[0]) : $bounds[0];
                 $open = strpos($source, '](', $from);
                 if ($open !== false && $open < $bounds[1]) {
                     $masks[] = [$open + 2, $bounds[1]];
+
+                    continue;
                 }
+            }
+            if (self::attributeHost($node->type()) && ($node->attrs ?? null) !== null) {
+                $this->attributeMasks($source, $node, $bounds, $masks);
             }
         }
         usort($masks, $this->byStart(...));
@@ -183,19 +189,24 @@ final class InlineSourceFacts
      * Mask the parsed attribute suffix of a node without masking its content.
      *
      * @param string $source
+     * @param \MarkupCarve\Carve\Ast\Node $node
      * @param array{int, int} $bounds
      * @param array<int, array{int, int}> $masks
      */
-    private function attributeMasks(string $source, array $bounds, array &$masks): void
+    private function attributeMasks(string $source, Node $node, array $bounds, array &$masks): void
     {
         $limit = $bounds[1];
-        for ($at = strpos($source, '{', $bounds[0]); $at !== false && $at < $limit; $at = strpos($source, '{', $at + 1)) {
-            $end = AttributeParser::read($source, $at, $limit, new Attrs(), false);
+        $children = Support::kids($node);
+        $last = $children !== [] ? end($children) : null;
+        $from = $last !== null ? (Support::bounds($last)[1] ?? $bounds[0]) : $bounds[0];
+        $allowEmpty = $node->type() === NodeType::Span || $node->type() === NodeType::InlineExtension;
+        for ($at = strpos($source, '{', $from); $at !== false && $at < $limit; $at = strpos($source, '{', $at + 1)) {
+            $end = AttributeParser::read($source, $at, $limit, new Attrs(), $allowEmpty);
             if ($end < 0) {
                 continue;
             }
             while (($source[$end] ?? '') === '{') {
-                $next = AttributeParser::read($source, $end, $limit, new Attrs(), false);
+                $next = AttributeParser::read($source, $end, $limit, new Attrs(), $allowEmpty);
                 if ($next < 0) {
                     break;
                 }
