@@ -222,7 +222,18 @@ trait WriteCheckInitialization
         // C2-W-088: the backslashes a row's pairing across a pipe gives were placed as the first round places them;
         // where that form reads back, the procedure ends there.
         $marked = $this->localMarks($result, [$localEscapes, $localDecided, $pairEscapes, $localOwn]);
-        $early = $this->earlyReadBack($result, $tree, $layout, $options, $parsed, $undecided, $risk, $groups, $marked);
+        $early = $this->earlyReadBack(
+            $result,
+            $tree,
+            $layout,
+            $options,
+            $parsed,
+            $undecided,
+            $risk,
+            $groups,
+            $marked,
+            $localSourceForm,
+        );
         if ($early !== null) {
             return $early;
         }
@@ -439,6 +450,7 @@ trait WriteCheckInitialization
      * @param bool $risk
      * @param array<int, array{int, int, int, int, bool}>|null $groups The group ranges of the local write.
      * @param array<string, mixed> $marked The paths of the local write's escapes and decisions.
+     * @param array{string, array<int, GroupRange>, array<int, true>}|null $localSourceForm
      */
     private function earlyReadBack(
         WriteResult $result,
@@ -450,7 +462,12 @@ trait WriteCheckInitialization
         bool $risk,
         ?array $groups,
         array $marked,
+        ?array $localSourceForm,
     ): ?WriteResult {
+        $certified = $this->certifiedSourceResult($tree, $layout, $options, $parsed, $localSourceForm);
+        if ($certified !== null) {
+            return $certified;
+        }
         // A stable plain paragraph or independently escaped caret line settles with one read-back.
         if (
             $parsed !== null && $result->diagnostics === [] && !$undecided && !$risk

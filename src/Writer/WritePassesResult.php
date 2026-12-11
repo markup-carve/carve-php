@@ -11,10 +11,36 @@ use MarkupCarve\Carve\Layout\Layout;
  * The result of the per-group Stage B repair.
  *
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WritePassesResult
 {
+    /**
+     * C2-W-088: use the already parsed source and the local writer's group certificate before another whole-document
+     * candidate check. Groups outside the certificate still take their normal Stage B pass.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param string|null $parsed
+     * @param array{string, array<int, GroupRange>, array<int, true>}|null $form
+     */
+    private function certifiedSourceResult(
+        AstNode $tree,
+        ?Layout $layout,
+        array $options,
+        ?string $parsed,
+        ?array $form,
+    ): ?WriteResult {
+        if ($form === null) {
+            return null;
+        }
+        $result = $this->passesResult($tree, $layout, $options, $parsed, localSourceForm: $form);
+
+        return is_string($result) ? new WriteResult($result, []) : null;
+    }
+
     /**
      * The source of the rounds, or their result where a group lost a node or field.
      *
