@@ -112,8 +112,9 @@ throws `CarveOptionError`. See [the bridge guide](docs/prosemirror.md#applicatio
 11. **Include resolvers.** `IncludeResolver::resolve()` takes an `IncludeRequest` (`path`, `budget`, `options` as the
     tree's `IncludeNodeOptions`, `section`, `from`) and returns an `IncludeResponse` (`text` and `id`, or a `failure`
     from `IncludeFailure`). `Includes` takes the resolver object itself, or a closure of the same shape, instead of an
-    array callback. `FileResolver::forRoot()` gives a typed resolver; `FileResolver::closure()` stays the array form
-    the array options of `Engine` read.
+    array callback. `FileResolver::forRoot()` gives a typed resolver and is its only public entry: `FileResolver::closure()`, the
+    array form, is gone (it type-checked as an `Includes` closure and failed at run time).
+    Replace `new Includes(FileResolver::closure($root))` with `new Includes(FileResolver::forRoot($root))`.
 12. **Editor changes.** `EditorSession::update()` takes a list of `Ast\EditorChange` (`from`, `to`, `insert`) instead
     of arrays.
 13. **Editor snapshots.** `EditorSession::snapshot()` and `update()` return an `Ast\EditorSnapshot` instead of an

@@ -325,36 +325,6 @@ parameters:
 			path: ../../src/Include/Expander.php
 
 		-
-			message: '#^Binary operation "\." between non\-falsy\-string and mixed results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: ../../src/Include/FileResolver.php
-
-		-
-			message: '#^Parameter \#1 \$haystack of function str_starts_with expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 3
-			path: ../../src/Include/FileResolver.php
-
-		-
-			message: '#^Parameter \#1 \$path of function dirname expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 2
-			path: ../../src/Include/FileResolver.php
-
-		-
-			message: '#^Parameter \#1 \$path of static method MarkupCarve\\Carve\\Include\\FileResolver\:\:canonicalMissing\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Include/FileResolver.php
-
-		-
-			message: '#^Parameter \#2 \$subject of function preg_match expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Include/FileResolver.php
-
-		-
 			message: '#^Parameter \#1 \$pattern of function preg_match expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 1

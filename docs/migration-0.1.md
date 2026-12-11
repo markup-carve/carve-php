@@ -109,7 +109,7 @@ The bridge keeps its class names and moves to the schema of the 0.2 Tiptap kit i
 |---|---|
 | `new IncludeExpander($resolver, ...)`, `->transform($document)` | option `includes` on `parse`, `render`, `lint` |
 | `IncludeResolverInterface::resolve($path, IncludeContext $context)` | `Include\IncludeResolver::resolve(IncludeRequest $request): IncludeResponse`: `path`, `from`, `options`, `section`, `budget` |
-| `ResolvedInclude` | the array `['text' => ..., 'id' => ...]`, or `['error' => 'not_found']` and the other causes |
+| `ResolvedInclude` | the array `['text' => ..., 'id' => ...]`, or `['error' => 'not-found']` and the other causes |
 | `new FilesystemIncludeResolver($root)` | `Include\FileResolver::forRoot($root)` (absolute root) |
 | `$expander->getDependencies()` | `Carve::includeDependencies($tree)` |
 | `$expander->getWarnings()` | the `include-*` entries of `parseWithDiagnostics()` |

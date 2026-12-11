@@ -7585,7 +7585,6 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "static closure(string $root, bool $allowAbsolute = true): Closure",
             "static forRoot(string $root, bool $allowAbsolute = true): MarkupCarve\\Carve\\Include\\IncludeResolver"
         ],
         "properties": []

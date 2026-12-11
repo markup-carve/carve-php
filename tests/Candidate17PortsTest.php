@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\ListTable;
-use MarkupCarve\Carve\Include\FileResolver;
+use MarkupCarve\Carve\Include\ArrayFileResolver;
 use MarkupCarve\Carve\Test\Support\ImportTree;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
@@ -35,8 +35,8 @@ final class Candidate17PortsTest extends TestCase
     public function testFileResolverAllowsContainedAbsolutePathsByDefault(): void
     {
         $path = '/var/tmp/phprul1-candidate17-missing.crv';
-        $default = FileResolver::closure('/var/tmp');
-        $restricted = FileResolver::closure('/var/tmp', false);
+        $default = ArrayFileResolver::closure('/var/tmp');
+        $restricted = ArrayFileResolver::closure('/var/tmp', false);
 
         self::assertSame(['error' => 'not-found'], $default(['path' => $path]));
         self::assertSame(['error' => 'outside-root'], $restricted(['path' => $path]));

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Include;
 
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Include\FileResolver;
+use MarkupCarve\Carve\Include\ArrayFileResolver;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -162,7 +162,7 @@ final class IncludeVectorsTest extends TestCase
             }
         }
 
-        return [$entry, $files, FileResolver::closure($root), $file, $tmp];
+        return [$entry, $files, ArrayFileResolver::closure($root), $file, $tmp];
     }
 
     private static function replaceTmp(mixed $value, ?string $tmp): mixed
