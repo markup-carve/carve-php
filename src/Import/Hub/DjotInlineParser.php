@@ -364,14 +364,20 @@ final class DjotInlineParser extends InlineParser
                 return null;
             }
         }
+        $wordBoundary = $this->attributeWordBoundary;
         $read = $this->hasOddKeys($text, $pos)
             ? $this->readOddKeys($text, $pos, $textBuffer, $parent)
             : parent::parseInlineAttributes($text, $pos, $textBuffer, $parent);
         if ($read !== null) {
             $this->rescueEscapedBraceWord($parent, $text, $pos);
-            $futureLink = str_contains($this->parsedText, '[')
-                && preg_match('/\][ \t]*\(/', $this->parsedText) === 1;
-            (new DjotWordRun($parent, $futureLink))->repair();
+            $before = substr($this->parsedText, 0, $this->textOrigin + $pos);
+            $open = strrpos($before, '[');
+            $close = strrpos($before, '](');
+            $future = substr($this->parsedText, $this->textOrigin + $pos);
+            $futureLink = $open !== false && ($close === false || $open > $close)
+                && preg_match('/\][ \t]*\(/', $future) === 1;
+            $boundary = str_contains(substr($text, 0, $pos), '{}') ? $wordBoundary : 0;
+            (new DjotWordRun($parent, $futureLink, $boundary))->repair();
         }
         $end = $read === null ? null : $this->findAttributeEnd($text, $pos);
         if ($end !== null) {

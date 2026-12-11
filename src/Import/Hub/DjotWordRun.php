@@ -14,8 +14,11 @@ use Djot\Node\Node;
 
 final class DjotWordRun
 {
-    public function __construct(private readonly Node $parent, private readonly bool $futureLink)
-    {
+    public function __construct(
+        private readonly Node $parent,
+        private readonly bool $futureLink,
+        private readonly int $boundary,
+    ) {
     }
 
     public function repair(): void
@@ -86,7 +89,7 @@ final class DjotWordRun
     {
         $run = '';
         $escaped = [];
-        for ($index = $last - 1; $index >= 0; $index--) {
+        for ($index = $last - 1; $index >= $this->boundary; $index--) {
             $part = $children[$index];
             if (!$part instanceof Text && !$part instanceof EscapedText) {
                 break;
