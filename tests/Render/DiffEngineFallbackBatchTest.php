@@ -105,6 +105,19 @@ final class DiffEngineFallbackBatchTest extends TestCase
         );
     }
 
+    public function testRepeatedPositionlessTasksKeepDifferentNames(): void
+    {
+        $source = "- [ ] a\n- [ ] a\n\n  tail\n\n  ```\n  x\n  ```\n";
+        $before = self::withoutPositions($source);
+        $after = self::withoutPositions($source . "\nadded\n");
+        $options = new Options(profile: RenderProfile::Minimal);
+
+        self::assertSame(
+            Carve::renderDiff($before, $after, $options),
+            Engine::renderDiff(TypedSources::internal($before), TypedSources::internal($after), ['profile' => 'minimal']),
+        );
+    }
+
     private static function withoutPositions(string $source): Document
     {
         $json = preg_replace('/,"pos":\{[^}]*\}/', '', Carve::encodeTree(Carve::parse($source)));

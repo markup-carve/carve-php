@@ -17,7 +17,7 @@ use MarkupCarve\Carve\Node;
  */
 final readonly class DiffProfileView
 {
-    private function __construct(private Profile $profile)
+    private function __construct(private Profile $profile, private TaskName $taskName)
     {
     }
 
@@ -34,12 +34,13 @@ final readonly class DiffProfileView
         $opts = EngineOptions::from($options, ['render']);
         $profile = new Profile($opts->profile, new RenderLog(), $opts);
         $profile->measure($view);
-        $form = new self($profile);
+        $form = new self($profile, new TaskName($opts));
         $doc = clone $view;
         $doc->children = $form->blocks($view->children ?? []);
 
         $value = json_decode(Engine::encodeTree($doc), true, 512, JSON_THROW_ON_ERROR);
         DiffRenderer::validateNode($value);
+        DiffTaskLabels::embed($doc, $value);
 
         return $value;
     }
@@ -89,6 +90,9 @@ final readonly class DiffProfileView
         ) {
             $copy = clone $node;
             $copy->children = $this->blocks($node->children);
+            if ($node->type === 'list_item' && isset($node->f['task'])) {
+                $copy->layout['diffTaskName'] = DiffTaskLabels::name($node, $this->taskName);
+            }
 
             return $copy;
         }

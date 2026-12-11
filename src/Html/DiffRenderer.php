@@ -19,7 +19,7 @@ use UnexpectedValueException;
  * @phpstan-type DiffNode array{
  *     type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,
  *     task?:array<string, string>,key?:string,name?:string,marker?:array{kind:string,start?:int|null},
- *     pos?:array{startOffset?:int,endOffset?:int,file?:string},
+ *     pos?:array{startOffset?:int,endOffset?:int,file?:string},diffTaskName?:string,
  * }
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *
@@ -64,10 +64,6 @@ final class DiffRenderer
 
     private DiffFragmentTargets $nextTargets;
 
-    private ?DiffTaskLabels $oldTaskLabels = null;
-
-    private ?DiffTaskLabels $nextTaskLabels = null;
-
     /**
      * Hold both render views and the options for this diff call.
      *
@@ -89,10 +85,6 @@ final class DiffRenderer
     ) {
         $this->oldTargets = new DiffFragmentTargets($oldView);
         $this->nextTargets = new DiffFragmentTargets($nextView);
-        if (($options['profile'] ?? RenderProfile::Full->value) !== RenderProfile::Full->value) {
-            $this->oldTaskLabels = new DiffTaskLabels($oldView, $options);
-            $this->nextTaskLabels = new DiffTaskLabels($nextView, $options);
-        }
         $this->markup = new DiffMarkup();
         $this->oldDefinitions = new DiffDefinitions($old);
         $this->nextDefinitions = new DiffDefinitions($next);
@@ -378,10 +370,11 @@ final class DiffRenderer
             $options['sections'] = false;
         }
         $targets = $deleted || $oldLive ? $this->oldTargets : $this->nextTargets;
-        $html = $this->markup->withoutNotes(Engine::render($doc, $options, fragment: $targets));
-        $labels = $deleted || $oldLive ? $this->oldTaskLabels : $this->nextTaskLabels;
+        $wire = ($this->options['profile'] ?? RenderProfile::Full->value) === RenderProfile::Full->value
+            ? $doc : DiffTaskLabels::strip($doc);
+        $html = $this->markup->withoutNotes(Engine::render($wire, $options, fragment: $targets));
         if ($taskNames) {
-            $html = $labels?->restore($html, $node) ?? $html;
+            $html = DiffTaskLabels::restore($html, $node);
         }
 
         return $deleted ? $this->markup->inert($html) : $html;
@@ -648,7 +641,9 @@ final class DiffRenderer
      */
     private function noteSection(array $doc, bool $deleted = false): string
     {
-        $html = Engine::render($doc, $deleted ? $this->oldOptions() : $this->options);
+        $wire = ($this->options['profile'] ?? RenderProfile::Full->value) === RenderProfile::Full->value
+            ? $doc : DiffTaskLabels::strip($doc);
+        $html = Engine::render($wire, $deleted ? $this->oldOptions() : $this->options);
         $start = strrpos($html, '<section role="doc-endnotes"');
         if ($start === false) {
             return '';
