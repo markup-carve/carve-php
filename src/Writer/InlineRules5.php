@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Tag;
@@ -119,7 +120,7 @@ trait InlineRules5
             $c->here += $c->here >= 0 ? 1 : 0;
             $c->last = Chars::at($prefix, strlen($prefix) - 1);
         }
-        $prefix .= $this->dashClosingAngle($value, $c, $before instanceof SmartPunctuation ? $before : null);
+        $prefix .= $this->smartClosingAngle($value, $c, $before instanceof SmartPunctuation ? $before : null);
         // C2-W-094: a parenthesis glued behind a closing bracket would read as a link tail, unless that bracket ends a
         // full or collapsed reference, a footnote reference or an inline footnote with no bracket inside, which take no
         // tail (C2-I-066, C2-I-072).
@@ -133,11 +134,15 @@ trait InlineRules5
         return $prefix;
     }
 
-    private function dashClosingAngle(string &$value, Context $c, ?SmartPunctuation $before): string
+    private function smartClosingAngle(string &$value, Context $c, ?SmartPunctuation $before): string
     {
         if (
             $before === null || ($value[0] ?? '') !== '>'
-            || !in_array($before->kind->value, ['em_dash', 'en_dash'], true)
+            || !in_array($before->kind, [
+                SmartPunctuationKind::EmDash,
+                SmartPunctuationKind::EnDash,
+                SmartPunctuationKind::LessThanOrEqual,
+            ], true)
         ) {
             return '';
         }
