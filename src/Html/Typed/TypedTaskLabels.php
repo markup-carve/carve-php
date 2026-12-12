@@ -50,4 +50,10 @@ final class TypedTaskLabels
     {
         $this->given[$item] = $label;
     }
+
+    public function share(TypedTaskLabels $source): void
+    {
+        $this->written = $source->written;
+        $this->given = $source->given;
+    }
 }

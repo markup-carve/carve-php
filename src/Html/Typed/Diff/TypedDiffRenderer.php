@@ -151,6 +151,7 @@ final class TypedDiffRenderer
             $options = clone $renderer->o;
             $options->sections = false;
             $this->inner[(int)$deleted] = new TypedHtmlRenderer($options);
+            $this->inner[(int)$deleted]->taskLabels->share($renderer->taskLabels);
         }
 
         return $this->inner[(int)$deleted];
