@@ -48,7 +48,7 @@ final class HtmlImageTableTokens
 
                 continue;
             }
-            if (!preg_match('/\G<(\/?)([a-z][a-z0-9:-]*)(?:"[^"]*"|\'[^\']*\'|[^\'">])*?>/i', $html, $match, 0, $lt)) {
+            if (!preg_match('/\G<(\/?)([a-z][a-z0-9:-]*)(?:"[^"]*"|\'[^\']*\'|[^>])*?>/i', $html, $match, 0, $lt)) {
                 $offset = $lt + 1;
 
                 continue;
@@ -99,12 +99,21 @@ final class HtmlImageTableTokens
 
     private function inForeign(): bool
     {
-        return in_array('svg', $this->stack, true) || in_array('math', $this->stack, true);
+        for ($i = count($this->stack) - 1; $i >= 0; --$i) {
+            if (in_array($this->stack[$i], ['foreignobject', 'desc', 'title', 'mtext', 'mi', 'mo', 'mn', 'ms'], true)) {
+                return false;
+            }
+            if ($this->stack[$i] === 'svg' || $this->stack[$i] === 'math') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function breakOutOfForeign(string $tag, string $source): void
     {
-        $fontBreakout = $tag === 'font' && preg_match('/\s(?:color|face|size)\s*=/i', $source) === 1;
+        $fontBreakout = $tag === 'font' && preg_match('/[ \t\n\f\r](?:color|face|size)[ \t\n\f\r]*=/i', $source) === 1;
         if (!$this->inForeign() || (!isset(HtmlTagSets::FOREIGN_BREAKOUT[$tag]) && !$fontBreakout)) {
             return;
         }
@@ -123,7 +132,8 @@ final class HtmlImageTableTokens
         $escaped = false;
         $doubleEscaped = false;
         $length = strlen($html);
-        while (preg_match('/<!--|-->|<script(?=[\s\/>])|<\/script(?=[\s\/>])/i', $html, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
+        $pattern = '/<!--|-->|<script(?=[ \t\n\f\r\/>])|<\/script(?=[ \t\n\f\r\/>])/i';
+        while (preg_match($pattern, $html, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
             [$token, $at] = $match[0];
             $lower = strtolower($token);
             if ($lower === '<!--' && !$doubleEscaped) {
@@ -153,9 +163,9 @@ final class HtmlImageTableTokens
         if (substr($html, $start + 4, 2) === '->') {
             return $start + 6;
         }
-        $end = strpos($html, '-->', $start + 4);
+        $found = preg_match('/--!?>/', $html, $match, PREG_OFFSET_CAPTURE, $start + 4);
 
-        return $end === false ? strlen($html) : $end + 3;
+        return $found === 1 ? $match[0][1] + strlen($match[0][0]) : strlen($html);
     }
 
     private function rawClose(string $html, string $tag, int $offset): int
@@ -164,7 +174,7 @@ final class HtmlImageTableTokens
             return $this->scriptClose($html, $offset);
         }
         $close = [];
-        $found = preg_match('/<\/' . $tag . '(?=[\s\/>])/i', $html, $close, PREG_OFFSET_CAPTURE, $offset);
+        $found = preg_match('/<\/' . $tag . '(?=[ \t\n\f\r\/>])/i', $html, $close, PREG_OFFSET_CAPTURE, $offset);
 
         return $found === 1 ? $close[0][1] : strlen($html);
     }

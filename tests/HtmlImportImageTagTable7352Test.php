@@ -92,4 +92,22 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             $tokens->normalize('<table><svg><font color=red><image src=b></font></svg></table>'),
         );
     }
+
+    public function testIntegrationPointsQuotedValuesAndCommentEndings(): void
+    {
+        $tokens = new HtmlImageTableTokens();
+        $svg = '<table><tr><td><svg><foreignObject><p>x</p></foreignObject>'
+            . '<image href="a.png"/></svg></td></tr></table>';
+        self::assertSame($svg, $tokens->normalize($svg));
+        self::assertSame(
+            '<table data=x"y><img   src=b></table>',
+            $tokens->normalize('<table data=x"y><image src=b></table>'),
+        );
+        self::assertSame(
+            '<table><!--x--!><img   src=b></table>',
+            $tokens->normalize('<table><!--x--!><image src=b></table>'),
+        );
+        $raw = "<table><xmp></xmp\x0b><image src=b></xmp></table>";
+        self::assertSame($raw, $tokens->normalize($raw));
+    }
 }
