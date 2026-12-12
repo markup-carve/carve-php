@@ -32,6 +32,21 @@ final class FootnoteRenderer implements NodeRendererInterface
      */
     private array $cellKeys = [];
 
+    /**
+     * @var array<string, string>|null First source definition label by folded label.
+     */
+    private ?array $tableDefinitions = null;
+
+    /**
+     * @var array<string, string> Chosen output key by folded source label.
+     */
+    private array $tableKeys = [];
+
+    /**
+     * @var array<string, true> Keys already assigned to a definition.
+     */
+    private array $usedTableKeys = [];
+
     public function __construct(private Sink $sink)
     {
     }
@@ -48,7 +63,7 @@ final class FootnoteRenderer implements NodeRendererInterface
             if (is_string($cellLabel) && str_contains($label, '|') && !str_contains($label, '\\|')) {
                 // carve-js keys the note by the cell's label, percent-encoded as encodeURIComponent does.
                 $this->cellKeys[self::key($label)] = true;
-                $this->sink->noteLabels[self::key($label)] = strtr(rawurlencode($cellLabel), self::URI_COMPONENT);
+                $this->sink->noteLabels[self::key($label)] = $this->tableKey($label);
             }
 
             return '<sup><a href="#user-content-fn-' . $id . '" id="user-content-fnref-' . $id . $suffix
@@ -60,7 +75,7 @@ final class FootnoteRenderer implements NodeRendererInterface
         if ($node instanceof Footnote) {
             $label = $node->getReference()->getLabel();
             if (!isset($this->cellKeys[self::key($label)])) {
-                $this->sink->noteLabels[self::key($label)] = $label;
+                $this->sink->noteLabels[self::key($label)] = $this->sink->spaceLabelRestore[$label] ?? $label;
             }
 
             return '<li id="user-content-fn-' . self::id($label) . "\">\n"
@@ -72,6 +87,39 @@ final class FootnoteRenderer implements NodeRendererInterface
         }
 
         return '';
+    }
+
+    private function tableKey(string $label): string
+    {
+        $folded = GfmNotes::fold($label);
+        if (isset($this->tableKeys[$folded])) {
+            return $this->tableKeys[$folded];
+        }
+        if ($this->tableDefinitions === null) {
+            $this->sink->gfmTableDefinitions ??= GfmTableNoteLabels::of($this->sink->markdownBody);
+            $this->tableDefinitions = $this->sink->gfmTableDefinitions;
+            foreach ($this->tableDefinitions as $definition) {
+                $this->usedTableKeys[GfmNotes::fold($definition)] = true;
+            }
+        }
+        $encoded = strtr(rawurlencode($label), self::URI_COMPONENT);
+        $escaped = str_replace('|', '\\|', $label);
+        foreach ([$encoded, $escaped] as $candidate) {
+            if (!isset($this->usedTableKeys[GfmNotes::fold($candidate)])) {
+                $this->usedTableKeys[GfmNotes::fold($candidate)] = true;
+
+                return $this->tableKeys[$folded] = $candidate;
+            }
+        }
+        for ($serial = 2;; $serial++) {
+            $candidate = $encoded . '-' . $serial;
+            if (isset($this->usedTableKeys[GfmNotes::fold($candidate)])) {
+                continue;
+            }
+            $this->usedTableKeys[GfmNotes::fold($candidate)] = true;
+
+            return $this->tableKeys[$folded] = $candidate;
+        }
     }
 
     private static function id(string $label): string

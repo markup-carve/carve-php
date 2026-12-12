@@ -71,6 +71,7 @@ final class HubImporter
      * @param bool $checksTree Internal: as `HtmlImporter::import()`.
      * @param bool $math Enable dollar math for Markdown/GFM.
      * @param bool $highlight Enable the optional GFM highlight dialect.
+     * @param bool $superscript
      * @param array<string>|null $headingIds Markdown and GFM: the published id of each heading (carve#7116).
      * @param bool|null $abbreviations
      * @param bool $inlineFootnotes
@@ -89,6 +90,7 @@ final class HubImporter
         bool $checksTree = true,
         bool $math = false,
         bool $highlight = false,
+        bool $superscript = false,
         ?array $headingIds = null,
         bool $fencedDivs = false,
         bool $attributes = false,
@@ -120,6 +122,7 @@ final class HubImporter
                     $sink,
                     $math,
                     $highlight,
+                    $superscript,
                     $fencedDivs,
                     $attributes,
                     $inlineFootnotes,
@@ -137,7 +140,7 @@ final class HubImporter
         $options = ['rawHtml' => true] + array_intersect_key($options, array_flip(['strictLosses', 'allowLosses', 'maxLosses']));
 
         try {
-            return HtmlImporter::import(
+            $result = HtmlImporter::import(
                 $html,
                 $options,
                 prepare: static function (HtmlNode $root) use ($format, $fencedDivs, $attributes, $sink, $input, &$carrierState): void {
@@ -202,6 +205,8 @@ final class HubImporter
                     );
                 },
             );
+
+            return $sink->restoreTableShadows($result);
         } catch (ImportInputError $e) {
             throw $e->withFrom($format);
         }

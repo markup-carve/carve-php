@@ -8,6 +8,7 @@ use Djot\Node\Block\Heading;
 use Djot\Node\ContentNodeInterface;
 use Djot\Node\Inline\Delete;
 use Djot\Node\Inline\Emphasis;
+use Djot\Node\Inline\EscapedText;
 use Djot\Node\Inline\FootnoteRef;
 use Djot\Node\Inline\HardBreak;
 use Djot\Node\Inline\Highlight;
@@ -363,12 +364,23 @@ final class DjotInlineParser extends InlineParser
                 return null;
             }
         }
-        if ($pos >= 2 && $text[$pos - 2] === '\\' && ctype_punct($text[$pos - 1])) {
-            $this->attributeWordBoundary = max($this->attributeWordBoundary, count($parent->getChildren()) - 1);
-        }
+        $wordBoundary = $this->attributeWordBoundary;
         $read = $this->hasOddKeys($text, $pos)
             ? $this->readOddKeys($text, $pos, $textBuffer, $parent)
             : parent::parseInlineAttributes($text, $pos, $textBuffer, $parent);
+        if ($read !== null) {
+            $this->rescueEscapedBraceWord($parent, $text, $pos);
+            $before = substr($this->parsedText, 0, $this->textOrigin + $pos);
+            $open = strrpos($before, '[');
+            $close = strrpos($before, '](');
+            $future = substr($this->parsedText, $this->textOrigin + $pos);
+            $nextOpen = strpos($future, '[');
+            $nextClose = strpos($future, '](');
+            $futureLink = $open !== false && ($close === false || $open > $close)
+                && $nextClose !== false && ($nextOpen === false || $nextClose < $nextOpen);
+            $boundary = str_contains(substr($text, 0, $pos), '{}') ? $wordBoundary : 0;
+            (new DjotWordRun($parent, $futureLink, $boundary))->repair();
+        }
         $end = $read === null ? null : $this->findAttributeEnd($text, $pos);
         if ($end !== null) {
             $group = DjotAttributeOpener::spellIds(trim(substr($text, $pos + 1, $end - $pos - 1)));
@@ -381,6 +393,85 @@ final class DjotInlineParser extends InlineParser
         }
 
         return $read;
+    }
+
+    private function rescueEscapedBraceWord(Node $parent, string $text, int $pos): void
+    {
+        $children = $parent->getChildren();
+        $last = count($children) - 1;
+        if ($last < 0 || $children[$last] instanceof Span || !str_starts_with(substr($text, $pos), '{.')) {
+            return;
+        }
+        $word = '';
+        $first = $last;
+        for ($index = $last; $index >= 0; $index--) {
+            $part = $children[$index];
+            if (!$part instanceof Text && !$part instanceof EscapedText) {
+                break;
+            }
+            $word = $part->getContent() . $word;
+            if (preg_match('/\s/u', $part->getContent())) {
+                return;
+            }
+            if ($part instanceof EscapedText && $part->getContent() === '{') {
+                $first = $index;
+
+                break;
+            }
+        }
+        if (!$children[$first] instanceof EscapedText || !str_ends_with($word, '}')) {
+            return;
+        }
+        $end = $this->findAttributeEnd($text, $pos);
+        if ($end === null) {
+            return;
+        }
+        for ($index = $last; $index >= $first; $index--) {
+            $parent->removeChildAt($index);
+        }
+        $span = new Span();
+        $span->appendChild(new Text($word));
+        $this->applyAttributesToNode($span, substr($text, $pos + 1, $end - $pos - 1));
+        $parent->appendChild($span);
+    }
+
+    protected function attributeWordStart(string $text): int
+    {
+        $at = strlen($text);
+        if (preg_match('/[\p{L}\p{N}]\}$/u', $text) === 1) {
+            return parent::attributeWordStart($text);
+        }
+        while ($at > 0) {
+            $char = $text[$at - 1];
+            if (
+                ctype_space($char) || $this->unicodeSpaceEndingAt($text, $at)
+                || str_contains("\"'[`>|]", $char)
+            ) {
+                break;
+            }
+            if ($char === '{' && !preg_match('/^[a-zA-Z.#% ]/', substr($text, $at))) {
+                break;
+            }
+            if ($char === '}' && !str_contains(substr($text, 0, $at - 1), '{')) {
+                break;
+            }
+            $at--;
+        }
+
+        return $at;
+    }
+
+    private function unicodeSpaceEndingAt(string $text, int $at): bool
+    {
+        if (ord($text[$at - 1]) < 128) {
+            return false;
+        }
+        $start = $at - 1;
+        while ($start > 0 && (ord($text[$start]) & 0xC0) === 0x80) {
+            $start--;
+        }
+
+        return preg_match('/^\s$/u', substr($text, $start, $at - $start)) === 1;
     }
 
     private function hasOddKeys(string $text, int $pos): bool
