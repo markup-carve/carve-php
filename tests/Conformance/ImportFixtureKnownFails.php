@@ -216,7 +216,6 @@ final class ImportFixtureKnownFails
             'test-gfm-fe488193ec' => true,
             'ticket-carve-js-6147' => true,
             'ticket-carve-php-6585-long-label' => true,
-            'ticket-carve-php-6626' => true,
             'ticket-carve-rs-5348' => true,
         ],
         'commonmark' => [

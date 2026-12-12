@@ -470,6 +470,9 @@ trait TextContextRules3
         if ($ch === ':' && $c->afterDescriptions && in_array($line[1] ?? '', [' ', "\t", ''], true)) {
             return 0;
         }
+        if ($ch === '[' && self::refusedReferenceTitle($line)) {
+            return 0;
+        }
         $c->writerState?->chargeRepair($c->textPath, 'first-line', $line . "\n");
         [$count, $type] = $this->blockRead($line . "\n");
         if ($count === 1 && $type === 'paragraph') {
@@ -484,6 +487,26 @@ trait TextContextRules3
         }
 
         return ctype_alnum($ch) ? strcspn($line, self::PUNCT) : 0;
+    }
+
+    /**
+     * A definition-shaped text line with an escaped title quote keeps its literal opening bracket visible.
+     */
+    private static function refusedReferenceTitle(string $line): bool
+    {
+        $end = strpos($line, ']:');
+        if ($end === false) {
+            return false;
+        }
+        $tail = ltrim(substr($line, $end + 2), " \t");
+        $destination = strcspn($tail, " \t");
+        if ($destination === 0 || $destination === strlen($tail)) {
+            return false;
+        }
+        $title = ltrim(substr($tail, $destination), " \t");
+        $quote = ($title[0] ?? '') === '\\' ? ($title[1] ?? '') : ($title[0] ?? '');
+
+        return $quote === '"' || $quote === "'";
     }
 
     /**
