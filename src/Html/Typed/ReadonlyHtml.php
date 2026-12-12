@@ -397,17 +397,18 @@ final class ReadonlyHtml
      */
     private function directHtml(string $source): ?string
     {
-        $html = CoreLayout::render($source);
-        if ($html !== null || !str_ends_with($source, ' ') || str_ends_with($source, '  ')) {
-            return $html;
-        }
-        $lineStart = strrpos($source, "\n");
-        $lastLine = substr($source, $lineStart === false ? 0 : $lineStart + 1);
-        if ($lastLine === '' || !ctype_alpha($lastLine[0])) {
-            return null;
+        if (str_ends_with($source, ' ') && !str_ends_with($source, '  ')) {
+            $lineStart = strrpos($source, "\n");
+            $lastLine = substr($source, $lineStart === false ? 0 : $lineStart + 1);
+            if ($lastLine !== '' && ctype_alpha($lastLine[0])) {
+                $html = CoreLayout::render(substr($source, 0, -1));
+                if ($html !== null) {
+                    return $html;
+                }
+            }
         }
 
-        return CoreLayout::render(substr($source, 0, -1));
+        return CoreLayout::render($source);
     }
 
     /**
