@@ -25,7 +25,7 @@ final class WriterGate
     {
         $tree = self::tree($source);
         $first = Writer::writeWithDiagnostics($tree, null, $options);
-        if (self::refused($first->codes())) {
+        if (self::reportedLoss($first->codes())) {
             return null;
         }
         $back = self::tree($first->source);
@@ -95,7 +95,7 @@ final class WriterGate
     public static function checkFormat(string $source, array $options = []): ?string
     {
         $first = Writer::formatWithDiagnostics($source, $options);
-        if (self::refused($first->codes())) {
+        if (self::reportedLoss($first->codes())) {
             return null;
         }
         if (!TreeEquality::equal(self::tree($source), self::tree($first->source))) {
@@ -114,6 +114,14 @@ final class WriterGate
      * @return bool
      */
     private static function refused(array $codes): bool
+    {
+        return in_array('writer-refused', $codes, true);
+    }
+
+    /**
+     * @param array<string> $codes
+     */
+    private static function reportedLoss(array $codes): bool
     {
         return array_intersect($codes, ['writer-refused', 'field-unspellable', 'structure-unspellable']) !== [];
     }

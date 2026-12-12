@@ -63,6 +63,11 @@ final class LayoutTest extends TestCase
                     $this->assertEquals($value, $nodes[$index][$key] ?? null, 'the producer writes ' . $key);
                 }
             }
+            foreach ($entry['layout'] as $key => $value) {
+                if ($key !== 'nodes') {
+                    $this->assertEquals($value, $produced[$key] ?? null, 'the producer writes ' . $key);
+                }
+            }
         });
     }
 
