@@ -96,4 +96,12 @@ final class DjotQuoteFence7142Test extends TestCase
     {
         self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
+
+    public function testCodeSpanMarkerDoesNotCountAsSiblingListItem(): void
+    {
+        $input = "1. : x\n : y\n   ```\n   - fake\n   ```\n\n  - a\n  - b\n";
+        $actual = Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source;
+
+        self::assertStringContainsString("\n  - a\n  - b\n", $actual);
+    }
 }

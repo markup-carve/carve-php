@@ -99,17 +99,26 @@ final class DjotDefinitionSiblingOwnership
 
     private function splitAt(int $sourceStart, int $siblingAt): int
     {
-        $firstIndent = null;
-        $count = 0;
-        for ($at = $sourceStart + 1; $at < $siblingAt; $at++) {
+        $indents = [];
+        for ($at = $siblingAt - 1; $at > $sourceStart; $at--) {
             $source = $this->sourceLines[$at] ?? '';
-            $marker = $this->lists->parseListItemMarker(ltrim($source, " \t"));
-            if ($marker === null || $marker['type'] === ListBlock::TYPE_DEFINITION) {
+            if (trim($source) === '') {
                 continue;
             }
-            $indent = strspn($source, " \t");
-            $firstIndent ??= $indent;
-            if ($indent === $firstIndent) {
+            $marker = $this->lists->parseListItemMarker(ltrim($source, " \t"));
+            if ($marker === null || $marker['type'] === ListBlock::TYPE_DEFINITION) {
+                break;
+            }
+            $indents[] = strspn($source, " \t");
+        }
+
+        if ($indents === []) {
+            return 0;
+        }
+        $ownerIndent = min($indents);
+        $count = 0;
+        foreach ($indents as $indent) {
+            if ($indent === $ownerIndent) {
                 $count++;
             }
         }
