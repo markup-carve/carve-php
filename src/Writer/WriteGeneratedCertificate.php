@@ -155,6 +155,10 @@ trait WriteGeneratedCertificate
 
     private function unsafeGeneratedText(string $value): bool
     {
+        if (strpbrk($value, "{}[]`^\\\\/*~%#|<>!_\r\n+-.:)") === false) {
+            return false;
+        }
+
         return preg_match('/[{}\[\]`^\\\\\/*~%#|<>!\r\n]/u', $value) === 1
             || preg_match('/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/u', $value) === 1
             || $this->hasUnsafeGeneratedPlus($value)
