@@ -259,4 +259,11 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
         self::assertStringNotContainsString('![', HtmlImporter::import($html)->source);
     }
+
+    public function testForeignObjectClosesAcrossNestedMath(): void
+    {
+        $html = '<table><svg><foreignObject><math></foreignObject></math><image src=x></svg></table>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![', HtmlImporter::import($html)->source);
+    }
 }
