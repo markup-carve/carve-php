@@ -114,14 +114,14 @@ final class HtmlImageTableTokens
             $end = $lt + strlen($match[0]);
             if ($match[1] === '/') {
                 if ($this->inForeign() && in_array($tag, ['p', 'br'], true)) {
-                    $this->breakOutOneForeign();
+                    $this->breakOutOfForeign($tag, $match[0]);
                 }
                 $this->close($tag);
             } else {
                 $this->breakOutOfForeign($tag, $match[0]);
                 $htmlContext = !$this->inForeign();
                 if ($tag === 'tr' && $htmlContext && $this->inTable()) {
-                    $this->close('tr');
+                    $this->startRow();
                 }
                 if ($tag === 'image' && $this->inTable() && !$this->inForeign()) {
                     $out .= substr($html, $copied, $lt - $copied) . '<img  ';
@@ -219,6 +219,16 @@ final class HtmlImageTableTokens
         }
     }
 
+    private function startRow(): void
+    {
+        $table = $this->lastPosition('table') ?? -1;
+        $cell = max($this->lastPosition('td') ?? -1, $this->lastPosition('th') ?? -1);
+        if ($cell > $table) {
+            $this->popThrough($cell);
+        }
+        $this->close('tr');
+    }
+
     private function templateAbove(int $index): bool
     {
         for ($i = count($this->stack) - 1; $i > $index; --$i) {
@@ -264,17 +274,6 @@ final class HtmlImageTableTokens
                 }
             }
             if (!$found) {
-                return;
-            }
-        }
-    }
-
-    private function breakOutOneForeign(): void
-    {
-        for ($i = count($this->stack) - 1; $i >= 0; --$i) {
-            if ($this->stack[$i] === 'svg' || $this->stack[$i] === 'math') {
-                $this->popThrough($i);
-
                 return;
             }
         }
