@@ -252,4 +252,11 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
         self::assertStringNotContainsString('![', HtmlImporter::import($html)->source);
     }
+
+    public function testForeignObjectEndTagDoesNotCloseSvgAncestor(): void
+    {
+        $html = '<table><p><svg><foreignObject></p></foreignObject><image src=x></svg></table>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![', HtmlImporter::import($html)->source);
+    }
 }
