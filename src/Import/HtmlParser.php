@@ -116,9 +116,35 @@ final class HtmlParser
         return (new self())->legacy($html, $document);
     }
 
+    /**
+     * Writes `<image` as `<img` before the HTML parse. The HTML Standard's tokenizer reads every `image` start tag as
+     * `img` ("any other start tag"), but PHP's `Dom\HTMLDocument` drops one that stands directly in a table, where the
+     * table's own insertion modes take over. The replacement keeps the byte length — two spaces stand in for the two
+     * letters taken away — so a source offset does not move, and a raw-text element is left alone.
+     */
+    private static function imageTagAsImg(string $html): string
+    {
+        $parts = preg_split(
+            '/(<(?:iframe|noembed|noframes|script|style|textarea|title|xmp)\b[^>]*>.*?<\/[a-z][^>]*>)/is',
+            $html,
+            -1,
+            PREG_SPLIT_DELIM_CAPTURE,
+        );
+        if ($parts === false) {
+            return $html;
+        }
+        foreach ($parts as $index => $part) {
+            if ($index % 2 === 0) {
+                $parts[$index] = preg_replace('/<image(?=[\s\/>])/i', '<img  ', $part) ?? $part;
+            }
+        }
+
+        return implode('', $parts);
+    }
+
     private static function html5Document(string $html): HtmlNode
     {
-        $doc = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+        $doc = HTMLDocument::createFromString(self::imageTagAsImg($html), LIBXML_NOERROR);
         $root = new HtmlNode(HtmlNode::ROOT);
         self::copy($doc, $root);
 
@@ -129,7 +155,7 @@ final class HtmlParser
     {
         $doc = HTMLDocument::createEmpty();
         $body = $doc->createElement('body');
-        $body->innerHTML = $html;
+        $body->innerHTML = self::imageTagAsImg($html);
         $root = new HtmlNode(HtmlNode::ROOT);
         self::copy($body, $root);
 

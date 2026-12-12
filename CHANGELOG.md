@@ -789,6 +789,7 @@ references and external fragment links need manual review. See the
 
 ### Fixed
 
+- **An `image` start tag standing directly in a table keeps its picture** (#7352). The HTML Standard's tokenizer reads every `image` start tag as `img`, but PHP's `Dom\HTMLDocument` drops one in a table, so the import lost it without a diagnostic. The parser now writes it as `img` before the parse, at the same byte length, and leaves a raw-text element alone.
 - **The ProseMirror bridge drops a mention or tag that carries no name and reports it** (#2176), so a node with neither an `id` nor a `label` is left out and named in `droppedAttributes()` under its node kind, no field having held a name. It used to reach the writer, which refused the whole document. `CarveRenderer` still throws for a tree an API caller builds that way.
 - **A caption's `#` placeholder is literal inside inline markup** (#2181, markup-carve/carve#2112). `^ a *# x* b` keeps its `#`, a later top-level `#` still numbers, and the Carve writer stops escaping the bare one, which is what the other engines write.
 
