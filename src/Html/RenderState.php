@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ClaimedFence;
@@ -287,8 +288,7 @@ final class RenderState
             // C2-H-158: with no section to place, the directive is a plain `<div class="footnotes">`.
             $this->placingDirective = null;
         }
-        $body = Walk::bodyRanges($doc, $this->pos, $this->end);
-        $body = (new BodyNoteRanges($this->nodes, $this->end))->withoutDefinitions($body);
+        $body = Walk::bodyRanges($doc, $this->pos, $this->end, $this->nodes);
         $this->allAdmonitionIds($body);
         $this->allRefs($body);
         $this->nodes = [];
@@ -439,7 +439,7 @@ final class RenderState
             $i = $n++;
             $f = $node->f;
             $type = $node->type;
-            if ($type === 'footnote') {
+            if ($node->kind === NodeType::Footnote) {
                 $this->pos[spl_object_id($node)] = $i;
             }
             $kids = Walk::children($node);

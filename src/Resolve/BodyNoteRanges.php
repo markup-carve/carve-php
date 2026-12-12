@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MarkupCarve\Carve\Html;
+namespace MarkupCarve\Carve\Resolve;
 
 use MarkupCarve\Carve\Ast\NodeType;
 

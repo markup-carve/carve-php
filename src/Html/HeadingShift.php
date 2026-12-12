@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Resolve\WalkView;
 use SplObjectStorage;
 
 /**
@@ -33,7 +34,7 @@ final class HeadingShift
         if ($shift === 0) {
             return null;
         }
-        Walk::$rendered = $rendered;
+        Walk::$view = new WalkView($rendered);
         // A node can sit in more than one slot (an abbreviation expansion); it shifts once.
         $seen = new SplObjectStorage();
         $pending = [$doc];

@@ -28,6 +28,7 @@ use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Resolve\WalkView;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\Writer\IncludeDirective;
 use MarkupCarve\Carve\Writer\Writer;
@@ -179,7 +180,7 @@ final class HtmlRenderer
 
             return ['', $log];
         }
-        Walk::$rendered = $opts->rendered;
+        Walk::$view = new WalkView($opts->rendered);
         $gc = gc_enabled();
         // The tree holds no cycles; with the collector on, each walk fills its root buffer and starts full scans.
         gc_disable();

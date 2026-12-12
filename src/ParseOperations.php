@@ -49,6 +49,7 @@ use MarkupCarve\Carve\Preservation\TablePreservationOutput;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Resolve\WalkView;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\Writer;
@@ -561,7 +562,7 @@ trait ParseOperations
      */
     private static function authoredIdCounts(Node $doc, EngineOptions $opts): array
     {
-        Walk::$rendered = $opts->rendered;
+        Walk::$view = new WalkView($opts->rendered);
         $counts = [];
         $pending = [$doc];
         while ($pending !== []) {
