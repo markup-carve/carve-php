@@ -1047,8 +1047,8 @@
     "html CC-1484": "064e42746f29bc9b61ffd6737926f8c6c7386f539b2cc317ac6b55398a36c613",
     "html CC-1485": "4b57ea382c6b51bb4ad0bdb35528062ffce65a3076bd71d42561354c94af823e",
     "html CC-1486": "1345695dc8cf845dc25349ddabbe957f3e78e2212c1b66e94ef6554d3a713efd",
-    "html CC-1487": "90841eca8292abfe937484e0deda2145645820e123b2fe41798907631cd2b405",
-    "html CC-1488": "1ff468aaa5a95bd0b3ec5a84a2ded3ae2f9e1cb08100404d25b1ee01481efe88",
+    "html CC-1487": "68c8189efa8bc7059c4c870f6def8063f6fe258fa652b9ca88c2fd28d975e72a",
+    "html CC-1488": "b0f16f741784ebcc7d7ced00135647a704dd36d7f98af294fc1ab54d229c3393",
     "html CC-1489": "a7d3d824384cdd614c897c949b9e9abc446d3474f19353e00e2b641ed4698985",
     "html CC-1490": "651a8a06d3efc9461c6cf39375746262610e1255cdc0b6acb2cea566acb47925",
     "html CC-1492": "a1d3647106fc2b2c304a39e083aa27f0b8167a663e45c99748e9e65b6abed9ac",
@@ -6371,11 +6371,11 @@
         "diagnostics": 0
     },
     "with diagnostics CC-1487": {
-        "result": "9dc2d23ad752f14cdeefd0cc697181b430b6c78a63c945bb28be3fc054480c69",
+        "result": "9c308f2389517d90edd1da69eac06496553c924473e23c6363c32892d1372ed3",
         "diagnostics": 0
     },
     "with diagnostics CC-1488": {
-        "result": "acd26c0cbf8d171f1413d448cb444102851b94e70736c5bf0b71c784dda02bf1",
+        "result": "0f8e5c40b6d5e16af41c0b2d340d88ff59bef42c355ae1e070c29fdf368afb36",
         "diagnostics": 0
     },
     "with diagnostics CC-1489": {
