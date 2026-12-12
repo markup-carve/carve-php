@@ -129,7 +129,7 @@ final class HtmlImageTableTokens
                 $this->breakOutOfForeign($tag, $match[0]);
                 $htmlContext = !$this->inForeign();
                 $this->prepareStartTag($tag, $htmlContext);
-                if ($tag === 'image' && $this->inTable() && !$this->inForeign()) {
+                if ($tag === 'image' && $this->inTable() && !$this->inForeign() && !isset($this->tagCounts['select'])) {
                     $out .= substr($html, $copied, $lt - $copied) . '<img  ';
                     $copied = $lt + 6;
                 }
@@ -212,7 +212,8 @@ final class HtmlImageTableTokens
             return;
         }
         $row = $this->lastPosition('tr');
-        if ($tag === 'caption' && $target !== null && $row !== null && $row > $target) {
+        $cell = max($this->lastPosition('td') ?? -1, $this->lastPosition('th') ?? -1);
+        if ($tag === 'caption' && $target !== null && (($row !== null && $row > $target) || $cell > $target)) {
             return;
         }
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {

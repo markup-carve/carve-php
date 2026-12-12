@@ -614,4 +614,21 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             (new HtmlImageTableTokens())->normalize($html),
         );
     }
+
+    public function testSelectInTableDoesNotTurnIgnoredImageIntoImg(): void
+    {
+        $html = '<table><select><image src=b alt=k></select></table>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertSame(
+            "```=html\n<select></select>\n```\n\n{table}\n```csv\n```\n",
+            HtmlImporter::import($html, ['rawHtml' => true])->source,
+        );
+    }
+
+    public function testIgnoredCaptionEndKeepsMathContext(): void
+    {
+        $html = '<table><caption><td><math></caption><image src=new alt=k>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![k](new)', HtmlImporter::import($html)->source);
+    }
 }
