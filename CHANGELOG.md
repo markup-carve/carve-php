@@ -39,6 +39,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
   - The command line takes only the flags of the shared CLI catalog: `carve format` is `carve fmt`, and `--tree` is `carve ast` (C2-T-003, #6903).
 - A `carve.spoiler` node holds its content in `children` instead of only in `fallback`; a host renderer that read `fallback` reads `children` (C2-X-064, carve#8009, #7164).
 - `a <=> b` renders as text instead of ⇔; write `<==>` for the double arrow (carve#8096, #7353).
+- Six `SmartPunctuationKind` cases name the long arrows in the tree: `LongRightwardsArrow`, `LongLeftwardsArrow`, `LongLeftRightArrow` and their `Double` forms, so a `match` over every kind needs the new cases (carve#8096, #7353).
 
 ### Fixes
 
@@ -94,7 +95,6 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - Lint gains rules for inline attributes and cross-line slashes (#6675), and its expressions come from the shared lint model (#6646).
 - `renderDiff()` aligns long documents faster (#7068), inline note scanning skips a pass that cannot change anything (#7121), and `createEditorSession()` walks its slots from precompiled paths (#6724).
 - Parsing short documents of plain blocks costs less: a document with no heading, definition, include, snippet or deferred inline syntax skips the resolution pass (#6891, #7335).
-- Six `SmartPunctuationKind` cases name the long arrows in the tree: `LongRightwardsArrow`, `LongLeftwardsArrow`, `LongLeftRightArrow` and their `Double` forms (carve#8096, #7353).
 - Plain-text export of a read-only editor tree skips the resolve pass when no node needs it (#7349, #7351).
 
 ## [0.2.0] - 2026-12-04
