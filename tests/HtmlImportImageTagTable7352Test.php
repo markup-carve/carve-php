@@ -458,4 +458,20 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
         self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html)->source);
     }
+
+    public function testCellAndCaptionEndsCloseFosteredSvg(): void
+    {
+        $tokens = new HtmlImageTableTokens();
+        foreach (['<table><caption><svg></caption>', '<table><tr><td><svg></td>'] as $prefix) {
+            $html = $prefix . '<image src=b alt=k></table>';
+            self::assertSame(
+                $prefix . '<img   src=b alt=k></table>',
+                $tokens->normalize($html),
+            );
+            self::assertSame(
+                HtmlImporter::import($prefix . '<img   src=b alt=k></table>')->source,
+                HtmlImporter::import($html)->source,
+            );
+        }
+    }
 }

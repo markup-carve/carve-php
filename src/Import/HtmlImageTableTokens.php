@@ -105,6 +105,9 @@ final class HtmlImageTableTokens
             } else {
                 $this->breakOutOfForeign($tag, $match[0]);
                 $htmlContext = !$this->inForeign();
+                if ($tag === 'tr' && $htmlContext && $this->inTable()) {
+                    $this->close('tr');
+                }
                 if ($tag === 'image' && $this->inTable() && !$this->inForeign()) {
                     $out .= substr($html, $copied, $lt - $copied) . '<img  ';
                     $copied = $lt + 6;
@@ -144,9 +147,6 @@ final class HtmlImageTableTokens
         if (!isset($this->tagCounts[$tag])) {
             return;
         }
-        if ($this->inForeign() && in_array($tag, ['table', 'td', 'th', 'caption', 'colgroup'], true)) {
-            return;
-        }
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
             if (($tag === 'math' || $tag === 'svg') && $i < count($this->stack) - 1 && $this->isIntegrationTag($this->stack[$i])) {
                 return;
@@ -155,7 +155,7 @@ final class HtmlImageTableTokens
                 return;
             }
             if (
-                $this->foreignCount > 0 && $tag !== 'template'
+                $this->foreignCount > 0 && !in_array($tag, ['template', 'table', 'td', 'th', 'caption', 'colgroup'], true)
                 && in_array($this->stack[$i], ['svg', 'math'], true) && $this->stack[$i] !== $tag
                 && !($tag === 'foreignobject' && $this->stack[$i] === 'math' && $this->integrationCount > 0)
             ) {
