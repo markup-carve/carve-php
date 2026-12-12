@@ -97,5 +97,10 @@ final class CodeLineBreak7991Test extends TestCase
         $plainWord = Writer::writeWithDiagnostics(WriterTree::document($tree));
         self::assertSame("- a\n  1\\. `x\n  hello. y`\n", $plainWord->source);
         self::assertSame([], $plainWord->codes());
+
+        $tree['children'][0]['children'][0]['children'][0]['children'][3]['value'] = "x\n2. y";
+        $laterStart = Writer::writeWithDiagnostics(WriterTree::document($tree));
+        self::assertSame("- a\n  1\\. `x\n  2. y`\n", $laterStart->source);
+        self::assertSame([], $laterStart->codes());
     }
 }

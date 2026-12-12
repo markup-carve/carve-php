@@ -441,9 +441,9 @@ trait InlineRules8
         $separators = array_fill(0, count($parts) - 1, "\n");
         $last = count($lines) - 1;
         foreach ($lines as $at => $line) {
-            $ordered = $this->isOrderedMarkerLine($line);
+            $interrupts = $this->isInterruptingListMarkerLine($line);
             $unsafe = false;
-            if ($ordered && ($c->owner === 'body' || $c->owner === 'description')) {
+            if ($interrupts && ($c->owner === 'body' || $c->owner === 'description')) {
                 $this->w->lose($path, $kind, 'value');
                 $unsafe = true;
             } elseif ($at === $last) {
@@ -476,7 +476,7 @@ trait InlineRules8
             for ($following = $at + 1; $following < $separatorCount && $separators[$following] === ' '; $following++) {
                 $nextLine .= ' ' . $parts[$following + 1];
             }
-            if ($this->isOrderedMarkerLine($nextLine . $run)) {
+            if ($this->isInterruptingListMarkerLine($nextLine . $run)) {
                 continue;
             }
             if (!$this->w->text->opensBlock($nextLine . $run, $c)) {
@@ -492,11 +492,15 @@ trait InlineRules8
         return $spelling;
     }
 
-    private function isOrderedMarkerLine(string $line): bool
+    private function isInterruptingListMarkerLine(string $line): bool
     {
         $markerLine = ltrim($line, " \t");
+        if ($markerLine === '') {
+            return false;
+        }
+        $marker = Markers::read($markerLine, 0, strlen($markerLine));
 
-        return $markerLine !== '' && Markers::read($markerLine, 0, strlen($markerLine))?->ordered === true;
+        return $marker !== null && (!$marker->ordered || $marker->value === 1 || $marker->value === -1);
     }
 
     private function spellableFinalSpanLine(string $line, Context $c): bool
