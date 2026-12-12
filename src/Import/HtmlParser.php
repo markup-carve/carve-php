@@ -122,7 +122,7 @@ final class HtmlParser
      * table's own insertion modes take over. The replacement keeps the byte length — two spaces stand in for the two
      * letters taken away — so a source offset does not move, and a raw-text element is left alone.
      */
-    private static function imageTagAsImg(string $html): string
+    private function imageTagAsImg(string $html): string
     {
         $parts = preg_split(
             '/(<(?:iframe|noembed|noframes|script|style|textarea|title|xmp)\b[^>]*>.*?<\/[a-z][^>]*>)/is',
@@ -144,7 +144,7 @@ final class HtmlParser
 
     private static function html5Document(string $html): HtmlNode
     {
-        $doc = HTMLDocument::createFromString(self::imageTagAsImg($html), LIBXML_NOERROR);
+        $doc = HTMLDocument::createFromString((new self())->imageTagAsImg($html), LIBXML_NOERROR);
         $root = new HtmlNode(HtmlNode::ROOT);
         self::copy($doc, $root);
 
@@ -155,7 +155,7 @@ final class HtmlParser
     {
         $doc = HTMLDocument::createEmpty();
         $body = $doc->createElement('body');
-        $body->innerHTML = self::imageTagAsImg($html);
+        $body->innerHTML = (new self())->imageTagAsImg($html);
         $root = new HtmlNode(HtmlNode::ROOT);
         self::copy($body, $root);
 

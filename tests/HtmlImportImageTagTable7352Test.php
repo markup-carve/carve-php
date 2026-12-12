@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test;
 
+use Dom\HTMLDocument;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use PHPUnit\Framework\TestCase;
 
@@ -12,6 +13,13 @@ use PHPUnit\Framework\TestCase;
  */
 final class HtmlImportImageTagTable7352Test extends TestCase
 {
+    protected function setUp(): void
+    {
+        if (!class_exists(HTMLDocument::class)) {
+            self::markTestSkipped('PHP before 8.4 parses HTML with libxml, where the element is not dropped.');
+        }
+    }
+
     public function testAnImageTagDirectlyInATableKeepsItsPicture(): void
     {
         $html = '<table><tr><td>x</td></tr><image src=b alt=k></table>';
