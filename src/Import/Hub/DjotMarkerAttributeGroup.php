@@ -25,14 +25,14 @@ final class DjotMarkerAttributeGroup
             return null;
         }
         $column = strlen($lines[$start]) - strlen($content);
-        $parts = [$content];
+        $parts = [rtrim($content, " \t")];
         $end = $start + 1;
         while (isset($lines[$end]) && strspn($lines[$end], " \t") > $column) {
             $part = ltrim($lines[$end], " \t");
             if ($part === '') {
                 break;
             }
-            $parts[] = $part;
+            $parts[] = rtrim($part, " \t");
             if (str_contains($part, '}') && DjotAttributeOpener::closes($parts)) {
                 $lines[$start] = substr($lines[$start], 0, $column) . implode(' ', $parts);
                 $map = $lineMap ?? array_keys($lines);

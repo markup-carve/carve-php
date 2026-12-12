@@ -20,6 +20,11 @@ final class DjotWrappedMarkerAttributes6529Test extends TestCase
         yield 'id and class' => ["- {#id\n   .c}\n  p\n", "- {#id .c}\n  p\n"];
         yield 'ordered' => ["10. {.a\n     k=v}\n    p\n", "{start=10}\n. {.a k=v}\n  p\n"];
         yield 'quote' => ["> - {.a\n>    k=v}\n>   p\n", "> - {.a k=v}\n>   p\n"];
+
+        yield 'quoted value across a space run' => [
+            "- {k=\"foo  \n   bar\"}\n  p\n",
+            "- {k=\"foo bar\"}\n  p\n",
+        ];
     }
 
     #[DataProvider('cases')]
