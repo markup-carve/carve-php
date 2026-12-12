@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\TestCase;
+
+final class DjotTaskColumn6992Test extends TestCase
+{
+    public function testDescriptionBlockLeavesTheTaskMarkerColumn(): void
+    {
+        $input = "- [ ] : ```\n      ```\n  - ```\n    text\n    ```\n";
+        $expected = "- [ ] :: %%\n      : ```\n        ```\n\n  ```\n  - ```\n  text\n  ```\n";
+
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
+
+    public function testQuoteBlockClosesAtTheTaskContentColumn(): void
+    {
+        $input = "- [ ] > - ```\n         > j\nend\n";
+        $expected = "- [ ] > - ```\n  >    j\n  >   ```\n\nend\n";
+
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
+}

@@ -161,21 +161,32 @@ trait DjotBlockLists
             : null;
         $end = $region[0] ?? $end;
         if ($end === null) {
-            $consumed = parent::tryParseList($parent, $lines, $start, $lineMap);
-            $this->restoreNestedItemOwnership($parent, $lines, $start, $consumed);
+            $consumed = $this->parseListTaskView($parent, $lines, $start, $lineMap, $marker);
 
-            $kept = $this->keepNestedStartListTight($parent, $lines, $start, $consumed, $marker);
-
-            return $kept === null ? null : $kept + $removed;
+            return $consumed === null ? null : $consumed + $removed;
         }
         [$view, $map] = $this->view($lines, $start, $end, $lineMap, $region[1] ?? []);
+        $consumed = $this->parseListTaskView($parent, $view, 0, $map, $marker);
 
-        $consumed = parent::tryParseList($parent, $view, 0, $map);
-        $this->restoreNestedItemOwnership($parent, $view, 0, $consumed);
+        return $consumed === null ? null : $consumed + $removed;
+    }
 
-        $kept = $this->keepNestedStartListTight($parent, $view, 0, $consumed, $marker);
+    /**
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param array<int, int>|null $lineMap
+     * @param array{content: string}|null $marker
+     */
+    private function parseListTaskView(Node $parent, array $lines, int $start, ?array $lineMap, ?array $marker): ?int
+    {
+        $split = (new DjotTaskMarkerView($this->djotLists))->split($lines, $lineMap, $start);
+        [$view, $map, $original] = $split ?? [$lines, $lineMap, []];
+        $consumed = parent::tryParseList($parent, $view, $start, $map);
+        $this->restoreNestedItemOwnership($parent, $view, $start, $consumed);
+        $consumed = $this->keepNestedStartListTight($parent, $view, $start, $consumed, $marker);
 
-        return $kept === null ? null : $kept + $removed;
+        return $consumed !== null && $split !== null ? ($original[$consumed - 1] ?? $consumed - 1) + 1 : $consumed;
     }
 
     /**
