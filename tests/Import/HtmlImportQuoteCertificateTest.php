@@ -23,6 +23,11 @@ final class HtmlImportQuoteCertificateTest extends TestCase
             "The section \\\"Library\\\" and \\\"Commands\\\".\n",
         ];
 
+        yield 'equals beside a quoted word' => [
+            '<p>"q" ==</p>',
+            "\\\"q\\\" ==\n",
+        ];
+
         yield 'underline equals beside quotes' => [
             '<p><u>==</u> "x"</p>',
             "{_\\==_} \\\"x\\\"\n",

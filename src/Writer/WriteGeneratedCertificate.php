@@ -207,7 +207,7 @@ trait WriteGeneratedCertificate
 
     private function unsafeGeneratedText(string $value): bool
     {
-        if (strpbrk($value, "{}[]`^\\\\/*~%#|<>!_\r\n+-.:)") === false) {
+        if (strpbrk($value, "{}[]`^\\\\/*~%#|<>!_\r\n+-.:)=") === false) {
             return false;
         }
 
