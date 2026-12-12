@@ -148,7 +148,6 @@ final class ImportFixtureKnownFails
             'ticket-carve-js-6356-ed94dd8faf' => true,
             'ticket-carve-php-6503' => true,
             'ticket-carve-php-6504' => true,
-            'ticket-carve-php-6529' => true,
             'ticket-carve-php-6585-raw-format' => true,
             'ticket-carve-php-6585-term-group' => true,
             'ticket-carve-php-6594-image' => true,
