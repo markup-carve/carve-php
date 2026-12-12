@@ -182,6 +182,7 @@ final class HtmlImageTableTokens
                 $this->foreignCount > 0 && !in_array($tag, ['template', 'table', 'td', 'th', 'caption', 'colgroup'], true)
                 && in_array($this->stack[$i], ['svg', 'math'], true) && $this->stack[$i] !== $tag
                 && !($tag === 'foreignobject' && $this->stack[$i] === 'math' && $this->integrationCount > 0)
+                && !($table !== null && $target !== null && $target > $table && !in_array($tag, ['form', 'foreignobject', 'p', 'br'], true))
             ) {
                 return;
             }

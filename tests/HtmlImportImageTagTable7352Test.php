@@ -374,6 +374,19 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertStringNotContainsString('![](b)', HtmlImporter::import($unquotedSlash)->source);
     }
 
+    public function testFosteredHtmlEndClosesSvg(): void
+    {
+        $html = '<table><div><svg></div><image src=b alt=k></table>';
+        self::assertSame(
+            '<table><div><svg></div><img   src=b alt=k></table>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+        self::assertSame(
+            HtmlImporter::import('<table><div><svg></div><img   src=b alt=k></table>')->source,
+            HtmlImporter::import($html)->source,
+        );
+    }
+
     public function testClosingParagraphBreaksOnlyInnermostForeignRoot(): void
     {
         $html = '<table><svg><math><desc></p></math><image src=b alt=k>';
