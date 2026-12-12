@@ -179,4 +179,11 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             [$image->diagnostics[0]->range?->startOffset, $image->diagnostics[0]->range?->endOffset],
         );
     }
+
+    public function testIgnoredTableEndDoesNotCloseForeignImage(): void
+    {
+        $html = '<table><tr><td><tr><svg></td><image src=x>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertSame("| |\n||\n", HtmlImporter::import($html)->source);
+    }
 }

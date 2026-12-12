@@ -52,6 +52,8 @@ final class HtmlImageTableTokens
             return $html;
         }
 
+        $out = '';
+        $copied = 0;
         $length = strlen($html);
         $offset = 0;
         while ($offset < $length) {
@@ -80,7 +82,8 @@ final class HtmlImageTableTokens
             } else {
                 $this->breakOutOfForeign($tag, $match[0]);
                 if ($tag === 'image' && $this->inTable() && !$this->inForeign()) {
-                    $html = substr_replace($html, '<img  ', $lt, 6);
+                    $out .= substr($html, $copied, $lt - $copied) . '<img  ';
+                    $copied = $lt + 6;
                 }
                 $foreignTag = $this->inForeign() || $tag === 'svg' || $tag === 'math';
                 $void = in_array($tag, self::VOID_TAGS, true) && !($tag === 'image' && $foreignTag);
@@ -99,11 +102,14 @@ final class HtmlImageTableTokens
             $offset = $end;
         }
 
-        return $html;
+        return $out === '' ? $html : $out . substr($html, $copied);
     }
 
     private function close(string $tag): void
     {
+        if ($this->inForeign() && in_array($tag, ['table', 'tbody', 'thead', 'tfoot', 'tr', 'td', 'th', 'caption', 'colgroup'], true)) {
+            return;
+        }
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
             if ($this->stack[$i] === $tag) {
                 $this->stack = array_slice($this->stack, 0, $i);
