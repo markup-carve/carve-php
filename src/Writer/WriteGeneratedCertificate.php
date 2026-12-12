@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -39,7 +40,10 @@ trait WriteGeneratedCertificate
         }
         $result = $first[0];
         $undecided = $first[2];
-        if ($this->readsSupplied || $risk || $undecided || $result->diagnostics !== []) {
+        if (
+            $this->readsSupplied || $risk || $undecided || $result->diagnostics !== []
+            || $first[1] === [] || !$this->hasPlainGeneratedText($tree)
+        ) {
             return null;
         }
         // A literal bracket pair or code run can read back even though a later writer round removes a redundant
@@ -53,5 +57,40 @@ trait WriteGeneratedCertificate
 
         return $this->readsBack($result->source, $this->trimmedPrint($tree, $layout, $options), $options)
             ? $result : null;
+    }
+
+    /**
+     * Only text with no Carve delimiter, escape, caret, or line feed can use the generated certificate. A text value
+     * outside this closed alphabet can influence a later repair round even when the first source reads back.
+     */
+    private function hasPlainGeneratedText(Node $node): bool
+    {
+        if (
+            $node instanceof Text && (
+            preg_match('/[{}\[\]`^\\\\\/*~%#|<>!\r\n]/u', $node->value) === 1
+            || preg_match('/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/u', $node->value) === 1
+            )
+        ) {
+            return false;
+        }
+        $lists = $this->nodeRead->nodeLists($node);
+        foreach ($this->nodeRead->walkedFields($node) as $field => $value) {
+            if ($value instanceof Node && !$this->hasPlainGeneratedText($value)) {
+                return false;
+            }
+            if (!is_array($value)) {
+                continue;
+            }
+            if (!isset($lists[$field]) || count($lists[$field]) !== count($value)) {
+                return false;
+            }
+            foreach ($lists[$field] as $child) {
+                if (!$this->hasPlainGeneratedText($child)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 }

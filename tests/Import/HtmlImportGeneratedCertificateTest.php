@@ -28,6 +28,11 @@ final class HtmlImportGeneratedCertificateTest extends TestCase
             "<p>`code` <tag> a\nb [ref][]</p>",
             "\\`code\\` [ a\nb \\[ref\\]\\[\\]]{}\n",
         ];
+
+        yield 'brace in a list followed by marker text' => [
+            "<ul><li>{}\n- x</li></ul>",
+            "- \\{}\n  \\- x\n",
+        ];
     }
 
     #[DataProvider('sources')]
