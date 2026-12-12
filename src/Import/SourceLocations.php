@@ -383,24 +383,24 @@ final class SourceLocations
     ): void {
         foreach ($nodes as $node) {
             $tag = $node->tag();
-            $at = $marks !== null && $marks->covers($tag) ? $marks->claim($node) : $positions[$tag] ?? 0;
-            if ($at !== null && isset($tokens[$tag][4 * $at])) {
-                $node->sourceStart = $tokens[$tag][4 * $at];
-                $node->contentStart = $tokens[$tag][4 * $at + 1];
-                $node->sourceEnd = $tokens[$tag][4 * $at + 2];
-                $node->sourceCloseStart = $tokens[$tag][4 * $at + 3];
-                $positions[$tag] = $at + 1;
+            if ($node->foreign) {
+                // The scan has names in lower case; the parser spells some SVG names `foreignObject`.
+                $tag = strtolower($tag);
+            }
+            if ($marks !== null && $marks->covers($tag)) {
+                $marks->assign($node, $anchors);
+            } elseif (isset($tokens[$tag][4 * ($positions[$tag] ?? 0)])) {
+                $at = 4 * ($positions[$tag] ?? 0);
+                $node->sourceStart = $tokens[$tag][$at];
+                $node->contentStart = $tokens[$tag][$at + 1];
+                $node->sourceEnd = $tokens[$tag][$at + 2];
+                $node->sourceCloseStart = $tokens[$tag][$at + 3];
+                $positions[$tag] = ($positions[$tag] ?? 0) + 1;
                 if ($tag === 'a') {
                     $anchors->remember($node);
                 }
-            } else {
-                if ($tag === 'a' && $node->attrs !== []) {
-                    $anchors->noteClone($node);
-                }
-                $origin = $marks?->origin($node);
-                if ($origin !== null) {
-                    $anchors->noteOrigin($node, $tokens[$tag][4 * $origin], $tokens[$tag][4 * $origin + 3]);
-                }
+            } elseif ($tag === 'a' && $node->attrs !== []) {
+                $anchors->noteClone($node);
             }
             if ($node->children !== []) {
                 self::assignNodes($node->children, $positions, $tokens, $anchors, $marks);

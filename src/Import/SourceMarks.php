@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 /**
- * Pairs nodes with source tokens where foster parenting breaks the order the two share. The input is parsed once more
- * with every start tag and comment carrying its source offset, so the HTML parser moves the mark with the node.
+ * Pairs nodes with source tokens where a table breaks the order the two share. The input is parsed once more with start
+ * tags and comments carrying their source offset, so the HTML parser moves the mark with the node.
  *
  * @internal
  */
@@ -27,11 +27,34 @@ final class SourceMarks
     private const POSITIONAL = ['#doctype' => true, 'html' => true, 'head' => true, 'body' => true];
 
     /**
-     * Token number within its tag, by source offset.
+     * The parser reopens at most three equal formatting elements. Marks would make equal elements differ and lift that
+     * limit, so a formatting tag used more often stays unmarked and is paired by its order within its container.
      *
-     * @var array<int, int>
+     * @var int
      */
-    private array $numbers = [];
+    private const MAX_MARKED_FORMATTING = 3;
+
+    /**
+     * Start, content start, end and close of each marked token, by source offset. The parser may rename a node (`image`
+     * becomes `img`), so nothing here goes by name.
+     *
+     * @var array<int, array{int, int, int, int}>
+     */
+    private array $tokens = [];
+
+    /**
+     * Unmarked formatting tokens by source offset.
+     *
+     * @var array<int, array{string, array{int, int, int, int}}>
+     */
+    private array $formatting = [];
+
+    /**
+     * The formatting tokens of each container, by container offset and tag.
+     *
+     * @var array<int, array<string, array{next: int, tokens: list<array{int, int, int, int}>}>>
+     */
+    private array $queues = [];
 
     /**
      * Source offset by node object id.
@@ -41,11 +64,33 @@ final class SourceMarks
     private array $offsets = [];
 
     /**
+     * Names of the marked elements that can contain formatting, by source offset.
+     *
+     * @var array<int, string>
+     */
+    private array $elements = [];
+
+    /**
+     * Offset of the nearest marked element around an unmarked formatting node, by node object id.
+     *
+     * @var array<int, int>
+     */
+    private array $containers = [];
+
+    /**
      * Offsets a node already has. A clone the parser makes of a formatting element repeats the mark of its original.
      *
      * @var array<int, true>
      */
     private array $claimed = [];
+
+    /**
+     * While containers are read: the end of each open element, the container of formatting in it, and whether that is
+     * fostered.
+     *
+     * @var list<array{int, int, bool}>
+     */
+    private array $open = [];
 
     private function __construct()
     {
@@ -56,8 +101,7 @@ final class SourceMarks
      * @param \MarkupCarve\Carve\Import\HtmlNode $root
      * @param array<string, array<int, int>> $tokens
      *
-     * @return self|null Null when the marks changed the tree: the parser drops the fourth of four equal formatting elements, and
-     *     marked ones are never equal.
+     * @return self|null Null when the scan took text for a tag, so that the marks changed the tree.
      */
     public static function read(string $html, HtmlNode $root, array $tokens): ?self
     {
@@ -65,9 +109,13 @@ final class SourceMarks
             return null;
         }
         $marks = new self();
-        $marked = HtmlParser::parse(str_replace("\0", "\u{FFFD}", $marks->mark($html, $tokens)));
+        $marks->index($tokens);
+        if (!$marks->pair($root, HtmlParser::parse(str_replace("\0", "\u{FFFD}", $marks->mark($html))))) {
+            return null;
+        }
+        $marks->queueFormatting();
 
-        return $marks->pair($root, $marked) ? $marks : null;
+        return $marks;
     }
 
     public function covers(string $tag): bool
@@ -76,54 +124,64 @@ final class SourceMarks
     }
 
     /**
-     * The number of the node's token within its tag, or null for an implied node or a clone. Ask in document order: the
-     * original comes before its clones.
+     * Call in document order: the first node with a mark is the original, a later one its clone. An implied node has none.
      */
-    public function claim(HtmlNode $node): ?int
+    public function assign(HtmlNode $node, SourceAnchorMatches $anchors): void
     {
         $offset = $this->offsets[spl_object_id($node)] ?? null;
-        if ($offset === null || isset($this->claimed[$offset])) {
-            return null;
+        $origin = $offset === null ? null : $this->tokens[$offset] ?? null;
+        $token = $origin === null ? $this->nextFormatting($node) : (isset($this->claimed[$offset]) ? null : $origin);
+        if ($token !== null) {
+            $this->claimed[$token[0]] = true;
+            [$node->sourceStart, $node->contentStart, $node->sourceEnd, $node->sourceCloseStart] = $token;
+            if ($node->isElement('a')) {
+                $anchors->remember($node);
+            }
+
+            return;
         }
-        $this->claimed[$offset] = true;
-
-        return $this->numbers[$offset] ?? null;
+        if ($node->isElement('a') && $node->attrs !== []) {
+            $anchors->noteClone($node);
+        }
+        if ($origin !== null) {
+            $anchors->noteOrigin($node, $origin[0], $origin[3]);
+        }
     }
 
     /**
-     * The token number behind a clone, the one its original claimed.
-     */
-    public function origin(HtmlNode $node): ?int
-    {
-        $offset = $this->offsets[spl_object_id($node)] ?? null;
-
-        return $offset === null ? null : $this->numbers[$offset] ?? null;
-    }
-
-    /**
-     * @param string $html
      * @param array<string, array<int, int>> $tokens
      */
-    private function mark(string $html, array $tokens): string
+    private function index(array $tokens): void
     {
-        $ends = [];
         foreach ($tokens as $tag => $positions) {
             if (isset(self::POSITIONAL[$tag])) {
                 continue;
             }
-            foreach (array_chunk($positions, 4) as $number => [$start, $end]) {
-                $this->numbers[$start] = $number;
-                $ends[$start] = $end;
+            $count = count($positions);
+            // A second `a` closes the first, so the limit never applies to it.
+            $marked = $tag === 'a' || !isset(HtmlTagSets::FORMATTING[$tag]) || $count <= 4 * self::MAX_MARKED_FORMATTING;
+            for ($at = 0; $at < $count; $at += 4) {
+                $token = [$positions[$at], $positions[$at + 1], $positions[$at + 2], $positions[$at + 3]];
+                if ($marked) {
+                    $this->tokens[$token[0]] = $token;
+                } else {
+                    $this->formatting[$token[0]] = [$tag, $token];
+                }
             }
         }
-        ksort($ends);
+        ksort($this->tokens);
+        ksort($this->formatting);
+    }
+
+    private function mark(string $html): string
+    {
         $marked = '';
         $from = 0;
-        foreach ($ends as $start => $end) {
+        foreach ($this->tokens as $start => $token) {
             $marked .= substr($html, $from, $start - $from);
-            if ($html[$start + 1] === '!' || $html[$start + 1] === '?' || $html[$start + 1] === '/') {
+            if ($this->isComment($html, $start)) {
                 $marked .= '<!--' . $start . '-->';
-                $from = $end;
+                $from = $token[1];
 
                 continue;
             }
@@ -134,39 +192,129 @@ final class SourceMarks
         return $marked . substr($html, $from);
     }
 
+    private function isComment(string $html, int $start): bool
+    {
+        return in_array($html[$start + 1], ['!', '?', '/'], true);
+    }
+
     /**
      * Whether the two trees have one shape; the offsets are read on the way.
      */
     private function pair(HtmlNode $root, HtmlNode $marked): bool
     {
-        $pending = [[[$root], [$marked]]];
+        $pending = [[[$root], [$marked], -1]];
         while ($pending !== []) {
-            [$nodes, $copies] = array_pop($pending);
+            [$nodes, $copies, $container] = array_pop($pending);
             if (count($nodes) !== count($copies)) {
                 return false;
             }
-            $below = [];
             foreach ($nodes as $index => $node) {
                 $copy = $copies[$index];
-                if (!self::alike($node, $copy)) {
+                if (!$this->alike($node, $copy)) {
                     return false;
                 }
-                $mark = $copy->isComment() ? $copy->name : $copy->attr(self::ATTRIBUTE);
-                if ($mark !== null) {
-                    $this->offsets[spl_object_id($node)] = (int)$mark;
+                $inside = $this->readMark($node, $copy, $container);
+                if ($node->children !== [] || $copy->children !== []) {
+                    $pending[] = [$node->children, $copy->children, $inside];
                 }
-                $below[] = [$node->children, $copy->children];
-                $below[] = [$node->content ?? [], $copy->content ?? []];
+                if ($node->content !== null || $copy->content !== null) {
+                    $pending[] = [$node->content ?? [], $copy->content ?? [], $inside];
+                }
             }
-            array_push($pending, ...$below);
         }
 
         return true;
     }
 
-    private static function alike(HtmlNode $node, HtmlNode $copy): bool
+    private function alike(HtmlNode $node, HtmlNode $copy): bool
     {
         return $node->kind === $copy->kind && $node->foreign === $copy->foreign
             && ($node->isComment() || $node->name === $copy->name);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param \MarkupCarve\Carve\Import\HtmlNode $copy
+     * @param int $container
+     *
+     * @return int The container of the node's children.
+     */
+    private function readMark(HtmlNode $node, HtmlNode $copy, int $container): int
+    {
+        $formatting = $node->isElement() && isset(HtmlTagSets::FORMATTING[$node->name]);
+        $mark = $copy->isComment() ? $copy->name : $copy->attr(self::ATTRIBUTE);
+        if ($mark === null) {
+            if ($formatting) {
+                $this->containers[spl_object_id($node)] = $container;
+            }
+
+            return $container;
+        }
+        $this->offsets[spl_object_id($node)] = (int)$mark;
+        if ($formatting || $node->isComment()) {
+            return $container;
+        }
+        $this->elements[(int)$mark] = $node->name;
+
+        return (int)$mark;
+    }
+
+    /**
+     * Put each unmarked formatting token in the container its node has: the innermost open element the tree kept, or for a
+     * fostered one the element around the table.
+     */
+    private function queueFormatting(): void
+    {
+        if ($this->formatting === []) {
+            return;
+        }
+        ksort($this->elements);
+        $starts = array_keys($this->elements);
+        $next = 0;
+        foreach ($this->formatting as $start => [$tag, $token]) {
+            while (isset($starts[$next]) && $starts[$next] < $start) {
+                $at = $starts[$next++];
+                [, $container, $fosters] = $this->enclosing($at);
+                $name = $this->elements[$at];
+                if ($name === 'form' && $fosters) {
+                    continue;
+                }
+                $fosters = isset(HtmlTagSets::TABLE_CONTEXT[$name]);
+                $this->open[] = [$this->tokens[$at][2], $fosters ? $container : $at, $fosters];
+            }
+            $container = $this->enclosing($start)[1];
+            $this->queues[$container][$tag] ??= ['next' => 0, 'tokens' => []];
+            $this->queues[$container][$tag]['tokens'][] = $token;
+        }
+    }
+
+    /**
+     * @return array{int, int, bool} The entry of the innermost element still open at the offset.
+     */
+    private function enclosing(int $offset): array
+    {
+        while ($this->open !== []) {
+            $innermost = $this->open[array_key_last($this->open)];
+            if ($innermost[0] > $offset) {
+                return $innermost;
+            }
+            array_pop($this->open);
+        }
+
+        return [PHP_INT_MAX, -1, false];
+    }
+
+    /**
+     * @return array{int, int, int, int}|null
+     */
+    private function nextFormatting(HtmlNode $node): ?array
+    {
+        $container = $this->containers[spl_object_id($node)] ?? null;
+        if ($container === null || !isset($this->queues[$container][$node->name])) {
+            return null;
+        }
+        $queue = &$this->queues[$container][$node->name];
+
+        return $queue['tokens'][$queue['next']++] ?? null;
     }
 }

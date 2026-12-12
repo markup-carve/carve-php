@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Test\Import;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Import\HtmlParser;
 use MarkupCarve\Carve\Import\SourceLocations;
+use MarkupCarve\Carve\Import\SourceMarks;
+use MarkupCarve\Carve\Import\SourceTokenScan;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -429,6 +431,22 @@ final class HtmlSourceOwnership7113Test extends TestCase
             [['tbody', 22, 66]],
         ];
 
+        yield 'mixed-case SVG name beside a fostered element' => [
+            '<svg><foreignObject><table><tr><td>x</td></tr><b onclick=a>y</b></table></foreignObject></svg>'
+                . '<p onclick=b>z</p>',
+            [['p', 94, 112]],
+        ];
+
+        yield 'tag the parser renames beside a fostered element' => [
+            '<table><tr><td><image onclick=a src=b></td></tr><p>y</p></table>',
+            [['img', 15, 38]],
+        ];
+
+        yield 'tag name with an underscore' => [
+            '<table><my_tag onclick=a>x</my_tag></table>',
+            [['my_tag', 7, 35]],
+        ];
+
         yield 'quirks mode keeps a table in its paragraph' => [
             '<html><body><p onclick=a><table><tr><td><div onclick=b>x</div></td></tr></table></p>',
             [['p', 12, 84], ['div', 40, 62]],
@@ -451,14 +469,26 @@ final class HtmlSourceOwnership7113Test extends TestCase
         self::assertSame($expected, $actual, $html);
     }
 
-    public function testMarksFallBackWhenTheyChangeTheTree(): void
+    public function testOftenUsedFormattingTagIsPairedInItsContainer(): void
     {
-        // The parser keeps three equal formatting elements; with marks none are equal.
-        $html = '<table><b><b><b><b>x<tr><td>y</td></tr>z</table>';
-        $root = HtmlParser::parse($html);
-        SourceLocations::assign($html, $root);
+        $html = '<table><tr><td><b onclick=a>1</b><b onclick=b>2</b></td></tr><p><b onclick=c>3</b></p><b onclick=d>4</b></table>';
+        $found = [];
+        foreach (HtmlImporter::import($html)->diagnostics as $entry) {
+            if ($entry->foreignType === 'b') {
+                $found[] = substr($html, (int)$entry->range?->startOffset, 13);
+            }
+        }
+        self::assertSame(['<b onclick=c>', '<b onclick=d>', '<b onclick=a>', '<b onclick=b>'], $found);
+    }
 
-        self::assertSame(7, $root->children[0]->sourceStart);
+    public function testManyOpenFormattingElementsKeepTheParserLimit(): void
+    {
+        // The parser reopens three equal elements per table; marks that told them apart would make it reopen all.
+        $html = str_repeat('<table><b>', 400);
+        $tokens = (new SourceTokenScan())->scan($html);
+        $marks = SourceMarks::read($html, HtmlParser::parse($html), $tokens);
+
+        self::assertNotNull($marks);
     }
 
     public function testFosteredCommentKeepsItsSourceBesideNul(): void

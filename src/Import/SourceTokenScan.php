@@ -13,6 +13,13 @@ namespace MarkupCarve\Carve\Import;
 final class SourceTokenScan
 {
     /**
+     * What ends a tag name.
+     *
+     * @var string
+     */
+    private const NAME_END = " \t\n\f\r/>";
+
+    /**
      * @var string
      */
     private const TERMINAL_TOKEN = '\s+|<!--.*?-->|<!--(?:(?!-->).)*\z|<![^>]*>|<\?[^>]*>|<\/\s*>'
@@ -125,20 +132,12 @@ final class SourceTokenScan
 
     private function tag(string $source, int $offset, int $end): ?string
     {
-        if (preg_match('/^<([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
-            return $this->startTag(strtolower($name[1]), $source, $offset);
+        $mark = $source[1];
+        if ($mark !== '/' && $mark !== '!' && $mark !== '?') {
+            return $this->startTag(strtolower(substr($source, 1, strcspn($source, self::NAME_END, 1))), $source, $offset);
         }
-        if (stripos($source, '<!doctype') === 0) {
-            return '#doctype';
-        }
-        if (str_starts_with($source, '<![CDATA[') && !$this->isHtmlTextContext()) {
-            return null;
-        }
-        if (str_starts_with($source, '<!') || str_starts_with($source, '<?') || preg_match('/^<\/\s*>/', $source) === 1) {
-            return '#comment';
-        }
-        if (preg_match('/^<\/\s*([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
-            $endTag = strtolower($name[1]);
+        if ($mark === '/' && ctype_alpha($source[2])) {
+            $endTag = strtolower(substr($source, 2, strcspn($source, self::NAME_END, 2)));
             if ($this->foreignCount > 0 && !$this->isHtmlTextContext() && !$this->hasOpen($endTag)) {
                 $this->pendingForeignCloseStart = $offset;
 
@@ -146,14 +145,19 @@ final class SourceTokenScan
             }
             $this->pendingForeignCloseStart = null;
             $this->closeEndTag($endTag, $offset, $end);
+
+            return null;
+        }
+        if (stripos($source, '<!doctype') === 0) {
+            return '#doctype';
         }
 
-        return null;
+        return str_starts_with($source, '<![CDATA[') && !$this->isHtmlTextContext() ? null : '#comment';
     }
 
     private function startTag(string $tag, string $source, int $offset): ?string
     {
-        if (!$this->placeInTable($tag, $offset)) {
+        if (isset(HtmlTagSets::TABLE_PLACED[$tag]) && !$this->placeInTable($tag, $offset)) {
             return null;
         }
         if ($this->foreignCount > 0) {
@@ -184,7 +188,7 @@ final class SourceTokenScan
         if ($tag === 'head') {
             return !$this->hasOpen('table') || $this->hasOpen('template');
         }
-        if ((!isset(HtmlTagSets::TABLE_CHILD[$tag]) && $tag !== 'table') || !$this->isHtmlTextContext()) {
+        if ($this->foreignCount > 0 && !$this->isHtmlTextContext()) {
             return true;
         }
         if ($tag === 'table') {
@@ -195,7 +199,9 @@ final class SourceTokenScan
         if (!$this->hasOpen('table')) {
             return false;
         }
-        $this->clearToTable(HtmlTagSets::TABLE_PARENT[$tag], $offset);
+        if (!isset(HtmlTagSets::TABLE_PARENT[$tag][$this->open[array_key_last($this->open) ?? 0][0]])) {
+            $this->clearToTable(HtmlTagSets::TABLE_PARENT[$tag], $offset);
+        }
         if ($tag === 'tr' && $this->open[array_key_last($this->open) ?? 0][0] === 'table') {
             $this->impliesTableBody = true;
         }
@@ -208,7 +214,10 @@ final class SourceTokenScan
         $this->tokens[$tag] ??= [];
         $positions = &$this->tokens[$tag];
         $index = count($positions) >> 2;
-        if (!$this->fosters && $tag[0] !== '#' && $this->hasOpen('table')) {
+        if (
+            !$this->fosters && $this->open !== []
+            && isset(HtmlTagSets::FOSTERING[$this->open[array_key_last($this->open)][0]])
+        ) {
             $this->fosters = $this->isFostered($tag);
         }
         $selfClosed = $tag[0] === '#' || (isset(VoidElements::ALL[$tag]) && $this->isHtmlTextContext())
@@ -260,7 +269,7 @@ final class SourceTokenScan
 
     private function isFostered(string $tag): bool
     {
-        if (isset(HtmlTagSets::TABLE_CHILD[$tag]) || isset(HtmlTagSets::TABLE_KEEPS[$tag])) {
+        if ($tag[0] === '#' || isset(HtmlTagSets::TABLE_CHILD[$tag]) || isset(HtmlTagSets::TABLE_KEEPS[$tag])) {
             return false;
         }
         // A form in table context is closed at once, so what follows it is still in the table.
@@ -279,7 +288,7 @@ final class SourceTokenScan
 
     private function isHtmlTextContext(): bool
     {
-        return $this->foreignNamespace() === null;
+        return $this->foreignCount === 0 || $this->foreignNamespace() === null;
     }
 
     private function isIntegrationPoint(?string $tag, int $id): bool

@@ -129,6 +129,20 @@ final class HtmlTagSets
     ];
 
     /**
+     * The open elements in which a start tag may be fostered: TABLE_CONTEXT, and a form there.
+     *
+     * @var array<string, true>
+     */
+    public const FOSTERING = self::TABLE_CONTEXT + ['form' => true];
+
+    /**
+     * Start tags that a table changes, or that change a table.
+     *
+     * @var array<string, true>
+     */
+    public const TABLE_PLACED = self::TABLE_CHILD + ['head' => true, 'table' => true];
+
+    /**
      * The elements a table tag leaves open: the tree builder pops everything above the nearest one.
      *
      * @var array<string, array<string, true>>
