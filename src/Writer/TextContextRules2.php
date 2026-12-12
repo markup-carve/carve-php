@@ -499,8 +499,9 @@ trait TextContextRules2
         return match ($value[$i]) {
             '@', '#' => !Text::isLetterOrNumber($prev) && Text::sigilName($value, $i, $c, $next),
             ':' => !Text::isLetterOrNumber($prev) && $this->colonOpens($value, $i, $prev, $c, $next),
-            '<' => Text::angle($value, $i, $after, $next, $c),
-            '>', '!' => $after === 0x3D,
+            '<' => $after === 0x3D && !$this->comparisonAlone($value, $i, $prev, $next)
+                ? false : Text::angle($value, $i, $after, $next, $c),
+            '>', '!' => $after === 0x3D && $this->comparisonAlone($value, $i, $prev, $next),
             '=' => Text::ahead($value, $i + 1, 2, $c, $next) === '=>'
                 && !$this->overlongEquals($value, $i),
             '+' => $after === 0x2D && $this->plusMinus($value, $i, $c, $next),
@@ -510,6 +511,14 @@ trait TextContextRules2
                 && ($prev === -1 || $prev === 10 || Chars::isSpace($prev) || ($i === 0 && $c->lineStart)),
             default => false,
         };
+    }
+
+    private function comparisonAlone(string $value, int $i, int $prev, int $next): bool
+    {
+        $after = $i + 2 < strlen($value) ? ord($value[$i + 2]) : $next;
+
+        return ($prev < 0 || $prev >= 128 || !str_contains('<>=!', chr($prev)))
+            && ($after < 0 || $after >= 128 || !str_contains('<>=!', chr($after)));
     }
 
     private function overlongEquals(string $value, int $i): bool

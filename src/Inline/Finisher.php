@@ -728,6 +728,9 @@ final class Finisher
             if ($src === '+-' && !$this->runAlone($j, $te, $first, $prev, '+-')) {
                 continue;
             }
+            if (in_array($src, ['!=', '<=', '>='], true) && !$this->runAlone($j, $te, $first, $prev, '<>=!')) {
+                continue;
+            }
 
             return [[Tables::SMART_RUNS[$src][0], $len]];
         }
