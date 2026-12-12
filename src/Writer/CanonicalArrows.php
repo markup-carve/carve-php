@@ -15,6 +15,13 @@ use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
  */
 final class CanonicalArrows
 {
+    public static function mayNeedFormat(string $source): bool
+    {
+        return str_contains($source, '<->') || str_contains($source, '<--') || str_contains($source, '<==')
+            || str_contains($source, '<=>')
+            || str_contains($source, '--->') || str_contains($source, '===>');
+    }
+
     public static function source(?SmartPunctuationKind $kind, string $authored): string
     {
         return match ($kind) {
