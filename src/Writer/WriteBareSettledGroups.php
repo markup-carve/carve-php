@@ -149,7 +149,9 @@ trait WriteBareSettledGroups
         return $this->certifiedLocalGroups($tree, $parsed, $ranges, $escapes);
     }
 
-    /** A terminal fence needs its following comment while the writer chooses whether to close it (C2-W-123). */
+    /**
+     * A terminal fence needs its following comment while the writer chooses whether to close it (C2-W-123).
+     */
     private function hasFenceCommentBoundary(AstNode $tree): bool
     {
         $pending = [$tree];
@@ -181,12 +183,14 @@ trait WriteBareSettledGroups
 
     private function terminalFence(AstNode $node): bool
     {
-        while (in_array($this->nodeRead->kind($node), [
-            NodeType::ListNode, NodeType::ListItem, NodeType::DefinitionList,
-            NodeType::DefinitionDescription, NodeType::Footnote, NodeType::BlockQuote,
-            NodeType::Div, NodeType::Admonition, NodeType::Directive,
-            NodeType::FigureGroup, NodeType::LineBlock,
-        ], true)) {
+        while (
+            in_array($this->nodeRead->kind($node), [
+                NodeType::ListNode, NodeType::ListItem, NodeType::DefinitionList,
+                NodeType::DefinitionDescription, NodeType::Footnote, NodeType::BlockQuote,
+                NodeType::Div, NodeType::Admonition, NodeType::Directive,
+                NodeType::FigureGroup, NodeType::LineBlock,
+            ], true)
+        ) {
             $children = $this->nodeRead->childList($node);
             $last = end($children);
             if (!$last instanceof AstNode) {
