@@ -27,6 +27,12 @@ final class HtmlSourceOwnership7113Test extends TestCase
     public static function ranges(): iterable
     {
         yield 'head whitespace' => ['<head>&#32;x', 'import-whitespace-normalized', '#text', 6, 12];
+
+        yield 'fostered text precedes late html tag' => [
+            '<!doctype html><table><tr><td>x</td></tr>y</table><html id=x>',
+            'import-attribute-dropped', 'html', 15, 61,
+        ];
+
         yield 'bogus processing instruction' => ['<head><?pi>w', 'import-element-dropped', '#comment', 6, 11];
         yield 'bogus declaration' => ['<head><!x>w', 'import-element-dropped', '#comment', 6, 10];
         yield 'unterminated comment' => ['<!-- x > y', 'import-element-dropped', '#comment', 0, 10];

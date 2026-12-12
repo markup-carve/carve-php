@@ -152,6 +152,13 @@ final class ImportContext
     public ?SourceAnchorMatches $reportRanges = null;
 
     /**
+     * Earliest source token for each HTML root reported by this import.
+     *
+     * @var array<int, int>
+     */
+    private array $htmlOwnerStarts = [];
+
+    /**
      * Whether a node holds a key `Breaks::strip()` removes again (`Breaks::SOURCE`, `Breaks::FALLBACK`).
      */
     public bool $breakSources = false;
@@ -272,6 +279,11 @@ final class ImportContext
         $range = $this->reportRanges?->reportRange($node);
         $start = $range['start'] ?? $node->sourceStart;
         $end = $range['end'] ?? $node->sourceEnd;
+        if ($node->isElement('html') && $start >= 0) {
+            $id = spl_object_id($node);
+            $this->htmlOwnerStarts[$id] ??= min($start, $this->firstSourceStart($node, $node) ?? $start);
+            $start = $this->htmlOwnerStarts[$id];
+        }
         if ($start < 0 && $node->isElement()) {
             $candidate = $this->firstSourceStart($node, $node);
             if ($candidate !== null) {
