@@ -82,6 +82,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - HTML render supports `idPrefix` (#6653), opt-in cross-reference display forms (#6643), semantic `q` spans with cite precedence (#6650) and the declared `carve.identity` host node ids (#6645).
 - Lint gains rules for inline attributes and cross-line slashes (#6675), and its expressions come from the shared lint model (#6646).
 - `renderDiff()` aligns long documents faster (#7068), inline note scanning skips a pass that cannot change anything (#7121), and `createEditorSession()` walks its slots from precompiled paths (#6724).
+- Parsing short documents of plain blocks costs less: a document with no heading, definition, include, snippet or deferred inline syntax skips the resolution pass (#6891, #7335).
 
 ## [0.2.0] - 2026-12-04
 
