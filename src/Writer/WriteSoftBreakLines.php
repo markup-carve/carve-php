@@ -37,7 +37,9 @@ trait WriteSoftBreakLines
         $forms = [];
         $joined = [];
         foreach ($lines as $line) {
-            if (preg_match('~^[\pL\pN]~u', $line) !== 1) {
+            // Only independent text and complete escaped attribute-looking spans qualify. Pair markers on
+            // different lines can change Stage B's canonical escape placement even when the join reads back.
+            if (preg_match('~^[\pL\pN ]+(?:\\\\\{[^{}\\\\\r\n]*\})?$~u', $line) !== 1) {
                 return null;
             }
             if (!isset($forms[$line])) {

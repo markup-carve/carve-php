@@ -32,4 +32,10 @@ final class ParsedStageB7219Test extends TestCase
         self::assertSame($source, Carve::format($source));
         self::assertSame(Carve::write(Carve::parse($source)), Carve::format($source));
     }
+
+    public function testCrossLinePairMarkersUseWholeParagraphStageB(): void
+    {
+        $source = "a+_:\na_\n";
+        self::assertSame(Carve::write(Carve::parse($source)), Carve::format($source));
+    }
 }
