@@ -106,13 +106,45 @@ trait WriteGeneratedCertificate
         if ($node instanceof Text && $this->unsafeGeneratedText($node->value)) {
             return false;
         }
-        foreach ($node->children ?? [] as $child) {
-            if (!$this->hasPlainGeneratedText($child)) {
+
+        return $this->hasPlainGeneratedBlockChildren($node) && $this->hasPlainGeneratedInlineChildren($node);
+    }
+
+    private function hasPlainGeneratedBlockChildren(Node $node): bool
+    {
+        if (
+            !($node instanceof Document || $node instanceof ListNode || $node instanceof ListItem
+            || $node instanceof Table || $node instanceof TableHead || $node instanceof TableBody
+            || $node instanceof TableRow || $node instanceof TableCell)
+        ) {
+            return true;
+        }
+        foreach ($node->children as $child) {
+            if (!$child instanceof Node || !$this->hasPlainGeneratedText($child)) {
                 return false;
             }
         }
-        foreach ($node->columns ?? [] as $column) {
-            if (!$this->hasPlainGeneratedText($column)) {
+        if ($node instanceof Table) {
+            foreach ($node->columns as $column) {
+                if (!$this->hasPlainGeneratedText($column)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private function hasPlainGeneratedInlineChildren(Node $node): bool
+    {
+        if (
+            !($node instanceof Paragraph || $node instanceof Heading || $node instanceof CellParagraph
+            || $node instanceof Strong || $node instanceof Emphasis)
+        ) {
+            return true;
+        }
+        foreach ($node->children as $child) {
+            if (!$child instanceof Node || !$this->hasPlainGeneratedText($child)) {
                 return false;
             }
         }
