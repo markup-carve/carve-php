@@ -124,11 +124,25 @@ final class HtmlImageTableTokens
         }
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
             if ($this->stack[$i] === $tag) {
+                if ($tag === 'table' && $this->templateAbove($i)) {
+                    return;
+                }
                 $this->popThrough($i);
 
                 return;
             }
         }
+    }
+
+    private function templateAbove(int $index): bool
+    {
+        for ($i = count($this->stack) - 1; $i > $index; --$i) {
+            if ($this->stack[$i] === 'template') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function inTable(): bool

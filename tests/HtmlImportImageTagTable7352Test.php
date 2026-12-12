@@ -232,4 +232,17 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             HtmlImporter::import($html)->source,
         );
     }
+
+    public function testTemplateDoesNotCloseItsParentTable(): void
+    {
+        $html = '<table><template></table></template><image src=x alt=y>';
+        self::assertSame(
+            '<table><template></table></template><img   src=x alt=y>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+        self::assertSame(
+            HtmlImporter::import(str_replace('<image ', '<img   ', $html))->source,
+            HtmlImporter::import($html)->source,
+        );
+    }
 }
