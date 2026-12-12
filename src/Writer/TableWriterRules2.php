@@ -187,6 +187,9 @@ trait TableWriterRules2
      */
     private function spanCounts(AstNode $node, string $path): void
     {
+        if ($this->w->read->columns($node) === [] && $this->shape->hasEmptyRow($node)) {
+            $this->w->lose($path, 'table', 'columns');
+        }
         if ($this->spans !== null) {
             // C2-W-117: every written cell, mark or not, is one column, so a row span with no marks shortens the rows.
             if ($this->shape->writtenWidth($node, $path, $this->spans) !== count($this->w->read->columns($node))) {
