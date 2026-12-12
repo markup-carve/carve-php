@@ -125,6 +125,11 @@ final class DjotBlockParser extends BlockParser
      */
     private array $noteStack = [];
 
+    /**
+     * @var list<\Djot\Node\Block\ListBlock>
+     */
+    private array $movedDefinitionLists = [];
+
     private ?Document $document = null;
 
     /**
@@ -211,6 +216,7 @@ final class DjotBlockParser extends BlockParser
         $this->blockLine = -1;
         $this->nestedNotes = [];
         $this->noteStack = [];
+        $this->movedDefinitionLists = [];
         $this->document = null;
         $this->headingLabels = [];
         $this->groupFrames = [];
@@ -231,6 +237,10 @@ final class DjotBlockParser extends BlockParser
             DjotCommentSpaces::mark($document, $this->spaceMarker);
         }
         $this->loosenListsAfterClosedDivs($document);
+        foreach ($this->movedDefinitionLists as $list) {
+            $list->setTight(false);
+        }
+        $this->movedDefinitionLists = [];
 
         return $document;
     }
@@ -320,6 +330,7 @@ final class DjotBlockParser extends BlockParser
             || preg_match('/^>[ \t]+(.*)$/', $opener, $match) !== 1
             || $this->djotFences->parseCodeFenceOpener($match[1]) === null
             || preg_match('/^[ \t]*>[ \t]*>[ \t]*$/', $this->sourceLines[$sourceLine + 1] ?? '') !== 1
+            || strspn($this->sourceLines[$sourceLine + 1], " \t") >= strspn($this->sourceLines[$sourceLine], " \t")
         ) {
             return;
         }

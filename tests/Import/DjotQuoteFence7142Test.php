@@ -56,6 +56,26 @@ final class DjotQuoteFence7142Test extends TestCase
                 "- : x\n  : y\n\n   * x\n",
                 "- :: x\n  : %%\n  :: y\n  : - x\n",
             ],
+            'indented quoted fence line is code' => [
+                "> - > ```\n  > >\n",
+                "> - > ```\n>   >\n>   > ```\n",
+            ],
+            'nested fence does not loosen its outer list' => [
+                "- - # h\n   > ```\n\n- x\n",
+                "- - = h\n\n    > ```\n    > ```\n- x\n",
+            ],
+            'moved list keeps its authored spacing' => [
+                "1. : x\n : y\n\n  - a\n\n  - b\n",
+                ". :: x\n  : %%\n  :: y\n  : %%\n\n  - a\n\n  - b\n",
+            ],
+            'list at the enclosing item content column stays a sibling' => [
+                "- : x\n : y\n\n  - x\n\n",
+                "- :: x\n  : %%\n  :: y\n  : %%\n\n  - x\n",
+            ],
+            'definition after a moved list stays after the list' => [
+                "* : x\n : y\n\n  1. x\n\n : z\n",
+                "- :: x\n  : %%\n  :: y\n  : %%\n\n  . x\n\n  :: z\n  : %%\n",
+            ],
         ];
     }
 

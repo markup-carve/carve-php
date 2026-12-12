@@ -8,7 +8,6 @@ use Djot\Node\Block\DefinitionDescription;
 use Djot\Node\Block\DefinitionList;
 use Djot\Node\Block\DefinitionTerm;
 use Djot\Node\Block\Footnote;
-use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\ListItem;
 use Djot\Node\Block\Paragraph;
 use Djot\Node\Node;
@@ -162,23 +161,19 @@ trait DjotBlockDefinitions
         if (!$parent instanceof ListItem || $consumed === null) {
             return;
         }
-        if (!$this->hasDefinitionSiblingList($lines, $start, $consumed, $lineMap)) {
+        $siblingAt = $this->definitionSiblingStart($lines, $start, $consumed, $lineMap);
+        if ($siblingAt === null) {
             return;
         }
         $children = $parent->getChildren();
         $definitions = $children[array_key_last($children)] ?? null;
-        $definitionChildren = $definitions instanceof DefinitionList ? $definitions->getChildren() : [];
-        $description = $definitionChildren[array_key_last($definitionChildren)] ?? null;
-        $descriptionChildren = $description instanceof DefinitionDescription ? $description->getChildren() : [];
-        foreach ($descriptionChildren as $child) {
-            if ($child instanceof DefinitionList) {
-                return;
-            }
+        if (!$definitions instanceof DefinitionList) {
+            return;
         }
-        $inner = $descriptionChildren[array_key_last($descriptionChildren)] ?? null;
-        if ($description instanceof DefinitionDescription && $inner instanceof ListBlock) {
-            $description->removeChild($inner);
-            $parent->appendChild($inner);
+        $ownership = new DjotDefinitionSiblingOwnership($this->sourceLines, $this->djotLists);
+        $inner = $ownership->move($parent, $definitions);
+        if ($inner !== null && $ownership->isLoose($lineMap[$siblingAt] ?? $siblingAt)) {
+            $this->movedDefinitionLists[] = $inner;
         }
     }
 
@@ -188,14 +183,14 @@ trait DjotBlockDefinitions
      * @param int $consumed
      * @param array<int>|null $lineMap
      */
-    private function hasDefinitionSiblingList(array $lines, int $start, int $consumed, ?array $lineMap): bool
+    private function definitionSiblingStart(array $lines, int $start, int $consumed, ?array $lineMap): ?int
     {
         $opener = $this->sourceLines[$lineMap[$start] ?? $start] ?? $lines[$start];
         if (preg_match('/^[ \t]*(?:[-+*]|[0-9]+[.)])[ \t]+/', $opener, $match) !== 1) {
-            return false;
+            return null;
         }
         if (preg_match('/:[ \t]+(?:[-+*]|[0-9]+[.)])[ \t]/', $opener) === 1) {
-            return false;
+            return null;
         }
         $contentColumn = strlen($match[0]);
         for ($at = $start; $at < $start + $consumed && isset($lines[$at]); $at++) {
@@ -205,12 +200,12 @@ trait DjotBlockDefinitions
             }
             $next = $this->sourceLines[$lineMap[$at + 1] ?? $at + 1] ?? $lines[$at + 1];
             $indent = strspn($next, " \t");
-            if ($indent < $contentColumn && $this->djotLists->parseListItemMarker(ltrim($next, " \t")) !== null) {
-                return true;
+            if ($this->djotLists->parseListItemMarker(ltrim($next, " \t")) !== null) {
+                return $indent <= $contentColumn ? $at + 1 : null;
             }
         }
 
-        return false;
+        return null;
     }
 
     /**

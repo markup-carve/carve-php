@@ -85,13 +85,14 @@ final class DjotQuoteBoundary
         }
         $fence = null;
         $base = strspn($lines[$start], " \t");
+        $ownerColumn = strlen($lines[$start]) - strlen($marker['content']);
         for ($at = $start + 1, $end = $start + $consumed; $at < $end; $at++) {
             $line = $lines[$at];
             if (preg_match('/^[ \t]*>[ \t]+(.*)$/', $line, $match) === 1) {
                 $content = $match[1];
                 if ($fence !== null && $this->fences->isCodeFenceCloser($content, $fence['char'], $fence['length'])) {
                     $fence = null;
-                } elseif ($fence === null) {
+                } elseif ($fence === null && strspn($line, " \t") === $ownerColumn) {
                     $fence = $this->fences->parseCodeFenceOpener($content);
                 }
 
