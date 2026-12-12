@@ -32,6 +32,29 @@ final class SourceAnchorMatches
      */
     private array $reports = [];
 
+    /**
+     * Start and close of the original behind a clone, where known.
+     *
+     * @var array<int, array{start: int, close: int}>
+     */
+    private array $origins = [];
+
+    public function noteOrigin(HtmlNode $node, int $start, int $close): void
+    {
+        $this->origins[spl_object_id($node)] = ['start' => $start, 'close' => $close];
+    }
+
+    /**
+     * A clone that reopens its closed original starts at the original's tag. One that the closer itself made, around
+     * content from before that closer, starts with its content.
+     */
+    public function cloneStart(HtmlNode $node, int $contentStart): int
+    {
+        $origin = $this->origins[spl_object_id($node)] ?? null;
+
+        return $origin !== null && $contentStart >= $origin['close'] ? $origin['start'] : $contentStart;
+    }
+
     public function remember(HtmlNode $node): void
     {
         $this->anchors[] = [

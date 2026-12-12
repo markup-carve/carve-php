@@ -22,57 +22,22 @@ final class SourceLocations
      *
      * @var string
      */
-    public const MARKUP_TOKEN = '<!--.*?-->|<!doctype[^>]*>|<\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
+    public const MARKUP_TOKEN = '<\/?[A-Za-z](?:[^>"\']|"[^"]*"|\'[^\']*\')*>'
+        . '|<!--(?:-?>|.*?(?:--!?>|\z))|<!doctype[^>]*>|<![^>]*>|<\?[^>]*>|<\/\s*>';
+
+    /**
+     * @var string
+     */
+    public const RAW_CLOSER_TAIL = '(?=[\s/>])(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 
     public static function assign(string $html, HtmlNode $root): SourceAnchorMatches
     {
-        // Start, opening end, whole-element end and closing start packed per tag.
-        $tokens = [];
-        $open = [];
-        $byTag = [];
-        $active = [];
-        $nextId = 0;
-        $inputEnd = strlen($html);
-        $raw = null;
-        $at = 0;
-        while (preg_match('~' . self::MARKUP_TOKEN . '~is', $html, $match, PREG_OFFSET_CAPTURE, $at) === 1) {
-            [$source, $offset] = $match[0];
-            $at = $offset + strlen($source);
-            if (self::consumesRaw($raw, $source)) {
-                continue;
-            }
-            if (preg_match('/^<([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
-                $tag = strtolower($name[1]);
-                if (in_array($tag, ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'], true)) {
-                    $raw = $tag;
-                }
-            } elseif (stripos($source, '<!doctype') === 0) {
-                $tag = '#doctype';
-            } elseif (str_starts_with($source, '<!--')) {
-                $tag = '#comment';
-            } elseif (preg_match('/^<\/\s*([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
-                self::close(strtolower($name[1]), $offset, $at, $open, $byTag, $active, $tokens);
-
-                continue;
-            } else {
-                continue;
-            }
-            $index = intdiv(count($tokens[$tag] ?? []), 4);
-            $tokens[$tag][] = $offset;
-            $tokens[$tag][] = $at;
-            $selfClosed = self::isSelfClosed($tag, $source);
-            $implicitEnd = $selfClosed ? $at : $inputEnd;
-            $tokens[$tag][] = $implicitEnd;
-            $tokens[$tag][] = $implicitEnd;
-            if (!$selfClosed) {
-                $open[] = [$tag, $nextId];
-                $byTag[$tag][] = [$nextId, $index];
-                $active[$nextId++] = true;
-            }
-        }
+        $scan = new SourceTokenScan();
+        $tokens = $scan->scan($html);
+        $marks = $scan->needsMarks() ? SourceMarks::read($html, $root, $tokens) : null;
         $positions = [];
         $anchors = new SourceAnchorMatches();
-        self::assignNodes($root->children, $positions, $tokens, $anchors);
+        self::assignNodes($root->children, $positions, $tokens, $anchors, $marks);
         self::bound($root->children, strlen($html), new TextPopEnds($html));
         $textIndex = null;
         self::assignTextRanges($root->children, 0, strlen($html), $html, $textIndex);
@@ -117,7 +82,7 @@ final class SourceLocations
                     && self::sourceTextValue(substr($html, $cursor, max(0, $next - $cursor))) !== $node->name;
                 $range = ($next <= $cursor || $unmatched) && $node->name !== ''
                     ? self::relocatedTextRange($html, $node->name, $cursor, $textIndex) : null;
-                $node->sourceStart = $range[0] ?? $cursor;
+                $node->sourceStart = $range[0] ?? self::textStart($html, $cursor, $next, $node->name);
                 $node->sourceEnd = $range[1] ?? max($cursor, $next);
                 $cursor = $node->sourceEnd;
 
@@ -136,6 +101,20 @@ final class SourceLocations
         }
 
         return $cursor;
+    }
+
+    private static function textStart(string $html, int $cursor, int $end, string $value): int
+    {
+        $original = $cursor;
+        while ($cursor < $end && preg_match('~' . self::MARKUP_TOKEN . '~Ais', $html, $match, 0, $cursor) === 1) {
+            $candidate = $cursor + strlen($match[0]);
+            if (self::sourceTextValue(substr($html, $candidate, $end - $candidate)) === $value) {
+                return $candidate;
+            }
+            $cursor = $candidate;
+        }
+
+        return $original;
     }
 
     private static function headWhitespaceEnd(string $html, int $start, int $limit, string $value): int
@@ -202,20 +181,40 @@ final class SourceLocations
         $all = [];
         $stack = [];
         // A bare `<` is text, including `< b` in a fostered run; only complete markup tokens change the stack.
-        preg_match_all('~(' . self::MARKUP_TOKEN . ')|([^<]+|<)~is', $html, $matches, PREG_OFFSET_CAPTURE);
-        foreach ($matches[0] as $at => [$token]) {
-            if ($matches[1][$at][1] >= 0) {
+        $pattern = '~(' . self::MARKUP_TOKEN . ')|([^<]+|<)~is';
+        $at = 0;
+        $length = strlen($html);
+        while ($at < $length) {
+            $raw = self::rawTextTag($stack);
+            if ($raw !== null) {
+                if ($raw === 'plaintext') {
+                    break;
+                }
+                $closer = '~</' . preg_quote($raw, '~') . self::RAW_CLOSER_TAIL . '~i';
+                if (preg_match($closer, $html, $match, PREG_OFFSET_CAPTURE, $at) !== 1) {
+                    break;
+                }
+                $at = $match[0][1] + strlen($match[0][0]);
+                self::textTagStack($match[0][0], $stack);
+
+                continue;
+            }
+            if (preg_match($pattern, $html, $match, PREG_OFFSET_CAPTURE, $at) !== 1) {
+                break;
+            }
+            [$token, $offset] = $match[0];
+            $at = $offset + strlen($token);
+            if ($match[1][1] >= 0) {
                 self::textTagStack($token, $stack);
 
                 continue;
             }
-            if (self::rawTextTag($stack) !== null || !self::fosterableText($stack)) {
+            if (!self::fosterableText($stack)) {
                 continue;
             }
-            $at = $matches[2][$at][1];
             $decoded = self::sourceTextValue($token);
-            $groups[$decoded][] = [$at, $at + strlen($token)];
-            $all[] = [$at, $at + strlen($token), $decoded];
+            $groups[$decoded][] = [$offset, $at];
+            $all[] = [$offset, $at, $decoded];
         }
         $byText = [];
         foreach ($groups as $value => $ranges) {
@@ -373,18 +372,30 @@ final class SourceLocations
      * @param array<string, int> $positions
      * @param array<string, array<int>> $tokens
      * @param \MarkupCarve\Carve\Import\SourceAnchorMatches $anchors
+     * @param \MarkupCarve\Carve\Import\SourceMarks|null $marks
      */
-    private static function assignNodes(array $nodes, array &$positions, array $tokens, SourceAnchorMatches $anchors): void
-    {
+    private static function assignNodes(
+        array $nodes,
+        array &$positions,
+        array $tokens,
+        SourceAnchorMatches $anchors,
+        ?SourceMarks $marks,
+    ): void {
         foreach ($nodes as $node) {
             $tag = $node->tag();
-            $at = $positions[$tag] ?? 0;
-            if (isset($tokens[$tag][4 * $at])) {
-                $node->sourceStart = $tokens[$tag][4 * $at];
-                $node->contentStart = $tokens[$tag][4 * $at + 1];
-                $node->sourceEnd = $tokens[$tag][4 * $at + 2];
-                $node->sourceCloseStart = $tokens[$tag][4 * $at + 3];
-                $positions[$tag] = $at + 1;
+            if ($node->foreign) {
+                // The scan has names in lower case; the parser spells some SVG names `foreignObject`.
+                $tag = strtolower($tag);
+            }
+            if ($marks !== null && $marks->covers($tag)) {
+                $marks->assign($node, $anchors);
+            } elseif (isset($tokens[$tag][4 * ($positions[$tag] ?? 0)])) {
+                $at = 4 * ($positions[$tag] ?? 0);
+                $node->sourceStart = $tokens[$tag][$at];
+                $node->contentStart = $tokens[$tag][$at + 1];
+                $node->sourceEnd = $tokens[$tag][$at + 2];
+                $node->sourceCloseStart = $tokens[$tag][$at + 3];
+                $positions[$tag] = ($positions[$tag] ?? 0) + 1;
                 if ($tag === 'a') {
                     $anchors->remember($node);
                 }
@@ -392,40 +403,12 @@ final class SourceLocations
                 $anchors->noteClone($node);
             }
             if ($node->children !== []) {
-                self::assignNodes($node->children, $positions, $tokens, $anchors);
+                self::assignNodes($node->children, $positions, $tokens, $anchors, $marks);
             }
             if ($node->content !== null) {
-                self::assignNodes($node->content, $positions, $tokens, $anchors);
+                self::assignNodes($node->content, $positions, $tokens, $anchors, $marks);
             }
         }
-    }
-
-    private static function isSelfClosed(string $tag, string $source): bool
-    {
-        // SVG and MathML root tags accept a self-closing slash; HTML non-void tags do not.
-        $foreignSelfClosing = in_array($tag, ['svg', 'math'], true) && preg_match('/\/\s*>$/', $source) === 1;
-
-        return $tag[0] === '#' || isset(VoidElements::ALL[$tag]) || $foreignSelfClosing;
-    }
-
-    private static function rawCloses(string $tag, string $source): bool
-    {
-        // HTML treats every apparent tag after a plaintext opener as text, including </plaintext>.
-        return $tag !== 'plaintext' && preg_match('/^<\/\s*' . preg_quote($tag, '/') . '(?=[\s\/>])[^>]*>$/i', $source) === 1;
-    }
-
-    private static function consumesRaw(?string &$raw, string $source): bool
-    {
-        if ($raw === null) {
-            return false;
-        }
-        if (self::rawCloses($raw, $source)) {
-            $raw = null;
-
-            return false;
-        }
-
-        return true;
     }
 
     /**
@@ -447,8 +430,13 @@ final class SourceLocations
                 $node->sourceCloseStart = min($node->sourceCloseStart, $next);
                 $next = min($next, $node->sourceStart);
             }
-            $childLimit = $node->contentStart >= 0 && $node->sourceCloseStart >= $node->contentStart
-                ? min($limit, $node->sourceCloseStart) : $limit;
+            $childLimit = $limit;
+            if (
+                $node->contentStart >= 0 && $node->sourceCloseStart >= $node->contentStart
+                && $node->name !== 'html' && $node->name !== 'body'
+            ) {
+                $childLimit = min($limit, $node->sourceCloseStart);
+            }
             $childFirst = self::bound($node->children, $childLimit, $popEnds);
             $contentFirst = self::bound($node->content ?? [], $childLimit, $popEnds);
             $popEnds->end($node);
@@ -458,36 +446,5 @@ final class SourceLocations
         }
 
         return $first;
-    }
-
-    /**
-     * @param string $tag
-     * @param int $start
-     * @param int $end
-     * @param array<array{string, int}> $open
-     * @param array<string, array<array{int, int}>> $byTag
-     * @param array<int, true> $active
-     * @param array<string, array<int>> $tokens
-     */
-    private static function close(string $tag, int $start, int $end, array &$open, array &$byTag, array &$active, array &$tokens): void
-    {
-        while (isset($byTag[$tag]) && $byTag[$tag] !== []) {
-            [$id, $index] = $byTag[$tag][array_key_last($byTag[$tag])];
-            array_pop($byTag[$tag]);
-            if (!isset($active[$id])) {
-                continue;
-            }
-            $tokens[$tag][4 * $index + 2] = $end;
-            $tokens[$tag][4 * $index + 3] = $start;
-            while ($open !== []) {
-                [, $popped] = array_pop($open);
-                unset($active[$popped]);
-                if ($popped === $id) {
-                    break;
-                }
-            }
-
-            return;
-        }
     }
 }
