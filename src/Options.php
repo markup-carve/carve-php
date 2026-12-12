@@ -26,6 +26,7 @@ use MarkupCarve\Carve\Option\OptionSelection;
 use MarkupCarve\Carve\Option\Renderers;
 use MarkupCarve\Carve\Option\RenderMode;
 use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\Rules;
 use MarkupCarve\Carve\Option\RuleState;
 use MarkupCarve\Carve\Option\Social;
 use MarkupCarve\Carve\Option\SoftBreak;
@@ -142,7 +143,7 @@ final readonly class Options extends OptionSelection
      * @param \MarkupCarve\Carve\Option\Renderers|\MarkupCarve\Carve\Option\OptionDefault $renderers
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $rawHtml
      * @param \MarkupCarve\Carve\Option\RenderProfile|\MarkupCarve\Carve\Option\OptionDefault $profile
-     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, \MarkupCarve\Carve\Option\RuleState> $rules
+     * @param \MarkupCarve\Carve\Option\Rules|\MarkupCarve\Carve\Option\OptionDefault|array<\MarkupCarve\Carve\Option\RuleState> $rules
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $strictLosses
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $sourceLines
      * @param \MarkupCarve\Carve\Option\SoftBreak|\MarkupCarve\Carve\Option\OptionDefault $softBreak
@@ -176,7 +177,7 @@ final readonly class Options extends OptionSelection
         OptionDefault|bool $rawHtml = OptionDefault::Unset,
         Renderers|OptionDefault $renderers = OptionDefault::Unset,
         OptionDefault|bool $roundtrip = OptionDefault::Unset,
-        OptionDefault|array $rules = OptionDefault::Unset,
+        OptionDefault|Rules|array $rules = OptionDefault::Unset,
         OptionDefault|bool $sections = OptionDefault::Unset,
         OptionDefault|bool $smartTypography = OptionDefault::Unset,
         Social|OptionDefault|null $social = OptionDefault::Unset,
@@ -280,7 +281,7 @@ final readonly class Options extends OptionSelection
      * @param \MarkupCarve\Carve\Option\Includes|\MarkupCarve\Carve\Option\OptionDefault|null $includes
      * @param \MarkupCarve\Carve\Option\HeadingIds|\MarkupCarve\Carve\Option\OptionDefault $headingIds
      * @param list<\MarkupCarve\Carve\Option\Platform>|\MarkupCarve\Carve\Option\OptionDefault $platforms
-     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, \MarkupCarve\Carve\Option\RuleState> $rules
+     * @param \MarkupCarve\Carve\Option\Rules|\MarkupCarve\Carve\Option\OptionDefault|array<\MarkupCarve\Carve\Option\RuleState> $rules
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $upgrade
      */
     private function assignParseAndLint(
@@ -288,14 +289,14 @@ final readonly class Options extends OptionSelection
         HeadingIds|OptionDefault $headingIds,
         Includes|OptionDefault|null $includes,
         OptionDefault|array $platforms,
-        OptionDefault|array $rules,
+        OptionDefault|Rules|array $rules,
         OptionDefault|bool $upgrade,
     ): void {
         $this->extensions = $extensions === OptionDefault::Unset ? [] : $this->definitionsOf($extensions);
         $this->headingIds = $headingIds === OptionDefault::Unset ? HeadingIds::KeepCase : $headingIds;
         $this->includes = $includes === OptionDefault::Unset ? null : $includes;
         $this->platforms = $platforms === OptionDefault::Unset ? [] : $platforms;
-        $this->rules = $rules === OptionDefault::Unset ? [] : $this->ruleStates($rules);
+        $this->rules = $rules === OptionDefault::Unset ? [] : $this->ruleStates($rules instanceof Rules ? $rules->byId : $rules);
         $this->upgrade = $upgrade === OptionDefault::Unset ? false : $upgrade;
     }
 

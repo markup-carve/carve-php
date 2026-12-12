@@ -40,3 +40,7 @@ $canonical = Carve::format($source);
 - [ProseMirror / Tiptap bridge](docs/prosemirror.md)
 - [Migration guide to the typed API](docs/migration.md), [0.1 to 0.2 migration guide](docs/migration-0.1.md)
 - [Development and verification](docs/development.md)
+
+### Typed lint rule settings
+
+Pass `new Rules([new RuleSetting(LintRule::PlatformMentionToken, RuleState::Off)])` as `Options` `rules`. Existing string keyed maps such as `['platform-mention-token' => RuleState::Off]` continue to work. For renderer modes, use `Tabs::bundle(TabsMode::Aria)` or `Citations::bundle(CitationMode::AuthorDate)`.

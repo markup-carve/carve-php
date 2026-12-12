@@ -8888,6 +8888,162 @@
             "readonly array $extensions"
         ]
     },
+    "MarkupCarve\\Carve\\Option\\LintRule": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case A11yImageAlt = \"a11y/image-alt\"",
+            "case BareHtmlTag = \"bare-html-tag\"",
+            "case BidiControlInSource = \"bidi-control-in-source\"",
+            "case BlankReferenceLabel = \"blank-reference-label\"",
+            "case BlockMarkerAsText = \"block-marker-as-text\"",
+            "case BlockOpenerOverindented = \"block-opener-overindented\"",
+            "case BlockOpenerWithoutBlankLine = \"block-opener-without-blank-line\"",
+            "case BlockquoteMarkerWithoutSpace = \"blockquote-marker-without-space\"",
+            "case BracedCommentInATemplateSource = \"braced-comment-in-a-template-source\"",
+            "case BracedSpanOpenerAsText = \"braced-span-opener-as-text\"",
+            "case BrokenCrossref = \"broken-crossref\"",
+            "case BrokenFragmentLink = \"broken-fragment-link\"",
+            "case CaptionLookingParagraph = \"caption-looking-paragraph\"",
+            "case CarveVersionUnsupported = \"carve-version-unsupported\"",
+            "case CodeSpanPaddingKept = \"code-span-padding-kept\"",
+            "case ColonFenceLengthMismatch = \"colon-fence-length-mismatch\"",
+            "case CommentFenceCloserWithText = \"comment-fence-closer-with-text\"",
+            "case CommentInReferenceLabel = \"comment-in-reference-label\"",
+            "case CommentLineInLineBlock = \"comment-line-in-line-block\"",
+            "case CommentShapedEmphasis = \"comment-shaped-emphasis\"",
+            "case CommentSplitsTableRow = \"comment-splits-table-row\"",
+            "case ConsumedKeyNearMiss = \"consumed-key-near-miss\"",
+            "case ContinuationReadingChanged = \"continuation-reading-changed\"",
+            "case DefinitionInContainer = \"definition-in-container\"",
+            "case DefinitionTermBlockFolded = \"definition-term-block-folded\"",
+            "case DelimitedTableWideRow = \"delimited-table-wide-row\"",
+            "case DeprecatedBareHighlight = \"deprecated-bare-highlight\"",
+            "case DeprecatedBareStrike = \"deprecated-bare-strike\"",
+            "case DeprecatedBareUnderline = \"deprecated-bare-underline\"",
+            "case DeprecatedCellAlignment = \"deprecated-cell-alignment\"",
+            "case DeprecatedContinuationMarker = \"deprecated-continuation-marker\"",
+            "case DeprecatedIndentedLineUnderHeading = \"deprecated-indented-line-under-heading\"",
+            "case DeprecatedLooseAttribute = \"deprecated-loose-attribute\"",
+            "case DeprecatedSemanticNameForm = \"deprecated-semantic-name-form\"",
+            "case DeprecatedSeparatorRow = \"deprecated-separator-row\"",
+            "case DeprecatedSpacedThematicBreak = \"deprecated-spaced-thematic-break\"",
+            "case DeprecatedSubstitutionArrow = \"deprecated-substitution-arrow\"",
+            "case DeprecatedTableAttribute = \"deprecated-table-attribute\"",
+            "case DescriptionSeparatorBelowContentColumn = \"description-separator-below-content-column\"",
+            "case DescriptionTermMultiLine = \"description-term-multi-line\"",
+            "case DjotDefinitionList = \"djot-definition-list\"",
+            "case DjotEmphasisUnderscore = \"djot-emphasis-underscore\"",
+            "case DjotEmphasisUnderscoreBraced = \"djot-emphasis-underscore-braced\"",
+            "case DjotHeadingContinuation = \"djot-heading-continuation\"",
+            "case DjotHighlightBraces = \"djot-highlight-braces\"",
+            "case DjotIntrawordUnderscore = \"djot-intraword-underscore\"",
+            "case DjotOrderedMarker = \"djot-ordered-marker\"",
+            "case DjotPlusBullet = \"djot-plus-bullet\"",
+            "case DjotSubscriptTilde = \"djot-subscript-tilde\"",
+            "case DjotSubscriptTildeBraced = \"djot-subscript-tilde-braced\"",
+            "case DjotSuperscriptCaret = \"djot-superscript-caret\"",
+            "case DjotTagMention = \"djot-tag-mention\"",
+            "case DjotTypographySign = \"djot-typography-sign\"",
+            "case DuplicateReferenceUrl = \"duplicate-reference-url\"",
+            "case EmphasisAsHeading = \"emphasis-as-heading\"",
+            "case EmphasisMarkerBeforeAttributes = \"emphasis-marker-before-attributes\"",
+            "case EmptyIncludePath = \"empty-include-path\"",
+            "case EmptyLinkDestination = \"empty-link-destination\"",
+            "case EmptyReferenceDefinition = \"empty-reference-definition\"",
+            "case FenceCloserIndented = \"fence-closer-indented\"",
+            "case FigureGroupEmpty = \"figure-group-empty\"",
+            "case FigureGroupNested = \"figure-group-nested\"",
+            "case FigureGroupOpenerMetadata = \"figure-group-opener-metadata\"",
+            "case FigureGroupPanelNumber = \"figure-group-panel-number\"",
+            "case FigureGroupSinglePanel = \"figure-group-single-panel\"",
+            "case FootnoteLabelsDifferOnlyInWhitespace = \"footnote-labels-differ-only-in-whitespace\"",
+            "case FootnotesPlacementInContainer = \"footnotes-placement-in-container\"",
+            "case FrontmatterCrossref = \"frontmatter-crossref\"",
+            "case FrontmatterShapedThematicBreak = \"frontmatter-shaped-thematic-break\"",
+            "case GithubAlertMarker = \"github-alert-marker\"",
+            "case GlobShapedStrong = \"glob-shaped-strong\"",
+            "case HeadingClosingHashes = \"heading-closing-hashes\"",
+            "case HeadingLevelSkip = \"heading-level-skip\"",
+            "case HeadingMarkerMixed = \"heading-marker-mixed\"",
+            "case HeadingTrailingAttribute = \"heading-trailing-attribute\"",
+            "case HtmlCommentRendersAsText = \"html-comment-renders-as-text\"",
+            "case IncludeAttributesUnused = \"include-attributes-unused\"",
+            "case IncludeLinesTableRowsHint = \"include-lines-table-rows-hint\"",
+            "case IndentedCodeBlock = \"indented-code-block\"",
+            "case InlineAttributeAsText = \"inline-attribute-as-text\"",
+            "case LinkDefinitionIndentedLine = \"link-definition-indented-line\"",
+            "case LinkGapBeforeDestination = \"link-gap-before-destination\"",
+            "case ListItemBlockOverindented = \"list-item-block-overindented\"",
+            "case ListItemBodyBelowContentColumn = \"list-item-body-below-content-column\"",
+            "case ListMarkerBelowContentColumn = \"list-marker-below-content-column\"",
+            "case ListMarkerWithoutBlankLine = \"list-marker-without-blank-line\"",
+            "case MarkdownDefinitionParagraph = \"markdown-definition-paragraph\"",
+            "case MarkdownStrikethroughDoubleTilde = \"markdown-strikethrough-double-tilde\"",
+            "case MarkdownStrongDoubleStar = \"markdown-strong-double-star\"",
+            "case NonDescriptiveLinkText = \"non-descriptive-link-text\"",
+            "case OrderedListKindSplit = \"ordered-list-kind-split\"",
+            "case OrderedMarkerRightAligned = \"ordered-marker-right-aligned\"",
+            "case PlatformIssueReference = \"platform-issue-reference\"",
+            "case PlatformMentionToken = \"platform-mention-token\"",
+            "case PlusAttach = \"plus-attach\"",
+            "case PlusRefused = \"plus-refused\"",
+            "case QuoteFenceEndsTheQuoteAbove = \"quote-fence-ends-the-quote-above\"",
+            "case ReferencesPlacementInContainer = \"references-placement-in-container\"",
+            "case RegionMarkerRendersAsText = \"region-marker-renders-as-text\"",
+            "case ReservedSyntax = \"reserved-syntax\"",
+            "case SemanticAttributeOutsideSpan = \"semantic-attribute-outside-span\"",
+            "case SemanticAttributeValueIgnored = \"semantic-attribute-value-ignored\"",
+            "case SetextHeadingUnderline = \"setext-heading-underline\"",
+            "case SigilAfterLetter = \"sigil-after-letter\"",
+            "case SlashEmphasisAcrossLines = \"slash-emphasis-across-lines\"",
+            "case SnippetDefinitionId = \"snippet-definition-id\"",
+            "case SnippetInHeadingId = \"snippet-in-heading-id\"",
+            "case TableAttributeInvalid = \"table-attribute-invalid\"",
+            "case TableColumnArity = \"table-column-arity\"",
+            "case TableColumnOverlap = \"table-column-overlap\"",
+            "case TableMarkerRunPadding = \"table-marker-run-padding\"",
+            "case TableRowAttributeAsCell = \"table-row-attribute-as-cell\"",
+            "case TableRowCellCount = \"table-row-cell-count\"",
+            "case TableRowCountClamped = \"table-row-count-clamped\"",
+            "case TableRowWithoutClosingPipe = \"table-row-without-closing-pipe\"",
+            "case TableShapedParagraph = \"table-shaped-paragraph\"",
+            "case TableSpanMarkerAttribute = \"table-span-marker-attribute\"",
+            "case TableSpanMarkerBlocked = \"table-span-marker-blocked\"",
+            "case TableWidthTotal = \"table-width-total\"",
+            "case ThematicBreakSpelling = \"thematic-break-spelling\"",
+            "case TightListItemWithBlankLine = \"tight-list-item-with-blank-line\"",
+            "case UnattachedBlockAttribute = \"unattached-block-attribute\"",
+            "case UnattachedCaption = \"unattached-caption\"",
+            "case UnattachedInlineAttribute = \"unattached-inline-attribute\"",
+            "case UnclosedBracedComment = \"unclosed-braced-comment\"",
+            "case UnclosedInlineEmphasis = \"unclosed-inline-emphasis\"",
+            "case UnevenListIndent = \"uneven-list-indent\"",
+            "case UnresolvedFootnote = \"unresolved-footnote\"",
+            "case UnresolvedReferenceLink = \"unresolved-reference-link\"",
+            "case UnusedFootnoteDefinition = \"unused-footnote-definition\"",
+            "case UnusedLinkReferenceDefinition = \"unused-link-reference-definition\"",
+            "case UnusedSnippet = \"unused-snippet\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
     "MarkupCarve\\Carve\\Option\\OptionDefault": {
         "kind": "enum",
         "modifiers": [
@@ -9055,6 +9211,25 @@
             "readonly array $byName"
         ]
     },
+    "MarkupCarve\\Carve\\Option\\RuleSetting": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(MarkupCarve\\Carve\\Option\\LintRule $rule, MarkupCarve\\Carve\\Option\\RuleState $state)"
+        ],
+        "properties": [
+            "readonly MarkupCarve\\Carve\\Option\\LintRule $rule",
+            "readonly MarkupCarve\\Carve\\Option\\RuleState $state"
+        ]
+    },
     "MarkupCarve\\Carve\\Option\\RuleState": {
         "kind": "enum",
         "modifiers": [
@@ -9079,6 +9254,24 @@
         "properties": [
             "readonly string $name",
             "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\Option\\Rules": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(array $settings)"
+        ],
+        "properties": [
+            "readonly array $byId"
         ]
     },
     "MarkupCarve\\Carve\\Option\\Social": {
@@ -9236,7 +9429,7 @@
         "backing": null,
         "constants": [],
         "methods": [
-            "__construct(MarkupCarve\\Carve\\Option\\Adapter|MarkupCarve\\Carve\\Option\\OptionDefault $adapter = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $alignTables = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $allowLosses = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\CodeBlockRenderer|Closure|MarkupCarve\\Carve\\Option\\OptionDefault|null $codeBlockRenderer = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $extensions = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\HeadingIds|MarkupCarve\\Carve\\Option\\OptionDefault $headingIds = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int $headingShift = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Includes|MarkupCarve\\Carve\\Option\\OptionDefault|null $includes = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Labels|MarkupCarve\\Carve\\Option\\OptionDefault $labels = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $listTable = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int $maxLosses = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int|null $maxNodes = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\RenderMode|MarkupCarve\\Carve\\Option\\OptionDefault $mode = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $normalize = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $platforms = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\RenderProfile|MarkupCarve\\Carve\\Option\\OptionDefault $profile = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $rawHtml = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Renderers|MarkupCarve\\Carve\\Option\\OptionDefault $renderers = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $roundtrip = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $rules = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $sections = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $smartTypography = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Social|MarkupCarve\\Carve\\Option\\OptionDefault|null $social = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\SoftBreak|MarkupCarve\\Carve\\Option\\OptionDefault $softBreak = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $sourceLines = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $strictLosses = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $symbols = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $upgrade = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\UrlPolicy|MarkupCarve\\Carve\\Option\\OptionDefault $urlPolicy = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $xrefDisplay = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|string $idPrefix = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int|null $maxDepth = MarkupCarve\\Carve\\Option\\OptionDefault::Unset)",
+            "__construct(MarkupCarve\\Carve\\Option\\Adapter|MarkupCarve\\Carve\\Option\\OptionDefault $adapter = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $alignTables = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $allowLosses = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\CodeBlockRenderer|Closure|MarkupCarve\\Carve\\Option\\OptionDefault|null $codeBlockRenderer = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $extensions = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\HeadingIds|MarkupCarve\\Carve\\Option\\OptionDefault $headingIds = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int $headingShift = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Includes|MarkupCarve\\Carve\\Option\\OptionDefault|null $includes = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Labels|MarkupCarve\\Carve\\Option\\OptionDefault $labels = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $listTable = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int $maxLosses = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int|null $maxNodes = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\RenderMode|MarkupCarve\\Carve\\Option\\OptionDefault $mode = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $normalize = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $platforms = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\RenderProfile|MarkupCarve\\Carve\\Option\\OptionDefault $profile = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $rawHtml = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Renderers|MarkupCarve\\Carve\\Option\\OptionDefault $renderers = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $roundtrip = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|MarkupCarve\\Carve\\Option\\Rules|array $rules = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $sections = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $smartTypography = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\Social|MarkupCarve\\Carve\\Option\\OptionDefault|null $social = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\SoftBreak|MarkupCarve\\Carve\\Option\\OptionDefault $softBreak = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $sourceLines = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $strictLosses = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|array $symbols = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $upgrade = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\UrlPolicy|MarkupCarve\\Carve\\Option\\OptionDefault $urlPolicy = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|bool $xrefDisplay = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|string $idPrefix = MarkupCarve\\Carve\\Option\\OptionDefault::Unset, MarkupCarve\\Carve\\Option\\OptionDefault|int|null $maxDepth = MarkupCarve\\Carve\\Option\\OptionDefault::Unset)",
             "static defaults(): MarkupCarve\\Carve\\Options",
             "withHeadingShift(int $headingShift): MarkupCarve\\Carve\\Options",
             "withProfile(MarkupCarve\\Carve\\Option\\RenderProfile $profile): MarkupCarve\\Carve\\Options",

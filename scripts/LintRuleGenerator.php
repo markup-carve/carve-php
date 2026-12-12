@@ -55,7 +55,30 @@ final class LintRuleGenerator
             $files['resources/generated/lint-rules/' . $name . '.report.php'] = $report->ruleFile();
         }
 
+        $files['src/Option/LintRule.php'] = self::ruleEnum($dataDirectory);
+
         return $files;
+    }
+
+    private static function ruleEnum(string $dataDirectory): string
+    {
+        $catalog = json_decode((string)file_get_contents($dataDirectory . '/lint-rules.json'), true, 512, JSON_THROW_ON_ERROR);
+        $ids = [];
+        foreach ($catalog['rules'] as $entry) {
+            if (($entry['channel'] ?? null) === 'lint' && is_string($entry['id'] ?? null)) {
+                $ids[] = $entry['id'];
+            }
+        }
+        sort($ids, SORT_STRING);
+        $cases = [];
+        foreach ($ids as $id) {
+            $name = str_replace(' ', '', ucwords(str_replace(['-', '/'], ' ', $id)));
+            $cases[] = "    case $name = '$id';";
+        }
+
+        return "<?php\n\ndeclare(strict_types=1);\n\nnamespace MarkupCarve\\Carve\\Option;\n\n"
+            . "/**\n * Generated from spec/data/lint-rules.json. Do not edit.\n */\n"
+            . "enum LintRule: string\n{\n" . implode("\n", $cases) . "\n}\n";
     }
 
     private static function runtime(): string

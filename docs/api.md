@@ -212,6 +212,16 @@ Class. Named extension renderer registrations (C2-H-123).
 
 Fields: `array $byName`.
 
+### `MarkupCarve\Carve\Option\LintRule`
+
+Enum. Generated from spec/data/lint-rules.json. Do not edit.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
 ### `MarkupCarve\Carve\Option\RuleState`
 
 Enum. State of a configured lint rule.
@@ -221,6 +231,18 @@ Fields: `string $name`, `string $value`.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
+
+### `MarkupCarve\Carve\Option\RuleSetting`
+
+Class.
+
+Fields: `LintRule $rule`, `RuleState $state`.
+
+### `MarkupCarve\Carve\Option\Rules`
+
+Class.
+
+Fields: `array $byId`.
 
 ### `MarkupCarve\Carve\Option\Social`
 
