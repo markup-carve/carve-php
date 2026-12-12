@@ -198,7 +198,7 @@ final class SourceAnchorMatches
             $end = $origin['end'];
             $nextOriginal = $this->nextOriginalStart($tagStarts, $position);
             $tableLimit = $this->tableBoundary($origin['start'], $position, strlen($html));
-            $limit = $tableLimit ?? $nextOriginal ?? strlen($html);
+            $limit = min($tableLimit ?? strlen($html), $nextOriginal ?? strlen($html));
             $close = $this->firstDetachedClose($clone['node']->tag(), $position);
             if ($origin['fromParagraph']) {
                 $sourceClose = $this->firstSourceClose($clone['node']->tag(), $position);
@@ -319,13 +319,19 @@ final class SourceAnchorMatches
             if ($raw === 'plaintext') {
                 break;
             }
-            $pattern = $raw === null ? '~' . SourceLocations::MARKUP_TOKEN . '~is'
+            $pattern = $raw === null ? '~<!\[CDATA\[|' . SourceLocations::MARKUP_TOKEN . '~is'
                 : '~</' . preg_quote($raw, '~') . SourceLocations::RAW_CLOSER_TAIL . '~i';
             if (preg_match($pattern, $html, $match, PREG_OFFSET_CAPTURE, $at) !== 1) {
                 break;
             }
             [$token, $start] = $match[0];
             $at = $start + strlen($token);
+            if ($token === '<![CDATA[') {
+                $end = strpos($html, ']]>', $at);
+                $at = $end === false ? $length : $end + 3;
+
+                continue;
+            }
             if ($raw !== null) {
                 $raw = null;
             } elseif (preg_match('~^<([A-Za-z][A-Za-z0-9:-]*)(?=[\s/>])~', $token, $opener) === 1) {

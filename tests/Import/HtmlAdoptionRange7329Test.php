@@ -95,6 +95,21 @@ final class HtmlAdoptionRange7329Test extends TestCase
         self::assertContains(['a', 3, 60], $this->attributes($result->diagnostics));
     }
 
+    public function testForeignCdataCloserDoesNotClaimAdoptedAnchor(): void
+    {
+        $result = Carve::importDocument('<p><a onclick=x><div>foo<svg><![CDATA[> </a>]]></svg>bar</a></div>');
+        self::assertContains(['a', 3, 60], $this->attributes($result->diagnostics));
+    }
+
+    public function testFosteredCloneStopsAtNextExplicitAnchor(): void
+    {
+        $result = Carve::importDocument('<table><tr><a onclick=x>x<td>n</td>y<a onclick=q>z</a></tr></table>');
+        self::assertSame(
+            [['a', 11, 25], ['a', 11, 36], ['a', 36, 54]],
+            $this->attributes($result->diagnostics),
+        );
+    }
+
     /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
