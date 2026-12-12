@@ -33,9 +33,19 @@ final class HeadingFragmentRewrite
      * @param array<string, true> $ids
      * @param array<string, string|null> $aliases
      * @param string|null $tree The imported document as tree JSON, when the check resolves it.
+     * @param list<string>|null $generated Heading ids already known from a plain tree.
      */
-    public function __construct(private readonly array $ids, private readonly array $aliases, ?string $tree = null)
-    {
+    public function __construct(
+        private readonly array $ids,
+        private readonly array $aliases,
+        ?string $tree = null,
+        ?array $generated = null,
+    ) {
+        if ($generated !== null) {
+            $this->generated = $generated;
+
+            return;
+        }
         $doc = $tree === null ? null : TreeDecoder::json($tree);
         if ($doc === null) {
             return;
