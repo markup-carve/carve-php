@@ -84,7 +84,7 @@ final class DjotAttributeLines
                     return $tags === [] ? null : [$k, $tags];
                 }
                 // A sibling item opens a paragraph of its own.
-                if ($this->siblingMarker($marker, $text)) {
+                if ($this->siblingMarker($marker !== null, $text)) {
                     $run = $k;
                 }
             }
@@ -130,15 +130,9 @@ final class DjotAttributeLines
         return str_starts_with($text, ': ') && ctype_alnum($text[2] ?? '');
     }
 
-    /**
-     * @param array{type: string, marker: string, content: string, start?: int, checked?: bool, taskMarker?: string,
-     *     style?: string, marker_indent?: int, ambiguous?: bool, alpha_start?: int, alpha_style?: string,
-     *     attrs?: string}|null $marker
-     * @param string $text
-     */
-    private function siblingMarker(?array $marker, string $text): bool
+    private function siblingMarker(bool $inList, string $text): bool
     {
-        return $marker === null ? str_starts_with($text, ':') : $this->listParser->parseListItemMarker($text) !== null;
+        return !$inList ? str_starts_with($text, ':') : $this->listParser->parseListItemMarker($text) !== null;
     }
 
     /**
