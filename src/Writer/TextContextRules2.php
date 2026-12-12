@@ -499,9 +499,9 @@ trait TextContextRules2
         return match ($value[$i]) {
             '@', '#' => !Text::isLetterOrNumber($prev) && Text::sigilName($value, $i, $c, $next),
             ':' => !Text::isLetterOrNumber($prev) && $this->colonOpens($value, $i, $prev, $c, $next),
-            '<' => $after === 0x3D && !$this->comparisonAlone($value, $i, $prev, $next)
+            '<' => $after === 0x3D && !$this->comparisonAlone($value, $i, $prev, $next, $c)
                 ? false : Text::angle($value, $i, $after, $next, $c),
-            '>', '!' => $after === 0x3D && $this->comparisonAlone($value, $i, $prev, $next),
+            '>', '!' => $after === 0x3D && $this->comparisonAlone($value, $i, $prev, $next, $c),
             '=' => Text::ahead($value, $i + 1, 2, $c, $next) === '=>'
                 && !$this->overlongEquals($value, $i),
             '+' => $after === 0x2D && $this->plusMinus($value, $i, $c, $next),
@@ -513,9 +513,15 @@ trait TextContextRules2
         };
     }
 
-    private function comparisonAlone(string $value, int $i, int $prev, int $next): bool
+    private function comparisonAlone(string $value, int $i, int $prev, int $next, Context $c): bool
     {
         $after = $i + 2 < strlen($value) ? ord($value[$i + 2]) : $next;
+        if ($i === 0 && $c->here > 0 && ($c->flat[$c->here - 1] ?? '') === "\0") {
+            $prev = -1;
+        }
+        if ($i + 2 === strlen($value) && $c->here >= 0 && ($c->flat[$c->here + strlen($value)] ?? '') === "\0") {
+            $after = -1;
+        }
 
         return ($prev < 0 || $prev >= 128 || !str_contains('<>=!', chr($prev)))
             && ($after < 0 || $after >= 128 || !str_contains('<>=!', chr($after)));

@@ -29,4 +29,11 @@ final class ComparisonSignsRulingTest extends TestCase
             self::assertSame($written . "\n", Carve::write(Carve::parse($source)), $run);
         }
     }
+
+    public function testEscapedNeighborsKeepTheirNodes(): void
+    {
+        foreach (['!=\=', '<=\<', '==>\<=', '-->\!='] as $source) {
+            self::assertSame($source . "\n", Carve::format($source), $source);
+        }
+    }
 }
