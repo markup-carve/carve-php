@@ -652,6 +652,13 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html, ['rawHtml' => true])->source);
     }
 
+    public function testForeignCellTagDoesNotInterruptSelect(): void
+    {
+        $html = '<table><td><select><mtext><svg><td><image src=x>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![](x)', HtmlImporter::import($html)->source);
+    }
+
     public function testIgnoredCaptionEndKeepsMathContext(): void
     {
         $html = '<table><caption><td><math></caption><image src=new alt=k>';

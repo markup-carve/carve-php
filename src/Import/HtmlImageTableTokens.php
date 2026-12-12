@@ -253,7 +253,7 @@ final class HtmlImageTableTokens
 
     private function interruptTableSelect(string $tag): void
     {
-        if (!in_array($tag, ['table', 'caption', 'tbody', 'thead', 'tfoot', 'tr', 'td', 'th'], true)) {
+        if ($this->inForeign() || !in_array($tag, ['table', 'caption', 'tbody', 'thead', 'tfoot', 'tr', 'td', 'th'], true)) {
             return;
         }
         $select = $this->lastPosition('select');
