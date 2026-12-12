@@ -128,7 +128,7 @@ final class HtmlImageTableTokens
 
     private function breakOutOfForeign(string $tag, string $source): void
     {
-        $fontBreakout = $tag === 'font' && preg_match('/[ \t\n\f\r](?:color|face|size)[ \t\n\f\r]*=/i', $source) === 1;
+        $fontBreakout = $tag === 'font' && $this->fontBreakout($source);
         if (!$this->inForeign() || (!isset(HtmlTagSets::FOREIGN_BREAKOUT[$tag]) && !$fontBreakout)) {
             return;
         }
@@ -140,6 +140,20 @@ final class HtmlImageTableTokens
                 return;
             }
         }
+    }
+
+    private function fontBreakout(string $source): bool
+    {
+        $pattern = '/[ \t\n\f\r]+([a-z][a-z0-9:-]*)'
+            . '(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"[^"]*"|\'[^\']*\'|[^ \t\n\f\r>]*))?/i';
+        preg_match_all($pattern, $source, $matches);
+        foreach ($matches[1] as $name) {
+            if (in_array(strtolower($name), ['color', 'face', 'size'], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function scriptClose(string $html, int $offset): int

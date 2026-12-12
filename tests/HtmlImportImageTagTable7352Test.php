@@ -123,4 +123,11 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             $tokens->normalize('<table data=x"y><image src=b title="foo"></table>'),
         );
     }
+
+    public function testFontAttributeTextDoesNotCauseForeignBreakout(): void
+    {
+        $html = '<table><svg><font title=" color=red"><image src=b></font></svg></table>';
+
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+    }
 }
