@@ -47,6 +47,8 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - HTML import refuses unknown or retired options such as `maxDiagnostics` instead of silently ignoring them, so a misspelled option now fails; use `maxLosses` for the diagnostic cap. `alignmentClasses` is back as `PhpImport(alignmentClasses: ...)`. Djot import accepts `preserveHeadingIds`, ProseMirror JSON accepts encoding flags, the CLI omits invented coordinates on source-less trees, and Markdown import exposes abbreviation switches (#6635, #6666, #7231, #7234, #7236, #7237).
 
 - JSON option values with the wrong root type are refused (#6632).
+- A footnote definition of an included file is no longer numbered as body content, and a decoded tree walks extension slots in their declared order (#7156, #7157, #7336).
+- GFM import reads opt-in `superscript` pairs and resolves table note labels as carve-js does; Djot import places word attributes across punctuation, escapes, braces, emphasis and link text (#7323, #7325, #7327, #7343).
 - Djot import reads list items, sublists, descriptions, quotes, tabs, code and raw fence columns as djot.js does (#6619, #6622, #6623, #6867, #6962, #6990, #7004, #7020, #7033, #7045, #7057, #7069, #7084, #7094, #7110, #7131).
 - Djot import reads a tilde raw fence as a raw block, reports dropped document-level headings, keeps note definitions beside dropped blocks, keeps the first heading id across case variants, leaves note references out of image alt text, keeps authored note-call roles, and stays within the worker budget on nested input (#6660, #6662, #6670, #6858, #6859, #6978, #7314, #7317).
 - GFM import decodes escaped reference backslashes once, keeps empty reference titles in nested content, and lifts comment runs from any paragraph of a list item (#6854, #6856, #7055).
@@ -74,7 +76,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - Render without diagnostics no longer builds the parse findings it discards (#7294, #7298).
 - Import of Markdown, GFM, Djot and HTML no longer re-reads documents with fenced code and many links, and walks the GFM census without generators (#7295, #7299).
 - A cold render of tables and of the conformance document costs less: the library table case runs at about 0.3 times the 0.2.0 instructions, and cold renders of footnotes, links, lists and included documents cost less too (#7297, #7304, #7305, #7306, #7307, #7310).
-- ProseMirror `convert()` proves safe table and list output without a full read-back, so list documents convert at 0.2.0 cost (#7296, #7302, #7331).
+- ProseMirror `convert()` proves safe table and list output without a full read-back, so list documents convert at 0.2.0 cost (#7296, #7302, #7331, #7341).
 - `CarveEngine` keeps validated options for repeated calls (#6678). `Diagnostic::knownCode()` gives the catalog case of a code (#6905).
 - `carve lint --llms` writes a rule-grouped summary of the findings (C2-T-062), and `-h` and `-V` are `--help` and `--version` on every command (#6903).
 - Reading a tree the caller built, which every export of a ProseMirror bridge tree or decoded AST does, is 1.5 to 1.8 times faster: a schema-driven fast path checks the common node shapes and falls back to the full schema check for the rest (#6649).
@@ -82,6 +84,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - HTML render supports `idPrefix` (#6653), opt-in cross-reference display forms (#6643), semantic `q` spans with cite precedence (#6650) and the declared `carve.identity` host node ids (#6645).
 - Lint gains rules for inline attributes and cross-line slashes (#6675), and its expressions come from the shared lint model (#6646).
 - `renderDiff()` aligns long documents faster (#7068), inline note scanning skips a pass that cannot change anything (#7121), and `createEditorSession()` walks its slots from precompiled paths (#6724).
+- Parsing short documents of plain blocks costs less: a document with no heading, definition, include, snippet or deferred inline syntax skips the resolution pass (#6891, #7335).
 
 ## [0.2.0] - 2026-12-04
 
