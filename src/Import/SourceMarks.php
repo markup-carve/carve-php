@@ -134,13 +134,13 @@ final class SourceMarks
         if ($token !== null) {
             $this->claimed[$token[0]] = true;
             [$node->sourceStart, $node->contentStart, $node->sourceEnd, $node->sourceCloseStart] = $token;
-            if ($node->isElement('a')) {
+            if (isset(HtmlTagSets::FORMATTING[$node->tag()])) {
                 $anchors->remember($node);
             }
 
             return;
         }
-        if ($node->isElement('a') && $node->attrs !== []) {
+        if (isset(HtmlTagSets::FORMATTING[$node->tag()]) && $node->attrs !== []) {
             $anchors->noteClone($node);
         }
         if ($origin !== null) {

@@ -16,7 +16,7 @@ final class SourceAnchorMatches
     /**
      * Original source anchors.
      *
-     * @var list<array{attrs: array<string, string>, start: int, end: int}>
+     * @var list<array{tag: string, attrs: array<string, string>, start: int, end: int}>
      */
     private array $anchors = [];
 
@@ -33,11 +33,29 @@ final class SourceAnchorMatches
     private array $reports = [];
 
     /**
+     * @var array<int, array{node: \MarkupCarve\Carve\Import\HtmlNode, start: int, end: int}>
+     */
+    private array $originalAnchors = [];
+
+    /**
      * Start and close of the original behind a clone, where known.
      *
      * @var array<int, array{start: int, close: int}>
      */
     private array $origins = [];
+
+    /**
+     * @var array<string, list<array{start: int, end: int}>>
+     */
+    private array $detachedCloses = [];
+
+    /**
+     * @param array<string, list<array{start: int, end: int}>> $closes
+     */
+    public function setDetachedCloses(array $closes): void
+    {
+        $this->detachedCloses = $closes;
+    }
 
     public function noteOrigin(HtmlNode $node, int $start, int $close): void
     {
@@ -58,10 +76,27 @@ final class SourceAnchorMatches
     public function remember(HtmlNode $node): void
     {
         $this->anchors[] = [
+            'tag' => $node->tag(),
             'attrs' => $node->attrs,
             'start' => $node->sourceStart,
             'end' => $node->sourceEnd,
         ];
+        $this->originalAnchors[spl_object_id($node)] = [
+            'node' => $node,
+            'start' => $node->sourceStart,
+            'end' => $node->sourceEnd,
+        ];
+    }
+
+    public function finalizeOriginals(string $html): void
+    {
+        foreach ($this->originalAnchors as $id => $original) {
+            $at = $original['node']->sourceEnd;
+            if ($at >= 0 && $at < $original['end'] && substr($html, $at, 2) !== '</') {
+                $this->reports[$id] = ['start' => $original['start'], 'end' => $original['end']];
+            }
+        }
+        $this->originalAnchors = [];
     }
 
     public function noteClone(HtmlNode $node): void
@@ -78,12 +113,12 @@ final class SourceAnchorMatches
         foreach ($this->clones as $clone) {
             $position = $this->firstSourcePosition($clone);
             if ($position !== null) {
-                $queries[serialize($clone->attrs)][] = ['node' => $clone, 'position' => $position];
+                $queries[$clone->tag() . serialize($clone->attrs)][] = ['node' => $clone, 'position' => $position];
             }
         }
         $groups = [];
         foreach ($this->anchors as $anchor) {
-            $key = serialize($anchor['attrs']);
+            $key = $anchor['tag'] . serialize($anchor['attrs']);
             if (isset($queries[$key])) {
                 $groups[$key][] = ['start' => $anchor['start'], 'end' => $anchor['end']];
             }
@@ -126,7 +161,19 @@ final class SourceAnchorMatches
             }
             /** @var array{start: int, end: int} $origin */
             $origin = $active->top();
-            $this->reports[spl_object_id($clone['node'])] = $origin;
+            $parent = $clone['node']->parent;
+            $end = $origin['end'];
+            foreach ($this->detachedCloses[$clone['node']->tag()] ?? [] as $close) {
+                if ($close['start'] >= $position) {
+                    $end = $close['end'];
+
+                    break;
+                }
+            }
+            $this->reports[spl_object_id($clone['node'])] = $parent !== null
+                && $parent->sourceStart >= 0 && $parent->sourceEnd >= $position
+                ? ['start' => $parent->sourceStart, 'end' => $parent->sourceEnd]
+                : ['start' => $origin['start'], 'end' => $end];
         }
     }
 

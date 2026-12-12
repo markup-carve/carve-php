@@ -37,10 +37,12 @@ final class SourceLocations
         $marks = $scan->needsMarks() ? SourceMarks::read($html, $root, $tokens) : null;
         $positions = [];
         $anchors = new SourceAnchorMatches();
+        $anchors->setDetachedCloses($scan->detachedFormattingCloses());
         self::assignNodes($root->children, $positions, $tokens, $anchors, $marks);
         self::bound($root->children, strlen($html), new TextPopEnds($html));
         $textIndex = null;
         self::assignTextRanges($root->children, 0, strlen($html), $html, $textIndex);
+        $anchors->finalizeOriginals($html);
         $anchors->matchClones();
         $anchors->clearAnchors();
 
@@ -396,10 +398,10 @@ final class SourceLocations
                 $node->sourceEnd = $tokens[$tag][$at + 2];
                 $node->sourceCloseStart = $tokens[$tag][$at + 3];
                 $positions[$tag] = ($positions[$tag] ?? 0) + 1;
-                if ($tag === 'a') {
+                if (isset(HtmlTagSets::FORMATTING[$tag])) {
                     $anchors->remember($node);
                 }
-            } elseif ($tag === 'a' && $node->attrs !== []) {
+            } elseif (isset(HtmlTagSets::FORMATTING[$tag]) && $node->attrs !== []) {
                 $anchors->noteClone($node);
             }
             if ($node->children !== []) {

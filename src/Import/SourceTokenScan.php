@@ -31,6 +31,11 @@ final class SourceTokenScan
     private array $tokens = [];
 
     /**
+     * @var array<string, list<array{start: int, end: int}>>
+     */
+    private array $detachedFormattingCloses = [];
+
+    /**
      * @var list<array{string, int}>
      */
     private array $open = [];
@@ -130,6 +135,14 @@ final class SourceTokenScan
         return $this->fosters || ($this->impliesTableBody && isset($this->tokens['tbody']));
     }
 
+    /**
+     * @return array<string, list<array{start: int, end: int}>>
+     */
+    public function detachedFormattingCloses(): array
+    {
+        return $this->detachedFormattingCloses;
+    }
+
     private function tag(string $source, int $offset, int $end): ?string
     {
         $mark = $source[1];
@@ -147,6 +160,9 @@ final class SourceTokenScan
                 return null;
             }
             $this->pendingForeignCloseStart = null;
+            if (isset(HtmlTagSets::FORMATTING[$endTag]) && !$this->hasOpen($endTag)) {
+                $this->detachedFormattingCloses[$endTag][] = ['start' => $offset, 'end' => $end];
+            }
             $this->closeEndTag($endTag, $offset, $end);
 
             return null;

@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+final class HtmlAdoptionRange7329Test extends TestCase
+{
+    public function testAnchorCloneUsesItsLocatedParent(): void
+    {
+        $result = Carve::importDocument('<a onclick=x><div onclick=y>x</a>y</div>');
+        self::assertSame(":::\nxy\n:::\n", $result->source);
+        self::assertSame(
+            [['a', 0, 33], ['div', 13, 40], ['a', 13, 40]],
+            $this->attributes($result->diagnostics),
+        );
+    }
+
+    public function testFormattingCloneUsesDetachedCloser(): void
+    {
+        $result = Carve::importDocument('<table><tr><i onclick=a>x<td>n</td>y</i></tr></table>');
+        self::assertSame(
+            [['i', 11, 25], ['i', 11, 40]],
+            $this->attributes($result->diagnostics),
+        );
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
+     *
+     * @return list<array{string, int|null, int|null}>
+     */
+    private function attributes(array $diagnostics): array
+    {
+        $ranges = [];
+        foreach ($diagnostics as $entry) {
+            if ($entry->code->value === 'import-attribute-dropped') {
+                $ranges[] = [$entry->foreignType, $entry->range?->startOffset, $entry->range?->endOffset];
+            }
+        }
+
+        return $ranges;
+    }
+}
