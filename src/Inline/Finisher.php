@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
-use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -528,7 +527,7 @@ final class Finisher
             }
             $matches = $c === '"' || $c === "'" ? [$this->quote($j, $first, $prev)] : $this->run($j, $te, $first, $prev);
             if ($matches === []) {
-                $j++;
+                $j += (new ArrowRuns())->literalLength($t, $j, $te) ?: 1;
 
                 continue;
             }
@@ -561,8 +560,7 @@ final class Finisher
             return self::$smartFields[$key];
         }
         $canonical = Tables::SMART_SOURCES[$kind] ?? $source;
-        $arrowSource = (new ArrowRuns())->canonicalSource(SmartPunctuationKind::tryFrom($kind));
-        $fields = [$kind, Tables::SMART_GLYPHS[$kind] ?? Tables::SMART_RUNS[$canonical][1] ?? '', $arrowSource ?? $source];
+        $fields = [$kind, Tables::SMART_GLYPHS[$kind] ?? Tables::SMART_RUNS[$canonical][1] ?? '', $source];
         if (strlen($source) <= 3) {
             self::$smartFields[$key] = $fields;
         }
@@ -719,12 +717,15 @@ final class Finisher
         if ($arrow !== null) {
             return [[$arrow[0]->value, $arrow[1]]];
         }
+        if ((new ArrowRuns())->literalLength($t, $j, $te) > 0) {
+            return [];
+        }
         foreach (Tables::SMART_RUNS_BY_FIRST[$t[$j]] ?? [] as $src) {
             $len = strlen($src);
             if ($len > $rest || substr_compare($t, $src, $j, $len) !== 0) {
                 continue;
             }
-            if ($src === '+-' && !$this->plusMinusAlone($j, $te, $first, $prev)) {
+            if ($src === '+-' && !$this->runAlone($j, $te, $first, $prev, '+-')) {
                 continue;
             }
 
@@ -749,7 +750,7 @@ final class Finisher
      *
      * @return bool
      */
-    private function plusMinusAlone(int $j, int $te, int $first, int $prevContext): bool
+    private function runAlone(int $j, int $te, int $first, int $prevContext, string $neighbors): bool
     {
         $t = $this->t;
         $prev = -1;
@@ -763,7 +764,8 @@ final class Finisher
             ? $this->sc->nextCp($afterAt)
             : -1;
 
-        return $prev !== 0x2B && $prev !== 0x2D && $after !== 0x2B && $after !== 0x2D;
+        return ($prev < 0 || $prev >= 128 || !str_contains($neighbors, chr($prev)))
+            && ($after < 0 || $after >= 128 || !str_contains($neighbors, chr($after)));
     }
 
     /**

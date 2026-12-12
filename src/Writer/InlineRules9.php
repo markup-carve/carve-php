@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
@@ -38,7 +37,6 @@ trait InlineRules9
     private function smart(Node $node, string $path): string
     {
         $source = $this->read->str($node, 'source');
-        $source = (new CanonicalArrows())->source(SmartPunctuationKind::tryFrom($this->read->str($node, 'kind')), $source);
         if ($source !== '"' && $source !== "'") {
             // C2-W-078: a run character beside the node can lengthen or change its run.
             $afterRun = isset(self::SMART_RUN[$this->visibleLast]) && $this->before !== null

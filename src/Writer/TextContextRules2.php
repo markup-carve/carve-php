@@ -501,7 +501,8 @@ trait TextContextRules2
             ':' => !Text::isLetterOrNumber($prev) && $this->colonOpens($value, $i, $prev, $c, $next),
             '<' => Text::angle($value, $i, $after, $next, $c),
             '>', '!' => $after === 0x3D,
-            '=' => Text::ahead($value, $i + 1, 2, $c, $next) === '=>',
+            '=' => Text::ahead($value, $i + 1, 2, $c, $next) === '=>'
+                && !$this->overlongEquals($value, $i),
             '+' => $after === 0x2D && $this->plusMinus($value, $i, $c, $next),
             '(' => strtolower(Text::ahead($value, $i, 4, $c, $next)) === '(tm)',
             // C2-I-023
@@ -509,6 +510,17 @@ trait TextContextRules2
                 && ($prev === -1 || $prev === 10 || Chars::isSpace($prev) || ($i === 0 && $c->lineStart)),
             default => false,
         };
+    }
+
+    private function overlongEquals(string $value, int $i): bool
+    {
+        $start = $i;
+        while ($start > 0 && $value[$start - 1] === '=') {
+            $start--;
+        }
+        $end = $i + strspn($value, '=', $i);
+
+        return $end - $start > 3 && (($start > 0 && $value[$start - 1] === '<') || ($value[$end] ?? '') === '>');
     }
 
     /**

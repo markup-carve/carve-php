@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Json;
 
-use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Inline\ArrowRuns;
 use MarkupCarve\Carve\Merge\SemanticTree;
 use stdClass;
 use function count;
@@ -495,10 +493,7 @@ trait TreeReaderChecks
             throw new CarveTreeError($path . '/glyph', TreeErrorReason::ReaderCheck, 'smart-punctuation-glyph');
         }
         if (is_string($kind) && is_string($node->source ?? null) && $node->source !== (Tables::SMART_SOURCES[$kind] ?? null)) {
-            $canonical = (new ArrowRuns())->canonicalSource(SmartPunctuationKind::tryFrom($kind));
-            if ($node->source !== $canonical) {
-                throw new CarveTreeError($path . '/source', TreeErrorReason::ReaderCheck, 'smart-punctuation-source');
-            }
+            throw new CarveTreeError($path . '/source', TreeErrorReason::ReaderCheck, 'smart-punctuation-source');
         }
     }
 

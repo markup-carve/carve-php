@@ -13,19 +13,6 @@ use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
  */
 final class ArrowRuns
 {
-    public function canonicalSource(?SmartPunctuationKind $kind): ?string
-    {
-        return match ($kind) {
-            SmartPunctuationKind::RightwardsArrow => '-->',
-            SmartPunctuationKind::LeftwardsArrow => '<--',
-            SmartPunctuationKind::LeftRightArrow => '<-->',
-            SmartPunctuationKind::RightwardsDoubleArrow => '==>',
-            SmartPunctuationKind::LeftwardsDoubleArrow => '<==',
-            SmartPunctuationKind::LeftRightDoubleArrow => '<==>',
-            default => null,
-        };
-    }
-
     /**
      * @return array{\MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind, int}|null
      */
@@ -44,17 +31,40 @@ final class ArrowRuns
         $count = strspn($text, $mark, $runAt, $end - $runAt);
         $right = $runAt + $count < $end && $text[$runAt + $count] === '>';
         $length = $count + ($left ? 1 : 0) + ($right ? 1 : 0);
-        if ($length < 3 || (!$left && !$right)) {
+        if ($count < 2 || $count > 3 || (!$left && !$right)) {
             return null;
         }
 
-        return [$this->kind($mark === '=', $left, $right), $length];
+        return [$this->kind($mark === '=', $left, $right, $count === 3), $length];
     }
 
-    private function kind(bool $double, bool $left, bool $right): SmartPunctuationKind
+    public function literalLength(string $text, int $at, int $end): int
+    {
+        $left = ($text[$at] ?? '') === '<';
+        $runAt = $at + ($left ? 1 : 0);
+        $mark = $text[$runAt] ?? '';
+        if ($mark !== '-' && $mark !== '=') {
+            return 0;
+        }
+        $count = strspn($text, $mark, $runAt, $end - $runAt);
+        $right = $runAt + $count < $end && $text[$runAt + $count] === '>';
+        if ((!$left && !$right) || ($count <= 3 && !($count === 1 && $left && $right))) {
+            return 0;
+        }
+        if ($count === 1 && $left && $right) {
+            return 2;
+        }
+
+        return $count + ($left ? 1 : 0) + ($right ? 1 : 0);
+    }
+
+    private function kind(bool $double, bool $left, bool $right, bool $long): SmartPunctuationKind
     {
         if ($double) {
             return match (true) {
+                $left && $right && $long => SmartPunctuationKind::LongLeftRightDoubleArrow,
+                $left && $long => SmartPunctuationKind::LongLeftwardsDoubleArrow,
+                $right && $long => SmartPunctuationKind::LongRightwardsDoubleArrow,
                 $left && $right => SmartPunctuationKind::LeftRightDoubleArrow,
                 $left => SmartPunctuationKind::LeftwardsDoubleArrow,
                 default => SmartPunctuationKind::RightwardsDoubleArrow,
@@ -62,6 +72,9 @@ final class ArrowRuns
         }
 
         return match (true) {
+            $left && $right && $long => SmartPunctuationKind::LongLeftRightArrow,
+            $left && $long => SmartPunctuationKind::LongLeftwardsArrow,
+            $right && $long => SmartPunctuationKind::LongRightwardsArrow,
             $left && $right => SmartPunctuationKind::LeftRightArrow,
             $left => SmartPunctuationKind::LeftwardsArrow,
             default => SmartPunctuationKind::RightwardsArrow,
