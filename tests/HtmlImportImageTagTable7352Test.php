@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test;
 
 use Dom\HTMLDocument;
+use MarkupCarve\Carve\Import\HtmlImageTableTokens;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use PHPUnit\Framework\TestCase;
 
@@ -39,5 +40,16 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         $html = '<script>var s = "<image src=b>";</script><p>x</p>';
 
         self::assertSame("x\n", HtmlImporter::import($html)->source);
+    }
+
+    public function testSvgImageAndOpaqueTokensRemainUntouched(): void
+    {
+        $html = '<table><!-- <image src=c> --><tr><td title="<image x">x</td></tr>'
+            . '<svg><image href="a.png"/></svg><script>"<image src=d>"</script><image src=b></table>';
+
+        self::assertSame(
+            str_replace('<image src=b>', '<img   src=b>', $html),
+            (new HtmlImageTableTokens())->normalize($html),
+        );
     }
 }

@@ -116,30 +116,9 @@ final class HtmlParser
         return (new self())->legacy($html, $document);
     }
 
-    /**
-     * Writes `<image` as `<img` before the HTML parse. The HTML Standard's tokenizer reads every `image` start tag as
-     * `img` ("any other start tag"), but PHP's `Dom\HTMLDocument` drops one that stands directly in a table, where the
-     * table's own insertion modes take over. The replacement keeps the byte length — two spaces stand in for the two
-     * letters taken away — so a source offset does not move, and a raw-text element is left alone.
-     */
     private function imageTagAsImg(string $html): string
     {
-        $parts = preg_split(
-            '/(<(?:iframe|noembed|noframes|script|style|textarea|title|xmp)\b[^>]*>.*?<\/[a-z][^>]*>)/is',
-            $html,
-            -1,
-            PREG_SPLIT_DELIM_CAPTURE,
-        );
-        if ($parts === false) {
-            return $html;
-        }
-        foreach ($parts as $index => $part) {
-            if ($index % 2 === 0) {
-                $parts[$index] = preg_replace('/<image(?=[\s\/>])/i', '<img  ', $part) ?? $part;
-            }
-        }
-
-        return implode('', $parts);
+        return (new HtmlImageTableTokens())->normalize($html);
     }
 
     private static function html5Document(string $html): HtmlNode
