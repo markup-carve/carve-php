@@ -312,8 +312,28 @@ final class SourceAnchorMatches
 
     private function indexSource(string $html): void
     {
-        preg_match_all('~' . SourceLocations::MARKUP_TOKEN . '~is', $html, $matches, PREG_OFFSET_CAPTURE);
-        foreach ($matches[0] as [$token, $start]) {
+        $at = 0;
+        $raw = null;
+        $length = strlen($html);
+        while ($at < $length) {
+            if ($raw === 'plaintext') {
+                break;
+            }
+            $pattern = $raw === null ? '~' . SourceLocations::MARKUP_TOKEN . '~is'
+                : '~</' . preg_quote($raw, '~') . SourceLocations::RAW_CLOSER_TAIL . '~i';
+            if (preg_match($pattern, $html, $match, PREG_OFFSET_CAPTURE, $at) !== 1) {
+                break;
+            }
+            [$token, $start] = $match[0];
+            $at = $start + strlen($token);
+            if ($raw !== null) {
+                $raw = null;
+            } elseif (preg_match('~^<([A-Za-z][A-Za-z0-9:-]*)(?=[\s/>])~', $token, $opener) === 1) {
+                $name = strtolower($opener[1]);
+                if (in_array($name, ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'], true)) {
+                    $raw = $name;
+                }
+            }
             if (preg_match('~^</\s*([A-Za-z][A-Za-z0-9:-]*)~', $token, $tag) === 1) {
                 $name = strtolower($tag[1]);
                 $this->sourceCloses[$name][] = ['start' => $start, 'end' => $start + strlen($token)];

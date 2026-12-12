@@ -89,6 +89,12 @@ final class HtmlAdoptionRange7329Test extends TestCase
         self::assertContains(['i', 11, 36], $this->attributes($result->diagnostics));
     }
 
+    public function testRawTextCloserDoesNotClaimAdoptedAnchor(): void
+    {
+        $result = Carve::importDocument('<p><a onclick=x><div>foo<script>var s="</a>"</script>bar</a></div>');
+        self::assertContains(['a', 3, 60], $this->attributes($result->diagnostics));
+    }
+
     /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
