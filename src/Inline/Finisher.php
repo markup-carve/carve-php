@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -559,7 +560,9 @@ final class Finisher
         if (isset(self::$smartFields[$key])) {
             return self::$smartFields[$key];
         }
-        $fields = [$kind, Tables::SMART_GLYPHS[$kind] ?? Tables::SMART_RUNS[$source][1] ?? '', $source];
+        $canonical = Tables::SMART_SOURCES[$kind] ?? $source;
+        $arrowSource = (new ArrowRuns())->canonicalSource(SmartPunctuationKind::tryFrom($kind));
+        $fields = [$kind, Tables::SMART_GLYPHS[$kind] ?? Tables::SMART_RUNS[$canonical][1] ?? '', $arrowSource ?? $source];
         if (strlen($source) <= 3) {
             self::$smartFields[$key] = $fields;
         }
@@ -712,14 +715,13 @@ final class Finisher
     {
         $t = $this->t;
         $rest = $te - $j;
+        $arrow = (new ArrowRuns())->match($t, $j, $te);
+        if ($arrow !== null) {
+            return [[$arrow[0]->value, $arrow[1]]];
+        }
         foreach (Tables::SMART_RUNS_BY_FIRST[$t[$j]] ?? [] as $src) {
             $len = strlen($src);
             if ($len > $rest || substr_compare($t, $src, $j, $len) !== 0) {
-                continue;
-            }
-            $dash = strpos($src, '--');
-            // C2-I-116: an arrow needs its exact hyphen run.
-            if ($dash !== false && $j + $dash + 2 < $te && $t[$j + $dash + 2] === '-') {
                 continue;
             }
             if ($src === '+-' && !$this->plusMinusAlone($j, $te, $first, $prev)) {

@@ -812,7 +812,7 @@ final class InlineClausesTest extends InlineTestCase
             . "rightwards_double_arrow\" glyph=\"\u{21D2}\" source=\"==>\") text@18-19(val"
             . 'ue=" ") smart_punctuation@19-22(kind="leftwards_double_arrow" glyph="'
             . "\u{21D0}\" source=\"<==\") text@22-23(value=\" \") smart_punctuation@23-26("
-            . "kind=\"left_right_double_arrow\" glyph=\"\u{21D4}\" source=\"<=>\") text@26"
+            . "kind=\"left_right_double_arrow\" glyph=\"\u{21D4}\" source=\"<==>\") text@26"
             . '-32(value=" -> =>")',
             self::inline('a --> <-- <--> ==> <== <=> -> =>'),
         );
@@ -821,12 +821,12 @@ final class InlineClausesTest extends InlineTestCase
     /**
      * @return void
      */
-    public function testC2I116ArrowNeedsItsExactRun(): void
+    public function testC2I115ArrowClaimsWholeRun(): void
     {
         $this->assertSame(
-            'text@0-3(value="a <") smart_punctuation@3-6(kind="em_dash" glyph="'
-            . "\u{2014}\" source=\"---\") text@6-7(value=\" \") smart_punctuation@7-10(kin"
-            . "d=\"em_dash\" glyph=\"\u{2014}\" source=\"---\") text@10-11(value=\">\")",
+            'text@0-2(value="a ") smart_punctuation@2-6(kind="leftwards_arrow" glyph="'
+            . "\u{2190}\" source=\"<--\") text@6-7(value=\" \") smart_punctuation@7-11(kin"
+            . "d=\"rightwards_arrow\" glyph=\"\u{2192}\" source=\"-->\")",
             self::inline('a <--- --->'),
         );
     }
