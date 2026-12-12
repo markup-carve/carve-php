@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Generated\Tables;
+
 /**
  * Where inline content is being written: the last character written, whether the next one starts a line of a block
  * that tests its lines for openers (C2-W-092), and the host it stands in.
@@ -12,6 +14,11 @@ namespace MarkupCarve\Carve\Writer;
  */
 final class Context
 {
+    public function atBlockCap(): bool
+    {
+        return $this->blockDepth + $this->untrackedDepth >= Tables::BLOCK_DEPTH;
+    }
+
     /**
      * Last code point written, -1 at the start of the content, 10 after a line break.
      */

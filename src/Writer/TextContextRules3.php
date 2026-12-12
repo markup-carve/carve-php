@@ -387,7 +387,7 @@ trait TextContextRules3
     {
         return $context->owner === 'quote'
             && $line[0] === '>'
-            && $context->blockDepth + $context->untrackedDepth >= Tables::BLOCK_DEPTH;
+            && $context->atBlockCap();
     }
 
     private function cappedFenceText(string $line, Context $context): bool
