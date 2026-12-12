@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Inline;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use PHPUnit\Framework\TestCase;
 
 final class ArrowRunRulingTest extends TestCase
@@ -34,5 +35,14 @@ final class ArrowRunRulingTest extends TestCase
             $decoded = Carve::decodeTree(Carve::encodeTree($tree));
             self::assertSame($canonical . "\n", Carve::write($decoded), $source);
         }
+    }
+
+    public function testTreeReaderRejectsNoncanonicalArrowSource(): void
+    {
+        $tree = Carve::encodeTree(Carve::parse('<--->'));
+        $noncanonical = str_replace('"source":"<-->"', '"source":"<--->"', $tree);
+
+        $this->expectException(CarveTreeError::class);
+        Carve::decodeTree($noncanonical);
     }
 }
