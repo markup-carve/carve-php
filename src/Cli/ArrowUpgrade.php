@@ -26,6 +26,10 @@ final class ArrowUpgrade
 
     public static function rewrite(string $source, int &$count): string
     {
+        $count = 0;
+        if (!str_contains($source, '->') && !str_contains($source, '<-') && !str_contains($source, '=>')) {
+            return $source;
+        }
         $upgrade = new self($source);
         (new ChildListRewriter($upgrade->nodes(...)))->document(Carve::parse($source));
         usort($upgrade->edits, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
@@ -59,6 +63,10 @@ final class ArrowUpgrade
     private function text(int $start, int $end): void
     {
         for ($at = $start; $at < $end; $at++) {
+            $at += strcspn($this->source, '-<=', $at, $end - $at);
+            if ($at >= $end) {
+                break;
+            }
             $replacement = match (true) {
                 substr_compare($this->source, '->', $at, 2) === 0
                     && $at + 2 <= $end && !in_array($this->source[$at - 1] ?? '', ['<', '-'], true) => '-->',
