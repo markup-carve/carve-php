@@ -211,10 +211,6 @@ trait WriteLossAudit
         // A document of repeated lines writes from one copy of each equal subtree, which bounds its memory.
         $shared = new SharedDocument();
         $tree = $shared->pays($source) ? $shared->document($parsed->tree) : $parsed->tree;
-        $arrows = new CanonicalArrows();
-        if ($arrows->mayNeedFormat($source)) {
-            $tree = $arrows->document($tree);
-        }
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
         $writeLayout = $layout ?? $parsed->layout;
         $tickPaths = str_contains($source, '\\`') ? $this->wrappedHeadingLinkTickPaths($tree) : [];
