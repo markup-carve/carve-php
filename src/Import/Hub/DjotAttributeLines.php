@@ -119,8 +119,15 @@ final class DjotAttributeLines
     ): bool {
         return str_starts_with($text, '{') && !str_starts_with(ltrim(substr($text, 1), " \t"), '%')
             && $previous !== 'blank' && $previous !== self::TAG && $run < $at
-            && $this->paragraphMarker($lines, $run, $start) !== null
+            && ($this->plainTermMarker($lines[$run]) || $this->paragraphMarker($lines, $run, $start) !== null)
             && !DjotAttributeOpener::closes([$text]);
+    }
+
+    private function plainTermMarker(string $line): bool
+    {
+        $text = ltrim($line, " \t");
+
+        return str_starts_with($text, ': ') && ctype_alnum($text[2] ?? '');
     }
 
     /**
