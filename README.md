@@ -43,4 +43,4 @@ $canonical = Carve::format($source);
 
 ### Typed lint rule settings
 
-Pass `new RuleSetting(LintRule::PlatformMentionToken, RuleState::Off)` in the `Options` `rules` list. Existing string keyed maps such as `['platform-mention-token' => RuleState::Off]` continue to work. For renderer modes, use `Tabs::bundle(TabsMode::Aria)` or `Citations::bundle(CitationMode::AuthorDate)`.
+Pass `new Rules([new RuleSetting(LintRule::PlatformMentionToken, RuleState::Off)])` as `Options` `rules`. Existing string keyed maps such as `['platform-mention-token' => RuleState::Off]` continue to work. For renderer modes, use `Tabs::bundle(TabsMode::Aria)` or `Citations::bundle(CitationMode::AuthorDate)`.

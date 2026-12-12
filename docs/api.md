@@ -238,6 +238,12 @@ Class.
 
 Fields: `LintRule $rule`, `RuleState $state`.
 
+### `MarkupCarve\Carve\Option\Rules`
+
+Class.
+
+Fields: `array $byId`.
+
 ### `MarkupCarve\Carve\Option\Social`
 
 Class. Host social-link settings (C2-H-126). A resolver replaces the template of its pair; `context` reaches every resolver request unchanged, and `new JsonValue('null')` is a present null.

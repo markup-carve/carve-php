@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Option\CodeBlockRenderer;
 use MarkupCarve\Carve\Option\LintRule;
+use MarkupCarve\Carve\Option\Rules;
 use MarkupCarve\Carve\Option\RuleSetting;
 use MarkupCarve\Carve\Option\RuleState;
 use MarkupCarve\Carve\Option\Social;
@@ -78,7 +79,7 @@ final class TypedOptionShapesTest extends TestCase
 
     public function testTypedLintRuleSettingsKeepTheStringMapBehavior(): void
     {
-        $typed = new Options(rules: [new RuleSetting(LintRule::PlatformMentionToken, RuleState::Off)]);
+        $typed = new Options(rules: new Rules([new RuleSetting(LintRule::PlatformMentionToken, RuleState::Off)]));
         $strings = new Options(rules: ['platform-mention-token' => RuleState::Off]);
         self::assertSame($strings->rules, $typed->rules);
     }

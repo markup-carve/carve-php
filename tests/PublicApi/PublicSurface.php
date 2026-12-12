@@ -201,6 +201,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Option\LintRule' => 'entry',
         'MarkupCarve\Carve\Option\RuleState' => 'entry',
         'MarkupCarve\Carve\Option\RuleSetting' => 'entry',
+        'MarkupCarve\Carve\Option\Rules' => 'entry',
         'MarkupCarve\Carve\Option\Social' => 'entry',
         'MarkupCarve\Carve\Option\SocialKind' => 'entry',
         'MarkupCarve\Carve\Option\SocialRequest' => 'entry',
