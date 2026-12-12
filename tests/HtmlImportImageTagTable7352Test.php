@@ -110,4 +110,17 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         $raw = "<table><xmp></xmp\x0b><image src=b></xmp></table>";
         self::assertSame($raw, $tokens->normalize($raw));
     }
+
+    public function testIntegrationPointsBelongToTheirNamespace(): void
+    {
+        $tokens = new HtmlImageTableTokens();
+        $math = '<table><math><desc><image src=b></desc></math></table>';
+        $svg = '<table><svg><mtext><image src=b></mtext></svg></table>';
+        self::assertSame($math, $tokens->normalize($math));
+        self::assertSame($svg, $tokens->normalize($svg));
+        self::assertSame(
+            '<table data=x"y><img   src=b title="foo"></table>',
+            $tokens->normalize('<table data=x"y><image src=b title="foo"></table>'),
+        );
+    }
 }

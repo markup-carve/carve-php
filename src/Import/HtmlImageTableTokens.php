@@ -13,6 +13,16 @@ namespace MarkupCarve\Carve\Import;
 final class HtmlImageTableTokens
 {
     /**
+     * A quoted value can contain `>`; an unquoted value can contain quote characters.
+     *
+     * @var string
+     */
+    private const TAG_PATTERN = '~\G<(\/?)([a-z][a-z0-9:-]*)'
+        . '(?:[ \t\n\f\r]+[^ \t\n\f\r/=<>]+'
+        . '(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"[^"]*"|\'[^\']*\'|[^ \t\n\f\r>]*))?)*'
+        . '[ \t\n\f\r]*\/?>~i';
+
+    /**
      * @var array<string>
      */
     private const VOID_TAGS = [
@@ -48,7 +58,7 @@ final class HtmlImageTableTokens
 
                 continue;
             }
-            if (!preg_match('/\G<(\/?)([a-z][a-z0-9:-]*)(?:"[^"]*"|\'[^\']*\'|[^>])*?>/i', $html, $match, 0, $lt)) {
+            if (!preg_match(self::TAG_PATTERN, $html, $match, 0, $lt)) {
                 $offset = $lt + 1;
 
                 continue;
@@ -99,13 +109,18 @@ final class HtmlImageTableTokens
 
     private function inForeign(): bool
     {
+        $svgIntegration = false;
+        $mathIntegration = false;
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
-            if (in_array($this->stack[$i], ['foreignobject', 'desc', 'title', 'mtext', 'mi', 'mo', 'mn', 'ms'], true)) {
-                return false;
+            $name = $this->stack[$i];
+            if ($name === 'svg') {
+                return !$svgIntegration;
             }
-            if ($this->stack[$i] === 'svg' || $this->stack[$i] === 'math') {
-                return true;
+            if ($name === 'math') {
+                return !$mathIntegration;
             }
+            $svgIntegration = $svgIntegration || in_array($name, ['foreignobject', 'desc', 'title'], true);
+            $mathIntegration = $mathIntegration || in_array($name, ['mtext', 'mi', 'mo', 'mn', 'ms'], true);
         }
 
         return false;
