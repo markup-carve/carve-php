@@ -436,6 +436,26 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         );
     }
 
+    public function testFosteredSectionEndClosesSvg(): void
+    {
+        $html = '<table><section><svg></section><image src=b alt=k>';
+        self::assertSame(
+            '<table><section><svg></section><img   src=b alt=k>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+        self::assertSame(
+            HtmlImporter::import('<table><section><svg></section><img   src=b alt=k>')->source,
+            HtmlImporter::import($html)->source,
+        );
+    }
+
+    public function testFosteredAncestorEndDoesNotCloseCaptionSvg(): void
+    {
+        $html = '<table><div><caption><svg></div><image src=b alt=k>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html)->source);
+    }
+
     public function testClosingParagraphBreaksOnlyInnermostForeignRoot(): void
     {
         $html = '<table><svg><math><desc></p></math><image src=b alt=k>';

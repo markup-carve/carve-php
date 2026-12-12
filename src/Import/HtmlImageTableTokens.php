@@ -291,8 +291,16 @@ final class HtmlImageTableTokens
 
     private function fosteredHtmlClose(string $tag, ?int $target, ?int $table): bool
     {
-        return $table !== null && $target !== null && $target > $table
-            && isset(HtmlTagSets::FOREIGN_BREAKOUT[$tag]) && !in_array($tag, ['p', 'br'], true);
+        if ($table === null || $target === null || $target <= $table || in_array($tag, ['form', 'p', 'br'], true)) {
+            return false;
+        }
+        foreach (['caption', 'td', 'th', 'template'] as $boundary) {
+            if (($this->lastPosition($boundary) ?? -1) > $target) {
+                return false;
+            }
+        }
+
+        return isset(HtmlTagSets::FOREIGN_BREAKOUT[$tag]) || isset(HtmlTagSets::PARAGRAPH_BREAKOUT[$tag]);
     }
 
     private function templateAbove(int $index): bool
