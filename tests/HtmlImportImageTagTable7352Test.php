@@ -211,13 +211,13 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         );
     }
 
-    public function testNestedForeignImagesRemainForeign(): void
+    public function testNestedForeignIntegrationPointsUseHtml(): void
     {
         $tokens = new HtmlImageTableTokens();
         $svgMath = '<table><svg><math><mi><image src=b alt=k>';
         $mathSvg = '<table><math><svg><foreignObject><image src=b alt=k>';
-        self::assertSame($svgMath, $tokens->normalize($svgMath));
-        self::assertSame($mathSvg, $tokens->normalize($mathSvg));
+        self::assertSame(str_replace('<image ', '<img   ', $svgMath), $tokens->normalize($svgMath));
+        self::assertSame(str_replace('<image ', '<img   ', $mathSvg), $tokens->normalize($mathSvg));
     }
 
     public function testHtmlTableInsideSvgForeignObjectUsesHtmlImageRule(): void
@@ -349,6 +349,17 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertSame(
             '<table><math><mtext><img   src=b alt=k></mtext></math></table>',
             (new HtmlImageTableTokens())->normalize($inside),
+        );
+    }
+
+    public function testNestedForeignMathTextIntegration(): void
+    {
+        $html = '<table><svg><foreignObject><math><mtext><image src=b alt=k></mtext></math></foreignObject></svg></table>';
+        $normalized = '<table><svg><foreignObject><math><mtext><img   src=b alt=k></mtext></math></foreignObject></svg></table>';
+        self::assertSame($normalized, (new HtmlImageTableTokens())->normalize($html));
+        self::assertSame(
+            HtmlImporter::import($normalized, ['rawHtml' => true])->source,
+            HtmlImporter::import($html, ['rawHtml' => true])->source,
         );
     }
 

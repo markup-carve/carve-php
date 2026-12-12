@@ -61,7 +61,10 @@ final class HtmlImageTableTokens
 
     private int $integrationCount = 0;
 
-    private ?string $foreignRoot = null;
+    /**
+     * @var list<int>
+     */
+    private array $integrationPositions = [];
 
     public function forLocations(string $html, bool $legacyParser): string
     {
@@ -76,7 +79,7 @@ final class HtmlImageTableTokens
         $this->tableCount = 0;
         $this->foreignCount = 0;
         $this->integrationCount = 0;
-        $this->foreignRoot = null;
+        $this->integrationPositions = [];
         if (stripos($html, '<image') === false) {
             return $html;
         }
@@ -227,7 +230,13 @@ final class HtmlImageTableTokens
 
     private function inForeign(): bool
     {
-        return $this->foreignCount > 0 && !($this->foreignCount === 1 && $this->integrationCount > 0);
+        if ($this->foreignCount === 0) {
+            return false;
+        }
+        $root = max($this->lastPosition('svg') ?? -1, $this->lastPosition('math') ?? -1);
+        $integration = $this->integrationPositions === [] ? -1 : $this->integrationPositions[count($this->integrationPositions) - 1];
+
+        return $integration <= $root;
     }
 
     private function breakOutOfForeign(string $tag, string $source): void
@@ -270,12 +279,10 @@ final class HtmlImageTableTokens
             ++$this->tableCount;
         }
         if ($tag === 'svg' || $tag === 'math') {
-            if ($this->foreignCount === 0) {
-                $this->foreignRoot = $tag;
-            }
             ++$this->foreignCount;
         } elseif ($this->isIntegrationTag($tag)) {
             ++$this->integrationCount;
+            $this->integrationPositions[] = count($this->stack);
         }
         $this->tagPositions[$tag][] = count($this->stack);
         $this->stack[] = $tag;
@@ -301,21 +308,23 @@ final class HtmlImageTableTokens
             }
             if ($tag === 'svg' || $tag === 'math') {
                 --$this->foreignCount;
-                if ($this->foreignCount === 0) {
-                    $this->foreignRoot = null;
-                }
-            } elseif ($this->isIntegrationTag($tag)) {
+            } elseif (
+                $this->integrationPositions !== []
+                && $this->integrationPositions[count($this->integrationPositions) - 1] === $size - 1
+            ) {
                 --$this->integrationCount;
+                array_pop($this->integrationPositions);
             }
         }
     }
 
     private function isIntegrationTag(string $tag): bool
     {
-        return $this->foreignCount === 1 && (
-            ($this->foreignRoot === 'svg' && in_array($tag, ['foreignobject', 'title', 'desc'], true))
-            || ($this->foreignRoot === 'math' && in_array($tag, self::MATH_TEXT_INTEGRATION, true))
-        );
+        $svg = $this->lastPosition('svg') ?? -1;
+        $math = $this->lastPosition('math') ?? -1;
+
+        return ($svg > $math && in_array($tag, ['foreignobject', 'title', 'desc'], true))
+            || ($math > $svg && in_array($tag, self::MATH_TEXT_INTEGRATION, true));
     }
 
     private function fontBreakout(string $source): bool
