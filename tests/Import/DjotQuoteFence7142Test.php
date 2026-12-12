@@ -96,6 +96,14 @@ final class DjotQuoteFence7142Test extends TestCase
                 "1. : x\n : y\n  `unmatched\n\n    - a\n   - b\n",
                 ". :: x\n  : %%\n  :: y\n     `unmatched`\n  : - a\n\n  - b\n",
             ],
+            'different list types after a definition are both siblings' => [
+                "1. : x\n : y\n\n  - a\n\n  1. b\n",
+                ". :: x\n  : %%\n  :: y\n  : %%\n\n  - a\n\n  . b\n",
+            ],
+            'different list type returns from a definition-owned list' => [
+                "1. : x\n : y\n\n    - a\n   1. b\n",
+                ". :: x\n  : %%\n  :: y\n  : - a\n\n  . b\n",
+            ],
         ];
     }
 

@@ -57,38 +57,52 @@ final class DjotDefinitionSiblingOwnership
             if (!$description instanceof DefinitionDescription) {
                 continue;
             }
-            $parts = $description->getChildren();
-            if ($parts === []) {
-                continue;
-            }
-            $last = array_key_last($parts);
-            $following = $parts[$last] instanceof DefinitionList ? $parts[$last] : null;
-            $innerAt = $last - ($following !== null ? 1 : 0);
-            $inner = $parts[$innerAt] ?? null;
-            if (!$inner instanceof ListBlock || $this->hasEarlierDefinitions($parts, $innerAt)) {
-                continue;
-            }
-            $sibling = $this->splitList($inner, $splitAt);
+            $sibling = $this->moveDescriptionSiblings($parent, $description, $splitAt);
             if ($sibling === null) {
                 continue;
-            }
-            if ($sibling === $inner) {
-                $description->removeChild($inner);
-            }
-            if ($following instanceof DefinitionList) {
-                $description->removeChild($following);
             }
             $later = new DefinitionList();
             foreach (array_slice($children, $index + 1) as $node) {
                 $definitions->removeChild($node);
                 $later->appendChild($node);
             }
-            $parent->appendChild($sibling);
-            if ($following instanceof DefinitionList) {
-                $parent->appendChild($following);
-            }
             if ($later->getChildren() !== []) {
                 $parent->appendChild($later);
+            }
+
+            return $sibling;
+        }
+
+        return null;
+    }
+
+    private function moveDescriptionSiblings(ListItem $parent, DefinitionDescription $description, int $splitAt): ?ListBlock
+    {
+        $parts = $description->getChildren();
+        foreach ($parts as $index => $part) {
+            if (!$part instanceof ListBlock) {
+                continue;
+            }
+            $count = count($part->getChildren());
+            if ($splitAt >= $count) {
+                $splitAt -= $count;
+
+                continue;
+            }
+            if ($this->hasEarlierDefinitions($parts, $index)) {
+                return null;
+            }
+            $sibling = $this->splitList($part, $splitAt);
+            if ($sibling === null) {
+                return null;
+            }
+            if ($sibling === $part) {
+                $description->removeChild($part);
+            }
+            $parent->appendChild($sibling);
+            foreach (array_slice($parts, $index + 1) as $following) {
+                $description->removeChild($following);
+                $parent->appendChild($following);
             }
 
             return $sibling;
