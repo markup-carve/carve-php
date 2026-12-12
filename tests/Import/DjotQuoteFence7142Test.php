@@ -40,6 +40,14 @@ final class DjotQuoteFence7142Test extends TestCase
                 "1. : x\n : x\n\n  - x\n",
                 ". :: x\n  : %%\n  :: x\n  : %%\n\n  - x\n",
             ],
+            'ordinary fenced quote keeps next item tight' => [
+                "1) - a\n    > ```\n\n1) x\n",
+                "1) - a\n     >\n2) x\n",
+            ],
+            'raw fenced quote keeps next item tight' => [
+                "1) - a\n    > ```=html\n\n1) x\n",
+                "1) - a\n     > `=html`\n2) x\n",
+            ],
         ];
     }
 

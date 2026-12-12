@@ -78,6 +78,9 @@ final class DjotQuoteBoundary
      */
     public function spacesList(array $lines, int $start, int $consumed, array $marker): bool
     {
+        if (preg_match('/^(?:[-+*]|[0-9]+[.)])[ \t]+#{1,6}[ \t]/', $marker['content']) !== 1) {
+            return false;
+        }
         $fence = null;
         $base = strspn($lines[$start], " \t");
         for ($at = $start + 1, $end = $start + $consumed; $at < $end; $at++) {
