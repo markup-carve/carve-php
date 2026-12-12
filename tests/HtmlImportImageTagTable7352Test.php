@@ -266,4 +266,17 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
         self::assertStringNotContainsString('![', HtmlImporter::import($html)->source);
     }
+
+    public function testIgnoredAncestorEndDoesNotCloseTable(): void
+    {
+        $html = '<p><table></p><image src=b alt=k></table>';
+        self::assertSame(
+            '<p><table></p><img   src=b alt=k></table>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+        self::assertSame(
+            HtmlImporter::import(str_replace('<image ', '<img   ', $html))->source,
+            HtmlImporter::import($html)->source,
+        );
+    }
 }
