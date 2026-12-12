@@ -404,4 +404,18 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
         self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html)->source);
     }
+
+    public function testSvgTitleScriptKeepsRawImageText(): void
+    {
+        $html = '<table><svg><title><script><font color=red><image src=b></script></title></svg></table>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![](b)', HtmlImporter::import($html)->source);
+    }
+
+    public function testTemplateBlocksRowCloseInsideMath(): void
+    {
+        $html = '<table><tr><template><math></tr><image src=b></template></table>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![](b)', HtmlImporter::import($html)->source);
+    }
 }

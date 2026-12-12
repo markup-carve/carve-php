@@ -167,7 +167,7 @@ final class HtmlImageTableTokens
     {
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
             $open = $this->stack[$i];
-            if ($open === 'caption' || $open === 'table') {
+            if ($open === 'caption' || $open === 'template' || $open === 'table') {
                 return;
             }
             if ($open === 'tr' || $open === $tag) {
@@ -274,7 +274,7 @@ final class HtmlImageTableTokens
     private function isIntegrationTag(string $tag): bool
     {
         return $this->foreignCount === 1 && (
-            ($this->foreignRoot === 'svg' && $tag === 'foreignobject')
+            ($this->foreignRoot === 'svg' && in_array($tag, ['foreignobject', 'title', 'desc'], true))
             || ($this->foreignRoot === 'math' && in_array($tag, self::MATH_TEXT_INTEGRATION, true))
         );
     }
