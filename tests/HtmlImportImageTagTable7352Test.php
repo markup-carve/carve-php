@@ -708,6 +708,35 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html)->source);
     }
 
+    public function testMathEndClosesNestedSvgBeforeTableImage(): void
+    {
+        $short = '<table><math><svg></math><image src=x>';
+        self::assertSame(
+            '<table><math><svg></math><img   src=x>',
+            (new HtmlImageTableTokens())->normalize($short),
+        );
+        $html = '<table><math><svg></math></svg><image src=x>';
+        self::assertSame(
+            '<table><math><svg></math></svg><img   src=x>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+        self::assertSame(
+            HtmlImporter::import('<table><math><svg></math></svg><img   src=x>')->source,
+            HtmlImporter::import($html)->source,
+        );
+    }
+
+    public function testForeignTreeCheckRejectsAmbiguousRewrite(): void
+    {
+        $html = '<table><svg><title><math><mtext></title><image src=x>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        $mixed = '<table><svg><image href="icon.png"/></svg><image src=x alt=y></table>';
+        self::assertSame(
+            '<table><svg><image href="icon.png"/></svg><img   src=x alt=y></table>',
+            (new HtmlImageTableTokens())->normalize($mixed),
+        );
+    }
+
     public function testIgnoredCaptionEndKeepsMathContext(): void
     {
         $html = '<table><caption><td><math></caption><image src=new alt=k>';

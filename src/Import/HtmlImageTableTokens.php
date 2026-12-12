@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
+use Dom\HTMLDocument;
+
 /**
  * Repairs PHP HTMLDocument's dropped image tokens in table insertion contexts.
  * Token boundaries keep attributes and comments opaque; a same-length spelling keeps source offsets stable.
@@ -157,7 +159,37 @@ final class HtmlImageTableTokens
             $offset = $end;
         }
 
-        return $out === '' ? $html : $out . substr($html, $copied);
+        if ($out === '') {
+            return $html;
+        }
+        $normalized = $out . substr($html, $copied);
+        if (
+            HtmlParser::html5() && (stripos($html, '<svg') !== false || stripos($html, '<math') !== false)
+            && $this->foreignImageCount($normalized) < $this->foreignImageCount($html)
+        ) {
+            return $html;
+        }
+
+        return $normalized;
+    }
+
+    private function foreignImageCount(string $html): int
+    {
+        if (HtmlParser::isDocument($html)) {
+            $root = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+        } else {
+            $document = HTMLDocument::createEmpty();
+            $root = $document->createElement('body');
+            $root->innerHTML = $html;
+        }
+        $count = 0;
+        foreach ($root->getElementsByTagName('image') as $image) {
+            if ($image->namespaceURI !== 'http://www.w3.org/1999/xhtml') {
+                ++$count;
+            }
+        }
+
+        return $count;
     }
 
     /**
@@ -231,7 +263,7 @@ final class HtmlImageTableTokens
             if (
                 $this->foreignCount > 0 && !in_array($tag, ['template', 'table', 'td', 'th', 'caption'], true)
                 && in_array($this->stack[$i], ['svg', 'math'], true) && $this->stack[$i] !== $tag
-                && $tag !== 'svg'
+                && !in_array($tag, ['svg', 'math'], true)
                 && !($tag === 'foreignobject' && $target !== null && in_array($target, $this->integrationPositions, true))
                 && !$this->fosteredHtmlClose($tag, $target, $table)
             ) {
