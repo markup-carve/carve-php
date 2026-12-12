@@ -474,4 +474,20 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             );
         }
     }
+
+    public function testCaptionEndAfterRowKeepsSvg(): void
+    {
+        $html = '<table><caption><tr><svg></caption><image src=b alt=k></table>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html)->source);
+    }
+
+    public function testBlockedEndTagDoesNotRescanDeepStack(): void
+    {
+        $html = '<p><table>' . str_repeat('<div>', 2000) . str_repeat('</p>', 2000) . '<image src=b>';
+        self::assertSame(
+            str_replace('<image src=b>', '<img   src=b>', $html),
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+    }
 }

@@ -50,6 +50,11 @@ final class HtmlImageTableTokens
      */
     private array $tagCounts = [];
 
+    /**
+     * @var array<string, list<int>>
+     */
+    private array $tagPositions = [];
+
     private int $tableCount = 0;
 
     private int $foreignCount = 0;
@@ -67,6 +72,7 @@ final class HtmlImageTableTokens
     {
         $this->stack = [];
         $this->tagCounts = [];
+        $this->tagPositions = [];
         $this->tableCount = 0;
         $this->foreignCount = 0;
         $this->integrationCount = 0;
@@ -147,6 +153,15 @@ final class HtmlImageTableTokens
         if (!isset($this->tagCounts[$tag])) {
             return;
         }
+        $target = $this->lastPosition($tag);
+        $table = $this->lastPosition('table');
+        if ($table !== null && $target !== null && $target < $table && !in_array($tag, ['table', 'foreignobject', 'svg', 'math'], true)) {
+            return;
+        }
+        $row = $this->lastPosition('tr');
+        if ($tag === 'caption' && $target !== null && $row !== null && $row > $target) {
+            return;
+        }
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
             if (($tag === 'math' || $tag === 'svg') && $i < count($this->stack) - 1 && $this->isIntegrationTag($this->stack[$i])) {
                 return;
@@ -170,6 +185,13 @@ final class HtmlImageTableTokens
                 return;
             }
         }
+    }
+
+    private function lastPosition(string $tag): ?int
+    {
+        $positions = $this->tagPositions[$tag] ?? [];
+
+        return $positions === [] ? null : $positions[count($positions) - 1];
     }
 
     private function closeFosteredSection(string $tag): void
@@ -255,6 +277,7 @@ final class HtmlImageTableTokens
         } elseif ($this->isIntegrationTag($tag)) {
             ++$this->integrationCount;
         }
+        $this->tagPositions[$tag][] = count($this->stack);
         $this->stack[] = $tag;
         $this->tagCounts[$tag] = ($this->tagCounts[$tag] ?? 0) + 1;
     }
@@ -263,6 +286,13 @@ final class HtmlImageTableTokens
     {
         for ($size = count($this->stack); $size > $index; --$size) {
             $tag = array_pop($this->stack);
+            if ($tag === null) {
+                break;
+            }
+            array_pop($this->tagPositions[$tag]);
+            if ($this->tagPositions[$tag] === []) {
+                unset($this->tagPositions[$tag]);
+            }
             if (--$this->tagCounts[$tag] === 0) {
                 unset($this->tagCounts[$tag]);
             }
@@ -274,7 +304,7 @@ final class HtmlImageTableTokens
                 if ($this->foreignCount === 0) {
                     $this->foreignRoot = null;
                 }
-            } elseif ($tag !== null && $this->isIntegrationTag($tag)) {
+            } elseif ($this->isIntegrationTag($tag)) {
                 --$this->integrationCount;
             }
         }
