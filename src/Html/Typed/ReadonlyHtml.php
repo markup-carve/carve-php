@@ -333,26 +333,15 @@ final class ReadonlyHtml
         $this->assess = $assess;
         $opts = $this->options($options, $host);
         $this->refuseTooLong($source, $opts);
-        if (
-            $host === null && $assess === null && !str_contains($source, '|')
-            && ($options === null || (new OptionsConverter($options))->isUnselected())
-        ) {
-            $plain = (new SimpleParagraph())->render($source);
-            if ($plain !== null) {
-                return new RenderResult($plain, []);
-            }
+        $direct = $this->directSource($source, $options, $lossless, $host, $assess);
+        if ($direct !== null) {
+            return new RenderResult($direct, []);
         }
         $renderer = new TypedHtmlRenderer($opts);
         $claims = new ClaimLog();
         $parse = $this->sourceParse($opts, $source, claimLog: $claims);
         if (!$renderer->supports() || $parse === null) {
             return null;
-        }
-        if (!$lossless && ($options === null || (new OptionsConverter($options))->isUnselected())) {
-            $html = $host === null ? CoreLayout::render($source) : null;
-            if ($html !== null) {
-                return new RenderResult($html, []);
-            }
         }
         // A host code block renderer reads the positions of the nodes it is handed. A reported loss names the range of
         // its node, and a render with host callbacks parses once (carve-php#6860), so its parse keeps positions.
@@ -383,6 +372,40 @@ final class ReadonlyHtml
             $parsed->diagnostics,
             $parsed->suppressedDiagnostics,
         );
+    }
+
+    private function directSource(
+        string $source,
+        ?TypedOptions $options,
+        bool $lossless,
+        ?PhpRender $host,
+        ?Closure $assess,
+    ): ?string {
+        if ($host !== null || $assess !== null || ($options !== null && !(new OptionsConverter($options))->isUnselected())) {
+            return null;
+        }
+        $plain = !str_contains($source, '|') ? (new SimpleParagraph())->render($source) : null;
+
+        return $plain ?? ($lossless ? null : $this->directHtml($source));
+    }
+
+    /**
+     * A final single paragraph space has no rendered meaning. Preserve CoreLayout's conservative input contract while
+     * letting the default source route read that common spelling without constructing a tree.
+     */
+    private function directHtml(string $source): ?string
+    {
+        $html = CoreLayout::render($source);
+        if ($html !== null || !str_ends_with($source, ' ') || str_ends_with($source, '  ')) {
+            return $html;
+        }
+        $lineStart = strrpos($source, "\n");
+        $lastLine = substr($source, $lineStart === false ? 0 : $lineStart + 1);
+        if ($lastLine === '' || !ctype_alpha($lastLine[0])) {
+            return null;
+        }
+
+        return CoreLayout::render(substr($source, 0, -1));
     }
 
     /**
