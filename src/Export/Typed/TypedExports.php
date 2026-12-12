@@ -34,7 +34,8 @@ final class TypedExports
         $origin = TypedSources::origin($tree);
         $o = Options::from($selected);
         $this->checkLength($origin?->source, $o);
-        $view = $origin === null ? new TypedResolvedView($tree, $o, TypedSources::resolvedHeadingIds($tree)) : null;
+        $direct = $origin === null && $target === ExportTarget::Plain && (new TypedPlainView())->canRead($tree);
+        $view = $origin === null && !$direct ? new TypedResolvedView($tree, $o, TypedSources::resolvedHeadingIds($tree)) : null;
         $doc = $view->document ?? $tree;
         $run = new TypedTextExport($o, $target);
         $output = $run->export($doc, $view?->standIns, $origin?->headingIds);
