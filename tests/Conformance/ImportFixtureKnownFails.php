@@ -151,7 +151,6 @@ final class ImportFixtureKnownFails
             'ticket-carve-php-6529' => true,
             'ticket-carve-php-6585-raw-format' => true,
             'ticket-carve-php-6585-term-group' => true,
-            'ticket-carve-php-6594-image' => true,
             'ticket-carve-php-6606-escaped-apostrophe' => true,
             'ticket-carve-php-6606-note-heading' => true,
             'ticket-carve-php-6606-percent-id' => true,

@@ -8,6 +8,7 @@ use Djot\Node\Block\Heading;
 use Djot\Node\ContentNodeInterface;
 use Djot\Node\Inline\FootnoteRef;
 use Djot\Node\Inline\HardBreak;
+use Djot\Node\Inline\Image;
 use Djot\Node\Inline\SoftBreak;
 use Djot\Node\Node;
 use Djot\Parser\BlockParser;
@@ -67,8 +68,9 @@ final class DjotReferenceText
      * @param string $source
      * @param bool $exact Whether a text with both `--` or `...` and the characters they become is read again; not
      *   for each label around another.
+     * @param bool $imageAlt Whether footnote references are omitted from image alternative text.
      */
-    public function of(Node $node, string $source, bool $exact = true): string
+    public function of(Node $node, string $source, bool $exact = true, bool $imageAlt = false): string
     {
         $generated = str_contains($source, '--') || str_contains($source, '...');
         if ($exact && $generated && strtr($source, self::STAND_INS) !== $source) {
@@ -76,26 +78,28 @@ final class DjotReferenceText
             $parser = new DjotInlineParser(new BlockParser());
             $parser->parse($copy, strtr($source, self::STAND_INS));
 
-            return strtr($parser->headingKey($copy), array_flip(self::STAND_INS));
+            return strtr($imageAlt ? $parser->imageAltKey($copy) : $parser->headingKey($copy), array_flip(self::STAND_INS));
         }
 
-        return self::content($node, $generated ? self::SOURCES : [], $this->texts);
+        return self::content($node, $generated ? self::SOURCES : [], $this->texts, $imageAlt);
     }
 
     /**
      * @param \Djot\Node\Node $node
      * @param array<string, string> $sources
      * @param \WeakMap<\Djot\Node\Node, string> $texts
+     * @param bool $imageAlt
      */
-    private static function content(Node $node, array $sources, WeakMap $texts): string
+    private static function content(Node $node, array $sources, WeakMap $texts, bool $imageAlt = false): string
     {
         $text = '';
         foreach ($node->getChildren() as $child) {
             $text .= $texts[$child] ?? match (true) {
                 $child instanceof ContentNodeInterface => strtr($child->getContent(), $sources),
-                $child instanceof FootnoteRef => $child->getLabel(),
+                $child instanceof FootnoteRef => !$imageAlt || str_contains($child->getLabel(), '\\') ? $child->getLabel() : '',
+                $child instanceof Image && $imageAlt => $child->getAlt(),
                 $child instanceof SoftBreak, $child instanceof HardBreak => "\n",
-                default => self::content($child, $sources, $texts),
+                default => self::content($child, $sources, $texts, $imageAlt),
             };
         }
 

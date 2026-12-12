@@ -5,17 +5,12 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\Node\Block\Heading;
-use Djot\Node\ContentNodeInterface;
 use Djot\Node\Inline\Delete;
 use Djot\Node\Inline\Emphasis;
 use Djot\Node\Inline\EscapedText;
-use Djot\Node\Inline\FootnoteRef;
-use Djot\Node\Inline\HardBreak;
 use Djot\Node\Inline\Highlight;
-use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Insert;
 use Djot\Node\Inline\Link;
-use Djot\Node\Inline\SoftBreak;
 use Djot\Node\Inline\Span;
 use Djot\Node\Inline\Strong;
 use Djot\Node\Inline\Subscript;
@@ -139,6 +134,11 @@ final class DjotInlineParser extends InlineParser
     public function headingKey(Heading $heading): string
     {
         return $this->referenceText->kept($heading);
+    }
+
+    public function imageAltKey(Heading $heading): string
+    {
+        return $this->referenceText->of($heading, $this->parsedText, false, true);
     }
 
     protected function resolveAbbreviationSegments(Node $parent): void
@@ -716,26 +716,10 @@ final class DjotInlineParser extends InlineParser
     protected function extractText(Node $node): string
     {
         if ($this->keyDepth > 0) {
-            $this->altKey = $this->referenceText->of($node, $this->parsedText, false);
+            $this->altKey = $this->referenceText->of($node, $this->altSource, false);
         }
 
-        return self::altText($node);
-    }
-
-    private static function altText(Node $node): string
-    {
-        $text = '';
-        foreach ($node->getChildren() as $child) {
-            $text .= match (true) {
-                $child instanceof ContentNodeInterface => $child->getContent(),
-                $child instanceof FootnoteRef => str_contains($child->getLabel(), '\\') ? $child->getLabel() : '',
-                $child instanceof Image => $child->getAlt(),
-                $child instanceof SoftBreak, $child instanceof HardBreak => "\n",
-                default => self::altText($child),
-            };
-        }
-
-        return $text;
+        return $this->referenceText->of($node, $this->altSource, true, true);
     }
 
     protected function findAutolinkEnd(string $text, int $pos): ?int
