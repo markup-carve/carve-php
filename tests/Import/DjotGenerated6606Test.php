@@ -34,6 +34,14 @@ final class DjotGenerated6606Test extends TestCase
         );
     }
 
+    public function testEscapedCollapsedKeyHasOnlyItsStructureLoss(): void
+    {
+        $result = Carve::importDocument("[a\\'b]: /u\n\n[a\\'b][]\n", ...Opts::import(['from' => 'djot']));
+
+        $this->assertSame("[a\\'b][]\n", $result->source);
+        $this->assertSame(['structure-unspellable'], $result->codes());
+    }
+
     private static function fromDjot(string $source): string
     {
         return Carve::importDocument($source, ...Opts::import(['from' => 'djot']))->source;
