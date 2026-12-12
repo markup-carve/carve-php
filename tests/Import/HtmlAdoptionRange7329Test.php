@@ -4,11 +4,19 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Import;
 
+use Dom\HTMLDocument;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
 final class HtmlAdoptionRange7329Test extends TestCase
 {
+    protected function setUp(): void
+    {
+        if (!class_exists(HTMLDocument::class)) {
+            self::markTestSkipped('HTML5 source positions require Dom\\HTMLDocument');
+        }
+    }
+
     public function testAnchorCloneUsesItsLocatedParent(): void
     {
         $result = Carve::importDocument('<a onclick=x><div onclick=y>x</a>y</div>');
