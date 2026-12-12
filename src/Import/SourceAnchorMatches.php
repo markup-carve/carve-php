@@ -107,7 +107,7 @@ final class SourceAnchorMatches
             'attrs' => $node->attrs,
             'start' => $node->sourceStart,
             'end' => $node->sourceEnd,
-            'fromParagraph' => $node->parent?->isElement('p') ?? false,
+            'fromParagraph' => $this->hasParagraphAncestor($node),
         ];
         $this->originalAnchors[spl_object_id($node)] = [
             'node' => $node,
@@ -122,7 +122,7 @@ final class SourceAnchorMatches
             $at = $original['node']->sourceEnd;
             if (
                 $at >= 0 && $at < $original['end'] && substr($html, $at, 2) !== '</'
-                && $original['node']->parent?->tag() !== 'p'
+                && !$this->hasParagraphAncestor($original['node'])
             ) {
                 $this->reports[$id] = ['start' => $original['start'], 'end' => $original['end']];
             }
@@ -209,7 +209,7 @@ final class SourceAnchorMatches
             $limit = min($tableLimit ?? strlen($html), $nextOriginal ?? strlen($html));
             $close = $this->matchingClose($clone['node'], $position, $limit, $tableLimit !== null, $origin['fromParagraph']);
             if ($close !== null && $close['start'] < $limit) {
-                $end = $close['end'];
+                $end = max($end, $close['end'], min($this->lastScopedEnd($clone['node']), $limit));
             } elseif ($position >= $origin['end']) {
                 $textEnd = $this->fosteredContentEnd($clone['node'], $html, $origin['end'], $limit);
                 $end = max($end, $textEnd ?? $end, min($this->lastElementEnd($clone['node']), $limit));
@@ -332,6 +332,17 @@ final class SourceAnchorMatches
         return $end;
     }
 
+    private function hasParagraphAncestor(HtmlNode $node): bool
+    {
+        for ($parent = $node->parent; $parent !== null; $parent = $parent->parent) {
+            if ($parent->isElement('p')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function tableBoundary(int $originStart, int $position): ?int
     {
         $left = 0;
@@ -441,6 +452,16 @@ final class SourceAnchorMatches
         $end = $node->isElement() ? $node->sourceEnd : -1;
         foreach ($node->children as $child) {
             $end = max($end, $this->lastElementEnd($child));
+        }
+
+        return $end;
+    }
+
+    private function lastScopedEnd(HtmlNode $node): int
+    {
+        $end = $node->isElement() && isset(HtmlTagSets::PARAGRAPH_SCOPE[$node->tag()]) ? $node->sourceEnd : -1;
+        foreach ($node->children as $child) {
+            $end = max($end, $this->lastScopedEnd($child));
         }
 
         return $end;

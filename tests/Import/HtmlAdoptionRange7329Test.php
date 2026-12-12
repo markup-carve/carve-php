@@ -134,6 +134,33 @@ final class HtmlAdoptionRange7329Test extends TestCase
         self::assertContains(['i', 31, 56], $this->attributes($result->diagnostics));
     }
 
+    public function testInlineParagraphAncestorsOwnOriginalAndClone(): void
+    {
+        foreach (['i' => [6, 19, 39], 'span' => [9, 22, 42]] as $tag => [$start, $originalEnd, $cloneEnd]) {
+            $result = Carve::importDocument("<p><$tag><a onclick=x><div onclick=y>x</a>y</div>");
+            self::assertContains(['a', $start, $originalEnd], $this->attributes($result->diagnostics));
+            self::assertContains(['a', $start, $cloneEnd], $this->attributes($result->diagnostics));
+        }
+    }
+
+    public function testAdoptedAnchorCoversOwnedDescendantsPastItsCloser(): void
+    {
+        $result = Carve::importDocument('<p><a onclick=x><div onclick=y><b><table>x</a>y</div>');
+        self::assertContains(['a', 3, 53], $this->attributes($result->diagnostics));
+    }
+
+    public function testInlineDescendantDoesNotExtendClonePastCloser(): void
+    {
+        foreach (
+            [
+                '<span><p><a onclick=x><div onclick=y><b>x</a>y</div>' => ['a', 9, 45],
+                '<p><a onclick=x><div onclick=y><span>x</a><div>y</div>' => ['a', 3, 42],
+            ] as $html => $range
+        ) {
+            self::assertContains($range, $this->attributes(Carve::importDocument($html)->diagnostics));
+        }
+    }
+
     /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
