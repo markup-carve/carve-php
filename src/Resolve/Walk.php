@@ -34,12 +34,7 @@ final class Walk
         'columns' => true,
     ];
 
-    /**
-     * The extensions with a registered renderer, by name and version (C2-X-033), for the walk of C2-X-032.
-     *
-     * @var array<string, mixed>
-     */
-    public static array $rendered = [];
+    public static ?WalkView $view = null;
 
     /**
      * @param \MarkupCarve\Carve\Node $node
@@ -48,6 +43,10 @@ final class Walk
      */
     public static function kids(Node $node): array
     {
+        if (isset($node->f['extensions'])) {
+            self::$view ??= new WalkView([]);
+            self::$view->declare($node);
+        }
         // C2-N-090: a snippet definition renders nothing, and its notes take no number.
         if ($node->kind === NodeType::SnippetDefinition) {
             return [];
@@ -121,7 +120,7 @@ final class Walk
     {
         $out = [];
         $caption = ClaimedFence::captioned($node)?->f['caption'] ?? null;
-        if (!$caption instanceof Node && !$node->slotView && !isset(self::$rendered[self::key($node)])) {
+        if (!$caption instanceof Node && !$node->slotView && !isset(self::$view?->rendered[self::key($node)])) {
             self::collect($node->f['fallback'], $out);
 
             return $out;
@@ -129,14 +128,7 @@ final class Walk
         foreach ($node->children ?? [] as $child) {
             $out[] = $child;
         }
-        foreach (is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [] as $list) {
-            foreach (is_array($list) ? $list : [] as $kid) {
-                if ($kid instanceof Node) {
-                    $kid->slotView = true;
-                    $out[] = $kid;
-                }
-            }
-        }
+        array_push($out, ...(self::$view ?? new WalkView([]))->slotChildren($node));
         if ($caption instanceof Node) {
             $out[] = $caption;
         }
@@ -212,16 +204,17 @@ final class Walk
      * @param \MarkupCarve\Carve\Node $root
      * @param array<int, int> $pos The index of each child, by object id.
      * @param array<int, int> $end The index after the subtree, by index.
+     * @param array<int, \MarkupCarve\Carve\Node> $nodes The pre-order nodes, including included definitions.
      *
      * @return array<array{0: int, 1: int}>
      */
-    public static function bodyRanges(Node $root, array $pos, array $end): array
+    public static function bodyRanges(Node $root, array $pos, array $end, array $nodes): array
     {
         $ranges = [];
         $from = -1;
         $to = -1;
         foreach ($root->children ?? [] as $child) {
-            $at = $child->kind === NodeType::Footnote ? null : $pos[spl_object_id($child)] ?? null;
+            $at = $pos[spl_object_id($child)] ?? null;
             if ($at === null) {
                 continue;
             }
@@ -237,7 +230,7 @@ final class Walk
             $ranges[] = [$from, $to];
         }
 
-        return $ranges;
+        return (new BodyNoteRanges($nodes, $end))->withoutDefinitions($ranges);
     }
 
     /**

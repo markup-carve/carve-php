@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Caption;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Extension\NodeRenderer;
@@ -24,6 +25,21 @@ use WeakMap;
  */
 final class TypedExtensionView
 {
+    /**
+     * The named slots of each declared extension, in structural walk order.
+     *
+     * @var array<string, list<string>>
+     */
+    private array $declaredSlots = [];
+
+    public function declare(Document $doc): void
+    {
+        $this->declaredSlots = [];
+        foreach ($doc->extensions ?? [] as $extension) {
+            $this->declaredSlots[$extension->name] = $extension->slots;
+        }
+    }
+
     /**
      * The nodes of a slot of an extension node walked through its slots; they are walked through their slots too.
      *
@@ -54,7 +70,9 @@ final class TypedExtensionView
             return $node->fallback ?? [];
         }
         $out = $node->children;
-        foreach ($node->slots->items ?? [] as $list) {
+        $items = $node->slots->items ?? [];
+        foreach ($this->declaredSlots[$node->name] ?? array_keys($items) as $name) {
+            $list = $items[$name] ?? [];
             foreach ($list as $kid) {
                 $this->slotKids[$kid] = true;
                 $out[] = $kid;

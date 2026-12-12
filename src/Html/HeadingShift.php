@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Resolve\WalkView;
 use SplObjectStorage;
 
 /**
@@ -24,7 +25,8 @@ final class HeadingShift
     /**
      * @param \MarkupCarve\Carve\Node $doc
      * @param int $shift
-     * @param array<string, mixed> $rendered The registered renderers, which decide the render view (C2-X-032).
+     * @param array<string, \MarkupCarve\Carve\Extension\NodeRenderer> $rendered The registered renderers, which decide
+     *   the render view (C2-X-032).
      *
      * @return \MarkupCarve\Carve\Node|null The first heading raised above 6, before later transforms.
      */
@@ -33,7 +35,7 @@ final class HeadingShift
         if ($shift === 0) {
             return null;
         }
-        Walk::$rendered = $rendered;
+        Walk::$view = new WalkView($rendered);
         // A node can sit in more than one slot (an abbreviation expansion); it shifts once.
         $seen = new SplObjectStorage();
         $pending = [$doc];

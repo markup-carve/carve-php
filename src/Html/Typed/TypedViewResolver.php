@@ -235,6 +235,7 @@ final class TypedViewResolver
      */
     public function resolve(Document $view): TypedResolution
     {
+        $this->extensionView?->declare($view);
         $this->walker = $this->wholeTree ? new NodeWalker($view) : null;
         $this->slots = $this->walker ?? ($this->export ? new NodeWalker($view) : null);
         $this->results = new WeakMap();
@@ -512,6 +513,10 @@ final class TypedViewResolver
     private function noteRefs(array $nodes): void
     {
         foreach ($nodes as $node) {
+            // Definitions inside expanded includes stand among their file's blocks, not in the body's note walk.
+            if ($node instanceof Footnote) {
+                continue;
+            }
             if ($node instanceof InlineFootnote) {
                 $this->notes[] = $node;
                 $this->results[$node] = count($this->notes);

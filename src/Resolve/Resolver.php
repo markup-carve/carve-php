@@ -344,7 +344,7 @@ final class Resolver
         // The tree holds no cycles; with the collector on, each walk fills its root buffer and starts full scans.
         gc_disable();
         try {
-            Walk::$rendered = $opts->rendered;
+            Walk::$view = new WalkView($opts->rendered);
             if (!$opts->parseIds) {
                 self::$resolvedHeadingIds ??= new WeakMap();
                 self::$resolvedHeadingIds[$doc] = $opts->headingIds;
@@ -360,7 +360,7 @@ final class Resolver
                 $r->duplicateSnippets();
             }
             $r->prepare();
-            $r->body = Walk::bodyRanges($doc, $r->pos, $r->end);
+            $r->body = Walk::bodyRanges($doc, $r->pos, $r->end, $r->nodes);
             $r->numberFootnotes();
             $r->headingIds();
             $r->captions();

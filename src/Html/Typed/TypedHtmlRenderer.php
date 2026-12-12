@@ -218,6 +218,7 @@ final class TypedHtmlRenderer
             $this->resolution = $resolution;
             $this->start();
         }
+        $this->inline->extensionRenderer?->view->declare($doc);
         $this->used = true;
         $this->inline->targets = $targets === null ? null : $this->targets[$targets] ??= $this->inline->xrefsOf($targets);
         $this->includesExpanded = $includes;

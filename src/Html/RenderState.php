@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ClaimedFence;
@@ -94,7 +95,7 @@ final class RenderState
      *
      * @var array<string, true>
      */
-    private const NEEDS_END = ['inline_footnote' => true];
+    private const NEEDS_END = ['inline_footnote' => true, 'footnote' => true];
 
     /**
      * @var array<int, \MarkupCarve\Carve\Node>
@@ -287,7 +288,7 @@ final class RenderState
             // C2-H-158: with no section to place, the directive is a plain `<div class="footnotes">`.
             $this->placingDirective = null;
         }
-        $body = Walk::bodyRanges($doc, $this->pos, $this->end);
+        $body = Walk::bodyRanges($doc, $this->pos, $this->end, $this->nodes);
         $this->allAdmonitionIds($body);
         $this->allRefs($body);
         $this->nodes = [];
@@ -438,6 +439,9 @@ final class RenderState
             $i = $n++;
             $f = $node->f;
             $type = $node->type;
+            if ($node->kind === NodeType::Footnote) {
+                $this->pos[spl_object_id($node)] = $i;
+            }
             $kids = Walk::children($node);
             foreach ($f as $key => $value) {
                 if (($value instanceof Node || is_array($value) && Walk::nests($value)) && !isset(Walk::OPAQUE[$key])) {
@@ -693,7 +697,7 @@ final class RenderState
             if ($id !== null) {
                 $key = Resolver::nfc($id);
                 if (!isset($this->xrefText[$key])) {
-                    $this->xrefText[$key] = $text . self::panelLetter($index);
+                    $this->xrefText[$key] = $text . PanelLetter::of($index);
                     if ($this->o->xrefDisplay) {
                         $caption = ClaimedFence::caption($child);
                         $this->xrefTitle[$key] = $caption instanceof Node ? self::captionTitle($caption) : '';
@@ -701,18 +705,6 @@ final class RenderState
                 }
             }
         }
-    }
-
-    private static function panelLetter(int $index): string
-    {
-        $out = '';
-        while ($index > 0) {
-            $index--;
-            $out = chr(97 + $index % 26) . $out;
-            $index = intdiv($index, 26);
-        }
-
-        return $out;
     }
 
     /**
