@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -67,11 +69,17 @@ trait WriteGeneratedCertificate
      */
     private function hasPlainGeneratedText(Node $node): bool
     {
+        if ($node instanceof SoftBreak || $node instanceof HardBreak) {
+            return false;
+        }
         if (
             $node instanceof Text && (
             preg_match('/[{}\[\]`^\\\\\/*~%#|<>!\r\n]/u', $node->value) === 1
             || preg_match('/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/u', $node->value) === 1
             || $this->hasUnsafeGeneratedPlus($node->value)
+            || str_contains($node->value, '--')
+            || (str_contains($node->value, ':::') && substr_count($node->value, ':') > 3)
+            || preg_match('/\A(?:[-*] |\d+[.)] )/', $node->value) === 1
             )
         ) {
             return false;

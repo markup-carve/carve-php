@@ -34,6 +34,16 @@ final class HtmlImportGeneratedCertificateTest extends TestCase
             "- \\{}\n  \\- x\n",
         ];
 
+        yield 'line marker after inline content' => [
+            "<div>1. xa: b <span>span</span>\na: b\n- x</div>",
+            ":::\n1\\. xa: b [span]{}\na: b\n\\- x\n:::\n",
+        ];
+
+        yield 'nested colon runs in a quote' => [
+            '<blockquote><p>:::a: b</p></blockquote>',
+            '> \\::\\:a: b' . "\n",
+        ];
+
         yield 'paired plus' => [
             '<p><del>+</del></p>',
             "{-+-}\n",
