@@ -49,8 +49,9 @@ final class DjotDefinitionSiblingOwnership
         return false;
     }
 
-    public function move(ListItem $parent, DefinitionList $definitions): ?ListBlock
+    public function move(ListItem $parent, DefinitionList $definitions, int $sourceStart, int $siblingAt): ?ListBlock
     {
+        $splitAt = $this->splitAt($sourceStart, $siblingAt);
         $children = $definitions->getChildren();
         foreach ($children as $index => $description) {
             if (!$description instanceof DefinitionDescription) {
@@ -67,7 +68,13 @@ final class DjotDefinitionSiblingOwnership
             if (!$inner instanceof ListBlock || $this->hasEarlierDefinitions($parts, $innerAt)) {
                 continue;
             }
-            $description->removeChild($inner);
+            $sibling = $this->splitList($inner, $splitAt);
+            if ($sibling === null) {
+                continue;
+            }
+            if ($sibling === $inner) {
+                $description->removeChild($inner);
+            }
             if ($following instanceof DefinitionList) {
                 $description->removeChild($following);
             }
@@ -76,7 +83,7 @@ final class DjotDefinitionSiblingOwnership
                 $definitions->removeChild($node);
                 $later->appendChild($node);
             }
-            $parent->appendChild($inner);
+            $parent->appendChild($sibling);
             if ($following instanceof DefinitionList) {
                 $parent->appendChild($following);
             }
@@ -84,10 +91,48 @@ final class DjotDefinitionSiblingOwnership
                 $parent->appendChild($later);
             }
 
-            return $inner;
+            return $sibling;
         }
 
         return null;
+    }
+
+    private function splitAt(int $sourceStart, int $siblingAt): int
+    {
+        $firstIndent = null;
+        $count = 0;
+        for ($at = $sourceStart + 1; $at < $siblingAt; $at++) {
+            $source = $this->sourceLines[$at] ?? '';
+            $marker = $this->lists->parseListItemMarker(ltrim($source, " \t"));
+            if ($marker === null || $marker['type'] === ListBlock::TYPE_DEFINITION) {
+                continue;
+            }
+            $indent = strspn($source, " \t");
+            $firstIndent ??= $indent;
+            if ($indent === $firstIndent) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    private function splitList(ListBlock $list, int $at): ?ListBlock
+    {
+        if ($at === 0) {
+            return $list;
+        }
+        $items = $list->getChildren();
+        if ($at >= count($items)) {
+            return null;
+        }
+        $sibling = new ListBlock($list->getListType(), $list->getStart() + $at, $list->isTight(), $list->getMarker(), $list->getStyle());
+        foreach (array_slice($items, $at) as $item) {
+            $list->removeChild($item);
+            $sibling->appendChild($item);
+        }
+
+        return $sibling;
     }
 
     /**

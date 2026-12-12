@@ -8,6 +8,7 @@ use Djot\Node\Block\DefinitionDescription;
 use Djot\Node\Block\DefinitionList;
 use Djot\Node\Block\DefinitionTerm;
 use Djot\Node\Block\Footnote;
+use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\ListItem;
 use Djot\Node\Block\Paragraph;
 use Djot\Node\Node;
@@ -171,7 +172,7 @@ trait DjotBlockDefinitions
             return;
         }
         $ownership = new DjotDefinitionSiblingOwnership($this->sourceLines, $this->djotLists);
-        $inner = $ownership->move($parent, $definitions);
+        $inner = $ownership->move($parent, $definitions, $lineMap[$start] ?? $start, $lineMap[$siblingAt] ?? $siblingAt);
         if ($inner !== null && $ownership->isLoose($lineMap[$siblingAt] ?? $siblingAt)) {
             $this->movedDefinitionLists[] = $inner;
         }
@@ -193,16 +194,24 @@ trait DjotBlockDefinitions
             return null;
         }
         $contentColumn = strlen($match[0]);
+        $blank = false;
+        $deepList = false;
         for ($at = $start; $at < $start + $consumed && isset($lines[$at]); $at++) {
             $source = $this->sourceLines[$lineMap[$at] ?? $at] ?? $lines[$at];
-            if (trim($source) !== '' || !isset($lines[$at + 1])) {
+            if (trim($source) === '') {
+                $blank = true;
+
                 continue;
             }
-            $next = $this->sourceLines[$lineMap[$at + 1] ?? $at + 1] ?? $lines[$at + 1];
-            $indent = strspn($next, " \t");
-            if ($this->djotLists->parseListItemMarker(ltrim($next, " \t")) !== null) {
-                return $indent <= $contentColumn ? $at + 1 : null;
+            $indent = strspn($source, " \t");
+            $marker = $this->djotLists->parseListItemMarker(ltrim($source, " \t"));
+            if (($blank || $deepList) && $marker !== null && $marker['type'] !== ListBlock::TYPE_DEFINITION) {
+                if ($indent <= $contentColumn) {
+                    return $at;
+                }
+                $deepList = true;
             }
+            $blank = false;
         }
 
         return null;

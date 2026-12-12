@@ -80,6 +80,14 @@ final class DjotQuoteFence7142Test extends TestCase
                 "1. : x\n : y\n\n  - x\n   - z\n\n  : z\n    - q\n",
                 ". :: x\n  : %%\n  :: y\n  : %%\n\n  - x\n    \\- z\n\n  :: z\n     \\- q\n  : %%\n",
             ],
+            'list returns from description to enclosing item' => [
+                "1) : x\n  : y\n\n    - x\n\n   - z\n\n",
+                "1) :: x\n   : %%\n   :: y\n   : - x\n\n   - z\n",
+            ],
+            'outdented list item returns without an intervening blank' => [
+                "1. : x\n : y\n\n    - x\n   - z\n\n",
+                ". :: x\n  : %%\n  :: y\n  : - x\n\n  - z\n",
+            ],
         ];
     }
 
