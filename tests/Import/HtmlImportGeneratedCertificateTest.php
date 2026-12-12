@@ -48,6 +48,11 @@ final class HtmlImportGeneratedCertificateTest extends TestCase
             '<p><del>+</del></p>',
             "{-+-}\n",
         ];
+
+        yield 'numeric marker followed by punctuation' => [
+            '<p>0.;1....</p>',
+            "0.;1\\.\\...\n",
+        ];
     }
 
     #[DataProvider('sources')]
