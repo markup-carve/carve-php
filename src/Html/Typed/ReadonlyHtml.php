@@ -386,7 +386,8 @@ final class ReadonlyHtml
         if ($host !== null || $assess !== null || ($options !== null && !(new OptionsConverter($options))->isUnselected())) {
             return null;
         }
-        $plain = !str_contains($source, '|') ? (new SimpleParagraph())->render($source) : null;
+        $plain = !str_contains($source, '|') && !str_contains($source, "\n\n")
+            ? (new SimpleParagraph())->render($source) : null;
 
         return $plain ?? ($lossless ? null : $this->directHtml($source));
     }
