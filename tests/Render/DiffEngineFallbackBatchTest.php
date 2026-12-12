@@ -66,6 +66,7 @@ final class DiffEngineFallbackBatchTest extends TestCase
             'reference link' => ["a [x][r]\n\n[r]: https://a.test\n", "b [x][r]\n\n[r]: https://a.test\n"],
             'task paragraph' => ["- [ ] a\n", "- [ ] a\n\n  b\n"],
             'nested task' => ["> - [ ] a\n", "> - [ ] a\n>\n>   ::: note \"t\"\n>   b\n>   :::\n>\n>   c\n"],
+            'inserted nested task' => ["- x\n", "- x\n- y\n  - [ ] a\n\n    ::: note \"t\"\n    b\n    :::\n"],
         ];
     }
 
@@ -88,6 +89,15 @@ final class DiffEngineFallbackBatchTest extends TestCase
             '<p><del class="carve-diff">x</del><ins class="carve-diff">t b</ins></p>',
             self::engine("x\n", "::: note \"t\"\nb\n:::\n", ['profile' => 'comment']),
         );
+    }
+
+    public function testInsertedNestedTaskKeepsAuthoredAccessibleName(): void
+    {
+        $after = "- x\n- y\n  - [ ] a\n\n    ::: note \"t\"\n    b\n    :::\n";
+        $diff = self::engine("- x\n", $after, ['profile' => 'comment']);
+
+        self::assertStringContainsString('aria-label="a"', $diff);
+        self::assertStringNotContainsString('aria-label="a t b"', $diff);
     }
 
     public function testAnUnchangedMultiblockDescriptionKeepsItsIndent(): void

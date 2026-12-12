@@ -375,7 +375,7 @@ final class DiffRenderer
         $wire = ($this->options['profile'] ?? RenderProfile::Full->value) === RenderProfile::Full->value
             ? $doc : DiffTaskLabels::strip($doc);
         $html = $this->markup->withoutNotes(Engine::render($wire, $options, fragment: $targets));
-        if ($taskNames) {
+        if ($taskNames || ($this->options['profile'] ?? RenderProfile::Full->value) !== RenderProfile::Full->value) {
             $html = DiffTaskLabels::restore($html, $node);
         }
 
