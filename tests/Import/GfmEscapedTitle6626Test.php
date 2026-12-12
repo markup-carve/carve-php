@@ -27,4 +27,10 @@ final class GfmEscapedTitle6626Test extends TestCase
         self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'gfm']))->source);
         self::assertSame($expected, Carve::format($expected));
     }
+
+    public function testValidTitlesAndNestedTextKeepTheirExistingSpelling(): void
+    {
+        self::assertSame("> [x]: /u \"title\"\n", Carve::format("> \\[x]: /u \"title\"\n"));
+        self::assertSame("\\[x]: /u \"title\"\n", Carve::format("\\[x]: /u \"title\"\n"));
+    }
 }

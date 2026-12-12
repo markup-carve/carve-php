@@ -303,7 +303,7 @@ trait TextContextRules1
         }
 
         return ($value[0] === '{' && Text::attributeLinesBeforeComment($c))
-            || ($value[0] === '[' && self::refusedReferenceTitle($c->openedLine ?? $value));
+            || ($value[0] === '[' && $c->owner === 'top' && self::definitionTitleLine($c->openedLine ?? $value));
     }
 
     private function plainRun(string $value, int $i, int $marks, Context $c): int

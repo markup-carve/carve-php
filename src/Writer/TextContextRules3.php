@@ -470,7 +470,7 @@ trait TextContextRules3
         if ($ch === ':' && $c->afterDescriptions && in_array($line[1] ?? '', [' ', "\t", ''], true)) {
             return 0;
         }
-        if ($ch === '[' && self::refusedReferenceTitle($line)) {
+        if ($ch === '[' && $c->owner === 'top' && self::definitionTitleLine($line)) {
             return 0;
         }
         $c->writerState?->chargeRepair($c->textPath, 'first-line', $line . "\n");
@@ -490,9 +490,9 @@ trait TextContextRules3
     }
 
     /**
-     * A definition-shaped text line with an escaped title quote keeps its literal opening bracket visible.
+     * A definition-shaped text line with a closed title quote keeps its literal opening bracket visible.
      */
-    private static function refusedReferenceTitle(string $line): bool
+    private static function definitionTitleLine(string $line): bool
     {
         $end = strpos($line, ']:');
         if ($end === false) {
@@ -503,10 +503,17 @@ trait TextContextRules3
         if ($destination === 0 || $destination === strlen($tail)) {
             return false;
         }
-        $title = ltrim(substr($tail, $destination), " \t");
+        $title = rtrim(ltrim(substr($tail, $destination), " \t"), " \t");
         $quote = ($title[0] ?? '') === '\\' ? ($title[1] ?? '') : ($title[0] ?? '');
+        if (($quote !== '"' && $quote !== "'") || !str_ends_with($title, $quote)) {
+            return false;
+        }
+        $slashes = 0;
+        for ($at = strlen($title) - 2; $at >= 0 && $title[$at] === '\\'; $at--) {
+            $slashes++;
+        }
 
-        return $quote === '"' || $quote === "'";
+        return $slashes % 2 === 0;
     }
 
     /**
