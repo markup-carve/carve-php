@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html;
 use Closure;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -19,6 +20,7 @@ use UnexpectedValueException;
  * @phpstan-type DiffNode array{
  *     type:string,children?:list<DiffNode>,caption?:DiffNode,value?:string,kind?:string,level?:int,span?:mixed,
  *     task?:array<string, string>,key?:string,name?:string,marker?:array{kind:string,start?:int|null},
+ *     pos?:array{startOffset?:int,endOffset?:int,file?:string},diffTaskName?:string,
  * }
  * @phpstan-type Step array{kind:'same'|'pair',old:DiffNode,next:DiffNode}|array{kind:'old',old:DiffNode}|array{kind:'new',next:DiffNode}
  *
@@ -26,7 +28,11 @@ use UnexpectedValueException;
  */
 final class DiffRenderer
 {
+    use DiffRendererBlocks;
+
     private DiffMarkup $markup;
+
+    private DiffTaskLabels $taskLabels;
 
     /**
      * Live attributes that must keep canonical values.
@@ -83,6 +89,7 @@ final class DiffRenderer
         $this->oldTargets = new DiffFragmentTargets($oldView);
         $this->nextTargets = new DiffFragmentTargets($nextView);
         $this->markup = new DiffMarkup();
+        $this->taskLabels = new DiffTaskLabels();
         $this->oldDefinitions = new DiffDefinitions($old);
         $this->nextDefinitions = new DiffDefinitions($next);
     }
@@ -98,6 +105,11 @@ final class DiffRenderer
     {
         $old = self::readView($before, $options, $oldView);
         $next = self::readView($after, $options, $nextView);
+        if (($options['profile'] ?? RenderProfile::Full->value) !== RenderProfile::Full->value) {
+            $opts = EngineOptions::from($options, ['parse', 'resolve', 'render']);
+            $old = (new DiffProfileView($opts))->of($oldView);
+            $next = (new DiffProfileView($opts))->of($nextView);
+        }
         if (self::equal($old, $next)) {
             return Engine::render($after, $options);
         }
@@ -153,7 +165,7 @@ final class DiffRenderer
      *
      * @throws \UnexpectedValueException
      */
-    private static function validateNode(mixed $value): void
+    public static function validateNode(mixed $value): void
     {
         if (!is_array($value) || !is_string($value['type'] ?? null)) {
             throw new UnexpectedValueException('render view node is invalid');
@@ -185,15 +197,16 @@ final class DiffRenderer
      * @param mixed $value
      * @param bool $children
      * @param bool $text
+     * @param bool $metadata
      */
-    private static function normalized(mixed $value, bool $children = true, bool $text = true): mixed
+    private static function normalized(mixed $value, bool $children = true, bool $text = true, bool $metadata = true): mixed
     {
         if (!is_array($value)) {
             return $value;
         }
         $out = [];
         foreach ($value as $key => $part) {
-            if (in_array($key, ['pos', 'segments', 'srcByteLength', 'generatedId'], true)) {
+            if ($key === 'diffTaskName' || ($metadata && in_array($key, ['pos', 'segments', 'srcByteLength', 'generatedId'], true))) {
                 continue;
             }
             if (!$children && in_array($key, ['children', 'fallback', 'title', 'short', 'prefix', 'suffix'], true)) {
@@ -202,7 +215,7 @@ final class DiffRenderer
             if (!$text && $key === 'value' && ($value['type'] ?? null) === 'text') {
                 continue;
             }
-            $out[$key] = self::normalized($part, $children, $text);
+            $out[$key] = self::normalized($part, $children, $text, $metadata);
         }
 
         return $out;
@@ -213,7 +226,8 @@ final class DiffRenderer
      */
     private static function equal(mixed $a, mixed $b): bool
     {
-        return TreeEquality::normalize($a) === TreeEquality::normalize($b);
+        return TreeEquality::normalize(self::normalized($a, metadata: false))
+        === TreeEquality::normalize(self::normalized($b, metadata: false));
     }
 
     private static function compatible(mixed $a, mixed $b): bool
@@ -223,7 +237,8 @@ final class DiffRenderer
         }
 
         return ($a['type'] ?? null) === ($b['type'] ?? null)
-            && TreeEquality::normalize(self::normalized($a, false, false)) === TreeEquality::normalize(self::normalized($b, false, false));
+            && TreeEquality::normalize(self::normalized($a, false, false))
+        === TreeEquality::normalize(self::normalized($b, false, false));
     }
 
     /**
@@ -242,7 +257,7 @@ final class DiffRenderer
         $ids = [[], []];
         foreach ([$a, $b] as $side => $items) {
             foreach ($items as $item) {
-                $value = TreeEquality::normalize($item);
+                $value = TreeEquality::normalize(self::normalized($item, metadata: false));
                 if (is_array($value)) {
                     // `===` holds for -0.0 and 0.0, serialize() tells them apart.
                     array_walk_recursive($value, static function (string|int|float|bool|null &$leaf): void {
@@ -346,9 +361,15 @@ final class DiffRenderer
      * @param bool $deleted
      * @param bool $oldLive
      * @param bool $inner A block inside a quote, item or description: a heading there has no section wrapper.
+     * @param bool $taskNames Keep the authored task names of an aligned list item.
      */
-    private function fragment(array $node, bool $deleted = false, bool $oldLive = false, bool $inner = false): string
-    {
+    private function fragment(
+        array $node,
+        bool $deleted = false,
+        bool $oldLive = false,
+        bool $inner = false,
+        bool $taskNames = false,
+    ): string {
         $doc = $deleted || $oldLive ? $this->old : $this->next;
         $definitions = $deleted || $oldLive ? $this->oldDefinitions : $this->nextDefinitions;
         $doc['children'] = [$node, ...$definitions->for($node)];
@@ -357,7 +378,12 @@ final class DiffRenderer
             $options['sections'] = false;
         }
         $targets = $deleted || $oldLive ? $this->oldTargets : $this->nextTargets;
-        $html = $this->markup->withoutNotes(Engine::render($doc, $options, fragment: $targets));
+        $wire = ($this->options['profile'] ?? RenderProfile::Full->value) === RenderProfile::Full->value
+            ? $doc : DiffTaskLabels::strip($doc);
+        $html = $this->markup->withoutNotes(Engine::render($wire, $options, fragment: $targets));
+        if ($taskNames || ($this->options['profile'] ?? RenderProfile::Full->value) !== RenderProfile::Full->value) {
+            $html = $this->taskLabels->restore($html, $node);
+        }
 
         return $deleted ? $this->markup->inert($html) : $html;
     }
@@ -430,7 +456,7 @@ final class DiffRenderer
      *
      * @return list<string>
      */
-    private static function tokens(string $text): array
+    private function tokens(string $text): array
     {
         preg_match_all('/./us', $text, $matches);
         $out = [];
@@ -451,10 +477,15 @@ final class DiffRenderer
 
     private function textDiff(string $old, string $next): string
     {
+        // A disjoint word has no text token to align with the new value.
+        if ($old !== '' && preg_match('/^[\p{L}\p{N}\p{M}]+$/uD', $old) === 1 && !str_contains($next, $old)) {
+            return $this->markup->mark('old', $this->inlineFragment(['type' => 'text', 'value' => $old], true))
+                . $this->markup->mark('new', $this->inlineFragment(['type' => 'text', 'value' => $next]));
+        }
         $out = '';
         $removed = '';
         $added = '';
-        foreach (self::align(self::tokens($old), self::tokens($next), false) as $step) {
+        foreach (self::align($this->tokens($old), $this->tokens($next), false) as $step) {
             if ($step['kind'] === 'same') {
                 $out .= $this->markup->mark('old', $removed) . $this->markup->mark('new', $added);
                 $removed = $added = '';
@@ -623,7 +654,9 @@ final class DiffRenderer
      */
     private function noteSection(array $doc, bool $deleted = false): string
     {
-        $html = Engine::render($doc, $deleted ? $this->oldOptions() : $this->options);
+        $wire = ($this->options['profile'] ?? RenderProfile::Full->value) === RenderProfile::Full->value
+            ? $doc : DiffTaskLabels::strip($doc);
+        $html = Engine::render($wire, $deleted ? $this->oldOptions() : $this->options);
         $start = strrpos($html, '<section role="doc-endnotes"');
         if ($start === false) {
             return '';
@@ -638,593 +671,6 @@ final class DiffRenderer
         }
 
         return '';
-    }
-
-    /**
-     * captionDiff diff rendering step.
-     *
-     * @phpstan-param DiffNode $next
-     * @phpstan-param DiffNode $old
-     *
-     * @param string $html
-     * @param array<mixed> $old
-     * @param array<mixed> $next
-     */
-    private function captionDiff(string $html, array $old, array $next): string
-    {
-        $a = $old['caption']['children'][0]['children'] ?? null;
-        $b = $next['caption']['children'][0]['children'] ?? null;
-        if ($a === null || $b === null) {
-            return $html;
-        }
-        if (!preg_match('~(<(?:caption|figcaption)\\b[^>]*>)(.*?)(</(?:caption|figcaption)>)~s', $html, $match)) {
-            return $html;
-        }
-        $content = $this->inlineSteps($a, $b);
-
-        return str_replace($match[0], $match[1] . $content . $match[3], $html);
-    }
-
-    /**
-     * blockStep diff rendering step.
-     *
-     * @phpstan-param Step $step
-     *
-     * @param array<mixed> $step
-     * @param bool $inner
-     */
-    private function blockStep(array $step, bool $inner = false): string
-    {
-        if ($step['kind'] === 'old') {
-            return $this->markup->mark('old', $this->fragment($step['old'], true, inner: $inner), true);
-        }
-        if ($step['kind'] === 'new') {
-            return $this->markup->mark('new', $this->fragment($step['next'], inner: $inner), true);
-        }
-        $old = $step['old'];
-        $next = $step['next'];
-        $before = $this->fragment($old, true, inner: $inner);
-        $after = $this->fragment($next, inner: $inner);
-        if ($step['kind'] === 'same' && $this->markup->inert($before) === $this->markup->inert($after)) {
-            return $after;
-        }
-        if ($step['kind'] === 'same' && $this->markup->inert($this->fragment($old, false, true, $inner)) === $this->markup->inert($after)) {
-            return $after;
-        }
-
-        return $this->pairedBlock($old, $next, $before, $after);
-    }
-
-    /**
-     * pairedBlock diff rendering step.
-     *
-     * @phpstan-param DiffNode $next
-     * @phpstan-param DiffNode $old
-     *
-     * @param array<mixed> $old
-     * @param array<mixed> $next
-     * @param string $before
-     * @param string $after
-     */
-    private function pairedBlock(array $old, array $next, string $before, string $after): string
-    {
-        if (
-            in_array($next['type'], ['paragraph', 'heading', 'cell_paragraph'], true)
-            && isset($old['children'], $next['children'])
-        ) {
-            if (str_starts_with($after, '<figure') || str_starts_with($after, '<img')) {
-                return self::equal($old['children'], $next['children'])
-                    ? $this->captionDiff($after, $old, $next) : $this->markup->replaced($before, $after);
-            }
-
-            $body = $this->markup->replaceText($after, $this->inlineSteps($old['children'], $next['children']));
-
-            return $this->captionDiff($body, $old, $next);
-        }
-        if ($next['type'] === 'block_quote') {
-            return $this->captionDiff($this->quoteDiff($old, $next, $after), $old, $next);
-        }
-        if ($next['type'] === 'list') {
-            return $this->listDiff($old, $next, $after);
-        }
-        if ($next['type'] === 'table') {
-            return $this->captionDiff($this->tableDiff($old, $next, $after), $old, $next);
-        }
-        if ($next['type'] === 'definition_list') {
-            return $this->definitionDiff($old, $next, $after);
-        }
-
-        return $this->markup->replaced($before, $after);
-    }
-
-    /**
-     * quoteDiff diff rendering step.
-     *
-     * @phpstan-param DiffNode $next
-     * @phpstan-param DiffNode $old
-     *
-     * @param array<mixed> $old
-     * @param array<mixed> $next
-     * @param string $html
-     */
-    private function quoteDiff(array $old, array $next, string $html): string
-    {
-        $a = $old['children'] ?? [];
-        $b = $next['children'] ?? [];
-        if (
-            count($a) === 1 && count($b) === 1 && $a[0]['type'] === 'paragraph' && $b[0]['type'] === 'paragraph'
-            && !str_contains($html, "\n")
-        ) {
-            return $this->markup->replaceText($html, $this->inlineSteps($a[0]['children'] ?? [], $b[0]['children'] ?? []));
-        }
-        $start = strpos($html, '<blockquote');
-        $open = $start === false ? false : strpos($html, '>', $start);
-        $close = strrpos($html, '</blockquote>');
-        if ($open === false || $close === false) {
-            return $html;
-        }
-        $body = $this->blockSteps($a, $b);
-        preg_match('/(?:^|\n)( *)$/', substr($html, 0, $start), $indent);
-        $level = intdiv(strlen($indent[1] ?? ''), 2);
-        $inner = $body === '' ? "\n" : "\n" . $this->markup->indent($body, $level + 1) . "\n" . str_repeat('  ', $level);
-
-        return substr($html, 0, $open + 1) . $inner . substr($html, $close);
-    }
-
-    /**
-     * itemHtml diff rendering step.
-     *
-     * @phpstan-param DiffNode $item
-     * @phpstan-param DiffNode $list
-     *
-     * @param array<mixed> $list
-     * @param array<mixed> $item
-     * @param bool $deleted
-     * @param bool $oldLive
-     */
-    private function itemHtml(array $list, array $item, bool $deleted, bool $oldLive = false): string
-    {
-        $list['children'] = [$item];
-        $html = $this->fragment($list, $deleted, $oldLive);
-        $start = strpos($html, '<li');
-        $end = strrpos($html, '</li>');
-
-        return $start === false || $end === false ? '' : $this->markup->indent(substr($html, $start, $end + 5 - $start), -1);
-    }
-
-    /**
-     * listDiff diff rendering step.
-     *
-     * @phpstan-param DiffNode $next
-     * @phpstan-param DiffNode $old
-     *
-     * @param array<mixed> $old
-     * @param array<mixed> $next
-     * @param string $html
-     */
-    private function listDiff(array $old, array $next, string $html): string
-    {
-        $out = [];
-        $ordered = ($next['marker']['kind'] ?? '') === 'ordered';
-        $ordinal = $next['marker']['start'] ?? 1;
-        $removed = false;
-        foreach (self::align($old['children'] ?? [], $next['children'] ?? []) as $step) {
-            $item = $this->listItemStep($step, $old, $next);
-            $removed = $removed || !isset($step['next']);
-            $out[] = $ordered && $removed && isset($step['next']) ? $this->markup->liveOrdinal($item, $ordinal) : $item;
-            $ordinal += isset($step['next']) ? 1 : 0;
-        }
-        $first = strpos($html, '<li');
-        $end = strrpos($html, '</li>');
-        if ($first === false || $end === false) {
-            return $html;
-        }
-        $head = strrpos(substr($html, 0, $first), "\n");
-        $head = $head === false ? $first : $head + 1;
-
-        return substr($html, 0, $head) . implode("\n", array_map(fn (string $item): string => $this->markup->indent($item, 1), $out))
-            . substr($html, $end + 5);
-    }
-
-    /**
-     * Render one structural list item while keeping its li element.
-     *
-     * @phpstan-param Step $step
-     * @phpstan-param DiffNode $old
-     * @phpstan-param DiffNode $next
-     *
-     * @param array<mixed> $step
-     * @param array<mixed> $old
-     * @param array<mixed> $next
-     */
-    private function listItemStep(array $step, array $old, array $next): string
-    {
-        $kind = $step['kind'];
-        $before = isset($step['old']) ? $this->itemHtml($old, $step['old'], true) : '';
-        $after = isset($step['next']) ? $this->itemHtml($next, $step['next'], false) : '';
-        if ($kind === 'old' || $kind === 'new') {
-            $target = $kind === 'old' ? $before : $after;
-
-            return $this->markup->withInside($target, $this->markup->mark($kind, $this->markup->inside($target)));
-        }
-        $live = $step['kind'] === 'same' ? $this->itemHtml($old, $step['old'], false, true) : null;
-        if ($live !== null && $this->markup->inert($live) === $this->markup->inert($after)) {
-            return $after;
-        }
-        $left = $step['old']['children'] ?? [];
-        $right = $step['next']['children'] ?? [];
-        $task = isset($step['next']['task']);
-        if (count($left) > 1 || count($right) > 1) {
-            return $this->nestedItem($left, $right, $after, $task);
-        }
-        $a = $left[0] ?? null;
-        $b = $right[0] ?? null;
-        if ($a !== null && $b !== null && $a['type'] === 'paragraph' && $b['type'] === 'paragraph') {
-            return $this->markup->replaceItemText($after, $this->inlineSteps($a['children'] ?? [], $b['children'] ?? []), $task);
-        }
-
-        return $this->markup->pairInside($before, $after);
-    }
-
-    /**
-     * C2-H-220: a paired item with more than one block aligns its blocks, in the after item's `li`.
-     *
-     * @param list<DiffNode> $a
-     * @param list<DiffNode> $b
-     * @param string $after
-     * @param bool $task
-     */
-    private function nestedItem(array $a, array $b, string $after, bool $task): string
-    {
-        $content = $this->blockSteps($a, $b);
-        if (!str_contains($after, '<p')) {
-            $content = preg_replace('~^<p\b[^>]*>(.*?)</p>~s', '$1', $content) ?? $content;
-        }
-        if ($task && preg_match('/<input\b[^>]*>/', $after, $control)) {
-            $at = str_starts_with($content, '<p') ? (int)strpos($content, '>') + 1 : 0;
-            $content = substr($content, 0, $at) . $control[0] . ' ' . substr($content, $at);
-        }
-
-        // As render() lays out an item holding blocks: the lead where render puts it, the closing tag on its own line.
-        $content = $this->markup->indent($content, 1);
-
-        return $this->markup->withInside($after, (preg_match('~^<li\b[^>]*>\n~', $after) ? "\n" . $content : ltrim($content, ' ')) . "\n");
-    }
-
-    /**
-     * rowHtml diff rendering step.
-     *
-     * @phpstan-param DiffNode $table
-     *
-     * @param array<mixed> $table
-     * @param string $type
-     * @param bool $deleted
-     * @param bool $oldLive
-     *
-     * @return list<string>
-     */
-    private function tableRows(array $table, string $type, bool $deleted, bool $oldLive = false): array
-    {
-        $html = $this->fragment($table, $deleted, $oldLive);
-        $tag = match ($type) {
-            'table_head' => 'thead', 'table_foot' => 'tfoot', default => 'tbody',
-        };
-        $sectionStart = strpos($html, '<' . $tag);
-        if ($sectionStart === false) {
-            return [];
-        }
-        $openingEnd = strpos($html, '>', $sectionStart);
-        $sectionEnd = $openingEnd === false ? false : strpos($html, '</' . $tag . '>', $openingEnd);
-        if ($openingEnd === false || $sectionEnd === false) {
-            return [];
-        }
-        $rows = [];
-        $at = $openingEnd + 1;
-        while (($start = strpos($html, '<tr', $at)) !== false && $start < $sectionEnd) {
-            $end = strpos($html, '</tr>', $start);
-            if ($end === false || $end > $sectionEnd) {
-                break;
-            }
-            $rows[] = substr($html, $start, $end + 5 - $start);
-            $at = $end + 5;
-        }
-
-        return $rows;
-    }
-
-    /**
-     * tableDiff diff rendering step.
-     *
-     * @phpstan-param DiffNode $next
-     * @phpstan-param DiffNode $old
-     *
-     * @param array<mixed> $old
-     * @param array<mixed> $next
-     * @param string $html
-     */
-    private function tableDiff(array $old, array $next, string $html): string
-    {
-        foreach (['table_head' => 'thead', 'table_body' => 'tbody', 'table_foot' => 'tfoot'] as $type => $tag) {
-            $a = $this->group($old, $type);
-            $b = $this->group($next, $type);
-            if ($a === null && $b === null) {
-                continue;
-            }
-            $rows = $this->alignedTableRows($old, $next, $a, $b, $type);
-            $replacement = '<' . $tag . ">\n" . implode("\n", array_map(
-                fn (string $row): string => $this->markup->indent($row, 2),
-                $rows,
-            )) . "\n  </" . $tag . '>';
-            $html = $b !== null ? $this->markup->replaceFirst('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $html, $replacement)
-                : $this->insertTableGroup($html, $type, $replacement);
-        }
-
-        return $html;
-    }
-
-    /**
-     * @phpstan-param DiffNode $old
-     * @phpstan-param DiffNode $next
-     * @phpstan-param DiffNode|null $a
-     * @phpstan-param DiffNode|null $b
-     *
-     * @param array<mixed> $old
-     * @param array<mixed> $next
-     * @param array<mixed>|null $a
-     * @param array<mixed>|null $b
-     * @param string $type
-     *
-     * @return list<string>
-     */
-    private function alignedTableRows(array $old, array $next, ?array $a, ?array $b, string $type): array
-    {
-        $oldRows = $a === null ? [] : $this->tableRows($old, $type, true);
-        $liveOldRows = $a === null ? [] : $this->tableRows($old, $type, false, true);
-        $nextRows = $b === null ? [] : $this->tableRows($next, $type, false);
-        $rows = [];
-        $oldIndex = 0;
-        $nextIndex = 0;
-        foreach (self::align($a['children'] ?? [], $b['children'] ?? []) as $step) {
-            if (($step['old']['type'] ?? null) !== 'table_row' && ($step['next']['type'] ?? null) !== 'table_row') {
-                continue;
-            }
-            $rows[] = $this->rowStep($step, $oldRows, $liveOldRows, $nextRows, $oldIndex, $nextIndex);
-            $oldIndex += ($step['old']['type'] ?? null) === 'table_row' ? 1 : 0;
-            $nextIndex += ($step['next']['type'] ?? null) === 'table_row' ? 1 : 0;
-        }
-
-        return $rows;
-    }
-
-    private function insertTableGroup(string $html, string $type, string $replacement): string
-    {
-        $anchor = $type === 'table_head' ? '~<(?:tbody|tfoot)\b~' : ($type === 'table_body' ? '~<tfoot\b~' : '~</table>~');
-        $at = preg_match($anchor, $html, $found, PREG_OFFSET_CAPTURE) ? $found[0][1] : strpos($html, '</table>');
-        if ($at === false) {
-            return $html;
-        }
-        $line = strrpos(substr($html, 0, $at), "\n");
-        $line = $line === false ? 0 : $line + 1;
-        if (trim(substr($html, $line, $at - $line)) === '') {
-            $at = $line;
-        }
-
-        return substr($html, 0, $at) . '  ' . $replacement . "\n" . substr($html, $at);
-    }
-
-    /**
-     * group diff rendering step.
-     *
-     * @phpstan-param DiffNode $table
-     *
-     * @phpstan-return DiffNode|null
-     *
-     * @param array<mixed> $table
-     * @param string $type
-     *
-     * @return array<mixed>|null
-     */
-    private function group(array $table, string $type): ?array
-    {
-        foreach ($table['children'] ?? [] as $child) {
-            if ($child['type'] === $type) {
-                return $child;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * rowStep diff rendering step.
-     *
-     * @phpstan-param Step $step
-     *
-     * @param array<mixed> $step
-     * @param list<string> $oldRows
-     * @param list<string> $liveOldRows
-     * @param list<string> $nextRows
-     * @param int $oldIndex
-     * @param int $nextIndex
-     */
-    private function rowStep(array $step, array $oldRows, array $liveOldRows, array $nextRows, int $oldIndex, int $nextIndex): string
-    {
-        $before = ($step['old']['type'] ?? null) === 'table_row' ? ($oldRows[$oldIndex] ?? '') : '';
-        $after = ($step['next']['type'] ?? null) === 'table_row' ? ($nextRows[$nextIndex] ?? '') : '';
-        if (
-            $step['kind'] === 'same' && ($this->markup->inert($before) === $this->markup->inert($after)
-            || $this->markup->inert($liveOldRows[$oldIndex] ?? '') === $this->markup->inert($after))
-        ) {
-            return $after;
-        }
-        if (isset($step['old'], $step['next'])) {
-            return $this->pairedRow($step['old'], $step['next'], $before, $after);
-        }
-        $kind = $step['kind'];
-        $target = $kind === 'old' ? $before : $after;
-
-        return preg_replace_callback(
-            '~(<t[dh]\\b[^>]*>)(.*?)(</t[dh]>)~s',
-            fn (array $m): string => $m[1] . $this->markup->mark($kind, $m[2]) . $m[3],
-            $target,
-        ) ?? $target;
-    }
-
-    /**
-     * pairedRow diff rendering step.
-     *
-     * @phpstan-param DiffNode $next
-     * @phpstan-param DiffNode $old
-     *
-     * @param array<mixed> $old
-     * @param array<mixed> $next
-     * @param string $before
-     * @param string $after
-     */
-    private function pairedRow(array $old, array $next, string $before, string $after): string
-    {
-        preg_match_all('~<t[dh]\\b[^>]*>.*?</t[dh]>~s', $before, $oldTags);
-        preg_match_all('~<t[dh]\\b[^>]*>.*?</t[dh]>~s', $after, $nextTags);
-        $a = array_values(array_filter($old['children'] ?? [], static fn (array $cell): bool => !isset($cell['span'])));
-        $b = array_values(array_filter($next['children'] ?? [], static fn (array $cell): bool => !isset($cell['span'])));
-        if (count($a) !== count($oldTags[0]) || count($b) !== count($nextTags[0])) {
-            return $after;
-        }
-        $parts = [];
-        $oi = $ni = 0;
-        foreach (self::align($a, $b) as $step) {
-            $left = isset($step['old']) ? $oldTags[0][$oi++] : '';
-            $right = isset($step['next']) ? $nextTags[0][$ni++] : '';
-            $parts[] = $this->cellStep($step, $left, $right);
-        }
-        $start = strpos($after, '<td');
-        if ($start === false) {
-            $start = strpos($after, '<th');
-        }
-        $lastTag = end($nextTags[0]);
-        $end = $lastTag === false ? false : strrpos($after, $lastTag);
-
-        return $start === false || $end === false ? $after
-            : substr($after, 0, $start) . implode('', $parts) . substr($after, $end + strlen($lastTag));
-    }
-
-    /**
-     * Mark a table cell's content while retaining its required cell element.
-     *
-     * @phpstan-param Step $step
-     *
-     * @param array<mixed> $step
-     * @param string $left
-     * @param string $right
-     */
-    private function cellStep(array $step, string $left, string $right): string
-    {
-        if ($step['kind'] === 'old' || $step['kind'] === 'new') {
-            $target = $step['kind'] === 'old' ? $left : $right;
-
-            return $this->markup->withInside($target, $this->markup->mark($step['kind'], $this->markup->inside($target)));
-        }
-        if ($step['kind'] === 'same' && $this->markup->inert($left) === $this->markup->inert($right)) {
-            return $right;
-        }
-        $oldText = $step['old']['children'][0]['children'] ?? null;
-        $newText = $step['next']['children'][0]['children'] ?? null;
-
-        return $oldText !== null && $newText !== null
-            ? $this->markup->withInside($right, $this->inlineSteps($oldText, $newText))
-            : $this->markup->withInside($left, $this->markup->mark('old', $this->markup->inside($left)));
-    }
-
-    /**
-     * definitionDiff diff rendering step.
-     *
-     * @phpstan-param DiffNode $next
-     * @phpstan-param DiffNode $old
-     *
-     * @param array<mixed> $old
-     * @param array<mixed> $next
-     * @param string $html
-     */
-    private function definitionDiff(array $old, array $next, string $html): string
-    {
-        $items = [];
-        foreach (self::align($old['children'] ?? [], $next['children'] ?? []) as $step) {
-            $items[] = $this->definitionStep($step, $old, $next);
-        }
-
-        return $this->markup->withInside($html, "\n  " . implode("\n  ", $items) . "\n");
-    }
-
-    /**
-     * definitionStep diff rendering step.
-     *
-     * @phpstan-param DiffNode $next
-     * @phpstan-param DiffNode $old
-     * @phpstan-param Step $step
-     *
-     * @param array<mixed> $step
-     * @param array<mixed> $old
-     * @param array<mixed> $next
-     */
-    private function definitionStep(array $step, array $old, array $next): string
-    {
-        $a = $step['old'] ?? null;
-        $b = $step['next'] ?? null;
-        $before = $a === null ? '' : $this->definitionElement($old, $a, true);
-        $after = $b === null ? '' : $this->definitionElement($next, $b, false);
-        if ($step['kind'] === 'old' || $step['kind'] === 'new') {
-            $target = $step['kind'] === 'old' ? $before : $after;
-
-            return $this->markup->withInside($target, $this->markup->mark($step['kind'], $this->markup->inside($target)));
-        }
-        if ($step['kind'] === 'same' && $this->markup->inert($before) === $this->markup->inert($after)) {
-            return $after;
-        }
-        if ($a === null || $b === null) {
-            return $after;
-        }
-
-        return $this->pairedDefinition($a, $b, $before, $after);
-    }
-
-    /**
-     * Compare the text slot of corresponding definition elements.
-     *
-     * @phpstan-param DiffNode $a
-     * @phpstan-param DiffNode $b
-     *
-     * @param array<mixed> $a
-     * @param array<mixed> $b
-     * @param string $before
-     * @param string $after
-     */
-    private function pairedDefinition(array $a, array $b, string $before, string $after): string
-    {
-        $left = $a['type'] === 'definition_term' ? ($a['children'] ?? []) : ($a['children'][0]['children'] ?? null);
-        $right = $b['type'] === 'definition_term' ? ($b['children'] ?? []) : ($b['children'][0]['children'] ?? null);
-
-        return $left !== null && $right !== null && !str_contains($after, '<p')
-            ? $this->markup->withInside($after, $this->inlineSteps($left, $right))
-            : $this->markup->pairInside($before, $after);
-    }
-
-    /**
-     * definitionElement diff rendering step.
-     *
-     * @phpstan-param DiffNode $child
-     * @phpstan-param DiffNode $list
-     *
-     * @param array<mixed> $list
-     * @param array<mixed> $child
-     * @param bool $deleted
-     */
-    private function definitionElement(array $list, array $child, bool $deleted): string
-    {
-        $list['children'] = [$child];
-        $html = $this->fragment($list, $deleted);
-        $tag = $child['type'] === 'definition_term' ? 'dt' : 'dd';
-
-        return preg_match('~<' . $tag . '\\b[^>]*>.*?</' . $tag . '>~s', $html, $match) ? $match[0] : '';
     }
 
     private function reconcile(string $html, string $canonical): string
