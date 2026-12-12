@@ -471,6 +471,11 @@ final class DiffRenderer
 
     private function textDiff(string $old, string $next): string
     {
+        // A disjoint word has no text token to align with the new value.
+        if ($old !== '' && preg_match('/^[\p{L}\p{N}\p{M}]+$/uD', $old) === 1 && !str_contains($next, $old)) {
+            return $this->markup->mark('old', $this->inlineFragment(['type' => 'text', 'value' => $old], true))
+                . $this->markup->mark('new', $this->inlineFragment(['type' => 'text', 'value' => $next]));
+        }
         $out = '';
         $removed = '';
         $added = '';
