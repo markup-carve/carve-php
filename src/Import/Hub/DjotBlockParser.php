@@ -13,8 +13,10 @@ use Djot\Node\Block\Heading;
 use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\RawBlock;
 use Djot\Node\Document;
+use Djot\Node\Inline\EscapedText;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
+use Djot\Node\Inline\Text;
 use Djot\Node\Node;
 use Djot\Parser\BlockParser;
 use Djot\Parser\ReferenceDefinition;
@@ -611,7 +613,30 @@ final class DjotBlockParser extends BlockParser
             return null;
         }
 
-        return [$key, $node->getReferenceLabel() === ''];
+        $collapsed = $node->getReferenceLabel() === '';
+
+        return [$collapsed && $node instanceof Link ? $this->escapedCollapsedKey($node, $key) : $key, $collapsed];
+    }
+
+    /**
+     * The Djot library drops escapes from a collapsed label's key. Carve keeps them in the key.
+     */
+    private function escapedCollapsedKey(Link $node, string $key): string
+    {
+        $source = '';
+        $escaped = false;
+        foreach ($node->getChildren() as $child) {
+            if (!$child instanceof Text && !$child instanceof EscapedText) {
+                return $key;
+            }
+            if ($child instanceof EscapedText) {
+                $source .= '\\';
+                $escaped = true;
+            }
+            $source .= $child->getContent();
+        }
+
+        return $escaped && preg_replace('/\\\\(.)/u', '$1', $source) === $key ? $source : $key;
     }
 
     /**

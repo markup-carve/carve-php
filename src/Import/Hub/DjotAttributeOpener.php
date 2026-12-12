@@ -65,7 +65,7 @@ final class DjotAttributeOpener
     /**
      * A percent sign inside an id refuses the whole attribute run in djot.js.
      */
-    public static function percentInId(string $line): bool
+    public function percentInId(string $line): bool
     {
         if (($line[0] ?? '') !== '{') {
             return false;

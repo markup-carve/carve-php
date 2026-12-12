@@ -645,7 +645,7 @@ trait DjotBlockDefinitions
     {
         $this->refusedRun = null;
         $line = $lines[$start];
-        if (DjotAttributeOpener::percentInId($line)) {
+        if ((new DjotAttributeOpener())->percentInId($line)) {
             $this->refusedRun = [$start, 1];
 
             return null;
