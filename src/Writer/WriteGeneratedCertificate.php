@@ -86,9 +86,51 @@ trait WriteGeneratedCertificate
         ) {
             return null;
         }
+        if (
+            $first[1] === $first[3] && $first[4] === []
+            && $this->quotesOnlyGeneratedWrite($tree, $first[1], $result->source)
+        ) {
+            return $result;
+        }
 
         return $this->readsBack($result->source, $this->trimmedPrint($tree, $layout, $options), $options)
             ? $result : null;
+    }
+
+    /**
+     * The decided local escapes are exactly text quotes, with no other backslash in the source. Quote escaping is
+     * intrinsic to the text's spelling and cannot be removed by a later block or inline repair round.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param array<string, array<int, true>> $escapes
+     * @param string $source
+     */
+    private function quotesOnlyGeneratedWrite(Node $tree, array $escapes, string $source): bool
+    {
+        $count = 0;
+        foreach ($escapes as $path => $offsets) {
+            if (!str_starts_with($path, '/')) {
+                return false;
+            }
+            $at = $tree;
+            foreach (explode('/', substr($path, 1)) as $part) {
+                $at = $this->nodeRead->step($at, $part);
+                if ($at === null) {
+                    return false;
+                }
+            }
+            if (!$at instanceof Text) {
+                return false;
+            }
+            foreach (array_keys($offsets) as $offset) {
+                if (($at->value[$offset] ?? null) !== '"') {
+                    return false;
+                }
+                $count++;
+            }
+        }
+
+        return $count > 0 && substr_count($source, '\\') === $count;
     }
 
     /**

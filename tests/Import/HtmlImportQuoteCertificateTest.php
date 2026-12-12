@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Quoted text in imported paragraphs and tables keeps the writer's canonical spelling.
+ */
+final class HtmlImportQuoteCertificateTest extends TestCase
+{
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function sources(): iterable
+    {
+        yield 'paragraph' => [
+            '<p>The section "Library" and "Commands".</p>',
+            "The section \\\"Library\\\" and \\\"Commands\\\".\n",
+        ];
+
+        yield 'table' => [
+            '<table><tr><th>Title</th></tr><tr><td>The "Library" command</td></tr></table>',
+            "|= Title |\n| The \\\"Library\\\" command |\n",
+        ];
+    }
+
+    #[DataProvider('sources')]
+    public function testCanonicalSource(string $html, string $expected): void
+    {
+        self::assertSame($expected, Carve::importDocument($html)->source);
+    }
+}
