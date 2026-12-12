@@ -659,6 +659,22 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertStringNotContainsString('![](x)', HtmlImporter::import($html)->source);
     }
 
+    public function testMathAnnotationHtmlIntegrationReturnsToMathAfterClose(): void
+    {
+        $html = '<table><tr><td><math><annotation-xml encoding="text/html"><table></table>'
+            . '</annotation-xml><image src=x></math></td></tr></table>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![](x)', HtmlImporter::import($html)->source);
+    }
+
+    public function testMathTextForeignExceptionsPreserveImages(): void
+    {
+        foreach (['mglyph', 'malignmark'] as $element) {
+            $html = '<table><math><mtext><' . $element . '><image src=x></' . $element . '></mtext></math></table>';
+            self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        }
+    }
+
     public function testIgnoredCaptionEndKeepsMathContext(): void
     {
         $html = '<table><caption><td><math></caption><image src=new alt=k>';

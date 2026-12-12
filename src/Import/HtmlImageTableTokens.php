@@ -78,6 +78,11 @@ final class HtmlImageTableTokens
      */
     private array $integrationPositions = [];
 
+    /**
+     * @var list<int>
+     */
+    private array $mathExceptionPositions = [];
+
     public function forLocations(string $html, bool $legacyParser): string
     {
         return $legacyParser || !HtmlParser::html5() ? $html : $this->normalize($html);
@@ -93,6 +98,7 @@ final class HtmlImageTableTokens
         $this->foreignNamespaces = [];
         $this->integrationCount = 0;
         $this->integrationPositions = [];
+        $this->mathExceptionPositions = [];
         if (stripos($html, '<image') === false) {
             return $html;
         }
@@ -134,10 +140,10 @@ final class HtmlImageTableTokens
                     $out .= substr($html, $copied, $lt - $copied) . '<img  ';
                     $copied = $lt + 6;
                 }
-                $foreignTag = $this->inForeign() || $tag === 'svg' || $tag === 'math';
+                $foreignTag = $this->inForeign() || $tag === 'svg' || $tag === 'math' || $this->mathTextException($tag);
                 $void = in_array($tag, self::VOID_TAGS, true) && !($tag === 'image' && $foreignTag);
                 if (!$void && !($foreignTag && $this->selfClosingForeign($match[0], $tag))) {
-                    $this->push($tag);
+                    $this->push($tag, $match[0]);
                 }
                 if ($tag === 'plaintext' && $htmlContext) {
                     break;
@@ -218,7 +224,7 @@ final class HtmlImageTableTokens
             return;
         }
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
-            if ($tag === 'math' && $i < count($this->stack) - 1 && $this->isIntegrationTag($this->stack[$i])) {
+            if ($tag === 'math' && $i < count($this->stack) - 1 && in_array($i, $this->integrationPositions, true)) {
                 return;
             }
             if ($this->stack[$i] === 'table' && !in_array($tag, ['table', 'foreignobject', 'svg', 'math'], true)) {
@@ -350,7 +356,8 @@ final class HtmlImageTableTokens
         if ($this->foreignCount === 0) {
             return false;
         }
-        $root = max($this->lastPosition('svg') ?? -1, $this->lastPosition('math') ?? -1);
+        $exception = $this->mathExceptionPositions === [] ? -1 : $this->mathExceptionPositions[count($this->mathExceptionPositions) - 1];
+        $root = max($this->lastPosition('svg') ?? -1, $this->lastPosition('math') ?? -1, $exception);
         $integration = $this->integrationPositions === [] ? -1 : $this->integrationPositions[count($this->integrationPositions) - 1];
 
         return $integration <= $root;
@@ -379,8 +386,11 @@ final class HtmlImageTableTokens
         }
     }
 
-    private function push(string $tag): void
+    private function push(string $tag, string $source = ''): void
     {
+        if ($this->mathTextException($tag)) {
+            $this->mathExceptionPositions[] = count($this->stack);
+        }
         if ($tag === 'table') {
             ++$this->tableCount;
         }
@@ -388,7 +398,7 @@ final class HtmlImageTableTokens
             $namespace = $this->inForeign() ? $this->foreignNamespaces[count($this->foreignNamespaces) - 1] : $tag;
             $this->foreignNamespaces[] = $namespace;
             ++$this->foreignCount;
-        } elseif ($this->isIntegrationTag($tag)) {
+        } elseif ($this->isIntegrationTag($tag, $source)) {
             ++$this->integrationCount;
             $this->integrationPositions[] = count($this->stack);
         }
@@ -414,6 +424,12 @@ final class HtmlImageTableTokens
             if ($tag === 'table') {
                 --$this->tableCount;
             }
+            if (
+                $this->mathExceptionPositions !== []
+                && $this->mathExceptionPositions[count($this->mathExceptionPositions) - 1] === $size - 1
+            ) {
+                array_pop($this->mathExceptionPositions);
+            }
             if ($tag === 'svg' || $tag === 'math') {
                 --$this->foreignCount;
                 array_pop($this->foreignNamespaces);
@@ -427,12 +443,44 @@ final class HtmlImageTableTokens
         }
     }
 
-    private function isIntegrationTag(string $tag): bool
+    private function isIntegrationTag(string $tag, string $source = ''): bool
     {
         $namespace = $this->foreignNamespaces === [] ? null : $this->foreignNamespaces[count($this->foreignNamespaces) - 1];
 
         return ($namespace === 'svg' && in_array($tag, ['foreignobject', 'title', 'desc'], true))
-            || ($namespace === 'math' && in_array($tag, self::MATH_TEXT_INTEGRATION, true));
+            || ($namespace === 'math' && (in_array($tag, self::MATH_TEXT_INTEGRATION, true)
+                || ($tag === 'annotation-xml' && $this->htmlAnnotationEncoding($source))));
+    }
+
+    private function mathTextException(string $tag): bool
+    {
+        if (!in_array($tag, ['mglyph', 'malignmark'], true) || $this->integrationPositions === []) {
+            return false;
+        }
+        $position = $this->integrationPositions[count($this->integrationPositions) - 1];
+
+        return in_array($this->stack[$position] ?? '', self::MATH_TEXT_INTEGRATION, true)
+            && ($this->foreignNamespaces[count($this->foreignNamespaces) - 1] ?? null) === 'math';
+    }
+
+    private function htmlAnnotationEncoding(string $source): bool
+    {
+        preg_match_all(
+            '~[ \t\n\f\r]+([^ \t\n\f\r=/>]+)(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"([^"]*)"|\'([^\']*)\'|([^ \t\n\f\r>]*)))?~',
+            $source,
+            $attributes,
+            PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL,
+        );
+        foreach ($attributes as $attribute) {
+            if (strtolower($attribute[1]) !== 'encoding') {
+                continue;
+            }
+            $value = strtolower($attribute[2] ?? $attribute[3] ?? $attribute[4] ?? '');
+
+            return in_array($value, ['text/html', 'application/xhtml+xml'], true);
+        }
+
+        return false;
     }
 
     private function selfClosingForeign(string $source, string $tag): bool
