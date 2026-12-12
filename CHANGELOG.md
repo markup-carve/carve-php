@@ -9,6 +9,8 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-12
+
 ### Breaking
 
 - `carve import` no longer refuses a file for a `field-unspellable` or `structure-unspellable` loss: it writes the nearest source, reports the loss on standard error and exits 0. Only a `writer-refused` loss still fails without `--strict-losses`; pipelines that relied on exit 1 pass `--strict-losses` (C2-T-034, markup-carve/carve#7524, #6895).
