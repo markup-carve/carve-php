@@ -9,10 +9,30 @@ use SplPriorityQueue;
 /**
  * Explicit source anchors available to parser-created anchor clones.
  *
+ * @phpstan-import-type TextIndex from \MarkupCarve\Carve\Import\SourceLocations
+ *
  * @internal
  */
 final class SourceAnchorMatches
 {
+    /**
+     * @phpstan-var TextIndex|null
+     *
+     * @var array{byText: array<string, array{ranges: list<array{int, int}>, next: int}>,
+     *     all: array{ranges: list<array{int, int, string}>, next: int}}|null
+     */
+    private ?array $fosteredIndex = null;
+
+    /**
+     * @var list<array{start: int, close: bool}>
+     */
+    private array $tableTokens = [];
+
+    /**
+     * @var array<string, list<array{start: int, end: int}>>
+     */
+    private array $sourceCloses = [];
+
     /**
      * Original source anchors.
      *
@@ -113,6 +133,7 @@ final class SourceAnchorMatches
         if ($this->clones === []) {
             return;
         }
+        $this->indexSource($html);
         $queries = [];
         foreach ($this->clones as $clone) {
             $position = $this->firstSourcePosition($clone);
@@ -176,17 +197,17 @@ final class SourceAnchorMatches
             $parent = $clone['node']->parent;
             $end = $origin['end'];
             $nextOriginal = $this->nextOriginalStart($tagStarts, $position);
-            $tableLimit = $this->tableBoundary($html, $origin['start'], $position);
+            $tableLimit = $this->tableBoundary($origin['start'], $position, strlen($html));
             $limit = $tableLimit ?? $nextOriginal ?? strlen($html);
             $close = $this->firstDetachedClose($clone['node']->tag(), $position);
             if ($origin['fromParagraph']) {
-                $sourceClose = $this->firstSourceClose($html, $clone['node']->tag(), $position);
+                $sourceClose = $this->firstSourceClose($clone['node']->tag(), $position);
                 if ($sourceClose !== null && ($close === null || $sourceClose['start'] < $close['start'])) {
                     $close = $sourceClose;
                 }
             }
             if ($tableLimit !== null && ($close === null || $close['start'] >= $limit)) {
-                $close = $this->firstSourceClose($html, $clone['node']->tag(), $position);
+                $close = $this->firstSourceClose($clone['node']->tag(), $position);
             }
             if ($close !== null && $close['start'] < $limit) {
                 $end = $close['end'];
@@ -196,6 +217,7 @@ final class SourceAnchorMatches
                     $clone['node']->plain(),
                     $origin['end'],
                     $limit,
+                    $this->fosteredIndex,
                 );
                 $end = max($end, $textEnd ?? $end, min($this->lastElementEnd($clone['node']), $limit));
             }
@@ -246,40 +268,62 @@ final class SourceAnchorMatches
         return $starts[$left] ?? null;
     }
 
-    private function tableBoundary(string $html, int $originStart, int $position): ?int
+    private function tableBoundary(int $originStart, int $position, int $length): ?int
     {
-        $before = substr($html, 0, $originStart);
-        $opened = strripos($before, '<table');
-        $closed = strripos($before, '</table');
-        if ($opened === false || ($closed !== false && $closed > $opened)) {
+        $left = 0;
+        $right = count($this->tableTokens);
+        while ($left < $right) {
+            $middle = intdiv($left + $right, 2);
+            if ($this->tableTokens[$middle]['start'] < $originStart) {
+                $left = $middle + 1;
+            } else {
+                $right = $middle;
+            }
+        }
+        if ($left === 0 || $this->tableTokens[$left - 1]['close']) {
             return null;
         }
-        if (preg_match('~</?table(?=[\s/>])[^>]*>~i', $html, $match, PREG_OFFSET_CAPTURE, $position) !== 1) {
-            return strlen($html);
+        while (isset($this->tableTokens[$left]) && $this->tableTokens[$left]['start'] < $position) {
+            $left++;
         }
 
-        return $match[0][1];
+        return $this->tableTokens[$left]['start'] ?? $length;
     }
 
     /**
      * @return array{start: int, end: int}|null
      */
-    private function firstSourceClose(string $html, string $tag, int $position): ?array
+    private function firstSourceClose(string $tag, int $position): ?array
     {
-        if (
-            preg_match(
-                '~</' . preg_quote($tag, '~') . SourceLocations::RAW_CLOSER_TAIL . '~i',
-                $html,
-                $match,
-                PREG_OFFSET_CAPTURE,
-                $position,
-            ) !== 1
-        ) {
-            return null;
+        $closes = $this->sourceCloses[$tag] ?? [];
+        $left = 0;
+        $right = count($closes);
+        while ($left < $right) {
+            $middle = intdiv($left + $right, 2);
+            if ($closes[$middle]['start'] < $position) {
+                $left = $middle + 1;
+            } else {
+                $right = $middle;
+            }
         }
-        $start = $match[0][1];
 
-        return ['start' => $start, 'end' => $start + strlen($match[0][0])];
+        return $closes[$left] ?? null;
+    }
+
+    private function indexSource(string $html): void
+    {
+        preg_match_all('~' . SourceLocations::MARKUP_TOKEN . '~is', $html, $matches, PREG_OFFSET_CAPTURE);
+        foreach ($matches[0] as [$token, $start]) {
+            if (preg_match('~^</\s*([A-Za-z][A-Za-z0-9:-]*)~', $token, $tag) === 1) {
+                $name = strtolower($tag[1]);
+                $this->sourceCloses[$name][] = ['start' => $start, 'end' => $start + strlen($token)];
+                if ($name === 'table') {
+                    $this->tableTokens[] = ['start' => $start, 'close' => true];
+                }
+            } elseif (preg_match('~^<table(?=[\s/>])~i', $token) === 1) {
+                $this->tableTokens[] = ['start' => $start, 'close' => false];
+            }
+        }
     }
 
     private function lastElementEnd(HtmlNode $node): int
@@ -329,6 +373,9 @@ final class SourceAnchorMatches
     {
         $this->anchors = [];
         $this->clones = [];
+        $this->fosteredIndex = null;
+        $this->tableTokens = [];
+        $this->sourceCloses = [];
     }
 
     /**

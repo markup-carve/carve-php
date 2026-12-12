@@ -77,6 +77,18 @@ final class HtmlAdoptionRange7329Test extends TestCase
         self::assertContains(['a', 3, 36], $this->attributes($result->diagnostics));
     }
 
+    public function testCommentedCloserDoesNotClaimAdoptedAnchor(): void
+    {
+        $result = Carve::importDocument('<p><a onclick=x><div onclick=y>x<!-- </a> -->y</a>z</div>');
+        self::assertContains(['a', 3, 50], $this->attributes($result->diagnostics));
+    }
+
+    public function testCommentedTableCloserDoesNotBoundFosteredClone(): void
+    {
+        $result = Carve::importDocument('<table><tr><i onclick=x>x<td>n</td>y<!-- </table> --></tr></table>');
+        self::assertContains(['i', 11, 36], $this->attributes($result->diagnostics));
+    }
+
     /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
