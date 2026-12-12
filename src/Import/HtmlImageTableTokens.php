@@ -123,6 +123,9 @@ final class HtmlImageTableTokens
             return;
         }
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
+            if ($this->inForeign() && in_array($this->stack[$i], ['svg', 'math'], true) && $this->stack[$i] !== $tag) {
+                return;
+            }
             if ($this->stack[$i] === $tag) {
                 if ($tag === 'table' && $this->templateAbove($i)) {
                     return;

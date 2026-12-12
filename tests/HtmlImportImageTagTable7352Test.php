@@ -245,4 +245,11 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             HtmlImporter::import($html)->source,
         );
     }
+
+    public function testIgnoredHtmlEndTagDoesNotCloseSvg(): void
+    {
+        $html = '<table><form><svg></form><image href="x"></svg></table>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![', HtmlImporter::import($html)->source);
+    }
 }
