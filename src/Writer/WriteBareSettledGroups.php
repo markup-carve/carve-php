@@ -141,11 +141,66 @@ trait WriteBareSettledGroups
             $parsed === null || $parsed !== $result->source || $result->diagnostics !== []
             || $ranges === null || count($ranges) < 2 || $this->localSpelling === null
             || $risk || $undecided || $depthCap || $pairs !== [] || $hasExtensions
+            || (str_contains($parsed, '%%') && $this->hasFenceCommentBoundary($tree))
         ) {
             return null;
         }
 
         return $this->certifiedLocalGroups($tree, $parsed, $ranges, $escapes);
+    }
+
+    /**
+     * A terminal fence needs its following comment while the writer chooses whether to close it (C2-W-123).
+     */
+    private function hasFenceCommentBoundary(AstNode $tree): bool
+    {
+        $pending = [$tree];
+        while (($node = array_pop($pending)) !== null) {
+            $children = array_values($this->nodeRead->childList($node));
+            foreach ($children as $index => $child) {
+                $next = $children[$index + 1] ?? null;
+                if (
+                    $next !== null && $this->nodeRead->kind($next) === NodeType::Comment
+                    && $this->nodeRead->form($next) !== 'block'
+                    && $this->isOpenFenceHost($child) && $this->terminalFence($child)
+                ) {
+                    return true;
+                }
+                $pending[] = $child;
+            }
+        }
+
+        return false;
+    }
+
+    private function isOpenFenceHost(AstNode $node): bool
+    {
+        return in_array($this->nodeRead->kind($node), [
+            NodeType::ListNode, NodeType::ListItem, NodeType::DefinitionList,
+            NodeType::DefinitionDescription, NodeType::Footnote,
+        ], true);
+    }
+
+    private function terminalFence(AstNode $node): bool
+    {
+        while (
+            in_array($this->nodeRead->kind($node), [
+                NodeType::ListNode, NodeType::ListItem, NodeType::DefinitionList,
+                NodeType::DefinitionDescription, NodeType::Footnote, NodeType::BlockQuote,
+                NodeType::Div, NodeType::Admonition, NodeType::Directive,
+                NodeType::FigureGroup, NodeType::LineBlock,
+            ], true)
+        ) {
+            $children = $this->nodeRead->childList($node);
+            $last = end($children);
+            if (!$last instanceof AstNode) {
+                return false;
+            }
+            $node = $last;
+        }
+
+        return in_array($this->nodeRead->kind($node), [NodeType::CodeBlock, NodeType::RawBlock], true)
+            || ($this->nodeRead->kind($node) === NodeType::Comment && $this->nodeRead->form($node) === 'block');
     }
 
     /**
