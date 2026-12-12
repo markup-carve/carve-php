@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Inline;
 
+use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -560,7 +561,8 @@ final class Finisher
             return self::$smartFields[$key];
         }
         $canonical = Tables::SMART_SOURCES[$kind] ?? $source;
-        $fields = [$kind, Tables::SMART_GLYPHS[$kind] ?? Tables::SMART_RUNS[$canonical][1] ?? '', $source];
+        $arrowSource = (new ArrowRuns())->canonicalSource(SmartPunctuationKind::tryFrom($kind));
+        $fields = [$kind, Tables::SMART_GLYPHS[$kind] ?? Tables::SMART_RUNS[$canonical][1] ?? '', $arrowSource ?? $source];
         if (strlen($source) <= 3) {
             self::$smartFields[$key] = $fields;
         }

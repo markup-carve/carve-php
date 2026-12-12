@@ -50,7 +50,10 @@ final class ArrowUpgrade
     private function nodes(array $nodes, ChildSlot $slot): array
     {
         foreach ($nodes as $node) {
-            if ($node instanceof SmartPunctuation && $node->source === '<->' && $node->pos !== null) {
+            if (
+                $node instanceof SmartPunctuation && $node->pos !== null
+                && substr($this->source, $node->pos->startOffset, $node->pos->endOffset - $node->pos->startOffset) === '<->'
+            ) {
                 $this->edits[] = [$node->pos->startOffset, $node->pos->endOffset, '<-->'];
             } elseif ($node instanceof Text && $node->pos !== null) {
                 $this->text($node->pos->startOffset, $node->pos->endOffset);

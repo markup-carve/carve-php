@@ -13,6 +13,19 @@ use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
  */
 final class ArrowRuns
 {
+    public function canonicalSource(?SmartPunctuationKind $kind): ?string
+    {
+        return match ($kind) {
+            SmartPunctuationKind::RightwardsArrow => '-->',
+            SmartPunctuationKind::LeftwardsArrow => '<--',
+            SmartPunctuationKind::LeftRightArrow => '<-->',
+            SmartPunctuationKind::RightwardsDoubleArrow => '==>',
+            SmartPunctuationKind::LeftwardsDoubleArrow => '<==',
+            SmartPunctuationKind::LeftRightDoubleArrow => '<==>',
+            default => null,
+        };
+    }
+
     /**
      * @return array{\MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind, int}|null
      */

@@ -29,6 +29,7 @@ final class ArrowRunRulingTest extends TestCase
     {
         foreach (['<->' => '<-->', '--->' => '-->', '<==>' => '<==>', '<=>' => '<==>'] as $source => $canonical) {
             $tree = Carve::parse($source);
+            self::assertStringContainsString('"source":"' . $canonical . '"', Carve::encodeTree($tree), $source);
             self::assertSame($canonical . "\n", Carve::write($tree), $source);
             $decoded = Carve::decodeTree(Carve::encodeTree($tree));
             self::assertSame($canonical . "\n", Carve::write($decoded), $source);

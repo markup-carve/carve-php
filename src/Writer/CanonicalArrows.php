@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\ChildSlot;
 use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
+use MarkupCarve\Carve\Inline\ArrowRuns;
 
 /**
  * @internal
@@ -24,15 +25,7 @@ final class CanonicalArrows
 
     public function source(?SmartPunctuationKind $kind, string $authored): string
     {
-        return match ($kind) {
-            SmartPunctuationKind::RightwardsArrow => '-->',
-            SmartPunctuationKind::LeftwardsArrow => '<--',
-            SmartPunctuationKind::LeftRightArrow => '<-->',
-            SmartPunctuationKind::RightwardsDoubleArrow => '==>',
-            SmartPunctuationKind::LeftwardsDoubleArrow => '<==',
-            SmartPunctuationKind::LeftRightDoubleArrow => '<==>',
-            default => $authored,
-        };
+        return (new ArrowRuns())->canonicalSource($kind) ?? $authored;
     }
 
     public function document(Document $document): Document
