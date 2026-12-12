@@ -25,4 +25,12 @@ final class DjotTaskColumn6992Test extends TestCase
 
         $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
+
+    public function testQuoteParagraphAfterNestedFenceStaysTogether(): void
+    {
+        $input = "- [ ] > - ```\n  >   code\n  >   ```\n  >\n  > p\nlazy\n";
+        $expected = "- [ ] > - ```\n  >   ```\n  >\n  > code\n  > p\n  > lazy\n";
+
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
 }

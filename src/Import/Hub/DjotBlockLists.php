@@ -184,6 +184,9 @@ trait DjotBlockLists
         [$view, $map, $original] = $split ?? [$lines, $lineMap, []];
         $consumed = parent::tryParseList($parent, $view, $start, $map);
         $this->restoreNestedItemOwnership($parent, $view, $start, $consumed);
+        if ($split !== null) {
+            (new DjotTaskQuoteParagraphs())->join($parent);
+        }
         $consumed = $this->keepNestedStartListTight($parent, $view, $start, $consumed, $marker);
 
         return $consumed !== null && $split !== null ? ($original[$consumed - 1] ?? $consumed - 1) + 1 : $consumed;
