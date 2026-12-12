@@ -170,6 +170,11 @@ trait DjotBlockDefinitions
         $definitionChildren = $definitions instanceof DefinitionList ? $definitions->getChildren() : [];
         $description = $definitionChildren[array_key_last($definitionChildren)] ?? null;
         $descriptionChildren = $description instanceof DefinitionDescription ? $description->getChildren() : [];
+        foreach ($descriptionChildren as $child) {
+            if ($child instanceof DefinitionList) {
+                return;
+            }
+        }
         $inner = $descriptionChildren[array_key_last($descriptionChildren)] ?? null;
         if ($description instanceof DefinitionDescription && $inner instanceof ListBlock) {
             $description->removeChild($inner);
@@ -187,6 +192,9 @@ trait DjotBlockDefinitions
     {
         $opener = $this->sourceLines[$lineMap[$start] ?? $start] ?? $lines[$start];
         if (preg_match('/^[ \t]*(?:[-+*]|[0-9]+[.)])[ \t]+/', $opener, $match) !== 1) {
+            return false;
+        }
+        if (preg_match('/:[ \t]+(?:[-+*]|[0-9]+[.)])[ \t]/', $opener) === 1) {
             return false;
         }
         $contentColumn = strlen($match[0]);
