@@ -126,9 +126,9 @@ trait WriteGeneratedCertificate
             || preg_match('/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/u', $value) === 1
             || $this->hasUnsafeGeneratedPlus($value)
             || str_contains($value, '--')
-            || str_contains($value, '......')
+            || str_contains($value, '....')
             || (str_contains($value, ':::') && substr_count($value, ':') > 3)
-            || preg_match('/\A(?:[-*] |\d+[.)])/', $value) === 1;
+            || preg_match('/\A(?:[-*] |\d+[.)] )/', $value) === 1;
     }
 
     /**
