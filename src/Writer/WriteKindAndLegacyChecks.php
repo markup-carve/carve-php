@@ -56,7 +56,8 @@ trait WriteKindAndLegacyChecks
         ?array &$firstBare,
     ): ?WriteResult {
         if (
-            $parsed !== null && $this->verbatimLayout === null && $this->checkedKindEligible(
+            $parsed !== null && $localOwn === [] && Text::treePairOpeners($tree, []) === []
+            && $this->verbatimLayout === null && $this->checkedKindEligible(
                 $tree,
                 $result,
                 $parsed,
