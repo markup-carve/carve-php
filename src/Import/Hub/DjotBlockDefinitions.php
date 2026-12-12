@@ -185,18 +185,19 @@ trait DjotBlockDefinitions
      */
     private function hasDefinitionSiblingList(array $lines, int $start, int $consumed, ?array $lineMap): bool
     {
-        $descriptionColumn = null;
+        $opener = $this->sourceLines[$lineMap[$start] ?? $start] ?? $lines[$start];
+        if (preg_match('/^[ \t]*(?:[-+*]|[0-9]+[.)])[ \t]+/', $opener, $match) !== 1) {
+            return false;
+        }
+        $contentColumn = strlen($match[0]);
         for ($at = $start; $at < $start + $consumed && isset($lines[$at]); $at++) {
             $source = $this->sourceLines[$lineMap[$at] ?? $at] ?? $lines[$at];
-            if (preg_match('/^([ \t]*):[ \t]/', $source, $match) === 1) {
-                $descriptionColumn = strlen($match[1]);
-            }
-            if ($descriptionColumn === null || trim($source) !== '' || !isset($lines[$at + 1])) {
+            if (trim($source) !== '' || !isset($lines[$at + 1])) {
                 continue;
             }
             $next = $this->sourceLines[$lineMap[$at + 1] ?? $at + 1] ?? $lines[$at + 1];
             $indent = strspn($next, " \t");
-            if ($indent < $descriptionColumn + 2 && $this->djotLists->parseListItemMarker(ltrim($next, " \t")) !== null) {
+            if ($indent < $contentColumn && $this->djotLists->parseListItemMarker(ltrim($next, " \t")) !== null) {
                 return true;
             }
         }

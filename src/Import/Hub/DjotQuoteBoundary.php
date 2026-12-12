@@ -25,6 +25,7 @@ final class DjotQuoteBoundary
     {
         $allowsLazy = true;
         $afterItem = false;
+        $paragraphOpen = false;
         $codeFence = null;
         $divFence = null;
         $count = count($lines);
@@ -51,7 +52,8 @@ final class DjotQuoteBoundary
                 $codeFence = $afterItem ? $this->fences->parseCodeFenceOpener($content) : null;
                 $divFence = $afterItem ? ($this->fences->parseDivFenceOpener($content)['length'] ?? null) : null;
                 $allowsLazy = $content !== '' && $codeFence === null && $divFence === null;
-                $afterItem = $this->lists->parseListItemMarker($content) !== null;
+                $afterItem = !$paragraphOpen && $this->lists->parseListItemMarker($content) !== null;
+                $paragraphOpen = $content !== '' && !$afterItem;
 
                 continue;
             }

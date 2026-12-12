@@ -48,6 +48,14 @@ final class DjotQuoteFence7142Test extends TestCase
                 "1) - a\n    > ```=html\n\n1) x\n",
                 "1) - a\n     > `=html`\n2) x\n",
             ],
+            'list marker in an open quoted paragraph remains text' => [
+                "> a\n> - b\n> ~~~\nx\n",
+                "> a\n> - b\n> ~~~\n> x\n",
+            ],
+            'description owns its indented sublist' => [
+                "- : x\n  : y\n\n   * x\n",
+                "- :: x\n  : %%\n  :: y\n  : - x\n",
+            ],
         ];
     }
 
