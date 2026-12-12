@@ -24,6 +24,13 @@ final class Fixer
     public static function fix(string $source, array $options, array &$counts = []): string
     {
         $counts = [];
+        if (($options['upgrade'] ?? false) === true) {
+            $arrowCount = 0;
+            $source = ArrowUpgrade::rewrite($source, $arrowCount);
+            if ($arrowCount > 0) {
+                $counts['legacy-arrow'] = $arrowCount;
+            }
+        }
         $fixable = self::catalogFixes();
         $typed = (new CliOptions($options, CliOptions::LINT))->options;
         while (true) {

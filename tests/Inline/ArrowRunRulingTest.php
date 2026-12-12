@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Inline;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+final class ArrowRunRulingTest extends TestCase
+{
+    public function testRulingRenderAndCanonicalFormat(): void
+    {
+        $source = "a <-> b, a <--> b, a <---> b, a <=> b, a <==> b, a <===> b\n"
+            . "a ---> b, a <=== b, a ===> b, a -> b, a <- b, a => b, a <= b\n";
+        self::assertSame(
+            "<p>a ↔ b, a ↔ b, a ↔ b, a ⇔ b, a ⇔ b, a ⇔ b\n"
+            . 'a → b, a ⇐ b, a ⇒ b, a -&gt; b, a &lt;- b, a =&gt; b, a ≤ b</p>',
+            Carve::render($source),
+        );
+        self::assertSame(
+            "a <--> b, a <--> b, a <--> b, a <==> b, a <==> b, a <==> b\n"
+            . "a --> b, a <== b, a ==> b, a -> b, a <- b, a => b, a <= b\n",
+            Carve::format($source),
+        );
+    }
+}

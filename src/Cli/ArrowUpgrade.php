@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Cli;
+
+use MarkupCarve\Carve\Ast\ChildListRewriter;
+use MarkupCarve\Carve\Ast\ChildSlot;
+use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Carve;
+
+/**
+ * @internal
+ */
+final class ArrowUpgrade
+{
+    /**
+     * @var list<array{int, int, string}>
+     */
+    private array $edits = [];
+
+    private function __construct(private readonly string $source)
+    {
+    }
+
+    public static function rewrite(string $source, int &$count): string
+    {
+        $upgrade = new self($source);
+        (new ChildListRewriter($upgrade->nodes(...)))->document(Carve::parse($source));
+        usort($upgrade->edits, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        $count = count($upgrade->edits);
+        foreach (array_reverse($upgrade->edits) as [$start, $end, $replacement]) {
+            $source = substr_replace($source, $replacement, $start, $end - $start);
+        }
+
+        return $source;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param \MarkupCarve\Carve\Ast\ChildSlot $slot
+     *
+     * @return list<\MarkupCarve\Carve\Cli\Node>
+     */
+    private function nodes(array $nodes, ChildSlot $slot): array
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof SmartPunctuation && $node->source === '<->' && $node->pos !== null) {
+                $this->edits[] = [$node->pos->startOffset, $node->pos->endOffset, '<-->'];
+            } elseif ($node instanceof Text && $node->pos !== null) {
+                $this->text($node->pos->startOffset, $node->pos->endOffset);
+            }
+        }
+
+        return $nodes;
+    }
+
+    private function text(int $start, int $end): void
+    {
+        for ($at = $start; $at < $end; $at++) {
+            $replacement = match (true) {
+                substr_compare($this->source, '->', $at, 2) === 0
+                    && $at + 2 <= $end && !in_array($this->source[$at - 1] ?? '', ['<', '-'], true) => '-->',
+                substr_compare($this->source, '<-', $at, 2) === 0
+                    && $at + 2 <= $end && ($this->source[$at + 2] ?? '') !== '-' => '<--',
+                substr_compare($this->source, '=>', $at, 2) === 0
+                    && $at + 2 <= $end && ($this->source[$at - 1] ?? '') !== '=' => '==>',
+                default => null,
+            };
+            if ($replacement === null || $this->escaped($at)) {
+                continue;
+            }
+            $this->edits[] = [$at, $at + 2, $replacement];
+            $at++;
+        }
+    }
+
+    private function escaped(int $at): bool
+    {
+        $slashes = 0;
+        for ($before = $at - 1; $before >= 0 && $this->source[$before] === '\\'; $before--) {
+            $slashes++;
+        }
+
+        return $slashes % 2 !== 0;
+    }
+}
