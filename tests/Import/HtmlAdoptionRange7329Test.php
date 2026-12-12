@@ -28,6 +28,18 @@ final class HtmlAdoptionRange7329Test extends TestCase
         );
     }
 
+    public function testEnclosingParentDoesNotReplaceCloneOpeningRange(): void
+    {
+        $result = Carve::importDocument('<div><i><a onclick=z></i><span>');
+        self::assertContains(['a', 8, 31], $this->attributes($result->diagnostics));
+    }
+
+    public function testImplicitParagraphCloseKeepsOriginalAnchorBoundary(): void
+    {
+        $result = Carve::importDocument('<p><a onclick=x><p>');
+        self::assertContains(['a', 3, 16], $this->attributes($result->diagnostics));
+    }
+
     /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *

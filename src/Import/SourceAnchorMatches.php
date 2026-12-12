@@ -92,7 +92,8 @@ final class SourceAnchorMatches
     {
         foreach ($this->originalAnchors as $id => $original) {
             $at = $original['node']->sourceEnd;
-            if ($at >= 0 && $at < $original['end'] && substr($html, $at, 2) !== '</') {
+            if ($at >= 0 && $at < $original['end'] && substr($html, $at, 2) !== '</'
+                && $original['node']->parent?->tag() !== 'p') {
                 $this->reports[$id] = ['start' => $original['start'], 'end' => $original['end']];
             }
         }
@@ -171,7 +172,7 @@ final class SourceAnchorMatches
                 }
             }
             $this->reports[spl_object_id($clone['node'])] = $parent !== null
-                && $parent->sourceStart >= 0 && $parent->sourceEnd >= $position
+                && $parent->sourceStart > $origin['start'] && $parent->sourceEnd >= $position
                 ? ['start' => $parent->sourceStart, 'end' => $parent->sourceEnd]
                 : ['start' => $origin['start'], 'end' => $end];
         }
