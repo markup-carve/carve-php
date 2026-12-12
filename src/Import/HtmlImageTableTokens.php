@@ -59,6 +59,11 @@ final class HtmlImageTableTokens
 
     private int $foreignCount = 0;
 
+    /**
+     * @var list<string>
+     */
+    private array $foreignNamespaces = [];
+
     private int $integrationCount = 0;
 
     /**
@@ -78,6 +83,7 @@ final class HtmlImageTableTokens
         $this->tagPositions = [];
         $this->tableCount = 0;
         $this->foreignCount = 0;
+        $this->foreignNamespaces = [];
         $this->integrationCount = 0;
         $this->integrationPositions = [];
         if (stripos($html, '<image') === false) {
@@ -123,7 +129,7 @@ final class HtmlImageTableTokens
                 }
                 $foreignTag = $this->inForeign() || $tag === 'svg' || $tag === 'math';
                 $void = in_array($tag, self::VOID_TAGS, true) && !($tag === 'image' && $foreignTag);
-                if (!$void && !($foreignTag && str_ends_with($match[0], '/>'))) {
+                if (!$void && !($foreignTag && $this->selfClosingForeign($match[0], $tag))) {
                     $this->push($tag);
                 }
                 if ($tag === 'plaintext' && $htmlContext) {
@@ -279,6 +285,8 @@ final class HtmlImageTableTokens
             ++$this->tableCount;
         }
         if ($tag === 'svg' || $tag === 'math') {
+            $namespace = $this->inForeign() ? $this->foreignNamespaces[count($this->foreignNamespaces) - 1] : $tag;
+            $this->foreignNamespaces[] = $namespace;
             ++$this->foreignCount;
         } elseif ($this->isIntegrationTag($tag)) {
             ++$this->integrationCount;
@@ -308,6 +316,7 @@ final class HtmlImageTableTokens
             }
             if ($tag === 'svg' || $tag === 'math') {
                 --$this->foreignCount;
+                array_pop($this->foreignNamespaces);
             } elseif (
                 $this->integrationPositions !== []
                 && $this->integrationPositions[count($this->integrationPositions) - 1] === $size - 1
@@ -320,11 +329,21 @@ final class HtmlImageTableTokens
 
     private function isIntegrationTag(string $tag): bool
     {
-        $svg = $this->lastPosition('svg') ?? -1;
-        $math = $this->lastPosition('math') ?? -1;
+        $namespace = $this->foreignNamespaces === [] ? null : $this->foreignNamespaces[count($this->foreignNamespaces) - 1];
 
-        return ($svg > $math && in_array($tag, ['foreignobject', 'title', 'desc'], true))
-            || ($math > $svg && in_array($tag, self::MATH_TEXT_INTEGRATION, true));
+        return ($namespace === 'svg' && in_array($tag, ['foreignobject', 'title', 'desc'], true))
+            || ($namespace === 'math' && in_array($tag, self::MATH_TEXT_INTEGRATION, true));
+    }
+
+    private function selfClosingForeign(string $source, string $tag): bool
+    {
+        if (!str_ends_with($source, '/>')) {
+            return false;
+        }
+        $beforeSlash = substr($source, 0, -2);
+
+        return strlen($beforeSlash) === strlen($tag) + 1
+            || preg_match('/[ \t\n\f\r"\']$/', $beforeSlash) === 1;
     }
 
     private function fontBreakout(string $source): bool

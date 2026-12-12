@@ -211,13 +211,13 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         );
     }
 
-    public function testNestedForeignIntegrationPointsUseHtml(): void
+    public function testNestedForeignImagesRemainForeign(): void
     {
         $tokens = new HtmlImageTableTokens();
         $svgMath = '<table><svg><math><mi><image src=b alt=k>';
         $mathSvg = '<table><math><svg><foreignObject><image src=b alt=k>';
-        self::assertSame(str_replace('<image ', '<img   ', $svgMath), $tokens->normalize($svgMath));
-        self::assertSame(str_replace('<image ', '<img   ', $mathSvg), $tokens->normalize($mathSvg));
+        self::assertSame($svgMath, $tokens->normalize($svgMath));
+        self::assertSame($mathSvg, $tokens->normalize($mathSvg));
     }
 
     public function testHtmlTableInsideSvgForeignObjectUsesHtmlImageRule(): void
@@ -361,6 +361,17 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             HtmlImporter::import($normalized, ['rawHtml' => true])->source,
             HtmlImporter::import($html, ['rawHtml' => true])->source,
         );
+    }
+
+    public function testForeignTagNameKeepsInheritedNamespace(): void
+    {
+        $tokens = new HtmlImageTableTokens();
+        $mathSvg = '<table><math><svg><foreignObject><image src=b></foreignObject></svg></math></table>';
+        self::assertSame($mathSvg, $tokens->normalize($mathSvg));
+        self::assertStringNotContainsString('![](b)', HtmlImporter::import($mathSvg)->source);
+        $unquotedSlash = '<table><svg><svg a=x/></svg><image src=b></svg></table>';
+        self::assertSame($unquotedSlash, $tokens->normalize($unquotedSlash));
+        self::assertStringNotContainsString('![](b)', HtmlImporter::import($unquotedSlash)->source);
     }
 
     public function testClosingParagraphBreaksOnlyInnermostForeignRoot(): void
