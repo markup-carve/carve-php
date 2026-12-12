@@ -613,7 +613,8 @@ trait TextFormatRules2
     private static function pairStarts(string $out, string $mark, string $id, string $before, string $after): array
     {
         $highlight = $id === 'deprecated-bare-highlight';
-        $source = $highlight ? $before . $out . $after : $out;
+        // A virtual equals neighbor must affect eligibility without becoming a pair candidate itself.
+        $source = $highlight ? ($before === '=' ? '!' : $before) . $out . ($after === '=' ? '!' : $after) : $out;
         $shift = $highlight ? strlen($before) : 0;
         $starts = [];
         foreach (PairRanges::find($source, $mark, $id) as [$from]) {

@@ -40,6 +40,14 @@ final class BareHighlightOperators8109Test extends TestCase
         self::assertSame("a =b=> c\n\nx \\=h= c\n", Carve::format($source));
     }
 
+    public function testSmartComparisonBeforeTextDoesNotConsumeAnOrdinaryPair(): void
+    {
+        foreach (["z !=s and d =h= end\n", "p>=n and t =h= end\n"] as $source) {
+            self::assertCount(1, self::highlightFindings($source));
+            self::assertSame(str_replace(' =h=', ' \\=h=', $source), Carve::format($source));
+        }
+    }
+
     public function testAttributedAutolinkDoesNotMaskAnOrdinaryPair(): void
     {
         $source = "<https://a.b>{.c}=h=\n";
