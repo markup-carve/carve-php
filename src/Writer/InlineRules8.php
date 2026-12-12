@@ -443,7 +443,7 @@ trait InlineRules8
         foreach ($lines as $at => $line) {
             $ordered = $this->isOrderedMarkerLine($line);
             $unsafe = false;
-            if ($ordered && $c->blockDepth > 0) {
+            if ($ordered && ($c->owner === 'body' || $c->owner === 'description')) {
                 $this->w->lose($path, $kind, 'value');
                 $unsafe = true;
             } elseif ($at === $last) {
@@ -467,6 +467,9 @@ trait InlineRules8
         $separatorCount = count($separators);
         for ($at = $separatorCount - 1; $at >= 0; $at--) {
             if ($separators[$at] !== ' ' || preg_match('/[ \t\r]$/', $parts[$at]) === 1) {
+                continue;
+            }
+            if (str_starts_with(ltrim($parts[$at + 1], " \t"), '%%')) {
                 continue;
             }
             $nextLine = $parts[$at + 1];
@@ -493,7 +496,7 @@ trait InlineRules8
     {
         $markerLine = ltrim($line, " \t");
 
-        return Markers::read($markerLine, 0, strlen($markerLine))?->ordered === true;
+        return $markerLine !== '' && Markers::read($markerLine, 0, strlen($markerLine))?->ordered === true;
     }
 
     private function spellableFinalSpanLine(string $line, Context $c): bool

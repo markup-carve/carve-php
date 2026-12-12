@@ -32,6 +32,32 @@ final class CodeLineBreak7991Test extends TestCase
         self::assertSame([], $result->codes());
     }
 
+    public function testOrderedLineInQuoteKeepsItsLineFeed(): void
+    {
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                [
+                    'type' => 'block_quote',
+                    'children' => [
+                        [
+                            'type' => 'paragraph',
+                            'children' => [
+                                ['type' => 'text', 'value' => 'p '],
+                                ['type' => 'code', 'value' => "x\n1. y"],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        $result = Writer::writeWithDiagnostics(WriterTree::document($tree));
+
+        self::assertSame("> p `x\n> 1. y`\n", $result->source);
+        self::assertSame([], $result->codes());
+    }
+
     public function testOrderedLineInsideCodeKeepsTheList(): void
     {
         $tree = [
