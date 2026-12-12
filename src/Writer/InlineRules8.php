@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -425,36 +426,94 @@ trait InlineRules8
             if (!$span) {
                 return $value;
             }
-            $lines = array_slice(explode("\n", $this->w->text->codeSpan($value)), 1);
-            $last = count($lines) - 1;
-            foreach ($lines as $at => $line) {
-                if ($at === $last) {
-                    if (!$this->spellableFinalSpanLine($line, $c)) {
-                        $this->w->lose($path, $kind, 'value');
 
-                        break;
-                    }
-
-                    continue;
-                }
-                if (trim($line, " \t") === '') {
-                    // C2-W-124: a blank line ends the paragraph, so the span itself does not read back.
-                    $this->w->lose($path, $kind, null);
-
-                    break;
-                }
-                if ($this->w->text->opensBlock($line, $c)) {
-                    $this->w->lose($path, $kind, 'value');
-
-                    break;
-                }
-            }
-
-            return $value;
+            return $this->spellableSpanValue($path, $kind, $c, $value);
         }
         $this->w->lose($path, $kind, 'value');
 
         return str_replace("\n", ' ', $value);
+    }
+
+    private function spellableSpanValue(string $path, string $kind, Context $c, string $value): string
+    {
+        $lines = array_slice(explode("\n", $this->w->text->codeSpan($value)), 1);
+        $parts = explode("\n", $value);
+        $separators = array_fill(0, count($parts) - 1, "\n");
+        $last = count($lines) - 1;
+        foreach ($lines as $at => $line) {
+            $unsafe = false;
+            if (str_starts_with(ltrim($line, " \t"), '%%')) {
+                $this->w->lose($path, $kind, 'value');
+                $unsafe = true;
+            } elseif ($this->mayInterruptOrdered($line, $c)) {
+                $this->w->lose($path, $kind, 'value');
+                $unsafe = true;
+            } elseif ($at === $last) {
+                if (!$this->spellableFinalSpanLine($line, $c)) {
+                    $this->w->lose($path, $kind, 'value');
+                }
+            } elseif (trim($line, " \t") === '') {
+                // C2-W-124: a blank line ends the paragraph, so the span itself does not read back.
+                $this->w->lose($path, $kind, null);
+
+                break;
+            } elseif ($this->w->text->opensBlock($line, $c)) {
+                $this->w->lose($path, $kind, 'value');
+                $unsafe = true;
+            }
+            if ($unsafe) {
+                $separators[$at] = ' ';
+            }
+        }
+        $run = str_repeat('`', strspn($this->w->text->codeSpan($value), '`'));
+        $separatorCount = count($separators);
+        for ($at = $separatorCount - 1; $at >= 0; $at--) {
+            if (!$this->mayRecheckSpanBreak($separators[$at], $parts[$at], $parts[$at + 1], $run)) {
+                continue;
+            }
+            $nextLine = $parts[$at + 1];
+            for ($following = $at + 1; $following < $separatorCount && $separators[$following] === ' '; $following++) {
+                $nextLine .= ' ' . $parts[$following + 1];
+            }
+            if (!$this->w->text->opensBlock($nextLine . $run, $c)) {
+                $separators[$at] = "\n";
+            }
+        }
+
+        $spelling = $parts[0];
+        foreach ($separators as $at => $separator) {
+            $spelling .= $separator . $parts[$at + 1];
+        }
+
+        return $spelling;
+    }
+
+    private function isInterruptingOrderedMarkerLine(string $line): bool
+    {
+        $markerLine = ltrim($line, " \t");
+        if ($markerLine === '') {
+            return false;
+        }
+        $marker = Markers::read($markerLine, 0, strlen($markerLine));
+
+        return $marker?->ordered === true && ($marker->value === 1 || $marker->value === -1);
+    }
+
+    private function mayInterruptOrdered(string $line, Context $c): bool
+    {
+        return ($c->owner === 'body' || $c->owner === 'description')
+            && $c->blockDepth + $c->untrackedDepth + 2 <= Tables::BLOCK_DEPTH
+            && $this->isInterruptingOrderedMarkerLine($line);
+    }
+
+    private function mayRecheckSpanBreak(string $separator, string $before, string $after, string $run): bool
+    {
+        return $separator === ' '
+            && preg_match('/[ \t\r]$/', $before) !== 1
+            && !str_starts_with(ltrim($after, " \t"), '%%')
+            && preg_match('/^[ \t]{4}/', $after) !== 1
+            && !$this->isInterruptingOrderedMarkerLine($after . $run)
+            && preg_match('/^[ \t]*[-*][ \t]+/', $after) !== 1;
     }
 
     private function spellableFinalSpanLine(string $line, Context $c): bool
