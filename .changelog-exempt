@@ -86,3 +86,4 @@
 7227: Moves the unreleased typed API preview names to their final namespaces; no released name changes beyond the typed API entry (#6658).
 7288: Cherry-pick of typed-api #7286 and #7287; #7287 is cited, #7286 is an internal formatter speedup with unchanged output.
 7332: Moves fallback replay state onto the render call; output unchanged.
+7359: spec pin bump to the carve 0.2.1 tag; no engine behavior changed.
