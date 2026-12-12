@@ -494,13 +494,19 @@ trait TextContextRules3
      */
     private static function definitionTitleLine(string $line): bool
     {
-        $end = self::definitionLabelEnd($line);
-        if ($end === null) {
+        if (($line[0] ?? '') !== '[' || ($line[1] ?? '') === '^') {
+            return false;
+        }
+        $end = LineShapes::labelEnd($line, 1, strlen($line));
+        if (
+            $end <= 1 || trim(substr($line, 1, $end - 1)) === ''
+            || ($line[$end + 1] ?? '') !== ':' || ($line[$end + 2] ?? '') !== ' '
+        ) {
             return false;
         }
         $tail = ltrim(substr($line, $end + 2), " \t");
         $destination = strcspn($tail, " \t");
-        if ($destination === 0 || $destination === strlen($tail)) {
+        if ($destination === 0 || ($tail[$destination] ?? '') !== ' ') {
             return false;
         }
         $title = rtrim(ltrim(substr($tail, $destination), " \t"), " \t");
@@ -514,25 +520,6 @@ trait TextContextRules3
         }
 
         return $slashes % 2 === 0;
-    }
-
-    private static function definitionLabelEnd(string $line): ?int
-    {
-        if (($line[0] ?? '') !== '[') {
-            return null;
-        }
-        $end = 1;
-        while (isset($line[$end]) && $line[$end] !== ']') {
-            if ($line[$end] === '[') {
-                return null;
-            }
-            $end += $line[$end] === '\\' ? 2 : 1;
-        }
-        if ($end === 1 || ($line[$end] ?? '') !== ']' || ($line[$end + 1] ?? '') !== ':') {
-            return null;
-        }
-
-        return $end;
     }
 
     /**
