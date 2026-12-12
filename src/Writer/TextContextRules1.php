@@ -627,8 +627,8 @@ trait TextContextRules1
         // Escaping adds only backslashes, so a value without a pair mark asks for no round and needs no copy of `$c`.
         $start = strpbrk($value, '_~=*') === false ? null : clone $c;
         $forced = ($c->runPairEscapes[$c->textPath] ?? []) + $c->labelEscapes;
-        $before = self::asciiBoundary($c->last);
-        $after = self::asciiBoundary($next);
+        $before = $this->asciiBoundary($c->last);
+        $after = $this->asciiBoundary($next);
         $c->pairEscapes = $forced;
         $out = $this->escape($value, $c, $next);
         $c->pairEscapes = [];

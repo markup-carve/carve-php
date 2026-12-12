@@ -394,7 +394,7 @@ trait TextFormatRules2
 
                         continue;
                     }
-                    [$first, $last] = self::pairBoundary($child, $read);
+                    [$first, $last] = $read->pairBoundary($child);
                     self::askRunPairs($run, $asked, $before, $first);
                     $run = [];
                     $before = $last;
@@ -406,36 +406,6 @@ trait TextFormatRules2
         }
 
         return $asked;
-    }
-
-    /**
-     * The characters at an inline node's written boundaries that can affect a bare highlight pair next to it.
-     *
-     * @return array{string, string}
-     */
-    private static function pairBoundary(?Node $node, NodeRead $read): array
-    {
-        if ($node === null) {
-            return ['', ''];
-        }
-        $type = $read->kind($node);
-        if ($type === NodeType::Autolink) {
-            return ['<', BraceBlock::of($node) === '' ? '>' : '}'];
-        }
-        if ($type === NodeType::Xref) {
-            return ['<', '>'];
-        }
-        if ($type === NodeType::Image || $type === NodeType::LiteralInline) {
-            return ['!', ''];
-        }
-        if ($type === NodeType::SmartPunctuation || $type === NodeType::CitationGroup) {
-            $source = $type === NodeType::SmartPunctuation ? $read->source($node) ?? '' : $read->string($node, 'raw') ?? '';
-            $last = $type === NodeType::CitationGroup && BraceBlock::of($node) !== '' ? '}' : substr($source, -1);
-
-            return [$source[0] ?? '', $last];
-        }
-
-        return ['', ''];
     }
 
     /**
@@ -632,7 +602,8 @@ trait TextFormatRules2
         }
         foreach (self::PAIR_RULES as [$mark, $id]) {
             $size = strlen($mark);
-            foreach (self::pairStarts($out, $mark, $id, $before, $after) as $from) {
+            $work = 0;
+            foreach (PairRanges::find($out, $mark, $id, $work, $before, $after) as [$from]) {
                 for ($k = 0; $k < $size; $k++) {
                     $i = $place[$from + $k] ?? null;
                     if ($i !== null && !($escaped[$i] ?? false)) {
@@ -646,29 +617,9 @@ trait TextFormatRules2
     }
 
     /**
-     * @return list<int> Opening byte offsets within the text, with written neighbors for highlight eligibility.
-     */
-    private static function pairStarts(string $out, string $mark, string $id, string $before, string $after): array
-    {
-        $highlight = $id === 'deprecated-bare-highlight';
-        // A virtual equals neighbor must affect eligibility without becoming a pair candidate itself.
-        $source = $highlight ? ($before === '=' ? '!' : $before) . $out . ($after === '=' ? '!' : $after) : $out;
-        $shift = $highlight ? strlen($before) : 0;
-        $starts = [];
-        foreach (PairRanges::find($source, $mark, $id) as [$from]) {
-            $at = $from - $shift;
-            if ($at >= 0 && $at + strlen($mark) <= strlen($out)) {
-                $starts[] = $at;
-            }
-        }
-
-        return $starts;
-    }
-
-    /**
      * The ASCII neighbor of a text run, if the writer knows one.
      */
-    protected static function asciiBoundary(int $codepoint): string
+    protected function asciiBoundary(int $codepoint): string
     {
         return $codepoint >= 0 && $codepoint < 128 ? chr($codepoint) : '';
     }

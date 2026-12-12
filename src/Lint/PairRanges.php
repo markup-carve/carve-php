@@ -37,12 +37,28 @@ final class PairRanges
      * @param string $mark
      * @param string $id
      * @param int $work
+     * @param string $before The preceding inline node's last written character.
+     * @param string $after The following inline node's first written character.
      *
      * @return array<array{0: int, 1: int}>
      */
-    public static function find(string $text, string $mark, string $id, int &$work = 0): array
+    public static function find(string $text, string $mark, string $id, int &$work = 0, string $before = '', string $after = ''): array
     {
         if (in_array($id, self::WRITER_PAIRS, true)) {
+            if ($id === 'deprecated-bare-highlight' && ($before !== '' || $after !== '')) {
+                $prior = $before === '=' ? '!' : $before;
+                $later = $after === '=' ? '!' : $after;
+                $shift = strlen($prior);
+                $ranges = [];
+                foreach (self::readPairs($prior . $text . $later, $mark, $id) as [$start, $end]) {
+                    if ($start >= $shift && $end <= $shift + strlen($text)) {
+                        $ranges[] = [$start - $shift, $end - $shift];
+                    }
+                }
+
+                return $ranges;
+            }
+
             return self::readPairs($text, $mark, $id);
         }
         // The Djot pairs, as their rule rows take them: left to right, each opener with the next closer.

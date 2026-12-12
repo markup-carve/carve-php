@@ -39,6 +39,36 @@ final class NodeRead
         return $node === null ? null : $this->kinds[$node::class] ??= $node->type();
     }
 
+    /**
+     * The characters at an inline node's written boundaries that can affect a bare highlight pair next to it.
+     *
+     * @return array{string, string}
+     */
+    public function pairBoundary(?Node $node): array
+    {
+        if ($node === null) {
+            return ['', ''];
+        }
+        $type = $this->kind($node);
+        if ($type === NodeType::Autolink) {
+            return ['<', BraceBlock::of($node) === '' ? '>' : '}'];
+        }
+        if ($type === NodeType::Xref) {
+            return ['<', '>'];
+        }
+        if ($type === NodeType::Image || $type === NodeType::LiteralInline) {
+            return ['!', ''];
+        }
+        if ($type === NodeType::SmartPunctuation || $type === NodeType::CitationGroup) {
+            $source = $type === NodeType::SmartPunctuation ? $this->source($node) ?? '' : $this->string($node, 'raw') ?? '';
+            $last = $type === NodeType::CitationGroup && BraceBlock::of($node) !== '' ? '}' : substr($source, -1);
+
+            return [$source[0] ?? '', $last];
+        }
+
+        return ['', ''];
+    }
+
     public function is(?Node $node, NodeType $kind): bool
     {
         return $node !== null && ($this->kinds[$node::class] ??= $node->type()) === $kind;

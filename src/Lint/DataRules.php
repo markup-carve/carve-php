@@ -995,7 +995,7 @@ final class DataRules
         $base = $this->textBase($pairs[0], $record);
         $predicateGroups = $this->groups;
         $mode = is_string($pairs[2] ?? null) ? $pairs[2] : 'loose';
-        foreach (self::pairGroups($value, $mark, $mode, $this->context->source, $base) as $groups) {
+        foreach ($this->pairGroups($value, $mark, $mode, $this->context->source, $base) as $groups) {
             $absolute = [];
             foreach ($groups as $name => [$start, $end]) {
                 $absolute[$name] = [$base + $start, $base + $end];
@@ -1241,7 +1241,7 @@ final class DataRules
     /**
      * @return \Generator<array<string, array{0: int, 1: int}>>
      */
-    private static function pairGroups(string $text, string $mark, string $mode, string $source, int $offset): Generator
+    private function pairGroups(string $text, string $mark, string $mode, string $source, int $offset): Generator
     {
         $strict = $mode !== 'loose';
         $highlight = $mode === 'highlight';
