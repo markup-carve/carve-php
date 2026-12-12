@@ -58,6 +58,16 @@ final class HtmlImportGeneratedCertificateTest extends TestCase
             '<p>......</p>',
             "\\...\\...\n",
         ];
+
+        yield 'ellipsis beside a numeric marker' => [
+            '<p>:::a 1. a a...b</p>',
+            "\\:::a 1. a a\\...b\n",
+        ];
+
+        yield 'internal colon pair beside a marked word' => [
+            '<p>:::a <em>a=b</em> a::b::</p>',
+            "\\:::a /a=b/ a:\\:b::\n",
+        ];
     }
 
     #[DataProvider('sources')]
