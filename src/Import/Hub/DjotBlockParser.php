@@ -720,7 +720,7 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * @var array{0: int, 1: int}|null The start line and line count of the block attribute run refused last.
+     * @var array{0: int, 1: int, 2?: int}|null The start line, line count and optional byte end of the refused run.
      */
     private ?array $refusedRun = null;
 

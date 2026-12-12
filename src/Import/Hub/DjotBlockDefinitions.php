@@ -645,8 +645,9 @@ trait DjotBlockDefinitions
     {
         $this->refusedRun = null;
         $line = $lines[$start];
-        if ((new DjotAttributeOpener())->percentInId($line)) {
-            $this->refusedRun = [$start, 1];
+        $refusedEnd = (new DjotAttributeOpener())->percentIdRunEnd($line);
+        if ($refusedEnd !== null) {
+            $this->refusedRun = [$start, 1, $refusedEnd];
 
             return null;
         }
@@ -688,7 +689,7 @@ trait DjotBlockDefinitions
     protected function tryParseParagraph(Node $parent, array $lines, int $start, ?array $lineMap = null, ?string $firstLine = null): int
     {
         if ($this->refusedRun !== null && $this->refusedRun[0] === $start && $this->inlineParser instanceof DjotInlineParser) {
-            $this->inlineParser->withoutAttributesInLines($this->refusedRun[1]);
+            $this->inlineParser->withoutAttributesInLines($this->refusedRun[1], $this->refusedRun[2] ?? null);
         }
         $this->refusedRun = null;
 

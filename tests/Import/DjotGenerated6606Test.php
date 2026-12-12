@@ -14,6 +14,7 @@ final class DjotGenerated6606Test extends TestCase
     {
         $this->assertSame("{\\#a%b}\n\\# T\n", self::fromDjot("{#a%b}\n# T\n"));
         $this->assertSame("{\\#ab%c}\n\\# T\n", self::fromDjot("{#ab%c}\n# T\n"));
+        $this->assertSame("{\\#a%b} [text]{#x}\n", self::fromDjot("{#a%b} text{#x}\n"));
     }
 
     public function testSymbolOnlyHeadingStartsAtSAndKeepsItsCounter(): void
