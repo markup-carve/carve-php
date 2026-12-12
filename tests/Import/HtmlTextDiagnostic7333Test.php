@@ -212,7 +212,7 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         self::assertSame(['#text', 32, 40], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
     }
 
-    public function testDroppedRawElementOwnsEdgeLoss(): void
+    public function testTextAfterDroppedRawElementOwnsEdgeLoss(): void
     {
         $html = '<p><script>abc</script> x</p>';
         $entries = array_values(array_filter(
@@ -220,7 +220,27 @@ final class HtmlTextDiagnostic7333Test extends TestCase
             static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
         ));
         self::assertCount(1, $entries);
-        self::assertSame(['script', 3, 23], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
+        self::assertSame(['#text', 23, 25], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
+    }
+
+    public function testTextAfterDroppedTextareaOwnsEdgeLoss(): void
+    {
+        $entries = array_values(array_filter(
+            Carve::importDocument('<div><textarea>x</textarea> y</div>')->diagnostics,
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
+        ));
+        self::assertCount(1, $entries);
+        self::assertSame(['#text', 27, 29], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
+    }
+
+    public function testTextBeforeDroppedScriptOwnsTrailingEdgeLoss(): void
+    {
+        $entries = array_values(array_filter(
+            Carve::importDocument('<p>x <script>abc</script></p>')->diagnostics,
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
+        ));
+        self::assertCount(1, $entries);
+        self::assertSame(['#text', 3, 5], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
     }
 
     public function testLineEndingLossUsesTheTextThatChanged(): void

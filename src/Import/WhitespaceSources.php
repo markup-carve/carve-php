@@ -167,20 +167,15 @@ final class WhitespaceSources
             $nodes = array_reverse($nodes);
         }
         foreach ($nodes as $at => $node) {
-            if (!$rawHtml && !$node->isComment() && Elements::isRaw($node) && $node->sourceStart >= 0) {
-                $before = $last ? ($nodes[$at + 1] ?? null) : null;
-
-                return $before?->isText() && rtrim($before->name, Whitespace::EDGE) !== $before->name ? $before : $node;
-            }
             if ($node->isText()) {
                 return $node->sourceStart >= 0 ? $node : null;
             }
             if ($node->isElement('br') && $node->sourceStart >= 0) {
                 return $node;
             }
-            // C2-M-051: the alt text a denied image falls back to is owned by the image.
-            if ($node->deniedImage && $node->sourceStart >= 0 && self::ownsEdge($node)) {
-                return $node;
+            $special = self::specialEdgeSource($node, $nodes[$at + 1] ?? null, $last, $rawHtml);
+            if ($special !== null) {
+                return $special;
             }
             if ($node->children !== []) {
                 $found = self::edgeSource($node->children, $last, $rawHtml);
@@ -193,22 +188,38 @@ final class WhitespaceSources
         return null;
     }
 
-    /**
-     * A blank alt text after a `<br>` is folded into that break, which then owns the edge.
-     */
-    private static function ownsEdge(HtmlNode $image): bool
+    private static function specialEdgeSource(HtmlNode $node, ?HtmlNode $adjacent, bool $last, bool $rawHtml): ?HtmlNode
     {
-        $alt = self::textOf($image);
+        if (!$rawHtml && !$node->isComment() && Elements::isRaw($node) && $node->sourceStart >= 0) {
+            $inSourceOrder = $adjacent !== null && ($last
+                ? $adjacent->sourceEnd <= $node->sourceStart
+                : $adjacent->sourceStart >= $node->sourceEnd);
+            if ($adjacent?->isText() && $inSourceOrder) {
+                $edgeText = $last
+                    ? rtrim($adjacent->name, Whitespace::EDGE) !== $adjacent->name
+                    : ltrim($adjacent->name, Whitespace::EDGE) !== $adjacent->name;
+                if ($edgeText) {
+                    return $adjacent;
+                }
+            }
+
+            return $node;
+        }
+        // C2-M-051: a denied image's alt can own the edge. A blank alt after a break folds into that break.
+        if (!$node->deniedImage || $node->sourceStart < 0) {
+            return null;
+        }
+        $alt = self::textOf($node);
         if ($alt === '') {
-            return false;
+            return null;
         }
         if (trim($alt, Whitespace::EDGE) !== '') {
-            return true;
+            return $node;
         }
-        $siblings = $image->parent->children ?? [];
-        $at = array_search($image, $siblings, true);
+        $siblings = $node->parent->children ?? [];
+        $at = array_search($node, $siblings, true);
 
-        return !is_int($at) || $at === 0 || !$siblings[$at - 1]->isElement('br');
+        return !is_int($at) || $at === 0 || !$siblings[$at - 1]->isElement('br') ? $node : null;
     }
 
     /**
