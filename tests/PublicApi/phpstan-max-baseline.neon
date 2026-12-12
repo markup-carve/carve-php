@@ -169,12 +169,6 @@ parameters:
 			path: ../../src/Import/FigureGroups.php
 
 		-
-			message: '#^Parameter \#4 \$lineMap of method MarkupCarve\\Carve\\Import\\Hub\\DjotBlockParser\:\:view\(\) expects array\<int, int\>\|null, array\<int\>\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/Import/Hub/DjotBlockParser.php
-
-		-
 			message: '#^Parameter \#1 \$node of static method MarkupCarve\\Carve\\Import\\Hub\\GfmAdmonitionCarriers\:\:restoreNode\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 1

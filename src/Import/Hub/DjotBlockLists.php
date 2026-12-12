@@ -372,7 +372,7 @@ trait DjotBlockLists
      * @param array<string> $lines
      * @param int $start
      * @param int $end
-     * @param array<int, int>|null $lineMap
+     * @param array<int>|null $lineMap
      * @param array<int, string> $tagged The tag of each attribute line, by index into `$lines`.
      *
      * @return array{array<string>, array<int>}
