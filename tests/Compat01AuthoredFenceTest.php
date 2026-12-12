@@ -38,5 +38,11 @@ final class Compat01AuthoredFenceTest extends TestCase
             str_replace('&nbsp;', "\u{00a0}", $expected),
             str_replace('&nbsp;', "\u{00a0}", trim((string)$actual)),
         );
+        $restored = Carve::decodeTree(Carve::encodeTree(Carve::parse($source)));
+        $restoredHtml = preg_replace('/>\s+</', '><', Carve::render($restored));
+        self::assertSame(
+            str_replace('&nbsp;', "\u{00a0}", $expected),
+            str_replace('&nbsp;', "\u{00a0}", trim((string)$restoredHtml)),
+        );
     }
 }
