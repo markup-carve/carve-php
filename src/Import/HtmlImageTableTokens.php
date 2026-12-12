@@ -18,7 +18,7 @@ final class HtmlImageTableTokens
      * @var string
      */
     private const TAG_PATTERN = '~\G<(\/?)([a-z][a-z0-9:-]*)'
-        . '(?:(?:[ \t\n\f\r]+|/)[^ \t\n\f\r=>]+'
+        . '(?:(?:[ \t\n\f\r]+|/|(?<=["\']))[^ \t\n\f\r=>]+'
         . '(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"[^"]*"|\'[^\']*\'|[^ \t\n\f\r>]*))?)*'
         . '[ \t\n\f\r]*\/?[ \t\n\f\r]*>~i';
 
@@ -171,10 +171,17 @@ final class HtmlImageTableTokens
             return;
         }
 
-        for ($i = count($this->stack) - 1; $i >= 0; --$i) {
-            if ($this->stack[$i] === 'svg' || $this->stack[$i] === 'math') {
-                $this->popThrough($i);
+        while ($this->inForeign()) {
+            $found = false;
+            for ($i = count($this->stack) - 1; $i >= 0; --$i) {
+                if ($this->stack[$i] === 'svg' || $this->stack[$i] === 'math') {
+                    $this->popThrough($i);
+                    $found = true;
 
+                    break;
+                }
+            }
+            if (!$found) {
                 return;
             }
         }

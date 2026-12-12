@@ -279,4 +279,18 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             HtmlImporter::import($html)->source,
         );
     }
+
+    public function testNestedForeignBreakoutAndAdjacentQuotedAttributes(): void
+    {
+        $tokens = new HtmlImageTableTokens();
+        self::assertSame(
+            '<table><svg><svg><p><img   src=x alt=y></table>',
+            $tokens->normalize('<table><svg><svg><p><image src=x alt=y></table>'),
+        );
+        $html = '<table a="x"b="> </table>"><image src=x alt=y></table>';
+        self::assertSame(
+            '<table a="x"b="> </table>"><img   src=x alt=y></table>',
+            $tokens->normalize($html),
+        );
+    }
 }
