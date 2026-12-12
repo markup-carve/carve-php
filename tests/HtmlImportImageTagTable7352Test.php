@@ -334,6 +334,10 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             HtmlImporter::import('<table ==x><img   src=b alt=k></table>')->source,
             HtmlImporter::import($doubleEquals)->source,
         );
+        $raw = '<table><script =><image src=b></script></table>';
+        self::assertSame($raw, $tokens->normalize($raw));
+        $slashRaw = '<table><textarea/ /><image src=b></textarea></table>';
+        self::assertSame($slashRaw, $tokens->normalize($slashRaw));
     }
 
     public function testMathTextIntegrationKeepsMathRoot(): void

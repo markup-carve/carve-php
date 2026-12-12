@@ -18,7 +18,7 @@ final class HtmlImageTableTokens
      * @var string
      */
     private const TAG_PATTERN = '~\G<(\/?)([a-z][a-z0-9:-]*)'
-        . '(?:(?:[ \t\n\f\r]+|/|(?<=["\']))=*[^ \t\n\f\r=>]+'
+        . '(?:(?:[ \t\n\f\r]+|/|(?<=["\']))(?:=+[^ \t\n\f\r=>]*|[^ \t\n\f\r=>]+|(?<=/))'
         . '(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"[^"]*"|\'[^\']*\'|[^ \t\n\f\r>]*))?)*'
         . '[ \t\n\f\r]*\/?[ \t\n\f\r]*>~i';
 
