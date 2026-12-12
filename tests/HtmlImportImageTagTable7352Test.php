@@ -186,4 +186,15 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
         self::assertSame("| |\n||\n", HtmlImporter::import($html)->source);
     }
+
+    public function testSlashSeparatedAttributesRespectRawText(): void
+    {
+        $tokens = new HtmlImageTableTokens();
+        $raw = '<table><xmp/foo><image src=b></xmp></table>';
+        self::assertSame($raw, $tokens->normalize($raw));
+        self::assertSame(
+            '<table><img  /src=b></table>',
+            $tokens->normalize('<table><image/src=b></table>'),
+        );
+    }
 }
