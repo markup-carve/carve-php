@@ -80,3 +80,9 @@
 6631: PHPStan 2.4 cleanup; no behavior change.
 
 6637: documentation links only; points readers to the published Carve 0.2 site.
+6747: Replaces a wall-clock test assertion with a work counter; lint output unchanged.
+7195: Merge commit of typed-api into main; the changes it carries are cited under their own numbers or the typed API entry (#6658).
+7218: Merge commit of typed-api into main; the changes it carries are cited under their own numbers or the typed API entry (#6658).
+7227: Moves the unreleased typed API preview names to their final namespaces; no released name changes beyond the typed API entry (#6658).
+7288: Cherry-pick of typed-api #7286 and #7287; #7287 is cited, #7286 is an internal formatter speedup with unchanged output.
+7332: Moves fallback replay state onto the render call; output unchanged.
