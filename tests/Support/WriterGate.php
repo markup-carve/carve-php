@@ -115,7 +115,7 @@ final class WriterGate
      */
     private static function refused(array $codes): bool
     {
-        return in_array('writer-refused', $codes, true);
+        return array_intersect($codes, ['writer-refused', 'field-unspellable', 'structure-unspellable']) !== [];
     }
 
     /**
