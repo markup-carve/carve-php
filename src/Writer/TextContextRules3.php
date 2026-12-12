@@ -494,8 +494,8 @@ trait TextContextRules3
      */
     private static function definitionTitleLine(string $line): bool
     {
-        $end = strpos($line, ']:');
-        if ($end === false) {
+        $end = self::definitionLabelEnd($line);
+        if ($end === null) {
             return false;
         }
         $tail = ltrim(substr($line, $end + 2), " \t");
@@ -514,6 +514,25 @@ trait TextContextRules3
         }
 
         return $slashes % 2 === 0;
+    }
+
+    private static function definitionLabelEnd(string $line): ?int
+    {
+        if (($line[0] ?? '') !== '[') {
+            return null;
+        }
+        $end = 1;
+        while (isset($line[$end]) && $line[$end] !== ']') {
+            if ($line[$end] === '[') {
+                return null;
+            }
+            $end += $line[$end] === '\\' ? 2 : 1;
+        }
+        if ($end === 1 || ($line[$end] ?? '') !== ']' || ($line[$end + 1] ?? '') !== ':') {
+            return null;
+        }
+
+        return $end;
     }
 
     /**

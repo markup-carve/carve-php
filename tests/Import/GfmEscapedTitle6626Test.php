@@ -32,5 +32,6 @@ final class GfmEscapedTitle6626Test extends TestCase
     {
         self::assertSame("> [x]: /u \"title\"\n", Carve::format("> \\[x]: /u \"title\"\n"));
         self::assertSame("\\[x]: /u \"title\"\n", Carve::format("\\[x]: /u \"title\"\n"));
+        self::assertSame("[z] [x]: /u \\\"title\"\n", Carve::format("[z] [x]: /u \\\"title\"\n"));
     }
 }
