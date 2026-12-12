@@ -26,6 +26,14 @@ final class DjotGenerated6606Test extends TestCase
         $this->assertSame("{#s}\n= X\n\n= **\n\n[x](#s-2)\n", self::fromDjot("{#s}\n# X\n\n# **\n\n[x][**]\n"));
     }
 
+    public function testNoteHeadingDoesNotShadowBodyReference(): void
+    {
+        $this->assertSame(
+            "[^1]: {#x-y}\n  = `x-y`\n\n[^1] [t][`x-y`]\n",
+            self::fromDjot("[^1]: # `x-y`\n\n[^1] [t][`x-y`]\n"),
+        );
+    }
+
     private static function fromDjot(string $source): string
     {
         return Carve::importDocument($source, ...Opts::import(['from' => 'djot']))->source;

@@ -8,6 +8,8 @@ use Closure;
 use Djot\Node\Block\BlockNode;
 use Djot\Node\Block\CodeBlock;
 use Djot\Node\Block\Div;
+use Djot\Node\Block\Footnote;
+use Djot\Node\Block\Heading;
 use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\RawBlock;
 use Djot\Node\Document;
@@ -567,10 +569,33 @@ final class DjotBlockParser extends BlockParser
     {
         parent::collectHeadingIds($node, $tracker, $out);
         if ($node instanceof Document) {
-            $this->headingLabels = array_map('strval', array_keys($out));
+            $this->headingLabels = $this->bodyHeadingLabels($node, $tracker);
             // carve#7304: a heading without plain text defines no reference for an empty key.
             unset($out['']);
         }
+    }
+
+    /**
+     * A heading in a footnote is a Djot reference, but it does not shadow a Carve reference in the body.
+     *
+     * @return list<string>
+     */
+    private function bodyHeadingLabels(Node $node, HeadingIdTracker $tracker): array
+    {
+        $labels = [];
+        foreach ($node->getChildren() as $child) {
+            if ($child instanceof Footnote) {
+                continue;
+            }
+            if ($child instanceof Heading) {
+                $plain = $tracker->getPlainText($child);
+                $labels[] = preg_replace('/\s+/', ' ', trim($plain)) ?? $plain;
+            } else {
+                array_push($labels, ...$this->bodyHeadingLabels($child, $tracker));
+            }
+        }
+
+        return $labels;
     }
 
     /**
