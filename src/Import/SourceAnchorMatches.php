@@ -169,6 +169,8 @@ final class SourceAnchorMatches
             $close = $this->firstDetachedClose($clone['node']->tag(), $position);
             if ($close !== null) {
                 $end = $close['end'];
+            } elseif ($position >= $origin['end']) {
+                $end = max($end, $this->lastSourcePosition($clone['node']));
             }
             $this->reports[spl_object_id($clone['node'])] = $parent !== null
                 && $parent->sourceStart > $origin['start'] && $parent->sourceEnd >= $position
@@ -228,6 +230,16 @@ final class SourceAnchorMatches
         }
 
         return null;
+    }
+
+    private function lastSourcePosition(HtmlNode $node): int
+    {
+        $end = $node->sourceEnd;
+        foreach ($node->children as $child) {
+            $end = max($end, $this->lastSourcePosition($child));
+        }
+
+        return $end;
     }
 
     public function clearAnchors(): void

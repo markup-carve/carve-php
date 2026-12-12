@@ -48,6 +48,15 @@ final class HtmlAdoptionRange7329Test extends TestCase
         self::assertContains(['a', 3, 16], $this->attributes($result->diagnostics));
     }
 
+    public function testFosteredFormattingCloneIncludesItsTrailingText(): void
+    {
+        $result = Carve::importDocument('<table><tr><i onclick=x>x<td>n</td>y');
+        self::assertSame(
+            [['i', 11, 25], ['i', 11, 36]],
+            $this->attributes($result->diagnostics),
+        );
+    }
+
     /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *
