@@ -349,15 +349,8 @@ trait TextContextRules3
         $eol = $tail !== null || in_array($next, [-1, 10], true);
         $line = $tail !== null ? $value . $tail : ($eol ? $value : $value . 'x');
         $value = $tail !== null ? $line : $value;
-        // C2-B-190: a fence-shaped line inside a quote at the block cap
-        // cannot open another block and therefore remains paragraph text.
-        if (
-            $c->blockDepth >= Tables::BLOCK_DEPTH
-            && $c->owner === 'quote'
-            && !$c->hasFencedAncestor
-            && $line[0] === ':'
-            && LineShapes::isFenceLine($line, 0, strlen($line))
-        ) {
+        // C2-B-190: at the cap these marker-shaped lines remain paragraph text.
+        if ($this->cappedQuoteText($line, $c) || $this->cappedFenceText($line, $c)) {
             return -1;
         }
         // C2-B-125: past the block cap a lone `+` line can attach to a colon line the cap left as text.
@@ -388,6 +381,20 @@ trait TextContextRules3
         }
 
         return $mark;
+    }
+
+    private function cappedQuoteText(string $line, Context $context): bool
+    {
+        return $line[0] === '>' && $context->blockDepth + $context->untrackedDepth >= Tables::BLOCK_DEPTH;
+    }
+
+    private function cappedFenceText(string $line, Context $context): bool
+    {
+        return $context->blockDepth >= Tables::BLOCK_DEPTH
+            && $context->owner === 'quote'
+            && !$context->hasFencedAncestor
+            && $line[0] === ':'
+            && LineShapes::isFenceLine($line, 0, strlen($line));
     }
 
     /**
