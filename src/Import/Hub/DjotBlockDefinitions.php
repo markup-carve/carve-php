@@ -8,6 +8,8 @@ use Djot\Node\Block\DefinitionDescription;
 use Djot\Node\Block\DefinitionList;
 use Djot\Node\Block\DefinitionTerm;
 use Djot\Node\Block\Footnote;
+use Djot\Node\Block\ListBlock;
+use Djot\Node\Block\ListItem;
 use Djot\Node\Block\Paragraph;
 use Djot\Node\Node;
 use Djot\Parser\Utility\AttributeParser;
@@ -104,6 +106,8 @@ trait DjotBlockDefinitions
             $columns = $this->descriptionColumns($lines, $start);
             $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $columns, $start, $lineMap));
 
+            $this->restoreDefinitionSiblingList($parent, $lines, $start, $consumed, $lineMap);
+
             return $this->dropDescriptionAttributes($parent, $lines, $start, $consumed);
         }
         $view = [];
@@ -139,7 +143,65 @@ trait DjotBlockDefinitions
         $view = $this->descriptionColumns($view, 0);
         $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $view, 0, $map));
 
+        $this->restoreDefinitionSiblingList($parent, $lines, $start, $consumed, $lineMap);
+
         return $this->dropDescriptionAttributes($parent, $lines, $start, $consumed === null ? null : $origin[$consumed - 1] + 1 - $start);
+    }
+
+    /**
+     * A list after a blank belongs to the enclosing item when it does not reach the description's content column.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<string> $lines
+     * @param int $start
+     * @param int|null $consumed
+     * @param array<int>|null $lineMap
+     */
+    private function restoreDefinitionSiblingList(Node $parent, array $lines, int $start, ?int $consumed, ?array $lineMap): void
+    {
+        if (!$parent instanceof ListItem || $consumed === null) {
+            return;
+        }
+        if (!$this->hasDefinitionSiblingList($lines, $start, $consumed, $lineMap)) {
+            return;
+        }
+        $children = $parent->getChildren();
+        $definitions = $children[array_key_last($children)] ?? null;
+        $definitionChildren = $definitions instanceof DefinitionList ? $definitions->getChildren() : [];
+        $description = $definitionChildren[array_key_last($definitionChildren)] ?? null;
+        $descriptionChildren = $description instanceof DefinitionDescription ? $description->getChildren() : [];
+        $inner = $descriptionChildren[array_key_last($descriptionChildren)] ?? null;
+        if ($description instanceof DefinitionDescription && $inner instanceof ListBlock) {
+            $description->removeChild($inner);
+            $parent->appendChild($inner);
+        }
+    }
+
+    /**
+     * @param array<string> $lines
+     * @param int $start
+     * @param int $consumed
+     * @param array<int>|null $lineMap
+     */
+    private function hasDefinitionSiblingList(array $lines, int $start, int $consumed, ?array $lineMap): bool
+    {
+        $descriptionColumn = null;
+        for ($at = $start; $at < $start + $consumed && isset($lines[$at]); $at++) {
+            $source = $this->sourceLines[$lineMap[$at] ?? $at] ?? $lines[$at];
+            if (preg_match('/^([ \t]*):[ \t]/', $source, $match) === 1) {
+                $descriptionColumn = strlen($match[1]);
+            }
+            if ($descriptionColumn === null || trim($source) !== '' || !isset($lines[$at + 1])) {
+                continue;
+            }
+            $next = $this->sourceLines[$lineMap[$at + 1] ?? $at + 1] ?? $lines[$at + 1];
+            $indent = strspn($next, " \t");
+            if ($indent < $descriptionColumn + 2 && $this->djotLists->parseListItemMarker(ltrim($next, " \t")) !== null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

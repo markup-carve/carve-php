@@ -36,6 +36,10 @@ final class DjotQuoteFence7142Test extends TestCase
                 "1) - # h\n   > ~~~\n\n1) x\n",
                 "1) - = h\n\n   > ```\n   > ```\n\n2) x\n",
             ],
+            'underindented list after definition stays with enclosing item' => [
+                "1. : x\n : x\n\n  - x\n",
+                ". :: x\n  : %%\n  :: x\n  : %%\n\n  - x\n",
+            ],
         ];
     }
 

@@ -194,7 +194,7 @@ trait DjotBlockLists
         }
         $children = $parent->getChildren();
         $list = end($children);
-        if (!$this->reviewListTightness($list, $lines, $start, $consumed, $marker)) {
+        if (!$list instanceof ListBlock || !$this->reviewListTightness($list, $lines, $start, $consumed, $marker)) {
             return $consumed;
         }
         $base = strspn($lines[$start], " \t");
