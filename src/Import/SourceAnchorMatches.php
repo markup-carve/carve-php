@@ -200,7 +200,7 @@ final class SourceAnchorMatches
             if ($active->isEmpty()) {
                 continue;
             }
-            /** @var array{start: int, end: int} $origin */
+            /** @var array{start: int, end: int, fromParagraph: bool} $origin */
             $origin = $active->top();
             $parent = $clone['node']->parent;
             $end = $origin['end'];
