@@ -76,6 +76,10 @@ final class DjotQuoteFence7142Test extends TestCase
                 "* : x\n : y\n\n  1. x\n\n : z\n",
                 "- :: x\n  : %%\n  :: y\n  : %%\n\n  . x\n\n  :: z\n  : %%\n",
             ],
+            'definition nested after a moved list follows it' => [
+                "1. : x\n : y\n\n  - x\n   - z\n\n  : z\n    - q\n",
+                ". :: x\n  : %%\n  :: y\n  : %%\n\n  - x\n    \\- z\n\n  :: z\n     \\- q\n  : %%\n",
+            ],
         ];
     }
 

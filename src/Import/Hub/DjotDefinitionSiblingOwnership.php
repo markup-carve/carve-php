@@ -60,17 +60,26 @@ final class DjotDefinitionSiblingOwnership
             if ($parts === []) {
                 continue;
             }
-            $inner = $parts[array_key_last($parts)] ?? null;
-            if (!$inner instanceof ListBlock || $this->hasNestedDefinitions($parts)) {
+            $last = array_key_last($parts);
+            $following = $parts[$last] instanceof DefinitionList ? $parts[$last] : null;
+            $innerAt = $last - ($following !== null ? 1 : 0);
+            $inner = $parts[$innerAt] ?? null;
+            if (!$inner instanceof ListBlock || $this->hasEarlierDefinitions($parts, $innerAt)) {
                 continue;
             }
             $description->removeChild($inner);
+            if ($following instanceof DefinitionList) {
+                $description->removeChild($following);
+            }
             $later = new DefinitionList();
             foreach (array_slice($children, $index + 1) as $node) {
                 $definitions->removeChild($node);
                 $later->appendChild($node);
             }
             $parent->appendChild($inner);
+            if ($following instanceof DefinitionList) {
+                $parent->appendChild($following);
+            }
             if ($later->getChildren() !== []) {
                 $parent->appendChild($later);
             }
@@ -82,11 +91,14 @@ final class DjotDefinitionSiblingOwnership
     }
 
     /**
+     * Whether an earlier nested definition keeps the list inside the description.
+     *
      * @param array<\Djot\Node\Node> $parts
+     * @param int $before
      */
-    private function hasNestedDefinitions(array $parts): bool
+    private function hasEarlierDefinitions(array $parts, int $before): bool
     {
-        foreach ($parts as $part) {
+        foreach (array_slice($parts, 0, $before) as $part) {
             if ($part instanceof DefinitionList) {
                 return true;
             }
