@@ -130,4 +130,19 @@ final class HtmlImportImageTagTable7352Test extends TestCase
 
         self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
     }
+
+    public function testSlashSpacingForeignEndAndCdataTokens(): void
+    {
+        $tokens = new HtmlImageTableTokens();
+        self::assertSame(
+            '<table><img   src=b / ></table>',
+            $tokens->normalize('<table><image src=b / ></table>'),
+        );
+        self::assertSame(
+            '<table><svg></p><img   src=b></table>',
+            $tokens->normalize('<table><svg></p><image src=b></table>'),
+        );
+        $cdata = '<table><svg><![CDATA[</svg>]]><image href=b /></svg></table>';
+        self::assertSame($cdata, $tokens->normalize($cdata));
+    }
 }

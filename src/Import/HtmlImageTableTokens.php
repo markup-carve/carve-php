@@ -18,9 +18,9 @@ final class HtmlImageTableTokens
      * @var string
      */
     private const TAG_PATTERN = '~\G<(\/?)([a-z][a-z0-9:-]*)'
-        . '(?:[ \t\n\f\r]+[^ \t\n\f\r/=<>]+'
+        . '(?:[ \t\n\f\r]+[^ \t\n\f\r/=>]+'
         . '(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"[^"]*"|\'[^\']*\'|[^ \t\n\f\r>]*))?)*'
-        . '[ \t\n\f\r]*\/?>~i';
+        . '[ \t\n\f\r]*\/?[ \t\n\f\r]*>~i';
 
     /**
      * @var array<string>
@@ -58,6 +58,12 @@ final class HtmlImageTableTokens
 
                 continue;
             }
+            if ($this->inForeign() && substr($html, $lt, 9) === '<![CDATA[') {
+                $close = strpos($html, ']]>', $lt + 9);
+                $offset = $close === false ? $length : $close + 3;
+
+                continue;
+            }
             if (!preg_match(self::TAG_PATTERN, $html, $match, 0, $lt)) {
                 $offset = $lt + 1;
 
@@ -66,6 +72,9 @@ final class HtmlImageTableTokens
             $tag = strtolower($match[2]);
             $end = $lt + strlen($match[0]);
             if ($match[1] === '/') {
+                if ($this->inForeign() && in_array($tag, ['p', 'br'], true)) {
+                    $this->breakOutOfForeign($tag, $match[0]);
+                }
                 $this->close($tag);
             } else {
                 $this->breakOutOfForeign($tag, $match[0]);
