@@ -310,6 +310,9 @@ final class DjotInlineParser extends InlineParser
             return $parsed;
         }
         $after = $parsed['pos'];
+        if (substr($text, $after - $width, $width) !== str_repeat('`', $width)) {
+            return $parsed;
+        }
         $format = '/\G\{=([^{}`_' . DjotHtmlRenderer::JS_SPACE . ']+)\}/u';
         if (preg_match($format, $text, $match, 0, $after) !== 1) {
             return $parsed;

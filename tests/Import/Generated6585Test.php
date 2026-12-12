@@ -20,6 +20,7 @@ final class Generated6585Test extends TestCase
         yield 'slash raw format' => ['djot', "`x`{=a/b}\n", "[x]{}\n"];
         yield 'underscore remains literal' => ['djot', "`x`{=a_b}\n", "`x`{=a_b}\n"];
         yield 'nested brace remains literal' => ['djot', "`x`{=a{b}\n", "`x`{=a{b}\n"];
+        yield 'raw format after code attributes remains literal' => ['djot', "`x`{.a}{=1.0}\n", "`x`{.a}{=1.0}\n"];
         yield 'term attribute group' => ['djot', ": {_x=v}\n  y\n", ":: y\n: %%\n"];
         yield 'term invalid group remains text' => ['djot', ": {bad}\n  y\n", ":: {bad}\n   y\n: %%\n"];
         yield 'fenced code keeps a term shaped line' => ['djot', "```\n: {.x}\n```\n", "```\n: {.x}\n```\n"];
