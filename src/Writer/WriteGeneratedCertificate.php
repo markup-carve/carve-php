@@ -58,6 +58,7 @@ trait WriteGeneratedCertificate
      * @param array<string, array<int, true>> $localEscapes
      * @param bool $undecided
      * @param bool $risk
+     * @param bool $quoteOnly
      */
     private function certifiedGeneratedWrite(
         ?WriteResult $early,
@@ -68,6 +69,7 @@ trait WriteGeneratedCertificate
         array $localEscapes,
         bool $undecided,
         bool $risk,
+        bool $quoteOnly,
     ): ?WriteResult {
         if ($early !== null) {
             return $early;
@@ -87,8 +89,7 @@ trait WriteGeneratedCertificate
             return null;
         }
         if (
-            $first[1] === $first[3] && $first[4] === []
-            && $this->quotesOnlyGeneratedWrite($tree, $first[1], $result->source)
+            $quoteOnly && $this->quotesOnlyGeneratedWrite($tree, $localEscapes, $result->source)
         ) {
             return $result;
         }
@@ -213,6 +214,7 @@ trait WriteGeneratedCertificate
         return preg_match('/[{}\[\]`^\\\\\/*~%#|<>!\r\n]/u', $value) === 1
             || preg_match('/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/u', $value) === 1
             || $this->hasUnsafeGeneratedPlus($value)
+            || $this->hasUnsafeGeneratedEquals($value)
             || str_contains($value, '--')
             || str_contains($value, '...')
             || preg_match('/[A-Za-z0-9]::[A-Za-z0-9]/', $value) === 1
@@ -227,5 +229,14 @@ trait WriteGeneratedCertificate
     {
         return str_contains($value, '+')
             && str_contains(preg_replace('/[A-Za-z0-9] ?\+ ?[A-Za-z0-9]/', '', $value) ?? $value, '+');
+    }
+
+    /**
+     * An equals between words or numbers cannot start a pair or a block; every other equals uses repair.
+     */
+    private function hasUnsafeGeneratedEquals(string $value): bool
+    {
+        return str_contains($value, '=')
+            && str_contains(preg_replace('/[A-Za-z0-9] ?= ?[A-Za-z0-9]/', '', $value) ?? $value, '=');
     }
 }
