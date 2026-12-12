@@ -45,7 +45,10 @@ final class DjotQuoteColumns
             if (preg_match('/\G>[ \t]/', $lines[$end], $marker, 0, $lead) === 1) {
                 $sourced[$end] = $this->markerColumn($lines, $end, $lineMap);
                 $leads[$end] = $end === $start ? 0 : $lead;
-            } elseif (!str_starts_with(ltrim($lines[$end], " \t"), '>') && ($this->opensBlock)($lines[$end])) {
+            } elseif (
+                !str_starts_with(ltrim($lines[$end], " \t"), '>')
+                && (($this->opensBlock)($lines[$end]) || DjotAttributeOpener::opens(ltrim($lines[$end], " \t")))
+            ) {
                 break;
             }
         }
@@ -66,7 +69,7 @@ final class DjotQuoteColumns
             $quote[$at] = $shifted;
         }
 
-        return $moved ? $quote : null;
+        return $moved || $end < $count ? $quote : null;
     }
 
     /**

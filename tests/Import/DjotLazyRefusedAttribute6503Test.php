@@ -25,6 +25,16 @@ final class DjotLazyRefusedAttribute6503Test extends TestCase
             "- outer\n\n  - inner\n  {.c}\n{.é}\n",
             "- outer\n  - inner\n\n{.é}\n",
         ];
+
+        yield 'unclosed comment starts outside' => [
+            ": t\n\n  para\n{% hello\n",
+            ":: t\n: para\n\n{% hello\n",
+        ];
+
+        yield 'quote ends before a following group opener' => [
+            "> : t\n>\n>   para\n{.é}\n{.a\n}\n",
+            "> :: t\n> : para\n>   {.é}\n\n{.a\n}\n",
+        ];
     }
 
     #[DataProvider('lines')]
