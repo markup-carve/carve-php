@@ -18,7 +18,7 @@ final class HtmlImageTableTokens
      * @var string
      */
     private const TAG_PATTERN = '~\G<(\/?)([a-z][a-z0-9:-]*)'
-        . '(?:[ \t\n\f\r]+[^ \t\n\f\r/=>]+'
+        . '(?:[ \t\n\f\r]+[^ \t\n\f\r=>]+'
         . '(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"[^"]*"|\'[^\']*\'|[^ \t\n\f\r>]*))?)*'
         . '[ \t\n\f\r]*\/?[ \t\n\f\r]*>~i';
 
@@ -53,14 +53,9 @@ final class HtmlImageTableTokens
             if ($lt === false) {
                 break;
             }
-            if (substr($html, $lt, 4) === '<!--') {
-                $offset = $this->commentEnd($html, $lt);
-
-                continue;
-            }
-            if ($this->inForeign() && substr($html, $lt, 9) === '<![CDATA[') {
-                $close = strpos($html, ']]>', $lt + 9);
-                $offset = $close === false ? $length : $close + 3;
+            $declarationEnd = $this->declarationEnd($html, $lt);
+            if ($declarationEnd !== null) {
+                $offset = $declarationEnd;
 
                 continue;
             }
@@ -204,6 +199,25 @@ final class HtmlImageTableTokens
         $found = preg_match('/--!?>/', $html, $match, PREG_OFFSET_CAPTURE, $start + 4);
 
         return $found === 1 ? $match[0][1] + strlen($match[0][0]) : strlen($html);
+    }
+
+    private function declarationEnd(string $html, int $start): ?int
+    {
+        if (substr($html, $start, 4) === '<!--') {
+            return $this->commentEnd($html, $start);
+        }
+        if ($this->inForeign() && substr($html, $start, 9) === '<![CDATA[') {
+            $close = strpos($html, ']]>', $start + 9);
+
+            return $close === false ? strlen($html) : $close + 3;
+        }
+        if (in_array($html[$start + 1] ?? '', ['!', '?'], true)) {
+            $close = strpos($html, '>', $start + 2);
+
+            return $close === false ? strlen($html) : $close + 1;
+        }
+
+        return null;
     }
 
     private function rawClose(string $html, string $tag, int $offset): int

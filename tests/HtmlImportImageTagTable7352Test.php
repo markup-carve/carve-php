@@ -145,4 +145,17 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         $cdata = '<table><svg><![CDATA[</svg>]]><image href=b /></svg></table>';
         self::assertSame($cdata, $tokens->normalize($cdata));
     }
+
+    public function testRecoverableSlashAndBogusComment(): void
+    {
+        $tokens = new HtmlImageTableTokens();
+        self::assertSame(
+            '<table a/b><img   src=b alt=k></table>',
+            $tokens->normalize('<table a/b><image src=b alt=k></table>'),
+        );
+        self::assertSame(
+            '<table><![CDATA[<script>]]><img   src=b alt=k></table>',
+            $tokens->normalize('<table><![CDATA[<script>]]><image src=b alt=k></table>'),
+        );
+    }
 }
