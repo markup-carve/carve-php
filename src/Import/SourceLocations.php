@@ -43,7 +43,7 @@ final class SourceLocations
         $textIndex = null;
         self::assignTextRanges($root->children, 0, strlen($html), $html, $textIndex);
         $anchors->finalizeOriginals($html);
-        $anchors->matchClones($html);
+        $anchors->matchClones($html, $tokens);
         $anchors->clearAnchors();
 
         return $anchors;

@@ -101,6 +101,12 @@ final class HtmlAdoptionRange7329Test extends TestCase
         self::assertContains(['a', 3, 60], $this->attributes($result->diagnostics));
     }
 
+    public function testIgnoredForeignEndTagDoesNotCloseFosteredClone(): void
+    {
+        $result = Carve::importDocument('<table><tr><i onclick=x>x<td>n</td>y<svg></i></svg>z</tr></table>');
+        self::assertContains(['i', 11, 51], $this->attributes($result->diagnostics));
+    }
+
     public function testFosteredCloneStopsAtNextExplicitAnchor(): void
     {
         $result = Carve::importDocument('<table><tr><a onclick=x>x<td>n</td>y<a onclick=q>z</a></tr></table>');

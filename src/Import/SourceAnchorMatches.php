@@ -39,6 +39,11 @@ final class SourceAnchorMatches
     private array $sourceCloses = [];
 
     /**
+     * @var array<string, array<int, true>>
+     */
+    private array $recognizedSourceCloses = [];
+
+    /**
      * Original source anchors.
      *
      * @var list<array{node: \MarkupCarve\Carve\Import\HtmlNode, tag: string, attrs: array<string, string>,
@@ -81,6 +86,33 @@ final class SourceAnchorMatches
     public function setDetachedCloses(array $closes): void
     {
         $this->detachedCloses = $closes;
+        foreach ($closes as $tag => $ranges) {
+            foreach ($ranges as $range) {
+                $this->recognizedSourceCloses[$tag][$range['start']] = true;
+            }
+        }
+    }
+
+    /**
+     * @param array<string, array<int, int>> $tokens
+     * @param string $html
+     */
+    private function indexSourceTokens(array $tokens, string $html): void
+    {
+        foreach ($tokens as $tag => $positions) {
+            if ($tag[0] === '#') {
+                continue;
+            }
+            for ($at = 0, $count = count($positions); $at + 3 < $count; $at += 4) {
+                $start = $positions[$at + 3];
+                if (
+                    $start < $positions[$at + 2]
+                    && substr_compare($html, '</' . $tag, $start, strlen($tag) + 2, true) === 0
+                ) {
+                    $this->recognizedSourceCloses[$tag][$start] = true;
+                }
+            }
+        }
     }
 
     public function noteOrigin(HtmlNode $node, int $start, int $close): void
@@ -135,11 +167,16 @@ final class SourceAnchorMatches
         $this->clones[] = $node;
     }
 
-    public function matchClones(string $html): void
+    /**
+     * @param string $html
+     * @param array<string, array<int, int>> $tokens
+     */
+    public function matchClones(string $html, array $tokens): void
     {
         if ($this->clones === []) {
             return;
         }
+        $this->indexSourceTokens($tokens, $html);
         $this->indexSource($html);
         $this->indexTableIntervals(strlen($html));
         $queries = [];
@@ -437,9 +474,11 @@ final class SourceAnchorMatches
             }
             if (preg_match('~^</\s*([A-Za-z][A-Za-z0-9:-]*)~', $token, $tag) === 1) {
                 $name = strtolower($tag[1]);
-                $this->sourceCloses[$name][] = ['start' => $start, 'end' => $start + strlen($token)];
-                if ($name === 'table') {
-                    $this->tableTokens[] = ['start' => $start, 'close' => true];
+                if (isset($this->recognizedSourceCloses[$name][$start])) {
+                    $this->sourceCloses[$name][] = ['start' => $start, 'end' => $start + strlen($token)];
+                    if ($name === 'table') {
+                        $this->tableTokens[] = ['start' => $start, 'close' => true];
+                    }
                 }
             } elseif (preg_match('~^<table(?=[\s/>])~i', $token) === 1) {
                 $this->tableTokens[] = ['start' => $start, 'close' => false];
