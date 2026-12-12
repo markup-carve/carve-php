@@ -9,6 +9,10 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ## [Unreleased]
 
+### Fixes
+
+- **An `image` start tag standing directly in a table keeps its picture** (#7352). The HTML Standard's tokenizer reads every `image` start tag as `img`, but PHP's `Dom\HTMLDocument` drops one in a table, so the import lost it without a diagnostic. The parser now writes it as `img` before the parse, at the same byte length, and leaves a raw-text element alone.
+
 ## [0.2.1] - 2026-12-12
 
 ### Breaking

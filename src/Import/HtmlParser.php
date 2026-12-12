@@ -116,9 +116,14 @@ final class HtmlParser
         return (new self())->legacy($html, $document);
     }
 
+    private function imageTagAsImg(string $html): string
+    {
+        return (new HtmlImageTableTokens())->normalize($html);
+    }
+
     private static function html5Document(string $html): HtmlNode
     {
-        $doc = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+        $doc = HTMLDocument::createFromString((new self())->imageTagAsImg($html), LIBXML_NOERROR);
         $root = new HtmlNode(HtmlNode::ROOT);
         self::copy($doc, $root);
 
@@ -129,7 +134,7 @@ final class HtmlParser
     {
         $doc = HTMLDocument::createEmpty();
         $body = $doc->createElement('body');
-        $body->innerHTML = $html;
+        $body->innerHTML = (new self())->imageTagAsImg($html);
         $root = new HtmlNode(HtmlNode::ROOT);
         self::copy($body, $root);
 

@@ -186,7 +186,9 @@ final class HtmlImporter
         if ($deepPrefix || ($direct && self::exceedsForeignBlockDepth($root))) {
             throw new ImportInputError(ImportFormat::Html, ImportInputReason::TooDeep, self::TOO_DEEP);
         }
-        $reportRanges = SourceLocations::assign($html, $root);
+        // The HTML5 parser saw an equal-length img spelling for table image tokens; ranges must scan that spelling too.
+        $rangeSource = (new HtmlImageTableTokens())->forLocations($html, $legacyParser);
+        $reportRanges = SourceLocations::assign($rangeSource, $root);
         // The generic adapter has no pass, and the common import does not load the editor adapters.
         if ($opts->adapter !== Adapter::Generic) {
             Adapters::apply($root, $opts->adapter);
