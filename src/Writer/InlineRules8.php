@@ -441,9 +441,11 @@ trait InlineRules8
         $separators = array_fill(0, count($parts) - 1, "\n");
         $last = count($lines) - 1;
         foreach ($lines as $at => $line) {
-            $interrupts = $this->isInterruptingListMarkerLine($line);
             $unsafe = false;
-            if ($interrupts && ($c->owner === 'body' || $c->owner === 'description')) {
+            if (str_starts_with(ltrim($line, " \t"), '%%')) {
+                $this->w->lose($path, $kind, 'value');
+                $unsafe = true;
+            } elseif ($this->mayInterruptOrdered($line, $c)) {
                 $this->w->lose($path, $kind, 'value');
                 $unsafe = true;
             } elseif ($at === $last) {
@@ -466,18 +468,12 @@ trait InlineRules8
         $run = str_repeat('`', strspn($this->w->text->codeSpan($value), '`'));
         $separatorCount = count($separators);
         for ($at = $separatorCount - 1; $at >= 0; $at--) {
-            if ($separators[$at] !== ' ' || preg_match('/[ \t\r]$/', $parts[$at]) === 1) {
-                continue;
-            }
-            if (str_starts_with(ltrim($parts[$at + 1], " \t"), '%%')) {
+            if (!$this->mayRecheckSpanBreak($separators[$at], $parts[$at], $parts[$at + 1], $run)) {
                 continue;
             }
             $nextLine = $parts[$at + 1];
             for ($following = $at + 1; $following < $separatorCount && $separators[$following] === ' '; $following++) {
                 $nextLine .= ' ' . $parts[$following + 1];
-            }
-            if ($this->isInterruptingListMarkerLine($nextLine . $run)) {
-                continue;
             }
             if (!$this->w->text->opensBlock($nextLine . $run, $c)) {
                 $separators[$at] = "\n";
@@ -492,7 +488,7 @@ trait InlineRules8
         return $spelling;
     }
 
-    private function isInterruptingListMarkerLine(string $line): bool
+    private function isInterruptingOrderedMarkerLine(string $line): bool
     {
         $markerLine = ltrim($line, " \t");
         if ($markerLine === '') {
@@ -500,7 +496,24 @@ trait InlineRules8
         }
         $marker = Markers::read($markerLine, 0, strlen($markerLine));
 
-        return $marker !== null && (!$marker->ordered || $marker->value === 1 || $marker->value === -1);
+        return $marker?->ordered === true && ($marker->value === 1 || $marker->value === -1);
+    }
+
+    private function mayInterruptOrdered(string $line, Context $c): bool
+    {
+        return ($c->owner === 'body' || $c->owner === 'description')
+            && $c->blockDepth + $c->untrackedDepth + 2 <= Tables::BLOCK_DEPTH
+            && $this->isInterruptingOrderedMarkerLine($line);
+    }
+
+    private function mayRecheckSpanBreak(string $separator, string $before, string $after, string $run): bool
+    {
+        return $separator === ' '
+            && preg_match('/[ \t\r]$/', $before) !== 1
+            && !str_starts_with(ltrim($after, " \t"), '%%')
+            && preg_match('/^[ \t]{4}/', $after) !== 1
+            && !$this->isInterruptingOrderedMarkerLine($after . $run)
+            && preg_match('/^[ \t]*[-*][ \t]+/', $after) !== 1;
     }
 
     private function spellableFinalSpanLine(string $line, Context $c): bool

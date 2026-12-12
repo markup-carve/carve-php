@@ -102,5 +102,10 @@ final class CodeLineBreak7991Test extends TestCase
         $laterStart = Writer::writeWithDiagnostics(WriterTree::document($tree));
         self::assertSame("- a\n  1\\. `x\n  2. y`\n", $laterStart->source);
         self::assertSame([], $laterStart->codes());
+
+        $tree['children'][0]['children'][0]['children'][0]['children'][3]['value'] = "first\nsecond\n%% x";
+        $commentLine = Writer::writeWithDiagnostics(WriterTree::document($tree));
+        self::assertSame("- a\n  1\\. `first\n  second %% x`\n", $commentLine->source);
+        self::assertSame(['field-unspellable'], $commentLine->codes());
     }
 }
