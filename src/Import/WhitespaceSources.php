@@ -170,7 +170,7 @@ final class WhitespaceSources
             if ($node->isText()) {
                 return $node->sourceStart >= 0 ? $node : null;
             }
-            if ($node->isElement('br') && $node->sourceStart >= 0) {
+            if ($node->isElement('br')) {
                 return $node;
             }
             $special = self::specialEdgeSource($node, $nodes[$at + 1] ?? null, $last, $rawHtml);
