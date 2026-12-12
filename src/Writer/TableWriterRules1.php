@@ -321,6 +321,9 @@ trait TableWriterRules1
     {
         $format = $this->w->entry($path)?->sourceFormat;
         $delimited = $this->shape->writesDelimited($node, $format, $this->spans !== null);
+        if (!$delimited && $this->w->read->columns($node) === [] && $this->shape->hasEmptyRow($node)) {
+            $this->w->lose($path, 'table', 'columns');
+        }
         $this->spanCounts($node, $path);
         if ($delimited) {
             $this->delimited($node, $path, $prefix, $format === SourceFormat::Tsv ? SourceFormat::Tsv : SourceFormat::Csv, $prewritten);

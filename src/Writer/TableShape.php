@@ -99,6 +99,22 @@ final class TableShape
     }
 
     /**
+     * A zero-cell row reads back as one empty cell from its `||` spelling.
+     */
+    public function hasEmptyRow(Node $table): bool
+    {
+        foreach ($this->groups($table) as [, $rows]) {
+            foreach ($rows as $row) {
+                if ($this->read->childList($row) === []) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The rows of each kind of group, by the value of the group kind.
      *
      * @param array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: array<\MarkupCarve\Carve\Ast\Node>}> $groups
