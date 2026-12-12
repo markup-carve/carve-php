@@ -84,6 +84,7 @@ trait WriteCheckInitialization
 
         $result = $this->separateNoteGroups($tree, $layout, $options, $parsed)
             ?? $this->canonicalRepeatedGroups($tree, $layout, $options, $parsed)
+            ?? $this->checkedSoftBreakLines($tree, $layout, $options, $parsed)
             ?? $this->writeCheckedOrdinary($tree, $layout, $options, $parsed);
 
         if (

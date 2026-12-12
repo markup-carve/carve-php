@@ -34,6 +34,7 @@ final class WriteSession
     use WriteReferenceAndAttributeChecks;
     use WriteCheckInitialization;
     use WriteGeneratedCertificate;
+    use WriteSoftBreakLines;
     use WriteLineCaretEscapes;
     use WriteKindAndLegacyChecks;
     use WriteLocalAndUnspelledRepair;

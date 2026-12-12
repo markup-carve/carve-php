@@ -25,4 +25,11 @@ final class ParsedStageB7219Test extends TestCase
         yield 'caption heading' => ["![]()\n^ #1 \\# x\n", "![]()\n^ \\#1 \\# x\n"];
         yield 'attribute punctuation' => ['a {x-y---=#i=} b', "a {x-y---=#i=} b\n"];
     }
+
+    public function testRepeatedSoftBreakLinesKeepTheStageBForm(): void
+    {
+        $source = str_repeat("hi \\{k=\\\"a :smile:\\\"}\n", 40);
+        self::assertSame($source, Carve::format($source));
+        self::assertSame(Carve::write(Carve::parse($source)), Carve::format($source));
+    }
 }
