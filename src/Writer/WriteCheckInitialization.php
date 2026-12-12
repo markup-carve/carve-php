@@ -593,7 +593,8 @@ trait WriteCheckInitialization
         if (
             $result->diagnostics !== [] || $this->inGroups || isset($options['linkKeys'])
             || str_contains($result->source, '\\>')
-            || !str_contains($result->source, '\\') || $this->hasExtensionNode($tree)
+            || (!str_contains($result->source, '\\[') && !str_contains($result->source, '\\*['))
+            || $this->hasExtensionNode($tree)
         ) {
             return null;
         }
