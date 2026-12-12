@@ -10,6 +10,28 @@ use PHPUnit\Framework\TestCase;
 
 final class CodeLineBreak7991Test extends TestCase
 {
+    public function testOrderedLineInTopParagraphKeepsItsLineFeed(): void
+    {
+        $tree = [
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                [
+
+                    'type' => 'paragraph',
+                    'children' => [
+                        ['type' => 'text', 'value' => 'p '],
+                        ['type' => 'code', 'value' => "x\n1. y"],
+                    ],
+                ],
+            ],
+        ];
+        $result = Writer::writeWithDiagnostics(WriterTree::document($tree));
+
+        self::assertSame("p `x\n1. y`\n", $result->source);
+        self::assertSame([], $result->codes());
+    }
+
     public function testOrderedLineInsideCodeKeepsTheList(): void
     {
         $tree = [
@@ -44,5 +66,10 @@ final class CodeLineBreak7991Test extends TestCase
         self::assertSame("- a\n  1\\. ` 1. `\n", $result->source);
         self::assertSame(['field-unspellable'], $result->codes());
         self::assertSame('/children/0/children/0/children/0/children/3/value', $result->diagnostics[0]->path);
+
+        $tree['children'][0]['children'][0]['children'][0]['children'][3]['value'] = "x\nhello. y";
+        $plainWord = Writer::writeWithDiagnostics(WriterTree::document($tree));
+        self::assertSame("- a\n  1\\. `x\n  hello. y`\n", $plainWord->source);
+        self::assertSame([], $plainWord->codes());
     }
 }

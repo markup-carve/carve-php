@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -440,9 +441,9 @@ trait InlineRules8
         $separators = array_fill(0, count($parts) - 1, "\n");
         $last = count($lines) - 1;
         foreach ($lines as $at => $line) {
-            $ordered = preg_match('/^[ \t]*(?:[0-9]+|[a-zA-Z]+)[.)][ \t]+/', $parts[$at + 1]) === 1;
+            $ordered = $this->isOrderedMarkerLine($line);
             $unsafe = false;
-            if ($ordered) {
+            if ($ordered && $c->blockDepth > 0) {
                 $this->w->lose($path, $kind, 'value');
                 $unsafe = true;
             } elseif ($at === $last) {
@@ -472,7 +473,7 @@ trait InlineRules8
             for ($following = $at + 1; $following < $separatorCount && $separators[$following] === ' '; $following++) {
                 $nextLine .= ' ' . $parts[$following + 1];
             }
-            if (preg_match('/^[ \t]*(?:[0-9]+|[a-zA-Z]+)[.)][ \t]+/', $nextLine) === 1) {
+            if ($this->isOrderedMarkerLine($nextLine . $run)) {
                 continue;
             }
             if (!$this->w->text->opensBlock($nextLine . $run, $c)) {
@@ -486,6 +487,13 @@ trait InlineRules8
         }
 
         return $spelling;
+    }
+
+    private function isOrderedMarkerLine(string $line): bool
+    {
+        $markerLine = ltrim($line, " \t");
+
+        return Markers::read($markerLine, 0, strlen($markerLine))?->ordered === true;
     }
 
     private function spellableFinalSpanLine(string $line, Context $c): bool
