@@ -100,16 +100,21 @@ final class DjotDefinitionSiblingOwnership
     private function splitAt(int $sourceStart, int $siblingAt): int
     {
         $indents = [];
-        for ($at = $siblingAt - 1; $at > $sourceStart; $at--) {
+        $codeWidth = 0;
+        for ($at = $sourceStart + 1; $at < $siblingAt; $at++) {
             $source = $this->sourceLines[$at] ?? '';
             if (trim($source) === '') {
+                $codeWidth = 0;
+
                 continue;
             }
-            $marker = $this->lists->parseListItemMarker(ltrim($source, " \t"));
-            if ($marker === null || $marker['type'] === ListBlock::TYPE_DEFINITION) {
-                break;
+            if ($codeWidth === 0) {
+                $marker = $this->lists->parseListItemMarker(ltrim($source, " \t"));
+                if ($marker !== null && $marker['type'] !== ListBlock::TYPE_DEFINITION) {
+                    $indents[] = strspn($source, " \t");
+                }
             }
-            $indents[] = strspn($source, " \t");
+            $codeWidth = $this->codeWidthAfter($source, $codeWidth);
         }
 
         if ($indents === []) {
@@ -124,6 +129,32 @@ final class DjotDefinitionSiblingOwnership
         }
 
         return $count;
+    }
+
+    private function codeWidthAfter(string $source, int $open): int
+    {
+        $at = 0;
+        while (($tick = strpos($source, '`', $at)) !== false) {
+            $width = strspn($source, '`', $tick);
+            if ($open !== 0 && $width === $open) {
+                $open = 0;
+            } elseif ($open === 0 && !$this->escapedTick($source, $tick)) {
+                $open = $width;
+            }
+            $at = $tick + $width;
+        }
+
+        return $open;
+    }
+
+    private function escapedTick(string $source, int $tick): bool
+    {
+        $slashes = 0;
+        for ($at = $tick - 1; $at >= 0 && $source[$at] === '\\'; $at--) {
+            $slashes++;
+        }
+
+        return $slashes % 2 === 1;
     }
 
     private function splitList(ListBlock $list, int $at): ?ListBlock

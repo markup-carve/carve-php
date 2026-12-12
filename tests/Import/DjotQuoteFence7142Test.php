@@ -88,6 +88,14 @@ final class DjotQuoteFence7142Test extends TestCase
                 "1. : x\n : y\n\n    - x\n   - z\n\n",
                 ". :: x\n  : %%\n  :: y\n  : - x\n\n  - z\n",
             ],
+            'continuation text remains with the definition-owned item' => [
+                "1. : x\n : y\n\n    - a\n      text\n   - b\n",
+                ". :: x\n  : %%\n  :: y\n  : - a\n      text\n\n  - b\n",
+            ],
+            'blank after unmatched code marker restores list ownership' => [
+                "1. : x\n : y\n  `unmatched\n\n    - a\n   - b\n",
+                ". :: x\n  : %%\n  :: y\n     `unmatched`\n  : - a\n\n  - b\n",
+            ],
         ];
     }
 
