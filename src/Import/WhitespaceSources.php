@@ -168,9 +168,17 @@ final class WhitespaceSources
         }
         foreach ($nodes as $at => $node) {
             if (!$rawHtml && !$node->isComment() && Elements::isRaw($node) && $node->sourceStart >= 0) {
-                $before = $last ? ($nodes[$at + 1] ?? null) : null;
+                $adjacent = $nodes[$at + 1] ?? null;
+                if ($adjacent?->isText() && $adjacent->sourceStart >= $node->sourceEnd) {
+                    $edgeText = $last
+                        ? rtrim($adjacent->name, Whitespace::EDGE) !== $adjacent->name
+                        : ltrim($adjacent->name, Whitespace::EDGE) !== $adjacent->name;
+                    if ($edgeText) {
+                        return $adjacent;
+                    }
+                }
 
-                return $before?->isText() && rtrim($before->name, Whitespace::EDGE) !== $before->name ? $before : $node;
+                return $node;
             }
             if ($node->isText()) {
                 return $node->sourceStart >= 0 ? $node : null;
