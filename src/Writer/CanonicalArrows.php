@@ -37,7 +37,7 @@ final class CanonicalArrows
 
     public static function document(Document $document): Document
     {
-        return (new ChildListRewriter(self::nodes(...)))->document($document);
+        return (new ChildListRewriter((new self())->nodes(...)))->document($document);
     }
 
     /**
@@ -46,7 +46,7 @@ final class CanonicalArrows
      *
      * @return list<\MarkupCarve\Carve\Ast\Node>
      */
-    private static function nodes(array $nodes, ChildSlot $slot): array
+    private function nodes(array $nodes, ChildSlot $slot): array
     {
         foreach ($nodes as $index => $node) {
             if (!$node instanceof SmartPunctuation) {
