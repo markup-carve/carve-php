@@ -994,7 +994,8 @@ final class DataRules
         }
         $base = $this->textBase($pairs[0], $record);
         $predicateGroups = $this->groups;
-        foreach (self::pairGroups($value, $mark, ($pairs[2] ?? null) === 'strict') as $groups) {
+        $mode = is_string($pairs[2] ?? null) ? $pairs[2] : 'loose';
+        foreach ($this->pairGroups($value, $mark, $mode, $this->context->source, $base) as $groups) {
             $absolute = [];
             foreach ($groups as $name => [$start, $end]) {
                 $absolute[$name] = [$base + $start, $base + $end];
@@ -1240,8 +1241,10 @@ final class DataRules
     /**
      * @return \Generator<array<string, array{0: int, 1: int}>>
      */
-    private static function pairGroups(string $text, string $mark, bool $strict): Generator
+    private function pairGroups(string $text, string $mark, string $mode, string $source, int $offset): Generator
     {
+        $strict = $mode !== 'loose';
+        $highlight = $mode === 'highlight';
         $width = strlen($mark);
         if ($width === 0) {
             return;
@@ -1256,7 +1259,7 @@ final class DataRules
             [$before, $beforeStart] = self::charBefore($text, $start);
             [$afterOpen] = self::charAt($text, $start + $width);
             if (
-                $strict && (
+                ($highlight && !PairRanges::eligibleHighlight($source, $offset + $start)) || $strict && (
                     self::joinedAt($text, $start + $width) || self::escapedAt($text, $start)
                     || ($start > 0 && $text[$start - 1] === $mark[0]) || $afterOpen === ''
                     || preg_match('/^[\p{Zs}\t\n\r\f\v]$/u', $afterOpen) === 1
@@ -1276,6 +1279,7 @@ final class DataRules
                     preg_match('/^[\p{Zs}\t\n\r]$/u', $prior) !== 1
                     && !self::escapedAt($text, $end)
                     && (!$strict || !self::joinedAt($text, $end + $width))
+                    && (!$highlight || PairRanges::eligibleHighlight($source, $offset + $end))
                 ) {
                     break;
                 }

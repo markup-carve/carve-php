@@ -309,11 +309,20 @@ trait TextFormatRules2
      * @param array<int, mixed> $forced
      * @param array<int, bool> $asked What the first write asks for, not in `$forced`.
      * @param int $round Set to the last round the settled escapes stand for.
+     * @param string $before The character written immediately before the text.
+     * @param string $after The character written immediately after the text.
      *
      * @return array<int, bool> Every offset the rounds ask for, not in `$forced`.
      */
-    protected static function settledPairEscapes(string $value, array $escaped, array $forced, array $asked, int &$round): array
-    {
+    protected static function settledPairEscapes(
+        string $value,
+        array $escaped,
+        array $forced,
+        array $asked,
+        int &$round,
+        string $before = '',
+        string $after = '',
+    ): array {
         $all = [];
         while (true) {
             $all += $asked;
@@ -334,7 +343,7 @@ trait TextFormatRules2
                 }
             }
             $out .= substr($value, $at);
-            $asked = array_diff_key(self::pairOpeners($out, $escaped, $value), $forced);
+            $asked = array_diff_key(self::pairOpeners($out, $escaped, $value, -1, $before, $after), $forced);
             if ($asked === []) {
                 return $all;
             }
@@ -363,6 +372,7 @@ trait TextFormatRules2
                     continue;
                 }
                 $run = [];
+                $before = '';
                 foreach ([...$list, null] as $at => $child) {
                     $child = $child instanceof Node ? $child : null;
                     $childPath = $path . '/' . $key . '/' . $at;
@@ -384,8 +394,10 @@ trait TextFormatRules2
 
                         continue;
                     }
-                    self::askRunPairs($run, $asked);
+                    [$first, $last] = $read->pairBoundary($child);
+                    self::askRunPairs($run, $asked, $before, $first);
                     $run = [];
+                    $before = $last;
                     if ($child !== null) {
                         $pending[] = [$childPath, $child];
                     }
@@ -429,16 +441,18 @@ trait TextFormatRules2
      *
      * @param array<\MarkupCarve\Carve\Writer\RunEntry> $run
      * @param array<string, array<int, true>> $asked
+     * @param string $before The preceding inline node's last written character.
+     * @param string $after The following inline node's first written character.
      */
-    protected static function askRunPairs(array $run, array &$asked): void
+    protected static function askRunPairs(array $run, array &$asked, string $before = '', string $after = ''): void
     {
         $texts = array_values(array_filter($run, static fn (RunEntry $entry): bool => $entry->value !== ''));
         if ($texts === []) {
             return;
         }
         $found = count($run) === 1
-            ? [$texts[0]->path => self::pairOpeners($texts[0]->out, $texts[0]->escaped, $texts[0]->value)]
-            : self::runPairOpeners($run);
+            ? [$texts[0]->path => self::pairOpeners($texts[0]->out, $texts[0]->escaped, $texts[0]->value, -1, $before, $after)]
+            : self::runPairOpeners($run, $before, $after);
         foreach ($found as $path => $offsets) {
             foreach ($offsets as $i => $on) {
                 if ($on) {
@@ -453,10 +467,12 @@ trait TextFormatRules2
      * backslash for, by path.
      *
      * @param array<\MarkupCarve\Carve\Writer\RunEntry> $log
+     * @param string $before The preceding inline node's last written character.
+     * @param string $after The following inline node's first written character.
      *
      * @return array<string, array<int, bool>>
      */
-    public static function runPairOpeners(array $log): array
+    public static function runPairOpeners(array $log, string $before = '', string $after = ''): array
     {
         // A run takes two entries.
         if (count($log) < 2) {
@@ -493,13 +509,14 @@ trait TextFormatRules2
         ksort($runs);
         $asked = [];
         foreach ($runs as $run) {
-            $source = '';
+            $source = $before === '=' ? '!' : $before;
             $owners = [];
             foreach ($run as $at => $entry) {
                 $source .= substr($entry->out, 0, $entry->prefix);
                 $owners[$at] = strlen($source);
                 $source .= substr($entry->out, $entry->prefix);
             }
+            $source .= $after === '=' ? '!' : $after;
             foreach (self::PAIR_RULES as [$mark, $id]) {
                 $size = strlen($mark);
                 foreach (PairRanges::find($source, $mark, $id) as [$from]) {
@@ -545,11 +562,19 @@ trait TextFormatRules2
      * @param array<int, bool|int> $escaped Whether each byte offset of `$value` took a backslash, or how many.
      * @param string $value
      * @param int $only A byte of `$out` whose offset in `$value` is asked for alone, or -1 for the pairs of `$out`.
+     * @param string $before The character written immediately before the text.
+     * @param string $after The character written immediately after the text.
      *
      * @return array<int, bool> The offsets of `$value` that the pair rules ask a backslash for.
      */
-    protected static function pairOpeners(string $out, array $escaped, string $value, int $only = -1): array
-    {
+    protected static function pairOpeners(
+        string $out,
+        array $escaped,
+        string $value,
+        int $only = -1,
+        string $before = '',
+        string $after = '',
+    ): array {
         if (strpbrk($out, '_~=*') === false) {
             return [];
         }
@@ -577,7 +602,8 @@ trait TextFormatRules2
         }
         foreach (self::PAIR_RULES as [$mark, $id]) {
             $size = strlen($mark);
-            foreach (PairRanges::find($out, $mark, $id) as [$from]) {
+            $work = 0;
+            foreach (PairRanges::find($out, $mark, $id, $work, $before, $after) as [$from]) {
                 for ($k = 0; $k < $size; $k++) {
                     $i = $place[$from + $k] ?? null;
                     if ($i !== null && !($escaped[$i] ?? false)) {
@@ -588,6 +614,14 @@ trait TextFormatRules2
         }
 
         return $asked;
+    }
+
+    /**
+     * The ASCII neighbor of a text run, if the writer knows one.
+     */
+    protected function asciiBoundary(int $codepoint): string
+    {
+        return $codepoint >= 0 && $codepoint < 128 ? chr($codepoint) : '';
     }
 
     /**

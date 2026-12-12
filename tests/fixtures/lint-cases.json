@@ -1286,13 +1286,6 @@
      "deprecated-bare-highlight",
      "/children/0",
      0,
-     4,
-     "A bare equals pair is text in 0.2. Write the braced highlight."
-    ],
-    [
-     "deprecated-bare-highlight",
-     "/children/0",
-     5,
      8,
      "A bare equals pair is text in 0.2. Write the braced highlight."
     ]
