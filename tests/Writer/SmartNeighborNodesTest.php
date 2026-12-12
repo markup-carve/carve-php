@@ -44,7 +44,7 @@ final class SmartNeighborNodesTest extends TestCase
             'an en dash before a rightwards arrow' => [
                 $p($t('x'), $en, $right, $t('y')),
                 "x---->y\n",
-                ['field-unspellable /children/0/children/2/kind', 'field-unspellable /children/0/children/3/value'],
+                ['field-unspellable /children/0/children/1/kind', 'structure-unspellable /children/0/children/2'],
             ],
             'less than or equal before greater than or equal' => [
                 $p($t('x'), $lessEqual, $greaterEqual, $t('y')),

@@ -119,6 +119,7 @@ trait InlineRules5
             $c->here += $c->here >= 0 ? 1 : 0;
             $c->last = Chars::at($prefix, strlen($prefix) - 1);
         }
+        $prefix .= $this->dashClosingAngle($value, $c, $before);
         // C2-W-094: a parenthesis glued behind a closing bracket would read as a link tail, unless that bracket ends a
         // full or collapsed reference, a footnote reference or an inline footnote with no bracket inside, which take no
         // tail (C2-I-066, C2-I-072).
@@ -130,6 +131,21 @@ trait InlineRules5
         }
 
         return $prefix;
+    }
+
+    private function dashClosingAngle(string &$value, Context $c, mixed $before): string
+    {
+        if (
+            !$before instanceof SmartPunctuation || ($value[0] ?? '') !== '>'
+            || !in_array($before->kind->value, ['em_dash', 'en_dash'], true)
+        ) {
+            return '';
+        }
+        $value = substr($value, 1);
+        $c->here += $c->here >= 0 ? 1 : 0;
+        $c->last = 0x3E;
+
+        return '\\>';
     }
 
     /**

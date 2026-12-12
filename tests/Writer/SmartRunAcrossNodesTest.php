@@ -52,7 +52,7 @@ final class SmartRunAcrossNodesTest extends TestCase
             'a leftwards arrow before a closing angle' => [[$t('x'), $left, $t('>y')], "x<--\\>y\n"],
             'a less than or equal before a closing angle' => [[$t('x'), $lessEqual, $t('>y')], "x<=\\>y\n"],
             'a less than or equal before an equals sign' => [[$t('x'), $lessEqual, $t('=y')], "x<=\\=y\n"],
-            'an em dash before a closing angle' => [[$t('x'), $em, $t('>y')], "x--->y\n"],
+            'an em dash before a closing angle' => [[$t('x'), $em, $t('>y')], "x---\\>y\n"],
             'a run inside a node spelling stays' => [[$t('x'), $smart('rightwards_arrow', "\u{2192}", '-->'), $t('=y')], "x-->=y\n"],
         ];
     }
