@@ -425,36 +425,67 @@ trait InlineRules8
             if (!$span) {
                 return $value;
             }
-            $lines = array_slice(explode("\n", $this->w->text->codeSpan($value)), 1);
-            $last = count($lines) - 1;
-            foreach ($lines as $at => $line) {
-                if ($at === $last) {
-                    if (!$this->spellableFinalSpanLine($line, $c)) {
-                        $this->w->lose($path, $kind, 'value');
 
-                        break;
-                    }
-
-                    continue;
-                }
-                if (trim($line, " \t") === '') {
-                    // C2-W-124: a blank line ends the paragraph, so the span itself does not read back.
-                    $this->w->lose($path, $kind, null);
-
-                    break;
-                }
-                if ($this->w->text->opensBlock($line, $c)) {
-                    $this->w->lose($path, $kind, 'value');
-
-                    break;
-                }
-            }
-
-            return $value;
+            return $this->spellableSpanValue($path, $kind, $c, $value);
         }
         $this->w->lose($path, $kind, 'value');
 
         return str_replace("\n", ' ', $value);
+    }
+
+    private function spellableSpanValue(string $path, string $kind, Context $c, string $value): string
+    {
+        $lines = array_slice(explode("\n", $this->w->text->codeSpan($value)), 1);
+        $parts = explode("\n", $value);
+        $separators = array_fill(0, count($parts) - 1, "\n");
+        $last = count($lines) - 1;
+        foreach ($lines as $at => $line) {
+            $ordered = preg_match('/^[ \t]*(?:[0-9]+|[a-zA-Z]+)[.)][ \t]+/', $parts[$at + 1]) === 1;
+            $unsafe = false;
+            if ($ordered) {
+                $this->w->lose($path, $kind, 'value');
+                $unsafe = true;
+            } elseif ($at === $last) {
+                if (!$this->spellableFinalSpanLine($line, $c)) {
+                    $this->w->lose($path, $kind, 'value');
+                }
+            } elseif (trim($line, " \t") === '') {
+                // C2-W-124: a blank line ends the paragraph, so the span itself does not read back.
+                $this->w->lose($path, $kind, null);
+
+                break;
+            } elseif ($this->w->text->opensBlock($line, $c)) {
+                $this->w->lose($path, $kind, 'value');
+                $unsafe = true;
+            }
+            if ($unsafe) {
+                $separators[$at] = ' ';
+            }
+        }
+        $run = str_repeat('`', strspn($this->w->text->codeSpan($value), '`'));
+        $separatorCount = count($separators);
+        for ($at = $separatorCount - 1; $at >= 0; $at--) {
+            if ($separators[$at] !== ' ' || preg_match('/[ \t\r]$/', $parts[$at]) === 1) {
+                continue;
+            }
+            $nextLine = $parts[$at + 1];
+            for ($following = $at + 1; $following < $separatorCount && $separators[$following] === ' '; $following++) {
+                $nextLine .= ' ' . $parts[$following + 1];
+            }
+            if (preg_match('/^[ \t]*(?:[0-9]+|[a-zA-Z]+)[.)][ \t]+/', $nextLine) === 1) {
+                continue;
+            }
+            if (!$this->w->text->opensBlock($nextLine . $run, $c)) {
+                $separators[$at] = "\n";
+            }
+        }
+
+        $spelling = $parts[0];
+        foreach ($separators as $at => $separator) {
+            $spelling .= $separator . $parts[$at + 1];
+        }
+
+        return $spelling;
     }
 
     private function spellableFinalSpanLine(string $line, Context $c): bool
