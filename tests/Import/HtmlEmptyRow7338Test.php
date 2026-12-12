@@ -11,6 +11,9 @@ final class HtmlEmptyRow7338Test extends TestCase
 {
     public function testMalformedRowReportsBothLosses(): void
     {
+        if (!class_exists('Dom\\HTMLDocument')) {
+            $this->markTestSkipped('Fostered row text needs the HTML5 parser');
+        }
         $result = Carve::importDocument('<table><tr>x</tr></table>');
         self::assertSame("x\n\n||\n", $result->source);
         self::assertSame(
