@@ -26,6 +26,7 @@ use MarkupCarve\Carve\Option\OptionSelection;
 use MarkupCarve\Carve\Option\Renderers;
 use MarkupCarve\Carve\Option\RenderMode;
 use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\RuleSetting;
 use MarkupCarve\Carve\Option\RuleState;
 use MarkupCarve\Carve\Option\Social;
 use MarkupCarve\Carve\Option\SoftBreak;
@@ -36,6 +37,7 @@ use MarkupCarve\Carve\Option\UrlPolicy;
  * Named, immutable options from the pinned 0.2 options table (C2-H-137).
  * Engine services read it through the internal `OptionsConverter`.
  *
+ * @phpstan-type RulesInput (array<string, \MarkupCarve\Carve\Option\RuleState>|list<\MarkupCarve\Carve\Option\RuleSetting>)
  * @phpstan-type ExtensionRegistration (\MarkupCarve\Carve\Extension\ExtensionDefinition|
  *     \MarkupCarve\Carve\Extension\ExtensionProvider|\MarkupCarve\Carve\Extension\Name)
  */
@@ -142,7 +144,7 @@ final readonly class Options extends OptionSelection
      * @param \MarkupCarve\Carve\Option\Renderers|\MarkupCarve\Carve\Option\OptionDefault $renderers
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $rawHtml
      * @param \MarkupCarve\Carve\Option\RenderProfile|\MarkupCarve\Carve\Option\OptionDefault $profile
-     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, \MarkupCarve\Carve\Option\RuleState> $rules
+     * @param \MarkupCarve\Carve\Option\OptionDefault|RulesInput $rules
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $strictLosses
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $sourceLines
      * @param \MarkupCarve\Carve\Option\SoftBreak|\MarkupCarve\Carve\Option\OptionDefault $softBreak
@@ -280,7 +282,7 @@ final readonly class Options extends OptionSelection
      * @param \MarkupCarve\Carve\Option\Includes|\MarkupCarve\Carve\Option\OptionDefault|null $includes
      * @param \MarkupCarve\Carve\Option\HeadingIds|\MarkupCarve\Carve\Option\OptionDefault $headingIds
      * @param list<\MarkupCarve\Carve\Option\Platform>|\MarkupCarve\Carve\Option\OptionDefault $platforms
-     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, \MarkupCarve\Carve\Option\RuleState> $rules
+     * @param \MarkupCarve\Carve\Option\OptionDefault|RulesInput $rules
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $upgrade
      */
     private function assignParseAndLint(
@@ -665,6 +667,10 @@ final readonly class Options extends OptionSelection
     {
         $out = [];
         foreach ($rules as $name => $state) {
+            if ($state instanceof RuleSetting) {
+                $name = $state->rule->value;
+                $state = $state->state;
+            }
             if (!$state instanceof RuleState) {
                 throw new CarveOptionError('rules', 'a rule is on or off');
             }

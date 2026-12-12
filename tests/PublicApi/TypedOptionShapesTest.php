@@ -12,6 +12,8 @@ use MarkupCarve\Carve\Extension\Details;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Option\CodeBlockRenderer;
+use MarkupCarve\Carve\Option\LintRule;
+use MarkupCarve\Carve\Option\RuleSetting;
 use MarkupCarve\Carve\Option\RuleState;
 use MarkupCarve\Carve\Option\Social;
 use MarkupCarve\Carve\Option\SocialKind;
@@ -72,6 +74,13 @@ final class TypedOptionShapesTest extends TestCase
         }
         $rules = (new Options(rules: ['platform-mention-token' => RuleState::Off]))->rules;
         self::assertSame(RuleState::Off, $rules['platform-mention-token']);
+    }
+
+    public function testTypedLintRuleSettingsKeepTheStringMapBehavior(): void
+    {
+        $typed = new Options(rules: [new RuleSetting(LintRule::PlatformMentionToken, RuleState::Off)]);
+        $strings = new Options(rules: ['platform-mention-token' => RuleState::Off]);
+        self::assertSame($strings->rules, $typed->rules);
     }
 
     public function testACodeBlockRendererObjectAndAClosureWriteTheSameHtml(): void
