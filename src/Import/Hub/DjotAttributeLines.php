@@ -150,7 +150,7 @@ final class DjotAttributeLines
     public function tag(array $lines, array $tags): array
     {
         foreach ($tags as $index => $tag) {
-            if ($tag === self::TEXT_TAG && strspn($lines[$index], " \t") === 0 && $index > 0) {
+            if ($tag === self::TEXT_TAG && str_starts_with($lines[$index], '{') && $index > 0) {
                 $above = $index - 1;
                 while ($above > 0 && IndentationHelper::isBlankLine($lines[$above])) {
                     $above--;
