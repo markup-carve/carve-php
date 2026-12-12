@@ -16,9 +16,9 @@ final class DjotTableTypography6481Test extends TestCase
      */
     public static function tableCells(): iterable
     {
-        yield 'two middle cells' => ["| A | B |\n| --- | --- |\n| x | y |\n", "| A | B |\n| — | — |\n| x | y |\n"];
-        yield 'first header and last body cell' => ["| --- | B |\n| x | --- |\n", "| — | B |\n| x | — |\n"];
-        yield 'last header cell' => ["| A | --- |\n| x | y |\n", "| A | — |\n| x | y |\n"];
+        yield 'two body cells' => ["| A | B |\n| --- | --- |\n| x | y |\n", "| A | B |\n| — | — |\n| x | y |\n"];
+        yield 'first header and last body cell' => ["| --- | B |\n|---|---|\n| x | --- |\n", "|= — |= B |\n| x | — |\n"];
+        yield 'last header cell' => ["| A | --- |\n|---|---|\n| x | y |\n", "|= A |= — |\n| x | y |\n"];
     }
 
     #[DataProvider('tableCells')]
