@@ -667,6 +667,12 @@
             "case LeftwardsArrow = \"leftwards_arrow\"",
             "case LeftwardsDoubleArrow = \"leftwards_double_arrow\"",
             "case LessThanOrEqual = \"less_than_or_equal\"",
+            "case LongLeftRightArrow = \"long_left_right_arrow\"",
+            "case LongLeftRightDoubleArrow = \"long_left_right_double_arrow\"",
+            "case LongLeftwardsArrow = \"long_leftwards_arrow\"",
+            "case LongLeftwardsDoubleArrow = \"long_leftwards_double_arrow\"",
+            "case LongRightwardsArrow = \"long_rightwards_arrow\"",
+            "case LongRightwardsDoubleArrow = \"long_rightwards_double_arrow\"",
             "case NotEqual = \"not_equal\"",
             "case PlusMinus = \"plus_minus\"",
             "case RightDoubleQuote = \"right_double_quote\"",
@@ -5575,7 +5581,7 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "const SPEC_COMMIT = \"2b1056b71d262156d08ab9712144fbd5cfe98203\"",
+            "const SPEC_COMMIT = \"a2bc3c16efb62347b5ef50fd98a10babe801c5ae\"",
             "const SPEC_VERSION = \"0.2\""
         ],
         "methods": [
