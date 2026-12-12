@@ -25,7 +25,8 @@ final class HeadingShift
     /**
      * @param \MarkupCarve\Carve\Node $doc
      * @param int $shift
-     * @param array<string, mixed> $rendered The registered renderers, which decide the render view (C2-X-032).
+     * @param array<string, \MarkupCarve\Carve\Extension\NodeRenderer> $rendered The registered renderers, which decide
+     *   the render view (C2-X-032).
      *
      * @return \MarkupCarve\Carve\Node|null The first heading raised above 6, before later transforms.
      */
