@@ -310,4 +310,20 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             $tokens->normalize($input),
         );
     }
+
+    public function testEqualsPrefixedAttributeKeepsTagContext(): void
+    {
+        $tokens = new HtmlImageTableTokens();
+        $raw = '<table><xmp =foo><image src=b></xmp></table>';
+        self::assertSame($raw, $tokens->normalize($raw));
+        $table = '<table =foo><image src=b alt=k></table>';
+        self::assertSame(
+            '<table =foo><img   src=b alt=k></table>',
+            $tokens->normalize($table),
+        );
+        self::assertSame(
+            HtmlImporter::import('<table =foo><img   src=b alt=k></table>')->source,
+            HtmlImporter::import($table)->source,
+        );
+    }
 }
