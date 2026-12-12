@@ -38,6 +38,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
   - Exporters and writers take a `Document` and `?Options`; ANSI colors are `new AnsiExporter(useColors: false)` (#6678).
   - The command line takes only the flags of the shared CLI catalog: `carve format` is `carve fmt`, and `--tree` is `carve ast` (C2-T-003, #6903).
 - A `carve.spoiler` node holds its content in `children` instead of only in `fallback`; a host renderer that read `fallback` reads `children` (C2-X-064, carve#8009, #7164).
+- `a <=> b` renders as text instead of ⇔; write `<==>` for the double arrow (carve#8096, #7353).
 
 ### Fixes
 
@@ -69,6 +70,12 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - An output attribute name may start with an underscore (carve#7855, #7315).
 - A tree with errors under nested extension slots is refused in linear time (#6771).
 - Lint reports one warning per unmatched quoted attribute candidate, finds empty brace blocks behind non-span hosts, checks reference links inside snippet definitions, ends an included file's line with its include sites, and ignores formed attribute blocks when pairing brackets (#6794, #6796, #6972, #6994, #7322).
+- Arrows render only from the exact spellings `-->`, `<--`, `<-->`, `==>`, `<==` and `<==>` and their long forms `--->`, `<---`, `<--->`, `===>`, `<===` and `<===>` (⟶ ⟵ ⟷ ⟹ ⟸ ⟺), instead of splitting a run into a dash or sign and an arrow piece. `->`, `<-`, `=>`, `<->` and longer runs stay text, and `carve fmt` writes each arrow as typed (carve#8096, #7342, #7353).
+- Comparison signs render only from an exact run: `!==`, `>>=`, `<<=`, `>=>`, `<=<` and `=>=` stay text instead of a sign beside a leftover character (carve#8098, #7353).
+- Lint `deprecated-bare-highlight` and `carve fmt` no longer pair the `=` of `<=>`, `>=>`, `<=<` or `=>=` as a highlight mark, so `carve fmt` stops escaping it (carve#8109, #7355).
+- HTML import diagnostics point at the tokens the HTML parser keeps: ignored table tags claim no implied nodes, bogus comments get ranges, implicitly closed elements stop at the token that closes them, whitespace reports the text that lost characters, and template contents and foreign content keep their own ranges (C2-M-081, #7113, #7114, #7115, #7116, #7117, #7118, #7316).
+- The writer keeps a fence that ends a container open before a sibling line comment, so the comment stays in its container (#7348, #7350).
+- The writer keeps a supplied code span whose line break comes before an ordered marker: the break becomes a space with a `field-unspellable` loss, where it used to refuse with `writer-refused` and drop the list (carve#7991, #7345).
 
 ### Improvements
 
@@ -87,6 +94,8 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - Lint gains rules for inline attributes and cross-line slashes (#6675), and its expressions come from the shared lint model (#6646).
 - `renderDiff()` aligns long documents faster (#7068), inline note scanning skips a pass that cannot change anything (#7121), and `createEditorSession()` walks its slots from precompiled paths (#6724).
 - Parsing short documents of plain blocks costs less: a document with no heading, definition, include, snippet or deferred inline syntax skips the resolution pass (#6891, #7335).
+- Six `SmartPunctuationKind` cases name the long arrows in the tree: `LongRightwardsArrow`, `LongLeftwardsArrow`, `LongLeftRightArrow` and their `Double` forms (carve#8096, #7353).
+- Plain-text export of a read-only editor tree skips the resolve pass when no node needs it (#7349, #7351).
 
 ## [0.2.0] - 2026-12-04
 
