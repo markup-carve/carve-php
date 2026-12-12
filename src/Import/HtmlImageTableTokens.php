@@ -66,8 +66,9 @@ final class HtmlImageTableTokens
                     $this->stack[] = $tag;
                 }
                 if (in_array($tag, self::RAW_TAGS, true) && !$this->inForeign()) {
-                    $close = stripos($html, '</' . $tag, $end);
-                    $offset = $close === false ? $length : $close;
+                    $close = [];
+                    $found = preg_match('/<\/' . $tag . '(?=[\s\/>])/i', $html, $close, PREG_OFFSET_CAPTURE, $end);
+                    $offset = $found === 1 ? $close[0][1] : $length;
 
                     continue;
                 }

@@ -52,4 +52,14 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             (new HtmlImageTableTokens())->normalize($html),
         );
     }
+
+    public function testRawTextNeedsAnExactClosingTag(): void
+    {
+        $html = '<table><textarea></textareax><image src=b></textarea><image src=c></table>';
+
+        self::assertSame(
+            '<table><textarea></textareax><image src=b></textarea><img   src=c></table>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+    }
 }
