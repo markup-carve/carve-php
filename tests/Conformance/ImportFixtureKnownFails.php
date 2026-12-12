@@ -192,7 +192,6 @@ final class ImportFixtureKnownFails
             'test-gfm-9e8afaf9cc' => true,
             'test-gfm-a8be1f0a6b' => true,
             'test-gfm-a8f0db2a02' => true,
-            'test-gfm-ac1ad91f1f' => true,
             'test-gfm-ae7fd75711' => true,
             'test-gfm-b965d7c558' => true,
             'test-gfm-bb0a2770d7' => true,
@@ -219,7 +218,6 @@ final class ImportFixtureKnownFails
             'ticket-carve-rs-5348' => true,
         ],
         'commonmark' => [
-            'test-commonmark-3896038f78' => true,
             'test-commonmark-90083aeb7f' => true,
             'test-commonmark-ac85070e57' => true,
             'test-commonmark-e7d97c43d8' => true,
