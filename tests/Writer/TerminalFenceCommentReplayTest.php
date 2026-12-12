@@ -25,4 +25,13 @@ final class TerminalFenceCommentReplayTest extends TestCase
         self::assertSame($source, Carve::format($source));
         self::assertSame($source, Carve::format(Carve::format($source)));
     }
+
+    public function testNightlyPackSourceIsIdempotent(): void
+    {
+        $source = "- [^n]: %% c\n    -child\n    ```\n%%\n     code\n     ```\nafter [^n]\n";
+        $expected = "- [^n]: %% c\n  -child\n\n  ```\n%%\n\ncode\n\n```\nafter [^n]\n```\n";
+
+        self::assertSame($expected, Carve::format($source));
+        self::assertSame($expected, Carve::format($expected));
+    }
 }
