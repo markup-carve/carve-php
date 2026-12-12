@@ -701,6 +701,13 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         );
     }
 
+    public function testSectionEndInsideColgroupKeepsForeignImage(): void
+    {
+        $html = '<table><tr><colgroup><svg></tbody><image src=b alt=k>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html)->source);
+    }
+
     public function testIgnoredCaptionEndKeepsMathContext(): void
     {
         $html = '<table><caption><td><math></caption><image src=new alt=k>';

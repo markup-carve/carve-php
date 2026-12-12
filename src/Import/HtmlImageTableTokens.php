@@ -283,7 +283,7 @@ final class HtmlImageTableTokens
     {
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
             $open = $this->stack[$i];
-            if ($open === 'caption' || $open === 'template' || $open === 'table') {
+            if ($open === 'caption' || $open === 'template' || $open === 'table' || $open === 'colgroup') {
                 return;
             }
             if ($open === 'tr' || $open === $tag) {
