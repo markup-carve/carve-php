@@ -25,32 +25,23 @@ final class TypedPlainView
      */
     private WeakMap $seen;
 
-    private bool $needsResolution = false;
-
     public function canRead(Document $doc): bool
     {
         $this->seen = new WeakMap();
-        $this->needsResolution = false;
-        // This walk also retains the depth and extension-slot checks of the resolved path.
-        (new TypedDepth())->visit($doc, $this->check(...));
+        try {
+            // This walk retains the depth and extension-slot checks when the original tree is used.
+            (new TypedDepth())->visit($doc, $this->check(...));
+        } catch (TypedPlainNeedsResolution) {
+            return false;
+        }
 
-        return $this->isInert();
-    }
-
-    private function isInert(): bool
-    {
-        return !$this->needsResolution;
+        return true;
     }
 
     private function check(Node $node): void
     {
-        if ($this->needsResolution) {
-            return;
-        }
         if (!$this->inert($node) || (!$node instanceof Text && isset($this->seen[$node]))) {
-            $this->needsResolution = true;
-
-            return;
+            throw new TypedPlainNeedsResolution();
         }
         if (!$node instanceof Text) {
             $this->seen[$node] = true;
