@@ -133,7 +133,13 @@ trait BlocksRules3
         }
         if ($mark === '') {
             $idAbove = $this->w->read->hasId($node);
-            $protected = FirstLine::lead($text, $children, $this->w->lead, $path, $this->w->repairTrace === null, $idAbove, $this->w->text);
+            // C2-B-190: a quote mark cannot open another container at the cap, even inside a list or another host.
+            if ($c->owner === 'quote' && str_starts_with($text, '>') && $c->atBlockCap()) {
+                $protected = $text;
+            } else {
+                $traceFree = $this->w->repairTrace === null;
+                $protected = FirstLine::lead($text, $children, $this->w->lead, $path, $traceFree, $idAbove, $this->w->text);
+            }
             $kind = $this->w->repairTrace === null && $protected !== $text ? FirstLine::kind($text, $protected) : null;
             if ($kind !== null) {
                 $c = $this->context($children, true, $prefix);
