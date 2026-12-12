@@ -371,4 +371,17 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             HtmlImporter::import($html)->source,
         );
     }
+
+    public function testRowEndClosesFosteredSvg(): void
+    {
+        $html = '<table><tr><svg></tr><image src=b alt=k></table>';
+        self::assertSame(
+            '<table><tr><svg></tr><img   src=b alt=k></table>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+        self::assertSame(
+            HtmlImporter::import('<table><tr><svg></tr><img   src=b alt=k></table>')->source,
+            HtmlImporter::import($html)->source,
+        );
+    }
 }

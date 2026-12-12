@@ -133,7 +133,7 @@ final class HtmlImageTableTokens
         if (!isset($this->tagCounts[$tag])) {
             return;
         }
-        if ($this->inForeign() && in_array($tag, ['table', 'tbody', 'thead', 'tfoot', 'tr', 'td', 'th', 'caption', 'colgroup'], true)) {
+        if ($this->inForeign() && in_array($tag, ['table', 'tbody', 'thead', 'tfoot', 'td', 'th', 'caption', 'colgroup'], true)) {
             return;
         }
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
@@ -141,7 +141,7 @@ final class HtmlImageTableTokens
                 return;
             }
             if (
-                $this->foreignCount > 0 && $tag !== 'template'
+                $this->foreignCount > 0 && !in_array($tag, ['template', 'tr'], true)
                 && in_array($this->stack[$i], ['svg', 'math'], true) && $this->stack[$i] !== $tag
                 && !($tag === 'foreignobject' && $this->stack[$i] === 'math' && $this->integrationCount > 0)
             ) {
