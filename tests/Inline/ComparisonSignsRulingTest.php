@@ -25,8 +25,7 @@ final class ComparisonSignsRulingTest extends TestCase
     {
         foreach (['!==', '>>=', '<<=', '>=>', '<=<', '=>=', '!=!'] as $run) {
             $source = 'a ' . $run . ' b';
-            $written = $run === '=>=' ? 'a \=>= b' : $source;
-            self::assertSame($written . "\n", Carve::write(Carve::parse($source)), $run);
+            self::assertSame($source . "\n", Carve::write(Carve::parse($source)), $run);
         }
     }
 
