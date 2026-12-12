@@ -20,6 +20,11 @@ final class DjotLazyRefusedAttribute6503Test extends TestCase
         yield 'nested list' => [": t\n\n  - li\n{.é}\n", ":: t\n: - li\n    {.é}\n"];
         yield 'quote' => ["> : t\n>\n>   para\n> {.é}\n", "> :: t\n> : para\n>   {.é}\n"];
         yield 'item' => ["- : t\n\n    para\n  {.é}\n", "- :: t\n  : para\n    {.é}\n"];
+
+        yield 'valid group ends the paragraph' => [
+            "- outer\n\n  - inner\n  {.c}\n{.é}\n",
+            "- outer\n  - inner\n\n{.é}\n",
+        ];
     }
 
     #[DataProvider('lines')]

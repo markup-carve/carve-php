@@ -117,7 +117,7 @@ final class DjotAttributeLines
         string $text,
         ?string $previous,
     ): bool {
-        return str_starts_with($text, '{') && $previous !== 'blank' && $run < $at
+        return str_starts_with($text, '{') && $previous !== 'blank' && $previous !== self::TAG && $run < $at
             && $this->paragraphMarker($lines, $run, $start) !== null
             && !DjotAttributeOpener::closes([$text]);
     }
