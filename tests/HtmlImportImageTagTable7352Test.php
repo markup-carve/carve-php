@@ -219,4 +219,17 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertSame($svgMath, $tokens->normalize($svgMath));
         self::assertSame($mathSvg, $tokens->normalize($mathSvg));
     }
+
+    public function testHtmlTableInsideSvgForeignObjectUsesHtmlImageRule(): void
+    {
+        $html = '<table><svg><foreignObject><table><image src=x alt=y></table></foreignObject></svg></table>';
+        self::assertSame(
+            '<table><svg><foreignObject><table><img   src=x alt=y></table></foreignObject></svg></table>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+        self::assertSame(
+            HtmlImporter::import(str_replace('<image ', '<img   ', $html))->source,
+            HtmlImporter::import($html)->source,
+        );
+    }
 }

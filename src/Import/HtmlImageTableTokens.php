@@ -46,6 +46,8 @@ final class HtmlImageTableTokens
 
     private int $integrationCount = 0;
 
+    private ?string $foreignRoot = null;
+
     public function forLocations(string $html, bool $legacyParser): string
     {
         return $legacyParser || !HtmlParser::html5() ? $html : $this->normalize($html);
@@ -57,6 +59,7 @@ final class HtmlImageTableTokens
         $this->tableCount = 0;
         $this->foreignCount = 0;
         $this->integrationCount = 0;
+        $this->foreignRoot = null;
         if (stripos($html, '<image') === false) {
             return $html;
         }
@@ -135,13 +138,13 @@ final class HtmlImageTableTokens
 
     private function inForeign(): bool
     {
-        return $this->foreignCount > 0;
+        return $this->foreignCount > 0 && !($this->foreignCount === 1 && $this->integrationCount > 0);
     }
 
     private function breakOutOfForeign(string $tag, string $source): void
     {
         $fontBreakout = $tag === 'font' && $this->fontBreakout($source);
-        if (!$this->inForeign() || $this->integrationCount > 0 || (!isset(HtmlTagSets::FOREIGN_BREAKOUT[$tag]) && !$fontBreakout)) {
+        if (!$this->inForeign() || (!isset(HtmlTagSets::FOREIGN_BREAKOUT[$tag]) && !$fontBreakout)) {
             return;
         }
 
@@ -160,8 +163,11 @@ final class HtmlImageTableTokens
             ++$this->tableCount;
         }
         if ($tag === 'svg' || $tag === 'math') {
+            if ($this->foreignCount === 0) {
+                $this->foreignRoot = $tag;
+            }
             ++$this->foreignCount;
-        } elseif ($this->foreignCount > 0 && in_array($tag, ['foreignobject', 'desc', 'title', 'mi', 'mo', 'mn', 'ms', 'mtext'], true)) {
+        } elseif ($this->foreignCount === 1 && $this->foreignRoot === 'svg' && $tag === 'foreignobject') {
             ++$this->integrationCount;
         }
         $this->stack[] = $tag;
@@ -176,10 +182,10 @@ final class HtmlImageTableTokens
             }
             if ($tag === 'svg' || $tag === 'math') {
                 --$this->foreignCount;
-            } elseif (
-                $this->foreignCount > 0
-                && in_array($tag, ['foreignobject', 'desc', 'title', 'mi', 'mo', 'mn', 'ms', 'mtext'], true)
-            ) {
+                if ($this->foreignCount === 0) {
+                    $this->foreignRoot = null;
+                }
+            } elseif ($this->foreignCount === 1 && $this->foreignRoot === 'svg' && $tag === 'foreignobject') {
                 --$this->integrationCount;
             }
         }
