@@ -735,6 +735,24 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             '<table><svg><image href="icon.png"/></svg><img   src=x alt=y></table>',
             (new HtmlImageTableTokens())->normalize($mixed),
         );
+        $independent = '<table><image src=good></table>' . $html;
+        self::assertSame(
+            '<table><img   src=good></table>' . $html,
+            (new HtmlImageTableTokens())->normalize($independent),
+        );
+    }
+
+    public function testTemplateScopeSurvivesNestedRowStart(): void
+    {
+        $html = '<table><tr><template><tr></table></template><image src=b alt=k>';
+        self::assertSame(
+            '<table><tr><template><tr></table></template><img   src=b alt=k>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+        self::assertSame(
+            HtmlImporter::import('<table><tr><template><tr></table></template><img   src=b alt=k>')->source,
+            HtmlImporter::import($html)->source,
+        );
     }
 
     public function testIgnoredCaptionEndKeepsMathContext(): void

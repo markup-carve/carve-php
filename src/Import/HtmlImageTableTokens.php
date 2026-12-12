@@ -85,6 +85,11 @@ final class HtmlImageTableTokens
      */
     private array $mathExceptionPositions = [];
 
+    /**
+     * @var list<int>
+     */
+    private array $candidatePositions = [];
+
     public function forLocations(string $html, bool $legacyParser): string
     {
         return $legacyParser || !HtmlParser::html5() ? $html : $this->normalize($html);
@@ -101,6 +106,7 @@ final class HtmlImageTableTokens
         $this->integrationCount = 0;
         $this->integrationPositions = [];
         $this->mathExceptionPositions = [];
+        $this->candidatePositions = [];
         if (stripos($html, '<image') === false) {
             return $html;
         }
@@ -141,6 +147,7 @@ final class HtmlImageTableTokens
                 if ($tag === 'image' && $this->inTable() && !$this->inForeign() && !isset($this->tagCounts['select'])) {
                     $out .= substr($html, $copied, $lt - $copied) . '<img  ';
                     $copied = $lt + 6;
+                    $this->candidatePositions[] = $lt;
                 }
                 $foreignTag = $this->inForeign() || $tag === 'svg' || $tag === 'math' || $this->mathTextException($tag);
                 $void = in_array($tag, self::VOID_TAGS, true) && !($tag === 'image' && $foreignTag);
@@ -167,7 +174,7 @@ final class HtmlImageTableTokens
             HtmlParser::html5() && (stripos($html, '<svg') !== false || stripos($html, '<math') !== false)
             && $this->foreignImageCount($normalized) < $this->foreignImageCount($html)
         ) {
-            return $html;
+            return $this->preserveForeignImages($html, $normalized);
         }
 
         return $normalized;
@@ -190,6 +197,46 @@ final class HtmlImageTableTokens
         }
 
         return $count;
+    }
+
+    private function preserveForeignImages(string $html, string $normalized): string
+    {
+        $annotated = '';
+        $copied = 0;
+        foreach ($this->candidatePositions as $index => $position) {
+            $annotated .= substr($html, $copied, $position + 6 - $copied)
+                . ' data-carve-image-token="' . $index . '"';
+            $copied = $position + 6;
+        }
+        $annotated .= substr($html, $copied);
+        if (HtmlParser::isDocument($annotated)) {
+            $root = HTMLDocument::createFromString($annotated, LIBXML_NOERROR);
+        } else {
+            $document = HTMLDocument::createEmpty();
+            $root = $document->createElement('body');
+            $root->innerHTML = $annotated;
+        }
+        $unsafe = [];
+        foreach ($root->getElementsByTagName('image') as $image) {
+            if ($image->namespaceURI !== 'http://www.w3.org/1999/xhtml') {
+                $marker = $image->getAttribute('data-carve-image-token');
+                if (ctype_digit($marker)) {
+                    $unsafe[(int)$marker] = true;
+                }
+            }
+        }
+        $safe = '';
+        $copied = 0;
+        foreach ($this->candidatePositions as $index => $position) {
+            if (!isset($unsafe[$index])) {
+                continue;
+            }
+            $safe .= substr($normalized, $copied, $position - $copied) . substr($html, $position, 6);
+            $copied = $position + 6;
+        }
+        $safe .= substr($normalized, $copied);
+
+        return $this->foreignImageCount($safe) < $this->foreignImageCount($html) ? $html : $safe;
     }
 
     /**
@@ -328,6 +375,10 @@ final class HtmlImageTableTokens
 
     private function startRow(): void
     {
+        $row = $this->lastPosition('tr');
+        if ($row !== null && $this->templateAbove($row)) {
+            return;
+        }
         if ($this->exitForeignRow()) {
             return;
         }
