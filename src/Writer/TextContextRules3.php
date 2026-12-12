@@ -470,7 +470,7 @@ trait TextContextRules3
         if ($ch === ':' && $c->afterDescriptions && in_array($line[1] ?? '', [' ', "\t", ''], true)) {
             return 0;
         }
-        if ($ch === '[' && $c->owner === 'top' && self::definitionTitleLine($line)) {
+        if ($ch === '[' && $c->owner === 'top' && $this->definitionTitleLine($line)) {
             return 0;
         }
         $c->writerState?->chargeRepair($c->textPath, 'first-line', $line . "\n");
@@ -492,7 +492,7 @@ trait TextContextRules3
     /**
      * A definition-shaped text line with a closed title quote keeps its literal opening bracket visible.
      */
-    private static function definitionTitleLine(string $line): bool
+    private function definitionTitleLine(string $line): bool
     {
         if (($line[0] ?? '') !== '[' || ($line[1] ?? '') === '^') {
             return false;

@@ -212,7 +212,7 @@ trait TextContextRules1
             return $value;
         }
         $marks = $this->lineStartMark($value, $c, $next);
-        $ownedLineStart = self::ownedLineStart($value, $marks, $c);
+        $ownedLineStart = $this->ownedLineStart($value, $marks, $c);
         $c->escapedAt = [];
         $c->gluedBraces = [];
         $out = '';
@@ -293,7 +293,7 @@ trait TextContextRules1
         return $out;
     }
 
-    private static function ownedLineStart(string $value, int $marks, Context $c): bool
+    private function ownedLineStart(string $value, int $marks, Context $c): bool
     {
         if ($c->caretLine) {
             return true;
@@ -303,7 +303,7 @@ trait TextContextRules1
         }
 
         return ($value[0] === '{' && Text::attributeLinesBeforeComment($c))
-            || ($value[0] === '[' && $c->owner === 'top' && self::definitionTitleLine($c->openedLine ?? $value));
+            || ($value[0] === '[' && $c->owner === 'top' && $this->definitionTitleLine($c->openedLine ?? $value));
     }
 
     private function plainRun(string $value, int $i, int $marks, Context $c): int
