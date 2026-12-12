@@ -645,6 +645,11 @@ trait DjotBlockDefinitions
     {
         $this->refusedRun = null;
         $line = $lines[$start];
+        if (DjotAttributeOpener::percentInId($line)) {
+            $this->refusedRun = [$start, 1];
+
+            return null;
+        }
         if (
             !str_starts_with($line, '{') || preg_match('/^\{\s*\}\s*$/', $line) === 1
             || AttributeParser::findEnd($line) !== null || DjotAttributeOpener::quotedIdEnd($line, 0) !== null
