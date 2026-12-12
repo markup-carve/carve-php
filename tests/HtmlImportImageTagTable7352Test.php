@@ -62,4 +62,19 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             (new HtmlImageTableTokens())->normalize($html),
         );
     }
+
+    public function testHtmlTokenBoundariesAndForeignBreakout(): void
+    {
+        $tokens = new HtmlImageTableTokens();
+        self::assertSame('<table/><img   src=b></table>', $tokens->normalize('<table/><image src=b></table>'));
+        self::assertSame('<table><plaintext><image src=b>', $tokens->normalize('<table><plaintext><image src=b>'));
+        self::assertSame(
+            '<table>< image src=a><img   src=b></table>',
+            $tokens->normalize('<table>< image src=a><image src=b></table>'),
+        );
+        self::assertSame(
+            '<table><svg><p></p><img   src=b></table>',
+            $tokens->normalize('<table><svg><p></p><image src=b></table>'),
+        );
+    }
 }

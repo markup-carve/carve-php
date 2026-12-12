@@ -26,6 +26,18 @@ final class HtmlImageTableTokens
     private const RAW_TAGS = ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes'];
 
     /**
+     * @var array<string>
+     */
+    private const FOREIGN_BREAKOUT_TAGS = [
+        'b', 'big', 'blockquote', 'body', 'br', 'center', 'code', 'dd', 'div', 'dl',
+        'dt', 'em', 'embed', 'h1', 'h2',
+        'h3', 'h4', 'h5', 'h6', 'head', 'hr', 'i', 'img', 'li', 'listing',
+        'menu', 'meta', 'nobr', 'ol', 'p', 'pre',
+        'ruby', 's', 'small', 'span', 'strong', 'strike', 'sub', 'sup', 'table', 'tt',
+        'u', 'ul', 'var',
+    ];
+
+    /**
      * @var list<string>
      */
     private array $stack = [];
@@ -49,7 +61,7 @@ final class HtmlImageTableTokens
 
                 continue;
             }
-            if (!preg_match('/\G<(\/?)\s*([a-z][a-z0-9:-]*)(?:"[^"]*"|\'[^\']*\'|[^\'">])*?>/i', $html, $match, 0, $lt)) {
+            if (!preg_match('/\G<(\/?)([a-z][a-z0-9:-]*)(?:"[^"]*"|\'[^\']*\'|[^\'">])*?>/i', $html, $match, 0, $lt)) {
                 $offset = $lt + 1;
 
                 continue;
@@ -59,11 +71,16 @@ final class HtmlImageTableTokens
             if ($match[1] === '/') {
                 $this->close($tag);
             } else {
+                $this->breakOutOfForeign($tag);
                 if ($tag === 'image' && $this->inTable() && !$this->inForeign()) {
                     $html = substr_replace($html, '<img  ', $lt, 6);
                 }
-                if (!str_ends_with($match[0], '/>') && !in_array($tag, self::VOID_TAGS, true)) {
+                $foreignTag = $this->inForeign() || $tag === 'svg' || $tag === 'math';
+                if (!in_array($tag, self::VOID_TAGS, true) && !($foreignTag && str_ends_with($match[0], '/>'))) {
                     $this->stack[] = $tag;
+                }
+                if ($tag === 'plaintext' && !$this->inForeign()) {
+                    break;
                 }
                 if (in_array($tag, self::RAW_TAGS, true) && !$this->inForeign()) {
                     $close = [];
@@ -98,5 +115,20 @@ final class HtmlImageTableTokens
     private function inForeign(): bool
     {
         return in_array('svg', $this->stack, true) || in_array('math', $this->stack, true);
+    }
+
+    private function breakOutOfForeign(string $tag): void
+    {
+        if (!$this->inForeign() || !in_array($tag, self::FOREIGN_BREAKOUT_TAGS, true)) {
+            return;
+        }
+
+        for ($i = count($this->stack) - 1; $i >= 0; --$i) {
+            if ($this->stack[$i] === 'svg' || $this->stack[$i] === 'math') {
+                $this->stack = array_slice($this->stack, 0, $i);
+
+                return;
+            }
+        }
     }
 }
