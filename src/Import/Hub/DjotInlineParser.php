@@ -621,7 +621,13 @@ final class DjotInlineParser extends InlineParser
         $this->scanText($text);
         $close = $this->delimiterScanEnds[$pos + $this->scanOffset] ?? null;
         if ($close === null || $close - $this->scanOffset >= strlen($text)) {
-            return null;
+            // A refused deletion opener is text. The library's failed-attribute path treats
+            // its hyphen as a key and swallows later punctuation that Djot parses normally.
+            $runEnd = $pos + 2 + strspn($text, '-', $pos + 2);
+
+            return $text[$pos + 1] === '-' && ($text[$pos + 2] ?? '') === '-' && ($text[$runEnd] ?? '') !== '}'
+                ? ['node' => new Text('{-'), 'pos' => $pos + 2]
+                : null;
         }
 
         return $this->scannedSpan($text, $pos, $close - $this->scanOffset, 2, new $nodeClass());
