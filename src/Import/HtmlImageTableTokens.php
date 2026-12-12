@@ -40,6 +40,12 @@ final class HtmlImageTableTokens
      */
     private array $stack = [];
 
+    private int $tableCount = 0;
+
+    private int $foreignCount = 0;
+
+    private int $integrationCount = 0;
+
     public function forLocations(string $html, bool $legacyParser): string
     {
         return $legacyParser || !HtmlParser::html5() ? $html : $this->normalize($html);
@@ -48,6 +54,9 @@ final class HtmlImageTableTokens
     public function normalize(string $html): string
     {
         $this->stack = [];
+        $this->tableCount = 0;
+        $this->foreignCount = 0;
+        $this->integrationCount = 0;
         if (stripos($html, '<image') === false) {
             return $html;
         }
@@ -88,7 +97,7 @@ final class HtmlImageTableTokens
                 $foreignTag = $this->inForeign() || $tag === 'svg' || $tag === 'math';
                 $void = in_array($tag, self::VOID_TAGS, true) && !($tag === 'image' && $foreignTag);
                 if (!$void && !($foreignTag && str_ends_with($match[0], '/>'))) {
-                    $this->stack[] = $tag;
+                    $this->push($tag);
                 }
                 if ($tag === 'plaintext' && !$this->inForeign()) {
                     break;
@@ -112,7 +121,7 @@ final class HtmlImageTableTokens
         }
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
             if ($this->stack[$i] === $tag) {
-                $this->stack = array_slice($this->stack, 0, $i);
+                $this->popThrough($i);
 
                 return;
             }
@@ -121,40 +130,57 @@ final class HtmlImageTableTokens
 
     private function inTable(): bool
     {
-        return in_array('table', $this->stack, true);
+        return $this->tableCount > 0;
     }
 
     private function inForeign(): bool
     {
-        $svgIntegration = false;
-        $mathIntegration = false;
-        for ($i = count($this->stack) - 1; $i >= 0; --$i) {
-            $name = $this->stack[$i];
-            if ($name === 'svg') {
-                return !$svgIntegration;
-            }
-            if ($name === 'math') {
-                return !$mathIntegration;
-            }
-            $svgIntegration = $svgIntegration || in_array($name, ['foreignobject', 'desc', 'title'], true);
-            $mathIntegration = $mathIntegration || in_array($name, ['mtext', 'mi', 'mo', 'mn', 'ms'], true);
-        }
-
-        return false;
+        return $this->foreignCount > 0;
     }
 
     private function breakOutOfForeign(string $tag, string $source): void
     {
         $fontBreakout = $tag === 'font' && $this->fontBreakout($source);
-        if (!$this->inForeign() || (!isset(HtmlTagSets::FOREIGN_BREAKOUT[$tag]) && !$fontBreakout)) {
+        if (!$this->inForeign() || $this->integrationCount > 0 || (!isset(HtmlTagSets::FOREIGN_BREAKOUT[$tag]) && !$fontBreakout)) {
             return;
         }
 
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
             if ($this->stack[$i] === 'svg' || $this->stack[$i] === 'math') {
-                $this->stack = array_slice($this->stack, 0, $i);
+                $this->popThrough($i);
 
                 return;
+            }
+        }
+    }
+
+    private function push(string $tag): void
+    {
+        if ($tag === 'table') {
+            ++$this->tableCount;
+        }
+        if ($tag === 'svg' || $tag === 'math') {
+            ++$this->foreignCount;
+        } elseif ($this->foreignCount > 0 && in_array($tag, ['foreignobject', 'desc', 'title', 'mi', 'mo', 'mn', 'ms', 'mtext'], true)) {
+            ++$this->integrationCount;
+        }
+        $this->stack[] = $tag;
+    }
+
+    private function popThrough(int $index): void
+    {
+        for ($size = count($this->stack); $size > $index; --$size) {
+            $tag = array_pop($this->stack);
+            if ($tag === 'table') {
+                --$this->tableCount;
+            }
+            if ($tag === 'svg' || $tag === 'math') {
+                --$this->foreignCount;
+            } elseif (
+                $this->foreignCount > 0
+                && in_array($tag, ['foreignobject', 'desc', 'title', 'mi', 'mo', 'mn', 'ms', 'mtext'], true)
+            ) {
+                --$this->integrationCount;
             }
         }
     }

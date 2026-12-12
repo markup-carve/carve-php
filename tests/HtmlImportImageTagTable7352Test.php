@@ -210,4 +210,13 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             $tokens->normalize('<table><svg><font/color=red><image src=b alt=k></font></svg></table>'),
         );
     }
+
+    public function testNestedForeignImagesRemainForeign(): void
+    {
+        $tokens = new HtmlImageTableTokens();
+        $svgMath = '<table><svg><math><mi><image src=b alt=k>';
+        $mathSvg = '<table><math><svg><foreignObject><image src=b alt=k>';
+        self::assertSame($svgMath, $tokens->normalize($svgMath));
+        self::assertSame($mathSvg, $tokens->normalize($mathSvg));
+    }
 }
