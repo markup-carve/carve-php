@@ -743,13 +743,14 @@ final class Finisher
     }
 
     /**
-     * C2-I-117: `+-` next to another `+` or `-` is text. Only a neighbor in the same text counts, seen
+     * C2-I-117: an exact sign run next to a listed neighbor is text. Only a neighbor in the same text counts, seen
      * through a braced comment (C2-I-026); the character after it is read from the source (G-inline-2).
      *
      * @param int $j
      * @param int $te
      * @param int $first
      * @param int $prevContext The character before the text, seen through braced comments.
+     * @param string $neighbors
      *
      * @return bool
      */

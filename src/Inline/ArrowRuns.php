@@ -48,14 +48,14 @@ final class ArrowRuns
         }
         $count = strspn($text, $mark, $runAt, $end - $runAt);
         $right = $runAt + $count < $end && $text[$runAt + $count] === '>';
-        if ((!$left && !$right) || ($count <= 3 && !($count === 1 && $left && $right))) {
+        if (!$left && !$right) {
             return 0;
         }
         if ($count === 1 && $left && $right) {
             return 2;
         }
 
-        return $count + ($left ? 1 : 0) + ($right ? 1 : 0);
+        return $count > 3 ? $count + ($left ? 1 : 0) + ($right ? 1 : 0) : 0;
     }
 
     private function kind(bool $double, bool $left, bool $right, bool $long): SmartPunctuationKind
