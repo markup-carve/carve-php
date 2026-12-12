@@ -447,6 +447,31 @@ final class HtmlSourceOwnership7113Test extends TestCase
             [['my_tag', 7, 35]],
         ];
 
+        yield 'a table hides an outer element from its end tag' => [
+            '<div><table></div><tbody onclick=x><tr><td>y</td></tr></tbody></table>',
+            [['tbody', 18, 62]],
+        ];
+
+        yield 'a paragraph end tag leaves foreign content' => [
+            '<math></p><script><form onclick=fake></script><form onclick=real>',
+            [['form', 46, 65]],
+        ];
+
+        yield 'a template end tag closes over a table' => [
+            '<h2 onclick=a><template><table onclick=b></template>x</h2>',
+            [['h2', 0, 58]],
+        ];
+
+        yield 'an anchor ends the open anchor' => [
+            '<table><tr><td><a onclick=a>x<a onclick=b>y</a>z</a></td></tr></table>',
+            [['a', 15, 29], ['a', 29, 47]],
+        ];
+
+        yield 'a block hides a span from its end tag' => [
+            '<span onclick=a><div>x</span>y</div></span>',
+            [['span', 0, 43]],
+        ];
+
         yield 'quirks mode keeps a table in its paragraph' => [
             '<html><body><p onclick=a><table><tr><td><div onclick=b>x</div></td></tr></table></p>',
             [['p', 12, 84], ['div', 40, 62]],
@@ -467,6 +492,15 @@ final class HtmlSourceOwnership7113Test extends TestCase
             }
         }
         self::assertSame($expected, $actual, $html);
+    }
+
+    public function testHtmlContentInSvgHidesTheSvgFromItsEndTag(): void
+    {
+        $html = '<svg><desc><p>x</svg>y</p></desc></svg>';
+        $root = HtmlParser::parse($html);
+        SourceLocations::assign($html, $root);
+
+        self::assertSame([0, 39], [$root->children[0]->sourceStart, $root->children[0]->sourceEnd]);
     }
 
     public function testOftenUsedFormattingTagIsPairedInItsContainer(): void

@@ -138,6 +138,9 @@ final class SourceTokenScan
         }
         if ($mark === '/' && ctype_alpha($source[2])) {
             $endTag = strtolower(substr($source, 2, strcspn($source, self::NAME_END, 2)));
+            if ($this->foreignCount > 0 && ($endTag === 'p' || $endTag === 'br')) {
+                $this->closeForeign($endTag, $source, $offset);
+            }
             if ($this->foreignCount > 0 && !$this->isHtmlTextContext() && !$this->hasOpen($endTag)) {
                 $this->pendingForeignCloseStart = $offset;
 
@@ -172,6 +175,9 @@ final class SourceTokenScan
             && ($tag !== 'table' || !$this->inQuirksMode())
         ) {
             $this->closeParagraph($offset);
+        }
+        if ($tag === 'a' && $this->hasOpen('a') && $this->isHtmlTextContext()) {
+            $this->close('a', $offset, $offset);
         }
         if (isset(HtmlTagSets::RAW_TEXT[$tag]) && $this->isHtmlTextContext()) {
             $this->raw = $tag;
@@ -583,13 +589,9 @@ final class SourceTokenScan
 
                 continue;
             }
-            for ($i = count($this->open) - 1; $i >= 0; $i--) {
-                if ($this->open[$i][1] === $id) {
-                    break;
-                }
-                if (($this->active[$this->open[$i][1]][0] ?? null) === 'template') {
-                    return;
-                }
+            $i = $this->positionInScope($tag, $id);
+            if ($i === null) {
+                return;
             }
             if (isset(HtmlTagSets::FORMATTING[$tag]) && $this->adoptionBlockAbove($i)) {
                 $this->tokens[$tag][4 * $index + 2] = $end;
@@ -607,6 +609,44 @@ final class SourceTokenScan
 
             return;
         }
+    }
+
+    /**
+     * Where the element is in the open stack, or null when an element between hides it: the tree builder ignores that end
+     * tag.
+     */
+    private function positionInScope(string $tag, int $id): ?int
+    {
+        $tableTag = $tag === 'table' || isset(HtmlTagSets::TABLE_CHILD[$tag]);
+        $generic = !isset(HtmlTagSets::SPECIAL[$tag]) && !isset(HtmlTagSets::FORMATTING[$tag]);
+        for ($i = count($this->open) - 1; $i >= 0; $i--) {
+            [$name, $open] = $this->open[$i];
+            if ($open === $id) {
+                return $i;
+            }
+            $hides = match (true) {
+                $tag === 'template' => false,
+                $tableTag => $name === 'table' || $name === 'template',
+                $generic => isset(HtmlTagSets::SPECIAL[$name]),
+                default => $name !== 'button' && isset(HtmlTagSets::PARAGRAPH_SCOPE[$name]),
+            };
+            if ($this->active[$open][3] === null ? $hides : $this->hidesOuter($i, $tableTag || $tag === 'template')) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the foreign element at the position has HTML content, which ordinary end tags cannot leave.
+     */
+    private function hidesOuter(int $position, bool $crosses): bool
+    {
+        [$name, $id] = $this->open[$position];
+        $inner = $this->open[$position + 1][1] ?? null;
+
+        return !$crosses && $inner !== null && $this->active[$inner][3] === null && $this->isIntegrationPoint($name, $id);
     }
 
     private function popToClose(int $id, int $start): void

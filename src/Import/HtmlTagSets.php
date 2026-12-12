@@ -234,4 +234,49 @@ final class HtmlTagSets
         'title' => true,
         'xmp' => true,
     ];
+
+    /**
+     * Open elements that an end tag without a rule of its own, such as `</span>`, cannot close over.
+     *
+     * @var array<string, true>
+     */
+    public const SPECIAL = self::PARAGRAPH_SCOPE + self::TABLE_CHILD + self::RAW_TEXT + [
+        'address' => true,
+        'article' => true,
+        'aside' => true,
+        'blockquote' => true,
+        'center' => true,
+        'dd' => true,
+        'details' => true,
+        'dir' => true,
+        'div' => true,
+        'dl' => true,
+        'dt' => true,
+        'fieldset' => true,
+        'figcaption' => true,
+        'figure' => true,
+        'footer' => true,
+        'form' => true,
+        'h1' => true,
+        'h2' => true,
+        'h3' => true,
+        'h4' => true,
+        'h5' => true,
+        'h6' => true,
+        'header' => true,
+        'hgroup' => true,
+        'li' => true,
+        'listing' => true,
+        'main' => true,
+        'menu' => true,
+        'nav' => true,
+        'ol' => true,
+        'p' => true,
+        'pre' => true,
+        'search' => true,
+        'section' => true,
+        'select' => true,
+        'summary' => true,
+        'ul' => true,
+    ];
 }
