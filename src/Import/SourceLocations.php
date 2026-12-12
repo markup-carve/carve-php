@@ -43,7 +43,7 @@ final class SourceLocations
         $textIndex = null;
         self::assignTextRanges($root->children, 0, strlen($html), $html, $textIndex);
         $anchors->finalizeOriginals($html);
-        $anchors->matchClones();
+        $anchors->matchClones($html);
         $anchors->clearAnchors();
 
         return $anchors;
@@ -175,9 +175,31 @@ final class SourceLocations
     }
 
     /**
+     * End of a fostered clone's own text, bounded before a later explicit formatting tag.
+     */
+    public static function fosteredTextEnd(string $html, string $text, int $after, int $limit): ?int
+    {
+        if ($text === '') {
+            return null;
+        }
+        $index = self::textTokenIndex($html, true);
+        $range = null;
+        foreach ($index['byText'][$text]['ranges'] ?? [] as [$start, $end]) {
+            if ($start >= $after) {
+                $range = [$start, $end];
+
+                break;
+            }
+        }
+        $range ??= self::mergedTextRange($text, $after, $index['all']);
+
+        return $range !== null && $range[1] <= $limit ? $range[1] : null;
+    }
+
+    /**
      * @return TextIndex
      */
-    private static function textTokenIndex(string $html): array
+    private static function textTokenIndex(string $html, bool $formatting = false): array
     {
         $groups = [];
         $all = [];
@@ -211,7 +233,7 @@ final class SourceLocations
 
                 continue;
             }
-            if (!self::fosterableText($stack)) {
+            if (!self::fosterableText($stack, $formatting)) {
                 continue;
             }
             $decoded = self::sourceTextValue($token);
@@ -239,15 +261,19 @@ final class SourceLocations
      * table inside a cell can still move its own text.
      *
      * @param array<string> $stack
+     * @param bool $formatting
      */
-    private static function fosterableText(array $stack): bool
+    private static function fosterableText(array $stack, bool $formatting = false): bool
     {
         for ($i = count($stack) - 1; $i >= 0; $i--) {
             if ($stack[$i] !== 'table') {
                 continue;
             }
             foreach (array_slice($stack, $i + 1) as $inside) {
-                if (!in_array($inside, ['tbody', 'thead', 'tfoot', 'tr'], true)) {
+                if (
+                    !in_array($inside, ['tbody', 'thead', 'tfoot', 'tr'], true)
+                    && !($formatting && isset(HtmlTagSets::FORMATTING[$inside]))
+                ) {
                     return false;
                 }
             }

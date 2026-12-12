@@ -57,6 +57,26 @@ final class HtmlAdoptionRange7329Test extends TestCase
         );
     }
 
+    public function testFosteredCloneStopsBeforeAnotherTable(): void
+    {
+        foreach (
+            [
+                '<table><tr><a onclick=x>x<td>n</td>y</tr></table><table><tr><a>z<td>m</td>w</a></tr></table>',
+                '<table><tr><a onclick=x>x<td>n</td>y</tr></table><table><tr><td>z</td></tr></table>',
+            ] as $html
+        ) {
+            $result = Carve::importDocument($html);
+            self::assertSame([['a', 11, 25], ['a', 11, 36]], $this->attributes($result->diagnostics));
+        }
+    }
+
+    public function testParagraphOwnedAnchorKeepsItsOwnClosingToken(): void
+    {
+        $result = Carve::importDocument('<p><a onclick=x><div onclick=y>x</a>y</div><p>tail</p></a>');
+        self::assertContains(['a', 3, 16], $this->attributes($result->diagnostics));
+        self::assertContains(['a', 3, 36], $this->attributes($result->diagnostics));
+    }
+
     /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *

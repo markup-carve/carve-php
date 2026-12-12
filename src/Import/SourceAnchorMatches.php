@@ -16,7 +16,7 @@ final class SourceAnchorMatches
     /**
      * Original source anchors.
      *
-     * @var list<array{tag: string, attrs: array<string, string>, start: int, end: int}>
+     * @var list<array{tag: string, attrs: array<string, string>, start: int, end: int, fromParagraph: bool}>
      */
     private array $anchors = [];
 
@@ -80,6 +80,7 @@ final class SourceAnchorMatches
             'attrs' => $node->attrs,
             'start' => $node->sourceStart,
             'end' => $node->sourceEnd,
+            'fromParagraph' => $node->parent?->isElement('p') ?? false,
         ];
         $this->originalAnchors[spl_object_id($node)] = [
             'node' => $node,
@@ -107,7 +108,7 @@ final class SourceAnchorMatches
         $this->clones[] = $node;
     }
 
-    public function matchClones(): void
+    public function matchClones(string $html): void
     {
         if ($this->clones === []) {
             return;
@@ -120,24 +121,32 @@ final class SourceAnchorMatches
             }
         }
         $groups = [];
+        $tagStarts = [];
         foreach ($this->anchors as $anchor) {
+            $tagStarts[$anchor['tag']][] = $anchor['start'];
             $key = $anchor['tag'] . serialize($anchor['attrs']);
             if (isset($queries[$key])) {
-                $groups[$key][] = ['start' => $anchor['start'], 'end' => $anchor['end']];
+                $groups[$key][] = ['start' => $anchor['start'], 'end' => $anchor['end'], 'fromParagraph' => $anchor['fromParagraph']];
             }
         }
+        foreach ($tagStarts as &$starts) {
+            sort($starts, SORT_NUMERIC);
+        }
+        unset($starts);
         foreach ($queries as $key => $clones) {
             if (isset($groups[$key])) {
-                $this->matchGroup($groups[$key], $clones);
+                $this->matchGroup($groups[$key], $clones, $tagStarts[$clones[0]['node']->tag()] ?? [], $html);
             }
         }
     }
 
     /**
-     * @param list<array{start: int, end: int}> $anchors
+     * @param list<array{start: int, end: int, fromParagraph: bool}> $anchors
      * @param list<array{node: \MarkupCarve\Carve\Import\HtmlNode, position: int}> $clones
+     * @param list<int> $tagStarts
+     * @param string $html
      */
-    private function matchGroup(array $anchors, array $clones): void
+    private function matchGroup(array $anchors, array $clones, array $tagStarts, string $html): void
     {
         usort($anchors, $this->byStart(...));
         usort($clones, $this->byPosition(...));
@@ -166,14 +175,32 @@ final class SourceAnchorMatches
             $origin = $active->top();
             $parent = $clone['node']->parent;
             $end = $origin['end'];
+            $nextOriginal = $this->nextOriginalStart($tagStarts, $position);
+            $tableLimit = $this->tableBoundary($html, $origin['start'], $position);
+            $limit = $tableLimit ?? $nextOriginal ?? strlen($html);
             $close = $this->firstDetachedClose($clone['node']->tag(), $position);
-            if ($close !== null) {
+            if ($origin['fromParagraph']) {
+                $sourceClose = $this->firstSourceClose($html, $clone['node']->tag(), $position);
+                if ($sourceClose !== null && ($close === null || $sourceClose['start'] < $close['start'])) {
+                    $close = $sourceClose;
+                }
+            }
+            if ($tableLimit !== null && ($close === null || $close['start'] >= $limit)) {
+                $close = $this->firstSourceClose($html, $clone['node']->tag(), $position);
+            }
+            if ($close !== null && $close['start'] < $limit) {
                 $end = $close['end'];
             } elseif ($position >= $origin['end']) {
-                $end = max($end, $this->lastSourcePosition($clone['node']));
+                $textEnd = SourceLocations::fosteredTextEnd(
+                    $html,
+                    $clone['node']->plain(),
+                    $origin['end'],
+                    $limit,
+                );
+                $end = max($end, $textEnd ?? $end, min($this->lastElementEnd($clone['node']), $limit));
             }
             $this->reports[spl_object_id($clone['node'])] = $parent !== null
-                && $parent->sourceStart > $origin['start'] && $parent->sourceEnd >= $position
+                && !$origin['fromParagraph'] && $parent->sourceStart > $origin['start'] && $parent->sourceEnd >= $position
                 ? ['start' => $parent->sourceStart, 'end' => $parent->sourceEnd]
                 : ['start' => $origin['start'], 'end' => $end];
         }
@@ -197,6 +224,72 @@ final class SourceAnchorMatches
         }
 
         return $closes[$left] ?? null;
+    }
+
+    /**
+     * @param list<int> $starts
+     * @param int $position
+     */
+    private function nextOriginalStart(array $starts, int $position): ?int
+    {
+        $left = 0;
+        $right = count($starts);
+        while ($left < $right) {
+            $middle = intdiv($left + $right, 2);
+            if ($starts[$middle] <= $position) {
+                $left = $middle + 1;
+            } else {
+                $right = $middle;
+            }
+        }
+
+        return $starts[$left] ?? null;
+    }
+
+    private function tableBoundary(string $html, int $originStart, int $position): ?int
+    {
+        $before = substr($html, 0, $originStart);
+        $opened = strripos($before, '<table');
+        $closed = strripos($before, '</table');
+        if ($opened === false || ($closed !== false && $closed > $opened)) {
+            return null;
+        }
+        if (preg_match('~</?table(?=[\s/>])[^>]*>~i', $html, $match, PREG_OFFSET_CAPTURE, $position) !== 1) {
+            return strlen($html);
+        }
+
+        return $match[0][1];
+    }
+
+    /**
+     * @return array{start: int, end: int}|null
+     */
+    private function firstSourceClose(string $html, string $tag, int $position): ?array
+    {
+        if (
+            preg_match(
+                '~</' . preg_quote($tag, '~') . SourceLocations::RAW_CLOSER_TAIL . '~i',
+                $html,
+                $match,
+                PREG_OFFSET_CAPTURE,
+                $position,
+            ) !== 1
+        ) {
+            return null;
+        }
+        $start = $match[0][1];
+
+        return ['start' => $start, 'end' => $start + strlen($match[0][0])];
+    }
+
+    private function lastElementEnd(HtmlNode $node): int
+    {
+        $end = $node->isElement() ? $node->sourceEnd : -1;
+        foreach ($node->children as $child) {
+            $end = max($end, $this->lastElementEnd($child));
+        }
+
+        return $end;
     }
 
     /**
@@ -230,16 +323,6 @@ final class SourceAnchorMatches
         }
 
         return null;
-    }
-
-    private function lastSourcePosition(HtmlNode $node): int
-    {
-        $end = $node->sourceEnd;
-        foreach ($node->children as $child) {
-            $end = max($end, $this->lastSourcePosition($child));
-        }
-
-        return $end;
     }
 
     public function clearAnchors(): void
