@@ -74,11 +74,17 @@ final class DjotAttributeLines
                 if ($marker === null && str_starts_with($text, '{') && DjotAttributeOpener::closes([$text])) {
                     return [$k, $tags];
                 }
+                if ($this->lazyRefusedLine($lines, $run, $start, $k, $text, $previous)) {
+                    $tags[$k] = self::TEXT_TAG;
+                    $previous = self::TEXT_TAG;
+
+                    continue;
+                }
                 if ($this->endsAt($text, $previous, $marker)) {
                     return $tags === [] ? null : [$k, $tags];
                 }
                 // A sibling item opens a paragraph of its own.
-                if ($marker === null ? str_starts_with($text, ':') : $this->listParser->parseListItemMarker($text) !== null) {
+                if ($this->siblingMarker($marker, $text)) {
                     $run = $k;
                 }
             }
@@ -94,14 +100,54 @@ final class DjotAttributeLines
     }
 
     /**
+     * A refused group at the region's base column stays with the open paragraph as a lazy line.
+     *
+     * @param array<string> $lines
+     * @param int $run
+     * @param int $start
+     * @param int $at
+     * @param string $text
+     * @param string|null $previous
+     */
+    private function lazyRefusedLine(
+        array $lines,
+        int $run,
+        int $start,
+        int $at,
+        string $text,
+        ?string $previous,
+    ): bool {
+        return str_starts_with($text, '{') && $previous !== 'blank' && $run < $at
+            && $this->paragraphMarker($lines, $run, $start) !== null
+            && !DjotAttributeOpener::closes([$text]);
+    }
+
+    /**
+     * @param array<string, mixed>|null $marker
+     * @param string $text
+     */
+    private function siblingMarker(?array $marker, string $text): bool
+    {
+        return $marker === null ? str_starts_with($text, ':') : $this->listParser->parseListItemMarker($text) !== null;
+    }
+
+    /**
      * @param array<string> $lines
      * @param array<int, string> $tags
      *
      * @return array<string>
      */
-    public static function tag(array $lines, array $tags): array
+    public function tag(array $lines, array $tags): array
     {
         foreach ($tags as $index => $tag) {
+            if ($tag === self::TEXT_TAG && strspn($lines[$index], " \t") === 0 && $index > 0) {
+                $above = $index - 1;
+                while ($above > 0 && IndentationHelper::isBlankLine($lines[$above])) {
+                    $above--;
+                }
+                $column = $this->afterMarkers($lines[$above])[2];
+                $lines[$index] = str_repeat(' ', $column) . $lines[$index];
+            }
             $lines[$index] = rtrim($lines[$index], "\r\n") . $tag;
         }
 
