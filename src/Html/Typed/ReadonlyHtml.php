@@ -63,6 +63,8 @@ use WeakMap;
  */
 final class ReadonlyHtml
 {
+    private static ?Options $defaultOptions = null;
+
     private ?ClaimReplay $claimReplay = null;
 
     /**
@@ -619,7 +621,7 @@ final class ReadonlyHtml
     private function options(?TypedOptions $options, ?PhpRender $host): Options
     {
         $opts = $options === null
-            ? Options::from([], ['parse', 'resolve', 'render'])
+            ? clone (self::$defaultOptions ??= Options::from([], ['parse', 'resolve', 'render']))
             : (new OptionsConverter($options))->toInternalFor(['parse', 'resolve', 'render']);
         $host?->apply($opts);
 

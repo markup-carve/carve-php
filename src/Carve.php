@@ -159,7 +159,7 @@ final class Carve
 
             return Engine::toHtml($input);
         }
-        if ((new RegisteredTransforms())->apply($options)) {
+        if ($options !== null && (new RegisteredTransforms())->apply($options)) {
             return (new RegisteredTransforms())->html($input, $options, $host);
         }
         $readonly = new ReadonlyHtml();
