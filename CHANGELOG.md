@@ -74,7 +74,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - Render without diagnostics no longer builds the parse findings it discards (#7294, #7298).
 - Import of Markdown, GFM, Djot and HTML no longer re-reads documents with fenced code and many links, and walks the GFM census without generators (#7295, #7299).
 - A cold render of tables and of the conformance document costs less: the library table case runs at about 0.3 times the 0.2.0 instructions, and cold renders of footnotes, links, lists and included documents cost less too (#7297, #7304, #7305, #7306, #7307, #7310).
-- ProseMirror `convert()` proves safe table and list output without a full read-back, so list documents convert at 0.2.0 cost (#7296, #7302, #7331).
+- ProseMirror `convert()` proves safe table and list output without a full read-back, so list documents convert at 0.2.0 cost (#7296, #7302, #7331, #7341).
 - `CarveEngine` keeps validated options for repeated calls (#6678). `Diagnostic::knownCode()` gives the catalog case of a code (#6905).
 - `carve lint --llms` writes a rule-grouped summary of the findings (C2-T-062), and `-h` and `-V` are `--help` and `--version` on every command (#6903).
 - Reading a tree the caller built, which every export of a ProseMirror bridge tree or decoded AST does, is 1.5 to 1.8 times faster: a schema-driven fast path checks the common node shapes and falls back to the full schema check for the rest (#6649).
