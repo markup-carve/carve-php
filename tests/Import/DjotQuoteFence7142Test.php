@@ -28,6 +28,14 @@ final class DjotQuoteFence7142Test extends TestCase
                 "    > - a\n   >\t:::\nx\n",
                 "> - a\n>\n> :::\n>\n> :::\n\nx\n",
             ],
+            'bare outer quote after nested list fence' => [
+                "      > * 10. > ```\n\t> >\n",
+                "> - {start=10}\n>   . > ```\n>     > ```\n>\n> >\n",
+            ],
+            'unclosed quoted fence spaces sibling list items' => [
+                "1) - # h\n   > ~~~\n\n1) x\n",
+                "1) - = h\n\n   > ```\n   > ```\n\n2) x\n",
+            ],
         ];
     }
 

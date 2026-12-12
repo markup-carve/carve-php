@@ -67,4 +67,44 @@ final class DjotQuoteBoundary
 
         return null;
     }
+
+    /**
+     * A blank after an unclosed fence in a quote spaces the sibling items outside that quote.
+     *
+     * @param array<string> $lines
+     * @param int $start
+     * @param int $consumed
+     * @param array{content: string} $marker
+     */
+    public function spacesList(array $lines, int $start, int $consumed, array $marker): bool
+    {
+        $fence = null;
+        $base = strspn($lines[$start], " \t");
+        for ($at = $start + 1, $end = $start + $consumed; $at < $end; $at++) {
+            $line = $lines[$at];
+            if (preg_match('/^[ \t]*>[ \t]+(.*)$/', $line, $match) === 1) {
+                $content = $match[1];
+                if ($fence !== null && $this->fences->isCodeFenceCloser($content, $fence['char'], $fence['length'])) {
+                    $fence = null;
+                } elseif ($fence === null) {
+                    $fence = $this->fences->parseCodeFenceOpener($content);
+                }
+
+                continue;
+            }
+            if ($fence === null || trim($line) !== '') {
+                continue;
+            }
+            $next = $at + 1;
+            while ($next < $end && trim($lines[$next]) === '') {
+                $next++;
+            }
+            $item = $next < $end ? $this->lists->parseListItemMarker(ltrim($lines[$next], " \t")) : null;
+            if ($item !== null && strspn($lines[$next], " \t") === $base && $this->lists->itemMatchesList($marker, $item)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

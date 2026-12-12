@@ -194,7 +194,7 @@ trait DjotBlockLists
         }
         $children = $parent->getChildren();
         $list = end($children);
-        if (!$list instanceof ListBlock || $list->isTight()) {
+        if (!$this->reviewListTightness($list, $lines, $start, $consumed, $marker)) {
             return $consumed;
         }
         $base = strspn($lines[$start], " \t");
@@ -245,6 +245,27 @@ trait DjotBlockLists
         }
 
         return $consumed;
+    }
+
+    /**
+     * @param \Djot\Node\Node|false $list
+     * @param array<string> $lines
+     * @param int $start
+     * @param int $consumed
+     * @param array{content: string} $marker
+     */
+    private function reviewListTightness(Node|false $list, array $lines, int $start, int $consumed, array $marker): bool
+    {
+        if (!$list instanceof ListBlock) {
+            return false;
+        }
+        if ((new DjotQuoteBoundary($this->djotFences, $this->djotLists))->spacesList($lines, $start, $consumed, $marker)) {
+            $list->setTight(false);
+
+            return false;
+        }
+
+        return !$list->isTight();
     }
 
     /**
