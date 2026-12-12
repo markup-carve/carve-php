@@ -128,12 +128,7 @@ final class HtmlImageTableTokens
             } else {
                 $this->breakOutOfForeign($tag, $match[0]);
                 $htmlContext = !$this->inForeign();
-                if ($tag === 'tr' && $htmlContext && $this->inTable()) {
-                    $this->startRow();
-                }
-                if (in_array($tag, ['td', 'th'], true) && $htmlContext && $this->inTable()) {
-                    $this->startCell();
-                }
+                $this->prepareStartTag($tag, $htmlContext);
                 if ($tag === 'image' && $this->inTable() && !$this->inForeign()) {
                     $out .= substr($html, $copied, $lt - $copied) . '<img  ';
                     $copied = $lt + 6;
@@ -278,6 +273,20 @@ final class HtmlImageTableTokens
         $this->close('tr');
     }
 
+    private function prepareStartTag(string $tag, bool $htmlContext): void
+    {
+        if (!$htmlContext || !$this->inTable()) {
+            return;
+        }
+        if ($tag === 'tr') {
+            $this->startRow();
+        } elseif (in_array($tag, ['tbody', 'thead', 'tfoot'], true)) {
+            $this->close('tr');
+        } elseif (in_array($tag, ['td', 'th'], true)) {
+            $this->startCell();
+        }
+    }
+
     private function startCell(): void
     {
         $table = $this->lastPosition('table') ?? -1;
@@ -300,7 +309,9 @@ final class HtmlImageTableTokens
             }
         }
 
-        return isset(HtmlTagSets::FOREIGN_BREAKOUT[$tag]) || isset(HtmlTagSets::PARAGRAPH_BREAKOUT[$tag]);
+        return isset(HtmlTagSets::FOREIGN_BREAKOUT[$tag])
+            || isset(HtmlTagSets::PARAGRAPH_BREAKOUT[$tag])
+            || str_contains($tag, '-');
     }
 
     private function templateAbove(int $index): bool
