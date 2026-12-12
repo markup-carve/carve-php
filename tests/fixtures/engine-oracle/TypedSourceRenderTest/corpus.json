@@ -23857,7 +23857,7 @@
     ],
     "syntax-inline-122 minimal": [
         "ccdbcf28d1c68ef9a448f1da40e5aedd6530ee6415818379f37f7590ec79f42a",
-        "d4e49d8b487bd5d4f9e3e3a67e893ba06a45ad65d7e32fc19842c379c25977df"
+        "c1ba6dddd5971a0c53c10c8f3b897b12502164459fa8dc464f7a1aa34dfae871"
     ],
     "syntax-inline-122 strict": [
         "ccdbcf28d1c68ef9a448f1da40e5aedd6530ee6415818379f37f7590ec79f42a",
@@ -24092,39 +24092,39 @@
         "348848cbf2a7bf8a6c9407ec13c1f63b2fcc3a94ebae8e612fe78bd9e4809f91"
     ],
     "syntax-inline-100 defaults": [
-        "e3266d2e74042ad16e43153c7b995386546adbee29855eca0db8cb55c8a0c93f",
+        "e9479f0dd6d5d104338a87be8a739b6fa8156d4d5ba83cc69216ffee9bb4ff1d",
         "16aae4bc197d9dc80331b40a1d5fe93ffa6db2e9f22ade96ada820650180047f"
     ],
     "syntax-inline-100 source lines": [
-        "d3a1ef04d72593d628dd415254e54c44b0bd536f25e37815528a85fbc4f57191",
-        "158bf194bb1715066dd1a886069fb98b41e8f2483ba45a0ed87128623d67609c"
+        "93e7eeb25523c53a55f5701244ce420116522548499fb0ffcd8a3fb5af0a40ad",
+        "4ac2da28956f10b0493fa23c0e0cf73bbdb149807e409617512846b976e64e90"
     ],
     "syntax-inline-100 comment": [
-        "e3266d2e74042ad16e43153c7b995386546adbee29855eca0db8cb55c8a0c93f",
-        "dd01f96c648b7f802418635c5f124ea9e949b7764a820354858206cbfce163c1"
+        "e9479f0dd6d5d104338a87be8a739b6fa8156d4d5ba83cc69216ffee9bb4ff1d",
+        "75bc3f525dbb0516b884e0e48dbea545db2c716d8d39a00eb4711bf1c92065cf"
     ],
     "syntax-inline-100 article": [
-        "e3266d2e74042ad16e43153c7b995386546adbee29855eca0db8cb55c8a0c93f",
+        "e9479f0dd6d5d104338a87be8a739b6fa8156d4d5ba83cc69216ffee9bb4ff1d",
         "16aae4bc197d9dc80331b40a1d5fe93ffa6db2e9f22ade96ada820650180047f"
     ],
     "syntax-inline-100 minimal": [
-        "e3266d2e74042ad16e43153c7b995386546adbee29855eca0db8cb55c8a0c93f",
-        "b6e9434f8918d090ccd9cd6fe577b1034a2fb8f5482f2c367ef38711d9d13f64"
+        "e9479f0dd6d5d104338a87be8a739b6fa8156d4d5ba83cc69216ffee9bb4ff1d",
+        "909206f445b82a9bacad852a02c687c8c95b052a4f5ebd425884bf34265f991c"
     ],
     "syntax-inline-100 strict": [
-        "e3266d2e74042ad16e43153c7b995386546adbee29855eca0db8cb55c8a0c93f",
+        "e9479f0dd6d5d104338a87be8a739b6fa8156d4d5ba83cc69216ffee9bb4ff1d",
         "16aae4bc197d9dc80331b40a1d5fe93ffa6db2e9f22ade96ada820650180047f"
     ],
     "syntax-inline-100 roundtrip": [
-        "e3266d2e74042ad16e43153c7b995386546adbee29855eca0db8cb55c8a0c93f",
+        "e9479f0dd6d5d104338a87be8a739b6fa8156d4d5ba83cc69216ffee9bb4ff1d",
         "16aae4bc197d9dc80331b40a1d5fe93ffa6db2e9f22ade96ada820650180047f"
     ],
     "syntax-inline-100 shift": [
-        "e3266d2e74042ad16e43153c7b995386546adbee29855eca0db8cb55c8a0c93f",
+        "e9479f0dd6d5d104338a87be8a739b6fa8156d4d5ba83cc69216ffee9bb4ff1d",
         "16aae4bc197d9dc80331b40a1d5fe93ffa6db2e9f22ade96ada820650180047f"
     ],
     "syntax-inline-100 xhtml": [
-        "e3266d2e74042ad16e43153c7b995386546adbee29855eca0db8cb55c8a0c93f",
+        "e9479f0dd6d5d104338a87be8a739b6fa8156d4d5ba83cc69216ffee9bb4ff1d",
         "16aae4bc197d9dc80331b40a1d5fe93ffa6db2e9f22ade96ada820650180047f"
     ],
     "syntax-inline-101 defaults": [
