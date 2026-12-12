@@ -326,4 +326,16 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             HtmlImporter::import($table)->source,
         );
     }
+
+    public function testMathTextIntegrationKeepsMathRoot(): void
+    {
+        $html = '<table><math><mtext><p>x</p></mtext><image src=b alt=k></math></table>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html)->source);
+        $inside = '<table><math><mtext><image src=b alt=k></mtext></math></table>';
+        self::assertSame(
+            '<table><math><mtext><img   src=b alt=k></mtext></math></table>',
+            (new HtmlImageTableTokens())->normalize($inside),
+        );
+    }
 }

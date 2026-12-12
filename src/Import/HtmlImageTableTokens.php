@@ -38,6 +38,11 @@ final class HtmlImageTableTokens
     /**
      * @var list<string>
      */
+    private const MATH_TEXT_INTEGRATION = ['mi', 'mo', 'mn', 'ms', 'mtext'];
+
+    /**
+     * @var list<string>
+     */
     private array $stack = [];
 
     /**
@@ -207,7 +212,7 @@ final class HtmlImageTableTokens
                 $this->foreignRoot = $tag;
             }
             ++$this->foreignCount;
-        } elseif ($this->foreignCount === 1 && $this->foreignRoot === 'svg' && $tag === 'foreignobject') {
+        } elseif ($this->isIntegrationTag($tag)) {
             ++$this->integrationCount;
         }
         $this->stack[] = $tag;
@@ -229,10 +234,18 @@ final class HtmlImageTableTokens
                 if ($this->foreignCount === 0) {
                     $this->foreignRoot = null;
                 }
-            } elseif ($this->foreignCount === 1 && $this->foreignRoot === 'svg' && $tag === 'foreignobject') {
+            } elseif ($this->isIntegrationTag($tag)) {
                 --$this->integrationCount;
             }
         }
+    }
+
+    private function isIntegrationTag(string $tag): bool
+    {
+        return $this->foreignCount === 1 && (
+            ($this->foreignRoot === 'svg' && $tag === 'foreignobject')
+            || ($this->foreignRoot === 'math' && in_array($tag, self::MATH_TEXT_INTEGRATION, true))
+        );
     }
 
     private function fontBreakout(string $source): bool
