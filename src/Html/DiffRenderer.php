@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html;
 use Closure;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Extension\ClosureRenderer;
 use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -30,6 +31,8 @@ final class DiffRenderer
     use DiffRendererBlocks;
 
     private DiffMarkup $markup;
+
+    private DiffTaskLabels $taskLabels;
 
     /**
      * Live attributes that must keep canonical values.
@@ -86,6 +89,7 @@ final class DiffRenderer
         $this->oldTargets = new DiffFragmentTargets($oldView);
         $this->nextTargets = new DiffFragmentTargets($nextView);
         $this->markup = new DiffMarkup();
+        $this->taskLabels = new DiffTaskLabels();
         $this->oldDefinitions = new DiffDefinitions($old);
         $this->nextDefinitions = new DiffDefinitions($next);
     }
@@ -102,8 +106,9 @@ final class DiffRenderer
         $old = self::readView($before, $options, $oldView);
         $next = self::readView($after, $options, $nextView);
         if (($options['profile'] ?? RenderProfile::Full->value) !== RenderProfile::Full->value) {
-            $old = DiffProfileView::of($oldView, $options);
-            $next = DiffProfileView::of($nextView, $options);
+            $opts = EngineOptions::from($options, ['parse', 'resolve', 'render']);
+            $old = (new DiffProfileView($opts))->of($oldView);
+            $next = (new DiffProfileView($opts))->of($nextView);
         }
         if (self::equal($old, $next)) {
             return Engine::render($after, $options);
@@ -192,15 +197,16 @@ final class DiffRenderer
      * @param mixed $value
      * @param bool $children
      * @param bool $text
+     * @param bool $metadata
      */
-    private static function normalized(mixed $value, bool $children = true, bool $text = true): mixed
+    private static function normalized(mixed $value, bool $children = true, bool $text = true, bool $metadata = true): mixed
     {
         if (!is_array($value)) {
             return $value;
         }
         $out = [];
         foreach ($value as $key => $part) {
-            if (in_array($key, ['pos', 'segments', 'srcByteLength', 'generatedId'], true)) {
+            if ($key === 'diffTaskName' || ($metadata && in_array($key, ['pos', 'segments', 'srcByteLength', 'generatedId'], true))) {
                 continue;
             }
             if (!$children && in_array($key, ['children', 'fallback', 'title', 'short', 'prefix', 'suffix'], true)) {
@@ -209,7 +215,7 @@ final class DiffRenderer
             if (!$text && $key === 'value' && ($value['type'] ?? null) === 'text') {
                 continue;
             }
-            $out[$key] = self::normalized($part, $children, $text);
+            $out[$key] = self::normalized($part, $children, $text, $metadata);
         }
 
         return $out;
@@ -220,8 +226,8 @@ final class DiffRenderer
      */
     private static function equal(mixed $a, mixed $b): bool
     {
-        return TreeEquality::normalize(is_array($a) ? DiffTaskLabels::strip($a) : $a)
-        === TreeEquality::normalize(is_array($b) ? DiffTaskLabels::strip($b) : $b);
+        return TreeEquality::normalize(self::normalized($a, metadata: false))
+        === TreeEquality::normalize(self::normalized($b, metadata: false));
     }
 
     private static function compatible(mixed $a, mixed $b): bool
@@ -231,8 +237,8 @@ final class DiffRenderer
         }
 
         return ($a['type'] ?? null) === ($b['type'] ?? null)
-            && TreeEquality::normalize(self::normalized(DiffTaskLabels::strip($a), false, false))
-        === TreeEquality::normalize(self::normalized(DiffTaskLabels::strip($b), false, false));
+            && TreeEquality::normalize(self::normalized($a, false, false))
+        === TreeEquality::normalize(self::normalized($b, false, false));
     }
 
     /**
@@ -251,7 +257,7 @@ final class DiffRenderer
         $ids = [[], []];
         foreach ([$a, $b] as $side => $items) {
             foreach ($items as $item) {
-                $value = TreeEquality::normalize(is_array($item) ? DiffTaskLabels::strip($item) : $item);
+                $value = TreeEquality::normalize(self::normalized($item, metadata: false));
                 if (is_array($value)) {
                     // `===` holds for -0.0 and 0.0, serialize() tells them apart.
                     array_walk_recursive($value, static function (string|int|float|bool|null &$leaf): void {
@@ -376,7 +382,7 @@ final class DiffRenderer
             ? $doc : DiffTaskLabels::strip($doc);
         $html = $this->markup->withoutNotes(Engine::render($wire, $options, fragment: $targets));
         if ($taskNames || ($this->options['profile'] ?? RenderProfile::Full->value) !== RenderProfile::Full->value) {
-            $html = DiffTaskLabels::restore($html, $node);
+            $html = $this->taskLabels->restore($html, $node);
         }
 
         return $deleted ? $this->markup->inert($html) : $html;
@@ -450,7 +456,7 @@ final class DiffRenderer
      *
      * @return list<string>
      */
-    private static function tokens(string $text): array
+    private function tokens(string $text): array
     {
         preg_match_all('/./us', $text, $matches);
         $out = [];
@@ -479,7 +485,7 @@ final class DiffRenderer
         $out = '';
         $removed = '';
         $added = '';
-        foreach (self::align(self::tokens($old), self::tokens($next), false) as $step) {
+        foreach (self::align($this->tokens($old), $this->tokens($next), false) as $step) {
             if ($step['kind'] === 'same') {
                 $out .= $this->markup->mark('old', $removed) . $this->markup->mark('new', $added);
                 $removed = $added = '';

@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * Block layout and structure steps of the array-backed render diff.
  *
  * @phpstan-import-type DiffNode from \MarkupCarve\Carve\Html\DiffRenderer
  * @phpstan-import-type Step from \MarkupCarve\Carve\Html\DiffRenderer
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  *
  * @internal
  */
@@ -21,8 +24,8 @@ trait DiffRendererBlocks
      * @phpstan-param DiffNode $old
      *
      * @param string $html
-     * @param array<mixed> $old
-     * @param array<mixed> $next
+     * @param array<string, Json> $old
+     * @param array<string, Json> $next
      */
     private function captionDiff(string $html, array $old, array $next): string
     {
@@ -44,7 +47,7 @@ trait DiffRendererBlocks
      *
      * @phpstan-param Step $step
      *
-     * @param array<mixed> $step
+     * @param array<string, Json> $step
      * @param bool $inner
      */
     private function blockStep(array $step, bool $inner = false): string
@@ -54,20 +57,20 @@ trait DiffRendererBlocks
                 $step['old'],
                 true,
                 inner: $inner,
-                taskNames: !$inner && $step['old']['type'] === 'list',
+                taskNames: !$inner && $step['old']['type'] === NodeType::ListNode->value,
             ), true);
         }
         if ($step['kind'] === 'new') {
             return $this->markup->mark('new', $this->fragment(
                 $step['next'],
                 inner: $inner,
-                taskNames: !$inner && $step['next']['type'] === 'list',
+                taskNames: !$inner && $step['next']['type'] === NodeType::ListNode->value,
             ), true);
         }
         $old = $step['old'];
         $next = $step['next'];
-        $before = $this->fragment($old, true, inner: $inner, taskNames: $old['type'] === 'list');
-        $after = $this->fragment($next, inner: $inner, taskNames: $next['type'] === 'list');
+        $before = $this->fragment($old, true, inner: $inner, taskNames: $old['type'] === NodeType::ListNode->value);
+        $after = $this->fragment($next, inner: $inner, taskNames: $next['type'] === NodeType::ListNode->value);
         if ($step['kind'] === 'same' && $this->markup->inert($before) === $this->markup->inert($after)) {
             return $after;
         }
@@ -84,15 +87,15 @@ trait DiffRendererBlocks
      * @phpstan-param DiffNode $next
      * @phpstan-param DiffNode $old
      *
-     * @param array<mixed> $old
-     * @param array<mixed> $next
+     * @param array<string, Json> $old
+     * @param array<string, Json> $next
      * @param string $before
      * @param string $after
      */
     private function pairedBlock(array $old, array $next, string $before, string $after): string
     {
         if (
-            in_array($next['type'], ['paragraph', 'heading', 'cell_paragraph'], true)
+            in_array($next['type'], [NodeType::Paragraph->value, NodeType::Heading->value, NodeType::CellParagraph->value], true)
             && isset($old['children'], $next['children'])
         ) {
             if (str_starts_with($after, '<figure') || str_starts_with($after, '<img')) {
@@ -104,16 +107,16 @@ trait DiffRendererBlocks
 
             return $this->captionDiff($body, $old, $next);
         }
-        if ($next['type'] === 'block_quote') {
+        if ($next['type'] === NodeType::BlockQuote->value) {
             return $this->captionDiff($this->quoteDiff($old, $next, $after), $old, $next);
         }
-        if ($next['type'] === 'list') {
+        if ($next['type'] === NodeType::ListNode->value) {
             return $this->listDiff($old, $next, $after);
         }
-        if ($next['type'] === 'table') {
+        if ($next['type'] === NodeType::Table->value) {
             return $this->captionDiff($this->tableDiff($old, $next, $after), $old, $next);
         }
-        if ($next['type'] === 'definition_list') {
+        if ($next['type'] === NodeType::DefinitionList->value) {
             return $this->definitionDiff($old, $next, $after);
         }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Node;
@@ -12,36 +13,42 @@ use MarkupCarve\Carve\Node;
  * The blocks a profile writes, used for alignment on the array-backed diff path.
  *
  * @phpstan-import-type DiffNode from \MarkupCarve\Carve\Html\DiffRenderer
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  *
  * @internal
  */
 final readonly class DiffProfileView
 {
-    private function __construct(private Profile $profile, private TaskName $taskName)
+    private Profile $profile;
+
+    private TaskName $taskName;
+
+    private DiffTaskLabels $taskLabels;
+
+    public function __construct(private EngineOptions $opts)
     {
+        $this->profile = new Profile($opts->profile, new RenderLog(), $opts);
+        $this->taskName = new TaskName($opts);
+        $this->taskLabels = new DiffTaskLabels();
     }
 
     /**
      * @phpstan-return DiffNode
      *
      * @param \MarkupCarve\Carve\Node $view
-     * @param array<string, mixed> $options
      *
-     * @return array<mixed>
+     * @return array<string, Json>
      */
-    public static function of(Node $view, array $options): array
+    public function of(Node $view): array
     {
-        $opts = EngineOptions::from($options, ['parse', 'resolve', 'render']);
-        $profile = new Profile($opts->profile, new RenderLog(), $opts);
-        $profile->measure($view);
-        $profile->renderState = new RenderState($view, $opts, $profile);
-        $form = new self($profile, new TaskName($opts));
+        $this->profile->measure($view);
+        $this->profile->renderState = new RenderState($view, $this->opts, $this->profile);
         $doc = clone $view;
-        $doc->children = $form->blocks($view->children ?? []);
+        $doc->children = $this->blocks($view->children ?? []);
 
         $value = json_decode(Engine::encodeTree($doc), true, 512, JSON_THROW_ON_ERROR);
         DiffRenderer::validateNode($value);
-        DiffTaskLabels::embed($doc, $value);
+        $this->taskLabels->embed($doc, $value);
 
         return $value;
     }
@@ -64,7 +71,7 @@ final readonly class DiffProfileView
                 $paragraphs = $this->profile->degradedParagraphs($block);
                 if ($paragraphs !== []) {
                     foreach ($paragraphs as $paragraph) {
-                        $out[] = self::paragraph($paragraph);
+                        $out[] = $this->paragraph($paragraph);
                     }
 
                     continue;
@@ -81,7 +88,7 @@ final readonly class DiffProfileView
         if ($node->children === null) {
             return $node;
         }
-        if ($node->type === 'list' || $node->type === 'definition_list') {
+        if ($node->type === NodeType::ListNode->value || $node->type === NodeType::DefinitionList->value) {
             $copy = clone $node;
             $copy->children = array_map($this->container(...), $node->children);
 
@@ -90,14 +97,17 @@ final readonly class DiffProfileView
         if (
             in_array(
                 $node->type,
-                ['list_item', 'definition_description', 'block_quote', 'div', 'admonition', 'directive', 'footnote'],
+                [
+                    NodeType::ListItem->value, NodeType::DefinitionDescription->value, NodeType::BlockQuote->value,
+                    NodeType::Div->value, NodeType::Admonition->value, NodeType::Directive->value, NodeType::Footnote->value,
+                ],
                 true,
             )
         ) {
             $copy = clone $node;
             $copy->children = $this->blocks($node->children);
-            if ($node->type === 'list_item' && isset($node->f['task'])) {
-                $copy->layout['diffTaskName'] = DiffTaskLabels::name($node, $this->taskName);
+            if ($node->type === NodeType::ListItem->value && isset($node->f['task'])) {
+                $copy->layout['diffTaskName'] = $this->taskLabels->name($node, $this->taskName);
             }
 
             return $copy;
@@ -106,7 +116,7 @@ final readonly class DiffProfileView
         return $node;
     }
 
-    private static function paragraph(string $escaped): Node
+    private function paragraph(string $escaped): Node
     {
         $children = [];
         $lines = preg_split('~<br\s*/?>\n~', $escaped);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use Closure;
+use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * Mark a whole item or description in the layout its renderer writes.
@@ -20,11 +21,10 @@ final readonly class DiffWholeItem
     }
 
     /**
-     * @phpstan-param list<DiffNode> $children
      * @phpstan-param \Closure(DiffNode, bool=, bool=, bool=): string $fragment
      *
      * @param string $kind
-     * @param array<mixed> $children
+     * @param list<DiffNode> $children
      * @param string $html
      * @param \Closure $fragment
      */
@@ -38,7 +38,7 @@ final readonly class DiffWholeItem
         $lead = ltrim(substr($lead, strlen($control)), ' ');
         $first = $control === '' ? '' : $this->markup->mark($kind, $control . ' ');
         $head = $children[0] ?? null;
-        $onLine = ($head['type'] ?? null) === 'paragraph' && $lead !== '' && !str_starts_with($lead, "\n");
+        $onLine = ($head['type'] ?? null) === NodeType::Paragraph->value && $lead !== '' && !str_starts_with($lead, "\n");
         if ($onLine) {
             $paragraph = $this->leadParagraph($children, $lead, $open[1], $kind === 'old', $fragment);
             if (preg_match('~^(<p\b[^>]*>)(.*?)</p>~s', $paragraph, $parts)) {
@@ -63,10 +63,9 @@ final readonly class DiffWholeItem
     }
 
     /**
-     * @phpstan-param list<DiffNode> $children
      * @phpstan-param \Closure(DiffNode, bool=, bool=, bool=): string $fragment
      *
-     * @param array<mixed> $children
+     * @param list<DiffNode> $children
      * @param string $lead
      * @param string $tag
      * @param bool $deleted
