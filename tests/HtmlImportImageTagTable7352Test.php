@@ -625,6 +625,26 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         );
     }
 
+    public function testRowStartInterruptsSelectInTable(): void
+    {
+        $html = '<table><select><tr><image src=b alt=k></table>';
+        self::assertSame(
+            '<table><select><tr><img   src=b alt=k></table>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+        self::assertSame(
+            HtmlImporter::import('<table><select><tr><img   src=b alt=k></table>')->source,
+            HtmlImporter::import($html)->source,
+        );
+    }
+
+    public function testForeignObjectEndClosesNestedSvgBeforeImage(): void
+    {
+        $html = '<table><svg><foreignObject><svg><title></foreignObject><image src=b alt=k></svg></table>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html)->source);
+    }
+
     public function testIgnoredCaptionEndKeepsMathContext(): void
     {
         $html = '<table><caption><td><math></caption><image src=new alt=k>';

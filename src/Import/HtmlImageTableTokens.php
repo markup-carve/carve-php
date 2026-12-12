@@ -120,6 +120,7 @@ final class HtmlImageTableTokens
             }
             $tag = strtolower($match[2]);
             $end = $lt + strlen($match[0]);
+            $this->interruptTableSelect($tag);
             if ($match[1] === '/') {
                 if ($this->inForeign() && in_array($tag, ['p', 'br'], true)) {
                     $this->breakOutOfForeign($tag, $match[0]);
@@ -226,7 +227,7 @@ final class HtmlImageTableTokens
             if (
                 $this->foreignCount > 0 && !in_array($tag, ['template', 'table', 'td', 'th', 'caption', 'colgroup'], true)
                 && in_array($this->stack[$i], ['svg', 'math'], true) && $this->stack[$i] !== $tag
-                && !($tag === 'foreignobject' && $this->stack[$i] === 'math' && $this->integrationCount > 0)
+                && !($tag === 'foreignobject' && $target !== null && in_array($target, $this->integrationPositions, true))
                 && !$this->fosteredHtmlClose($tag, $target, $table)
             ) {
                 return;
@@ -247,6 +248,18 @@ final class HtmlImageTableTokens
         $positions = $this->tagPositions[$tag] ?? [];
 
         return $positions === [] ? null : $positions[count($positions) - 1];
+    }
+
+    private function interruptTableSelect(string $tag): void
+    {
+        if (!in_array($tag, ['table', 'caption', 'tbody', 'thead', 'tfoot', 'tr', 'td', 'th'], true)) {
+            return;
+        }
+        $select = $this->lastPosition('select');
+        $table = $this->lastPosition('table');
+        if ($select !== null && $table !== null && $select > $table) {
+            $this->popThrough($select);
+        }
     }
 
     private function closeFosteredSection(string $tag): void
