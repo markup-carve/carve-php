@@ -13,6 +13,15 @@ namespace MarkupCarve\Carve\Lint;
 final class PairRanges
 {
     /**
+     * A comparison or arrow operator's equals sign cannot delimit a legacy highlight pair.
+     */
+    public static function eligibleHighlight(string $text, int $at): bool
+    {
+        return !in_array($at > 0 ? $text[$at - 1] : '', ['<', '>', '=', '!'], true)
+            && !in_array($text[$at + 1] ?? '', ['<', '>', '=', '!'], true);
+    }
+
+    /**
      * @var array<string>
      */
     private const WRITER_PAIRS = [
@@ -93,6 +102,9 @@ final class PairRanges
 
     private static function canOpen(string $text, string $mark, string $id, int $at): bool
     {
+        if ($id === 'deprecated-bare-highlight' && !self::eligibleHighlight($text, $at)) {
+            return false;
+        }
         if (!str_starts_with($id, 'deprecated-bare-')) {
             return true;
         }
@@ -194,6 +206,7 @@ final class PairRanges
             $end !== false && (
                 self::endsWith($text, $end, '[\p{Zs}\t\n\r]') || self::escapedAt($text, $end)
                 || self::joined($text, $end + $size, $id)
+                || ($id === 'deprecated-bare-highlight' && !self::eligibleHighlight($text, $end))
             )
         ) {
             $next = $end + $size;

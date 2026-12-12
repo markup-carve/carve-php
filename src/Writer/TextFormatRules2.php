@@ -309,11 +309,20 @@ trait TextFormatRules2
      * @param array<int, mixed> $forced
      * @param array<int, bool> $asked What the first write asks for, not in `$forced`.
      * @param int $round Set to the last round the settled escapes stand for.
+     * @param string $before The character written immediately before the text.
+     * @param string $after The character written immediately after the text.
      *
      * @return array<int, bool> Every offset the rounds ask for, not in `$forced`.
      */
-    protected static function settledPairEscapes(string $value, array $escaped, array $forced, array $asked, int &$round): array
-    {
+    protected static function settledPairEscapes(
+        string $value,
+        array $escaped,
+        array $forced,
+        array $asked,
+        int &$round,
+        string $before = '',
+        string $after = '',
+    ): array {
         $all = [];
         while (true) {
             $all += $asked;
@@ -334,7 +343,7 @@ trait TextFormatRules2
                 }
             }
             $out .= substr($value, $at);
-            $asked = array_diff_key(self::pairOpeners($out, $escaped, $value), $forced);
+            $asked = array_diff_key(self::pairOpeners($out, $escaped, $value, -1, $before, $after), $forced);
             if ($asked === []) {
                 return $all;
             }
@@ -545,11 +554,19 @@ trait TextFormatRules2
      * @param array<int, bool|int> $escaped Whether each byte offset of `$value` took a backslash, or how many.
      * @param string $value
      * @param int $only A byte of `$out` whose offset in `$value` is asked for alone, or -1 for the pairs of `$out`.
+     * @param string $before The character written immediately before the text.
+     * @param string $after The character written immediately after the text.
      *
      * @return array<int, bool> The offsets of `$value` that the pair rules ask a backslash for.
      */
-    protected static function pairOpeners(string $out, array $escaped, string $value, int $only = -1): array
-    {
+    protected static function pairOpeners(
+        string $out,
+        array $escaped,
+        string $value,
+        int $only = -1,
+        string $before = '',
+        string $after = '',
+    ): array {
         if (strpbrk($out, '_~=*') === false) {
             return [];
         }
@@ -577,7 +594,7 @@ trait TextFormatRules2
         }
         foreach (self::PAIR_RULES as [$mark, $id]) {
             $size = strlen($mark);
-            foreach (PairRanges::find($out, $mark, $id) as [$from]) {
+            foreach (self::pairStarts($out, $mark, $id, $before, $after) as $from) {
                 for ($k = 0; $k < $size; $k++) {
                     $i = $place[$from + $k] ?? null;
                     if ($i !== null && !($escaped[$i] ?? false)) {
@@ -588,6 +605,33 @@ trait TextFormatRules2
         }
 
         return $asked;
+    }
+
+    /**
+     * @return list<int> Opening byte offsets within the text, with written neighbors for highlight eligibility.
+     */
+    private static function pairStarts(string $out, string $mark, string $id, string $before, string $after): array
+    {
+        $highlight = $id === 'deprecated-bare-highlight';
+        $source = $highlight ? $before . $out . $after : $out;
+        $shift = $highlight ? strlen($before) : 0;
+        $starts = [];
+        foreach (PairRanges::find($source, $mark, $id) as [$from]) {
+            $at = $from - $shift;
+            if ($at >= 0 && $at + strlen($mark) <= strlen($out)) {
+                $starts[] = $at;
+            }
+        }
+
+        return $starts;
+    }
+
+    /**
+     * The ASCII neighbor of a text run, if the writer knows one.
+     */
+    protected static function asciiBoundary(int $codepoint): string
+    {
+        return $codepoint >= 0 && $codepoint < 128 ? chr($codepoint) : '';
     }
 
     /**
