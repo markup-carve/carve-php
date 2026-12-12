@@ -128,6 +128,12 @@ final class HtmlAdoptionRange7329Test extends TestCase
         );
     }
 
+    public function testNestedTableCloseDoesNotReleaseOuterBoundary(): void
+    {
+        $result = Carve::importDocument('<table><td><table></table></td><i onclick=x>x<td>m</td>y</table><p>z</i>');
+        self::assertContains(['i', 31, 56], $this->attributes($result->diagnostics));
+    }
+
     /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *

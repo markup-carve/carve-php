@@ -29,6 +29,11 @@ final class SourceAnchorMatches
     private array $tableTokens = [];
 
     /**
+     * @var list<array{start: int, end: int, parent: int|null}>
+     */
+    private array $tableIntervals = [];
+
+    /**
      * @var array<string, list<array{start: int, end: int}>>
      */
     private array $sourceCloses = [];
@@ -136,6 +141,7 @@ final class SourceAnchorMatches
             return;
         }
         $this->indexSource($html);
+        $this->indexTableIntervals(strlen($html));
         $queries = [];
         foreach ($this->clones as $clone) {
             $position = $this->firstSourcePosition($clone);
@@ -199,7 +205,7 @@ final class SourceAnchorMatches
             $parent = $clone['node']->parent;
             $end = $origin['end'];
             $nextOriginal = $this->nextOriginalStart($tagStarts, $position, $clone['node']);
-            $tableLimit = $this->tableBoundary($origin['start'], $position, strlen($html));
+            $tableLimit = $this->tableBoundary($origin['start'], $position);
             $limit = min($tableLimit ?? strlen($html), $nextOriginal ?? strlen($html));
             $close = $this->matchingClose($clone['node'], $position, $limit, $tableLimit !== null, $origin['fromParagraph']);
             if ($close !== null && $close['start'] < $limit) {
@@ -326,26 +332,46 @@ final class SourceAnchorMatches
         return $end;
     }
 
-    private function tableBoundary(int $originStart, int $position, int $length): ?int
+    private function tableBoundary(int $originStart, int $position): ?int
     {
         $left = 0;
-        $right = count($this->tableTokens);
+        $right = count($this->tableIntervals);
         while ($left < $right) {
             $middle = intdiv($left + $right, 2);
-            if ($this->tableTokens[$middle]['start'] < $originStart) {
+            if ($this->tableIntervals[$middle]['start'] < $originStart) {
                 $left = $middle + 1;
             } else {
                 $right = $middle;
             }
         }
-        if ($left === 0 || $this->tableTokens[$left - 1]['close']) {
-            return null;
-        }
-        while (isset($this->tableTokens[$left]) && $this->tableTokens[$left]['start'] < $position) {
-            $left++;
+        $at = $left === 0 ? null : $left - 1;
+        while ($at !== null) {
+            $table = $this->tableIntervals[$at];
+            if ($table['start'] < $originStart && $table['end'] >= $position) {
+                return $table['end'];
+            }
+            $at = $table['parent'];
         }
 
-        return $this->tableTokens[$left]['start'] ?? $length;
+        return null;
+    }
+
+    private function indexTableIntervals(int $length): void
+    {
+        $stack = [];
+        foreach ($this->tableTokens as $token) {
+            if (!$token['close']) {
+                $this->tableIntervals[] = [
+                    'start' => $token['start'],
+                    'end' => $length,
+                    'parent' => $stack === [] ? null : end($stack),
+                ];
+                $stack[] = count($this->tableIntervals) - 1;
+            } elseif ($stack !== []) {
+                $at = array_pop($stack);
+                $this->tableIntervals[$at]['end'] = $token['start'];
+            }
+        }
     }
 
     /**
