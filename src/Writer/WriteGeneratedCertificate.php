@@ -144,7 +144,16 @@ trait WriteGeneratedCertificate
 
     private function hasPlainGeneratedInlineChildren(Paragraph|Heading|CellParagraph|Strong|Emphasis $node): bool
     {
+        $previousWasText = false;
         foreach ($node->children as $child) {
+            if ($child instanceof Text) {
+                if ($previousWasText) {
+                    return false;
+                }
+                $previousWasText = true;
+            } else {
+                $previousWasText = false;
+            }
             if (!$child instanceof Node || !$this->hasPlainGeneratedText($child)) {
                 return false;
             }
