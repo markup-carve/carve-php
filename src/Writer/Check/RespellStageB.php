@@ -323,10 +323,14 @@ trait RespellStageB
         if ($node === null || $node->kind === NodeType::Text) {
             return false;
         }
+        $c = $this->c;
+        $rescueRead = $c->rescueRound ? ($c->parsed[$c->parsedAt] ?? null) : null;
+        if ($rescueRead !== null && $rescueRead->kind !== NodeType::Text && !($acrossBreaks && $rescueRead->isBreak())) {
+            return $this->escapeGluedBrace($es, $i);
+        }
         if (!self::hasBraceBeforeNode($es, $i)) {
             return false;
         }
-        $c = $this->c;
         // A rescue round looks at the parse of this node only and also reaches a node that reads on.
         $parsed = $c->rescueRound ? array_slice($c->parsed, $c->parsedAt, 1) : $this->parsedOnLines($es, $i);
         $after = Compare::textAt($es, $i + 1);
