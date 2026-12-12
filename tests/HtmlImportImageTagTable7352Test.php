@@ -338,4 +338,37 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             (new HtmlImageTableTokens())->normalize($inside),
         );
     }
+
+    public function testClosingParagraphBreaksOnlyInnermostForeignRoot(): void
+    {
+        $html = '<table><svg><math><desc></p></math><image src=b alt=k>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html)->source);
+    }
+
+    public function testTemplateEndClosesForeignDescendant(): void
+    {
+        $html = '<table><template><svg></template><image src=b alt=k></table>';
+        self::assertSame(
+            '<table><template><svg></template><img   src=b alt=k></table>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+        self::assertSame(
+            HtmlImporter::import('<table><template><svg></template><img   src=b alt=k></table>')->source,
+            HtmlImporter::import($html)->source,
+        );
+    }
+
+    public function testAdjacentFontColorAttributeBreaksOutOfSvg(): void
+    {
+        $html = '<table><svg><font title=""color=red><image src=b alt=k></font></svg></table>';
+        self::assertSame(
+            '<table><svg><font title=""color=red><img   src=b alt=k></font></svg></table>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+        self::assertSame(
+            HtmlImporter::import('<table><svg><font title=""color=red><img   src=b alt=k></font></svg></table>')->source,
+            HtmlImporter::import($html)->source,
+        );
+    }
 }

@@ -99,7 +99,7 @@ final class HtmlImageTableTokens
             $end = $lt + strlen($match[0]);
             if ($match[1] === '/') {
                 if ($this->inForeign() && in_array($tag, ['p', 'br'], true)) {
-                    $this->breakOutOfForeign($tag, $match[0]);
+                    $this->breakOutOneForeign();
                 }
                 $this->close($tag);
             } else {
@@ -141,7 +141,7 @@ final class HtmlImageTableTokens
                 return;
             }
             if (
-                $this->foreignCount > 0
+                $this->foreignCount > 0 && $tag !== 'template'
                 && in_array($this->stack[$i], ['svg', 'math'], true) && $this->stack[$i] !== $tag
                 && !($tag === 'foreignobject' && $this->stack[$i] === 'math' && $this->integrationCount > 0)
             ) {
@@ -202,6 +202,17 @@ final class HtmlImageTableTokens
         }
     }
 
+    private function breakOutOneForeign(): void
+    {
+        for ($i = count($this->stack) - 1; $i >= 0; --$i) {
+            if ($this->stack[$i] === 'svg' || $this->stack[$i] === 'math') {
+                $this->popThrough($i);
+
+                return;
+            }
+        }
+    }
+
     private function push(string $tag): void
     {
         if ($tag === 'table') {
@@ -250,7 +261,7 @@ final class HtmlImageTableTokens
 
     private function fontBreakout(string $source): bool
     {
-        $pattern = '/(?:[ \t\n\f\r]+|\/)([a-z][a-z0-9:-]*)'
+        $pattern = '/(?:[ \t\n\f\r]+|\/|(?<=["\']))([a-z][a-z0-9:-]*)'
             . '(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"[^"]*"|\'[^\']*\'|[^ \t\n\f\r>]*))?/i';
         preg_match_all($pattern, $source, $matches);
         foreach ($matches[1] as $name) {
