@@ -354,7 +354,10 @@ final class Kit
      */
     public static function carveOf(array $pm): array
     {
-        return self::map(self::map($pm['attrs'] ?? null)['carve'] ?? null);
+        $attrs = $pm['attrs'] ?? null;
+        $carve = is_array($attrs) ? ($attrs['carve'] ?? null) : null;
+
+        return self::map($carve);
     }
 
     /**

@@ -216,7 +216,6 @@ trait ProseMirrorToCarveBlocks
     private function blockOf(array $pm, string $pointer): ?array
     {
         $type = Kit::str($pm['type'] ?? null);
-        $carve = Kit::carveOf($pm);
         if (isset($this->textblocks()[$type])) {
             return $this->textblock($pm, $pointer);
         }
@@ -225,14 +224,14 @@ trait ProseMirrorToCarveBlocks
         }
         $code = array_search($type, Kit::CODE_BLOCKS, true);
         if ($code !== false) {
-            return $this->with(['type' => $code], Kit::treeFields($carve)) + ['value' => $this->textOf($pm)];
+            return $this->with(['type' => $code], Kit::treeFields(Kit::carveOf($pm))) + ['value' => $this->textOf($pm)];
         }
 
         return match ($type) {
             'carveCaptioned' => $this->captioned($pm, $pointer),
-            'carveBlock' => Kit::map(Kit::clean(array_diff_key($carve, ['$index' => true]))),
+            'carveBlock' => Kit::map(Kit::clean(array_diff_key(Kit::carveOf($pm), ['$index' => true]))),
             'codeBlock' => $this->codeBlock($pm),
-            'horizontalRule' => $this->with(['type' => 'thematic_break'], Kit::treeFields($carve)),
+            'horizontalRule' => $this->with(['type' => 'thematic_break'], Kit::treeFields(Kit::carveOf($pm))),
             'bulletList', 'orderedList', 'taskList' => $this->listNode($pm, $pointer),
             'carveDefinitionList' => $this->mixed($pm, 'definition_list', $pointer),
             'carveLineBlock' => $this->mixed($pm, 'line_block', $pointer),
