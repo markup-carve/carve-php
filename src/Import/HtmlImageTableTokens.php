@@ -234,7 +234,7 @@ final class HtmlImageTableTokens
                 if ($this->foreignCount === 0) {
                     $this->foreignRoot = null;
                 }
-            } elseif ($this->isIntegrationTag($tag)) {
+            } elseif ($tag !== null && $this->isIntegrationTag($tag)) {
                 --$this->integrationCount;
             }
         }
