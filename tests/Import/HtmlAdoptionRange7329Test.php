@@ -110,6 +110,24 @@ final class HtmlAdoptionRange7329Test extends TestCase
         );
     }
 
+    public function testNestedFormattingChildDoesNotCutOuterClone(): void
+    {
+        $result = Carve::importDocument('<table><tr><i onclick=x>x<td>n</td>y<i onclick=y>z</i>w');
+        self::assertSame(
+            [['i', 11, 25], ['i', 11, 55], ['i', 36, 54]],
+            $this->attributes($result->diagnostics),
+        );
+    }
+
+    public function testFosteredCloneCoversTextSplitByComment(): void
+    {
+        $result = Carve::importDocument('<table><tr><i onclick=x>x<td>n</td>y<!--c-->z');
+        self::assertSame(
+            [['i', 11, 25], ['i', 11, 45]],
+            $this->attributes($result->diagnostics),
+        );
+    }
+
     /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *

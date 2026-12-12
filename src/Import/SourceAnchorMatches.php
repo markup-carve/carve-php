@@ -36,7 +36,8 @@ final class SourceAnchorMatches
     /**
      * Original source anchors.
      *
-     * @var list<array{tag: string, attrs: array<string, string>, start: int, end: int, fromParagraph: bool}>
+     * @var list<array{node: \MarkupCarve\Carve\Import\HtmlNode, tag: string, attrs: array<string, string>,
+     *     start: int, end: int, fromParagraph: bool}>
      */
     private array $anchors = [];
 
@@ -96,6 +97,7 @@ final class SourceAnchorMatches
     public function remember(HtmlNode $node): void
     {
         $this->anchors[] = [
+            'node' => $node,
             'tag' => $node->tag(),
             'attrs' => $node->attrs,
             'start' => $node->sourceStart,
@@ -144,14 +146,14 @@ final class SourceAnchorMatches
         $groups = [];
         $tagStarts = [];
         foreach ($this->anchors as $anchor) {
-            $tagStarts[$anchor['tag']][] = $anchor['start'];
+            $tagStarts[$anchor['tag']][] = ['start' => $anchor['start'], 'node' => $anchor['node']];
             $key = $anchor['tag'] . serialize($anchor['attrs']);
             if (isset($queries[$key])) {
                 $groups[$key][] = ['start' => $anchor['start'], 'end' => $anchor['end'], 'fromParagraph' => $anchor['fromParagraph']];
             }
         }
         foreach ($tagStarts as &$starts) {
-            sort($starts, SORT_NUMERIC);
+            usort($starts, static fn (array $a, array $b): int => $a['start'] <=> $b['start']);
         }
         unset($starts);
         foreach ($queries as $key => $clones) {
@@ -164,7 +166,7 @@ final class SourceAnchorMatches
     /**
      * @param list<array{start: int, end: int, fromParagraph: bool}> $anchors
      * @param list<array{node: \MarkupCarve\Carve\Import\HtmlNode, position: int}> $clones
-     * @param list<int> $tagStarts
+     * @param list<array{start: int, node: \MarkupCarve\Carve\Import\HtmlNode}> $tagStarts
      * @param string $html
      */
     private function matchGroup(array $anchors, array $clones, array $tagStarts, string $html): void
@@ -196,29 +198,14 @@ final class SourceAnchorMatches
             $origin = $active->top();
             $parent = $clone['node']->parent;
             $end = $origin['end'];
-            $nextOriginal = $this->nextOriginalStart($tagStarts, $position);
+            $nextOriginal = $this->nextOriginalStart($tagStarts, $position, $clone['node']);
             $tableLimit = $this->tableBoundary($origin['start'], $position, strlen($html));
             $limit = min($tableLimit ?? strlen($html), $nextOriginal ?? strlen($html));
-            $close = $this->firstDetachedClose($clone['node']->tag(), $position);
-            if ($origin['fromParagraph']) {
-                $sourceClose = $this->firstSourceClose($clone['node']->tag(), $position);
-                if ($sourceClose !== null && ($close === null || $sourceClose['start'] < $close['start'])) {
-                    $close = $sourceClose;
-                }
-            }
-            if ($tableLimit !== null && ($close === null || $close['start'] >= $limit)) {
-                $close = $this->firstSourceClose($clone['node']->tag(), $position);
-            }
+            $close = $this->matchingClose($clone['node'], $position, $limit, $tableLimit !== null, $origin['fromParagraph']);
             if ($close !== null && $close['start'] < $limit) {
                 $end = $close['end'];
             } elseif ($position >= $origin['end']) {
-                $textEnd = SourceLocations::fosteredTextEnd(
-                    $html,
-                    $clone['node']->plain(),
-                    $origin['end'],
-                    $limit,
-                    $this->fosteredIndex,
-                );
+                $textEnd = $this->fosteredContentEnd($clone['node'], $html, $origin['end'], $limit);
                 $end = max($end, $textEnd ?? $end, min($this->lastElementEnd($clone['node']), $limit));
             }
             $this->reports[spl_object_id($clone['node'])] = $parent !== null
@@ -226,6 +213,29 @@ final class SourceAnchorMatches
                 ? ['start' => $parent->sourceStart, 'end' => $parent->sourceEnd]
                 : ['start' => $origin['start'], 'end' => $end];
         }
+    }
+
+    /**
+     * @return array{start: int, end: int}|null
+     */
+    private function matchingClose(HtmlNode $clone, int $position, int $limit, bool $inTable, bool $fromParagraph): ?array
+    {
+        $nestedEnd = $this->nestedSameTagEnd($clone);
+        $close = $this->firstDetachedClose($clone->tag(), $position);
+        if ($close !== null && $nestedEnd >= $close['end']) {
+            $close = null;
+        }
+        if ($fromParagraph || ($inTable && ($close === null || $close['start'] >= $limit))) {
+            $sourceClose = $this->firstSourceClose($clone->tag(), $position);
+            if (
+                $sourceClose !== null && $nestedEnd < $sourceClose['end']
+                && ($close === null || $sourceClose['start'] < $close['start'])
+            ) {
+                $close = $sourceClose;
+            }
+        }
+
+        return $close;
     }
 
     /**
@@ -249,23 +259,71 @@ final class SourceAnchorMatches
     }
 
     /**
-     * @param list<int> $starts
+     * @param list<array{start: int, node: \MarkupCarve\Carve\Import\HtmlNode}> $starts
      * @param int $position
+     * @param \MarkupCarve\Carve\Import\HtmlNode $clone
      */
-    private function nextOriginalStart(array $starts, int $position): ?int
+    private function nextOriginalStart(array $starts, int $position, HtmlNode $clone): ?int
     {
         $left = 0;
         $right = count($starts);
         while ($left < $right) {
             $middle = intdiv($left + $right, 2);
-            if ($starts[$middle] <= $position) {
+            if ($starts[$middle]['start'] <= $position) {
                 $left = $middle + 1;
             } else {
                 $right = $middle;
             }
         }
 
-        return $starts[$left] ?? null;
+        for ($count = count($starts); $left < $count; $left++) {
+            $parent = $starts[$left]['node']->parent;
+            while ($parent !== null && $parent !== $clone) {
+                $parent = $parent->parent;
+            }
+            if ($parent !== $clone) {
+                return $starts[$left]['start'];
+            }
+        }
+
+        return null;
+    }
+
+    private function fosteredContentEnd(HtmlNode $clone, string $html, int $after, int $limit): ?int
+    {
+        $end = null;
+        foreach ($clone->children as $child) {
+            if ($child->isText()) {
+                $found = SourceLocations::fosteredTextEnd($html, $child->name, $after, $limit, $this->fosteredIndex);
+                if ($found !== null) {
+                    $end = $found;
+                    $after = $found;
+                }
+            } elseif ($child->isElement()) {
+                $found = $this->fosteredContentEnd($child, $html, $after, $limit);
+                if ($found !== null) {
+                    $end = $found;
+                    $after = $found;
+                }
+            }
+        }
+
+        return $end;
+    }
+
+    private function nestedSameTagEnd(HtmlNode $clone): int
+    {
+        $end = -1;
+        foreach ($clone->children as $child) {
+            if ($child->isElement($clone->tag())) {
+                $end = max($end, $child->sourceEnd);
+            }
+            if ($child->isElement()) {
+                $end = max($end, $this->nestedSameTagEnd($child));
+            }
+        }
+
+        return $end;
     }
 
     private function tableBoundary(int $originStart, int $position, int $length): ?int
