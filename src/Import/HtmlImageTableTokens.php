@@ -218,9 +218,7 @@ final class HtmlImageTableTokens
         if ($table !== null && $target !== null && $target < $table && !in_array($tag, ['table', 'foreignobject', 'svg', 'math'], true)) {
             return;
         }
-        $row = $this->lastPosition('tr');
-        $cell = max($this->lastPosition('td') ?? -1, $this->lastPosition('th') ?? -1);
-        if ($tag === 'caption' && $target !== null && (($row !== null && $row > $target) || $cell > $target)) {
+        if ($target !== null && $this->blockedCloseByTable($tag, $target)) {
             return;
         }
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
@@ -257,6 +255,18 @@ final class HtmlImageTableTokens
         return $positions === [] ? null : $positions[count($positions) - 1];
     }
 
+    private function blockedCloseByTable(string $tag, int $target): bool
+    {
+        if ($tag === 'caption') {
+            $row = $this->lastPosition('tr') ?? -1;
+            $cell = max($this->lastPosition('td') ?? -1, $this->lastPosition('th') ?? -1);
+
+            return $row > $target || $cell > $target;
+        }
+
+        return in_array($tag, ['td', 'th'], true) && ($this->lastPosition('caption') ?? -1) > $target;
+    }
+
     private function interruptTableSelect(string $tag): void
     {
         if ($this->inForeign() || !in_array($tag, ['table', 'caption', 'tbody', 'thead', 'tfoot', 'tr', 'td', 'th'], true)) {
@@ -286,12 +296,28 @@ final class HtmlImageTableTokens
 
     private function startRow(): void
     {
+        if ($this->exitForeignRow()) {
+            return;
+        }
         $table = $this->lastPosition('table') ?? -1;
         $cell = max($this->lastPosition('td') ?? -1, $this->lastPosition('th') ?? -1);
         if ($cell > $table) {
             $this->popThrough($cell);
         }
         $this->close('tr');
+    }
+
+    private function exitForeignRow(): bool
+    {
+        $root = max($this->lastPosition('svg') ?? -1, $this->lastPosition('math') ?? -1);
+        $row = $this->lastPosition('tr') ?? -1;
+        $integration = $this->integrationPositions === [] ? -1 : $this->integrationPositions[count($this->integrationPositions) - 1];
+        if ($root < 0 || $row <= $root || $integration <= $row || $this->stack[$integration] !== 'foreignobject') {
+            return false;
+        }
+        $this->popThrough($root);
+
+        return true;
     }
 
     private function prepareStartTag(string $tag, bool $htmlContext): void

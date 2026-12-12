@@ -681,6 +681,26 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
     }
 
+    public function testCellEndOutsideCaptionDoesNotCloseMathInsideCaption(): void
+    {
+        $html = '<table><th><caption><math></th><image src=x alt=y>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![y](x)', HtmlImporter::import($html)->source);
+    }
+
+    public function testRowStartExitsForeignObjectAfterForeignRow(): void
+    {
+        $html = '<table><svg><tr><foreignObject><tr><image src=x alt=y>';
+        self::assertSame(
+            '<table><svg><tr><foreignObject><tr><img   src=x alt=y>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+        self::assertSame(
+            HtmlImporter::import('<table><svg><tr><foreignObject><tr><img   src=x alt=y>')->source,
+            HtmlImporter::import($html)->source,
+        );
+    }
+
     public function testIgnoredCaptionEndKeepsMathContext(): void
     {
         $html = '<table><caption><td><math></caption><image src=new alt=k>';
