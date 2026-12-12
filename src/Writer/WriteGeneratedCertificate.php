@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Layout\Layout;
 /**
  * Certifies the first source of an internally built tree before the writer starts its repair rounds.
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WriteGeneratedCertificate
@@ -22,9 +23,10 @@ trait WriteGeneratedCertificate
      * @param \MarkupCarve\Carve\Writer\WriteResult|null $early
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, mixed> $options
-     * @param array{\MarkupCarve\Carve\Writer\WriteResult, array<string, array<int, true>>, bool,
-     *     array<string, array<int, true>>, array<string, array<int, true>>, array<int, array{int, int, int, int, bool}>|null} $first
+     * @param array<string, DecodedValue> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $result
+     * @param array<string, array<int, true>> $localEscapes
+     * @param bool $undecided
      * @param bool $risk
      */
     private function certifiedGeneratedWrite(
@@ -32,17 +34,17 @@ trait WriteGeneratedCertificate
         Node $tree,
         ?Layout $layout,
         array $options,
-        array $first,
+        WriteResult $result,
+        array $localEscapes,
+        bool $undecided,
         bool $risk,
     ): ?WriteResult {
         if ($early !== null) {
             return $early;
         }
-        $result = $first[0];
-        $undecided = $first[2];
         if (
             $this->readsSupplied || $risk || $undecided || $result->diagnostics !== []
-            || $first[1] === [] || !$this->hasPlainGeneratedText($tree)
+            || $localEscapes === [] || !$this->hasPlainGeneratedText($tree)
         ) {
             return null;
         }
