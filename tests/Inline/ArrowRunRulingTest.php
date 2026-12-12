@@ -10,36 +10,35 @@ use PHPUnit\Framework\TestCase;
 
 final class ArrowRunRulingTest extends TestCase
 {
-    public function testRulingRenderAndCanonicalFormat(): void
+    public function testRulingRenderAndAuthoredFormat(): void
     {
         $source = "a <-> b, a <--> b, a <---> b, a <=> b, a <==> b, a <===> b\n"
             . "a ---> b, a <=== b, a ===> b, a -> b, a <- b, a => b, a <= b\n";
         self::assertSame(
-            "<p>a ↔ b, a ↔ b, a ↔ b, a ⇔ b, a ⇔ b, a ⇔ b\n"
-            . 'a → b, a ⇐ b, a ⇒ b, a -&gt; b, a &lt;- b, a =&gt; b, a ≤ b</p>',
+            "<p>a &lt;-&gt; b, a ↔ b, a ⟷ b, a &lt;=&gt; b, a ⇔ b, a ⟺ b\n"
+            . 'a ⟶ b, a ⟸ b, a ⟹ b, a -&gt; b, a &lt;- b, a =&gt; b, a ≤ b</p>',
             Carve::render($source),
         );
         self::assertSame(
-            "a <--> b, a <--> b, a <--> b, a <==> b, a <==> b, a <==> b\n"
-            . "a --> b, a <== b, a ==> b, a -> b, a <- b, a => b, a <= b\n",
+            $source,
             Carve::format($source),
         );
     }
 
     public function testArrowTreesDecodeAndWrite(): void
     {
-        foreach (['<->' => '<-->', '--->' => '-->', '<==>' => '<==>', '<=>' => '<==>'] as $source => $canonical) {
+        foreach (['<-->' => '<-->', '<--->' => '<--->', '<==>' => '<==>', '<===>' => '<===>'] as $source => $authored) {
             $tree = Carve::parse($source);
-            self::assertStringContainsString('"source":"' . $canonical . '"', Carve::encodeTree($tree), $source);
-            self::assertSame($canonical . "\n", Carve::write($tree), $source);
+            self::assertStringContainsString('"source":"' . $authored . '"', Carve::encodeTree($tree), $source);
+            self::assertSame($authored . "\n", Carve::write($tree), $source);
             $decoded = Carve::decodeTree(Carve::encodeTree($tree));
-            self::assertSame($canonical . "\n", Carve::write($decoded), $source);
+            self::assertSame($authored . "\n", Carve::write($decoded), $source);
         }
     }
 
     public function testTreeReaderRejectsNoncanonicalArrowSource(): void
     {
-        $tree = Carve::encodeTree(Carve::parse('<--->'));
+        $tree = Carve::encodeTree(Carve::parse('<-->'));
         $noncanonical = str_replace('"source":"<-->"', '"source":"<--->"', $tree);
 
         $this->expectException(CarveTreeError::class);
@@ -53,5 +52,13 @@ final class ArrowRunRulingTest extends TestCase
         $migrated = Carve::migrateTree($legacy)->tree;
 
         self::assertStringContainsString('"source":"<==>"', Carve::encodeTree($migrated));
+    }
+
+    public function testLiteralOverlongRunsWriteBack(): void
+    {
+        foreach (['<->', '<=>', '---->', '<====', '<---->', '====>'] as $run) {
+            $source = 'a ' . $run . ' b';
+            self::assertSame($source . "\n", Carve::write(Carve::parse($source)), $run);
+        }
     }
 }

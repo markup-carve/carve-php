@@ -272,6 +272,9 @@ trait TextContextRules3
     {
         [$start, $end] = $this->bounds($value, $i);
         $n = strlen($value);
+        if ($end - $start + 1 > 3 && (($value[$start - 1] ?? '') === '<' || ($value[$end + 1] ?? '') === '>')) {
+            return false;
+        }
         $before = $c->hyphensBefore > 0 ? $c->hyphensBefore : ($c->last === 0x2D ? 1 : 0);
         $offset = $i - $start + ($start === 0 ? $before : 0);
         $glued = $end === $n - 1 && $next === 0x2D && !$c->hyphenAfter;

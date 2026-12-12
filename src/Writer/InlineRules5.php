@@ -111,10 +111,14 @@ trait InlineRules5
             $c->last = Chars::at($prefix, 1);
             $c->lineStart = false;
         }
-        // C2-I-117: `+-` needs its exact run, so a `+` or `-` behind it takes the backslash.
-        $plusMinus = $before instanceof Node && $before instanceof SmartPunctuation
-            && $this->read->string($before, 'source') === '+-';
-        if ($plusMinus && $value !== '' && str_contains('+-', $value[0])) {
+        // C2-I-117: an exact sign node needs an escaped run neighbor in the following text.
+        $sign = $before instanceof SmartPunctuation ? $this->read->string($before, 'source') : null;
+        $neighbors = match ($sign) {
+            '+-' => '+-',
+            '!=', '<=', '>=' => '<>=!',
+            default => '',
+        };
+        if ($neighbors !== '' && $value !== '' && str_contains($neighbors, $value[0])) {
             $prefix .= '\\' . $value[0];
             $value = substr($value, 1);
             $c->here += $c->here >= 0 ? 1 : 0;

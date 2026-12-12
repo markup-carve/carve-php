@@ -499,9 +499,11 @@ trait TextContextRules2
         return match ($value[$i]) {
             '@', '#' => !Text::isLetterOrNumber($prev) && Text::sigilName($value, $i, $c, $next),
             ':' => !Text::isLetterOrNumber($prev) && $this->colonOpens($value, $i, $prev, $c, $next),
-            '<' => Text::angle($value, $i, $after, $next, $c),
-            '>', '!' => $after === 0x3D,
-            '=' => Text::ahead($value, $i + 1, 2, $c, $next) === '=>',
+            '<' => $after === 0x3D && !$this->comparisonAlone($value, $i, $prev, $next, $c)
+                ? false : Text::angle($value, $i, $after, $next, $c),
+            '>', '!' => $after === 0x3D && $this->comparisonAlone($value, $i, $prev, $next, $c),
+            '=' => Text::ahead($value, $i + 1, 2, $c, $next) === '=>'
+                && !$this->overlongEquals($value, $i),
             '+' => $after === 0x2D && $this->plusMinus($value, $i, $c, $next),
             '(' => strtolower(Text::ahead($value, $i, 4, $c, $next)) === '(tm)',
             // C2-I-023
@@ -509,6 +511,31 @@ trait TextContextRules2
                 && ($prev === -1 || $prev === 10 || Chars::isSpace($prev) || ($i === 0 && $c->lineStart)),
             default => false,
         };
+    }
+
+    private function comparisonAlone(string $value, int $i, int $prev, int $next, Context $c): bool
+    {
+        $after = $i + 2 < strlen($value) ? ord($value[$i + 2]) : $next;
+        if ($i === 0 && $c->here > 0 && ($c->flat[$c->here - 1] ?? '') === "\0") {
+            $prev = -1;
+        }
+        if ($i + 2 === strlen($value) && $c->here >= 0 && ($c->flat[$c->here + strlen($value)] ?? '') === "\0") {
+            $after = -1;
+        }
+
+        return ($prev < 0 || $prev >= 128 || !str_contains('<>=!', chr($prev)))
+            && ($after < 0 || $after >= 128 || !str_contains('<>=!', chr($after)));
+    }
+
+    private function overlongEquals(string $value, int $i): bool
+    {
+        $start = $i;
+        while ($start > 0 && $value[$start - 1] === '=') {
+            $start--;
+        }
+        $end = $i + strspn($value, '=', $i);
+
+        return $end - $start > 3 && (($start > 0 && $value[$start - 1] === '<') || ($value[$end] ?? '') === '>');
     }
 
     /**

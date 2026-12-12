@@ -69,6 +69,14 @@ final class SmartRunAcrossNodesTest extends TestCase
         $tree = ['type' => 'document', 'astVersion' => '3.0', 'children' => [['type' => 'paragraph', 'children' => $children]]];
         $result = Writer::writeWithDiagnostics($tree);
         $this->assertSame($source, $result->source);
+        if ($source === "x\==>=y\n") {
+            $this->assertSame(
+                ['structure-unspellable /children/0/children/1'],
+                array_map(static fn ($d): string => $d->code->value . ' ' . $d->path, $result->diagnostics),
+            );
+
+            return;
+        }
         $this->assertSame([], $result->diagnostics);
         $read = (new ReadonlyInput())->tree(Carve::parse($source, null, false));
         $paragraph = is_array($read['children'] ?? null) && is_array($read['children'][0] ?? null) ? $read['children'][0] : [];

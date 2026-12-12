@@ -239,6 +239,16 @@ final class SmartReadBack
             }
             // A node behind part of a read text stands inside that text.
             if (!$this->compareNode($e, $type, $offset > 0 ? null : $a, $path . '/' . $i, $w)) {
+                // A literal run can consume two adjacent smart nodes. Report both missing nodes.
+                $following = $expected[$i + 1] ?? null;
+                if (
+                    $type === NodeType::SmartPunctuation && $following instanceof AstNode
+                    && $this->read->kind($following) === NodeType::SmartPunctuation
+                    && $a !== null && $a->type() === NodeType::Text
+                ) {
+                    $w->lose($path . '/' . ($i + 1), 'smart_punctuation', null);
+                }
+
                 return false;
             }
             $j++;

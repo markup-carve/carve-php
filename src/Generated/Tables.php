@@ -338,7 +338,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => '2b1056b71d262156d08ab9712144fbd5cfe98203',
+        'commit' => 'a2bc3c16efb62347b5ef50fd98a10babe801c5ae',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -647,6 +647,10 @@ final class Tables
             'plus_minus',
             '±',
         ],
+        '--->' => [
+            'long_rightwards_arrow',
+            '⟶',
+        ],
         '-->' => [
             'rightwards_arrow',
             '→',
@@ -658,6 +662,14 @@ final class Tables
         '<--' => [
             'leftwards_arrow',
             '←',
+        ],
+        '<---' => [
+            'long_leftwards_arrow',
+            '⟵',
+        ],
+        '<--->' => [
+            'long_left_right_arrow',
+            '⟷',
         ],
         '<-->' => [
             'left_right_arrow',
@@ -671,9 +683,21 @@ final class Tables
             'leftwards_double_arrow',
             '⇐',
         ],
+        '<===' => [
+            'long_leftwards_double_arrow',
+            '⟸',
+        ],
+        '<===>' => [
+            'long_left_right_double_arrow',
+            '⟺',
+        ],
         '<==>' => [
             'left_right_double_arrow',
             '⇔',
+        ],
+        '===>' => [
+            'long_rightwards_double_arrow',
+            '⟹',
         ],
         '==>' => [
             'rightwards_double_arrow',
@@ -708,13 +732,19 @@ final class Tables
         'not_equal' => '!=',
         'trademark' => '(tm)',
         'plus_minus' => '+-',
+        'long_rightwards_arrow' => '--->',
         'rightwards_arrow' => '-->',
         'ellipsis' => '...',
         'leftwards_arrow' => '<--',
+        'long_leftwards_arrow' => '<---',
+        'long_left_right_arrow' => '<--->',
         'left_right_arrow' => '<-->',
         'less_than_or_equal' => '<=',
         'leftwards_double_arrow' => '<==',
+        'long_leftwards_double_arrow' => '<===',
+        'long_left_right_double_arrow' => '<===>',
         'left_right_double_arrow' => '<==>',
+        'long_rightwards_double_arrow' => '===>',
         'rightwards_double_arrow' => '==>',
         'greater_than_or_equal' => '>=',
     ];
@@ -4257,19 +4287,25 @@ final class Tables
             '+-',
         ],
         '-' => [
+            '--->',
             '-->',
         ],
         '.' => [
             '...',
         ],
         '<' => [
+            '<--->',
+            '<===>',
+            '<---',
             '<-->',
+            '<===',
             '<==>',
             '<--',
             '<==',
             '<=',
         ],
         '=' => [
+            '===>',
             '==>',
         ],
         '>' => [
