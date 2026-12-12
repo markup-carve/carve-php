@@ -328,7 +328,7 @@ trait RespellStageB
         if ($rescueRead !== null && $rescueRead->kind !== NodeType::Text && !($acrossBreaks && $rescueRead->isBreak())) {
             return $this->escapeGluedBrace($es, $i);
         }
-        if (!self::hasBraceBeforeNode($es, $i)) {
+        if (!$this->hasBraceBeforeNode($es, $i)) {
             return false;
         }
         // A rescue round looks at the parse of this node only and also reaches a node that reads on.
@@ -352,7 +352,7 @@ trait RespellStageB
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param int $i
      */
-    private static function hasBraceBeforeNode(array $es, int $i): bool
+    private function hasBraceBeforeNode(array $es, int $i): bool
     {
         for ($at = $i - 1; $at >= 0; $at--) {
             if ($es[$at]->isBreak()) {
