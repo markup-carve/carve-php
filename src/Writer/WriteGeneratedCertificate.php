@@ -103,22 +103,29 @@ trait WriteGeneratedCertificate
         ) {
             return false;
         }
-        if ($node instanceof Text && $this->unsafeGeneratedText($node->value)) {
-            return false;
+        if ($node instanceof Text) {
+            return !$this->unsafeGeneratedText($node->value);
+        }
+        if (
+            $node instanceof Document || $node instanceof ListNode || $node instanceof ListItem
+            || $node instanceof Table || $node instanceof TableHead || $node instanceof TableBody
+            || $node instanceof TableRow || $node instanceof TableCell
+        ) {
+            return $this->hasPlainGeneratedBlockChildren($node);
+        }
+        if (
+            $node instanceof Paragraph || $node instanceof Heading || $node instanceof CellParagraph
+            || $node instanceof Strong || $node instanceof Emphasis
+        ) {
+            return $this->hasPlainGeneratedInlineChildren($node);
         }
 
-        return $this->hasPlainGeneratedBlockChildren($node) && $this->hasPlainGeneratedInlineChildren($node);
+        return true;
     }
 
-    private function hasPlainGeneratedBlockChildren(Node $node): bool
-    {
-        if (
-            !($node instanceof Document || $node instanceof ListNode || $node instanceof ListItem
-            || $node instanceof Table || $node instanceof TableHead || $node instanceof TableBody
-            || $node instanceof TableRow || $node instanceof TableCell)
-        ) {
-            return true;
-        }
+    private function hasPlainGeneratedBlockChildren(
+        Document|ListNode|ListItem|Table|TableHead|TableBody|TableRow|TableCell $node,
+    ): bool {
         foreach ($node->children as $child) {
             if (!$child instanceof Node || !$this->hasPlainGeneratedText($child)) {
                 return false;
@@ -135,14 +142,8 @@ trait WriteGeneratedCertificate
         return true;
     }
 
-    private function hasPlainGeneratedInlineChildren(Node $node): bool
+    private function hasPlainGeneratedInlineChildren(Paragraph|Heading|CellParagraph|Strong|Emphasis $node): bool
     {
-        if (
-            !($node instanceof Paragraph || $node instanceof Heading || $node instanceof CellParagraph
-            || $node instanceof Strong || $node instanceof Emphasis)
-        ) {
-            return true;
-        }
         foreach ($node->children as $child) {
             if (!$child instanceof Node || !$this->hasPlainGeneratedText($child)) {
                 return false;
