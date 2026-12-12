@@ -158,4 +158,25 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             $tokens->normalize('<table><![CDATA[<script>]]><image src=b alt=k></table>'),
         );
     }
+
+    public function testNormalizerCanBeReused(): void
+    {
+        $tokens = new HtmlImageTableTokens();
+        self::assertSame('<table><img   src=a>', $tokens->normalize('<table><image src=a>'));
+        self::assertSame('<image src=b>', $tokens->normalize('<image src=b>'));
+    }
+
+    public function testForeignImageOwnershipAndSourceRanges(): void
+    {
+        $foreign = '<table><svg><image><foreignObject></image><image src=b alt=k></svg></table>';
+        self::assertSame($foreign, (new HtmlImageTableTokens())->normalize($foreign));
+
+        $image = HtmlImporter::import('<table><image src=b alt=k>a </table>');
+        $img = HtmlImporter::import('<table><img   src=b alt=k>a </table>');
+        self::assertSame($img->source, $image->source);
+        self::assertSame(
+            [$img->diagnostics[0]->range?->startOffset, $img->diagnostics[0]->range?->endOffset],
+            [$image->diagnostics[0]->range?->startOffset, $image->diagnostics[0]->range?->endOffset],
+        );
+    }
 }

@@ -40,8 +40,14 @@ final class HtmlImageTableTokens
      */
     private array $stack = [];
 
+    public function forLocations(string $html, bool $legacyParser): string
+    {
+        return $legacyParser || !HtmlParser::html5() ? $html : $this->normalize($html);
+    }
+
     public function normalize(string $html): string
     {
+        $this->stack = [];
         if (stripos($html, '<image') === false) {
             return $html;
         }
@@ -77,7 +83,8 @@ final class HtmlImageTableTokens
                     $html = substr_replace($html, '<img  ', $lt, 6);
                 }
                 $foreignTag = $this->inForeign() || $tag === 'svg' || $tag === 'math';
-                if (!in_array($tag, self::VOID_TAGS, true) && !($foreignTag && str_ends_with($match[0], '/>'))) {
+                $void = in_array($tag, self::VOID_TAGS, true) && !($tag === 'image' && $foreignTag);
+                if (!$void && !($foreignTag && str_ends_with($match[0], '/>'))) {
                     $this->stack[] = $tag;
                 }
                 if ($tag === 'plaintext' && !$this->inForeign()) {
