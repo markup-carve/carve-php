@@ -372,6 +372,7 @@ trait TextFormatRules2
                     continue;
                 }
                 $run = [];
+                $before = '';
                 foreach ([...$list, null] as $at => $child) {
                     $child = $child instanceof Node ? $child : null;
                     $childPath = $path . '/' . $key . '/' . $at;
@@ -393,8 +394,10 @@ trait TextFormatRules2
 
                         continue;
                     }
-                    self::askRunPairs($run, $asked);
+                    [$first, $last] = self::pairBoundary($child, $read);
+                    self::askRunPairs($run, $asked, $before, $first);
                     $run = [];
+                    $before = $last;
                     if ($child !== null) {
                         $pending[] = [$childPath, $child];
                     }
@@ -403,6 +406,36 @@ trait TextFormatRules2
         }
 
         return $asked;
+    }
+
+    /**
+     * The characters at an inline node's written boundaries that can affect a bare highlight pair next to it.
+     *
+     * @return array{string, string}
+     */
+    private static function pairBoundary(?Node $node, NodeRead $read): array
+    {
+        if ($node === null) {
+            return ['', ''];
+        }
+        $type = $read->kind($node);
+        if ($type === NodeType::Autolink) {
+            return ['<', BraceBlock::of($node) === '' ? '>' : '}'];
+        }
+        if ($type === NodeType::Xref) {
+            return ['<', '>'];
+        }
+        if ($type === NodeType::Image || $type === NodeType::LiteralInline) {
+            return ['!', ''];
+        }
+        if ($type === NodeType::SmartPunctuation || $type === NodeType::CitationGroup) {
+            $source = $type === NodeType::SmartPunctuation ? $read->source($node) ?? '' : $read->string($node, 'raw') ?? '';
+            $last = $type === NodeType::CitationGroup && BraceBlock::of($node) !== '' ? '}' : substr($source, -1);
+
+            return [$source[0] ?? '', $last];
+        }
+
+        return ['', ''];
     }
 
     /**
@@ -438,16 +471,18 @@ trait TextFormatRules2
      *
      * @param array<\MarkupCarve\Carve\Writer\RunEntry> $run
      * @param array<string, array<int, true>> $asked
+     * @param string $before The preceding inline node's last written character.
+     * @param string $after The following inline node's first written character.
      */
-    protected static function askRunPairs(array $run, array &$asked): void
+    protected static function askRunPairs(array $run, array &$asked, string $before = '', string $after = ''): void
     {
         $texts = array_values(array_filter($run, static fn (RunEntry $entry): bool => $entry->value !== ''));
         if ($texts === []) {
             return;
         }
         $found = count($run) === 1
-            ? [$texts[0]->path => self::pairOpeners($texts[0]->out, $texts[0]->escaped, $texts[0]->value)]
-            : self::runPairOpeners($run);
+            ? [$texts[0]->path => self::pairOpeners($texts[0]->out, $texts[0]->escaped, $texts[0]->value, -1, $before, $after)]
+            : self::runPairOpeners($run, $before, $after);
         foreach ($found as $path => $offsets) {
             foreach ($offsets as $i => $on) {
                 if ($on) {
@@ -462,10 +497,12 @@ trait TextFormatRules2
      * backslash for, by path.
      *
      * @param array<\MarkupCarve\Carve\Writer\RunEntry> $log
+     * @param string $before The preceding inline node's last written character.
+     * @param string $after The following inline node's first written character.
      *
      * @return array<string, array<int, bool>>
      */
-    public static function runPairOpeners(array $log): array
+    public static function runPairOpeners(array $log, string $before = '', string $after = ''): array
     {
         // A run takes two entries.
         if (count($log) < 2) {
@@ -502,13 +539,14 @@ trait TextFormatRules2
         ksort($runs);
         $asked = [];
         foreach ($runs as $run) {
-            $source = '';
+            $source = $before === '=' ? '!' : $before;
             $owners = [];
             foreach ($run as $at => $entry) {
                 $source .= substr($entry->out, 0, $entry->prefix);
                 $owners[$at] = strlen($source);
                 $source .= substr($entry->out, $entry->prefix);
             }
+            $source .= $after === '=' ? '!' : $after;
             foreach (self::PAIR_RULES as [$mark, $id]) {
                 $size = strlen($mark);
                 foreach (PairRanges::find($source, $mark, $id) as [$from]) {

@@ -55,6 +55,13 @@ final class BareHighlightOperators8109Test extends TestCase
         self::assertSame("<https://a.b>{.c}\\=h=\n", Carve::format($source));
     }
 
+    public function testAnInlineBoundarySkipsTheOperatorPairButKeepsTheNextPair(): void
+    {
+        $source = "<https://a.b>=h= c =q=\n";
+        self::assertSame([19], self::highlightFindings($source));
+        self::assertSame("<https://a.b>=h= c \\=q=\n", Carve::format($source));
+    }
+
     /**
      * @return list<int>
      */

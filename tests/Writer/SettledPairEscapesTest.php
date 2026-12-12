@@ -22,7 +22,7 @@ final class SettledPairEscapesTest extends TestCase
     {
         $unit = '\\*]\\*[\\!=\\* x';
         $run = static fn (int $count): string => str_repeat($unit . ' ', $count - 1) . $unit . "\n";
-        $written = static fn (int $count): string => str_repeat('\\*]\\*[\\!\\=* x ', $count - 1) . "\\*]\\*[\\!=* x\n";
+        $written = static fn (int $count): string => str_repeat('\\*]\\*[\\!=* x ', $count - 1) . "\\*]\\*[\\!=* x\n";
 
         return [
             'highlight marks, two rounds' => [$run(5), $written(5)],
@@ -31,7 +31,7 @@ final class SettledPairEscapesTest extends TestCase
             'highlight marks, many rounds' => [$run(300), $written(300)],
             'marks in an item and its lazy line' => [
                 "1. -=** =}{=]+.{===]ab<^\\*>.\n=))\"(\n",
-                "1. -\\=** \\=}{\\=]+.{===]ab<^*>.\n   =))\"(\n",
+                "1. -\\=** \\=}{=]+.{===]ab<^*>.\n   =))\"(\n",
             ],
         ];
     }
