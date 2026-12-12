@@ -123,6 +123,9 @@ final class HtmlImageTableTokens
                 if ($tag === 'tr' && $htmlContext && $this->inTable()) {
                     $this->startRow();
                 }
+                if (in_array($tag, ['td', 'th'], true) && $htmlContext && $this->inTable()) {
+                    $this->startCell();
+                }
                 if ($tag === 'image' && $this->inTable() && !$this->inForeign()) {
                     $out .= substr($html, $copied, $lt - $copied) . '<img  ';
                     $copied = $lt + 6;
@@ -182,7 +185,7 @@ final class HtmlImageTableTokens
                 $this->foreignCount > 0 && !in_array($tag, ['template', 'table', 'td', 'th', 'caption', 'colgroup'], true)
                 && in_array($this->stack[$i], ['svg', 'math'], true) && $this->stack[$i] !== $tag
                 && !($tag === 'foreignobject' && $this->stack[$i] === 'math' && $this->integrationCount > 0)
-                && !($table !== null && $target !== null && $target > $table && !in_array($tag, ['form', 'foreignobject', 'p', 'br'], true))
+                && !$this->fosteredHtmlClose($tag, $target, $table)
             ) {
                 return;
             }
@@ -227,6 +230,23 @@ final class HtmlImageTableTokens
             $this->popThrough($cell);
         }
         $this->close('tr');
+    }
+
+    private function startCell(): void
+    {
+        $table = $this->lastPosition('table') ?? -1;
+        $row = $this->lastPosition('tr') ?? -1;
+        $caption = $this->lastPosition('caption') ?? -1;
+        $template = $this->lastPosition('template') ?? -1;
+        if ($row < $table && $caption < $table && $template < $table) {
+            $this->push('tr');
+        }
+    }
+
+    private function fosteredHtmlClose(string $tag, ?int $target, ?int $table): bool
+    {
+        return $table !== null && $target !== null && $target > $table
+            && isset(HtmlTagSets::FOREIGN_BREAKOUT[$tag]) && !in_array($tag, ['p', 'br'], true);
     }
 
     private function templateAbove(int $index): bool
