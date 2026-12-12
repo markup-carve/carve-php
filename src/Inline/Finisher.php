@@ -713,7 +713,7 @@ final class Finisher
     {
         $t = $this->t;
         $rest = $te - $j;
-        $arrow = ArrowRuns::match($t, $j, $te);
+        $arrow = (new ArrowRuns())->match($t, $j, $te);
         if ($arrow !== null) {
             return [[$arrow[0]->value, $arrow[1]]];
         }

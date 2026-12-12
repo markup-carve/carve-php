@@ -15,14 +15,14 @@ use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
  */
 final class CanonicalArrows
 {
-    public static function mayNeedFormat(string $source): bool
+    public function mayNeedFormat(string $source): bool
     {
         return str_contains($source, '<->') || str_contains($source, '<--') || str_contains($source, '<==')
             || str_contains($source, '<=>')
             || str_contains($source, '--->') || str_contains($source, '===>');
     }
 
-    public static function source(?SmartPunctuationKind $kind, string $authored): string
+    public function source(?SmartPunctuationKind $kind, string $authored): string
     {
         return match ($kind) {
             SmartPunctuationKind::RightwardsArrow => '-->',
@@ -35,9 +35,9 @@ final class CanonicalArrows
         };
     }
 
-    public static function document(Document $document): Document
+    public function document(Document $document): Document
     {
-        return (new ChildListRewriter((new self())->nodes(...)))->document($document);
+        return (new ChildListRewriter($this->nodes(...)))->document($document);
     }
 
     /**
@@ -52,7 +52,7 @@ final class CanonicalArrows
             if (!$node instanceof SmartPunctuation) {
                 continue;
             }
-            $source = self::source($node->kind, $node->source);
+            $source = $this->source($node->kind, $node->source);
             if ($source !== $node->source) {
                 $nodes[$index] = $node->withSource($source);
             }

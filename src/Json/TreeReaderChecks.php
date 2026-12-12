@@ -494,7 +494,7 @@ trait TreeReaderChecks
             throw new CarveTreeError($path . '/glyph', TreeErrorReason::ReaderCheck, 'smart-punctuation-glyph');
         }
         if (is_string($kind) && is_string($node->source ?? null) && $node->source !== (Tables::SMART_SOURCES[$kind] ?? null)) {
-            $arrow = ArrowRuns::match($node->source, 0, strlen($node->source));
+            $arrow = (new ArrowRuns())->match($node->source, 0, strlen($node->source));
             if ($arrow === null || $arrow[0]->value !== $kind || $arrow[1] !== strlen($node->source)) {
                 throw new CarveTreeError($path . '/source', TreeErrorReason::ReaderCheck, 'smart-punctuation-source');
             }

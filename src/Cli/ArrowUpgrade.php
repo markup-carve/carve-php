@@ -20,21 +20,21 @@ final class ArrowUpgrade
      */
     private array $edits = [];
 
-    private function __construct(private readonly string $source)
+    public function __construct(private readonly string $source)
     {
     }
 
-    public static function rewrite(string $source, int &$count): string
+    public function rewrite(int &$count): string
     {
         $count = 0;
+        $source = $this->source;
         if (!str_contains($source, '->') && !str_contains($source, '<-') && !str_contains($source, '=>')) {
             return $source;
         }
-        $upgrade = new self($source);
-        (new ChildListRewriter($upgrade->nodes(...)))->document(Carve::parse($source));
-        usort($upgrade->edits, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
-        $count = count($upgrade->edits);
-        foreach (array_reverse($upgrade->edits) as [$start, $end, $replacement]) {
+        (new ChildListRewriter($this->nodes(...)))->document(Carve::parse($source));
+        array_multisort(array_column($this->edits, 0), SORT_ASC, $this->edits);
+        $count = count($this->edits);
+        foreach (array_reverse($this->edits) as [$start, $end, $replacement]) {
             $source = substr_replace($source, $replacement, $start, $end - $start);
         }
 

@@ -16,7 +16,7 @@ final class ArrowRuns
     /**
      * @return array{\MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind, int}|null
      */
-    public static function match(string $text, int $at, int $end): ?array
+    public function match(string $text, int $at, int $end): ?array
     {
         $first = $text[$at] ?? '';
         if ($first !== '<' && $first !== '-' && $first !== '=') {
@@ -35,10 +35,10 @@ final class ArrowRuns
             return null;
         }
 
-        return [self::kind($mark === '=', $left, $right), $length];
+        return [$this->kind($mark === '=', $left, $right), $length];
     }
 
-    private static function kind(bool $double, bool $left, bool $right): SmartPunctuationKind
+    private function kind(bool $double, bool $left, bool $right): SmartPunctuationKind
     {
         if ($double) {
             return match (true) {

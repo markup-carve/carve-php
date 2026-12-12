@@ -26,7 +26,7 @@ final class Fixer
         $counts = [];
         if (($options['upgrade'] ?? false) === true) {
             $arrowCount = 0;
-            $source = ArrowUpgrade::rewrite($source, $arrowCount);
+            $source = (new ArrowUpgrade($source))->rewrite($arrowCount);
             if ($arrowCount > 0) {
                 $counts['legacy-arrow'] = $arrowCount;
             }
