@@ -48,6 +48,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 - JSON option values with the wrong root type are refused (#6632).
 - A tab that crosses the list column no longer enters the value of a line-block comment (carve#8092, #7340).
+- A description list with only a term closes before the next paragraph that starts with an opener, since a term takes no lazy line (C2-B-069, #6606, #7337).
 - A footnote definition of an included file is no longer numbered as body content, and a decoded tree walks extension slots in their declared order (#7156, #7157, #7336).
 - GFM import reads opt-in `superscript` pairs and resolves table note labels as carve-js does; Djot import places word attributes across punctuation, escapes, braces, emphasis and link text (#7323, #7325, #7327, #7343).
 - Djot import reads list items, sublists, descriptions, quotes, tabs, code and raw fence columns as djot.js does (#6619, #6622, #6623, #6867, #6962, #6990, #7004, #7020, #7033, #7045, #7057, #7069, #7084, #7094, #7110, #7131).
@@ -57,7 +58,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - Import never mistakes an authored comment for a raw HTML placeholder (#6792).
 - A strict HTML or BBCode import refuses a loss that is not allowed (carve#7720, #6706). BBCode import keeps a block tag in a table cell as a block (#6969).
 - An import of a ranged comment in a footnote no longer runs out of memory (#6720).
-- The writer and `carve fmt` read back what they write in more places: code spans across links, backtick runs, code span closers, item text `+`, marker-line plus lines, escaped item markers, braced comment openers, hard breaks in table cells, brace groups and brace lines, a star inside strong text, closer chains, repeated paired text and multiline image reference labels (#6638, #6651, #6681, #6711, #6742, #6749, #6843, #6930, #6932, #6945, #6948, #6951, #6959, #6966, #6971, #6985, #7125, #7261, #7292, #7293, #7312, #7318, #7340).
+- The writer and `carve fmt` read back what they write in more places: code spans across links, backtick runs, code span closers, item text `+`, marker-line plus lines, escaped item markers, braced comment openers, hard breaks in table cells, brace groups and brace lines, a star inside strong text, closer chains, repeated paired text and multiline image reference labels (#6638, #6651, #6681, #6711, #6742, #6749, #6843, #6930, #6932, #6945, #6948, #6951, #6959, #6966, #6971, #6985, #7125, #7261, #7292, #7293, #7312, #7318, #7337, #7340).
 - Supplied trees go through the same escape passes as parsed sources, so `write()` no longer adds escapes a parsed source would not get (#7228).
 - Markdown export keeps line protection for a leading pipe and a lone plus in a list item, and keeps nested stars beside punctuation (carve#7459, #6652, #7232, #7266).
 - A table section language the writer cannot spell is reported as a loss (#6667).
