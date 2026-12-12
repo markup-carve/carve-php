@@ -130,10 +130,15 @@ final class HtmlImageTableTokens
 
     private function close(string $tag): void
     {
+        if ($this->inForeign() && in_array($tag, ['tr', 'tbody', 'thead', 'tfoot'], true)) {
+            $this->closeFosteredSection($tag);
+
+            return;
+        }
         if (!isset($this->tagCounts[$tag])) {
             return;
         }
-        if ($this->inForeign() && in_array($tag, ['table', 'tbody', 'thead', 'tfoot', 'td', 'th', 'caption', 'colgroup'], true)) {
+        if ($this->inForeign() && in_array($tag, ['table', 'td', 'th', 'caption', 'colgroup'], true)) {
             return;
         }
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
@@ -141,7 +146,7 @@ final class HtmlImageTableTokens
                 return;
             }
             if (
-                $this->foreignCount > 0 && !in_array($tag, ['template', 'tr'], true)
+                $this->foreignCount > 0 && $tag !== 'template'
                 && in_array($this->stack[$i], ['svg', 'math'], true) && $this->stack[$i] !== $tag
                 && !($tag === 'foreignobject' && $this->stack[$i] === 'math' && $this->integrationCount > 0)
             ) {
@@ -151,6 +156,21 @@ final class HtmlImageTableTokens
                 if ($tag === 'table' && $this->templateAbove($i)) {
                     return;
                 }
+                $this->popThrough($i);
+
+                return;
+            }
+        }
+    }
+
+    private function closeFosteredSection(string $tag): void
+    {
+        for ($i = count($this->stack) - 1; $i >= 0; --$i) {
+            $open = $this->stack[$i];
+            if ($open === 'caption' || $open === 'table') {
+                return;
+            }
+            if ($open === 'tr' || $open === $tag) {
                 $this->popThrough($i);
 
                 return;

@@ -384,4 +384,24 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             HtmlImporter::import($html)->source,
         );
     }
+
+    public function testSectionEndClosesFosteredSvg(): void
+    {
+        $html = '<table><tr><svg></tbody><image src=b alt=k></table>';
+        self::assertSame(
+            '<table><tr><svg></tbody><img   src=b alt=k></table>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+        self::assertSame(
+            HtmlImporter::import('<table><tr><svg></tbody><img   src=b alt=k></table>')->source,
+            HtmlImporter::import($html)->source,
+        );
+    }
+
+    public function testRowEndInsideCaptionKeepsSvg(): void
+    {
+        $html = '<table><tr><caption><svg></tr><image src=b alt=k></svg></caption></table>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html)->source);
+    }
 }
