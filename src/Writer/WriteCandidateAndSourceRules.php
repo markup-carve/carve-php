@@ -344,13 +344,22 @@ trait WriteCandidateAndSourceRules
         /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
         $children = $node->children ?? [];
         $paired = 0;
+        $previous = null;
         foreach ($children as $child) {
+            // A brace before a pair can change the pair's first form in the Stage B comparison.
+            if (
+                $previous instanceof ReadonlyText && str_ends_with($previous->value, '{')
+                && ($child instanceof Emphasis || $child instanceof Strong)
+            ) {
+                return true;
+            }
             if (isset(self::PAIRED_CLASSES[$child::class])) {
                 $paired++;
                 if ($paired >= 2) {
                     break;
                 }
             }
+            $previous = $child;
         }
         $pairedHere = $pairedBefore || $paired >= 2;
         $bracketed = $bracketedBefore || isset(self::BRACKETED_CLASSES[$node::class]);

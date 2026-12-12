@@ -45,7 +45,6 @@ final class ImportFixtureKnownFails
             'test-html-fdba892687' => true,
             'ticket-carve-7681' => true,
             'ticket-carve-7683' => true,
-            'ticket-carve-7876-brace-strong' => true,
             'ticket-carve-php-6396' => true,
         ],
         'bbcode' => [],

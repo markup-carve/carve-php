@@ -330,7 +330,10 @@ trait WriteBareSettledGroups
             return false;
         }
         for ($i = $range[0]; $i <= $range[1]; $i++) {
-            if (isset($paired[$i]) || !isset($children[$i]) || !$this->settlesPlain($children[$i])) {
+            if (
+                isset($paired[$i]) || !isset($children[$i]) || !$this->settlesPlain($children[$i])
+                || $this->hasRoundRisk($children[$i])
+            ) {
                 return false;
             }
         }
