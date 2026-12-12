@@ -34,5 +34,10 @@ final class DocumentContextTest extends TestCase
     {
         $doc = Carve::parse("text\n");
         self::assertStringNotContainsString('context', Carve::encodeTree($doc));
+        $serialized = serialize($doc);
+        self::assertStringNotContainsString('context', $serialized);
+        $copy = unserialize($serialized);
+        self::assertNull(TypedSources::origin($copy));
+        self::assertSame(Carve::encodeTree($doc), Carve::encodeTree($copy));
     }
 }

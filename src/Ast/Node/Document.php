@@ -225,6 +225,30 @@ final readonly class Document extends Node
         return $this->context;
     }
 
+    /**
+     * @return array<string, scalar|object|array|null>
+     */
+    public function __serialize(): array
+    {
+        $fields = get_object_vars($this);
+        unset($fields['context']);
+
+        return $fields;
+    }
+
+    /**
+     * @param array<string, scalar|object|array|null> $fields
+     */
+    public function __unserialize(array $fields): void
+    {
+        foreach ($fields as $name => $value) {
+            if ($name !== 'context') {
+                $this->{$name} = $value;
+            }
+        }
+        $this->context = new DocumentContext();
+    }
+
     public function type(): NodeType
     {
         return NodeType::Document;
