@@ -168,17 +168,7 @@ final class WhitespaceSources
         }
         foreach ($nodes as $at => $node) {
             if (!$rawHtml && !$node->isComment() && Elements::isRaw($node) && $node->sourceStart >= 0) {
-                $adjacent = $nodes[$at + 1] ?? null;
-                if ($adjacent?->isText() && $adjacent->sourceStart >= $node->sourceEnd) {
-                    $edgeText = $last
-                        ? rtrim($adjacent->name, Whitespace::EDGE) !== $adjacent->name
-                        : ltrim($adjacent->name, Whitespace::EDGE) !== $adjacent->name;
-                    if ($edgeText) {
-                        return $adjacent;
-                    }
-                }
-
-                return $node;
+                return self::rawEdgeSource($node, $nodes[$at + 1] ?? null, $last);
             }
             if ($node->isText()) {
                 return $node->sourceStart >= 0 ? $node : null;
@@ -199,6 +189,23 @@ final class WhitespaceSources
         }
 
         return null;
+    }
+
+    private static function rawEdgeSource(HtmlNode $raw, ?HtmlNode $adjacent, bool $last): HtmlNode
+    {
+        $inSourceOrder = $adjacent !== null && ($last
+            ? $adjacent->sourceEnd <= $raw->sourceStart
+            : $adjacent->sourceStart >= $raw->sourceEnd);
+        if ($adjacent?->isText() && $inSourceOrder) {
+            $edgeText = $last
+                ? rtrim($adjacent->name, Whitespace::EDGE) !== $adjacent->name
+                : ltrim($adjacent->name, Whitespace::EDGE) !== $adjacent->name;
+            if ($edgeText) {
+                return $adjacent;
+            }
+        }
+
+        return $raw;
     }
 
     /**

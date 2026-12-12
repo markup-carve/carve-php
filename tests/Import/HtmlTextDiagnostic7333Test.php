@@ -233,6 +233,16 @@ final class HtmlTextDiagnostic7333Test extends TestCase
         self::assertSame(['#text', 27, 29], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
     }
 
+    public function testTextBeforeDroppedScriptOwnsTrailingEdgeLoss(): void
+    {
+        $entries = array_values(array_filter(
+            Carve::importDocument('<p>x <script>abc</script></p>')->diagnostics,
+            static fn ($d): bool => $d->code->value === 'import-whitespace-normalized',
+        ));
+        self::assertCount(1, $entries);
+        self::assertSame(['#text', 3, 5], [$entries[0]->foreignType, $entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
+    }
+
     public function testLineEndingLossUsesTheTextThatChanged(): void
     {
         $html = "<em>a\nb</em> c \nd";
