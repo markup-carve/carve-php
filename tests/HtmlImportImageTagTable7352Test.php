@@ -427,6 +427,15 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html)->source);
     }
 
+    public function testLongTableStartTagKeepsImage(): void
+    {
+        $html = '<table ' . str_repeat('a ', 3000) . '><image src=b alt=k></table>';
+        self::assertSame(
+            str_replace('<image src=b alt=k>', '<img   src=b alt=k>', $html),
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+    }
+
     public function testClosingParagraphBreaksOnlyInnermostForeignRoot(): void
     {
         $html = '<table><svg><math><desc></p></math><image src=b alt=k>';

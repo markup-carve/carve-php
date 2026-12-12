@@ -23,6 +23,13 @@ final class HtmlImageTableTokens
         . '[ \t\n\f\r]*\/?[ \t\n\f\r]*>~i';
 
     /**
+     * @var string
+     */
+    private const ATTRIBUTE_PATTERN = '~\G(?:[ \t\n\f\r]+|/|(?<=["\']))'
+        . '(?:=+[^ \t\n\f\r=>]*|[^ \t\n\f\r=>]+|(?<=/))'
+        . '(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"[^"]*"|\'[^\']*\'|[^ \t\n\f\r>]*))?~i';
+
+    /**
      * @var array<string>
      */
     private const VOID_TAGS = [
@@ -105,7 +112,8 @@ final class HtmlImageTableTokens
 
                 continue;
             }
-            if (!preg_match(self::TAG_PATTERN, $html, $match, 0, $lt)) {
+            $match = $this->tagAt($html, $lt);
+            if ($match === null) {
                 $offset = $lt + 1;
 
                 continue;
@@ -148,6 +156,44 @@ final class HtmlImageTableTokens
         }
 
         return $out === '' ? $html : $out . substr($html, $copied);
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: string}|null
+     */
+    private function tagAt(string $html, int $offset): ?array
+    {
+        $found = preg_match(self::TAG_PATTERN, $html, $match, 0, $offset);
+        if ($found === 1) {
+            return [$match[0], $match[1], $match[2]];
+        }
+
+        return preg_last_error() === PREG_NO_ERROR ? null : $this->longTagAt($html, $offset);
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: string}|null
+     */
+    private function longTagAt(string $html, int $offset): ?array
+    {
+        if (preg_match('~\G<(\/?)([a-z][a-z0-9:-]*)~i', $html, $start, 0, $offset) !== 1) {
+            return null;
+        }
+        $cursor = $offset + strlen($start[0]);
+        $length = strlen($html);
+        while ($cursor < $length) {
+            if (preg_match('~\G[ \t\n\f\r]*\/?[ \t\n\f\r]*>~', $html, $end, 0, $cursor) === 1) {
+                $cursor += strlen($end[0]);
+
+                return [substr($html, $offset, $cursor - $offset), $start[1], $start[2]];
+            }
+            if (preg_match(self::ATTRIBUTE_PATTERN, $html, $attribute, 0, $cursor) !== 1 || $attribute[0] === '') {
+                return null;
+            }
+            $cursor += strlen($attribute[0]);
+        }
+
+        return null;
     }
 
     private function close(string $tag): void
