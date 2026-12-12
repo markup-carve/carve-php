@@ -26,18 +26,6 @@ final class HtmlImageTableTokens
     private const RAW_TAGS = ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes'];
 
     /**
-     * @var array<string>
-     */
-    private const FOREIGN_BREAKOUT_TAGS = [
-        'b', 'big', 'blockquote', 'body', 'br', 'center', 'code', 'dd', 'div', 'dl',
-        'dt', 'em', 'embed', 'h1', 'h2',
-        'h3', 'h4', 'h5', 'h6', 'head', 'hr', 'i', 'img', 'li', 'listing',
-        'menu', 'meta', 'nobr', 'ol', 'p', 'pre',
-        'ruby', 's', 'small', 'span', 'strong', 'strike', 'sub', 'sup', 'table', 'tt',
-        'u', 'ul', 'var',
-    ];
-
-    /**
      * @var list<string>
      */
     private array $stack = [];
@@ -56,8 +44,7 @@ final class HtmlImageTableTokens
                 break;
             }
             if (substr($html, $lt, 4) === '<!--') {
-                $end = strpos($html, '-->', $lt + 4);
-                $offset = $end === false ? $length : $end + 3;
+                $offset = $this->commentEnd($html, $lt);
 
                 continue;
             }
@@ -71,7 +58,7 @@ final class HtmlImageTableTokens
             if ($match[1] === '/') {
                 $this->close($tag);
             } else {
-                $this->breakOutOfForeign($tag);
+                $this->breakOutOfForeign($tag, $match[0]);
                 if ($tag === 'image' && $this->inTable() && !$this->inForeign()) {
                     $html = substr_replace($html, '<img  ', $lt, 6);
                 }
@@ -83,9 +70,7 @@ final class HtmlImageTableTokens
                     break;
                 }
                 if (in_array($tag, self::RAW_TAGS, true) && !$this->inForeign()) {
-                    $close = [];
-                    $found = preg_match('/<\/' . $tag . '(?=[\s\/>])/i', $html, $close, PREG_OFFSET_CAPTURE, $end);
-                    $offset = $found === 1 ? $close[0][1] : $length;
+                    $offset = $this->rawClose($html, $tag, $end);
 
                     continue;
                 }
@@ -117,9 +102,10 @@ final class HtmlImageTableTokens
         return in_array('svg', $this->stack, true) || in_array('math', $this->stack, true);
     }
 
-    private function breakOutOfForeign(string $tag): void
+    private function breakOutOfForeign(string $tag, string $source): void
     {
-        if (!$this->inForeign() || !in_array($tag, self::FOREIGN_BREAKOUT_TAGS, true)) {
+        $fontBreakout = $tag === 'font' && preg_match('/\s(?:color|face|size)\s*=/i', $source) === 1;
+        if (!$this->inForeign() || (!isset(HtmlTagSets::FOREIGN_BREAKOUT[$tag]) && !$fontBreakout)) {
             return;
         }
 
@@ -130,5 +116,56 @@ final class HtmlImageTableTokens
                 return;
             }
         }
+    }
+
+    private function scriptClose(string $html, int $offset): int
+    {
+        $escaped = false;
+        $doubleEscaped = false;
+        $length = strlen($html);
+        while (preg_match('/<!--|-->|<script(?=[\s\/>])|<\/script(?=[\s\/>])/i', $html, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
+            [$token, $at] = $match[0];
+            $lower = strtolower($token);
+            if ($lower === '<!--' && !$doubleEscaped) {
+                $escaped = true;
+            } elseif ($lower === '-->' && !$doubleEscaped) {
+                $escaped = false;
+            } elseif (str_starts_with($lower, '<script') && $escaped) {
+                $doubleEscaped = true;
+            } elseif (str_starts_with($lower, '</script')) {
+                if ($doubleEscaped) {
+                    $doubleEscaped = false;
+                } else {
+                    return $at;
+                }
+            }
+            $offset = $at + strlen($token);
+        }
+
+        return $length;
+    }
+
+    private function commentEnd(string $html, int $start): int
+    {
+        if (($html[$start + 4] ?? '') === '>') {
+            return $start + 5;
+        }
+        if (substr($html, $start + 4, 2) === '->') {
+            return $start + 6;
+        }
+        $end = strpos($html, '-->', $start + 4);
+
+        return $end === false ? strlen($html) : $end + 3;
+    }
+
+    private function rawClose(string $html, string $tag, int $offset): int
+    {
+        if ($tag === 'script') {
+            return $this->scriptClose($html, $offset);
+        }
+        $close = [];
+        $found = preg_match('/<\/' . $tag . '(?=[\s\/>])/i', $html, $close, PREG_OFFSET_CAPTURE, $offset);
+
+        return $found === 1 ? $close[0][1] : strlen($html);
     }
 }

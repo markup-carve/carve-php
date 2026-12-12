@@ -77,4 +77,19 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             $tokens->normalize('<table><svg><p></p><image src=b></table>'),
         );
     }
+
+    public function testShortCommentsScriptEscapesAndFontBreakout(): void
+    {
+        $tokens = new HtmlImageTableTokens();
+        self::assertSame('<table><!--><img   src=b></table>', $tokens->normalize('<table><!--><image src=b></table>'));
+        self::assertSame('<table><!---><img   src=b></table>', $tokens->normalize('<table><!---><image src=b></table>'));
+        self::assertSame(
+            '<table><script><!--<script></script></table></script><img   src=b></table>',
+            $tokens->normalize('<table><script><!--<script></script></table></script><image src=b></table>'),
+        );
+        self::assertSame(
+            '<table><svg><font color=red><img   src=b></font></svg></table>',
+            $tokens->normalize('<table><svg><font color=red><image src=b></font></svg></table>'),
+        );
+    }
 }
