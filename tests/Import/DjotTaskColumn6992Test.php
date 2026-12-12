@@ -33,4 +33,26 @@ final class DjotTaskColumn6992Test extends TestCase
 
         $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
+
+    public function testTaskListAfterEarlierBlocksKeepsTheFollowingBlock(): void
+    {
+        $input = "intro\n\n- [ ] > hi\n\nafter\n";
+
+        $this->assertSame($input, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
+
+    public function testTaskLookingFenceContentStaysLiteral(): void
+    {
+        $input = "- [ ] ```\n  - [ ] > literal\n  ```\n";
+
+        $this->assertSame($input, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
+
+    public function testSeparateQuotedParagraphsRemainSeparate(): void
+    {
+        $input = "- [ ] > - ```\n  >   code\n  >   ```\n  >\n  > p\n  >\n  > q\n";
+        $expected = "- [ ] > - ```\n  >   ```\n  >\n  > code\n  >\n  > p\n  >\n  > q\n";
+
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
 }

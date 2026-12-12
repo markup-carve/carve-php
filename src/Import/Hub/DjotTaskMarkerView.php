@@ -27,12 +27,18 @@ final class DjotTaskMarkerView
      */
     public function split(array $lines, ?array $lineMap, int $start): ?array
     {
+        $base = strspn($lines[$start], " \t");
+        $first = $this->lists->parseListItemMarker(ltrim($lines[$start], " \t"));
+        if ($first === null || $first['type'] !== ListBlock::TYPE_TASK) {
+            return null;
+        }
         $view = [];
         $sources = [];
         $original = [];
         $changed = false;
         foreach ($lines as $at => $line) {
-            $item = $at >= $start ? $this->lists->parseListItemMarker(ltrim($line, " \t")) : null;
+            $item = $at >= $start && strspn($line, " \t") === $base
+                ? $this->lists->parseListItemMarker(ltrim($line, " \t")) : null;
             $content = $item['content'] ?? '';
             $split = $item !== null && $item['type'] === ListBlock::TYPE_TASK
                 && preg_match('/\A(?:[:>](?:[ \t]|$)|[-*+][ \t]|[0-9]+[.)][ \t])/', $content) === 1;
