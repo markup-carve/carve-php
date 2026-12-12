@@ -124,7 +124,9 @@ final class DjotAttributeLines
     }
 
     /**
-     * @param array<string, mixed>|null $marker
+     * @param array{type: string, marker: string, content: string, start?: int, checked?: bool, taskMarker?: string,
+     *     style?: string, marker_indent?: int, ambiguous?: bool, alpha_start?: int, alpha_style?: string,
+     *     attrs?: string}|null $marker
      * @param string $text
      */
     private function siblingMarker(?array $marker, string $text): bool
