@@ -293,4 +293,21 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             $tokens->normalize($html),
         );
     }
+
+    public function testUnmatchedForeignObjectEndStaysWithinSvg(): void
+    {
+        $html = '<table><foreignObject><div><svg></foreignObject><image src=b alt=k></table>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html)->source);
+    }
+
+    public function testUnmatchedEndTagsDoNotRescanDeepStack(): void
+    {
+        $tokens = new HtmlImageTableTokens();
+        $input = '<table>' . str_repeat('<x>', 4000) . str_repeat('</y>', 4000) . '<image src=b>';
+        self::assertSame(
+            str_replace('<image src=b>', '<img   src=b>', $input),
+            $tokens->normalize($input),
+        );
+    }
 }

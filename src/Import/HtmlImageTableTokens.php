@@ -40,6 +40,11 @@ final class HtmlImageTableTokens
      */
     private array $stack = [];
 
+    /**
+     * @var array<string, int>
+     */
+    private array $tagCounts = [];
+
     private int $tableCount = 0;
 
     private int $foreignCount = 0;
@@ -56,6 +61,7 @@ final class HtmlImageTableTokens
     public function normalize(string $html): string
     {
         $this->stack = [];
+        $this->tagCounts = [];
         $this->tableCount = 0;
         $this->foreignCount = 0;
         $this->integrationCount = 0;
@@ -119,6 +125,9 @@ final class HtmlImageTableTokens
 
     private function close(string $tag): void
     {
+        if (!isset($this->tagCounts[$tag])) {
+            return;
+        }
         if ($this->inForeign() && in_array($tag, ['table', 'tbody', 'thead', 'tfoot', 'tr', 'td', 'th', 'caption', 'colgroup'], true)) {
             return;
         }
@@ -127,8 +136,9 @@ final class HtmlImageTableTokens
                 return;
             }
             if (
-                $this->foreignCount > 0 && $tag !== 'foreignobject'
+                $this->foreignCount > 0
                 && in_array($this->stack[$i], ['svg', 'math'], true) && $this->stack[$i] !== $tag
+                && !($tag === 'foreignobject' && $this->stack[$i] === 'math' && $this->integrationCount > 0)
             ) {
                 return;
             }
@@ -201,12 +211,16 @@ final class HtmlImageTableTokens
             ++$this->integrationCount;
         }
         $this->stack[] = $tag;
+        $this->tagCounts[$tag] = ($this->tagCounts[$tag] ?? 0) + 1;
     }
 
     private function popThrough(int $index): void
     {
         for ($size = count($this->stack); $size > $index; --$size) {
             $tag = array_pop($this->stack);
+            if (--$this->tagCounts[$tag] === 0) {
+                unset($this->tagCounts[$tag]);
+            }
             if ($tag === 'table') {
                 --$this->tableCount;
             }
