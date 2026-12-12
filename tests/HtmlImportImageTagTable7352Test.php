@@ -645,6 +645,13 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html)->source);
     }
 
+    public function testSvgEndClosesNestedForeignIntegrationBeforeImage(): void
+    {
+        $html = '<table><svg><svg><math><title></svg><image src=b alt=k></svg></table>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+        self::assertStringNotContainsString('![k](b)', HtmlImporter::import($html, ['rawHtml' => true])->source);
+    }
+
     public function testIgnoredCaptionEndKeepsMathContext(): void
     {
         $html = '<table><caption><td><math></caption><image src=new alt=k>';

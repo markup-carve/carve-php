@@ -218,7 +218,7 @@ final class HtmlImageTableTokens
             return;
         }
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
-            if (($tag === 'math' || $tag === 'svg') && $i < count($this->stack) - 1 && $this->isIntegrationTag($this->stack[$i])) {
+            if ($tag === 'math' && $i < count($this->stack) - 1 && $this->isIntegrationTag($this->stack[$i])) {
                 return;
             }
             if ($this->stack[$i] === 'table' && !in_array($tag, ['table', 'foreignobject', 'svg', 'math'], true)) {
@@ -227,6 +227,7 @@ final class HtmlImageTableTokens
             if (
                 $this->foreignCount > 0 && !in_array($tag, ['template', 'table', 'td', 'th', 'caption', 'colgroup'], true)
                 && in_array($this->stack[$i], ['svg', 'math'], true) && $this->stack[$i] !== $tag
+                && $tag !== 'svg'
                 && !($tag === 'foreignobject' && $target !== null && in_array($target, $this->integrationPositions, true))
                 && !$this->fosteredHtmlClose($tag, $target, $table)
             ) {
