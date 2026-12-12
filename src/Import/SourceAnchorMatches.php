@@ -166,18 +166,35 @@ final class SourceAnchorMatches
             $origin = $active->top();
             $parent = $clone['node']->parent;
             $end = $origin['end'];
-            foreach ($this->detachedCloses[$clone['node']->tag()] ?? [] as $close) {
-                if ($close['start'] >= $position) {
-                    $end = $close['end'];
-
-                    break;
-                }
+            $close = $this->firstDetachedClose($clone['node']->tag(), $position);
+            if ($close !== null) {
+                $end = $close['end'];
             }
             $this->reports[spl_object_id($clone['node'])] = $parent !== null
                 && $parent->sourceStart > $origin['start'] && $parent->sourceEnd >= $position
                 ? ['start' => $parent->sourceStart, 'end' => $parent->sourceEnd]
                 : ['start' => $origin['start'], 'end' => $end];
         }
+    }
+
+    /**
+     * @return array{start: int, end: int}|null
+     */
+    private function firstDetachedClose(string $tag, int $position): ?array
+    {
+        $closes = $this->detachedCloses[$tag] ?? [];
+        $left = 0;
+        $right = count($closes);
+        while ($left < $right) {
+            $middle = intdiv($left + $right, 2);
+            if ($closes[$middle]['start'] < $position) {
+                $left = $middle + 1;
+            } else {
+                $right = $middle;
+            }
+        }
+
+        return $closes[$left] ?? null;
     }
 
     /**
