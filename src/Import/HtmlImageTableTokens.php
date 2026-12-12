@@ -231,7 +231,7 @@ final class HtmlImageTableTokens
                 return;
             }
             if (
-                $this->foreignCount > 0 && !in_array($tag, ['template', 'table', 'td', 'th', 'caption', 'colgroup'], true)
+                $this->foreignCount > 0 && !in_array($tag, ['template', 'table', 'td', 'th', 'caption'], true)
                 && in_array($this->stack[$i], ['svg', 'math'], true) && $this->stack[$i] !== $tag
                 && $tag !== 'svg'
                 && !($tag === 'foreignobject' && $target !== null && in_array($target, $this->integrationPositions, true))

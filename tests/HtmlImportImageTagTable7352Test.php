@@ -675,6 +675,12 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         }
     }
 
+    public function testColgroupEndInsideMathDoesNotExposeForeignImage(): void
+    {
+        $html = '<table><colgroup><math></colgroup><image src=x alt=y>';
+        self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
+    }
+
     public function testIgnoredCaptionEndKeepsMathContext(): void
     {
         $html = '<table><caption><td><math></caption><image src=new alt=k>';
