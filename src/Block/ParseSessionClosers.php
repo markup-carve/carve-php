@@ -94,7 +94,7 @@ trait ParseSessionClosers
         if ($run >= 3) {
             $comment = new Frame(Frame::COMMENT_BLOCK, $j);
             $comment->level = $run;
-            $comment->indent = $c - $this->col;
+            $comment->openCol = $c - $this->base;
             $comment->end = $this->le;
             $text = $j + $run + strspn($s, " \t", $j + $run, $end - $j - $run);
             if ($text < $end) {
@@ -129,8 +129,12 @@ trait ParseSessionClosers
             $f->lineComment = null;
         } else {
             // C2-B-029, C2-B-123: the comment body is stripped by at most its opener's indent.
-            if ($comment->indent > 0) {
-                $this->stripTo($this->col - $this->base + $comment->indent);
+            if ($this->stripI >= 0 && $this->col - $this->base > $comment->openCol) {
+                $this->i = $this->stripI;
+                $this->col = $this->stripCol;
+            }
+            if ($comment->openCol > 0) {
+                $this->stripTo($comment->openCol);
             }
             $comment->spans[] = $this->i;
             $comment->spans[] = $this->le;

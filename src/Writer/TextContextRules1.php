@@ -533,7 +533,10 @@ trait TextContextRules1
         $escaped = $inventory->escaped;
         // C2-W-088: where the bare text pairs the runs otherwise than the verbatim nodes, its parse holds a code span
         // the tree does not, which reports the kind: every first tick of a text run takes the backslash.
-        if ($inventory->gluedSeen && !$c->tickReportedOnly && Text::barePairsOtherwise($flat, $atoms, $shielded)) {
+        if (
+            $inventory->gluedSeen && !$inventory->prefixGluedSeen && !$c->tickReportedOnly
+            && Text::barePairsOtherwise($flat, $atoms, $shielded)
+        ) {
             $escaped += array_fill_keys($firsts, true);
             $this->tickKindRounds++;
         }

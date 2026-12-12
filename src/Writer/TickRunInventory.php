@@ -28,6 +28,8 @@ final class TickRunInventory
 
     public bool $gluedSeen = false;
 
+    public bool $prefixGluedSeen = false;
+
     /**
      * @param string $flat
      * @param array<int, array{string, int}> $owners
@@ -74,22 +76,26 @@ final class TickRunInventory
     }
 
     /**
-     * C2-W-125 case six: a text tick glued behind a verbatim closer always takes a backslash.
+     * A text tick glued to a verbatim fence takes a backslash. The text may end at an opener or start behind a closer.
      *
      * @param int $at
      * @param int $length
-     * @param array<int, array{string, int}> $owned
+     * @param non-empty-array<int, array{string, int}> $owned
      */
     private function gluedTick(int $at, int $length, array $owned): bool
     {
-        if (isset($this->owners[$at]) || array_key_last($owned) !== $at + $length - 1) {
-            return false;
-        }
         $first = array_key_first($owned);
-        if (!is_int($first)) {
+        $last = array_key_last($owned);
+        if ($first === $at && $last === $at + count($owned) - 1) {
+            // Text before the fixed opener must not lengthen its fence.
+            $this->escaped[$last] = true;
+            $this->prefixGluedSeen = true;
+        } elseif ($last === $at + $length - 1) {
+            // Text behind the fixed closer must not lengthen its fence.
+            $this->escaped[$first] = true;
+        } else {
             return false;
         }
-        $this->escaped[$first] = true;
         $this->gluedSeen = true;
 
         return true;

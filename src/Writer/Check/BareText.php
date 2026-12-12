@@ -33,6 +33,15 @@ final class BareText
      */
     public array $gluedBefore = [];
 
+    /**
+     * @var array<int, true> The final text tick before an opening code fence, by byte offset in `text`.
+     */
+    public array $prefixOffsets = [];
+
+    public bool $gluedAfter = false;
+
+    public bool $hasOtherInline = false;
+
     public bool $glued = false;
 
     public function add(string $spelled, bool $fromText): void
