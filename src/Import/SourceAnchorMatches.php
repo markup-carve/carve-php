@@ -92,8 +92,10 @@ final class SourceAnchorMatches
     {
         foreach ($this->originalAnchors as $id => $original) {
             $at = $original['node']->sourceEnd;
-            if ($at >= 0 && $at < $original['end'] && substr($html, $at, 2) !== '</'
-                && $original['node']->parent?->tag() !== 'p') {
+            if (
+                $at >= 0 && $at < $original['end'] && substr($html, $at, 2) !== '</'
+                && $original['node']->parent?->tag() !== 'p'
+            ) {
                 $this->reports[$id] = ['start' => $original['start'], 'end' => $original['end']];
             }
         }
