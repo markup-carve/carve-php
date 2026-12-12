@@ -516,6 +516,9 @@ trait WriteCheckInitialization
      */
     private function stablePlainParagraph(Node $tree, string $source): bool
     {
+        if (str_contains($source, '\\{')) {
+            return false;
+        }
         $blocks = $this->nodeRead->childList($tree);
         if (count($blocks) !== 1 || !$this->nodeRead->is($blocks[0], NodeType::Paragraph)) {
             return false;
