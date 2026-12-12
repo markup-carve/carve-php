@@ -35,6 +35,16 @@ final class DjotTightListDiv6504Test extends TestCase
             "- ::: w\n  a\n  :::\n\n- b\n",
             "- ::: w\n  a\n  :::\n\n- b\n",
         ];
+
+        yield 'raw inline becomes a raw block' => [
+            "- ::: w\n  `x`{=html}\n  :::\n",
+            "- ::: w\n  ```=html\n  <span>x</span>\n  ```\n  :::\n",
+        ];
+
+        yield 'quoted div paragraphs also join' => [
+            "- > ::: w\n  > a\n  >\n  > b\n  > :::\n",
+            "- > ::: w\n  > a\n  > b\n  > :::\n",
+        ];
     }
 
     #[DataProvider('cases')]
