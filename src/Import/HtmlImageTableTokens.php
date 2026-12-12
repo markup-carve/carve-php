@@ -161,7 +161,7 @@ final class HtmlImageTableTokens
 
     private function fontBreakout(string $source): bool
     {
-        $pattern = '/[ \t\n\f\r]+([a-z][a-z0-9:-]*)'
+        $pattern = '/(?:[ \t\n\f\r]+|\/)([a-z][a-z0-9:-]*)'
             . '(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"[^"]*"|\'[^\']*\'|[^ \t\n\f\r>]*))?/i';
         preg_match_all($pattern, $source, $matches);
         foreach ($matches[1] as $name) {
@@ -184,8 +184,9 @@ final class HtmlImageTableTokens
             $lower = strtolower($token);
             if ($lower === '<!--' && !$doubleEscaped) {
                 $escaped = true;
-            } elseif ($lower === '-->' && !$doubleEscaped) {
+            } elseif ($lower === '-->') {
                 $escaped = false;
+                $doubleEscaped = false;
             } elseif (str_starts_with($lower, '<script') && $escaped) {
                 $doubleEscaped = true;
             } elseif (str_starts_with($lower, '</script')) {
