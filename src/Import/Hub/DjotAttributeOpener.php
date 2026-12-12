@@ -75,7 +75,7 @@ final class DjotAttributeOpener
         for ($at = 1; $at < $length; $at++) {
             $char = $line[$at];
             if ($state === 'id' && $char === '%') {
-                return self::refusedRunEnd($line, $at);
+                return $this->refusedRunEnd($line, $at);
             }
             $state = self::step($state, $char);
             if ($state === 'fail' || $state === 'done') {
@@ -86,7 +86,7 @@ final class DjotAttributeOpener
         return null;
     }
 
-    private static function refusedRunEnd(string $line, int $from): int
+    private function refusedRunEnd(string $line, int $from): int
     {
         $quoted = false;
         $escaped = false;
