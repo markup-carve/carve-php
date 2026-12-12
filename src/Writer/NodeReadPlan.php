@@ -41,7 +41,7 @@ trait NodeReadPlan
     public function nodeLists(Node $node): array
     {
         $lists = [];
-        foreach ((array)$node as $name => $value) {
+        foreach (get_object_vars($node) as $name => $value) {
             if (
                 !is_string($name) || isset(self::NOT_NODE_LISTS[$name]) || !is_array($value) || !array_is_list($value)
                 || ($value !== [] && !is_array($value[0]) && !$value[0] instanceof Node)

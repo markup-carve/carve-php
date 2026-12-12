@@ -9,7 +9,6 @@ use MarkupCarve\Carve\Block\OwnLines;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\HeadingIds;
-use WeakMap;
 use function is_string;
 
 /**
@@ -20,27 +19,6 @@ use function is_string;
  */
 final class TypedSources
 {
-    /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Json\ParseOrigin>|null
-     */
-    private static ?WeakMap $sources = null;
-
-    /**
-     * The engine tree a document of `parse()` was read from. It keeps facts the AST JSON does not carry, such as the
-     * include file a reference's definition came from.
-     *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Node>|null
-     */
-    private static ?WeakMap $engineTrees = null;
-
-    /**
-     * The heading id value an engine tree was resolved with, for a document read from it without its parse: an export
-     * that infers the value from the ids takes it when the ids fit several values (C2-H-131).
-     *
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, \MarkupCarve\Carve\Option\HeadingIds>|null
-     */
-    private static ?WeakMap $resolvedHeadingIds = null;
-
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $doc
      * @param string|null $source
@@ -63,19 +41,26 @@ final class TypedSources
         ?OwnLines $ownLines = null,
         ?array $quotes = null,
     ): void {
-        self::$sources ??= new WeakMap();
-        self::$sources[$doc] = new ParseOrigin($source, $headingIds, $includes, $snippets, $includeSources, $rendered, $ownLines, $quotes);
+        $doc->context()->origin = new ParseOrigin(
+            $source,
+            $headingIds,
+            $includes,
+            $snippets,
+            $includeSources,
+            $rendered,
+            $ownLines,
+            $quotes,
+        );
     }
 
     public static function rememberResolvedHeadingIds(Document $doc, HeadingIds $headingIds): void
     {
-        self::$resolvedHeadingIds ??= new WeakMap();
-        self::$resolvedHeadingIds[$doc] = $headingIds;
+        $doc->context()->resolvedHeadingIds = $headingIds;
     }
 
     public static function resolvedHeadingIds(Document $doc): ?HeadingIds
     {
-        return self::$resolvedHeadingIds[$doc] ?? null;
+        return $doc->context()->resolvedHeadingIds;
     }
 
     /**
@@ -84,7 +69,7 @@ final class TypedSources
      */
     public static function origin(Document $doc): ?ParseOrigin
     {
-        return self::$sources !== null && isset(self::$sources[$doc]) ? self::$sources[$doc] : null;
+        return $doc->context()->origin;
     }
 
     /**
@@ -92,9 +77,10 @@ final class TypedSources
      */
     public static function internal(Document $doc): Node
     {
-        if (self::$engineTrees !== null && isset(self::$engineTrees[$doc])) {
-            return self::$engineTrees[$doc];
+        if ($doc->context()->engineTree !== null) {
+            return $doc->context()->engineTree;
         }
+
         $node = TypedTree::toInternal($doc);
         $origin = self::origin($doc);
         if ($origin?->ownLines !== null) {
@@ -106,11 +92,10 @@ final class TypedSources
         if ($source === null) {
             return $node;
         }
+
         // The engine copies a tree with a source before it changes anything, so the readonly document's engine form
         // can serve every later call; a tree without one is read, which takes its packed positions.
-        self::$engineTrees ??= new WeakMap();
-
-        return self::$engineTrees[$doc] = Engine::rememberSource($node, $source);
+        return $doc->context()->engineTree = Engine::rememberSource($node, $source);
     }
 
     /**
@@ -141,8 +126,7 @@ final class TypedSources
         $typed = TypedTree::fromInternal($doc, $source);
         if ($source !== null) {
             self::remember($typed, $source, $headingIds, $headingIds !== null, $snippets, rendered: $rendered);
-            self::$engineTrees ??= new WeakMap();
-            self::$engineTrees[$typed] = Engine::rememberSource($doc, $source);
+            $typed->context()->engineTree = Engine::rememberSource($doc, $source);
         }
 
         return $typed;

@@ -182,7 +182,7 @@ final readonly class NodeJson
      */
     public function node(Node $node): array
     {
-        $fields = (array)$node;
+        $fields = get_object_vars($node);
         $out = ['type' => $node->type()->value];
         foreach ($fields as $key => $item) {
             if ($item === null || $key === 'children' || $key === 'pos' || ($item === [] && isset(TreeEncoder::OMIT_EMPTY[$key]))) {

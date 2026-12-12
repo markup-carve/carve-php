@@ -93,11 +93,11 @@ final class DiffNodeKeys
 
     private function nodeText(Node $node, bool $deep): string
     {
-        // Generated nodes hold public properties only, so the cast keys them by name.
+        // Only public schema fields are read; internal document context stays private.
         $type = $node->type()->value;
         $out = 'N' . $type . '{';
         $text = !$deep && $node instanceof Text;
-        $fields = (array)$node;
+        $fields = get_object_vars($node);
         $results = Tables::AST_RESULTS[$type] ?? null;
         $keyed = $results !== null && ($fields['key'] ?? null) !== null;
         foreach ($fields as $name => $value) {

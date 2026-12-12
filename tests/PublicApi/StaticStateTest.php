@@ -57,9 +57,6 @@ final class StaticStateTest extends TestCase
         // Weak side tables of a result or node; D4 moves the parse origin onto the document.
         'HtmlImporter::$losses',
         'Notes::$generated',
-        'TypedSources::$engineTrees',
-        'TypedSources::$resolvedHeadingIds',
-        'TypedSources::$sources',
     ];
 
     public function testJsonImportAndCliHoldStaticStateOnlyOnTheLists(): void

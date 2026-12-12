@@ -40,7 +40,7 @@ trait NodeReadEdit
      */
     public function with(Node $node, array $fields): Node
     {
-        return new ($node::class)(...array_merge((array)$node, $fields));
+        return new ($node::class)(...array_merge(get_object_vars($node), $fields));
     }
 
     /**

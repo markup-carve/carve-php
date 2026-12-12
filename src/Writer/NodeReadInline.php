@@ -103,7 +103,7 @@ trait NodeReadInline
             return str_contains($node->value, $mark) || str_contains($node->lang ?? '', $mark)
                 || str_contains($node->id ?? '', $mark) || str_contains($node->dir->value ?? '', $mark);
         }
-        foreach ((array)$node as $key => $value) {
+        foreach (get_object_vars($node) as $key => $value) {
             if ($key === $skip || $value === null) {
                 continue;
             }

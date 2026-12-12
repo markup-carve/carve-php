@@ -61,7 +61,7 @@ trait NodeReadWrite
 
     /**
      * The properties of a node class whose declared type admits a node, a list or extension slots, in declaration
-     * order: the fields a walk over `(array)$node` reaches a node through.
+     * order: the fields a walk over `get_object_vars($node)` reaches a node through.
      *
      * @return array<int, string>
      */

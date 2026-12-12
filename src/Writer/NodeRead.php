@@ -242,8 +242,8 @@ final class NodeRead
      */
     public function scalarOnly(Node $node): bool
     {
-        // Generated nodes hold public properties only, so the cast keys them by name, without access checks.
-        foreach ((array)$node as $field) {
+        // Only the public schema fields are read; internal document context stays private.
+        foreach (get_object_vars($node) as $field) {
             if (is_array($field) || (is_object($field) && !$field instanceof BackedEnum)) {
                 return false;
             }
@@ -300,8 +300,8 @@ final class NodeRead
      */
     public function fields(object|array $node): array
     {
-        // Generated nodes and value objects hold public properties only, so the cast keys them by name.
-        $fields = is_array($node) ? $node : (array)$node;
+        // Only public schema fields are read; internal document context stays private.
+        $fields = is_array($node) ? $node : get_object_vars($node);
         foreach ($fields as $name => $value) {
             if ($value instanceof BackedEnum) {
                 $fields[$name] = $value->value;

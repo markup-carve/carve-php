@@ -383,6 +383,9 @@ PHP
         }
         $code = $this->header($namespace) . $this->pendingSurfaceDoc() . "final readonly class $name$extends$interfaces\n{\n";
         $code .= implode('', $this->classConstants);
+        if ($name === 'Document' && $typeBody !== null) {
+            $code .= "    private \\MarkupCarve\\Carve\\Json\\DocumentContext \$context;\n\n";
+        }
         $code = $this->classProperties($code, $fields, $typeBody, $fixedKind);
         [$code, $methods] = $this->classConstructor($code, $name, $schema, $fields, $typeBody, $fixedKind);
 
@@ -435,6 +438,9 @@ PHP
                 . "            throw new \\MarkupCarve\\Carve\\Ast\\CarveNodeError(self::class, '', 'At least one field is required');\n        }\n";
         }
         [$code, $methods] = $this->constructorAssignments($code, $fields, $typeBody, $fixedKind);
+        if ($name === 'Document' && $typeBody !== null) {
+            $code .= "        \$this->context = new \\MarkupCarve\\Carve\\Json\\DocumentContext();\n";
+        }
         if ($name === 'InlineExtension') {
             $code .= "        \$slots?->assertInline();\n";
         } elseif ($name === 'BlockExtension') {
@@ -495,6 +501,9 @@ PHP
     private function classMethods(
         string $code, array $fields, array $methods, ?string $typeBody, bool $attributed, ?string $fixedKind,
     ): string {
+        if ($typeBody !== null && str_contains($code, 'private \\MarkupCarve\\Carve\\Json\\DocumentContext $context;')) {
+            $code .= "\n    /** @internal */\n    public function context(): \\MarkupCarve\\Carve\\Json\\DocumentContext\n    {\n        return \$this->context;\n    }\n";
+        }
         if ($typeBody !== null) {
             $code .= "\n    public function type(): \\MarkupCarve\\Carve\\Ast\\NodeType\n    {\n        $typeBody\n    }\n";
         }

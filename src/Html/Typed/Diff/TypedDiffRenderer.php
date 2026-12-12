@@ -164,8 +164,8 @@ final class TypedDiffRenderer
      */
     public function children(Node $node): ?array
     {
-        // Generated nodes hold public properties only, so the cast keys them by name.
-        $children = ((array)$node)['children'] ?? null;
+        // Only public schema fields are read; internal document context stays private.
+        $children = get_object_vars($node)['children'] ?? null;
         if (!is_array($children)) {
             return null;
         }

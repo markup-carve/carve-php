@@ -165,8 +165,8 @@ final class ReadonlyInput
      */
     private function node(Node|BlockContent|InlineContent $node, bool $withChildren = true): array
     {
-        // Generated nodes hold public properties only, so the cast keys them by name, without access checks.
-        $fields = (array)$node;
+        // Only the public schema fields are read; internal document context stays private.
+        $fields = get_object_vars($node);
         $title = isset($fields['title']) ? $this->value($fields['title']) : null;
         $children = $withChildren && is_array($fields['children'] ?? null) ? $this->list($fields['children']) : null;
         $out = ['type' => $this->kinds ? $node->type() : $node->type()->value];
