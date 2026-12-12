@@ -28,6 +28,11 @@ final class HtmlImportQuoteCertificateTest extends TestCase
             "{_\\==_} \\\"x\\\"\n",
         ];
 
+        yield 'underline operator beside quotes' => [
+            '<p><u>a=b</u> "x"</p>',
+            "{_a\\=b_} \\\"x\\\"\n",
+        ];
+
         yield 'table' => [
             '<table><tr><th>Title</th></tr><tr><td>The "Library" command</td></tr></table>',
             "|= Title |\n| The \\\"Library\\\" command |\n",
