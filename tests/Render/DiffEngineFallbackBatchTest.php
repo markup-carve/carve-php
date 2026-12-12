@@ -100,6 +100,17 @@ final class DiffEngineFallbackBatchTest extends TestCase
         self::assertStringNotContainsString('aria-label="a t b"', $diff);
     }
 
+    public function testProfileDiffAcceptsExtensionOptions(): void
+    {
+        $old = TypedSources::internal(Carve::parse("x\n"));
+        $next = TypedSources::internal(Carve::parse("::: note \"t\"\nb\n:::\n"));
+
+        self::assertSame(
+            Engine::renderDiff($old, $next, ['profile' => 'comment']),
+            Engine::renderDiff($old, $next, ['profile' => 'comment', 'extensions' => []]),
+        );
+    }
+
     public function testAnUnchangedMultiblockDescriptionKeepsItsIndent(): void
     {
         $before = ":: old\n: d\n\n  ```\n  x\n  ```\n";

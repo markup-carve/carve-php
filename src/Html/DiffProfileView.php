@@ -31,7 +31,7 @@ final readonly class DiffProfileView
      */
     public static function of(Node $view, array $options): array
     {
-        $opts = EngineOptions::from($options, ['render']);
+        $opts = EngineOptions::from($options, ['parse', 'resolve', 'render']);
         $profile = new Profile($opts->profile, new RenderLog(), $opts);
         $profile->measure($view);
         $profile->renderState = new RenderState($view, $opts, $profile);
