@@ -713,9 +713,9 @@ final class Finisher
     {
         $t = $this->t;
         $rest = $te - $j;
-        $arrow = $this->arrow($j, $te);
+        $arrow = ArrowRuns::match($t, $j, $te);
         if ($arrow !== null) {
-            return [$arrow];
+            return [[$arrow[0]->value, $arrow[1]]];
         }
         foreach (Tables::SMART_RUNS_BY_FIRST[$t[$j]] ?? [] as $src) {
             $len = strlen($src);
@@ -734,34 +734,6 @@ final class Finisher
         $len = strspn($t, '-', $j, $rest);
 
         return $len < 2 ? [] : self::dashes($len);
-    }
-
-    /**
-     * C2-I-115: claim the whole homogeneous run before dash allocation.
-     *
-     * @return array{0: string, 1: int}|null
-     */
-    private function arrow(int $at, int $end): ?array
-    {
-        $first = $this->t[$at];
-        if ($first !== '<' && $first !== '-' && $first !== '=') {
-            return null;
-        }
-        $left = $first === '<';
-        $runAt = $at + ($left ? 1 : 0);
-        $mark = $this->t[$runAt] ?? '';
-        if ($mark !== '-' && $mark !== '=') {
-            return null;
-        }
-        $count = strspn($this->t, $mark, $runAt, $end - $runAt);
-        $right = $runAt + $count < $end && $this->t[$runAt + $count] === '>';
-        $length = $count + ($left ? 1 : 0) + ($right ? 1 : 0);
-        if ($length < 3 || (!$left && !$right)) {
-            return null;
-        }
-        $kind = $left ? ($right ? 'left_right' : 'leftwards') : 'rightwards';
-
-        return [$kind . ($mark === '=' ? '_double_arrow' : '_arrow'), $length];
     }
 
     /**

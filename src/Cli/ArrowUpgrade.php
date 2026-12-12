@@ -41,7 +41,7 @@ final class ArrowUpgrade
      * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
      * @param \MarkupCarve\Carve\Ast\ChildSlot $slot
      *
-     * @return list<\MarkupCarve\Carve\Cli\Node>
+     * @return list<\MarkupCarve\Carve\Ast\Node>
      */
     private function nodes(array $nodes, ChildSlot $slot): array
     {

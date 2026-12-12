@@ -46,6 +46,9 @@ trait WriteAuthoredReferences
         if (!$tree instanceof Document) {
             throw new InvalidArgumentException('Writer input must be a document');
         }
+        if ($this->parsedSource === null) {
+            $tree = CanonicalArrows::document($tree);
+        }
         // A minimal empty document has no nodes or root fields to audit, and needs only C2-W-022's final line feed.
         if (
             $layout === null && $options === [] && $tree->children === []

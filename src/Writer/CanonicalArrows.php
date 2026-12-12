@@ -37,7 +37,7 @@ final class CanonicalArrows
      * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
      * @param \MarkupCarve\Carve\Ast\ChildSlot $slot
      *
-     * @return list<\MarkupCarve\Carve\Writer\Node>
+     * @return list<\MarkupCarve\Carve\Ast\Node>
      */
     private static function nodes(array $nodes, ChildSlot $slot): array
     {

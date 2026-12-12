@@ -24,4 +24,14 @@ final class ArrowRunRulingTest extends TestCase
             Carve::format($source),
         );
     }
+
+    public function testArrowTreesDecodeAndWrite(): void
+    {
+        foreach (['<->' => '<-->', '--->' => '-->', '<==>' => '<==>', '<=>' => '<==>'] as $source => $canonical) {
+            $tree = Carve::parse($source);
+            self::assertSame($canonical . "\n", Carve::write($tree), $source);
+            $decoded = Carve::decodeTree(Carve::encodeTree($tree));
+            self::assertSame($canonical . "\n", Carve::write($decoded), $source);
+        }
+    }
 }
