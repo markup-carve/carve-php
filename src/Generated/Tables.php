@@ -338,7 +338,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => '5737f885c84e47d782330284e22ed73221749b01',
+        'commit' => '2b1056b71d262156d08ab9712144fbd5cfe98203',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -671,7 +671,7 @@ final class Tables
             'leftwards_double_arrow',
             '⇐',
         ],
-        '<=>' => [
+        '<==>' => [
             'left_right_double_arrow',
             '⇔',
         ],
@@ -714,7 +714,7 @@ final class Tables
         'left_right_arrow' => '<-->',
         'less_than_or_equal' => '<=',
         'leftwards_double_arrow' => '<==',
-        'left_right_double_arrow' => '<=>',
+        'left_right_double_arrow' => '<==>',
         'rightwards_double_arrow' => '==>',
         'greater_than_or_equal' => '>=',
     ];
@@ -4264,9 +4264,9 @@ final class Tables
         ],
         '<' => [
             '<-->',
+            '<==>',
             '<--',
             '<==',
-            '<=>',
             '<=',
         ],
         '=' => [

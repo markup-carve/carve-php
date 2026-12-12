@@ -45,4 +45,13 @@ final class ArrowRunRulingTest extends TestCase
         $this->expectException(CarveTreeError::class);
         Carve::decodeTree($noncanonical);
     }
+
+    public function testLegacyTreeMigrationUsesCanonicalDoubleArrowSource(): void
+    {
+        $legacy = '{"type":"document","astVersion":"1.2","children":[{"type":"paragraph",'
+            . '"children":[{"type":"smart_punctuation","kind":"left_right_double_arrow","value":"⇔"}]}]}';
+        $migrated = Carve::migrateTree($legacy)->tree;
+
+        self::assertStringContainsString('"source":"<==>"', Carve::encodeTree($migrated));
+    }
 }
