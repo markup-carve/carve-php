@@ -5,8 +5,22 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\HardBreak;
-use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Emphasis;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Strong;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\Ast\Node\TableHead;
+use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -18,6 +32,20 @@ use MarkupCarve\Carve\Layout\Layout;
  */
 trait WriteGeneratedCertificate
 {
+    /**
+     * The closed grammar of generated nodes with no structural slots beyond children and table columns.
+     *
+     * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, true>
+     */
+    private const PLAIN_GENERATED_NODES = [
+        Document::class => true, Paragraph::class => true, Heading::class => true,
+        ListNode::class => true, ListItem::class => true, CodeBlock::class => true,
+        Table::class => true, TableColumn::class => true, TableHead::class => true,
+        TableBody::class => true, TableRow::class => true, TableCell::class => true,
+        CellParagraph::class => true, Text::class => true, Code::class => true,
+        Strong::class => true, Emphasis::class => true,
+    ];
+
     /**
      * A lossless local source whose escape ownership is decided can be checked once, instead of doing the full repair.
      * Supplied trees keep the ordinary procedure.
@@ -69,40 +97,37 @@ trait WriteGeneratedCertificate
      */
     private function hasPlainGeneratedText(Node $node): bool
     {
-        if ($node instanceof SoftBreak || $node instanceof HardBreak) {
-            return false;
-        }
         if (
-            $node instanceof Text && (
-            preg_match('/[{}\[\]`^\\\\\/*~%#|<>!\r\n]/u', $node->value) === 1
-            || preg_match('/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/u', $node->value) === 1
-            || $this->hasUnsafeGeneratedPlus($node->value)
-            || str_contains($node->value, '--')
-            || (str_contains($node->value, ':::') && substr_count($node->value, ':') > 3)
-            || preg_match('/\A(?:[-*] |\d+[.)] )/', $node->value) === 1
-            )
+            !isset(self::PLAIN_GENERATED_NODES[$node::class]) || ($node->metadata ?? null) !== null
+            || ($node->caption ?? null) !== null || ($node->title ?? null) !== null
         ) {
             return false;
         }
-        $lists = $this->nodeRead->nodeLists($node);
-        foreach ($this->nodeRead->walkedFields($node) as $field => $value) {
-            if ($value instanceof Node && !$this->hasPlainGeneratedText($value)) {
+        if ($node instanceof Text && $this->unsafeGeneratedText($node->value)) {
+            return false;
+        }
+        foreach ($node->children ?? [] as $child) {
+            if (!$this->hasPlainGeneratedText($child)) {
                 return false;
             }
-            if (!is_array($value)) {
-                continue;
-            }
-            if (!isset($lists[$field]) || count($lists[$field]) !== count($value)) {
+        }
+        foreach ($node->columns ?? [] as $column) {
+            if (!$this->hasPlainGeneratedText($column)) {
                 return false;
-            }
-            foreach ($lists[$field] as $child) {
-                if (!$this->hasPlainGeneratedText($child)) {
-                    return false;
-                }
             }
         }
 
         return true;
+    }
+
+    private function unsafeGeneratedText(string $value): bool
+    {
+        return preg_match('/[{}\[\]`^\\\\\/*~%#|<>!\r\n]/u', $value) === 1
+            || preg_match('/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/u', $value) === 1
+            || $this->hasUnsafeGeneratedPlus($value)
+            || str_contains($value, '--')
+            || (str_contains($value, ':::') && substr_count($value, ':') > 3)
+            || preg_match('/\A(?:[-*] |\d+[.)] )/', $value) === 1;
     }
 
     /**
