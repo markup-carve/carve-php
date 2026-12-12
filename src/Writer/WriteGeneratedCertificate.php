@@ -69,6 +69,7 @@ trait WriteGeneratedCertificate
             $node instanceof Text && (
             preg_match('/[{}\[\]`^\\\\\/*~%#|<>!\r\n]/u', $node->value) === 1
             || preg_match('/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/u', $node->value) === 1
+            || $this->hasUnsafeGeneratedPlus($node->value)
             )
         ) {
             return false;
@@ -92,5 +93,14 @@ trait WriteGeneratedCertificate
         }
 
         return true;
+    }
+
+    /**
+     * A plus between words or numbers cannot start a pair or a block; every other plus uses repair.
+     */
+    private function hasUnsafeGeneratedPlus(string $value): bool
+    {
+        return str_contains($value, '+')
+            && str_contains(preg_replace('/[A-Za-z0-9] ?\+ ?[A-Za-z0-9]/', '', $value) ?? $value, '+');
     }
 }

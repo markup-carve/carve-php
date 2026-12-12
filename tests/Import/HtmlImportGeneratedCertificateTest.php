@@ -33,6 +33,11 @@ final class HtmlImportGeneratedCertificateTest extends TestCase
             "<ul><li>{}\n- x</li></ul>",
             "- \\{}\n  \\- x\n",
         ];
+
+        yield 'paired plus' => [
+            '<p><del>+</del></p>',
+            "{-+-}\n",
+        ];
     }
 
     #[DataProvider('sources')]
