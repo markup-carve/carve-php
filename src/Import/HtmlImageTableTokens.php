@@ -136,6 +136,11 @@ final class HtmlImageTableTokens
 
             return;
         }
+        if (in_array($tag, ['tbody', 'thead', 'tfoot'], true) && !isset($this->tagCounts[$tag])) {
+            $this->closeFosteredSection($tag);
+
+            return;
+        }
         if (!isset($this->tagCounts[$tag])) {
             return;
         }
@@ -143,6 +148,9 @@ final class HtmlImageTableTokens
             return;
         }
         for ($i = count($this->stack) - 1; $i >= 0; --$i) {
+            if (($tag === 'math' || $tag === 'svg') && $i < count($this->stack) - 1 && $this->isIntegrationTag($this->stack[$i])) {
+                return;
+            }
             if ($this->stack[$i] === 'table' && !in_array($tag, ['table', 'foreignobject', 'svg', 'math'], true)) {
                 return;
             }
