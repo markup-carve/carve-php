@@ -48,9 +48,10 @@ trait BlocksRules2
     /**
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
-    private const KINDS_PARAGRAPH_HEADING_TABLE = [
+    private const KINDS_PARAGRAPH_HEADING_DEFINITION_TERM_TABLE = [
         NodeType::Paragraph,
         NodeType::Heading,
+        NodeType::DefinitionTerm,
         NodeType::Table,
     ];
 
@@ -183,7 +184,7 @@ trait BlocksRules2
     {
         $read = $this->w->read;
         $type = $read->kind($node);
-        if (in_array($type, self::KINDS_PARAGRAPH_HEADING_TABLE, true) || $this->hasCaption($node)) {
+        if (in_array($type, self::KINDS_PARAGRAPH_HEADING_DEFINITION_TERM_TABLE, true) || $this->hasCaption($node)) {
             return true;
         }
         if (!in_array($type, self::LAZY, true)) {

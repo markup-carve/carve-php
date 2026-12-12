@@ -94,6 +94,16 @@ final class MetadataBlockTest extends TestCase
     }
 
     /**
+     * A standalone comment still needs a blank line below a term (C2-B-234).
+     */
+    public function testTermAndStandaloneCommentStaySeparate(): void
+    {
+        $source = ":: t\n\n%% c\n";
+
+        self::assertSame($source, Carve::format($source));
+    }
+
+    /**
      * C2-W-154 (ruling on carve#6389): the first line is indented by one space instead of a loss report.
      */
     public function testAnEmDashBeforeAFormatNameIsIndented(): void
