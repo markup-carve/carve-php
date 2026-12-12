@@ -20,6 +20,12 @@ final class DjotImageAltSource6594Test extends TestCase
         yield 'ellipsis' => ["# wait...\n\n![wait...][]", "= wait…\n\n![wait...](#wait)\n"];
         yield 'mixed dash spellings' => ["# a -- b – c\n\n![a -- b – c][]", "= a – b – c\n\n![a -- b – c](#a-b-c)\n"];
         yield 'nested label' => ['![*a--b*](/u)', "![a--b](/u)\n"];
+
+        yield 'nested image with note' => [
+            "![-- – ![x[^n]](v)](u)\n\n[^n]: Note\n",
+            "![-- – x](u)\n\n[^n]: Note\n",
+        ];
+
         yield 'empty heading id' => ["#\n\n{id=\"\"}\n# T\n\n[t][T]", "= T\n\n[t](#T)\n"];
     }
 

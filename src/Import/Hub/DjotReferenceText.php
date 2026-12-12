@@ -94,10 +94,14 @@ final class DjotReferenceText
     {
         $text = '';
         foreach ($node->getChildren() as $child) {
+            if ($imageAlt && $child instanceof Image) {
+                $text .= $child->getAlt();
+
+                continue;
+            }
             $text .= $texts[$child] ?? match (true) {
                 $child instanceof ContentNodeInterface => strtr($child->getContent(), $sources),
                 $child instanceof FootnoteRef => !$imageAlt || str_contains($child->getLabel(), '\\') ? $child->getLabel() : '',
-                $child instanceof Image && $imageAlt => $child->getAlt(),
                 $child instanceof SoftBreak, $child instanceof HardBreak => "\n",
                 default => self::content($child, $sources, $texts, $imageAlt),
             };
