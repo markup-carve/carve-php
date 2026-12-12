@@ -35,6 +35,7 @@ use MarkupCarve\Carve\Option\SoftBreak;
 use MarkupCarve\Carve\Option\StandardRenderer;
 use MarkupCarve\Carve\Option\UrlPolicy;
 use MarkupCarve\Carve\Options as TypedOptions;
+use stdClass;
 
 /**
  * The option array of a CLI call as the typed options and render host of `Carve`. The array is validated first with
@@ -240,7 +241,7 @@ final class CliOptions
     {
         $value = $this->raw[$name] ?? null;
 
-        return is_array($value) ? $value : [];
+        return $value instanceof stdClass ? get_object_vars($value) : (is_array($value) ? $value : []);
     }
 
     /**

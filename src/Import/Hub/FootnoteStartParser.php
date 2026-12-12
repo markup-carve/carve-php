@@ -26,6 +26,9 @@ final class FootnoteStartParser implements BlockStartParserInterface
         if (preg_match('/^\[\^([^ \t\r\n\]]+)\]:[ \t]*/u', ltrim($cursor->getRemainder(), " \t"), $match) !== 1) {
             return BlockStart::none();
         }
+        if (mb_strlen($match[1], 'UTF-8') > 999) {
+            return BlockStart::none();
+        }
         // An odd backslash run escapes the closer, so the label never closes (cmark-gfm).
         if (strspn(strrev($match[1]), '\\') % 2 === 1) {
             return BlockStart::none();

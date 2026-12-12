@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\Node\Block\Heading;
+use Djot\Node\ContentNodeInterface;
+use Djot\Node\Inline\Code;
 use Djot\Node\Inline\Delete;
 use Djot\Node\Inline\Emphasis;
 use Djot\Node\Inline\EscapedText;
 use Djot\Node\Inline\Highlight;
 use Djot\Node\Inline\Insert;
 use Djot\Node\Inline\Link;
+use Djot\Node\Inline\RawInline;
+use Djot\Node\Inline\SoftBreak;
 use Djot\Node\Inline\Span;
 use Djot\Node\Inline\Strong;
 use Djot\Node\Inline\Subscript;
@@ -301,7 +305,20 @@ final class DjotInlineParser extends InlineParser
             return ['node' => new Text(substr($text, $pos)), 'pos' => strlen($text)];
         }
 
-        return parent::parseCodeSpan($text, $pos);
+        $parsed = parent::parseCodeSpan($text, $pos);
+        if ($parsed === null || !$parsed['node'] instanceof Code) {
+            return $parsed;
+        }
+        $after = $parsed['pos'];
+        $format = '/\G\{=([^}`_' . DjotHtmlRenderer::JS_SPACE . ']+)\}/u';
+        if (preg_match($format, $text, $match, 0, $after) !== 1) {
+            return $parsed;
+        }
+
+        return [
+            'node' => new RawInline($parsed['node']->getContent(), $match[1]),
+            'pos' => $after + strlen($match[0]),
+        ];
     }
 
     private ?string $bracketScanText = null;

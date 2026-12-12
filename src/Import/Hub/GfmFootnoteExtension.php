@@ -8,7 +8,6 @@ use League\CommonMark\Environment\EnvironmentBuilderInterface;
 use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\ConfigurableExtensionInterface;
 use League\CommonMark\Extension\Footnote\FootnoteExtension;
-use League\CommonMark\Extension\Footnote\Parser\FootnoteRefParser;
 use League\Config\ConfigurationBuilderInterface;
 
 /**
@@ -34,7 +33,7 @@ final class GfmFootnoteExtension implements ConfigurableExtensionInterface
 
     public function register(EnvironmentBuilderInterface $environment): void
     {
-        $environment->addInlineParser(new FootnoteRefParser(), 51);
+        $environment->addInlineParser(new GfmFootnoteRefParser(), 51);
         $environment->addEventListener(DocumentParsedEvent::class, [new GfmNotes($this->externalLabels), 'onDocumentParsed'], 30);
         $environment->addEventListener(DocumentParsedEvent::class, [GfmNoteNumbers::class, 'onDocumentParsed'], 20);
     }
