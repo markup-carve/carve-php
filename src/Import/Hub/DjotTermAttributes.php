@@ -18,14 +18,12 @@ final class DjotTermAttributes
      */
     private const MARKER_GROUP = '/^([ \t]*(?:(?:>[ \t]*)|(?:[-*+][ \t]+)|(?:[0-9]+[.)][ \t]+))*:[ \t]+)(\{[^{}\r\n]*\})([ \t]*)(?=\r?$)/';
 
-    public static function stripLine(string $line): string
+    public function stripLine(string $line): string
     {
-        return preg_replace_callback(self::MARKER_GROUP, static function (array $match): string {
-            if (!DjotAttributeOpener::closes([$match[2]])) {
-                return $match[0];
-            }
+        if (preg_match(self::MARKER_GROUP, $line, $match) !== 1 || !DjotAttributeOpener::closes([$match[2]])) {
+            return $line;
+        }
 
-            return $match[1] . str_repeat(' ', strlen($match[2])) . $match[3];
-        }, $line) ?? $line;
+        return $match[1] . str_repeat(' ', strlen($match[2])) . $match[3];
     }
 }

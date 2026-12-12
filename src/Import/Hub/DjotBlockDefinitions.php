@@ -77,7 +77,7 @@ trait DjotBlockDefinitions
      */
     protected function tryParseDjotDefinitionList(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
     {
-        $lines[$start] = DjotTermAttributes::stripLine($lines[$start]);
+        $lines[$start] = (new DjotTermAttributes())->stripLine($lines[$start]);
         $rawBoundary = $this->markerLineRawBoundary($lines, $start, $lineMap);
         if ($rawBoundary !== null) {
             $consumed = $this->parseRawDefinitionBeforeBoundary($parent, $lines, $start, $lineMap, $rawBoundary);
