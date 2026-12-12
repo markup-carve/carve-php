@@ -277,6 +277,7 @@ final class ImportContext
             if ($candidate !== null) {
                 $start = $candidate;
                 $end = $this->impliedEnd($node, $start) ?? $end;
+                $start = $this->reportRanges?->cloneStart($node, $start) ?? $start;
             }
         }
         $this->diagnostics[] = new Diagnostic(

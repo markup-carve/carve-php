@@ -388,4 +388,88 @@ final class HtmlSourceOwnership7113Test extends TestCase
         self::assertCount(1, $entries);
         self::assertSame([19, 43], [$entries[0]->range?->startOffset, $entries[0]->range?->endOffset]);
     }
+
+    /**
+     * @return iterable<string, array{string, array<array{string, int, int}>}>
+     */
+    public static function fosteredSiblings(): iterable
+    {
+        yield 'same tag in the fostered element and a cell' => [
+            '<table><tr><td><b onclick=a>x</b></td></tr><p onclick=p><b onclick=b>y</b></p></table>',
+            [['p', 43, 78], ['b', 56, 74], ['b', 15, 33]],
+        ];
+
+        yield 'same tag as the fostered element' => [
+            '<table><tr><td><p onclick=a>x</p></td></tr><p onclick=b>y</p></table>',
+            [['p', 43, 61], ['p', 15, 33]],
+        ];
+
+        yield 'earlier element outside the table' => [
+            '<b onclick=q>q</b><table><tr><td><b onclick=a>x</b></td></tr><p><b onclick=b>y</b></p></table>',
+            [['b', 0, 18], ['b', 64, 82], ['b', 33, 51]],
+        ];
+
+        yield 'row tag pops an open fostered element' => [
+            '<table><section onclick=a>x<tr><td onclick=b>y</td></tr></table>',
+            [['section', 7, 27], ['td', 31, 51]],
+        ];
+
+        yield 'clone starts at the tag of its original' => [
+            '<table><tr><i onclick=a>x<td>n</td></tr></table><p>y</p>',
+            [['i', 11, 25], ['i', 11, 52]],
+        ];
+
+        yield 'table tag closes the open table' => [
+            '<table onclick=a><table onclick=b><tr onclick=c><td>x</td></tr></table><button onclick=d>y<th>z</button>',
+            [['table', 0, 17], ['table', 17, 71], ['tr', 34, 63], ['button', 71, 104]],
+        ];
+
+        yield 'implied and explicit table bodies' => [
+            '<table><tr><td><table><tbody onclick=a><tr><td>n</td></tr></tbody></table></td></tr></table>',
+            [['tbody', 22, 66]],
+        ];
+
+        yield 'quirks mode keeps a table in its paragraph' => [
+            '<html><body><p onclick=a><table><tr><td><div onclick=b>x</div></td></tr></table></p>',
+            [['p', 12, 84], ['div', 40, 62]],
+        ];
+    }
+
+    /**
+     * @param string $html
+     * @param array<array{string, int, int}> $expected
+     */
+    #[DataProvider('fosteredSiblings')]
+    public function testEachNodeKeepsTheRangeOfItsOwnTag(string $html, array $expected): void
+    {
+        $actual = [];
+        foreach (HtmlImporter::import($html)->diagnostics as $entry) {
+            if ($entry->code->value === 'import-attribute-dropped') {
+                $actual[] = [$entry->foreignType, $entry->range?->startOffset, $entry->range?->endOffset];
+            }
+        }
+        self::assertSame($expected, $actual, $html);
+    }
+
+    public function testMarksFallBackWhenTheyChangeTheTree(): void
+    {
+        // The parser keeps three equal formatting elements; with marks none are equal.
+        $html = '<table><b><b><b><b>x<tr><td>y</td></tr>z</table>';
+        $root = HtmlParser::parse($html);
+        SourceLocations::assign($html, $root);
+
+        self::assertSame(7, $root->children[0]->sourceStart);
+    }
+
+    public function testFosteredCommentKeepsItsSourceBesideNul(): void
+    {
+        $html = "<table><!--a--><tr><td><!--b--></td></tr><p>\0<!--c--></p></table>";
+        $starts = [];
+        foreach (HtmlImporter::import($html)->diagnostics as $entry) {
+            if ($entry->foreignType === '#comment') {
+                $starts[] = $entry->range?->startOffset;
+            }
+        }
+        self::assertSame([45, 23], $starts);
+    }
 }

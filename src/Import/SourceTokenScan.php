@@ -19,144 +19,6 @@ final class SourceTokenScan
         . '|<\/(?!body(?=[\s>]))[A-Za-z][A-Za-z0-9:-]*(?:[^>"\']|"[^"]*"|\'[^\']*\')*>';
 
     /**
-     * HTML start tags that close an open paragraph in the tree builder.
-     *
-     * @var array<string, true>
-     */
-    private const PARAGRAPH_BREAKOUT = [
-        'address' => true,
-        'article' => true,
-        'aside' => true,
-        'blockquote' => true,
-        'center' => true,
-        'dd' => true,
-        'details' => true,
-        'dialog' => true,
-        'dir' => true,
-        'div' => true,
-        'dl' => true,
-        'dt' => true,
-        'fieldset' => true,
-        'figcaption' => true,
-        'figure' => true,
-        'footer' => true,
-        'form' => true,
-        'h1' => true,
-        'h2' => true,
-        'h3' => true,
-        'h4' => true,
-        'h5' => true,
-        'h6' => true,
-        'header' => true,
-        'hgroup' => true,
-        'hr' => true,
-        'li' => true,
-        'listing' => true,
-        'main' => true,
-        'menu' => true,
-        'nav' => true,
-        'ol' => true,
-        'p' => true,
-        'plaintext' => true,
-        'pre' => true,
-        'search' => true,
-        'section' => true,
-        'summary' => true,
-        'table' => true,
-        'ul' => true,
-        'xmp' => true,
-    ];
-
-    /**
-     * @var array<string, true>
-     */
-    private const FORMATTING = [
-        'a' => true,
-        'b' => true,
-        'big' => true,
-        'code' => true,
-        'em' => true,
-        'font' => true,
-        'i' => true,
-        'nobr' => true,
-        's' => true,
-        'small' => true,
-        'strike' => true,
-        'strong' => true,
-        'tt' => true,
-        'u' => true,
-    ];
-
-    /**
-     * Table children ignored by the HTML5 tree builder outside a table.
-     *
-     * @var array<string, true>
-     */
-    private const TABLE_CHILD = [
-        'caption' => true,
-        'col' => true,
-        'colgroup' => true,
-        'tbody' => true,
-        'td' => true,
-        'tfoot' => true,
-        'th' => true,
-        'thead' => true,
-        'tr' => true,
-    ];
-
-    /**
-     * HTML start tags that leave SVG or MathML foreign-content mode.
-     *
-     * @var array<string, true>
-     */
-    private const FOREIGN_BREAKOUT = [
-        'b' => true,
-        'big' => true,
-        'blockquote' => true,
-        'body' => true,
-        'br' => true,
-        'center' => true,
-        'code' => true,
-        'dd' => true,
-        'div' => true,
-        'dl' => true,
-        'dt' => true,
-        'em' => true,
-        'embed' => true,
-        'h1' => true,
-        'h2' => true,
-        'h3' => true,
-        'h4' => true,
-        'h5' => true,
-        'h6' => true,
-        'head' => true,
-        'hr' => true,
-        'i' => true,
-        'img' => true,
-        'li' => true,
-        'listing' => true,
-        'menu' => true,
-        'meta' => true,
-        'nobr' => true,
-        'ol' => true,
-        'p' => true,
-        'pre' => true,
-        'ruby' => true,
-        's' => true,
-        'small' => true,
-        'span' => true,
-        'strong' => true,
-        'strike' => true,
-        'sub' => true,
-        'sup' => true,
-        'table' => true,
-        'tt' => true,
-        'u' => true,
-        'ul' => true,
-        'var' => true,
-    ];
-
-    /**
      * @var array<string, array<int, int>>
      */
     private array $tokens = [];
@@ -190,6 +52,12 @@ final class SourceTokenScan
     private int $paragraphCount = 0;
 
     private string $html = '';
+
+    private bool $fosters = false;
+
+    private bool $impliesTableBody = false;
+
+    private ?bool $quirks = null;
 
     private bool $bodyTerminalClosed = false;
 
@@ -246,39 +114,19 @@ final class SourceTokenScan
         return $this->tokens;
     }
 
+    /**
+     * Whether the n-th element of a tag may not be its n-th token: the tree builder moved an element before its table, or
+     * gave one table a body that another table spells out.
+     */
+    public function needsMarks(): bool
+    {
+        return $this->fosters || ($this->impliesTableBody && isset($this->tokens['tbody']));
+    }
+
     private function tag(string $source, int $offset, int $end): ?string
     {
         if (preg_match('/^<([A-Za-z][A-Za-z0-9:-]*)\b/', $source, $name) === 1) {
-            $tag = strtolower($name[1]);
-            if (isset(self::TABLE_CHILD[$tag]) && !$this->hasOpen('table') && $this->isHtmlTextContext()) {
-                return null;
-            }
-            if ($tag === 'head' && $this->hasOpen('table') && !$this->hasOpen('template')) {
-                return null;
-            }
-            if ($this->foreignCount > 0) {
-                $this->closeForeign($tag, $source, $offset);
-                if ($this->foreignCount > 0) {
-                    $this->pendingForeignCloseStart = null;
-                }
-            }
-            if (
-                $this->paragraphCount > 0 && $this->foreignCount === 0
-                && isset(self::PARAGRAPH_BREAKOUT[$tag]) && !$this->hasOpen('select')
-            ) {
-                $this->closeParagraph($offset);
-            }
-            if (
-                in_array(
-                    $tag,
-                    ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'],
-                    true,
-                ) && $this->isHtmlTextContext()
-            ) {
-                $this->raw = $tag;
-            }
-
-            return $tag;
+            return $this->startTag(strtolower($name[1]), $source, $offset);
         }
         if (stripos($source, '<!doctype') === 0) {
             return '#doctype';
@@ -303,11 +151,66 @@ final class SourceTokenScan
         return null;
     }
 
+    private function startTag(string $tag, string $source, int $offset): ?string
+    {
+        if (!$this->placeInTable($tag, $offset)) {
+            return null;
+        }
+        if ($this->foreignCount > 0) {
+            $this->closeForeign($tag, $source, $offset);
+            if ($this->foreignCount > 0) {
+                $this->pendingForeignCloseStart = null;
+            }
+        }
+        if (
+            $this->paragraphCount > 0 && $this->foreignCount === 0
+            && isset(HtmlTagSets::PARAGRAPH_BREAKOUT[$tag]) && !$this->hasOpen('select')
+            && ($tag !== 'table' || !$this->inQuirksMode())
+        ) {
+            $this->closeParagraph($offset);
+        }
+        if (isset(HtmlTagSets::RAW_TEXT[$tag]) && $this->isHtmlTextContext()) {
+            $this->raw = $tag;
+        }
+
+        return $tag;
+    }
+
+    /**
+     * Close what a table tag ends. False when the tree builder ignores the tag here.
+     */
+    private function placeInTable(string $tag, int $offset): bool
+    {
+        if ($tag === 'head') {
+            return !$this->hasOpen('table') || $this->hasOpen('template');
+        }
+        if ((!isset(HtmlTagSets::TABLE_CHILD[$tag]) && $tag !== 'table') || !$this->isHtmlTextContext()) {
+            return true;
+        }
+        if ($tag === 'table') {
+            $this->closeNeighborTable($offset);
+
+            return true;
+        }
+        if (!$this->hasOpen('table')) {
+            return false;
+        }
+        $this->clearToTable(HtmlTagSets::TABLE_PARENT[$tag], $offset);
+        if ($tag === 'tr' && $this->open[array_key_last($this->open) ?? 0][0] === 'table') {
+            $this->impliesTableBody = true;
+        }
+
+        return true;
+    }
+
     private function append(string $tag, string $source, int $start, int $end, int $inputEnd): void
     {
         $this->tokens[$tag] ??= [];
         $positions = &$this->tokens[$tag];
         $index = count($positions) >> 2;
+        if (!$this->fosters && $tag[0] !== '#' && $this->hasOpen('table')) {
+            $this->fosters = $this->isFostered($tag);
+        }
         $selfClosed = $tag[0] === '#' || (isset(VoidElements::ALL[$tag]) && $this->isHtmlTextContext())
             || ((in_array($tag, ['svg', 'math'], true)
                 || ($this->foreignCount > 0 && !$this->isHtmlTextContext())) && preg_match('/\/\s*>$/', $source) === 1);
@@ -337,6 +240,36 @@ final class SourceTokenScan
         if ($tag === 'p') {
             $this->paragraphCount++;
         }
+    }
+
+    /**
+     * In quirks mode a table does not close a paragraph. The parser itself says whether the doctype selects that mode; a
+     * fragment never does.
+     */
+    private function inQuirksMode(): bool
+    {
+        if ($this->quirks === null) {
+            preg_match('/\A(?:[ \t\n\f\r]|<!--.*?-->)*(<!doctype[^>]*>)/is', $this->html, $doctype);
+            $probe = HtmlParser::isDocument($this->html)
+                ? HtmlParser::parse(($doctype[1] ?? '') . '<html><body><p><table>')->firstElement('html')?->firstElement('body') : null;
+            $this->quirks = $probe?->firstElement('p')?->firstElement('table') !== null;
+        }
+
+        return $this->quirks;
+    }
+
+    private function isFostered(string $tag): bool
+    {
+        if (isset(HtmlTagSets::TABLE_CHILD[$tag]) || isset(HtmlTagSets::TABLE_KEEPS[$tag])) {
+            return false;
+        }
+        // A form in table context is closed at once, so what follows it is still in the table.
+        $i = count($this->open) - 1;
+        while ($i >= 0 && $this->open[$i][0] === 'form') {
+            $i--;
+        }
+
+        return $i >= 0 && isset(HtmlTagSets::TABLE_CONTEXT[$this->open[$i][0]]);
     }
 
     private function hasOpen(string $tag): bool
@@ -405,7 +338,7 @@ final class SourceTokenScan
     {
         if (
             $this->foreignCount === 0 || $this->foreignNamespace() === null
-            || (!isset(self::FOREIGN_BREAKOUT[$tag]) && !$this->fontBreaksForeign($tag, $source))
+            || (!isset(HtmlTagSets::FOREIGN_BREAKOUT[$tag]) && !$this->fontBreaksForeign($tag, $source))
         ) {
             return;
         }
@@ -449,12 +382,64 @@ final class SourceTokenScan
         return $withoutValues !== null && preg_match('/\s(?:color|face|size)(?=[\s=\/>])/i', $withoutValues) === 1;
     }
 
+    /**
+     * A template is a boundary: its table content has a stack of its own.
+     *
+     * @param array<string, true> $parents
+     * @param int $offset
+     */
+    private function clearToTable(array $parents, int $offset): void
+    {
+        $keep = count($this->open) - 1;
+        while ($keep >= 0 && !isset($parents[$this->open[$keep][0]])) {
+            if ($this->open[$keep][0] === 'template') {
+                return;
+            }
+            $keep--;
+        }
+        if ($keep >= 0) {
+            $this->popFrom($keep + 1, $offset);
+        }
+    }
+
+    /**
+     * A table start tag outside a cell or caption ends the open table first.
+     */
+    private function closeNeighborTable(int $offset): void
+    {
+        for ($i = $this->hasOpen('table') ? count($this->open) - 1 : -1; $i >= 0; $i--) {
+            $tag = $this->open[$i][0];
+            if (in_array($tag, ['td', 'th', 'caption', 'template'], true)) {
+                return;
+            }
+            if ($tag === 'table') {
+                $this->popFrom($i, $offset);
+
+                return;
+            }
+        }
+    }
+
+    private function popFrom(int $at, int $offset): void
+    {
+        if (!isset($this->open[$at])) {
+            return;
+        }
+        // `popToClose` keeps an anchor open for its clones; the clones a table tag causes take their start from SourceMarks.
+        foreach (array_slice($this->open, $at) as [$tag, $id]) {
+            $index = $this->active[$id][1];
+            $this->tokens[$tag][4 * $index + 2] = $offset;
+            $this->tokens[$tag][4 * $index + 3] = $offset;
+        }
+        $this->popToClose($this->open[$at][1], $offset);
+    }
+
     private function closeParagraph(int $offset, ?int $explicitEnd = null): void
     {
         for ($i = count($this->open) - 1; $i >= 0; $i--) {
             [, $id] = $this->open[$i];
             $tag = $this->active[$id][0] ?? null;
-            if ($tag === 'template' || $tag === 'button') {
+            if (isset(HtmlTagSets::PARAGRAPH_SCOPE[$tag ?? ''])) {
                 return;
             }
             if ($tag !== 'p') {
@@ -597,7 +582,7 @@ final class SourceTokenScan
                     return;
                 }
             }
-            if (isset(self::FORMATTING[$tag]) && $this->adoptionBlockAbove($i)) {
+            if (isset(HtmlTagSets::FORMATTING[$tag]) && $this->adoptionBlockAbove($i)) {
                 $this->tokens[$tag][4 * $index + 2] = $end;
                 $this->tokens[$tag][4 * $index + 3] = $start;
                 array_splice($this->open, $i, 1);
@@ -645,7 +630,7 @@ final class SourceTokenScan
     {
         for ($i = $index + 1, $count = count($this->open); $i < $count; $i++) {
             $tag = $this->active[$this->open[$i][1]][0] ?? null;
-            if ($tag === 'button' || isset(self::PARAGRAPH_BREAKOUT[$tag ?? ''])) {
+            if ($tag === 'button' || isset(HtmlTagSets::PARAGRAPH_BREAKOUT[$tag ?? ''])) {
                 return true;
             }
         }

@@ -32,10 +32,12 @@ final class SourceLocations
 
     public static function assign(string $html, HtmlNode $root): SourceAnchorMatches
     {
-        $tokens = (new SourceTokenScan())->scan($html);
+        $scan = new SourceTokenScan();
+        $tokens = $scan->scan($html);
+        $marks = $scan->needsMarks() ? SourceMarks::read($html, $root, $tokens) : null;
         $positions = [];
         $anchors = new SourceAnchorMatches();
-        self::assignNodes($root->children, $positions, $tokens, $anchors);
+        self::assignNodes($root->children, $positions, $tokens, $anchors, $marks);
         self::bound($root->children, strlen($html), new TextPopEnds($html));
         $textIndex = null;
         self::assignTextRanges($root->children, 0, strlen($html), $html, $textIndex);
@@ -370,34 +372,19 @@ final class SourceLocations
      * @param array<string, int> $positions
      * @param array<string, array<int>> $tokens
      * @param \MarkupCarve\Carve\Import\SourceAnchorMatches $anchors
+     * @param \MarkupCarve\Carve\Import\SourceMarks|null $marks
      */
-    private static function assignNodes(array $nodes, array &$positions, array $tokens, SourceAnchorMatches $anchors): void
-    {
-        if (count($nodes) > 1) {
-            $previous = -1;
-            $inverted = false;
-            $unique = true;
-            foreach ($nodes as $node) {
-                $tag = $node->tag();
-                if (count($tokens[$tag] ?? []) !== 4 || ($positions[$tag] ?? 0) !== 0) {
-                    $unique = false;
-
-                    break;
-                }
-                $start = $tokens[$tag][0];
-                $inverted = $inverted || $start < $previous;
-                $previous = $start;
-            }
-            if ($unique && $inverted) {
-                usort($nodes, static function (HtmlNode $a, HtmlNode $b) use ($tokens): int {
-                    return $tokens[$a->tag()][0] <=> $tokens[$b->tag()][0];
-                });
-            }
-        }
+    private static function assignNodes(
+        array $nodes,
+        array &$positions,
+        array $tokens,
+        SourceAnchorMatches $anchors,
+        ?SourceMarks $marks,
+    ): void {
         foreach ($nodes as $node) {
             $tag = $node->tag();
-            $at = $positions[$tag] ?? 0;
-            if (isset($tokens[$tag][4 * $at])) {
+            $at = $marks !== null && $marks->covers($tag) ? $marks->claim($node) : $positions[$tag] ?? 0;
+            if ($at !== null && isset($tokens[$tag][4 * $at])) {
                 $node->sourceStart = $tokens[$tag][4 * $at];
                 $node->contentStart = $tokens[$tag][4 * $at + 1];
                 $node->sourceEnd = $tokens[$tag][4 * $at + 2];
@@ -406,14 +393,20 @@ final class SourceLocations
                 if ($tag === 'a') {
                     $anchors->remember($node);
                 }
-            } elseif ($tag === 'a' && $node->attrs !== []) {
-                $anchors->noteClone($node);
+            } else {
+                if ($tag === 'a' && $node->attrs !== []) {
+                    $anchors->noteClone($node);
+                }
+                $origin = $marks?->origin($node);
+                if ($origin !== null) {
+                    $anchors->noteOrigin($node, $tokens[$tag][4 * $origin], $tokens[$tag][4 * $origin + 3]);
+                }
             }
             if ($node->children !== []) {
-                self::assignNodes($node->children, $positions, $tokens, $anchors);
+                self::assignNodes($node->children, $positions, $tokens, $anchors, $marks);
             }
             if ($node->content !== null) {
-                self::assignNodes($node->content, $positions, $tokens, $anchors);
+                self::assignNodes($node->content, $positions, $tokens, $anchors, $marks);
             }
         }
     }
