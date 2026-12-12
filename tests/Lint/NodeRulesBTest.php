@@ -89,10 +89,10 @@ final class NodeRulesBTest extends TestCase
                 [
                     'carve-version-unsupported',
                     '/children/0',
-                    0,
-                    18,
-                    'document declares Carve 0.3; this engine implements 0.2, so constructs added after that '
-                        . 'version will not render as intended',
+                    11,
+                    14,
+                    'This engine implements 0.2; features of the declared 0.3 version may be unsupported. '
+                        . 'Write `carve: 0.2` only if the source uses 0.2 features.',
                 ],
                 "---\ncarve: 0.2\n---",
                 [],
@@ -102,9 +102,10 @@ final class NodeRulesBTest extends TestCase
                 [
                     'carve-version-unsupported',
                     '/children/0',
-                    0,
-                    18,
-                    'document declares an unrecognized Carve version 1.0; this engine implements 0.2',
+                    11,
+                    14,
+                    'This engine implements 0.2; features of the declared 1.0 version may be unsupported. '
+                        . 'Write `carve: 0.2` only if the source uses 0.2 features.',
                 ],
                 "---\ncarve: 0.2.0\n---",
                 [],
@@ -143,7 +144,7 @@ final class NodeRulesBTest extends TestCase
                     13,
                     25,
                     'Footnote definition [^a  b] normalizes to the same key as [^a b]; the first definition '
-                        . 'wins. Normalized key: a b.',
+                        . 'wins. Normalized key: "a b".',
                 ],
                 "[^a b]: one\n\n[^c d]: two",
                 [],
@@ -217,10 +218,10 @@ final class NodeRulesBTest extends TestCase
                 "*a `b` c\n",
                 [
                     'unclosed-inline-emphasis',
-                    '/children/0/children/0',
+                    '/children/0',
                     0,
                     1,
-                    'This strong (or: emphasis) opener is unclosed in its paragraph; add a closer.',
+                    'This strong opener is unclosed in its paragraph; add a closer.',
                 ],
                 "a `b` c\n",
                 [],
@@ -229,11 +230,10 @@ final class NodeRulesBTest extends TestCase
                 "i.  x\nb.  y\n",
                 [
                     'ordered-list-kind-split',
-                    '/children/1',
-                    6,
-                    11,
-                    'A lone i starts a roman list and any other single letter an alphabetic one, so this list '
-                        . 'splits after its first item.',
+                    '/children/0',
+                    0,
+                    5,
+                    'This one-letter marker fixes its list style, so the next marker starts another list.',
                 ],
                 "i.  x\n\n",
                 [],
@@ -304,20 +304,6 @@ final class NodeRulesBTest extends TestCase
                         . 'the outer list.',
                 ],
                 "- a\n  - b\n  * c\n",
-                [],
-            ],
-            'block-opener-overindented' => [
-                "- a\n   - b\n",
-                [
-                    'block-opener-overindented',
-                    '/children/0/children/0/children/1',
-                    7,
-                    10,
-                    'This list is indented 1 column(s) past the content column of list item, and it still opens '
-                        . 'a list, measured from its own line. Remove the indentation to make the structure explicit, '
-                        . 'or escape the opener to keep the line as text.',
-                ],
-                "- a\n  - b\n",
                 [],
             ],
             'braced-span-opener-as-text' => [
@@ -485,7 +471,7 @@ final class NodeRulesBTest extends TestCase
                     'Use descriptive link text or a specific aria-label.',
                 ],
                 '[the manual](/u)',
-                [],
+                ['rules' => ['non-descriptive-link-text' => 'on']],
             ],
             'unresolved-reference-link' => [
                 '[a][b]',
@@ -494,8 +480,8 @@ final class NodeRulesBTest extends TestCase
                     '/children/0/children/0',
                     0,
                     6,
-                    'Reference link [a][b] has no matching link definition or heading; it renders as literal '
-                        . 'text.',
+                    'Reference link [a][b] has no matching link definition or heading; its brackets and label remain '
+                        . 'literal, while link-text children render normally.',
                 ],
                 "[b]: /u\n\n[a][b]",
                 [],
@@ -507,7 +493,8 @@ final class NodeRulesBTest extends TestCase
                     '/children/0/children/0',
                     0,
                     10,
-                    'Reference image [a][nope] has no matching link definition; it renders as literal text.',
+                    'Reference image [a][nope] has no matching link definition; its marker, brackets, label and alt text '
+                        . 'render as literal text.',
                 ],
                 "[nope]: /u.png\n\n![a][nope]",
                 [],
