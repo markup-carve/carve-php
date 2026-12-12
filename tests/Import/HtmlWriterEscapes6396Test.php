@@ -18,6 +18,7 @@ final class HtmlWriterEscapes6396Test extends TestCase
     {
         $body = "<p>*[HTML]: Hyper Text</p><p>x\nThe HTML spec.</p>";
         $div = ":::\n*[HTML]: Hyper Text\n\nx\nThe HTML spec.\n:::\n";
+
         yield 'div' => ["<div>{$body}</div>", $div];
         yield 'section mapped to div' => ["<section>{$body}</section>", $div];
         yield 'block quote' => ["<blockquote>{$body}</blockquote>", "> *[HTML]: Hyper Text\n>\n> x\n> The HTML spec.\n"];
