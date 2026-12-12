@@ -18,7 +18,7 @@ final class HtmlImageTableTokens
      * @var string
      */
     private const TAG_PATTERN = '~\G<(\/?)([a-z][a-z0-9:-]*)'
-        . '(?:(?:[ \t\n\f\r]+|/|(?<=["\']))=?[^ \t\n\f\r=>]+'
+        . '(?:(?:[ \t\n\f\r]+|/|(?<=["\']))=*[^ \t\n\f\r=>]+'
         . '(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:"[^"]*"|\'[^\']*\'|[^ \t\n\f\r>]*))?)*'
         . '[ \t\n\f\r]*\/?[ \t\n\f\r]*>~i';
 
@@ -104,6 +104,7 @@ final class HtmlImageTableTokens
                 $this->close($tag);
             } else {
                 $this->breakOutOfForeign($tag, $match[0]);
+                $htmlContext = !$this->inForeign();
                 if ($tag === 'image' && $this->inTable() && !$this->inForeign()) {
                     $out .= substr($html, $copied, $lt - $copied) . '<img  ';
                     $copied = $lt + 6;
@@ -113,10 +114,10 @@ final class HtmlImageTableTokens
                 if (!$void && !($foreignTag && str_ends_with($match[0], '/>'))) {
                     $this->push($tag);
                 }
-                if ($tag === 'plaintext' && !$this->inForeign()) {
+                if ($tag === 'plaintext' && $htmlContext) {
                     break;
                 }
-                if (in_array($tag, self::RAW_TAGS, true) && !$this->inForeign()) {
+                if (in_array($tag, self::RAW_TAGS, true) && $htmlContext) {
                     $offset = $this->rawClose($html, $tag, $end);
 
                     continue;

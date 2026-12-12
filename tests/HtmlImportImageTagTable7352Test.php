@@ -325,6 +325,15 @@ final class HtmlImportImageTagTable7352Test extends TestCase
             HtmlImporter::import('<table =foo><img   src=b alt=k></table>')->source,
             HtmlImporter::import($table)->source,
         );
+        $doubleEquals = '<table ==x><image src=b alt=k></table>';
+        self::assertSame(
+            '<table ==x><img   src=b alt=k></table>',
+            $tokens->normalize($doubleEquals),
+        );
+        self::assertSame(
+            HtmlImporter::import('<table ==x><img   src=b alt=k></table>')->source,
+            HtmlImporter::import($doubleEquals)->source,
+        );
     }
 
     public function testMathTextIntegrationKeepsMathRoot(): void
@@ -410,6 +419,19 @@ final class HtmlImportImageTagTable7352Test extends TestCase
         $html = '<table><svg><title><script><font color=red><image src=b></script></title></svg></table>';
         self::assertSame($html, (new HtmlImageTableTokens())->normalize($html));
         self::assertStringNotContainsString('![](b)', HtmlImporter::import($html)->source);
+    }
+
+    public function testSvgTitleCanContainHtmlTable(): void
+    {
+        $html = '<table><svg><title><table><image src=b alt=k></table></title></svg></table>';
+        self::assertSame(
+            '<table><svg><title><table><img   src=b alt=k></table></title></svg></table>',
+            (new HtmlImageTableTokens())->normalize($html),
+        );
+        self::assertSame(
+            HtmlImporter::import('<table><svg><title><table><img   src=b alt=k></table></title></svg></table>')->source,
+            HtmlImporter::import($html)->source,
+        );
     }
 
     public function testTemplateBlocksRowCloseInsideMath(): void
