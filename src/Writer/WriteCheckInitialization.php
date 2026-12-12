@@ -474,6 +474,7 @@ trait WriteCheckInitialization
         // A stable plain paragraph or independently escaped caret line settles with one read-back.
         if (
             $parsed !== null && $result->diagnostics === [] && !$undecided && !$risk
+            && !str_contains($parsed, '\\{') && !str_contains($result->source, '\\{')
             && (
                 ($parsed === $result->source && $this->stablePlainParagraph($tree, $result->source))
                 || $this->onlyLineCaretEscapes($parsed, $result->source)
@@ -516,9 +517,6 @@ trait WriteCheckInitialization
      */
     private function stablePlainParagraph(Node $tree, string $source): bool
     {
-        if (str_contains($source, '\\{')) {
-            return false;
-        }
         $blocks = $this->nodeRead->childList($tree);
         if (count($blocks) !== 1 || !$this->nodeRead->is($blocks[0], NodeType::Paragraph)) {
             return false;
