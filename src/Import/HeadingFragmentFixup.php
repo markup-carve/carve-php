@@ -37,10 +37,17 @@ final class HeadingFragmentFixup
         } else {
             $document = ['type' => 'document', 'astVersion' => AstVersion::CURRENT, 'children' => $children];
             $read = $document;
-            [$ids, $aliases] = HeadingTargets::fromHtml(Carve::render(TypedTree::consumeArray($read), new Options(rawHtml: true)));
-            // carve-js resolves the tree for this check, which leaves each heading's `generatedId` on the imported tree.
-            $tree = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-            $rewrite = new HeadingFragmentRewrite($ids, $aliases, $tree === false ? null : $tree);
+            $typed = TypedTree::consumeArray($read);
+            $plainTargets = (new PlainHeadingTargets())->of($typed);
+            if ($plainTargets !== null) {
+                [$ids, $aliases, $generated] = $plainTargets;
+                $rewrite = new HeadingFragmentRewrite($ids, $aliases, generated: $generated);
+            } else {
+                [$ids, $aliases] = HeadingTargets::fromHtml(Carve::render($typed, new Options(rawHtml: true)));
+                // carve-js resolves the tree for this check, which leaves each heading's `generatedId` on the imported tree.
+                $tree = json_encode($document, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $rewrite = new HeadingFragmentRewrite($ids, $aliases, $tree === false ? null : $tree);
+            }
         }
         $rewrite->walk($children, '/children', $diagnostics);
 
