@@ -16,9 +16,9 @@ final class DjotTermAttributes
      *
      * @var string
      */
-    private const MARKER_GROUP = '/^([ \t]*(?:(?:>[ \t]*)|(?:[-*+][ \t]+)|(?:[0-9]+[.)][ \t]+))*:[ \t]+)(\{[^{}\r\n]*\})([ \t]*)(?=\r?$)/m';
+    private const MARKER_GROUP = '/^([ \t]*(?:(?:>[ \t]*)|(?:[-*+][ \t]+)|(?:[0-9]+[.)][ \t]+))*:[ \t]+)(\{[^{}\r\n]*\})([ \t]*)(?=\r?$)/';
 
-    public static function strip(string $source): string
+    public static function stripLine(string $line): string
     {
         return preg_replace_callback(self::MARKER_GROUP, static function (array $match): string {
             if (!DjotAttributeOpener::closes([$match[2]])) {
@@ -26,6 +26,6 @@ final class DjotTermAttributes
             }
 
             return $match[1] . str_repeat(' ', strlen($match[2])) . $match[3];
-        }, $source) ?? $source;
+        }, $line) ?? $line;
     }
 }

@@ -23,13 +23,16 @@ final class GfmFootnoteRefParser implements InlineParserInterface, Configuration
 
     public function getMatchDefinition(): InlineParserMatch
     {
-        return InlineParserMatch::regex('\[\^([^\s\]]{1,999})(?:\]|(*SKIP)(*FAIL))');
+        return InlineParserMatch::regex('\[\^([^\s\]]++)(?:\]|(*SKIP)(*FAIL))');
     }
 
     public function parse(InlineParserContext $inlineContext): bool
     {
-        $inlineContext->getCursor()->advanceBy($inlineContext->getFullMatchLength());
         [$label] = $inlineContext->getSubMatches();
+        if (mb_strlen($label, 'UTF-8') > 999) {
+            return false;
+        }
+        $inlineContext->getCursor()->advanceBy($inlineContext->getFullMatchLength());
         $prefix = $this->config->get('footnote/footnote_id_prefix');
         $inlineContext->getContainer()->appendChild(new FootnoteRef(new Reference(
             $label,

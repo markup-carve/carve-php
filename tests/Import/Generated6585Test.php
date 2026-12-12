@@ -21,6 +21,7 @@ final class Generated6585Test extends TestCase
         yield 'underscore remains literal' => ['djot', "`x`{=a_b}\n", "`x`{=a_b}\n"];
         yield 'term attribute group' => ['djot', ": {_x=v}\n  y\n", ":: y\n: %%\n"];
         yield 'term invalid group remains text' => ['djot', ": {bad}\n  y\n", ":: {bad}\n   y\n: %%\n"];
+        yield 'fenced code keeps a term shaped line' => ['djot', "```\n: {.x}\n```\n", "```\n: {.x}\n```\n"];
     }
 
     #[DataProvider('examples')]
@@ -40,6 +41,12 @@ final class Generated6585Test extends TestCase
         )->source);
         self::assertSame("x[^{$short}]\n\n[^{$short}]: n\n", Carve::importDocument(
             "x[^{$short}]\n\n[^{$short}]: n\n",
+            ...Opts::import(['from' => 'gfm']),
+        )->source);
+        $unicode = str_repeat('é', 500);
+        $unicodeSource = "x[^{$unicode}]\n\n[^{$unicode}]: n\n";
+        self::assertSame($unicodeSource, Carve::importDocument(
+            $unicodeSource,
             ...Opts::import(['from' => 'gfm']),
         )->source);
     }

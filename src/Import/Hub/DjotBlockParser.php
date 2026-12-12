@@ -223,7 +223,7 @@ final class DjotBlockParser extends BlockParser
         $this->groupFrames = [];
         $this->droppedGroups = [];
         $this->noteIdsApplied = false;
-        $document = parent::parse(DjotTermAttributes::strip($input));
+        $document = parent::parse($input);
         $this->document = null;
         $this->applyNoteIds($document);
         $this->notePositions = $this->positions($document);
