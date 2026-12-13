@@ -15,6 +15,9 @@ use PHPUnit\Framework\TestCase;
  */
 final class CaptionLeadBreaks7521Test extends TestCase
 {
+    /**
+     * @var array
+     */
     private const HOSTS = [
         'quote' => "> x\n",
         'code' => "```\nx\n```\n",
@@ -84,11 +87,13 @@ final class CaptionLeadBreaks7521Test extends TestCase
     public function testContentIsWrittenAsWithoutTheBreak(array $content): void
     {
         [$expected, $losses] = self::write("> x\n", $content);
-        $losses = array_map(static fn (array $loss): array => [$loss[0], preg_replace_callback(
-            '~(/caption/children/0/children/)(\d+)~',
-            static fn (array $m): string => $m[1] . ((int)$m[2] + 1),
-            (string)$loss[1],
-        )], $losses);
+        $losses = array_map(static fn (array $loss): array => [
+            $loss[0], preg_replace_callback(
+                '~(/caption/children/0/children/)(\d+)~',
+                static fn (array $m): string => $m[1] . ((int)$m[2] + 1),
+                (string)$loss[1],
+            ),
+        ], $losses);
         array_unshift($losses, ['structure-unspellable', '/children/0/caption/children/0/children/0']);
 
         $this->assertSame([$expected, $losses], self::write("> x\n", [self::soft(), ...$content]));
