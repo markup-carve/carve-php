@@ -51,6 +51,15 @@ final class DjotCodeBoundaryLines
             return 'star';
         }
 
-        return preg_match('/\A\|[^\r\n]*\|\r?\z/u', $line) === 1 ? 'table' : null;
+        if (preg_match('/\A\|[^\r\n]*\|\r?\z/u', $line) !== 1) {
+            return null;
+        }
+        $pipe = strrpos($line, '|');
+        $slashes = 0;
+        for ($at = $pipe - 1; $at >= 0 && $line[$at] === '\\'; $at--) {
+            $slashes++;
+        }
+
+        return $slashes % 2 === 0 ? 'table' : null;
     }
 }

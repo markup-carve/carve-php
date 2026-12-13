@@ -26,6 +26,8 @@ final class DjotCodeLines7442Test extends TestCase
             'adjacent star rows join from the end' => ["`a\n***\n***\nb`\n", "`a\n*** ***\nb`\n"],
             'adjacent table rows join both boundaries' => ["`a\n| x |\n| y |\nb`\n", "`a | x | | y |\nb`\n"],
             'star then table joins the shared boundary' => ["`a\n***\n| x |\nb`\n", "`a\n*** | x |\nb`\n"],
+            'escaped closing pipe is not a table row' => ["`a\n|x\\|\nb`\n", "`a\n|x\\|\nb`\n"],
+            'even backslashes leave a table closing pipe' => ["`a\n|x\\\\|\nb`\n", "`a |x\\\\|\nb`\n"],
         ];
     }
 
