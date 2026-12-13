@@ -11,6 +11,11 @@ use function count;
 use function in_array;
 use function ord;
 
+/**
+ * Internal scanner stage.
+ *
+ * @internal
+ */
 trait ScannerDelimiters
 {
     /**

@@ -12,6 +12,11 @@ use function count;
 use function ord;
 use function strlen;
 
+/**
+ * Internal scanner stage.
+ *
+ * @internal
+ */
 trait ScannerClosures
 {
     /**

@@ -8,6 +8,11 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use function count;
 
+/**
+ * Internal scanner stage.
+ *
+ * @internal
+ */
 trait ScannerFrames
 {
     /**

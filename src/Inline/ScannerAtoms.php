@@ -12,6 +12,11 @@ use MarkupCarve\Carve\Generated\Tables;
 use function count;
 use function is_int;
 
+/**
+ * Internal scanner stage.
+ *
+ * @internal
+ */
 trait ScannerAtoms
 {
     /**

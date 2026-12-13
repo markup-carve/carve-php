@@ -12,6 +12,11 @@ use MarkupCarve\Carve\Snippet\Syntax;
 use function count;
 use function ord;
 
+/**
+ * Internal scanner stage.
+ *
+ * @internal
+ */
 trait ScannerConstructs
 {
     /**
