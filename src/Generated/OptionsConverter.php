@@ -8,6 +8,7 @@ use Closure;
 use LogicException;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Export\ExportLossCode;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Option\PhpImport;
 use MarkupCarve\Carve\Option\Platform;
@@ -50,7 +51,16 @@ final readonly class OptionsConverter
      */
     public function validate(): void
     {
-        LegacyOptions::from($this->legacyArray($this->options()));
+        $options = $this->options();
+        $input = $this->legacyArray($options);
+        // An export's own loss code is checked by the export that reads it; the other stages refuse it (carve-php#7425).
+        $input['allowLosses'] = [];
+        foreach ($options->allowLosses as $code) {
+            if ($code instanceof DiagnosticCode) {
+                $input['allowLosses'][] = $code->value;
+            }
+        }
+        LegacyOptions::from($input);
     }
 
     /**
@@ -129,7 +139,7 @@ final readonly class OptionsConverter
             'labels' => (new OptionArrays())->labels($options->labels),
             'listTable' => $options->listTable,
             'strictLosses' => $options->strictLosses,
-            'allowLosses' => array_map(static fn (DiagnosticCode $code): string => $code->value, $options->allowLosses),
+            'allowLosses' => array_map(static fn (DiagnosticCode|ExportLossCode $code): string => $code->value, $options->allowLosses),
             'maxLosses' => $options->maxLosses,
         ];
         if ($options->maxNodes !== null) {
@@ -236,7 +246,7 @@ final readonly class OptionsConverter
         $input = [
             'adapter' => $o->adapter->value,
             'alignTables' => $o->alignTables,
-            'allowLosses' => array_map(static fn (DiagnosticCode $code): string => $code->value, $o->allowLosses),
+            'allowLosses' => array_map(static fn (DiagnosticCode|ExportLossCode $code): string => $code->value, $o->allowLosses),
             'codeBlockRenderer' => $o->codeBlockRenderer === null ? null : $o->codeBlockRenderer->render(...),
             'extensions' => $o->extensions,
             'headingIds' => $o->headingIds->value,

@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Export\AnsiExporter;
+use MarkupCarve\Carve\Export\ExportAllowList;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Extension\CitationMode;
@@ -583,7 +584,9 @@ trait CommandOperations
         $out,
         $err,
     ): array {
-        Options::from($options);
+        // An export's allow list also takes its own loss codes (carve-php#7425); the command applies it itself.
+        (new ExportAllowList())->of($options['allowLosses'] ?? []);
+        Options::from(array_diff_key($options, ['allowLosses' => true]));
         // The export resolves with the heading ids of this parse (C2-H-022), as `render` does.
         $parseOptions = array_intersect_key($options, ['includes' => true, 'extensions' => true, 'headingIds' => true]);
         [$tree, $hasParseEntries] = self::exportInput($input, $parseOptions);
