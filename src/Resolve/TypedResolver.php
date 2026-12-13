@@ -30,15 +30,7 @@ final class TypedResolver
      */
     private const MIN_EXPANSION_BUDGET = 1000000;
 
-    /**
-     * @var array<string, true>
-     */
-    private array $taken = [];
-
-    /**
-     * @var array<string, int>
-     */
-    private array $suffix = [];
+    private GeneratedIds $ids;
 
     /**
      * Notes in number order: a footnote definition, or the inline footnote itself (C2-H-087).
@@ -110,6 +102,7 @@ final class TypedResolver
         private array $symbols = [],
         private ?array $quotes = null,
     ) {
+        $this->ids = new GeneratedIds();
     }
 
     public function resolve(TypedFrameBuilder $root): void
@@ -133,7 +126,7 @@ final class TypedResolver
             array_push($body, ...$contents);
             $bodyBlocks[] = $child;
         }
-        $this->taken = $collector->taken;
+        $this->ids = new GeneratedIds($collector->taken);
         $this->byOwner = $collector->byOwner;
         $this->innerNotes = $collector->innerNotes;
         $this->noteContents = $collector->byFootnote;
@@ -278,14 +271,7 @@ final class TypedResolver
                 continue;
             }
             $slug = Slug::of($this->plain($content->nodes), $this->headingIds);
-            $next = $this->suffix[$slug] ?? 2;
-            $id = $slug;
-            while (isset($this->taken[$id])) {
-                $id = $slug . '-' . $next++;
-            }
-            $this->suffix[$slug] = $next;
-            $this->taken[$id] = true;
-            $heading->generatedId = $id;
+            $heading->generatedId = $this->ids->claim($slug);
         }
     }
 

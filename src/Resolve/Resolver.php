@@ -133,12 +133,7 @@ final class Resolver
      */
     private array $plainKeys = [];
 
-    /**
-     * The next suffix to try per id base, so a run of equal slugs costs linear time.
-     *
-     * @var array<string, int>
-     */
-    private array $suffix = [];
+    private GeneratedIds $ids;
 
     /**
      * Ids a cross-reference resolves against (C2-H-095).
@@ -276,6 +271,7 @@ final class Resolver
         private ?WeakMap $published = null,
     ) {
         $this->walkView = new WalkView($o->rendered);
+        $this->ids = new GeneratedIds();
     }
 
     /**
@@ -358,6 +354,7 @@ final class Resolver
             $r->captions();
             $r->keepGrids = $keep;
             $r->references();
+            $r->taken = $r->ids->all();
             $doc->f['stages'] = ($doc->f['stages'] ?? null) === ['includeExpansion']
                 ? array_merge(['includeExpansion'], self::STAGES) : self::STAGES;
             if ($keep) {
@@ -760,7 +757,7 @@ final class Resolver
             // CC-1603: a metadata key is reported from the start of its block.
             $range = [$node->start, $range[1]];
         }
-        if (isset($this->taken[$id])) {
+        if ($this->ids->contains($id)) {
             $this->findings?->add(
                 'duplicate-id',
                 $node,
@@ -770,7 +767,7 @@ final class Resolver
                 Message::fill('duplicate-id', ['explicit' => $id]),
             );
         }
-        $this->taken[$id] = true;
+        $this->ids->reserve($id);
     }
 
     private static function duplicateMessage(Node $child, string $key): string
@@ -925,7 +922,7 @@ final class Resolver
             if ($parse) {
                 $generated = $node->f['generatedId'] ?? null;
                 if (is_string($generated)) {
-                    $this->taken[$generated] = true;
+                    $this->ids->reserve($generated);
                 }
             } else {
                 $this->generateId($node, $published);
@@ -942,8 +939,7 @@ final class Resolver
     private function generateId(Node $node, ?WeakMap $published): void
     {
         $slug = Slug::of(PlainText::of($node->children ?? [], quotes: $this->o->textQuotes()), $this->o->headingIds);
-        $n = $this->suffix[$slug] ?? 2;
-        $id = $this->free($slug, $n);
+        $id = $this->ids->candidate($slug);
         $kept = $published[$node] ?? null;
         // carve#7174: a published id the ids applied so far do not generate is authored, so it is reserved and takes no suffix.
         if ($kept !== null && $kept !== $id) {
@@ -951,13 +947,11 @@ final class Resolver
             $attrs = $attrs instanceof Attrs ? $attrs : new Attrs();
             $attrs->id = $kept;
             $node->f['attrs'] = $attrs;
-            $this->taken[$kept] = true;
+            $this->ids->reserve($kept);
 
             return;
         }
-        $this->suffix[$slug] = $n;
-        $this->taken[$id] = true;
-        $node->f['generatedId'] = $id;
+        $node->f['generatedId'] = $this->ids->claim($slug);
     }
 
     /**
@@ -969,29 +963,7 @@ final class Resolver
      */
     public function unique(string $id): string
     {
-        $n = $this->suffix[$id] ?? 2;
-        $out = $this->free($id, $n);
-        $this->suffix[$id] = $n;
-        $this->taken[$out] = true;
-
-        return $out;
-    }
-
-    /**
-     * @param string $id
-     * @param int $n The next suffix to try, left at the one after the id returned.
-     *
-     * @return string The first of `$id`, `$id-$n`, `$id-($n+1)` and so on that is not taken.
-     */
-    private function free(string $id, int &$n): string
-    {
-        $out = $id;
-        while (isset($this->taken[$out])) {
-            $out = $id . '-' . $n;
-            $n++;
-        }
-
-        return $out;
+        return $this->ids->claim($id);
     }
 
     /**
