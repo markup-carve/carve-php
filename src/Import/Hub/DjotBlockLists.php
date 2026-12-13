@@ -19,6 +19,8 @@ use Djot\Parser\Utility\IndentationHelper;
  */
 trait DjotBlockLists
 {
+    use DjotTaskListView;
+
     /**
      * Djot treats a tab after the caption marker as its separating space. The library's caption parser only accepts
      * a literal space, so hand it the equivalent marker line while preserving its usual host and inline handling.
@@ -161,21 +163,14 @@ trait DjotBlockLists
             : null;
         $end = $region[0] ?? $end;
         if ($end === null) {
-            $consumed = parent::tryParseList($parent, $lines, $start, $lineMap);
-            $this->restoreNestedItemOwnership($parent, $lines, $start, $consumed);
+            $consumed = $this->parseListTaskView($parent, $lines, $start, $lineMap, $marker);
 
-            $kept = $this->keepNestedStartListTight($parent, $lines, $start, $consumed, $marker);
-
-            return $kept === null ? null : $kept + $removed;
+            return $consumed === null ? null : $consumed + $removed;
         }
         [$view, $map] = $this->view($lines, $start, $end, $lineMap, $region[1] ?? []);
+        $consumed = $this->parseListTaskView($parent, $view, 0, $map, $marker);
 
-        $consumed = parent::tryParseList($parent, $view, 0, $map);
-        $this->restoreNestedItemOwnership($parent, $view, 0, $consumed);
-
-        $kept = $this->keepNestedStartListTight($parent, $view, 0, $consumed, $marker);
-
-        return $kept === null ? null : $kept + $removed;
+        return $consumed === null ? null : $consumed + $removed;
     }
 
     /**
@@ -375,7 +370,7 @@ trait DjotBlockLists
      * @param array<int>|null $lineMap
      * @param array<int, string> $tagged The tag of each attribute line, by index into `$lines`.
      *
-     * @return array{array<string>, array<int>}
+     * @return array{array<string>, array<int, int>}
      */
     private function view(array $lines, int $start, int $end, ?array $lineMap, array $tagged): array
     {
