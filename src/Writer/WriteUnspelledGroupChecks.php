@@ -658,6 +658,7 @@ trait WriteUnspelledGroupChecks
         PlanWhy $planWhy,
     ): WriterState {
         $w = new WriterState(new TreeSpell(), $this->text, $this->compare);
+        $w->stageB = !$this->legacyRecovery;
         $w->shared->chars = $charged;
         $w->shared->rewritten = $rewritten;
         $w->shared->limit = max(24_000_000, max($sourceBytes, $writtenBytes) * 1000);
