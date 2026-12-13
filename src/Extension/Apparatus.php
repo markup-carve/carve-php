@@ -44,7 +44,7 @@ final class Apparatus
             if ($node->kind === NodeType::InlineExtension) {
                 $name = PlainText::str($node->f['name'] ?? '');
                 if (str_contains($name, '.')) {
-                    array_push($out, ...array_map(Extensions::copy(...), PlainText::nodes($node->f['fallback'] ?? [])));
+                    array_push($out, ...array_map(Extensions::copy(...), $node->fallbackNodes()));
 
                     continue;
                 }
@@ -78,7 +78,7 @@ final class Apparatus
         $out = [];
         foreach ($nodes as $node) {
             if ($node->kind === NodeType::BlockExtension) {
-                array_push($out, ...array_map(Extensions::copy(...), PlainText::nodes($node->f['fallback'] ?? [])));
+                array_push($out, ...array_map(Extensions::copy(...), $node->fallbackNodes()));
 
                 continue;
             }

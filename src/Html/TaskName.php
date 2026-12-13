@@ -96,18 +96,7 @@ final class TaskName
 
     private function title(Node $node): string
     {
-        $values = $node->f['title'] ?? null;
-        if (!is_array($values)) {
-            return '';
-        }
-        $nodes = [];
-        foreach ($values as $value) {
-            if ($value instanceof Node) {
-                $nodes[] = $value;
-            }
-        }
-
-        return Support::trim($this->written($nodes));
+        return Support::trim($this->written($node->titleNodes()));
     }
 
     /**

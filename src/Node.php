@@ -189,6 +189,73 @@ final class Node
         return $caption instanceof self ? $caption : null;
     }
 
+    public function titleNode(): ?self
+    {
+        $title = $this->f['title'] ?? null;
+
+        return $title instanceof self ? $title : null;
+    }
+
+    /**
+     * @return list<self>
+     */
+    public function titleNodes(): array
+    {
+        $title = $this->f['title'] ?? null;
+        $nodes = [];
+        if (is_array($title)) {
+            foreach ($title as $node) {
+                if ($node instanceof self) {
+                    $nodes[] = $node;
+                }
+            }
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * @return list<self>
+     */
+    public function fallbackNodes(): array
+    {
+        $fallback = $this->f['fallback'] ?? null;
+        $nodes = [];
+        if (is_array($fallback)) {
+            foreach ($fallback as $node) {
+                if ($node instanceof self) {
+                    $nodes[] = $node;
+                }
+            }
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * @return array<string, list<self>>
+     */
+    public function slots(): array
+    {
+        $value = $this->f['slots'] ?? null;
+        if (!is_array($value)) {
+            return [];
+        }
+        $slots = [];
+        foreach ($value as $name => $nodes) {
+            if (is_string($name) && is_array($nodes)) {
+                $slots[$name] = [];
+                foreach ($nodes as $node) {
+                    if ($node instanceof self) {
+                        $slots[$name][] = $node;
+                    }
+                }
+            }
+        }
+
+        return $slots;
+    }
+
     public function level(): ?int
     {
         $level = $this->f['level'] ?? null;

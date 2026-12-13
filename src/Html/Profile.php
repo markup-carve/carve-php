@@ -642,8 +642,7 @@ final class Profile
      */
     private function titledText(Node $node, array $kids): string
     {
-        $title = $node->f['title'] ?? null;
-        $parts = [is_array($title) ? $this->blockInlineText(PlainText::nodes($title)) : '', $this->joined($kids)];
+        $parts = [$this->blockInlineText($node->titleNodes()), $this->joined($kids)];
 
         return implode(' ', array_filter($parts, static fn (string $part): bool => $part !== ''));
     }

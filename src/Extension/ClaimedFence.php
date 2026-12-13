@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Extension;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
 use function count;
 use function is_array;
 
@@ -22,7 +21,7 @@ final class ClaimedFence
         if ($node->kind !== NodeType::BlockExtension) {
             return null;
         }
-        $fallback = PlainText::nodes($node->f['fallback'] ?? []);
+        $fallback = $node->fallbackNodes();
         if (
             count($fallback) !== 1 || $fallback[0]->kind !== NodeType::CodeBlock
             || $fallback[0]->caption() === null

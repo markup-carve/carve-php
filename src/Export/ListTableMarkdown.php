@@ -76,9 +76,8 @@ final class ListTableMarkdown
         if (!$attrs instanceof Attrs || ($attrs->classes[0] ?? null) !== 'list-table' || count($children) !== 1) {
             return null;
         }
-        $title = $node->f['title'] ?? null;
 
-        return self::gridTable($children[0], $attrs, is_array($title) ? PlainText::nodes($title) : []);
+        return self::gridTable($children[0], $attrs, $node->titleNodes());
     }
 
     /**
