@@ -21,6 +21,14 @@ final class LintControlLinesTest extends TestCase
      */
     private const CONTROL = '%% carve-lint-disable-next-line';
 
+    public function testInvalidAttributeAfterControlKeepsFinalLineBreak(): void
+    {
+        $source = "%%carve-lint-disable-next-line\n[]{#café}\n";
+        self::assertSame("%% carve-lint-disable-next-line\n[]{#café}\n", Carve::format($source));
+        $parsed = Carve::parseWithLayout($source);
+        self::assertSame(Carve::format($source), Carve::write($parsed->tree, null, $parsed->layout));
+    }
+
     public function testNoBlankLineBetweenTheCommentAndTheBlockItSuppresses(): void
     {
         $c = self::CONTROL;

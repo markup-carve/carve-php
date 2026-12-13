@@ -176,8 +176,11 @@ trait WriteAuthoredReferences
      */
     private function withFinalLineFeed(Node $tree, WriteResult $written): WriteResult
     {
-        return $this->nodeRead->is($tree, NodeType::Document) && $written->source === ''
-            ? new WriteResult("\n", $written->diagnostics) : $written;
+        if (!$this->nodeRead->is($tree, NodeType::Document) || str_ends_with($written->source, "\n")) {
+            return $written;
+        }
+
+        return new WriteResult($written->source . "\n", $written->diagnostics);
     }
 
     /**
