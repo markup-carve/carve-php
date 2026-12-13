@@ -42,7 +42,7 @@ final class DefinitionAttrs
      */
     public function heldLanguageKey(?string $lang): bool
     {
-        if ($lang === null) {
+        if ($lang === null || $this->lang !== null) {
             return false;
         }
         foreach ($this->keyValues as [$name, $value]) {

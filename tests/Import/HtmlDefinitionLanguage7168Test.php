@@ -20,6 +20,8 @@ final class HtmlDefinitionLanguage7168Test extends TestCase
             'authored key' => ["[x][r]\n\n{.c lang=de}\n[r]: /d\n"],
             'language part' => ["[x][r]\n\n{.c :de}\n[r]: /d\n"],
             'first use overrides key' => ["[x][r]{:fr} and [y][r]\n\n{.c lang=de}\n[r]: /d\n"],
+            'key shadowed by distinct language' => ["[x][r]{:de} and [y][r]\n\n{.c lang=de :fr}\n[r]: /d\n"],
+            'key shadowed beside own override' => ["[x][r]{:es} and [y][r]\n\n{.c lang=de :fr}\n[r]: /d\n"],
         ];
     }
 

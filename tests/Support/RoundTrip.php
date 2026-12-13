@@ -18,6 +18,8 @@ use Normalizer;
  * under the equality of C2-A-162. The parsed tree first loses what the clauses say does not survive, each loss under the
  * name of its clause: the rows of C2-H-195, the definitions of C2-H-193 and C2-H-194, and the facts a render does not
  * write (C2-H-188). A difference that remains is a defect of the importer, of the renderer or of the list.
+ *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  */
 final class RoundTrip
 {
@@ -252,17 +254,26 @@ final class RoundTrip
      * C2-H-225: a definition key hidden by the first use's own language is not rebuilt from its carrier.
      * Later uses still show that key's value as their HTML language.
      *
-     * @param array<mixed> $def
-     * @param array<mixed> $blocks
+     * @param array<array-key, Json> $def
+     * @param array<array-key, Json> $blocks
      * @param string $key
      *
-     * @return array{array<mixed>, string|null}
+     * @return array{array<array-key, Json>, string|null}
      */
     private function definitionLanguage(array $def, array $blocks, string $key): array
     {
         $keyLang = $this->languageKey($def['attrs'] ?? []);
         if ($keyLang === null) {
             return [$def, null];
+        }
+        if (isset($def['lang'])) {
+            $def['attrs']['keyValues'] = array_values(array_filter(
+                $def['attrs']['keyValues'],
+                static fn (array $pair): bool => strtolower($pair[0]) !== 'lang',
+            ));
+            $this->losses[] = 'C2-H-225 definition key shadowed by language field';
+
+            return [self::tidy($def), null];
         }
         $firstLang = null;
         $seen = false;
@@ -285,7 +296,7 @@ final class RoundTrip
     }
 
     /**
-     * @param array<mixed> $attrs
+     * @param array<array-key, Json> $attrs
      */
     private function languageKey(array $attrs): ?string
     {
@@ -327,10 +338,10 @@ final class RoundTrip
     }
 
     /**
-     * @param array<mixed> $use
-     * @param array<string, mixed> $given
+     * @param array<array-key, Json> $use
+     * @param array<string, Json> $given
      *
-     * @return array<mixed>
+     * @return array<array-key, Json>
      */
     private function ownOf(array $use, array $given): array
     {
@@ -816,9 +827,9 @@ final class RoundTrip
     /**
      * The table's row-header column count becomes the HTML cell kind.
      *
-     * @param array<mixed> $table
+     * @param array<array-key, Json> $table
      *
-     * @return array<mixed>
+     * @return array<array-key, Json>
      */
     private function rowHeaders(array $table): array
     {
@@ -854,9 +865,9 @@ final class RoundTrip
     }
 
     /**
-     * @param array<mixed> $node
+     * @param array<array-key, Json> $node
      *
-     * @return array<mixed>
+     * @return array<array-key, Json>
      */
     private function xrefKey(array $node): array
     {
@@ -1088,10 +1099,10 @@ final class RoundTrip
     /**
      * The renderer joins structural alignment declarations to an authored style value.
      *
-     * @param array<mixed> $projected
-     * @param array<mixed> $source
+     * @param array<array-key, Json> $projected
+     * @param array<array-key, Json> $source
      *
-     * @return array<mixed>
+     * @return array<array-key, Json>
      */
     private function styledCell(array $projected, array $source): array
     {
