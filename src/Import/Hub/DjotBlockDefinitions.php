@@ -197,8 +197,23 @@ trait DjotBlockDefinitions
         $contentColumn = strlen($opener) - strlen($outer['content']);
         $blank = false;
         $deepList = false;
+        $fence = null;
         for ($at = $start; $at < $start + $consumed && isset($lines[$at]); $at++) {
             $source = $this->sourceLines[$lineMap[$at] ?? $at] ?? $lines[$at];
+            $content = ltrim($source, " \t");
+            if ($fence !== null) {
+                if ($this->djotFences->isCodeFenceCloser($content, $fence['char'], $fence['length'])) {
+                    $fence = null;
+                }
+
+                continue;
+            }
+            $fence = $this->djotFences->parseCodeFenceOpener($content);
+            if ($fence !== null) {
+                $blank = false;
+
+                continue;
+            }
             if (trim($source) === '') {
                 $blank = true;
 

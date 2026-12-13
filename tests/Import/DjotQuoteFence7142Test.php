@@ -156,4 +156,13 @@ final class DjotQuoteFence7142Test extends TestCase
 
         self::assertStringContainsString("\n  - a\n  - b\n", $actual);
     }
+
+    public function testOutdentedCodeLineDoesNotMoveFollowingDefinitionList(): void
+    {
+        $input = "1. : x\n : y\n\n    ~~~\n\n  - fake\n    ~~~\n\n    - a\n";
+        $actual = Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source;
+
+        self::assertStringContainsString("\n    - a\n", $actual);
+        self::assertStringNotContainsString("\n  - a\n", $actual);
+    }
 }
