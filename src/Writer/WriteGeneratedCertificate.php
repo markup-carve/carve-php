@@ -1,0 +1,189 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer;
+
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Emphasis;
+use MarkupCarve\Carve\Ast\Node\Heading;
+use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\ListNode;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Strong;
+use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\Ast\Node\TableHead;
+use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Layout\Layout;
+
+/**
+ * Certifies the first source of an internally built tree before the writer starts its repair rounds.
+ *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
+ * @internal
+ */
+trait WriteGeneratedCertificate
+{
+    /**
+     * The closed grammar of generated nodes with no structural slots beyond children and table columns.
+     *
+     * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, true>
+     */
+    private const PLAIN_GENERATED_NODES = [
+        Document::class => true, Paragraph::class => true, Heading::class => true,
+        ListNode::class => true, ListItem::class => true, CodeBlock::class => true,
+        Table::class => true, TableColumn::class => true, TableHead::class => true,
+        TableBody::class => true, TableRow::class => true, TableCell::class => true,
+        CellParagraph::class => true, Text::class => true, Code::class => true,
+        Strong::class => true, Emphasis::class => true,
+    ];
+
+    /**
+     * A lossless local source whose escape ownership is decided can be checked once, instead of doing the full repair.
+     * Supplied trees keep the ordinary procedure.
+     *
+     * @param \MarkupCarve\Carve\Writer\WriteResult|null $early
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $result
+     * @param array<string, array<int, true>> $localEscapes
+     * @param bool $undecided
+     * @param bool $risk
+     */
+    private function certifiedGeneratedWrite(
+        ?WriteResult $early,
+        Node $tree,
+        ?Layout $layout,
+        array $options,
+        WriteResult $result,
+        array $localEscapes,
+        bool $undecided,
+        bool $risk,
+    ): ?WriteResult {
+        if ($early !== null) {
+            return $early;
+        }
+        if (
+            $this->readsSupplied || $risk || $undecided || $result->diagnostics !== []
+            || $localEscapes === [] || !$this->hasPlainGeneratedText($tree)
+        ) {
+            return null;
+        }
+        // A literal bracket pair or code run can read back even though a later writer round removes a redundant
+        // escape. Let that round choose the canonical spelling.
+        if (
+            str_contains($result->source, '\\]\\[') || str_contains($result->source, '\\][')
+            || preg_match('~\\\\`[A-Za-z0-9 ]+\\\\?`~', $result->source) === 1
+        ) {
+            return null;
+        }
+
+        return $this->readsBack($result->source, $this->trimmedPrint($tree, $layout, $options), $options)
+            ? $result : null;
+    }
+
+    /**
+     * Only text with no Carve delimiter, escape, caret, or line feed can use the generated certificate. A text value
+     * outside this closed alphabet can influence a later repair round even when the first source reads back.
+     */
+    private function hasPlainGeneratedText(Node $node): bool
+    {
+        if (
+            !isset(self::PLAIN_GENERATED_NODES[$node::class]) || ($node->metadata ?? null) !== null
+            || ($node->caption ?? null) !== null || ($node->title ?? null) !== null
+        ) {
+            return false;
+        }
+        if ($node instanceof Text) {
+            return !$this->unsafeGeneratedText($node->value);
+        }
+        if (
+            $node instanceof Document || $node instanceof ListNode || $node instanceof ListItem
+            || $node instanceof Table || $node instanceof TableHead || $node instanceof TableBody
+            || $node instanceof TableRow || $node instanceof TableCell
+        ) {
+            return $this->hasPlainGeneratedBlockChildren($node);
+        }
+        if (
+            $node instanceof Paragraph || $node instanceof Heading || $node instanceof CellParagraph
+            || $node instanceof Strong || $node instanceof Emphasis
+        ) {
+            return $this->hasPlainGeneratedInlineChildren($node);
+        }
+
+        return true;
+    }
+
+    private function hasPlainGeneratedBlockChildren(
+        Document|ListNode|ListItem|Table|TableHead|TableBody|TableRow|TableCell $node,
+    ): bool {
+        foreach ($node->children as $child) {
+            if (!$child instanceof Node || !$this->hasPlainGeneratedText($child)) {
+                return false;
+            }
+        }
+        if ($node instanceof Table) {
+            foreach ($node->columns as $column) {
+                if (!$this->hasPlainGeneratedText($column)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private function hasPlainGeneratedInlineChildren(Paragraph|Heading|CellParagraph|Strong|Emphasis $node): bool
+    {
+        $previousWasText = false;
+        foreach ($node->children as $child) {
+            if ($child instanceof Text) {
+                if ($previousWasText) {
+                    return false;
+                }
+                $previousWasText = true;
+            } else {
+                $previousWasText = false;
+            }
+            if (!$child instanceof Node || !$this->hasPlainGeneratedText($child)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function unsafeGeneratedText(string $value): bool
+    {
+        if (strpbrk($value, "{}[]`^\\\\/*~%#|<>!_\r\n+-.:)") === false) {
+            return false;
+        }
+
+        return preg_match('/[{}\[\]`^\\\\\/*~%#|<>!\r\n]/u', $value) === 1
+            || preg_match('/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/u', $value) === 1
+            || $this->hasUnsafeGeneratedPlus($value)
+            || str_contains($value, '--')
+            || str_contains($value, '...')
+            || preg_match('/[A-Za-z0-9]::[A-Za-z0-9]/', $value) === 1
+            || (str_contains($value, ':::') && substr_count($value, ':') > 3)
+            || preg_match('/\A(?:[-*] |\d+[.)] )/', $value) === 1;
+    }
+
+    /**
+     * A plus between words or numbers cannot start a pair or a block; every other plus uses repair.
+     */
+    private function hasUnsafeGeneratedPlus(string $value): bool
+    {
+        return str_contains($value, '+')
+            && str_contains(preg_replace('/[A-Za-z0-9] ?\+ ?[A-Za-z0-9]/', '', $value) ?? $value, '+');
+    }
+}
