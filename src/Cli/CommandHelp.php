@@ -39,13 +39,26 @@ final class CommandHelp
             . ($merge ? 'All three files are required.' : 'Use - or omit FILE to read standard input' . self::writeNote($rows) . '.')
             . "\n\nFlags:\n";
         foreach ($rows as $row) {
-            $text .= self::line($row['short'] ?? null, $row['name'] . self::value($row), $row['help_for'][$command] ?? $row['help']);
+            $text .= self::line($row['short'] ?? null, $row['name'] . self::value($row), self::helpFor($command, $row));
         }
         $switch = self::firstSwitch($rows);
 
         return $switch === null ? $text : $text
             . "\nA flag without a value, except --help and --version, also has a --no- form that turns it off,\n"
             . 'such as --no-' . $switch . ".\n";
+    }
+
+    /**
+     * @param string $command
+     * @param array{name: string, help: string, help_for?: array<string, string>} $row
+     */
+    private static function helpFor(string $command, array $row): string
+    {
+        if ($command === 'import' && $row['name'] === 'output') {
+            return 'Write the imported result to this path (a directory with --directory)';
+        }
+
+        return $row['help_for'][$command] ?? $row['help'];
     }
 
     /**
