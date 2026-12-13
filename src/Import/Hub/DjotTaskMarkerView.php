@@ -20,7 +20,7 @@ final class DjotTaskMarkerView
 
     /**
      * @param array<string> $lines
-     * @param array<int, int>|null $lineMap
+     * @param array<int>|null $lineMap
      * @param int $start
      *
      * @return array{array<string>, array<int, int>, array<int, int>, array<int>}|null

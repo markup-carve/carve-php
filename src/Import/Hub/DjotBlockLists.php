@@ -20,6 +20,7 @@ use Djot\Parser\Utility\IndentationHelper;
 trait DjotBlockLists
 {
     use DjotTaskListView;
+
     /**
      * Djot treats a tab after the caption marker as its separating space. The library's caption parser only accepts
      * a literal space, so hand it the equivalent marker line while preserving its usual host and inline handling.

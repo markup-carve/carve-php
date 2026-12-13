@@ -17,7 +17,7 @@ trait DjotTaskListView
      * @param \Djot\Node\Node $parent
      * @param array<string> $lines
      * @param int $start
-     * @param array<int, int>|null $lineMap
+     * @param array<int>|null $lineMap
      * @param array{content: string}|null $marker
      */
     private function parseListTaskView(Node $parent, array $lines, int $start, ?array $lineMap, ?array $marker): ?int
