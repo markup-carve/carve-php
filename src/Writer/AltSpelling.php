@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Inline\Scanner;
 
@@ -73,6 +74,10 @@ final class AltSpelling
         while ($start !== false && ++$start < $length) {
             $end = strpos($this->alt, "\n", $start);
             $lineEnd = $end === false ? $length : $end;
+            $line = substr($this->alt, $start, $lineEnd - $start) . ($end === false ? ']' : '');
+            if (LineShapes::div($line, 0, strlen($line)) !== null || str_starts_with($line, '%%%')) {
+                $this->lone[$start] = true;
+            }
             if ($start < $lineEnd && !Markers::quickReject($this->alt, $start, $lineEnd)) {
                 $marker = Markers::read($this->alt, $start, $lineEnd);
                 if ($marker !== null) {
