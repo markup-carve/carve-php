@@ -354,16 +354,26 @@ trait RespellStageB
      */
     private function hasBraceBeforeNode(array $es, int $i): bool
     {
-        for ($at = $i - 1; $at >= 0; $at--) {
-            if ($es[$at]->isBreak()) {
-                break;
+        $last = count($es) - 1;
+        if ($last < 0) {
+            return false;
+        }
+        $key = spl_object_id($es[0]) . ':' . spl_object_id($es[$last]) . ':' . $last;
+        if (!isset($this->c->braceBefore[$key])) {
+            $seen = false;
+            $before = [];
+            foreach ($es as $node) {
+                $before[] = $seen;
+                if ($node->isBreak()) {
+                    $seen = false;
+                } elseif ($node->kind === NodeType::Text && str_contains($node->value ?? '', '{')) {
+                    $seen = true;
+                }
             }
-            if ($es[$at]->kind === NodeType::Text && str_contains($es[$at]->value ?? '', '{')) {
-                return true;
-            }
+            $this->c->braceBefore[$key] = $before;
         }
 
-        return false;
+        return $this->c->braceBefore[$key][$i] ?? false;
     }
 
     /**

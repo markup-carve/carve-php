@@ -229,6 +229,11 @@ final class Check
     public bool $stageB = false;
 
     /**
+     * @var array<string, list<bool>> Whether a text brace precedes each sibling on its line, by immutable list.
+     */
+    public array $braceBefore = [];
+
+    /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Node> The node or text before each escape of `behind`, where a
      *   reported opener would repair it instead (carve-js `behind` map).
      */
