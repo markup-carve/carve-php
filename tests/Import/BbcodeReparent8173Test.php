@@ -35,6 +35,24 @@ final class BbcodeReparent8173Test extends TestCase
         Carve::importDocument($input, ...Opts::import(['from' => 'bbcode', 'strictLosses' => true]));
     }
 
+    public function testDetachedListKeepsItsItemDelimiterLiteral(): void
+    {
+        $result = Carve::importDocument('[b][list][*]x[/b]', ...Opts::import(['from' => 'bbcode']));
+
+        $this->assertSame("{*\\[list]\\[*]x*}\n", $result->source);
+        $this->assertSame([], $result->diagnostics);
+    }
+
+    public function testEarlierLossKeepsItsPlaceUnderALossCap(): void
+    {
+        $result = Carve::importDocument(
+            '[foo]x[/foo] [b][quote]y[/quote][/b]',
+            ...Opts::import(['from' => 'bbcode', 'maxLosses' => 1]),
+        );
+
+        $this->assertSame([['import-element-mapped', 'bbcode:foo', null, null]], self::mapped($result->diagnostics));
+    }
+
     /**
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      *

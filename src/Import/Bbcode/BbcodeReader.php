@@ -93,6 +93,11 @@ final class BbcodeReader
     public array $diagnostics = [];
 
     /**
+     * @var list<int> The input position at which each existing finding was reported.
+     */
+    private array $diagnosticEvents = [];
+
+    /**
      * @param string $input The input with every line ending a line feed.
      * @param string $original The caller's input, which finding ranges locate.
      */
@@ -165,7 +170,7 @@ final class BbcodeReader
             return;
         }
         if ($slash) {
-            $this->close($name, $whole);
+            $this->close($name, $whole, $start);
         } else {
             $this->open($name, $match[3][0] ?? $match[4][0], $start, $whole);
         }
@@ -186,7 +191,7 @@ final class BbcodeReader
         }
         $this->unknownChanges[] = new UnknownTagChange($name, $depth);
         $this->unknown[$name] = $depth + 1;
-        $this->diagnostics[] = new Diagnostic(
+        $this->addDiagnostic(new Diagnostic(
             new RecordCode(
                 'import-element-mapped',
             ),
@@ -194,14 +199,20 @@ final class BbcodeReader
             Channel::RenderLoss,
             'BBCode tag [' . $name . '] has no counterpart; its content is kept',
             foreignType: 'bbcode:' . $name,
-        );
+        ));
+    }
+
+    private function addDiagnostic(Diagnostic $diagnostic): void
+    {
+        $this->diagnostics[] = $diagnostic;
+        $this->diagnosticEvents[] = $this->at;
     }
 
     private function loss(BbcodeTag $tag, string $foreignType, string $message): void
     {
         $end = (int)strpos($this->input, ']', $tag->start) + 1;
         $offsets = $this->offsets ??= new InputOffsets($this->input, $this->original);
-        $this->diagnostics[] = new Diagnostic(
+        $this->addDiagnostic(new Diagnostic(
             new RecordCode(
                 'import-attribute-dropped',
             ),
@@ -210,10 +221,10 @@ final class BbcodeReader
             $message,
             range: (new OffsetRange())($offsets->original($tag->start), $offsets->original($end)),
             foreignType: $foreignType,
-        );
+        ));
     }
 
-    private function close(string $name, string $whole): void
+    private function close(string $name, string $whole, int $start): void
     {
         $open = $this->lastOpen($name);
         if ($open <= 0) {
@@ -222,7 +233,7 @@ final class BbcodeReader
             return;
         }
         for ($depth = count($this->stack) - 1; $depth > $open; $depth--) {
-            $this->unwindForCloser();
+            $this->unwindForCloser($start);
         }
         $closed = array_pop($this->stack);
         if ($closed === null) {
@@ -322,7 +333,7 @@ final class BbcodeReader
             [$tag, $inline, $flattened] = array_pop($pending);
             $nowMapped = $inline && isset(BbcodeTags::BLOCK[$tag->name]) && !$flattened;
             if ($nowMapped) {
-                $mapped[] = $this->flattened($tag);
+                $mapped[] = [$tag->start, $this->flattened($tag)];
             }
             foreach (array_reverse($tag->children) as $child) {
                 if ($child instanceof BbcodeTag) {
@@ -330,18 +341,43 @@ final class BbcodeReader
                 }
             }
         }
-        if ($mapped !== []) {
-            $this->diagnostics = array_merge($mapped, $this->diagnostics);
-        }
+        $this->mergeMapped($mapped);
     }
 
-    private function unwindForCloser(): void
+    /**
+     * @param list<array{int, \MarkupCarve\Carve\Diagnostics\Diagnostic}> $mapped
+     */
+    private function mergeMapped(array $mapped): void
+    {
+        if ($mapped === []) {
+            return;
+        }
+        $ordered = [];
+        $at = 0;
+        foreach ($mapped as [$position, $diagnostic]) {
+            while (($this->diagnosticEvents[$at] ?? PHP_INT_MAX) <= $position) {
+                $ordered[] = $this->diagnostics[$at++];
+            }
+            $ordered[] = $diagnostic;
+        }
+        while (isset($this->diagnostics[$at])) {
+            $ordered[] = $this->diagnostics[$at++];
+        }
+        $this->diagnostics = $ordered;
+    }
+
+    private function unwindForCloser(int $end): void
     {
         $open = array_pop($this->stack);
         if ($open === null || $open->name === '*') {
             return;
         }
         $parent = $this->top();
+        if (in_array($open->name, ['list', 'table', 'tr', 'td', 'th'], true)) {
+            $this->restoreLiteral($open, $parent, $end);
+
+            return;
+        }
         $at = array_search($open, $parent->children, true);
         if ($at === false) {
             return;
@@ -374,6 +410,7 @@ final class BbcodeReader
             return;
         }
         array_splice($this->diagnostics, $open->diagnosticStart);
+        array_splice($this->diagnosticEvents, $open->diagnosticStart);
         for ($count = count($this->unknownChanges); $count > $open->unknownStart; $count--) {
             $change = array_pop($this->unknownChanges);
             if ($change === null) {
