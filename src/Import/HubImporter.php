@@ -323,6 +323,9 @@ final class HubImporter
         if ($headingIds !== null) {
             $children = PublishedHeadingIds::apply($children, $headingIds, $format);
         }
+        if ($format === ImportFormat::Djot && str_contains($input, '%%')) {
+            (new NestedHeadingReferences($sink->djotAuthoredReferenceKeys))->apply($children);
+        }
 
         return $hasAbbreviations ? GfmAbbreviationResolution::resolve($children) : $children;
     }

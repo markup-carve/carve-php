@@ -44,6 +44,7 @@ final class DjotHtml
 
         // Checked here so a document that cannot need the class does not compile it.
         $document = $converter->parse(str_contains($input, '{%') ? RejectedDjotComments::protect($input) : $input);
+        $sink->djotAuthoredReferenceKeys = $parser->authoredReferenceKeys;
         if (DjotWhitespaceLoss::mayLose($input)) {
             array_push($sink->losses, ...DjotWhitespaceLoss::losses($document));
         }
@@ -125,6 +126,11 @@ final class DjotHtml
         foreach ($sink->djotNotePositions as $index => $position) {
             $sink->djotNotePositions[$index]['key'] = str_replace($sentinel, $replacement, $position['key']);
         }
+        $authored = [];
+        foreach ($sink->djotAuthoredReferenceKeys as $key => $_) {
+            $authored[str_replace($sentinel, $replacement, $key)] = true;
+        }
+        $sink->djotAuthoredReferenceKeys = $authored;
 
         return str_replace($sentinel, $replacement, $html);
     }

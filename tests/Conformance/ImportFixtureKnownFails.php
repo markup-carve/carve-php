@@ -45,7 +45,6 @@ final class ImportFixtureKnownFails
         ],
         'bbcode' => [],
         'djot' => [
-            'shared-cc-3117' => true,
             'test-djot-04d05c3e50' => true,
             'test-djot-0e323f5b91' => true,
             'test-djot-0e3f8898e1' => true,

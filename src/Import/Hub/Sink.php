@@ -103,6 +103,11 @@ final class Sink
     public ?DjotNestedLinks $djotNestedLinks = null;
 
     /**
+     * @var array<string, true>
+     */
+    public array $djotAuthoredReferenceKeys = [];
+
+    /**
      * carve#7561: the Djot render holds authored markup that the HTML importer could take for note markup.
      */
     public bool $djotNoteLikeMarkup = false;
