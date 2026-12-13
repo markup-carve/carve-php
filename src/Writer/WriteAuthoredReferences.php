@@ -760,8 +760,8 @@ trait WriteAuthoredReferences
             return $this->alignedVerbatimReferences($written, $verbatim, $treePrint, $layout, $options) ?? $written;
         }
         $all = $this->spliced($source, $spans);
-        $read = $this->readDocument($all, $options);
-        if (TreeEquality::fingerprint($this->compare->tree($read)) === $treePrint) {
+        $read = $this->readDocument($all, $options, false);
+        if ($this->compare->print($read) === $treePrint) {
             return new WriteResult($all, []);
         }
         if (in_array(-1, array_column($spans, 3), true)) {
