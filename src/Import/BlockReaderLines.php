@@ -71,7 +71,8 @@ trait BlockReaderLines
         }
         $this->context->splitLines = false;
 
-        return ['type' => 'line_block', 'children' => $lines] + Attrs::withoutClasses(Attrs::of($node, $this->context), ['line-block']);
+        return ['type' => 'line_block', 'children' => $lines]
+            + Attrs::withoutClasses(Attrs::of($node, $this->context, alignStyle: true), ['line-block']);
     }
 
     /**
