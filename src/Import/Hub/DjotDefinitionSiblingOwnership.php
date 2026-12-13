@@ -173,13 +173,13 @@ final class DjotDefinitionSiblingOwnership
 
     private function fenceLine(string $source, string &$fence): bool
     {
-        if (preg_match('/^\s*(`{3,}|~{3,})(?:\s|$)/', $source, $matches) !== 1) {
+        if (preg_match('/^\s*(`{3,}|~{3,})(.*)$/', $source, $matches) !== 1) {
             return false;
         }
         $run = $matches[1];
         if ($fence === '') {
             $fence = $run;
-        } elseif ($run[0] === $fence[0] && strlen($run) >= strlen($fence)) {
+        } elseif ($run[0] === $fence[0] && strlen($run) >= strlen($fence) && trim($matches[2]) === '') {
             $fence = '';
         }
 

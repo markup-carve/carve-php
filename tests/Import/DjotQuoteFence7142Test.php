@@ -120,6 +120,14 @@ final class DjotQuoteFence7142Test extends TestCase
                 "1. : x\n : y\n\n    5. a\n   10. b\n",
                 ". :: x\n  : %%\n  :: y\n  : {start=5}\n    . a\n\n  {start=10}\n  . b\n",
             ],
+            'alphabetic outer marker restores sibling list' => [
+                "a. : x\n : y\n\n  - s\n",
+                "a. :: x\n   : %%\n   :: y\n   : %%\n\n   - s\n",
+            ],
+            'info-bearing tilde fence hides its list markers' => [
+                "1. : x\n : y\n\n    - a\n    ~~~php\n    - fake\n    ~~~\n   - b\n",
+                ". :: x\n  : %%\n  :: y\n  : - a\n\n    ```php\n    - fake\n    ```\n\n  - b\n",
+            ],
         ];
     }
 

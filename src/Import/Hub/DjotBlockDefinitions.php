@@ -187,13 +187,14 @@ trait DjotBlockDefinitions
     private function definitionSiblingStart(array $lines, int $start, int $consumed, ?array $lineMap): ?int
     {
         $opener = $this->sourceLines[$lineMap[$start] ?? $start] ?? $lines[$start];
-        if (preg_match('/^[ \t]*(?:[-+*]|[0-9]+[.)])[ \t]+/', $opener, $match) !== 1) {
+        $outer = $this->djotLists->parseListItemMarker(ltrim($opener, " \t"));
+        if ($outer === null || $outer['type'] === ListBlock::TYPE_DEFINITION) {
             return null;
         }
         if (preg_match('/:[ \t]+(?:[-+*]|[0-9]+[.)])[ \t]/', $opener) === 1) {
             return null;
         }
-        $contentColumn = strlen($match[0]);
+        $contentColumn = strlen($opener) - strlen($outer['content']);
         $blank = false;
         $deepList = false;
         for ($at = $start; $at < $start + $consumed && isset($lines[$at]); $at++) {
