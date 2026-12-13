@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Djot\Node\Block\Div;
 use Djot\Node\Block\Footnote;
 use Djot\Node\Block\Heading;
 use Djot\Node\Block\ListBlock;
+use Djot\Node\Block\ListItem;
+use Djot\Node\Block\Paragraph;
 use Djot\Node\Block\RawBlock;
 use Djot\Node\Document;
 use Djot\Node\Inline\FootnoteRef;
@@ -304,6 +307,47 @@ final class DjotHtmlRenderer extends HtmlRenderer
         }
 
         return parent::renderList($node);
+    }
+
+    private bool $tightItem = false;
+
+    protected function renderListItem(ListItem $node, bool $tight = true): string
+    {
+        $previous = $this->tightItem;
+        $this->tightItem = $tight;
+        try {
+            return parent::renderListItem($node, $tight);
+        } finally {
+            $this->tightItem = $previous;
+        }
+    }
+
+    protected function renderParagraph(Paragraph $node): string
+    {
+        if (
+            $this->tightItem && $node->getParent() instanceof Div
+            && array_diff_key($node->getAttributes(), ['data-source-line' => true]) === []
+            && !$this->isImageRun($node)
+        ) {
+            return rtrim($this->renderChildren($node), " \t") . "\n";
+        }
+
+        return parent::renderParagraph($node);
+    }
+
+    private function isImageRun(Paragraph $node): bool
+    {
+        $children = $node->getChildren();
+        if (count($children) < 2) {
+            return false;
+        }
+        foreach ($children as $child) {
+            if (!$child instanceof Image) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     protected function renderFootnote(Footnote $node): string
