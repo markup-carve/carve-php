@@ -31,7 +31,7 @@ trait ScannerClosures
         if ($this->frames === []) {
             return -1;
         }
-        $frame = new BracketFrame(array_pop($this->frames));
+        $frame = new BracketFrame(...array_pop($this->frames));
         $this->dropTextNoteFloors();
         $this->leaveProbe($frame->start);
         if ($frame->kind === self::F_FOOTNOTE) {
