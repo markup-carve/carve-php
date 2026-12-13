@@ -26,7 +26,7 @@ final class FenceMetaLosses
      * @param int $lineBase The input lines before the parsed body (the frontmatter).
      * @param array<int>|null $bodyLines Per parsed line, its 1-based line in the body, where a fold joined lines.
      */
-    public function __construct(private Sink $sink, private int $lineBase, private ?array $bodyLines = null)
+    public function __construct(private Sink $sink, private int $lineBase = 0, private ?array $bodyLines = null)
     {
     }
 
@@ -41,13 +41,13 @@ final class FenceMetaLosses
     }
 
     /**
-     * @param string $input
-     * @param array<int> $lines 1-based lines of `$input` that open a fence whose info holds more than the language.
+     * One loss per recorded fence line of `$input`, ranged over its meta where the line spells one.
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function losses(string $input, array $lines): array
+    public function losses(string $input): array
     {
+        $lines = $this->sink->fenceMetaLines;
         if ($lines === []) {
             return [];
         }
@@ -65,11 +65,11 @@ final class FenceMetaLosses
                 continue;
             }
             $end = $starts[$line] ?? strlen($input);
-            $span = self::metaSpan(rtrim(substr($input, $start, $end - $start), "\r\n"));
+            $span = $this->metaSpan(rtrim(substr($input, $start, $end - $start), "\r\n"));
             // The library splits the info string after decoding it; a meta behind an entity such as `&#32;` has no
             // span of its own.
             $range = $span === null ? null : new ByteRange($start + $span[0], $start + $span[1]);
-            $out[] = self::loss($range, $line);
+            $out[] = $this->loss($range, $line);
         }
 
         return $out;
@@ -80,7 +80,7 @@ final class FenceMetaLosses
      *
      * @return array{int, int}|null
      */
-    private static function metaSpan(string $line): ?array
+    private function metaSpan(string $line): ?array
     {
         if (preg_match('/[`~]/', $line, $fence, PREG_OFFSET_CAPTURE) !== 1) {
             return null;
@@ -93,7 +93,7 @@ final class FenceMetaLosses
         return [$from, strlen(rtrim($line, " \t"))];
     }
 
-    private static function loss(?ByteRange $range, int $line): Diagnostic
+    private function loss(?ByteRange $range, int $line): Diagnostic
     {
         return new Diagnostic(
             new RecordCode('import-attribute-dropped'),
