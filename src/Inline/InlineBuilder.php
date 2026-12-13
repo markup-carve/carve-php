@@ -124,12 +124,12 @@ final class InlineBuilder
             return $text;
         }
 
-        return match ($this->type) {
-            'smart_punctuation' => $source ? (string)$this->value : $this->glyphText($quotes),
-            'autolink' => $this->text ?? (string)$this->href,
-            'caption_number' => (string)$this->number,
-            'symbol' => $this->symbolText($symbols),
-            'inline_extension' => $this->name === 'index' ? '' : PlainText::of($this->children ?? [], $symbols, $source),
+        return match ($this->kind) {
+            NodeType::SmartPunctuation => $source ? (string)$this->value : $this->glyphText($quotes),
+            NodeType::Autolink => $this->text ?? (string)$this->href,
+            NodeType::CaptionNumber => (string)$this->number,
+            NodeType::Symbol => $this->symbolText($symbols),
+            NodeType::InlineExtension => $this->name === 'index' ? '' : PlainText::of($this->children ?? [], $symbols, $source),
             default => PlainText::of($this->children ?? [], $symbols, $source),
         };
     }
@@ -139,15 +139,16 @@ final class InlineBuilder
      */
     private function ownText(): ?string
     {
-        return match ($this->type) {
-            'text', 'code', 'literal_inline', 'math' => (string)$this->value,
-            'image' => (string)$this->alt,
-            'abbreviation' => (string)$this->key,
-            'mention' => '@' . $this->name,
-            'tag' => '#' . $this->name,
-            'non_breaking_space' => "\u{00A0}",
-            'soft_break', 'hard_break' => ' ',
-            'footnote_ref', 'inline_footnote', 'xref', 'raw_inline', 'critic_comment', 'comment' => '',
+        return match ($this->kind) {
+            NodeType::Text, NodeType::Code, NodeType::LiteralInline, NodeType::Math => (string)$this->value,
+            NodeType::Image => (string)$this->alt,
+            NodeType::Abbreviation => (string)$this->key,
+            NodeType::Mention => '@' . $this->name,
+            NodeType::Tag => '#' . $this->name,
+            NodeType::NonBreakingSpace => "\u{00A0}",
+            NodeType::SoftBreak, NodeType::HardBreak => ' ',
+            NodeType::FootnoteRef, NodeType::InlineFootnote, NodeType::Xref, NodeType::RawInline,
+            NodeType::CriticComment, NodeType::Comment => '',
             default => null,
         };
     }
