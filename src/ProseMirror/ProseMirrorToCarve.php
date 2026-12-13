@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\ProseMirror;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -260,7 +261,7 @@ final class ProseMirrorToCarve
         $this->withRoles($tree);
         $document = $this->readonly($tree);
         if ($document !== null) {
-            $readback = self::needsSuppliedReadback($tree);
+            $readback = self::needsSuppliedReadback(json_encode($tree, JSON_THROW_ON_ERROR));
             // Released before the write, so the writer does not run next to the array tree.
             $tree = [];
 
@@ -295,7 +296,7 @@ final class ProseMirrorToCarve
         if ($document === null) {
             return $this->unholdable($tree, $options);
         }
-        $readback = self::needsSuppliedReadback($tree);
+        $readback = self::needsSuppliedReadback(json_encode($tree, JSON_THROW_ON_ERROR));
         $tree = [];
 
         return $this->generatedWrite($document, $options, $readback);
@@ -318,7 +319,11 @@ final class ProseMirrorToCarve
             throw new CarveTreeError('', TreeErrorReason::InvalidValue);
         }
 
-        return $nodes->report($this->generatedWrite($document, $options, self::needsSuppliedReadback($tree)));
+        return $nodes->report($this->generatedWrite(
+            $document,
+            $options,
+            self::needsSuppliedReadback(json_encode($tree, JSON_THROW_ON_ERROR)),
+        ));
     }
 
     /**
@@ -335,16 +340,12 @@ final class ProseMirrorToCarve
     /**
      * The generated writer can skip read-back except where inline ownership depends on an adjacent reference,
      * whitespace atom or footnote delimiter. Those forms need the ordinary repair rounds.
-     *
-     * @param array<string, mixed> $tree
      */
-    private static function needsSuppliedReadback(array $tree): bool
+    private static function needsSuppliedReadback(string $treeJson): bool
     {
-        $json = json_encode($tree, JSON_THROW_ON_ERROR);
-
-        return str_contains($json, '"refForm":"shortcut"')
-            || str_contains($json, '"type":"non_breaking_space"')
-            || str_contains($json, '"type":"inline_footnote"');
+        return str_contains($treeJson, '"refForm":"' . RefForm::Shortcut->value . '"')
+            || str_contains($treeJson, '"type":"' . NodeType::NonBreakingSpace->value . '"')
+            || str_contains($treeJson, '"type":"' . NodeType::InlineFootnote->value . '"');
     }
 
     /**
