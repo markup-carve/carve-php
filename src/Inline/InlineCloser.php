@@ -47,6 +47,7 @@ use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
@@ -238,7 +239,7 @@ final class InlineCloser implements InlineLeaves
 
     public function close(InlineBuilder $node): InlineContent
     {
-        $text = $node->type === 'text' && $node->attrs === null;
+        $text = $node->kind === NodeType::Text && $node->attrs === null;
         $positions = $text ? $this->textPositions : $this->positions;
         $pos = $node->start < 0 || $positions === null || $this->scope?->depth === 0
             ? null : $positions->typedPosition($node->start, $node->end);
@@ -305,17 +306,17 @@ final class InlineCloser implements InlineLeaves
     {
         $lang = $node->lang;
 
-        return match ($node->type) {
-            'emphasis' => new Emphasis($children, $attrs, null, $pos, null, null, null, $lang),
-            'strong' => new Strong($children, $attrs, null, $pos, null, null, null, $lang),
-            'underline' => new Underline($children, $attrs, null, $pos, null, null, null, $lang),
-            'strike' => new Strike($children, $attrs, null, $pos, null, null, null, $lang),
-            'highlight' => new Highlight($children, $attrs, null, $pos, null, null, null, $lang),
-            'superscript' => new Superscript($children, $attrs, null, $pos, null, null, null, $lang),
-            'subscript' => new Subscript($children, $attrs, null, $pos, null, null, null, $lang),
-            'insert' => new Insert($children, $attrs, null, $pos, null, null, null, $lang),
-            'delete' => new Delete($children, $attrs, null, $pos, null, null, null, $lang),
-            'small_caps' => new SmallCaps($children, $attrs, null, $pos, null, null, null, $lang),
+        return match ($node->kind) {
+            NodeType::Emphasis => new Emphasis($children, $attrs, null, $pos, null, null, null, $lang),
+            NodeType::Strong => new Strong($children, $attrs, null, $pos, null, null, null, $lang),
+            NodeType::Underline => new Underline($children, $attrs, null, $pos, null, null, null, $lang),
+            NodeType::Strike => new Strike($children, $attrs, null, $pos, null, null, null, $lang),
+            NodeType::Highlight => new Highlight($children, $attrs, null, $pos, null, null, null, $lang),
+            NodeType::Superscript => new Superscript($children, $attrs, null, $pos, null, null, null, $lang),
+            NodeType::Subscript => new Subscript($children, $attrs, null, $pos, null, null, null, $lang),
+            NodeType::Insert => new Insert($children, $attrs, null, $pos, null, null, null, $lang),
+            NodeType::Delete => new Delete($children, $attrs, null, $pos, null, null, null, $lang),
+            NodeType::SmallCaps => new SmallCaps($children, $attrs, null, $pos, null, null, null, $lang),
             default => new Span($children, $attrs, null, $pos, null, null, null, $lang),
         };
     }
@@ -326,12 +327,12 @@ final class InlineCloser implements InlineLeaves
         $lang = $node->lang;
 
         // Positional: named arguments that skip defaults take a slower call path.
-        return match ($node->type) {
-            'code' => new Code($value, $attrs, null, $pos, null, null, null, $lang),
-            'literal_inline' => new LiteralInline($value, $attrs, null, $pos, null, null, null, $lang),
-            'critic_comment' => new CriticComment($value, $attrs, null, $pos, null, null, null, $lang),
-            'raw_inline' => new RawInline((string)$node->variant, $value, $attrs, null, $pos, null, null, null, $lang),
-            'math' => new Math($node->display, $value, null, null, $attrs, null, $pos, null, null, null, $lang),
+        return match ($node->kind) {
+            NodeType::Code => new Code($value, $attrs, null, $pos, null, null, null, $lang),
+            NodeType::LiteralInline => new LiteralInline($value, $attrs, null, $pos, null, null, null, $lang),
+            NodeType::CriticComment => new CriticComment($value, $attrs, null, $pos, null, null, null, $lang),
+            NodeType::RawInline => new RawInline((string)$node->variant, $value, $attrs, null, $pos, null, null, null, $lang),
+            NodeType::Math => new Math($node->display, $value, null, null, $attrs, null, $pos, null, null, null, $lang),
             default => new Comment(CommentForm::from((string)$node->variant), $value, null, null, $pos),
         };
     }
@@ -346,8 +347,8 @@ final class InlineCloser implements InlineLeaves
     {
         $lang = $node->lang;
 
-        return match ($node->type) {
-            'xref' => new Xref(
+        return match ($node->kind) {
+            NodeType::Xref => new Xref(
                 (string)$node->key,
                 XrefNamespace::from((string)$node->namespace),
                 href: $node->href,
@@ -355,10 +356,17 @@ final class InlineCloser implements InlineLeaves
                 pos: $pos,
                 lang: $lang,
             ),
-            'symbol' => new Symbol((string)$node->name, attrs: $attrs, pos: $pos, lang: $lang),
-            'tag' => new Tag((string)$node->name, attrs: $attrs, pos: $pos, lang: $lang),
-            'footnote_ref' => new FootnoteRef((string)$node->key, (string)$node->namespace, $node->number, $attrs, pos: $pos, lang: $lang),
-            'inline_footnote' => new InlineFootnote(
+            NodeType::Symbol => new Symbol((string)$node->name, attrs: $attrs, pos: $pos, lang: $lang),
+            NodeType::Tag => new Tag((string)$node->name, attrs: $attrs, pos: $pos, lang: $lang),
+            NodeType::FootnoteRef => new FootnoteRef(
+                (string)$node->key,
+                (string)$node->namespace,
+                $node->number,
+                $attrs,
+                pos: $pos,
+                lang: $lang,
+            ),
+            NodeType::InlineFootnote => new InlineFootnote(
                 $this->children($node->children),
                 number: $node->number,
                 attrs: $attrs,
@@ -424,8 +432,8 @@ final class InlineCloser implements InlineLeaves
     {
         $lang = $node->lang;
 
-        return match ($node->type) {
-            'abbreviation' => new Abbreviation(
+        return match ($node->kind) {
+            NodeType::Abbreviation => new Abbreviation(
                 (string)$node->key,
                 (string)$node->namespace,
                 expansion: $node->text,
@@ -433,9 +441,20 @@ final class InlineCloser implements InlineLeaves
                 pos: $pos,
                 lang: $lang,
             ),
-            'autolink' => new Autolink((string)$node->href, $node->text, $attrs, null, $pos, null, null, null, $lang),
-            'mention' => new Mention((string)$node->name, (string)$node->variant, null, $attrs, null, $pos, null, null, null, $lang),
-            'smart_punctuation' => new SmartPunctuation(
+            NodeType::Autolink => new Autolink((string)$node->href, $node->text, $attrs, null, $pos, null, null, null, $lang),
+            NodeType::Mention => new Mention(
+                (string)$node->name,
+                (string)$node->variant,
+                null,
+                $attrs,
+                null,
+                $pos,
+                null,
+                null,
+                null,
+                $lang,
+            ),
+            NodeType::SmartPunctuation => new SmartPunctuation(
                 SmartPunctuationKind::from((string)$node->variant),
                 (string)$node->value,
                 (string)$node->text,
@@ -447,9 +466,9 @@ final class InlineCloser implements InlineLeaves
                 null,
                 $lang,
             ),
-            'snippet_use' => new SnippetUse((string)$node->name, SnippetMode::from((string)$node->variant), pos: $pos),
-            'caption_number' => new CaptionNumber($node->number, attrs: $attrs, pos: $pos, lang: $lang),
-            'inline_extension' => $this->extension($node, (string)$node->name, $attrs, $pos, $lang, $children),
+            NodeType::SnippetUse => new SnippetUse((string)$node->name, SnippetMode::from((string)$node->variant), pos: $pos),
+            NodeType::CaptionNumber => new CaptionNumber($node->number, attrs: $attrs, pos: $pos, lang: $lang),
+            NodeType::InlineExtension => $this->extension($node, (string)$node->name, $attrs, $pos, $lang, $children),
             default => throw new LogicException('Typed inline closure is not implemented for ' . $node->type),
         };
     }
