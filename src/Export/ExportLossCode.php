@@ -6,7 +6,7 @@ namespace MarkupCarve\Carve\Export;
 
 /**
  * The loss codes only the Markdown, plain-text and ANSI exports report; they are outside the catalog (C2-W-106), and
- * `allowLosses` takes them for an export only (carve-php#7425).
+ * `allowLosses` takes them for an export only.
  */
 enum ExportLossCode: string
 {

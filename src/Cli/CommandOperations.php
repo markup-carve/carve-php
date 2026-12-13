@@ -8,6 +8,7 @@ use JsonException;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\EngineOptions as Options;
@@ -570,6 +571,7 @@ trait CommandOperations
      * @param resource $err
      *
      * @throws \MarkupCarve\Carve\Cli\UsageError
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<mixed>
      */
@@ -585,7 +587,12 @@ trait CommandOperations
         $err,
     ): array {
         // An export's allow list also takes its own loss codes (carve-php#7425); the command applies it itself.
-        (new ExportAllowList())->of($options['allowLosses'] ?? []);
+        $allow = $options['allowLosses'] ?? [];
+        foreach (is_array($allow) ? $allow : [$allow] as $code) {
+            if (!is_string($code) || !(new ExportAllowList())->allows($code)) {
+                throw new CarveOptionError('allowLosses', json_encode($code) . ' is no loss code of an export');
+            }
+        }
         Options::from(array_diff_key($options, ['allowLosses' => true]));
         // The export resolves with the heading ids of this parse (C2-H-022), as `render` does.
         $parseOptions = array_intersect_key($options, ['includes' => true, 'extensions' => true, 'headingIds' => true]);
