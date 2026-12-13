@@ -107,6 +107,24 @@ final class HtmlAdoptionRange7329Test extends TestCase
         self::assertContains(['i', 11, 51], $this->attributes($result->diagnostics));
     }
 
+    public function testSelfClosingForeignScriptDoesNotHideLaterTable(): void
+    {
+        $result = Carve::importDocument('<svg><script/></svg><table><tr><i onclick=x>x<td>n</td>y</tr></table><p>z');
+        self::assertSame(
+            [['i', 31, 45], ['i', 31, 56], ['i', 31, 73]],
+            $this->attributes($result->diagnostics),
+        );
+    }
+
+    public function testHtmlContextCdataOpenerIsBogusComment(): void
+    {
+        $result = Carve::importDocument('<![CDATA[><table><tr><i onclick=x>x<td>n</td>y</tr></table><p>z</i>');
+        self::assertSame(
+            [['i', 21, 35], ['i', 21, 46], ['i', 21, 67]],
+            $this->attributes($result->diagnostics),
+        );
+    }
+
     public function testFosteredCloneStopsAtNextExplicitAnchor(): void
     {
         $result = Carve::importDocument('<table><tr><a onclick=x>x<td>n</td>y<a onclick=q>z</a></tr></table>');

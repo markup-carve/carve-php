@@ -44,6 +44,11 @@ final class SourceAnchorMatches
     private array $recognizedSourceCloses = [];
 
     /**
+     * @var array<int, true>
+     */
+    private array $htmlCdataComments = [];
+
+    /**
      * Original source anchors.
      *
      * @var list<array{node: \MarkupCarve\Carve\Import\HtmlNode, tag: string, attrs: array<string, string>,
@@ -100,6 +105,14 @@ final class SourceAnchorMatches
     private function indexSourceTokens(array $tokens, string $html): void
     {
         foreach ($tokens as $tag => $positions) {
+            if ($tag === '#comment') {
+                for ($at = 0, $count = count($positions); $at + 3 < $count; $at += 4) {
+                    $start = $positions[$at];
+                    if (substr_compare($html, '<![CDATA[', $start, 9) === 0) {
+                        $this->htmlCdataComments[$start] = true;
+                    }
+                }
+            }
             if ($tag[0] === '#') {
                 continue;
             }
@@ -459,6 +472,9 @@ final class SourceAnchorMatches
             [$token, $start] = $match[0];
             $at = $start + strlen($token);
             if ($token === '<![CDATA[') {
+                if (isset($this->htmlCdataComments[$start])) {
+                    continue;
+                }
                 $end = strpos($html, ']]>', $at);
                 $at = $end === false ? $length : $end + 3;
 
@@ -468,7 +484,10 @@ final class SourceAnchorMatches
                 $raw = null;
             } elseif (preg_match('~^<([A-Za-z][A-Za-z0-9:-]*)(?=[\s/>])~', $token, $opener) === 1) {
                 $name = strtolower($opener[1]);
-                if (in_array($name, ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'], true)) {
+                if (
+                    in_array($name, ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'], true)
+                    && preg_match('~/\\s*>$~', $token) !== 1
+                ) {
                     $raw = $name;
                 }
             }
