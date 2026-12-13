@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Option\HeadingIds;
 use RecursiveArrayIterator;
 use RecursiveIteratorIterator;
 use function is_array;
@@ -254,6 +255,18 @@ final class Node
         }
 
         return $slots;
+    }
+
+    public function rememberHeadingIds(HeadingIds $mode): void
+    {
+        $this->layout['resolvedHeadingIds'] = $mode;
+    }
+
+    public function resolvedHeadingIds(): ?HeadingIds
+    {
+        $mode = $this->layout['resolvedHeadingIds'] ?? null;
+
+        return $mode instanceof HeadingIds ? $mode : null;
     }
 
     public function level(): ?int
