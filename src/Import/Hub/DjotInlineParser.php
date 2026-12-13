@@ -309,7 +309,7 @@ final class DjotInlineParser extends InlineParser
         }
         $code = $parsed['node'];
         $content = $code->getContent();
-        $normalized = DjotCodeBoundaryLines::join($content);
+        $normalized = $this->joinCodeBoundaryLines($content);
         if ($normalized !== $content) {
             $code->setContent($normalized);
         }
