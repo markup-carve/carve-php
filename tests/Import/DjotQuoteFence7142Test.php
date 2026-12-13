@@ -108,6 +108,10 @@ final class DjotQuoteFence7142Test extends TestCase
                 "1. : x\n : y\n\n  - a\n  - b\n\n  1. c\n",
                 ". :: x\n  : %%\n  :: y\n  : %%\n\n  - a\n  - b\n\n  . c\n",
             ],
+            'nested-list blank does not loosen moved outer list' => [
+                "1. : x\n : y\n\n  - a\n    - b\n\n    - c\n  - d\n",
+                ". :: x\n  : %%\n  :: y\n  : %%\n\n  - a\n    \\- b\n    - c\n  - d\n",
+            ],
         ];
     }
 

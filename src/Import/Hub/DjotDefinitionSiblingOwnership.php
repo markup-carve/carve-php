@@ -45,6 +45,12 @@ final class DjotDefinitionSiblingOwnership
             if ($indent < $column) {
                 break;
             }
+            if ($indent > $column) {
+                // A blank within a nested item does not space this list's sibling items.
+                $blank = false;
+
+                continue;
+            }
             if ($indent === $column) {
                 $marker = $this->lists->parseListItemMarker(ltrim($source, " \t"));
                 if ($marker === null || $marker['type'] !== $firstMarker['type']) {
