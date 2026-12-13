@@ -123,6 +123,15 @@ final class ReadbackPrint
     }
 
     /**
+     * Whether two trees have the same print, decided by walking both at once instead of hashing each. True only where
+     * the walk proves it; a pair it cannot decide is false, so a caller compares the prints then.
+     */
+    public function proven(Node $a, Node $b): bool
+    {
+        return $this->sameNode($a, $b, false);
+    }
+
+    /**
      * The array forms the prints hash, which the steps that still walk arrays read a read-back node's fields in.
      */
     public function arrays(): ReadonlyInput
@@ -172,10 +181,7 @@ final class ReadbackPrint
      */
     private function fields(Node $node, bool $spanMarks): array
     {
-        // Generated nodes hold public properties only; the order names the ones equality keeps, so no other is read.
-        $hasKey = isset($node->key);
-        [$type, $order, $omitEmpty] = self::$orders[$node::class][(int)$hasKey][(int)$spanMarks]
-            ??= $this->fieldOrder($node->type()->value, array_keys(get_object_vars($node)), $hasKey, $spanMarks);
+        [$type, $order, $omitEmpty] = $this->order($node, $spanMarks);
         $kept = [];
         foreach ($order as $name => $_) {
             $value = $name === 'type' ? $type : $node->{$name};
@@ -189,6 +195,21 @@ final class ReadbackPrint
         }
 
         return [$kept, $order];
+    }
+
+    /**
+     * The node type, the fields a print keeps for the node, in its order with their spellings, and those of them it
+     * leaves out when empty.
+     *
+     * @return array{string, array<string, string>, array<string, true>}
+     */
+    private function order(Node $node, bool $spanMarks): array
+    {
+        // Generated nodes hold public properties only; the order names the ones equality keeps, so no other is read.
+        $hasKey = isset($node->key);
+
+        return self::$orders[$node::class][(int)$hasKey][(int)$spanMarks]
+            ??= $this->fieldOrder($node->type()->value, array_keys(get_object_vars($node)), $hasKey, $spanMarks);
     }
 
     /**
@@ -301,6 +322,78 @@ final class ReadbackPrint
         // Scalars, value objects, JSON payloads and lists that join text: the array form, hashed as the array tree is.
         $chunk = $this->whole ? PHP_INT_MAX : self::CHUNK;
         TreeEquality::feed($this->context, $this->stream, $this->arrays->value($value), $spanMarks, $chunk);
+    }
+
+    private function sameNode(Node $a, Node $b, bool $spanMarks): bool
+    {
+        // An expansion is printed only within the budget of its own tree, so the prints decide it.
+        if (
+            $a::class !== $b::class || isset($a->key) !== isset($b->key)
+            || ($a instanceof Abbreviation && $b instanceof Abbreviation && ($a->expansion !== null || $b->expansion !== null))
+        ) {
+            return false;
+        }
+        if ($a instanceof Table && $b instanceof Table) {
+            $spanMarks = $this->hasSpanMarks($a);
+            if ($spanMarks !== $this->hasSpanMarks($b)) {
+                return false;
+            }
+        }
+        [, $order, $omitEmpty] = $this->order($a, $spanMarks);
+        foreach ($order as $name => $_) {
+            if ($name !== 'type' && !$this->sameField($a, $b, $name, isset($omitEmpty[$name]), $spanMarks)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function sameField(Node $a, Node $b, string $name, bool $omitEmpty, bool $spanMarks): bool
+    {
+        $left = $a->{$name};
+        $right = $b->{$name};
+        if ($left === null || $right === null || is_string($left) || is_string($right)) {
+            return $left === $right;
+        }
+        if ($left instanceof Node || $right instanceof Node) {
+            return $left instanceof Node && $right instanceof Node && !$omitEmpty && $this->sameNode($left, $right, $spanMarks);
+        }
+        if (is_array($left) && is_array($right)) {
+            $list = array_is_list($left) && $this->nodeList($left);
+            if ($list !== (array_is_list($right) && $this->nodeList($right))) {
+                return false;
+            }
+            if ($list) {
+                return !$omitEmpty && $this->sameItems($a, $b, $name, $spanMarks);
+            }
+        }
+
+        // Both are printed from their array form: equal forms are equal prints.
+        return $this->arrays->value($left) === $this->arrays->value($right);
+    }
+
+    /**
+     * The node lists `$name` of the two nodes, item by item.
+     */
+    private function sameItems(Node $a, Node $b, string $name, bool $spanMarks): bool
+    {
+        $left = $a->{$name};
+        $right = $b->{$name};
+        if (!is_array($left) || !is_array($right) || count($left) !== count($right)) {
+            return false;
+        }
+        foreach ($left as $at => $item) {
+            $other = $right[$at] ?? null;
+            $same = $item instanceof Node
+                ? $other instanceof Node && $this->sameNode($item, $other, $spanMarks)
+                : $item === $other;
+            if (!$same) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

@@ -78,8 +78,9 @@ trait WriteCandidateAndSourceRules
      * @param string $treePrint
      * @param array<string, mixed> $options
      * @param bool $keep Keep a long source's read-back, which the next step reads again.
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $read The read-back of the source, when the caller has it.
      */
-    private function readsBack(string $source, string $treePrint, array $options, bool $keep = false): bool
+    private function readsBack(string $source, string $treePrint, array $options, bool $keep = false, ?Document $read = null): bool
     {
         if (isset($options['extensions'])) {
             return $this->compare->print($this->compare->unpositioned($source, $options)) === $treePrint;
@@ -89,7 +90,7 @@ trait WriteCandidateAndSourceRules
         if ($known !== null && ($known[1] === $round || !$known[2])) {
             return $known[0] === $treePrint;
         }
-        $read = $round ? $this->compare->read($source, $options, $keep, printed: true) : $this->compare->unpositioned($source);
+        $read ??= $round ? $this->compare->read($source, $options, $keep, printed: true) : $this->compare->unpositioned($source);
         $print = $this->compare->print($read);
         if ($this->readPrints !== null) {
             $this->keepReadPrint($source, [$print, $round, $this->hasTableCell($read)]);
