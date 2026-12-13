@@ -47,9 +47,10 @@ final class MarkerLinePlusEscape6918Test extends TestCase
             ],
             'attached hyphen run' => ["<blockquote><ul><li>+\n-- q</li></ul></blockquote>", "> - \\+\n>   -\\- q\n"],
             'attached ordered shape' => ["<blockquote><ul><li>+\nab. q</li></ul></blockquote>", "> - \\+\n>   ab\\. q\n"],
+            // carve-php#6935: the attached line reads as text once the plus is escaped (C2-W-161), as carve-js writes it.
             'escape that exposes a tag' => [
                 "<blockquote><ul><li>+\n{#a}q</li></ul></blockquote>",
-                "> - \\+\n>   \\{\\#a}q\n",
+                "> - \\+\n>   {#a}q\n",
             ],
             'escaped marker item before a plus item' => [
                 "<blockquote><ul><li>- +</li><li>+\nq</li></ul></blockquote>",
