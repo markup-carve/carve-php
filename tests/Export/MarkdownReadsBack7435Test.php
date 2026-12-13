@@ -26,7 +26,10 @@ final class MarkdownReadsBack7435Test extends TestCase
             'break starting a dash item' => ["- Foo\n- ***\n", "- Foo\n- ***\n"],
             'break starting an ordered item' => ["1. ***\n", "1. ---\n"],
             'backslash before punctuation' => ["[a](/bar\\/)\n", "[a](/bar\\\\/)\n"],
-            'backslash before a letter' => ["[a](foo\\bar)\n", "[a](foo\\\\bar)\n"],
+            'backslash before a letter' => ["[a](foo\\bar)\n", "[a](foo\\bar)\n"],
+            'backslash before an underscore' => ["[a](a\\_b)\n", "[a](a\\\\_b)\n"],
+            'comment before a paragraph' => ["- %% c\n  para\n- %% d\n  more\n", "- para\n- more\n"],
+            'comment before code' => ["- %% c\n  ```\n  code\n  ```\n  para\n", "- ```\n  code\n  ```\n\n  para\n"],
             'paragraph after code' => ["1. ```\n   foo\n   ```\n\n   bar\n", "1. ```\n   foo\n   ```\n\n   bar\n"],
             'first paragraph stays tight' => ["- foo\n\n  ```\n  bar\n  ```\n", "- foo\n  ```\n  bar\n  ```\n"],
         ];

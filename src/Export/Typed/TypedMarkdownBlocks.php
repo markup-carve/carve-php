@@ -373,7 +373,11 @@ trait TypedMarkdownBlocks
     {
         $paragraph = false;
         foreach ($node->children as $item) {
-            if (!$item instanceof ListItem || ($item->children[0] ?? null) instanceof Paragraph) {
+            if (!$item instanceof ListItem) {
+                return false;
+            }
+            $first = array_find($item->children, static fn (BlockContent $block): bool => !$block instanceof Comment);
+            if ($first instanceof Paragraph) {
                 return false;
             }
             foreach ($item->children as $block) {

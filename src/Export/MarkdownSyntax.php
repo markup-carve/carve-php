@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Export;
 
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Writer\Check\Compare;
 
 /**
  * The Markdown spellings both Markdown exports write: escapes, delimiter flanking, code spans, attribute and line protection.
@@ -188,16 +189,16 @@ final class MarkdownSyntax
     {
         $value = self::clean($url);
         $pipes = str_contains($value, '|');
-        $out = (string)preg_replace_callback('/[ ()<>\\\\|\n]/', static fn (array $m): string => match ($m[0]) {
-            // A backslash before punctuation would escape it, so it is escaped itself.
-            '\\' => $pipes ? '%5C' : '\\\\',
+        $out = (string)preg_replace_callback('/[ ()<>\\\\|\n]/', static fn (array $m): string => match ($m[0][0]) {
+            // A backslash before punctuation would escape it, so it is escaped itself there.
+            '\\' => $pipes ? '%5C' : (isset($value[$m[0][1] + 1]) && Compare::isAsciiPunctuation($value[$m[0][1] + 1]) ? '\\\\' : '\\'),
             '|' => '%7C',
             ' ' => '%20',
             "\n" => '%0A',
             '<' => '%3C',
             '>' => '%3E',
-            default => '\\' . $m[0],
-        }, $value);
+            default => '\\' . $m[0][0],
+        }, $value, flags: PREG_OFFSET_CAPTURE);
 
         return (string)preg_replace('/&(?=#[0-9]{1,8};|#[xX][0-9a-fA-F]{1,8};|[a-zA-Z][a-zA-Z0-9]{0,31};)/', '&amp;', $out);
     }
