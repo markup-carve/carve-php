@@ -73,7 +73,7 @@ final class AltSpelling
         while ($start !== false && ++$start < $length) {
             $end = strpos($this->alt, "\n", $start);
             $lineEnd = $end === false ? $length : $end;
-            if (in_array(substr($this->alt, $start, 3), [':::', '%%%'], true)) {
+            if (substr($this->alt, $start, 3) === ':::' || substr($this->alt, $start, 2) === '%%') {
                 $this->lone[$start] = true;
             }
             if ($start < $lineEnd && !Markers::quickReject($this->alt, $start, $lineEnd)) {

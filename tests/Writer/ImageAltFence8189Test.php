@@ -34,7 +34,7 @@ final class ImageAltFence8189Test extends TestCase
     public function testOneThousandFenceAltSpellings(): void
     {
         for ($index = 0; $index < 1000; $index++) {
-            $mark = str_repeat($index % 2 === 0 ? ':' : '%', 3 + $index % 5);
+            $mark = str_repeat($index % 2 === 0 ? ':' : '%', ($index % 2 === 0 ? 3 : 2) + $index % 5);
             $alt = "a{$index}\n{$mark} c";
             self::assertSame("a{$index}\n\\{$mark} c", AltSpelling::spell($alt));
         }
