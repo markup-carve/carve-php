@@ -8,13 +8,11 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TypedFrameBuilder;
 use MarkupCarve\Carve\Block\TypedLeafFactory;
-use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Utf8;
-use function count;
 use function strlen;
 
 /**
@@ -30,15 +28,7 @@ final class TypedResolver
      */
     private const MIN_EXPANSION_BUDGET = 1000000;
 
-    /**
-     * @var array<string, true>
-     */
-    private array $taken = [];
-
-    /**
-     * @var array<string, int>
-     */
-    private array $suffix = [];
+    private GeneratedIds $ids;
 
     /**
      * Notes in number order: a footnote definition, or the inline footnote itself (C2-H-087).
@@ -47,12 +37,7 @@ final class TypedResolver
      */
     private array $notes = [];
 
-    /**
-     * The number of each footnote definition, by object id.
-     *
-     * @var array<int, int>
-     */
-    private array $footnoteNumber = [];
+    private FootnoteNumbers $footnoteNumbers;
 
     /**
      * The contents of each footnote definition, by object id.
@@ -68,20 +53,7 @@ final class TypedResolver
      */
     private array $scopes = [];
 
-    /**
-     * @var array<string, string>
-     */
-    private array $headingKeys = [];
-
-    /**
-     * @var array<string, string>
-     */
-    private array $xrefIds = [];
-
-    /**
-     * @var array<string, string>
-     */
-    private array $plainKeys = [];
+    private ReferenceTargets $referenceTargets;
 
     /**
      * @var array<int, list<\MarkupCarve\Carve\Resolve\TypedContent>>
@@ -110,6 +82,9 @@ final class TypedResolver
         private array $symbols = [],
         private ?array $quotes = null,
     ) {
+        $this->ids = new GeneratedIds();
+        $this->footnoteNumbers = new FootnoteNumbers();
+        $this->referenceTargets = new ReferenceTargets();
     }
 
     public function resolve(TypedFrameBuilder $root): void
@@ -133,7 +108,7 @@ final class TypedResolver
             array_push($body, ...$contents);
             $bodyBlocks[] = $child;
         }
-        $this->taken = $collector->taken;
+        $this->ids = new GeneratedIds($collector->taken);
         $this->byOwner = $collector->byOwner;
         $this->innerNotes = $collector->innerNotes;
         $this->noteContents = $collector->byFootnote;
@@ -164,7 +139,7 @@ final class TypedResolver
         if ($collector->numbered) {
             $captions = new TypedCaptions($this->byOwner, $this->symbols, $this->quotes);
             $captions->number($bodyBlocks, $this->noteBlocksInOrder());
-            $this->xrefIds += $captions->xrefIds;
+            $this->referenceTargets->addIds($captions->xrefIds);
         }
         foreach ($all as $content) {
             $this->references($content->refs, $content->scope ?? $this->definitions);
@@ -247,19 +222,18 @@ final class TypedResolver
             if ($node->kind === NodeType::InlineFootnote) {
                 $this->notes[] = $node;
                 $this->scopes[spl_object_id($node)] = $scope;
-                $node->number = count($this->notes);
+                $node->number = $this->footnoteNumbers->inline();
 
                 continue;
             }
             $key = $node->key;
             $definition = $key === null ? null : $scope->footnote($key);
             if ($definition !== null) {
-                $id = spl_object_id($definition);
-                if (!isset($this->footnoteNumber[$id])) {
+                [$number, $first] = $this->footnoteNumbers->definition(spl_object_id($definition));
+                if ($first) {
                     $this->notes[] = $definition;
-                    $this->footnoteNumber[$id] = count($this->notes);
                 }
-                $node->number = $this->footnoteNumber[$id];
+                $node->number = $number;
             }
         }
     }
@@ -278,14 +252,7 @@ final class TypedResolver
                 continue;
             }
             $slug = Slug::of($this->plain($content->nodes), $this->headingIds);
-            $next = $this->suffix[$slug] ?? 2;
-            $id = $slug;
-            while (isset($this->taken[$id])) {
-                $id = $slug . '-' . $next++;
-            }
-            $this->suffix[$slug] = $next;
-            $this->taken[$id] = true;
-            $heading->generatedId = $id;
+            $heading->generatedId = $this->ids->claim($slug);
         }
     }
 
@@ -301,11 +268,7 @@ final class TypedResolver
             if ($id === null) {
                 continue;
             }
-            $plain = Resolver::nfc(Chars::fold($this->plain($content->nodes)));
-            if ($plain !== '') {
-                $this->headingKeys[$plain] ??= $id;
-            }
-            $this->xrefIds[Resolver::nfc($id)] ??= $id;
+            $this->referenceTargets->heading($this->plain($content->nodes), $id);
         }
     }
 
@@ -340,21 +303,24 @@ final class TypedResolver
         // C2-A-115, C2-A-135: the target (an image's source) and tooltip of a reference use are result fields.
         $node->href = $definition?->href;
         $node->tooltip = $definition?->tooltip;
-        if ($definition !== null || $node->kind === NodeType::Image || $node->refForm === 'shortcut' || $this->headingKeys === []) {
+        if (
+            $definition !== null || $node->kind === NodeType::Image || $node->refForm === 'shortcut'
+            || !$this->referenceTargets->hasHeadings()
+        ) {
             return;
         }
-        $plain = $this->plainKeys[$key] ??= Resolver::nfc(Chars::fold($this->plain(
-            InlineRunner::builders($key, [0, strlen($key)], new InlineContext()),
-        )));
-        if ($plain !== '' && isset($this->headingKeys[$plain])) {
-            $node->href = '#' . $this->headingKeys[$plain];
+        $plain = $this->referenceTargets->cachedPlain($key);
+        if ($plain === null) {
+            $plain = $this->referenceTargets->rememberPlain($key, $this->plain(
+                InlineRunner::builders($key, [0, strlen($key)], new InlineContext()),
+            ));
         }
+        $node->href = $this->referenceTargets->headingHref($plain);
     }
 
     private function xref(InlineBuilder $node, string $key): void
     {
-        $target = $this->xrefIds[Resolver::nfc($key)] ?? null;
-        $node->href = $target === null ? null : '#' . $target;
+        $node->href = $this->referenceTargets->xrefHref($key);
     }
 
     private function abbreviation(InlineBuilder $node, string $key, TypedDefinitions $scope): void
