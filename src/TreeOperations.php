@@ -39,6 +39,7 @@ use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
 use MarkupCarve\Carve\Resolve\TableGrid;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
+use WeakMap;
 use function array_key_exists;
 use function in_array;
 use function is_array;
@@ -547,7 +548,8 @@ trait TreeOperations
 
     private static function remember(Node $doc, string $source): Node
     {
-        $doc->sourceText = $source;
+        self::$sources ??= new WeakMap();
+        self::$sources[$doc] = $source;
 
         return $doc;
     }
@@ -619,6 +621,6 @@ trait TreeOperations
 
     private static function sourceOf(Node $tree): ?string
     {
-        return $tree->sourceText;
+        return self::$sources !== null && isset(self::$sources[$tree]) ? self::$sources[$tree] : null;
     }
 }

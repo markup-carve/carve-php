@@ -116,11 +116,6 @@ final class Node
     public string $treePos = '';
 
     /**
-     * Source text retained by the root of a parsed engine tree for later position encoding.
-     */
-    public ?string $sourceText = null;
-
-    /**
      * The schema kind of `$type`. Null only for the scratch carriers that are not schema nodes (the `title` holder of
      * the block pass, a writer read-back holder). An engine-view document transform may rewrite `$type`; syncKinds()
      * brings the kinds of its result back in step.
