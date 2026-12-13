@@ -18,7 +18,10 @@ use MarkupCarve\Carve\Layout\Layout;
 trait WriteDirectCappedPass
 {
     /**
-     * @phpstan-param array<string, DecodedValue> $options
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param string|null $parsed
      */
     private function directCappedPass(Node $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
     {
