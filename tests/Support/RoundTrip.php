@@ -702,6 +702,19 @@ final class RoundTrip
         if ($type === 'paragraph' && ($node['role'] ?? null) === 'image') {
             $node = $this->blockImageOwnership($node);
         }
+        if ($type === 'line_block') {
+            foreach ($node['children'] as $index => $line) {
+                $last = count($line['children']) - 1;
+                if ($index === count($node['children']) - 1 || ($line['children'][$last]['type'] ?? null) !== 'hard_break') {
+                    continue;
+                }
+                $before = $line['children'][$last - 1] ?? null;
+                if ($before !== null && ($before['type'] !== 'text' || !preg_match('/[ \t]$/', $before['value']))) {
+                    array_pop($node['children'][$index]['children']);
+                    $this->losses[] = 'C2-H-195 row 17 optional line ending break';
+                }
+            }
+        }
         if ($type === 'list' && $node['spacing'] === 'loose' && count($node['children']) < 2) {
             $node['spacing'] = 'tight';
             $this->losses[] = 'C2-H-195 row 23 loose spacing of a list with one item';
