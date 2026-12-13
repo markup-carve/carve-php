@@ -228,7 +228,7 @@ final class DjotInlineParser extends InlineParser
     protected function emitSmartQuote(Node $parent, string &$buffer, string $text, int $pos, string $quote, ?bool $forced = null): void
     {
         $quotedValueBrace = $quote === '"' && $forced === false && $this->textOrigin + $pos < $this->attributeFreeEnd
-            && ($text[$pos - 1] ?? '') === '=' && ($text[$pos + 1] ?? '') === '}';
+            && ($text[$pos - 1] ?? '') === '=' && ($text[$pos + 1] ?? '') === '}' && ($text[$pos + 2] ?? '') === '"';
         if ($quotedValueBrace) {
             $forced = null;
         }
