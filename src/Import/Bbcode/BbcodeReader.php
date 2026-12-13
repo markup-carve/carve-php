@@ -39,26 +39,21 @@ final class BbcodeReader
     private const PARENT = ['tr' => 'table', 'td' => 'tr', 'th' => 'tr'];
 
     /**
-     * C2-T-077: the inline tags that flatten a block tag inside them; a list item or a table cell hosts blocks again.
-     *
-     * @var array<string, bool>
+     * @var array<string, true>
      */
-    private const BLOCK_HOSTS = [
-        'b' => false,
-        'i' => false,
-        'u' => false,
-        's' => false,
-        'strike' => false,
-        'sup' => false,
-        'sub' => false,
-        'url' => false,
-        'email' => false,
-        'color' => false,
-        'size' => false,
-        'font' => false,
-        '*' => true,
-        'td' => true,
-        'th' => true,
+    private const INLINE_HOSTS = [
+        'b' => true,
+        'i' => true,
+        'u' => true,
+        's' => true,
+        'strike' => true,
+        'sup' => true,
+        'sub' => true,
+        'url' => true,
+        'email' => true,
+        'color' => true,
+        'size' => true,
+        'font' => true,
     ];
 
     private readonly BbcodeTag $root;
@@ -85,6 +80,8 @@ final class BbcodeReader
     private array $unknownChanges = [];
 
     private ?InputOffsets $offsets = null;
+
+    private bool $hasInlineBlock = false;
 
     private readonly BbcodeTags $tags;
 
@@ -120,6 +117,9 @@ final class BbcodeReader
         $this->text(substr($this->input, $this->at));
         for ($open = count($this->stack); $open > 1; $open--) {
             $this->unwindOne(strlen($this->input));
+        }
+        if ($this->hasInlineBlock) {
+            $this->reportFlattenedBlocks();
         }
 
         return $this->root->children;
@@ -165,7 +165,7 @@ final class BbcodeReader
             return;
         }
         if ($slash) {
-            $this->close($name, $whole, $start);
+            $this->close($name, $whole);
         } else {
             $this->open($name, $match[3][0] ?? $match[4][0], $start, $whole);
         }
@@ -213,7 +213,7 @@ final class BbcodeReader
         );
     }
 
-    private function close(string $name, string $whole, int $start): void
+    private function close(string $name, string $whole): void
     {
         $open = $this->lastOpen($name);
         if ($open <= 0) {
@@ -222,7 +222,7 @@ final class BbcodeReader
             return;
         }
         for ($depth = count($this->stack) - 1; $depth > $open; $depth--) {
-            $this->unwindOne($start);
+            $this->unwindForCloser();
         }
         $closed = array_pop($this->stack);
         if ($closed === null) {
@@ -276,8 +276,14 @@ final class BbcodeReader
             false,
             count($this->unknownChanges),
         );
-        if (isset(BbcodeTags::BLOCK[$name]) && $this->flattens()) {
-            $this->flattened($tag, $whole);
+        if (isset(BbcodeTags::BLOCK[$name])) {
+            foreach ($this->stack as $ancestor) {
+                if (isset(self::INLINE_HOSTS[$ancestor->name])) {
+                    $this->hasInlineBlock = true;
+
+                    break;
+                }
+            }
         }
         $this->top()->children[] = $tag;
         if (!isset(self::VOID[$name]) || $name === '*') {
@@ -285,37 +291,63 @@ final class BbcodeReader
         }
     }
 
-    /**
-     * Whether a block tag opened now is flattened into an inline tag and is the outermost block flattened there.
-     */
-    private function flattens(): bool
+    private function flattened(BbcodeTag $tag): Diagnostic
     {
-        $inline = false;
-        foreach ($this->stack as $open) {
-            $hostsBlocks = self::BLOCK_HOSTS[$open->name] ?? null;
-            if ($hostsBlocks !== null) {
-                $inline = !$hostsBlocks;
-            } elseif ($inline && isset(BbcodeTags::BLOCK[$open->name])) {
-                return false;
-            }
-        }
-
-        return $inline;
-    }
-
-    private function flattened(BbcodeTag $tag, string $whole): void
-    {
+        $end = (int)strpos($this->input, ']', $tag->start) + 1;
         $offsets = $this->offsets ??= new InputOffsets($this->input, $this->original);
-        $this->diagnostics[] = new Diagnostic(
+
+        return new Diagnostic(
             new RecordCode(
                 'import-element-mapped',
             ),
             Severity::Warning,
             Channel::RenderLoss,
             'BBCode [' . $tag->name . '] inside an inline tag is flattened; its text is kept',
-            range: (new OffsetRange())($offsets->original($tag->start), $offsets->original($tag->start + strlen($whole))),
+            range: (new OffsetRange())($offsets->original($tag->start), $offsets->original($end)),
             foreignType: 'bbcode:' . $tag->name,
         );
+    }
+
+    private function reportFlattenedBlocks(): void
+    {
+        /** @var list<array{\MarkupCarve\Carve\Import\Bbcode\BbcodeTag, bool, bool}> $pending */
+        $pending = [];
+        foreach (array_reverse($this->root->children) as $child) {
+            if ($child instanceof BbcodeTag) {
+                $pending[] = [$child, false, false];
+            }
+        }
+        $mapped = [];
+        while ($pending !== []) {
+            [$tag, $inline, $flattened] = array_pop($pending);
+            $nowMapped = $inline && isset(BbcodeTags::BLOCK[$tag->name]) && !$flattened;
+            if ($nowMapped) {
+                $mapped[] = $this->flattened($tag);
+            }
+            foreach (array_reverse($tag->children) as $child) {
+                if ($child instanceof BbcodeTag) {
+                    $pending[] = [$child, $inline || isset(self::INLINE_HOSTS[$tag->name]), $flattened || $nowMapped];
+                }
+            }
+        }
+        if ($mapped !== []) {
+            $this->diagnostics = array_merge($mapped, $this->diagnostics);
+        }
+    }
+
+    private function unwindForCloser(): void
+    {
+        $open = array_pop($this->stack);
+        if ($open === null || $open->name === '*') {
+            return;
+        }
+        $parent = $this->top();
+        $at = array_search($open, $parent->children, true);
+        if ($at === false) {
+            return;
+        }
+        $end = (int)strpos($this->input, ']', $open->start) + 1;
+        array_splice($parent->children, $at, 1, [substr($this->input, $open->start, $end - $open->start), ...$open->children]);
     }
 
     /**
