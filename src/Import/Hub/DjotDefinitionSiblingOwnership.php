@@ -29,6 +29,10 @@ final class DjotDefinitionSiblingOwnership
     public function isLoose(int $firstAt): bool
     {
         $column = strspn($this->sourceLines[$firstAt] ?? '', " \t");
+        $firstMarker = $this->lists->parseListItemMarker(ltrim($this->sourceLines[$firstAt] ?? '', " \t"));
+        if ($firstMarker === null) {
+            return false;
+        }
         $blank = false;
         for ($at = $firstAt + 1; isset($this->sourceLines[$at]); $at++) {
             $source = $this->sourceLines[$at];
@@ -41,8 +45,14 @@ final class DjotDefinitionSiblingOwnership
             if ($indent < $column) {
                 break;
             }
-            if ($indent === $column && $this->lists->parseListItemMarker(ltrim($source, " \t")) !== null && $blank) {
-                return true;
+            if ($indent === $column) {
+                $marker = $this->lists->parseListItemMarker(ltrim($source, " \t"));
+                if ($marker === null || $marker['type'] !== $firstMarker['type']) {
+                    break;
+                }
+                if ($blank) {
+                    return true;
+                }
             }
         }
 
@@ -115,8 +125,15 @@ final class DjotDefinitionSiblingOwnership
     {
         $indents = [];
         $codeWidth = 0;
+        $fence = '';
         for ($at = $sourceStart + 1; $at < $siblingAt; $at++) {
             $source = $this->sourceLines[$at] ?? '';
+            if ($this->fenceLine($source, $fence)) {
+                continue;
+            }
+            if ($fence !== '') {
+                continue;
+            }
             if (trim($source) === '') {
                 $codeWidth = 0;
 
@@ -143,6 +160,21 @@ final class DjotDefinitionSiblingOwnership
         }
 
         return $count;
+    }
+
+    private function fenceLine(string $source, string &$fence): bool
+    {
+        if (preg_match('/^\s*(`{3,}|~{3,})(?:\s|$)/', $source, $matches) !== 1) {
+            return false;
+        }
+        $run = $matches[1];
+        if ($fence === '') {
+            $fence = $run;
+        } elseif ($run[0] === $fence[0] && strlen($run) >= strlen($fence)) {
+            $fence = '';
+        }
+
+        return true;
     }
 
     private function codeWidthAfter(string $source, int $open): int

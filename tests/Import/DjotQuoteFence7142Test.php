@@ -104,6 +104,10 @@ final class DjotQuoteFence7142Test extends TestCase
                 "1. : x\n : y\n\n    - a\n   1. b\n",
                 ". :: x\n  : %%\n  :: y\n  : - a\n\n  . b\n",
             ],
+            'later ordered list does not loosen a tight bullet list' => [
+                "1. : x\n : y\n\n  - a\n  - b\n\n  1. c\n",
+                ". :: x\n  : %%\n  :: y\n  : %%\n\n  - a\n  - b\n\n  . c\n",
+            ],
         ];
     }
 
@@ -116,6 +120,14 @@ final class DjotQuoteFence7142Test extends TestCase
     public function testCodeSpanMarkerDoesNotCountAsSiblingListItem(): void
     {
         $input = "1. : x\n : y\n   ```\n   - fake\n   ```\n\n  - a\n  - b\n";
+        $actual = Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source;
+
+        self::assertStringContainsString("\n  - a\n  - b\n", $actual);
+    }
+
+    public function testTildeFenceMarkerDoesNotSplitSiblingList(): void
+    {
+        $input = "1. : x\n : y\n   ~~~\n   - fake\n   ~~~\n\n  - a\n  - b\n";
         $actual = Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source;
 
         self::assertStringContainsString("\n  - a\n  - b\n", $actual);
