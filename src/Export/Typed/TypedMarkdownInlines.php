@@ -185,7 +185,16 @@ final class TypedMarkdownInlines
                     default => $written,
                 };
             }
-            $out .= $this->flankingSafe($node, $written, MarkdownSyntax::charBefore($out, strlen($out)), $list, $at + 1);
+            $safe = $this->flankingSafe($node, $written, MarkdownSyntax::charBefore($out, strlen($out)), $list, $at + 1);
+            // A literal `!` right before a link would turn the pair into an image.
+            if (str_starts_with($safe, '[') && str_ends_with($out, '!')) {
+                $slashes = 0;
+                while (($out[-2 - $slashes] ?? '') === '\\') {
+                    $slashes++;
+                }
+                $out = $slashes % 2 === 0 ? substr($out, 0, -1) . '\\!' : $out;
+            }
+            $out .= $safe;
         }
 
         return [$out, $lastBreak];

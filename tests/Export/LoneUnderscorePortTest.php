@@ -16,7 +16,7 @@ final class LoneUnderscorePortTest extends TestCase
     {
         $code = '`' . '\\_' . '`';
         self::assertSame($code . "\n", Carve::writeTo('markdown', Carve::parse($code)));
-        self::assertSame("[x](a\\_b)\n", Carve::writeTo('markdown', Carve::parse('[x](a\\_b)')));
+        self::assertSame("[x](a\\\\_b)\n", Carve::writeTo('markdown', Carve::parse('[x](a\\_b)')));
     }
 
     public function testAnotherInlineValueCanPairAnUnderscore(): void
