@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\TestCase;
+
+final class DjotNestedReferenceSourceTest extends TestCase
+{
+    public function testNestedLinkReferenceUsesItsResolvedDestination(): void
+    {
+        $result = Carve::importDocument("# %% x\n\n[[q][z]][%% x]\n", ...Opts::import(['from' => 'djot']));
+
+        self::assertSame("= \\%% x\n\n[[q][z]](#x)\n", $result->source);
+        self::assertSame(['structure-unspellable'], $result->codes());
+    }
+}

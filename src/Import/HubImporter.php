@@ -323,6 +323,7 @@ final class HubImporter
         if ($headingIds !== null) {
             $children = PublishedHeadingIds::apply($children, $headingIds, $format);
         }
+        ReferenceForms::inlineNestedLinks($children);
 
         return $hasAbbreviations ? GfmAbbreviationResolution::resolve($children) : $children;
     }
