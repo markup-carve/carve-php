@@ -50,6 +50,7 @@ final class WriteSession
     use WriteLossAudit;
     use WriteTextFieldShape;
     use WriteWrappedLinkTicks;
+    use WriteStructuralRecovery;
 
     public readonly TextWriteContext $text;
 

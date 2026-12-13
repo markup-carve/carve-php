@@ -25,7 +25,7 @@ use MarkupCarve\Carve\Node as TreeNode;
 trait WriteAuthoredReferences
 {
     /**
-     * C2-W-134: the nearest source and the report.
+     * C2-W-134: the nearest source and the report, before the structural recovery of `writeWithDiagnostics()`.
      *
      * @param array<string, mixed> $tree A decoded 2.0 tree.
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout A layout record (`source-layout.md`).
@@ -36,11 +36,11 @@ trait WriteAuthoredReferences
      *
      * @return \MarkupCarve\Carve\Writer\WriteResult
      */
-    public function writeWithDiagnostics(
+    private function writeOnceWithDiagnostics(
         Node|array $tree,
-        ?Layout $layout = null,
-        array $options = [],
-        bool $readsSupplied = true,
+        ?Layout $layout,
+        array $options,
+        bool $readsSupplied,
     ): WriteResult {
         $tree = (new WriterInput())->node($tree);
         if (!$tree instanceof Document) {
