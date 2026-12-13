@@ -474,6 +474,7 @@ trait WriteCheckInitialization
         // A stable plain paragraph or independently escaped caret line settles with one read-back.
         if (
             $parsed !== null && $result->diagnostics === [] && !$undecided && !$risk
+            && !str_contains($parsed, '\\{') && !str_contains($result->source, '\\{')
             && (
                 ($parsed === $result->source && $this->stablePlainParagraph($tree, $result->source))
                 || $this->onlyLineCaretEscapes($parsed, $result->source)
