@@ -29,7 +29,7 @@ final class HeadingPolicy
      * @param int $shift
      * @param int $level
      *
-     * @return list<array{0: string, 1: string|null}>
+     * @return array<array{0: string, 1: string|null}>
      */
     public static function structural(array $carriers, int $level, int $shift, bool $roundtrip): array
     {
