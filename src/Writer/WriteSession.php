@@ -33,6 +33,7 @@ final class WriteSession
     use WriteAuthoredLeafLines;
     use WriteReferenceAndAttributeChecks;
     use WriteCheckInitialization;
+    use WriteDirectCappedPass;
     use WriteGeneratedCertificate;
     use WriteSoftBreakLines;
     use WriteLineCaretEscapes;

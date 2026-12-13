@@ -347,8 +347,8 @@ trait WriteLocalAndUnspelledRepair
      * @param array{string, array<int, array{int, int, int, int, bool}>, bool}|null $localForm The local write, its groups
      *   and whether it recorded every backslash it wrote.
      *
-     * @return array{string, bool, bool, string|null} The source, whether a group lost a node or field, whether one
-     *   refused, and the source where every lossy group takes its authored source (null unless each one reads back so).
+     * @return array{string, bool, bool, string|null, bool} The source, whether a group lost a node or field, whether one
+     *   refused, the authored fallback, and whether Stage B already verified the exact returned source.
      */
     private function passesRepair(
         AstNode $tree,
@@ -381,6 +381,7 @@ trait WriteLocalAndUnspelledRepair
         $written = false;
         $lost = false;
         $refused = false;
+        $verifiedSource = null;
         $layoutIndex = $this->layoutIndex($layout);
         $verbatimIndex = $this->layoutIndex($this->verbatimLayout);
         $authored = $this->authoredSource($layout);
@@ -420,6 +421,7 @@ trait WriteLocalAndUnspelledRepair
             $groupNodes = array_slice($nodes, $first, $last - $first + 1);
             $span = [$blockSpans["/children/{$first}"][0] ?? null, $blockSpans["/children/{$last}"][1] ?? null];
             $authoredLines = $this->passGroup($groupMemo, $w, $document, $groupNodes, [$first, $end - $start, !$written], $authored, $span);
+            $verifiedSource = $w->verifiedStageBSource;
             $charged = $w->shared->chars;
             $rewritten = $w->shared->rewritten;
             $lost = $lost || $w->lost !== [];
@@ -441,7 +443,9 @@ trait WriteLocalAndUnspelledRepair
         $authoredForm = $authoredUsed && !$authoredMissing ? $joinedAuthored . substr($bare, $at) : null;
         $this->authoredGroupForm = $authoredForm ?? $this->authoredGroupForm;
 
-        return [$joined . substr($bare, $at), $lost, $refused, $authoredForm];
+        $source = $joined . substr($bare, $at);
+
+        return [$source, $lost, $refused, $authoredForm, $verifiedSource !== null && $source === $verifiedSource && !$authoredUsed];
     }
 
     /**

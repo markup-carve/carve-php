@@ -22,6 +22,7 @@ trait PassesStageB
     public function repairGroupStageB(Node $document, array $group, bool $first): void
     {
         $w = $this->w;
+        $w->verifiedStageBSource = null;
         $lossStart = count($w->lossLog);
         $this->dropLinkFallback();
         $w->linkFallback = false;
@@ -108,7 +109,13 @@ trait PassesStageB
      */
     private function stageBCompare(Node $document, array $group, bool $first, ?Node $parsed = null, bool $rescueRound = false): Check
     {
-        return Compare::compareGroup($this->w, $document, $group, $this->stageBSource($first), $first, true, $parsed, $rescueRound);
+        $source = $this->stageBSource($first);
+        $check = Compare::compareGroup($this->w, $document, $group, $source, $first, true, $parsed, $rescueRound);
+        if ($check->readsBack) {
+            $this->w->verifiedStageBSource = $source;
+        }
+
+        return $check;
     }
 
     private function stageBSource(bool $first): string
@@ -124,9 +131,14 @@ trait PassesStageB
      */
     private function stageBReadsBack(array $group, bool $first): bool
     {
-        $this->w->parsed = Compare::parseChunk($this->w, $this->stageBSource($first));
+        $source = $this->stageBSource($first);
+        $this->w->parsed = Compare::parseChunk($this->w, $source);
+        $equal = $this->w->roundState()->groupEqual($group, $this->w->parsed->children());
+        if ($equal) {
+            $this->w->verifiedStageBSource = $source;
+        }
 
-        return $this->w->roundState()->groupEqual($group, $this->w->parsed->children());
+        return $equal;
     }
 
     /**

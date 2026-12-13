@@ -324,6 +324,13 @@ trait RespellStageB
             return false;
         }
         $c = $this->c;
+        $rescueRead = $c->rescueRound ? ($c->parsed[$c->parsedAt] ?? null) : null;
+        if ($rescueRead !== null && $rescueRead->kind !== NodeType::Text && !($acrossBreaks && $rescueRead->isBreak())) {
+            return $this->escapeGluedBrace($es, $i);
+        }
+        if (!$this->hasBraceBeforeNode($es, $i)) {
+            return false;
+        }
         // A rescue round looks at the parse of this node only and also reaches a node that reads on.
         $parsed = $c->rescueRound ? array_slice($c->parsed, $c->parsedAt, 1) : $this->parsedOnLines($es, $i);
         $after = Compare::textAt($es, $i + 1);
@@ -337,6 +344,26 @@ trait RespellStageB
         }
 
         return $this->escapeNearestBrace($es, $i);
+    }
+
+    /**
+     * The two possible row-one repairs both escape a brace in a preceding text sibling on this line.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param int $i
+     */
+    private function hasBraceBeforeNode(array $es, int $i): bool
+    {
+        for ($at = $i - 1; $at >= 0; $at--) {
+            if ($es[$at]->isBreak()) {
+                break;
+            }
+            if ($es[$at]->kind === NodeType::Text && str_contains($es[$at]->value ?? '', '{')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

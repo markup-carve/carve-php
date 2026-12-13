@@ -263,7 +263,7 @@ final class Unheld
             }
             // C2-A-175: as in carve-js `mapWritten`, ruby pair text is no text of the map.
             foreach ($node->kind === NodeType::Ruby ? [] : $node->slotLists() as $children) {
-                foreach ($this->mappedChildren($children, $ranges, $rebase) as $child) {
+                foreach ($this->mappedChildren($children, $ranges, $rebase, $spelling) as $child) {
                     $pending[] = [$child, $node];
                 }
             }
@@ -309,17 +309,14 @@ final class Unheld
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
      * @param array<string, array{int, int}> $ranges
      * @param \Closure(string): string $rebase
+     * @param string $spelling The marked spelling already built for this report.
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Node>
      */
-    private function mappedChildren(array $children, array $ranges, Closure $rebase): array
+    private function mappedChildren(array $children, array $ranges, Closure $rebase, string $spelling): array
     {
         $w = $this->c->w;
         if (array_filter($children, $w->isLost(...)) === []) {
-            return $children;
-        }
-        $spelling = $w->groupWriter instanceof TreeGroupWriter ? $w->groupWriter->marked($w, $w->group)['source'] : null;
-        if (!is_string($spelling)) {
             return $children;
         }
         $at = 0;
