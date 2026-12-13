@@ -24,7 +24,7 @@ trait WriteBareEscapeChecks
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, mixed> $options
+     * @param array<string, bool|int|float|string|null|array<string, bool|int|float|string|null>> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      */
     private function verifiedUnneededEscapes(
