@@ -221,17 +221,22 @@ trait WriteLossAudit
         // reference and repair setup. Its join is read back when it differs from the parsed source.
         $repeated = $this->canonicalRepeatedGroups($tree, $writeLayout, $options, $source);
         if ($repeated !== null) {
-            return new WriteResult($repeated->source, $parseDiagnostics);
+            return new WriteResult($this->finalLineBreak($repeated->source), $parseDiagnostics);
         }
         $this->parsedSource = $source;
         try {
             $written = $this->writeWithDiagnostics($tree, $writeLayout, $options);
             $written = $this->withWrappedLinkTicks($written, $source, $tree, $writeLayout, $options, $tickPaths);
 
-            return new WriteResult($written->source, [...$parseDiagnostics, ...$written->diagnostics]);
+            return new WriteResult($this->finalLineBreak($written->source), [...$parseDiagnostics, ...$written->diagnostics]);
         } finally {
             $this->parsedSource = null;
         }
+    }
+
+    private function finalLineBreak(string $source): string
+    {
+        return $source !== '' && !str_ends_with($source, "\n") ? $source . "\n" : $source;
     }
 
     /**
