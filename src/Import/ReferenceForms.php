@@ -121,7 +121,16 @@ final class ReferenceForms
     public static function inlineNestedLinks(array &$values): void
     {
         $converted = [];
-        self::inlineNestedLinkNodes($values, $converted);
+        $titles = [];
+        foreach ($values as $value) {
+            if (
+                is_array($value) && ($value['type'] ?? null) === 'link_reference_definition'
+                && is_string($value['key'] ?? null) && is_string($value['tooltip'] ?? null)
+            ) {
+                $titles[$value['key']] = $value['tooltip'];
+            }
+        }
+        self::inlineNestedLinkNodes($values, $converted, $titles);
         if ($converted === []) {
             return;
         }
@@ -147,8 +156,9 @@ final class ReferenceForms
     /**
      * @param array<mixed> $values
      * @param array<array-key, true> $converted
+     * @param array<string, string> $titles
      */
-    private static function inlineNestedLinkNodes(array &$values, array &$converted): void
+    private static function inlineNestedLinkNodes(array &$values, array &$converted, array $titles): void
     {
         foreach ($values as &$value) {
             if (!is_array($value)) {
@@ -160,9 +170,12 @@ final class ReferenceForms
                 && self::hasNestedLink($value['children'] ?? [])
             ) {
                 $converted[$value['key']] = true;
+                if (isset($titles[$value['key']])) {
+                    $value['tooltip'] = $titles[$value['key']];
+                }
                 unset($value['refForm'], $value['key'], $value['namespace']);
             }
-            self::inlineNestedLinkNodes($value, $converted);
+            self::inlineNestedLinkNodes($value, $converted, $titles);
         }
         unset($value);
     }
