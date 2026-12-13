@@ -227,6 +227,11 @@ final class DjotInlineParser extends InlineParser
 
     protected function emitSmartQuote(Node $parent, string &$buffer, string $text, int $pos, string $quote, ?bool $forced = null): void
     {
+        $quotedValueBrace = $quote === '"' && $forced === false && $this->textOrigin + $pos < $this->attributeFreeEnd
+            && ($text[$pos - 1] ?? '') === '=' && ($text[$pos + 1] ?? '') === '}';
+        if ($quotedValueBrace) {
+            $forced = null;
+        }
         if ($quote === '"') {
             if ($forced === null) {
                 $openers = $this->plainDoubleOpeners[$parent] ?? [];
@@ -242,6 +247,9 @@ final class DjotInlineParser extends InlineParser
             }
         }
         parent::emitSmartQuote($parent, $buffer, $text, $pos, $quote, $forced);
+        if ($quotedValueBrace) {
+            $buffer .= '}';
+        }
         if ($this->keyDepth > 0) {
             $children = $parent->getChildren();
             $this->referenceText->set($children[array_key_last($children)], $this->pairsQuote($this->textOrigin + $pos) ? '' : $quote);
