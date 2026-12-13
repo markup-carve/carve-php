@@ -610,10 +610,11 @@ trait TextContextRules1
      * @param string $value
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
+     * @param string|null $pairBefore The preceding inline node's pair boundary, when known.
      *
      * @return string
      */
-    public function escapePairs(string $value, Context $c, int $next): string
+    public function escapePairs(string $value, Context $c, int $next, ?string $pairBefore = null): string
     {
         // A traced write spells a caption bare too: Stage B adds its pair escapes after the verify (C2-W-088, C2-W-146).
         if ($c->inRuby || $c->writerState?->repairTrace !== null) {
@@ -639,7 +640,7 @@ trait TextContextRules1
         // Escaping adds only backslashes, so a value without a pair mark asks for no round and needs no copy of `$c`.
         $start = strpbrk($value, '_~=*') === false ? null : clone $c;
         $forced = ($c->runPairEscapes[$c->textPath] ?? []) + $c->labelEscapes;
-        $before = $this->asciiBoundary($c->last);
+        $before = $this->pairBefore($c, $pairBefore);
         $after = $this->asciiBoundary($next);
         $c->pairEscapes = $forced;
         $out = $this->escape($value, $c, $next);
@@ -675,5 +676,10 @@ trait TextContextRules1
         }
 
         return $out;
+    }
+
+    private function pairBefore(Context $c, ?string $boundary): string
+    {
+        return $boundary ?? $this->asciiBoundary($c->last);
     }
 }

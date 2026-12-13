@@ -84,7 +84,8 @@ trait InlineRules5
         } else {
             $c->labelEscapes = $label;
             try {
-                $written = $this->w->text->escapePairs($value, $c, $next);
+                $pairBefore = $before instanceof Node ? $this->read->pairBoundary($before)[1] : null;
+                $written = $this->w->text->escapePairs($value, $c, $next, $pairBefore);
             } finally {
                 $c->labelEscapes = [];
             }
