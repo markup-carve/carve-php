@@ -699,6 +699,9 @@ final class RoundTrip
     private function fields(array $node): array
     {
         $type = $node['type'];
+        if ($type === 'paragraph' && ($node['role'] ?? null) === 'image') {
+            $node = $this->blockImageOwnership($node);
+        }
         if ($type === 'list' && $node['spacing'] === 'loose' && count($node['children']) < 2) {
             $node['spacing'] = 'tight';
             $this->losses[] = 'C2-H-195 row 23 loose spacing of a list with one item';
@@ -737,6 +740,39 @@ final class RoundTrip
         }
 
         return $node;
+    }
+
+    /**
+     * C2-H-020 and C2-H-188: a bare image carries the paragraph's attributes and language in HTML, so their original
+     * owner cannot be recovered. Keep the merged values on the imported image, as ruled in carve-php#7168.
+     *
+     * @param array<mixed> $paragraph
+     *
+     * @return array<mixed>
+     */
+    private function blockImageOwnership(array $paragraph): array
+    {
+        foreach ($paragraph['children'] as $index => $child) {
+            if (($child['type'] ?? null) !== 'image') {
+                continue;
+            }
+            $attrs = self::mergedAttrs($paragraph['attrs'] ?? [], $child['attrs'] ?? []);
+            if ($attrs !== []) {
+                $paragraph['children'][$index]['attrs'] = $attrs;
+            }
+            foreach (['lang', 'dir'] as $field) {
+                if (isset($paragraph[$field]) && !isset($child[$field])) {
+                    $paragraph['children'][$index][$field] = $paragraph[$field];
+                }
+                unset($paragraph[$field]);
+            }
+            unset($paragraph['attrs']);
+            $this->losses[] = 'C2-H-188 bare image attribute ownership';
+
+            break;
+        }
+
+        return $paragraph;
     }
 
     /**
