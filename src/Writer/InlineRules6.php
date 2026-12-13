@@ -418,16 +418,18 @@ trait InlineRules6
     }
 
     /**
-     * Content between brackets, as a span or an inline footnote (C2-W-116).
+     * Content between brackets, as a span, an inline footnote or an extension label (C2-W-116).
      *
      * @param string $open
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param bool $caretCase Whether a leading text caret takes C2-W-125 case five: span text, not an extension label,
+     *     which forms with the caret bare.
      *
      * @return string
      */
-    private function bracketed(string $open, Node $node, string $path, Context $c): string
+    private function bracketed(string $open, Node $node, string $path, Context $c, bool $caretCase = true): string
     {
         $children = $this->read->childList($node);
         $afterBang = $this->spanAfterBang;
@@ -441,7 +443,7 @@ trait InlineRules6
         // C2-W-125 case five: a caret at the start of span text would read as a footnote reference, except behind a
         // bare `!` and inside an inline footnote.
         if (
-            !$note && !$afterBang && $this->noteDepth === 0 && $this->leadsWithCaretText($children)
+            $caretCase && !$note && !$afterBang && $this->noteDepth === 0 && $this->leadsWithCaretText($children)
             && str_starts_with($this->w->repairTrace?->decode($inner)['source'] ?? $inner, '^')
         ) {
             $inner = '\\' . $inner;
