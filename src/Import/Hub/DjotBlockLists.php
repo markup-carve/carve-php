@@ -19,6 +19,7 @@ use Djot\Parser\Utility\IndentationHelper;
  */
 trait DjotBlockLists
 {
+    use DjotTaskListView;
     /**
      * Djot treats a tab after the caption marker as its separating space. The library's caption parser only accepts
      * a literal space, so hand it the equivalent marker line while preserving its usual host and inline handling.
@@ -169,29 +170,6 @@ trait DjotBlockLists
         $consumed = $this->parseListTaskView($parent, $view, 0, $map, $marker);
 
         return $consumed === null ? null : $consumed + $removed;
-    }
-
-    /**
-     * @param \Djot\Node\Node $parent
-     * @param array<string> $lines
-     * @param int $start
-     * @param array<int, int>|null $lineMap
-     * @param array{content: string}|null $marker
-     */
-    private function parseListTaskView(Node $parent, array $lines, int $start, ?array $lineMap, ?array $marker): ?int
-    {
-        $split = (new DjotTaskMarkerView($this->djotLists))->split($lines, $lineMap, $start);
-        [$view, $map, $original] = $split ?? [$lines, $lineMap, []];
-        $consumed = parent::tryParseList($parent, $view, $start, $map);
-        $this->restoreNestedItemOwnership($parent, $view, $start, $consumed);
-        if ($split !== null) {
-            (new DjotTaskQuoteParagraphs())->join($parent, $split[3]);
-        }
-        $consumed = $this->keepNestedStartListTight($parent, $view, $start, $consumed, $marker);
-
-        return $consumed !== null && $split !== null
-            ? ($original[$start + $consumed - 1] ?? $start + $consumed - 1) - $start + 1
-            : $consumed;
     }
 
     /**
