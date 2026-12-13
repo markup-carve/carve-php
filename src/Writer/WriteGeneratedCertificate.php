@@ -58,6 +58,7 @@ trait WriteGeneratedCertificate
      * @param array<string, array<int, true>> $localEscapes
      * @param bool $undecided
      * @param bool $risk
+     * @param bool $quoteOnly
      */
     private function certifiedGeneratedWrite(
         ?WriteResult $early,
@@ -68,6 +69,7 @@ trait WriteGeneratedCertificate
         array $localEscapes,
         bool $undecided,
         bool $risk,
+        bool $quoteOnly,
     ): ?WriteResult {
         if ($early !== null) {
             return $early;
@@ -86,9 +88,50 @@ trait WriteGeneratedCertificate
         ) {
             return null;
         }
+        if (
+            $quoteOnly && $this->quotesOnlyGeneratedWrite($tree, $localEscapes, $result->source)
+        ) {
+            return $result;
+        }
 
         return $this->readsBack($result->source, $this->trimmedPrint($tree, $layout, $options), $options)
             ? $result : null;
+    }
+
+    /**
+     * The decided local escapes are exactly text quotes, with no other backslash in the source. Quote escaping is
+     * intrinsic to the text's spelling and cannot be removed by a later block or inline repair round.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param array<string, array<int, true>> $escapes
+     * @param string $source
+     */
+    private function quotesOnlyGeneratedWrite(Node $tree, array $escapes, string $source): bool
+    {
+        $count = 0;
+        foreach ($escapes as $path => $offsets) {
+            if (!str_starts_with($path, '/')) {
+                return false;
+            }
+            $at = $tree;
+            foreach (explode('/', substr($path, 1)) as $part) {
+                $at = $this->nodeRead->step($at, $part);
+                if ($at === null) {
+                    return false;
+                }
+            }
+            if (!$at instanceof Text) {
+                return false;
+            }
+            foreach (array_keys($offsets) as $offset) {
+                if (($at->value[$offset] ?? null) !== '"') {
+                    return false;
+                }
+                $count++;
+            }
+        }
+
+        return $count > 0 && substr_count($source, '\\') === $count;
     }
 
     /**
@@ -164,13 +207,14 @@ trait WriteGeneratedCertificate
 
     private function unsafeGeneratedText(string $value): bool
     {
-        if (strpbrk($value, "{}[]`^\\\\/*~%#|<>!_\r\n+-.:)") === false) {
+        if (strpbrk($value, "{}[]`^\\\\/*~%#|<>!_\r\n+-.:)=") === false) {
             return false;
         }
 
         return preg_match('/[{}\[\]`^\\\\\/*~%#|<>!\r\n]/u', $value) === 1
             || preg_match('/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/u', $value) === 1
             || $this->hasUnsafeGeneratedPlus($value)
+            || $this->hasUnsafeGeneratedEquals($value)
             || str_contains($value, '--')
             || str_contains($value, '...')
             || preg_match('/[A-Za-z0-9]::[A-Za-z0-9]/', $value) === 1
@@ -185,5 +229,14 @@ trait WriteGeneratedCertificate
     {
         return str_contains($value, '+')
             && str_contains(preg_replace('/[A-Za-z0-9] ?\+ ?[A-Za-z0-9]/', '', $value) ?? $value, '+');
+    }
+
+    /**
+     * An equals between words or numbers cannot start a pair or a block; every other equals uses repair.
+     */
+    private function hasUnsafeGeneratedEquals(string $value): bool
+    {
+        return str_contains($value, '=')
+            && str_contains(preg_replace('/[A-Za-z0-9] ?= ?[A-Za-z0-9]/', '', $value) ?? $value, '=');
     }
 }

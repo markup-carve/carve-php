@@ -234,7 +234,8 @@ trait WriteCheckInitialization
             $marked,
             $localSourceForm,
         );
-        $early = $this->certifiedGeneratedWrite($early, $tree, $layout, $options, $result, $localEscapes, $undecided, $risk);
+        $quoteOnly = $localEscapes === $localDecided && $pairEscapes === [];
+        $early = $this->certifiedGeneratedWrite($early, $tree, $layout, $options, $result, $localEscapes, $undecided, $risk, $quoteOnly);
         if ($early !== null) {
             return $early;
         }
