@@ -41,6 +41,7 @@ final readonly class DiffProfileView
      */
     public function of(Node $view): array
     {
+        $this->taskName->declare($view);
         $this->profile->measure($view);
         $this->profile->renderState = new RenderState($view, $this->opts, $this->profile);
         $doc = clone $view;

@@ -20,9 +20,16 @@ final class TaskName
 {
     private WalkView $walkView;
 
-    public function __construct(private Options $options, Node $document)
+    public function __construct(private Options $options, ?Node $document = null)
     {
         $this->walkView = new WalkView($options->rendered);
+        if ($document !== null) {
+            $this->declare($document);
+        }
+    }
+
+    public function declare(Node $document): void
+    {
         $this->walkView->declare($document);
     }
 

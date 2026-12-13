@@ -82,11 +82,6 @@ final class PlainText
     private static bool $smart = true;
 
     /**
-     * Set while `written()` writes smart punctuation as its source.
-     */
-    private static bool $source = false;
-
-    /**
      * Runs `$run` with plain text writing smart punctuation as a render with `$smart` and `$quotes` writes it
      * (C2-H-143: the glyph a node is written as; C2-H-078: its source while smart typography is off).
      *
@@ -131,15 +126,7 @@ final class PlainText
      */
     public static function written(array $nodes): string
     {
-        if (self::$smart || self::$source) {
-            return self::of($nodes);
-        }
-        self::$source = true;
-        try {
-            return self::of($nodes);
-        } finally {
-            self::$source = false;
-        }
+        return self::of($nodes, source: !self::$smart);
     }
 
     /**
@@ -181,20 +168,21 @@ final class PlainText
     /**
      * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param array<string, string>|null $symbols Set for a caption key: a symbol gives the text the caption writes (C2-B-208).
+     * @param bool $source
      *
      * @return string
      */
-    public static function of(array $nodes, ?array $symbols = null): string
+    public static function of(array $nodes, ?array $symbols = null, bool $source = false): string
     {
         $out = '';
         $typed = null;
         foreach ($nodes as $node) {
             // A typed parse closes some nodes as it pairs them while the rest of its content is still paired.
             $out .= match (true) {
-                $node instanceof Node => self::node($node, $symbols),
-                $node instanceof InlineBuilder => $node->plainText($symbols, self::$source, self::$quotes),
+                $node instanceof Node => self::node($node, $symbols, $source),
+                $node instanceof InlineBuilder => $node->plainText($symbols, $source, self::$quotes),
                 $node instanceof Text => $node->value,
-                default => ($typed ??= new WrittenPlainText(self::$source, self::$quotes, $symbols))->of([$node]),
+                default => ($typed ??= new WrittenPlainText($source, self::$quotes, $symbols))->of([$node]),
             };
         }
 
@@ -204,10 +192,11 @@ final class PlainText
     /**
      * @param \MarkupCarve\Carve\Node $node
      * @param array<string, string>|null $symbols
+     * @param bool $source
      *
      * @return string
      */
-    public static function node(Node $node, ?array $symbols = null): string
+    public static function node(Node $node, ?array $symbols = null, bool $source = false): string
     {
         $type = $node->type;
         $field = self::FIELD[$type] ?? null;
@@ -219,26 +208,27 @@ final class PlainText
         }
 
         return match ($node->kind) {
-            NodeType::SmartPunctuation, NodeType::Autolink, NodeType::CaptionNumber => self::derived($node),
-            NodeType::Ruby => self::ruby($node, $symbols),
+            NodeType::SmartPunctuation, NodeType::Autolink, NodeType::CaptionNumber => self::derived($node, $source),
+            NodeType::Ruby => self::ruby($node, $symbols, $source),
             NodeType::Symbol => self::symbol($node, $symbols),
-            NodeType::InlineExtension => ($node->f['name'] ?? '') === 'index' ? '' : self::of($node->children ?? [], $symbols),
-            default => self::of($node->children ?? [], $symbols),
+            NodeType::InlineExtension => ($node->f['name'] ?? '') === 'index' ? '' : self::of($node->children ?? [], $symbols, $source),
+            default => self::of($node->children ?? [], $symbols, $source),
         };
     }
 
     /**
      * @param \MarkupCarve\Carve\Node $node A smart punctuation, an autolink or a caption number.
+     * @param bool $source
      *
      * @return string
      */
-    private static function derived(Node $node): string
+    private static function derived(Node $node, bool $source): string
     {
         $f = $node->f;
 
         return match ($node->kind) {
             NodeType::SmartPunctuation => match (true) {
-                self::$source => self::str($f['source'] ?? ''),
+                $source => self::str($f['source'] ?? ''),
                 self::$quotes === null => self::str($f['glyph'] ?? $f['source'] ?? ''),
                 default => self::quotedGlyph($node, self::$quotes),
             },
@@ -266,10 +256,11 @@ final class PlainText
     /**
      * @param \MarkupCarve\Carve\Node $node
      * @param array<string, string>|null $symbols
+     * @param bool $source
      *
      * @return string
      */
-    private static function ruby(Node $node, ?array $symbols): string
+    private static function ruby(Node $node, ?array $symbols, bool $source): string
     {
         $out = '';
         $pairs = $node->f['pairs'] ?? [];
@@ -277,8 +268,8 @@ final class PlainText
             if (!$pair instanceof Node) {
                 continue;
             }
-            $base = self::of(self::nodes($pair->f['base'] ?? []), $symbols);
-            $annotation = self::of(self::nodes($pair->f['annotation'] ?? []), $symbols);
+            $base = self::of(self::nodes($pair->f['base'] ?? []), $symbols, $source);
+            $annotation = self::of(self::nodes($pair->f['annotation'] ?? []), $symbols, $source);
             $out .= $base . '(' . $annotation . ')';
         }
 
