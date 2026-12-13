@@ -699,13 +699,14 @@ final class RoundTrip
     private function fields(array $node): array
     {
         $type = $node['type'];
-        if ($type === 'paragraph' && ($node['role'] ?? null) === 'image') {
+        if ($type === 'paragraph' && ($node['role'] ?? null) === 'image' && !isset($node['caption'])) {
             $node = $this->blockImageOwnership($node);
         }
         if ($type === 'line_block') {
             foreach ($node['children'] as $index => $line) {
                 $last = count($line['children']) - 1;
-                if ($index === count($node['children']) - 1 || ($line['children'][$last]['type'] ?? null) !== 'hard_break') {
+                if ($index === count($node['children']) - 1 || ($node['children'][$index + 1]['children'] ?? null) === []
+                    || ($line['children'][$last]['type'] ?? null) !== 'hard_break') {
                     continue;
                 }
                 $before = $line['children'][$last - 1] ?? null;
@@ -772,6 +773,9 @@ final class RoundTrip
             $attrs = self::mergedAttrs($paragraph['attrs'] ?? [], $child['attrs'] ?? []);
             if ($attrs !== []) {
                 $paragraph['children'][$index]['attrs'] = $attrs;
+                if (isset($attrs['keyValues'])) {
+                    $paragraph['children'][$index] = $this->keys($paragraph['children'][$index]);
+                }
             }
             foreach (['lang', 'dir'] as $field) {
                 if (isset($paragraph[$field]) && !isset($child[$field])) {
