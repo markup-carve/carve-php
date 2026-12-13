@@ -41,6 +41,9 @@ trait WriteBareEscapeChecks
             return null;
         }
         $bare = $this->bareSource($tree, $layout, $options, []);
+        if (preg_match('/^\\{(?:[#.]|[A-Za-z_][A-Za-z0-9_-]*\\s*=)/', $bare) !== 1) {
+            return null;
+        }
         $candidate = str_replace('\\\\', '\\', $bare);
         if ($candidate === $bare) {
             return null;
