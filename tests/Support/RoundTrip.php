@@ -219,6 +219,11 @@ final class RoundTrip
                 unset($defs[$key]['dir'], $def['dir']);
                 $this->losses[] = 'gap: dir of a link definition';
             }
+            [$def, $movedLang] = $this->definitionLanguage($def, $blocks, (string)$key);
+            $defs[$key] = $def;
+            if ($movedLang !== null) {
+                $merged[$key] = ['lang' => $movedLang];
+            }
             $given = array_intersect_key($def, ['attrs' => true, 'lang' => true]);
             if (self::toHeading((string)$key, $def, $headings)) {
                 // C2-H-225: no definition is rebuilt, so the carrier attributes stay on each use.
@@ -241,6 +246,56 @@ final class RoundTrip
         $out = $merged === [] ? $out : self::mergeAttrs($out, $merged);
 
         return $shared === [] ? $out : $this->withoutShared($out, $shared);
+    }
+
+    /**
+     * C2-H-225: a definition key hidden by the first use's own language is not rebuilt from its carrier.
+     * Later uses still show that key's value as their HTML language.
+     *
+     * @param array<mixed> $def
+     * @param array<mixed> $blocks
+     * @param string $key
+     *
+     * @return array{array<mixed>, string|null}
+     */
+    private function definitionLanguage(array $def, array $blocks, string $key): array
+    {
+        $keyLang = self::languageKey($def['attrs'] ?? []);
+        if ($keyLang === null) {
+            return [$def, null];
+        }
+        $firstLang = null;
+        $seen = false;
+        self::walk($blocks, static function (array $node) use (&$firstLang, &$seen, $key): void {
+            if (!$seen && in_array($node['type'] ?? '', ['link', 'image'], true) && ($node['key'] ?? null) === $key) {
+                $firstLang = $node['lang'] ?? null;
+                $seen = true;
+            }
+        });
+        if ($firstLang === null || $firstLang === $keyLang) {
+            return [$def, null];
+        }
+        $def['attrs']['keyValues'] = array_values(array_filter(
+            $def['attrs']['keyValues'],
+            static fn (array $pair): bool => strtolower($pair[0]) !== 'lang',
+        ));
+        $this->losses[] = 'C2-H-225 definition key hidden by first reference';
+
+        return [self::tidy($def), $keyLang];
+    }
+
+    /**
+     * @param array<mixed> $attrs
+     */
+    private static function languageKey(array $attrs): ?string
+    {
+        foreach ($attrs['keyValues'] ?? [] as [$name, $value]) {
+            if (strtolower($name) === 'lang') {
+                return $value;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -279,9 +334,7 @@ final class RoundTrip
      */
     private static function ownOf(array $use, array $given): array
     {
-        if (isset($given['lang'], $use['lang']) && $use['lang'] === $given['lang']) {
-            unset($use['lang']);
-        }
+        $use = self::withoutSharedLanguage($use, $given);
         $attrs = $use['attrs'] ?? [];
         $defined = $given['attrs'] ?? [];
         if (isset($attrs['id'], $defined['id']) && $attrs['id'] === $defined['id']) {
@@ -307,6 +360,22 @@ final class RoundTrip
         }
         if ($attrs !== []) {
             $use['attrs'] = $attrs;
+        }
+
+        return $use;
+    }
+
+    /**
+     * @param array<mixed> $use
+     * @param array<string, mixed> $given
+     *
+     * @return array<mixed>
+     */
+    private static function withoutSharedLanguage(array $use, array $given): array
+    {
+        $language = $given['lang'] ?? self::languageKey($given['attrs'] ?? []);
+        if ($language !== null && ($use['lang'] ?? null) === $language) {
+            unset($use['lang']);
         }
 
         return $use;
@@ -1032,6 +1101,9 @@ final class RoundTrip
             }
             $prefix = rtrim($value);
             if ($prefix === '') {
+                if (!isset($source['align']) && !isset($source['valign'])) {
+                    continue;
+                }
                 unset($projected['attrs']['keyValues'][$k]);
                 $projected['attrs']['keyValues'] = array_values($projected['attrs']['keyValues']);
                 if ($projected['attrs']['keyValues'] === []) {
