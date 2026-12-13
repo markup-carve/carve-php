@@ -313,19 +313,17 @@ final class DjotInlineParser extends InlineParser
         if ($normalized !== $content) {
             $code->setContent($normalized);
         }
-        $closed = substr($text, $parsed['pos'] - $width, $width) === str_repeat('`', $width);
-        $after = $parsed['pos'];
-        if (!$closed) {
+        if (substr($text, $parsed['pos'] - $width, $width) !== str_repeat('`', $width)) {
             return $parsed;
         }
         $format = '/\G\{=([^{}`_' . DjotHtmlRenderer::JS_SPACE . ']+)\}/u';
-        if (preg_match($format, $text, $match, 0, $after) !== 1) {
+        if (preg_match($format, $text, $match, 0, $parsed['pos']) !== 1) {
             return $parsed;
         }
 
         return [
             'node' => new RawInline($parsed['node']->getContent(), $match[1]),
-            'pos' => $after + strlen($match[0]),
+            'pos' => $parsed['pos'] + strlen($match[0]),
         ];
     }
 
