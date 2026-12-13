@@ -37,11 +37,14 @@ final class SourceLocations
         $marks = $scan->needsMarks() ? SourceMarks::read($html, $root, $tokens) : null;
         $positions = [];
         $anchors = new SourceAnchorMatches();
+        $anchors->setDetachedCloses($scan->detachedFormattingCloses());
+        $anchors->setRawStarts($scan->rawStarts());
         self::assignNodes($root->children, $positions, $tokens, $anchors, $marks);
         self::bound($root->children, strlen($html), new TextPopEnds($html));
         $textIndex = null;
         self::assignTextRanges($root->children, 0, strlen($html), $html, $textIndex);
-        $anchors->matchClones();
+        $anchors->finalizeOriginals($html);
+        $anchors->matchClones($html, $tokens);
         $anchors->clearAnchors();
 
         return $anchors;
@@ -173,19 +176,29 @@ final class SourceLocations
     }
 
     /**
+     * @param string $html
+     * @param bool $formatting
+     * @param array<int, true>|null $rawStarts
+     *
      * @return TextIndex
      */
-    private static function textTokenIndex(string $html): array
+    public static function textTokenIndex(string $html, bool $formatting = false, ?array $rawStarts = null): array
     {
+        if ($rawStarts === null) {
+            $scan = new SourceTokenScan();
+            $scan->scan($html);
+            $rawStarts = $scan->rawStarts();
+        }
         $groups = [];
         $all = [];
         $stack = [];
         // A bare `<` is text, including `< b` in a fostered run; only complete markup tokens change the stack.
         $pattern = '~(' . self::MARKUP_TOKEN . ')|([^<]+|<)~is';
         $at = 0;
+        $markedRaw = null;
         $length = strlen($html);
         while ($at < $length) {
-            $raw = self::rawTextTag($stack);
+            $raw = $markedRaw;
             if ($raw !== null) {
                 if ($raw === 'plaintext') {
                     break;
@@ -196,6 +209,7 @@ final class SourceLocations
                 }
                 $at = $match[0][1] + strlen($match[0][0]);
                 self::textTagStack($match[0][0], $stack);
+                $markedRaw = null;
 
                 continue;
             }
@@ -205,11 +219,14 @@ final class SourceLocations
             [$token, $offset] = $match[0];
             $at = $offset + strlen($token);
             if ($match[1][1] >= 0) {
-                self::textTagStack($token, $stack);
+                self::textTagStack($token, $stack, false);
+                if (isset($rawStarts[$offset])) {
+                    $markedRaw = strtolower(substr($token, 1, strcspn($token, " \t\n\f\r/>", 1)));
+                }
 
                 continue;
             }
-            if (!self::fosterableText($stack)) {
+            if (!self::fosterableText($stack, $formatting)) {
                 continue;
             }
             $decoded = self::sourceTextValue($token);
@@ -237,15 +254,19 @@ final class SourceLocations
      * table inside a cell can still move its own text.
      *
      * @param array<string> $stack
+     * @param bool $formatting
      */
-    private static function fosterableText(array $stack): bool
+    private static function fosterableText(array $stack, bool $formatting = false): bool
     {
         for ($i = count($stack) - 1; $i >= 0; $i--) {
             if ($stack[$i] !== 'table') {
                 continue;
             }
             foreach (array_slice($stack, $i + 1) as $inside) {
-                if (!in_array($inside, ['tbody', 'thead', 'tfoot', 'tr'], true)) {
+                if (
+                    !in_array($inside, ['tbody', 'thead', 'tfoot', 'tr'], true)
+                    && !($formatting && isset(HtmlTagSets::FORMATTING[$inside]))
+                ) {
                     return false;
                 }
             }
@@ -261,10 +282,11 @@ final class SourceLocations
      *
      * @param string $token
      * @param array<string> $stack
+     * @param bool $trustStackRaw
      */
-    private static function textTagStack(string $token, array &$stack): void
+    private static function textTagStack(string $token, array &$stack, bool $trustStackRaw = true): void
     {
-        $raw = self::rawTextTag($stack);
+        $raw = $trustStackRaw ? self::rawTextTag($stack) : null;
         if ($raw !== null) {
             if ($raw !== 'plaintext' && preg_match('~^</' . preg_quote($raw, '~') . '(?=[\s/>])~i', $token) === 1) {
                 array_pop($stack);
@@ -345,7 +367,7 @@ final class SourceLocations
      *
      * @return array{int, int}|null
      */
-    private static function mergedTextRange(string $text, int $after, array &$entry): ?array
+    public static function mergedTextRange(string $text, int $after, array &$entry): ?array
     {
         $start = null;
         $end = null;
@@ -396,10 +418,10 @@ final class SourceLocations
                 $node->sourceEnd = $tokens[$tag][$at + 2];
                 $node->sourceCloseStart = $tokens[$tag][$at + 3];
                 $positions[$tag] = ($positions[$tag] ?? 0) + 1;
-                if ($tag === 'a') {
+                if (isset(HtmlTagSets::FORMATTING[$tag])) {
                     $anchors->remember($node);
                 }
-            } elseif ($tag === 'a' && $node->attrs !== []) {
+            } elseif (isset(HtmlTagSets::FORMATTING[$tag]) && $node->attrs !== []) {
                 $anchors->noteClone($node);
             }
             if ($node->children !== []) {

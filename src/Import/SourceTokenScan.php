@@ -31,6 +31,11 @@ final class SourceTokenScan
     private array $tokens = [];
 
     /**
+     * @var array<string, list<array{start: int, end: int}>>
+     */
+    private array $detachedFormattingCloses = [];
+
+    /**
      * @var list<array{string, int}>
      */
     private array $open = [];
@@ -53,6 +58,11 @@ final class SourceTokenScan
     private int $nextId = 0;
 
     private ?string $raw = null;
+
+    /**
+     * @var array<int, true>
+     */
+    private array $rawStarts = [];
 
     private int $foreignCount = 0;
 
@@ -110,6 +120,9 @@ final class SourceTokenScan
                 continue;
             }
             $tag = $this->tag($source, $offset, $at);
+            if ($this->raw !== null && $source[1] !== '/') {
+                $this->rawStarts[$offset] = true;
+            }
             if ($tag !== null) {
                 if ($tag[0] === '#') {
                     $this->pendingForeignCloseStart = null;
@@ -130,6 +143,22 @@ final class SourceTokenScan
         return $this->fosters || ($this->impliesTableBody && isset($this->tokens['tbody']));
     }
 
+    /**
+     * @return array<string, list<array{start: int, end: int}>>
+     */
+    public function detachedFormattingCloses(): array
+    {
+        return $this->detachedFormattingCloses;
+    }
+
+    /**
+     * @return array<int, true>
+     */
+    public function rawStarts(): array
+    {
+        return $this->rawStarts;
+    }
+
     private function tag(string $source, int $offset, int $end): ?string
     {
         $mark = $source[1];
@@ -147,6 +176,9 @@ final class SourceTokenScan
                 return null;
             }
             $this->pendingForeignCloseStart = null;
+            if (isset(HtmlTagSets::FORMATTING[$endTag]) && !$this->hasOpen($endTag)) {
+                $this->detachedFormattingCloses[$endTag][] = ['start' => $offset, 'end' => $end];
+            }
             $this->closeEndTag($endTag, $offset, $end);
 
             return null;
