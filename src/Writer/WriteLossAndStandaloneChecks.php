@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -12,10 +13,51 @@ use MarkupCarve\Carve\Layout\Layout;
  * @phpstan-import-type BareRead from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedCandidate from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedBare from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WriteLossAndStandaloneChecks
 {
+    /**
+     * A local loss can coexist with further losses found by the Stage B read-back (C2-W-117).
+     * Keep the round's ordered report when it preserves the local spelling.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param string|null $parsed
+     * @param \MarkupCarve\Carve\Writer\WriteResult $local
+     */
+    private function localLossReadback(Node $tree, ?Layout $layout, array $options, WriteResult $local, ?string $parsed): ?WriteResult
+    {
+        if ($parsed !== null || $local->diagnostics === [] || !$this->comparableShape($tree) || !$this->hasCellLineComment($tree)) {
+            return null;
+        }
+        $rounds = $this->passesResult($tree, $layout, $options, null);
+
+        return $rounds instanceof WriteResult && $rounds->source === $local->source ? $rounds : null;
+    }
+
+    private function hasCellLineComment(Node $tree): bool
+    {
+        $pending = [[$tree, false]];
+        while (($entry = array_pop($pending)) !== null) {
+            [$node, $inCell] = $entry;
+            $inCell = $inCell || $this->nodeRead->is($node, NodeType::TableCell);
+            if (
+                $inCell && $this->nodeRead->is($node, NodeType::Comment)
+                && $this->nodeRead->string($node, 'form') === 'line'
+            ) {
+                return true;
+            }
+            foreach ($this->nodeRead->childList($node) as $child) {
+                $pending[] = [$child, $inCell];
+            }
+        }
+
+        return false;
+    }
+
     /**
      * `writeChecked()`, and where its write keeps a loss and its first local write left escapes to the read-back, the
      * checks again against what the escaped local write reads back as: a loss leaves no read-back equal to the tree, so

@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Node as TreeNode;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type BareRead from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedCandidate from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedBare from \MarkupCarve\Carve\Writer\WriteSession
@@ -19,6 +20,40 @@ use MarkupCarve\Carve\Node as TreeNode;
  */
 trait WriteBareEscapeChecks
 {
+    /**
+     * The first Stage B candidate with doubled literal backslashes removed, once readback verifies the tree.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $result
+     */
+    private function verifiedUnneededEscapes(
+        Node $tree,
+        ?Layout $layout,
+        array $options,
+        WriteResult $result,
+    ): ?WriteResult {
+        if ($result->diagnostics !== [] || !str_contains($result->source, '\\\\')) {
+            return null;
+        }
+        $blocks = $this->nodeRead->childList($tree);
+        if (count($blocks) !== 1 || !$this->nodeRead->is($blocks[0], NodeType::Paragraph)) {
+            return null;
+        }
+        $bare = $this->bareSource($tree, $layout, $options, []);
+        if (preg_match('/^\\{(?:[#.]|[A-Za-z_][A-Za-z0-9_-]*\\s*=)/', $bare) !== 1) {
+            return null;
+        }
+        $candidate = str_replace('\\\\', '\\', $bare);
+        if ($candidate === $bare) {
+            return null;
+        }
+
+        return $this->readsBack($candidate, $this->trimmedPrint($tree, $layout, $options), $options)
+            ? new WriteResult($candidate, []) : null;
+    }
+
     /**
      * Whether the local write differs from the parsed source only by added
      * backslashes before the given punctuation.
