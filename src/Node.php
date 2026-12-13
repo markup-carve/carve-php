@@ -8,7 +8,6 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Option\HeadingIds;
 use RecursiveArrayIterator;
 use RecursiveIteratorIterator;
-use WeakReference;
 use function is_array;
 use function is_float;
 use function is_int;
@@ -268,20 +267,6 @@ final class Node
         $mode = $this->layout['resolvedHeadingIds'] ?? null;
 
         return $mode instanceof HeadingIds ? $mode : null;
-    }
-
-    public function rememberSource(string $source): void
-    {
-        $this->layout['sourceText'] = $source;
-        $this->layout['sourceOwner'] = WeakReference::create($this);
-    }
-
-    public function sourceText(): ?string
-    {
-        $owner = $this->layout['sourceOwner'] ?? null;
-        $source = $this->layout['sourceText'] ?? null;
-
-        return $owner instanceof WeakReference && $owner->get() === $this && is_string($source) ? $source : null;
     }
 
     public function level(): ?int

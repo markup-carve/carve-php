@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Generated\Tables;
+use WeakMap;
 
 /**
  * The engine operations on the internal tree with array options, behind the typed `Carve` facade.
@@ -30,4 +31,11 @@ final class Engine
      * @var array{block: array<string>, inline: array<string>}
      */
     public const NODE_TYPES = Tables::NODE_TYPES;
+
+    /**
+     * The source of each tree `parse()` returned, so `render()` of that tree keeps its source lines.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Node, string>|null
+     */
+    private static ?WeakMap $sources = null;
 }
