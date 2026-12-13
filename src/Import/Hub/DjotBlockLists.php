@@ -142,6 +142,14 @@ trait DjotBlockLists
             $lines[$start] = $opener;
         }
         $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
+        $removed = 0;
+        if ($marker !== null && str_starts_with($marker['content'], '{')) {
+            $group = (new DjotMarkerAttributeGroup())->join($lines, $lineMap, $start, $marker['content']);
+            if ($group !== null) {
+                [$lines, $lineMap, $removed] = $group;
+                $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
+            }
+        }
         $rewrites = [];
         $end = $marker === null ? null : $this->listEnd($lines, $start, $marker, $rewrites);
         if ($rewrites !== []) {
@@ -156,14 +164,18 @@ trait DjotBlockLists
             $consumed = parent::tryParseList($parent, $lines, $start, $lineMap);
             $this->restoreNestedItemOwnership($parent, $lines, $start, $consumed);
 
-            return $this->keepNestedStartListTight($parent, $lines, $start, $consumed, $marker);
+            $kept = $this->keepNestedStartListTight($parent, $lines, $start, $consumed, $marker);
+
+            return $kept === null ? null : $kept + $removed;
         }
         [$view, $map] = $this->view($lines, $start, $end, $lineMap, $region[1] ?? []);
 
         $consumed = parent::tryParseList($parent, $view, 0, $map);
         $this->restoreNestedItemOwnership($parent, $view, 0, $consumed);
 
-        return $this->keepNestedStartListTight($parent, $view, 0, $consumed, $marker);
+        $kept = $this->keepNestedStartListTight($parent, $view, 0, $consumed, $marker);
+
+        return $kept === null ? null : $kept + $removed;
     }
 
     /**
@@ -360,7 +372,7 @@ trait DjotBlockLists
      * @param array<string> $lines
      * @param int $start
      * @param int $end
-     * @param array<int, int>|null $lineMap
+     * @param array<int>|null $lineMap
      * @param array<int, string> $tagged The tag of each attribute line, by index into `$lines`.
      *
      * @return array{array<string>, array<int>}
