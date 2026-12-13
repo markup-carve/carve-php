@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Layout\Layout;
  * C2-W-088: where Stage B leaves only a structural loss, the write is tried once more with the ordinary group repair,
  * and that write is kept when it has no loss (carve-js `recoverStructuralLoss`, write.ts).
  *
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WriteStructuralRecovery
@@ -28,9 +29,9 @@ trait WriteStructuralRecovery
     /**
      * C2-W-134: the nearest source and the report.
      *
-     * @param \MarkupCarve\Carve\Ast\Node|array<string, mixed> $tree A readonly tree, or a decoded 2.0 tree.
+     * @param \MarkupCarve\Carve\Ast\Node|array<string, DecodedValue> $tree A readonly tree, or a decoded 2.0 tree.
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout A layout record (`source-layout.md`).
-     * @param array<string, mixed> $options
+     * @param array<string, DecodedValue> $options
      * @param bool $readsSupplied False for the importer's own trees.
      */
     public function writeWithDiagnostics(
