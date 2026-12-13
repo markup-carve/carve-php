@@ -34,7 +34,7 @@ final class Help6930Test extends TestCase
         [$status, $render, $err] = self::call(['render', '--help']);
         self::assertSame(0, $status);
         self::assertSame('', $err);
-        self::assertSame(1, substr_count($render, '--to'));
+        self::assertSame(1, substr_count($render, '      --to '));
         self::assertSame(1, substr_count($render, '--xhtml'));
         [$status, $import] = self::call(['import', '--help']);
         self::assertSame(0, $status);
