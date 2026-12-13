@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Option\HeadingIds;
 use RecursiveArrayIterator;
 use RecursiveIteratorIterator;
 use function is_array;
@@ -82,11 +81,6 @@ final class Node
     public array $includeChain = [];
 
     public ?self $noteDefinition = null;
-
-    /**
-     * The heading-id mode used when this tree was last resolved.
-     */
-    public ?HeadingIds $resolvedHeadingIds = null;
 
     /**
      * The link reference definition a reference resolved to, from its include file where it has one.
