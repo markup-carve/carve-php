@@ -30,11 +30,13 @@ final class DjotNestedLinks
      * @param string $input
      * @param \Closure(\Djot\Node\Inline\Link): bool $unresolved
      * @param \Closure(\Djot\Node\Inline\Link): ?string $reference The reference key of a reference link.
+     * @param \Closure(string): bool $headingReference Whether a key names a heading's implicit reference.
      */
     public function __construct(
         private readonly string $input,
         private readonly Closure $unresolved,
         private readonly Closure $reference,
+        private readonly Closure $headingReference,
     ) {
     }
 
@@ -50,9 +52,10 @@ final class DjotNestedLinks
             $html = $original();
             $hasUnresolvedChild = $this->pending[array_key_last($this->pending)];
             $key = ($this->reference)($node);
-            if ($hasUnresolvedChild && $key !== null && str_starts_with($html, '<a ')) {
+            if ($hasUnresolvedChild && $key !== null && !($this->headingReference)($key) && str_starts_with($html, '<a ')) {
                 // C2-I-072 keys a collapsed Carve reference by its written text, which includes unresolved inner
-                // brackets. Djot keys it by plain text. A full reference keeps the resolved outer destination.
+                // brackets. Djot keys it by plain text. A full reference keeps the resolved outer destination. A
+                // heading's reference keeps its destination, which takes the native heading id (carve#7221).
                 $escaped = str_replace(['&', '"', '<'], ['&amp;', '&quot;', '&lt;'], $key);
                 $html = '<a data-carve-ref="' . $escaped . '"' . substr($html, 2);
             }

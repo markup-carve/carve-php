@@ -37,6 +37,9 @@ final class DjotHtml
             $input,
             static fn (Link $node): bool => $parser->unresolvedReference($node) !== null,
             $parser->referenceKey(...),
+            // The authored keys are read when the heading references are added, which the heading labels show.
+            static fn (string $key): bool => $parser->headingLabels !== [] && $parser->getReference($key) !== null
+                && !isset($parser->authoredReferenceKeys[$key]),
         );
         $renderer = new DjotHtmlRenderer();
         $renderer->readReferencesOf($parser)->writeRawTo($sink)->nestLinksWith($sink->djotNestedLinks)->setSections(false);
