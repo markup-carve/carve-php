@@ -196,17 +196,18 @@ trait WriteCandidateAndSourceRules
      * C2-W-161: the written lines with every plus form escaped. A group write leaves a plus form to the comparison, as
      * carve-js does (C2-W-088).
      *
-     * @param array<int, string> $lines
+     * @param array<string> $lines
      * @param array<string, DecodedValue> $options
      *
-     * @return array<int, string>
+     * @return array<string>
      */
     private function plusFreeLines(array $lines, array $options): array
     {
         if (($options['__group'] ?? false) === true) {
             return $lines;
         }
-        $escaped = (new PlusFree(array_values($lines)))->escaped();
+        $lines = array_values($lines);
+        $escaped = (new PlusFree($lines))->escaped();
         $this->plusEscaped = $this->plusEscaped || $escaped !== $lines;
 
         return $escaped;
