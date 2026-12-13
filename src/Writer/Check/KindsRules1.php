@@ -120,6 +120,8 @@ trait KindsRules1
             } elseif ($node->isBreak()) {
                 // C2-I-047: the backslash of a written hard break is no whitespace, so a delimiter before it can open.
                 $out[] = self::markup($markups, 'break', false, null, $node->kind === NodeType::HardBreak && !$bareBreaks);
+            } elseif ($node->kind === NodeType::NonBreakingSpace) {
+                $out[] = self::markup($markups, 'space', false, null, false);
             } else {
                 // The source of a smart dash is hyphens that the written text joins (C2-W-099).
                 $dash = $node->kind === NodeType::SmartPunctuation && preg_match('/^-+$/', $node->string('source') ?? '') === 1;
@@ -402,6 +404,10 @@ trait KindsRules1
         $next = $block->leaves[$index + $step] ?? null;
         if ($next !== null && $next->text === null && $next->backslash && $step > 0) {
             return 0x5C;
+        }
+        // C2-I-011: a written no-break space is whitespace for the delimiter before it.
+        if ($next !== null && $next->text === null && $next->kind === 'space' && $step > 0) {
+            return 0x20;
         }
         if ($next === null || $next->text === null) {
             return $next !== null && $next->kind === 'markup' ? 0x21 : -1;
