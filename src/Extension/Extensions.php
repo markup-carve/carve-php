@@ -563,7 +563,7 @@ final class Extensions
         return self::described(
             BlockExtensionForm::Fence,
             $name,
-            PlainText::str($fence->f['value'] ?? ''),
+            $fence->value(),
             is_array($title) ? PlainText::of(PlainText::nodes($title)) : null,
             $fence,
         );
@@ -612,7 +612,7 @@ final class Extensions
         if ($title === []) {
             return '';
         }
-        $text = count($title) === 1 && $first instanceof Node && $first->type === 'text' ? PlainText::str($first->f['value'] ?? '') : '';
+        $text = count($title) === 1 && $first instanceof Node && $first->type === 'text' ? $first->value() : '';
 
         return ExtensionSource::isPlainTitle($text) ? $text : null;
     }

@@ -162,7 +162,7 @@ final class NoteRenderer
                 return $block;
             }
             $renders = $profile !== null && !$profile->allowsBlock($block, $depth)
-                ? rtrim(PlainText::str($block->f['value'] ?? ''), "\n") !== ''
+                ? rtrim($block->value(), "\n") !== ''
                 : PlainText::str($block->f['format'] ?? '') === 'html';
             if ($renders) {
                 return $block;

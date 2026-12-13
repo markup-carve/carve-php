@@ -283,7 +283,7 @@ final class ListTableMarkdown
         if ($block->type === 'code_block') {
             $text = new Node('text');
             // The closing line ending writes no space before the next block of the cell, as 0.1.17.
-            $value = (string)preg_replace('/(?:\r\n|\r|\n)$/D', '', PlainText::str($block->f['value'] ?? ''));
+            $value = (string)preg_replace('/(?:\r\n|\r|\n)$/D', '', $block->value());
             $text->f['value'] = (string)preg_replace('/\r\n|\r|\n/', ' ', $value);
 
             return [$text];

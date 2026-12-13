@@ -8,6 +8,9 @@ use MarkupCarve\Carve\Ast\NodeType;
 use RecursiveArrayIterator;
 use RecursiveIteratorIterator;
 use function is_array;
+use function is_float;
+use function is_int;
+use function is_string;
 
 /**
  * One node of the AST 2.0 tree (C2-A-021). The type name is the schema type; fields other than
@@ -191,6 +194,13 @@ final class Node
         $level = $this->f['level'] ?? null;
 
         return is_int($level) ? $level : null;
+    }
+
+    public function value(): string
+    {
+        $value = $this->f['value'] ?? null;
+
+        return is_string($value) ? $value : (is_int($value) || is_float($value) ? (string)$value : '');
     }
 
     /**

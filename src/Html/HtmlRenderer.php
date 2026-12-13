@@ -1149,7 +1149,7 @@ final class HtmlRenderer
                 $image = true;
             } elseif (
                 $kid->type !== 'soft_break' && $kid->type !== 'comment'
-                && !($kid->type === 'text' && trim(PlainText::str($kid->f['value'] ?? ''), " \t\n") === '')
+                && !($kid->type === 'text' && trim($kid->value(), " \t\n") === '')
             ) {
                 return true;
             }
@@ -1413,7 +1413,7 @@ final class HtmlRenderer
         $class = is_string($syntax) && $syntax !== '' ? ' class="' . Escape::attr('language-' . $syntax) . '"' : '';
 
         return '<pre' . $this->attrs($node, [], [], $structural) . '><code' . $class . '>'
-            . Escape::text(PlainText::str($node->f['value'] ?? '')) . '</code></pre>';
+            . Escape::text($node->value()) . '</code></pre>';
     }
 
     /**
@@ -1427,7 +1427,7 @@ final class HtmlRenderer
     private function rawBlock(Node $node, int $depth): ?string
     {
         $format = PlainText::str($node->f['format'] ?? '');
-        $value = PlainText::str($node->f['value'] ?? '');
+        $value = $node->value();
         if ($format !== 'html') {
             $this->log->loss('raw-format-dropped', 'warning', ['kind' => 'block', 'format' => $format, 'target' => 'HTML']);
 

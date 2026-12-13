@@ -354,7 +354,7 @@ final class InlineRenderer
             $n = $nodes[$i];
             if ($n->type === 'comment') {
                 $comment = true;
-            } elseif ($n->type !== 'text' || trim(PlainText::str($n->f['value'] ?? ''), " \t") !== '') {
+            } elseif ($n->type !== 'text' || trim($n->value(), " \t") !== '') {
                 return false;
             }
         }
@@ -436,7 +436,7 @@ final class InlineRenderer
     {
         $type = $node->type;
         if ($type === 'text') {
-            return $this->textHtml(PlainText::str($node->f['value'] ?? ''));
+            return $this->textHtml($node->value());
         }
         if (isset(self::FIXED[$type])) {
             return $this->fixed($type);
@@ -488,7 +488,7 @@ final class InlineRenderer
     private function code(Node $node, ?Attrs $attrs, ?string $lang, int $depth = 0): string
     {
         return '<code' . $this->aw->build([], null, $attrs, $lang, dir: AttrWriter::dirOf($node)) . '>'
-            . Escape::text(PlainText::str($node->f['value'] ?? '')) . '</code>';
+            . Escape::text($node->value()) . '</code>';
     }
 
     /**
@@ -501,7 +501,7 @@ final class InlineRenderer
      */
     private function literal(Node $node, ?Attrs $attrs, ?string $lang, int $depth = 0): string
     {
-        $text = Escape::text(PlainText::str($node->f['value'] ?? ''));
+        $text = Escape::text($node->value());
 
         $dir = AttrWriter::dirOf($node);
 
@@ -522,7 +522,7 @@ final class InlineRenderer
         $attrs = AttrWriter::revision('critic_comment', $attrs);
 
         return '<span' . $this->aw->build([], null, $attrs, $lang, ['critic-comment'], dir: AttrWriter::dirOf($node)) . '>'
-            . Escape::text(PlainText::str($node->f['value'] ?? '')) . '</span>';
+            . Escape::text($node->value()) . '</span>';
     }
 
     /**
@@ -577,7 +577,7 @@ final class InlineRenderer
      */
     private function math(Node $node, ?Attrs $attrs, ?string $lang, int $depth = 0): string
     {
-        $value = PlainText::str($node->f['value'] ?? '');
+        $value = $node->value();
         $display = ($node->f['display'] ?? false) === true;
         $classes = ['math', $display ? 'display' : 'inline'];
         $out = '<span' . $this->aw->build([], null, $attrs, $lang, $classes, [], [['role', 'math']], dir: AttrWriter::dirOf($node)) . '>'
@@ -604,7 +604,7 @@ final class InlineRenderer
      */
     private function rawInline(Node $node, ?Attrs $attrs = null, ?string $lang = null, int $depth = 0): string
     {
-        $value = PlainText::str($node->f['value'] ?? '');
+        $value = $node->value();
         $format = PlainText::str($node->f['format'] ?? '');
         if ($format !== 'html') {
             $this->log->loss('raw-format-dropped', 'warning', ['kind' => 'inline', 'format' => $format, 'target' => 'HTML']);

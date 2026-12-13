@@ -621,7 +621,7 @@ final class Profile
             'list' => $this->listText($node),
             'table' => implode(' ', $this->tableRows($node)),
             'thematic_break' => '---',
-            'code_block', 'raw_block' => rtrim(PlainText::str($node->f['value'] ?? ''), "\n"),
+            'code_block', 'raw_block' => rtrim($node->value(), "\n"),
             'block_extension' => $this->joined(PlainText::nodes($node->f['fallback'] ?? [])),
             'include' => HtmlRenderer::includeText($node),
             default => $this->joined($kids),

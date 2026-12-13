@@ -607,7 +607,7 @@ final class Exporter
                 $comment = true;
             } elseif ($node->type === 'soft_break' || $node->type === 'hard_break') {
                 return $comment && !$atEnd;
-            } elseif ($node->type !== 'text' || preg_match('/^[ \t]*$/', self::str($node->f['value'] ?? '')) !== 1) {
+            } elseif ($node->type !== 'text' || preg_match('/^[ \t]*$/', $node->value()) !== 1) {
                 return false;
             }
         }
