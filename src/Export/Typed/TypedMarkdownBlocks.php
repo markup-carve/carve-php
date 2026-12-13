@@ -385,11 +385,27 @@ trait TypedMarkdownBlocks
                 return false;
             }
             foreach ($item->children as $block) {
-                $paragraph = $paragraph || $block instanceof Paragraph;
+                $paragraph = $paragraph || ($block instanceof Paragraph && $this->visible($block->children));
             }
         }
 
         return $paragraph;
+    }
+
+    /**
+     * A paragraph of comments alone writes nothing.
+     *
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $inlines
+     */
+    private function visible(array $inlines): bool
+    {
+        foreach ($inlines as $inline) {
+            if (!$inline instanceof Comment) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function separatorCanGo(string $written, ?BlockContent $above, string $aboveWritten): bool
