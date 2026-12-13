@@ -32,6 +32,12 @@ final class ImportFixturesTest extends TestCase
      * @var array<string, true>
      */
     public const HTML5_PARSER = [
+        'ticket-carve-php-7114' => true,
+        'ticket-carve-php-7115' => true,
+        'ticket-carve-php-7116' => true,
+        'ticket-carve-php-7116-fostered-row-pop' => true,
+        'ticket-carve-php-7116-fostered-swap' => true,
+        'ticket-carve-php-7118' => true,
         'test-html-23a2a755e6' => true,
         'test-html-25b0fcc313' => true,
         'test-html-3fca90befe' => true,
