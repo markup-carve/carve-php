@@ -392,7 +392,7 @@ trait CompareRules5
         $pending = [$root];
         while (($node = array_pop($pending)) !== null) {
             $fields = self::PLAIN_BREAK_FIELDS[$node->type] ?? null;
-            if ($fields === null || !self::plainFields($node, $fields)) {
+            if ($fields === null || !$this->plainFields($node, $fields)) {
                 return null;
             }
             $breaks += $node->isBreak() ? 1 : 0;
@@ -406,7 +406,7 @@ trait CompareRules5
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
      * @param array<string, true> $allowed
      */
-    private static function plainFields(Node $node, array $allowed): bool
+    private function plainFields(Node $node, array $allowed): bool
     {
         foreach ($node->fieldMap() as $name => $value) {
             if ($name === 'type' || $name === 'pos') {
