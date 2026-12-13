@@ -93,7 +93,6 @@ final class ImportFixtureKnownFails
             'test-djot-6f361eba6b' => true,
             'test-djot-716686b1f0' => true,
             'test-djot-72fe8e46c0' => true,
-            'test-djot-74b43655e7' => true,
             'test-djot-796383861b' => true,
             'test-djot-7f75056827' => true,
             'test-djot-8298a30073' => true,
@@ -135,8 +134,6 @@ final class ImportFixtureKnownFails
             'ticket-carve-7473' => true,
             'ticket-carve-7573' => true,
             'ticket-carve-js-6356-2114437b43' => true,
-            'ticket-carve-php-6585-raw-format' => true,
-            'ticket-carve-php-6585-term-group' => true,
             'ticket-carve-rs-5390' => true,
         ],
         'gfm' => [
@@ -210,7 +207,6 @@ final class ImportFixtureKnownFails
             'test-gfm-fd1557fd4d' => true,
             'test-gfm-fe488193ec' => true,
             'ticket-carve-js-6147' => true,
-            'ticket-carve-php-6585-long-label' => true,
             'ticket-carve-rs-5348' => true,
         ],
         'commonmark' => [

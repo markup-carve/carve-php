@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Option\RuleState;
 use MarkupCarve\Carve\Option\SoftBreak;
 use MarkupCarve\Carve\Option\UrlPolicy as UrlPolicyOption;
+use stdClass;
 use function in_array;
 use function is_array;
 use function is_bool;
@@ -176,7 +177,11 @@ trait OptionsSetters
      */
     private static function stringMap(string $name, mixed $value): array
     {
-        if (!is_array($value) || ($value !== [] && array_is_list($value))) {
+        $jsonObject = $value instanceof stdClass;
+        if ($jsonObject) {
+            $value = get_object_vars($value);
+        }
+        if (!is_array($value) || (!$jsonObject && $value !== [] && array_is_list($value))) {
             throw new CarveOptionError($name, 'not a map');
         }
         $out = [];

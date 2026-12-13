@@ -63,8 +63,7 @@ trait DjotBlockDefinitions
     }
 
     /**
-     * djot.js starts an empty term and a list in its description when a description marker holds only a list marker,
-     * and an empty term when it holds a reference definition.
+     * djot.js starts an empty term for a description marker holding only a list marker or reference definition.
      * The PHP library instead makes the marker a term, and gives `: +` a separate continuation meaning. Feed its
      * definition reader the equivalent empty-term block with a nested list; keep a map back to the original lines.
      * A bare marker opens the item's blocks on the next line; the library would read an indented line there as more
@@ -77,6 +76,7 @@ trait DjotBlockDefinitions
      */
     protected function tryParseDjotDefinitionList(Node $parent, array $lines, int $start, ?array $lineMap = null): ?int
     {
+        $lines[$start] = (new DjotTermAttributes())->stripLine($lines[$start]);
         $rawBoundary = $this->markerLineRawBoundary($lines, $start, $lineMap);
         if ($rawBoundary !== null) {
             $consumed = $this->parseRawDefinitionBeforeBoundary($parent, $lines, $start, $lineMap, $rawBoundary);

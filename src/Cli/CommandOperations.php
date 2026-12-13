@@ -199,17 +199,10 @@ trait CommandOperations
             throw new UsageError('option ' . $option . ': not a list');
         }
         if ($option === 'urlPolicy' || $option === 'url-policy') {
-            $raw = json_decode($value);
-            if ($raw instanceof stdClass) {
-                foreach (['allow', 'deny'] as $field) {
-                    if (property_exists($raw, $field) && !is_array($raw->$field)) {
-                        throw new UsageError('option urlPolicy: not a list of strings');
-                    }
-                }
-            }
+            (new UrlPolicyShape())->validate($value);
         }
 
-        return $decoded;
+        return $option === 'symbols' ? json_decode($value) : $decoded;
     }
 
     /**

@@ -257,7 +257,7 @@ final readonly class OptionsConverter
             'softBreak' => $o->softBreak->value,
             'sourceLines' => $o->sourceLines,
             'strictLosses' => $o->strictLosses,
-            'symbols' => $o->symbols,
+            'symbols' => (object)$o->symbols,
             'upgrade' => $o->upgrade,
             'urlPolicy' => (new OptionArrays())->urlPolicy($o->urlPolicy),
             'xrefDisplay' => $o->xrefDisplay,
