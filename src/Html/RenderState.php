@@ -565,7 +565,7 @@ final class RenderState
         $id = Resolver::nfc($id);
         $text = $this->xrefText[$id] ?? null;
         if ($text instanceof Node) {
-            $text = $this->xrefText[$id] = PlainText::written($text->children ?? []);
+            $text = $this->xrefText[$id] = PlainText::written($text->children ?? [], $this->o->smartTypography);
         }
 
         if ($display === '' || $text === null || !isset($this->xrefTitle[$id])) {
@@ -617,7 +617,7 @@ final class RenderState
                 if (!isset($this->xrefText[$key])) {
                     $this->xrefText[$key] = $text;
                     if ($this->o->xrefDisplay) {
-                        $this->xrefTitle[$key] = self::captionTitle($caption);
+                        $this->xrefTitle[$key] = $this->captionTitle($caption);
                     }
                 }
             }
@@ -627,7 +627,7 @@ final class RenderState
         }
     }
 
-    private static function captionTitle(Node $caption): string
+    private function captionTitle(Node $caption): string
     {
         $blocks = $caption->children ?? [];
         foreach ($blocks as $blockIndex => $block) {
@@ -637,13 +637,13 @@ final class RenderState
             $inlines = $block->children ?? [];
             foreach ($inlines as $i => $inline) {
                 if ($inline->type === 'caption_number') {
-                    $tail = self::captionTail(array_slice($inlines, $i + 1));
+                    $tail = $this->captionTail(array_slice($inlines, $i + 1));
 
                     return implode(' ', array_filter(
                         [
-                            self::captionBlocksText(array_slice($blocks, 0, $blockIndex)),
+                            $this->captionBlocksText(array_slice($blocks, 0, $blockIndex)),
                             $tail,
-                            self::captionBlocksText(array_slice($blocks, $blockIndex + 1)),
+                            $this->captionBlocksText(array_slice($blocks, $blockIndex + 1)),
                         ],
                         static fn (string $part): bool => $part !== '',
                     ));
@@ -651,15 +651,15 @@ final class RenderState
             }
         }
 
-        return self::captionBlocksText($blocks);
+        return $this->captionBlocksText($blocks);
     }
 
     /**
      * @param array<\MarkupCarve\Carve\Node> $inlines
      */
-    private static function captionTail(array $inlines): string
+    private function captionTail(array $inlines): string
     {
-        $tail = PlainText::written($inlines);
+        $tail = PlainText::written($inlines, $this->o->smartTypography);
 
         return preg_replace('/^\s*(?:(?![@#])[\p{Pd}\p{Po}])+\s*|^\s+/u', '', $tail) ?? $tail;
     }
@@ -667,13 +667,13 @@ final class RenderState
     /**
      * @param array<\MarkupCarve\Carve\Node> $blocks
      */
-    private static function captionBlocksText(array $blocks): string
+    private function captionBlocksText(array $blocks): string
     {
         $parts = [];
         $pending = array_reverse($blocks);
         while (($block = array_pop($pending)) instanceof Node) {
             if (isset(Node::INLINE_PARENTS[$block->type])) {
-                $parts[] = PlainText::written($block->children ?? []);
+                $parts[] = PlainText::written($block->children ?? [], $this->o->smartTypography);
 
                 continue;
             }

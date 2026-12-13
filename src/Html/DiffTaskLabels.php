@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
  * Carry an authored task name through a profile-form diff without adding an interchange field.
@@ -24,7 +23,7 @@ final readonly class DiffTaskLabels
         $other = false;
         foreach ($item->children ?? [] as $child) {
             if ($child->type === NodeType::Paragraph->value || $child->type === NodeType::Heading->value) {
-                $label[] = PlainText::written($child->children ?? []);
+                $label[] = $taskName->written($child->children ?? []);
                 $other = true;
             } elseif (HtmlRenderer::visible($child)) {
                 $other = true;

@@ -415,7 +415,7 @@ final class Profile
 
         return match ($node->type) {
             'image' => '[img: ' . PlainText::str($f['alt'] ?? '') . ']',
-            'smart_punctuation' => PlainText::written([$node]),
+            'smart_punctuation' => PlainText::written([$node], $this->o === null ? true : $this->o->smartTypography),
             'autolink' => PlainText::str($f['text'] ?? $f['href'] ?? ''),
             'code', 'literal_inline', 'math', 'raw_inline' => $this->leafValue($f),
             'xref' => $this->xrefText($node),
@@ -674,7 +674,7 @@ final class Profile
             } elseif ($node->children !== null && PlainText::usesChildren($node->type)) {
                 $out .= $this->blockInlineText($node->children);
             } else {
-                $out .= PlainText::written([$node]);
+                $out .= PlainText::written([$node], $this->o === null ? true : $this->o->smartTypography);
             }
         }
 

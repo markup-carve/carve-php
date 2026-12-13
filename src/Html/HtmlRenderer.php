@@ -1594,7 +1594,7 @@ final class HtmlRenderer
         $otherContent = false;
         foreach ($item->children ?? [] as $child) {
             if ($child->type === 'paragraph' || $child->type === 'heading') {
-                $label[] = PlainText::written($child->children ?? []);
+                $label[] = PlainText::written($child->children ?? [], $this->o->smartTypography);
                 $otherContent = true;
             } elseif (!isset(self::SILENT[$child->type])) {
                 $otherContent = true;

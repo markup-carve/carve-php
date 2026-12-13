@@ -80,7 +80,7 @@ final class TaskName
                 $parts[] = $title;
             }
             if (in_array($node->type, ['paragraph', 'heading', 'definition_term', 'cell_paragraph', 'line', 'leaf_extension'], true)) {
-                $text = Support::trim(PlainText::written($node->children ?? []));
+                $text = Support::trim($this->written($node->children ?? []));
                 if ($text !== '') {
                     $parts[] = $text;
                 }
@@ -107,6 +107,14 @@ final class TaskName
             }
         }
 
-        return Support::trim(PlainText::written($nodes));
+        return Support::trim($this->written($nodes));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     */
+    public function written(array $nodes): string
+    {
+        return PlainText::written($nodes, $this->options->smartTypography);
     }
 }

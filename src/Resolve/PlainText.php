@@ -79,8 +79,6 @@ final class PlainText
      */
     private static ?array $quotes = null;
 
-    private static bool $smart = true;
-
     /**
      * Runs `$run` with plain text writing smart punctuation as a render with `$smart` and `$quotes` writes it
      * (C2-H-143: the glyph a node is written as; C2-H-078: its source while smart typography is off).
@@ -95,13 +93,12 @@ final class PlainText
      */
     public static function withTextTypography(bool $smart, ?array $quotes, Closure $run): mixed
     {
-        [$outerQuotes, $outerSmart] = [self::$quotes, self::$smart];
+        $outerQuotes = self::$quotes;
         self::$quotes = $smart ? $quotes : null;
-        self::$smart = $smart;
         try {
             return $run();
         } finally {
-            [self::$quotes, self::$smart] = [$outerQuotes, $outerSmart];
+            self::$quotes = $outerQuotes;
         }
     }
 
@@ -121,12 +118,13 @@ final class PlainText
      * source of smart punctuation while smart typography is off, as 0.1 wrote it. Ids and keys keep `of()`.
      *
      * @param array<\MarkupCarve\Carve\Node> $nodes
+     * @param bool $smart
      *
      * @return string
      */
-    public static function written(array $nodes): string
+    public static function written(array $nodes, bool $smart): string
     {
-        return self::of($nodes, source: !self::$smart);
+        return self::of($nodes, source: !$smart);
     }
 
     /**
