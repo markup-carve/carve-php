@@ -368,6 +368,12 @@ trait TextFormatRules2
         while ($pending !== []) {
             [$path, $node] = array_pop($pending);
             foreach ($read->fieldValues($node) as $key => $list) {
+                // A single node field, as a caption, is a slot of its own (carve-js `forEachSlot`).
+                if ($list instanceof Node) {
+                    $pending[] = [$path . '/' . $key, $list];
+
+                    continue;
+                }
                 if (!is_array($list) || !array_is_list($list)) {
                     continue;
                 }

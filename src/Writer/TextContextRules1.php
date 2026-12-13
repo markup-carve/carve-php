@@ -615,8 +615,8 @@ trait TextContextRules1
      */
     public function escapePairs(string $value, Context $c, int $next): string
     {
-        // A caption keeps its pair escapes in a traced write too: its group is written alone and kept where it reads back.
-        if ($c->inRuby || $c->writerState?->repairTrace !== null && $this->captionTexts === null) {
+        // A traced write spells a caption bare too: Stage B adds its pair escapes after the verify (C2-W-088, C2-W-146).
+        if ($c->inRuby || $c->writerState?->repairTrace !== null) {
             $c->pairEscapes = $c->labelEscapes;
             $out = $this->escape($value, $c, $next);
             $c->pairEscapes = [];
