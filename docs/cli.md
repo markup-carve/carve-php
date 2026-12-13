@@ -15,7 +15,7 @@ vendor/bin/carve flatten FILE...            the document with its includes expan
 vendor/bin/carve migrate-ast FILE...        a stored 1.x, draft or 2.x AST JSON tree as AST 3.0 JSON
 vendor/bin/carve import --from=html|markdown|gfm|djot|bbcode [--raw-html] [--math] [--list-table] [--adapter=NAME] FILE...
 vendor/bin/carve import --from gfm --directory SRC --output DST
-vendor/bin/carve merge [--json] BASE OURS THEIRS three-way merge of three files
+vendor/bin/carve merge [--json | --keep-layout] BASE OURS THEIRS   three-way merge of three files
 ```
 
 `carve merge` merges three source files through `Carve::mergeTree()` (C2-T-065). A clean merge writes canonical
@@ -23,6 +23,11 @@ Carve and exits 0. A conflict exits 1 with `carve[merge-conflict]:` on standard 
 `--json`, the merged or conflicted result is JSON on standard output. Missing files and bad flags exit 2. The command
 takes no standard input and no `--write`. A first operand `merge` names a file only when that file exists and fewer
 than three operands follow it.
+
+`--keep-layout` keeps the source layout of OURS outside the changed blocks: the command builds
+`Carve::createSourcePatch()` from a `Carve::parseWithLayout()` snapshot of OURS to the merged tree and writes OURS with
+that patch applied. When no safe patch exists it writes the canonical output, exits 0 and prints one warning line on
+standard error. `--keep-layout` cannot be combined with `--json`.
 
 `carve --help` (`-h`) lists every flag, and `carve COMMAND --help` those of one command. `carve --version` (`-V`)
 writes `carve-php` and the package version, as `carve-php 0.2.1` (C2-T-081); a script that needs only the version

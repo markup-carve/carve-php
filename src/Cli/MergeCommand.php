@@ -8,11 +8,14 @@ use JsonSerializable;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Merge\CarveMergeError;
+use MarkupCarve\Carve\Merge\MergeResult;
 use MarkupCarve\Carve\Merge\MergeStatus;
+use MarkupCarve\Carve\SourcePatch\SourcePatchStatus;
+use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 
 /**
- * C2-T-065: `carve merge [--json] BASE OURS THEIRS`, a thin layer on `Carve::mergeTree()`.
+ * C2-T-065: `carve merge [--json | --keep-layout] BASE OURS THEIRS`, a thin layer on `Carve::mergeTree()`.
  *
  * @internal
  */
@@ -42,14 +45,18 @@ final class MergeCommand
     public function main(array $args, $out, $err): int
     {
         try {
-            [$json, $files, $help] = $this->parse($args);
+            [$json, $keepLayout, $files, $help] = $this->parse($args);
             if ($help) {
                 fwrite($out, (new CommandHelp())->text('merge'));
 
                 return 0;
             }
-            [$base, $ours, $theirs] = array_map($this->read(...), $files);
-            $result = Carve::mergeTree($base, $ours, $theirs);
+            $snapshot = $keepLayout ? $this->snapshot($files[1]) : null;
+            $result = Carve::mergeTree(
+                $this->read($files[0]),
+                $snapshot->tree ?? $this->read($files[1]),
+                $this->read($files[2]),
+            );
             if ($result->status === MergeStatus::Conflicted) {
                 // C2-T-065: both streams are buffered until the result is known.
                 if ($json) {
@@ -59,7 +66,11 @@ final class MergeCommand
 
                 return 1;
             }
-            fwrite($out, $json || $result->tree === null ? $this->json($result) . "\n" : Carve::write($result->tree));
+            [$output, $warning] = $this->output($result, $json, $snapshot);
+            fwrite($out, $output);
+            if ($warning !== '') {
+                fwrite($err, $warning);
+            }
 
             return 0;
         } catch (InputError $e) {
@@ -76,11 +87,12 @@ final class MergeCommand
      *
      * @throws \MarkupCarve\Carve\Cli\InputError
      *
-     * @return array{bool, array<string>, bool}
+     * @return array{bool, bool, array<string>, bool}
      */
     private function parse(array $args): array
     {
         $json = false;
+        $keepLayout = false;
         $help = false;
         $files = [];
         $count = count($args);
@@ -94,6 +106,8 @@ final class MergeCommand
             match (true) {
                 $arg === '--json' => $json = true,
                 $arg === '--no-json' => $json = false,
+                $arg === '--keep-layout' => $keepLayout = true,
+                $arg === '--no-keep-layout' => $keepLayout = false,
                 $arg === '--help' || $arg === '-h' => $help = true,
                 $arg === '-' => throw new InputError('merge takes three file paths, not standard input', 'usage'),
                 str_starts_with($arg, '-') => throw new InputError('unknown option ' . $arg . ' for merge', 'usage'),
@@ -103,21 +117,65 @@ final class MergeCommand
         if (!$help && count($files) !== 3) {
             throw new InputError('merge takes three file paths', 'usage');
         }
+        if ($json && $keepLayout) {
+            throw new InputError('--keep-layout cannot be combined with --json', 'usage');
+        }
 
-        return [$json, $files, $help];
+        return [$json, $keepLayout, $files, $help];
+    }
+
+    /**
+     * The merge result as written: the JSON value, OURS with its source patch applied under `--keep-layout`, or the
+     * canonical source. An `Unresolved` patch falls back to the canonical source with one stderr line, so the whole-file
+     * rewrite is never silent (C2-T-067).
+     *
+     * @return array{string, string}
+     */
+    private function output(MergeResult $result, bool $json, ?SourceSnapshot $snapshot): array
+    {
+        if ($json || $result->tree === null) {
+            return [$this->json($result) . "\n", ''];
+        }
+        if ($snapshot === null) {
+            return [Carve::write($result->tree), ''];
+        }
+        $patch = Carve::createSourcePatch($snapshot, $result->tree);
+        if ($patch->status === SourcePatchStatus::Ready && $patch->patch !== null) {
+            return [Carve::applySourcePatch($snapshot->source, $patch->patch), ''];
+        }
+        $reason = $patch->diagnostics[0] ?? null;
+        $detail = $reason === null ? '' : ': ' . $reason->code->value . ' ' . $reason->message;
+
+        return [Carve::write($result->tree), 'carve: merge --keep-layout wrote canonical output, no source patch' . $detail . "\n"];
+    }
+
+    /**
+     * C2-T-065 `--keep-layout`: OURS parsed once with its layout, under the merge's parse context.
+     */
+    private function snapshot(string $path): SourceSnapshot
+    {
+        $source = $this->bytes($path);
+        $parsed = Carve::parseWithLayout($source);
+
+        return new SourceSnapshot($source, $parsed->tree, $parsed->layout);
+    }
+
+    private function read(string $path): Document
+    {
+        return Carve::parse($this->bytes($path));
     }
 
     /**
      * @throws \MarkupCarve\Carve\Cli\InputError
      */
-    private function read(string $path): Document
+    private function bytes(string $path): string
     {
         $bytes = is_file($path) ? @file_get_contents($path) : false;
         if ($bytes === false) {
             throw new InputError($path . ': cannot be read');
         }
 
-        return Carve::parse($bytes);
+        return $bytes;
     }
 
     private function json(JsonSerializable $result): string

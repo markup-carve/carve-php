@@ -119,6 +119,7 @@ final class Command
         'normalize' => true,
         'align-tables' => true,
         'write' => true,
+        'keep-layout' => true,
     ];
 
     /**
@@ -155,7 +156,7 @@ Carve 0.2 command line
 
 Usage: carve [command] [flags] [file ...]
        carve import --from FORMAT [flags] [file]
-       carve merge [--json] BASE OURS THEIRS
+       carve merge [--json | --keep-layout] BASE OURS THEIRS
 
 Commands: render (default), ast, diagnostics, lint, fix, flatten, fmt, import, merge, migrate-ast
 Input: a file path or - for standard input; no file reads standard input.

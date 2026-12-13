@@ -72,7 +72,7 @@ final class Help8147Test extends TestCase
             self::call(['import', '--help'])[1],
         );
         $merge = self::call(['merge', '--help'])[1];
-        self::assertStringStartsWith("Usage: carve merge [--json] BASE OURS THEIRS\n", $merge);
+        self::assertStringStartsWith("Usage: carve merge [--json | --keep-layout] BASE OURS THEIRS\n", $merge);
         self::assertStringContainsString("--json                  Print the merge result as JSON\n", $merge);
     }
 }

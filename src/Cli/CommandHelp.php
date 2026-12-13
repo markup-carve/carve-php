@@ -34,7 +34,7 @@ final class CommandHelp
     {
         $rows = $this->rows($command);
         $merge = $command === 'merge';
-        $text = 'Usage: carve ' . $command . ($merge ? ' [--json] BASE OURS THEIRS' : ' [FLAG...] [FILE...]') . "\n\n"
+        $text = 'Usage: carve ' . $command . ($merge ? ' [--json | --keep-layout] BASE OURS THEIRS' : ' [FLAG...] [FILE...]') . "\n\n"
             . CliCatalog::get()->helpOf($command) . ".\n"
             . ($merge ? 'All three files are required.' : 'Use - or omit FILE to read standard input' . $this->writeNote($rows) . '.')
             . "\n\nFlags:\n";
