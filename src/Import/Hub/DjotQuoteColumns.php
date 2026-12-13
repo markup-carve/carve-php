@@ -47,7 +47,7 @@ final class DjotQuoteColumns
                 $leads[$end] = $end === $start ? 0 : $lead;
             } elseif (
                 !str_starts_with(ltrim($lines[$end], " \t"), '>')
-                && (($this->opensBlock)($lines[$end]) || DjotAttributeOpener::opens(ltrim($lines[$end], " \t")))
+                && (($this->opensBlock)($lines[$end]) || ($this->opensCompletedAttribute($lines, $end)))
             ) {
                 break;
             }
@@ -70,6 +70,31 @@ final class DjotQuoteColumns
         }
 
         return $moved || $end < $count ? $quote : null;
+    }
+
+    /**
+     * A complete attribute run starts a block outside the quote.
+     *
+     * @param array<string> $lines
+     */
+    private function opensCompletedAttribute(array $lines, int $at): bool
+    {
+        $first = ltrim($lines[$at], " \t");
+        if (!DjotAttributeOpener::opens($first)) {
+            return false;
+        }
+        $run = [$first];
+        for ($next = $at + 1, $count = count($lines); $next < $count; $next++) {
+            if (IndentationHelper::isBlankLine($lines[$next]) || str_starts_with(ltrim($lines[$next], " \t"), '>')) {
+                break;
+            }
+            $run[] = ltrim($lines[$next], " \t");
+            if (DjotAttributeOpener::closes($run)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

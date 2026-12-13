@@ -135,7 +135,6 @@ final class ImportFixtureKnownFails
             'ticket-carve-7473' => true,
             'ticket-carve-7573' => true,
             'ticket-carve-js-6356-2114437b43' => true,
-            'ticket-carve-php-6504' => true,
             'ticket-carve-php-6585-raw-format' => true,
             'ticket-carve-php-6585-term-group' => true,
             'ticket-carve-php-6606-escaped-apostrophe' => true,

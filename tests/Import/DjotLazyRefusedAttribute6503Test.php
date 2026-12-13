@@ -31,6 +31,11 @@ final class DjotLazyRefusedAttribute6503Test extends TestCase
             ":: t\n: para\n\n{% hello\n",
         ];
 
+        yield 'unclosed group stays in lazy quote' => [
+            "> foo\n{.a\nx\n",
+            "> foo\n> {.a\n> x\n",
+        ];
+
         yield 'quote ends before a following group opener' => [
             "> : t\n>\n>   para\n{.é}\n{.a\n}\n",
             "> :: t\n> : para\n>   {.é}\n\n{.a\n}\n",
