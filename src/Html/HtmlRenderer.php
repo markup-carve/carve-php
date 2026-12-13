@@ -180,7 +180,6 @@ final class HtmlRenderer
 
             return ['', $log];
         }
-        Walk::$view = new WalkView($opts->rendered);
         $gc = gc_enabled();
         // The tree holds no cycles; with the collector on, each walk fills its root buffer and starts full scans.
         gc_disable();
@@ -193,7 +192,8 @@ final class HtmlRenderer
             }
             $r = new self($doc, $opts, $source, $resolved);
             $html = $r->document();
-            $above = $shiftFactKnown ? $shiftAbove : ($opts->headingShift !== 0 ? HeadingShift::firstAboveSix($doc) : null);
+            $above = $shiftFactKnown ? $shiftAbove : ($opts->headingShift !== 0
+                ? HeadingShift::firstAboveSix($doc, new WalkView($opts->rendered)) : null);
             if ($above !== null) {
                 $r->log->loss(HeadingShift::CODE, 'warning', ['shift' => $opts->headingShift], $above->file, node: $above);
                 $r->log->lastMessage('The heading shift of ' . $opts->headingShift . ' raises a heading above level 6.');
@@ -1601,7 +1601,7 @@ final class HtmlRenderer
             }
         }
         $text = implode(' ', $label);
-        if (($this->taskName ??= new TaskName($this->o))->isBlank($text)) {
+        if (($this->taskName ??= new TaskName($this->o, $this->doc))->isBlank($text)) {
             $text = $this->taskName->fallback($item, $otherContent);
         }
         $box = '<input type="checkbox"' . ((Tables::TASK_CHECKED[$mark] ?? false) ? ' checked' : '') . ' disabled'

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Lint\Support;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Resolve\WalkView;
 
 /**
  * The accessible name of a task checkbox (C2-H-032, C2-H-174).
@@ -17,8 +18,12 @@ use MarkupCarve\Carve\Resolve\Walk;
  */
 final class TaskName
 {
-    public function __construct(private Options $options)
+    private WalkView $walkView;
+
+    public function __construct(private Options $options, Node $document)
     {
+        $this->walkView = new WalkView($options->rendered);
+        $this->walkView->declare($document);
     }
 
     public function isBlank(string $text): bool
@@ -73,7 +78,7 @@ final class TaskName
                     $parts[] = $text;
                 }
             }
-            $children = Walk::kids($node);
+            $children = Walk::kids($node, $this->walkView);
             for ($i = count($children) - 1; $i >= 0; $i--) {
                 $stack[] = $children[$i];
             }

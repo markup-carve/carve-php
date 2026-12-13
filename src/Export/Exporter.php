@@ -32,6 +32,7 @@ use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Resolve\WalkView;
 use MarkupCarve\Carve\Snippet\Placement;
 
 /**
@@ -182,7 +183,7 @@ final class Exporter
         HeadingShift::apply($document, $opts->headingShift, $opts->rendered);
         $x = new self($target, $document, $opts, $facts);
         $x->texts = $source === null ? [] : ['' => $source] + $document->includeSources;
-        $above = $opts->headingShift !== 0 ? HeadingShift::firstAboveSix($document) : null;
+        $above = $opts->headingShift !== 0 ? HeadingShift::firstAboveSix($document, new WalkView($opts->rendered)) : null;
         if ($above !== null) {
             $x->loss($above, HeadingShift::CODE, Message::fill(HeadingShift::CODE, ['shift' => $opts->headingShift]));
         }

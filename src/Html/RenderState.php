@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Resolve\WalkView;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use WeakMap;
 
@@ -25,6 +26,8 @@ use WeakMap;
  */
 final class RenderState
 {
+    private WalkView $walkView;
+
     /**
      * Indentation strings in this render.
      *
@@ -155,14 +158,10 @@ final class RenderState
 
     public ?Node $placingDirective = null;
 
-    /**
-     * Whether any image carries a long description, so paragraphs need a search for them.
-     */
+    // Images with long descriptions need a paragraph search.
     public bool $longDescriptions = false;
 
-    /**
-     * Whether the tree holds a comment, so inline lists need the C2-H-069 line check.
-     */
+    // Comments require the C2-H-069 inline line check.
     public bool $comments = false;
 
     /**
@@ -263,6 +262,7 @@ final class RenderState
         ?Facts $facts = null,
         ?string $source = null,
     ) {
+        $this->walkView = new WalkView($o->rendered);
         $this->silenced = new WeakMap();
         if ($o->sourceLines) {
             $this->sourceLines = new SourceLineState($doc, $source);
@@ -406,7 +406,7 @@ final class RenderState
     {
         $this->nodes[0] = $this->doc;
         $n = 1;
-        foreach (Walk::kids($this->doc) as $kid) {
+        foreach (Walk::kids($this->doc, $this->walkView) as $kid) {
             $at = $n;
             $this->pos[spl_object_id($kid)] ??= $at;
             $n = $this->scanFrom($kid, $n);
@@ -445,7 +445,7 @@ final class RenderState
             $kids = Walk::children($node);
             foreach ($f as $key => $value) {
                 if (($value instanceof Node || is_array($value) && Walk::nests($value)) && !isset(Walk::OPAQUE[$key])) {
-                    $kids = Walk::kids($node);
+                    $kids = Walk::kids($node, $this->walkView);
 
                     break;
                 }

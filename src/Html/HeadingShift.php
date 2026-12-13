@@ -35,7 +35,7 @@ final class HeadingShift
         if ($shift === 0) {
             return null;
         }
-        Walk::$view = new WalkView($rendered);
+        $walkView = new WalkView($rendered);
         // A node can sit in more than one slot (an abbreviation expansion); it shifts once.
         $seen = new SplObjectStorage();
         $pending = [$doc];
@@ -52,7 +52,7 @@ final class HeadingShift
                     $firstAbove = $node;
                 }
             }
-            foreach (array_reverse(Walk::kids($node)) as $child) {
+            foreach (array_reverse(Walk::kids($node, $walkView)) as $child) {
                 $pending[] = $child;
             }
         }
@@ -64,10 +64,11 @@ final class HeadingShift
      * The first heading above level 6 in document order, or null.
      *
      * @param \MarkupCarve\Carve\Node $doc
+     * @param \MarkupCarve\Carve\Resolve\WalkView $walkView
      *
      * @return \MarkupCarve\Carve\Node|null
      */
-    public static function firstAboveSix(Node $doc): ?Node
+    public static function firstAboveSix(Node $doc, WalkView $walkView): ?Node
     {
         $seen = new SplObjectStorage();
         $pending = [$doc];
@@ -80,7 +81,7 @@ final class HeadingShift
             if ($node->type === 'heading' && is_int($node->f['level'] ?? null) && $node->f['level'] > 6) {
                 return $node;
             }
-            foreach (array_reverse(Walk::kids($node)) as $child) {
+            foreach (array_reverse(Walk::kids($node, $walkView)) as $child) {
                 $pending[] = $child;
             }
         }

@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Resolve\WalkView;
 
 /**
  * Render profiles (C2-H-129, C2-H-163 to C2-H-167): which nodes a profile accepts and the degraded
@@ -196,15 +197,17 @@ final class Profile
         if ($this->maxNesting === null) {
             return;
         }
+        $rendered = $this->o === null ? [] : $this->o->rendered;
+        $walkView = new WalkView($rendered);
         $stack = [];
-        foreach (Walk::kids($doc) as $kid) {
+        foreach (Walk::kids($doc, $walkView) as $kid) {
             $stack[] = [$kid, 0];
         }
         while ($stack !== []) {
             [$node, $parentLevel] = array_pop($stack);
             $level = $parentLevel + (isset(self::NESTING_CONTAINERS[$node->type]) ? 1 : 0);
             $this->level[spl_object_id($node)] = $level;
-            foreach (Walk::kids($node) as $kid) {
+            foreach (Walk::kids($node, $walkView) as $kid) {
                 $stack[] = [$kid, $level];
             }
         }

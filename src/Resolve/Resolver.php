@@ -63,6 +63,8 @@ final class Resolver
      */
     private static ?WeakMap $resolvedHeadingIds = null;
 
+    private WalkView $walkView;
+
     /**
      * @var array<string, \MarkupCarve\Carve\Node>
      */
@@ -217,9 +219,7 @@ final class Resolver
 
     private ?string $source = null;
 
-    /**
-     * Set by resolve() when asked to keep what it found for the renderer.
-     */
+    // Kept for the renderer when resolve() requests it.
     public ?Facts $facts = null;
 
     /**
@@ -282,6 +282,7 @@ final class Resolver
         private ?Findings $findings,
         private ?WeakMap $published = null,
     ) {
+        $this->walkView = new WalkView($o->rendered);
     }
 
     /**
@@ -344,7 +345,6 @@ final class Resolver
         // The tree holds no cycles; with the collector on, each walk fills its root buffer and starts full scans.
         gc_disable();
         try {
-            Walk::$view = new WalkView($opts->rendered);
             if (!$opts->parseIds) {
                 self::$resolvedHeadingIds ??= new WeakMap();
                 self::$resolvedHeadingIds[$doc] = $opts->headingIds;
@@ -496,7 +496,7 @@ final class Resolver
                 $this->collectIncludedDefinition($node->children, $inside, $file);
                 $scope = $inside;
             }
-            foreach (array_reverse(Walk::kids($node)) as $child) {
+            foreach (array_reverse(Walk::kids($node, $this->walkView)) as $child) {
                 $stack[] = [$child, $scope];
             }
         }
@@ -629,7 +629,7 @@ final class Resolver
     {
         $this->nodes[0] = $this->doc;
         $n = 1;
-        foreach (Walk::kids($this->doc) as $kid) {
+        foreach (Walk::kids($this->doc, $this->walkView) as $kid) {
             $at = $n;
             $this->pos[spl_object_id($kid)] ??= $at;
             $n = $this->prepareFrom($kid, $n);
@@ -668,7 +668,7 @@ final class Resolver
             $kids = Walk::children($node);
             foreach ($f as $key => $value) {
                 if (($value instanceof Node || is_array($value) && Walk::nests($value)) && !isset(Walk::OPAQUE[$key])) {
-                    $kids = Walk::kids($node);
+                    $kids = Walk::kids($node, $this->walkView);
 
                     break;
                 }

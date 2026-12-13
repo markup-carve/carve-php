@@ -562,7 +562,7 @@ trait ParseOperations
      */
     private static function authoredIdCounts(Node $doc, EngineOptions $opts): array
     {
-        Walk::$view = new WalkView($opts->rendered);
+        $walkView = new WalkView($opts->rendered);
         $counts = [];
         $pending = [$doc];
         while ($pending !== []) {
@@ -572,7 +572,7 @@ trait ParseOperations
                 $counts[$attrs->id] = ($counts[$attrs->id] ?? 0) + 1;
             }
             // A count needs no document order.
-            array_push($pending, ...Walk::kids($node));
+            array_push($pending, ...Walk::kids($node, $walkView));
         }
 
         return $counts;
