@@ -233,93 +233,89 @@ final class HtmlRenderer
         if ($this->o->roundtrip) {
             $this->roundtripIncludes();
         }
-        $out = [];
-        $open = [];
-        $abbreviations = [];
-        $snippets = [];
+        $assembly = new DocumentAssembly();
         $sections = $this->o->sections;
         foreach ($this->documentBlocks($this->doc->children ?? []) as $child) {
-            if ($this->snippetRun($child, $snippets, $abbreviations, $out, count($open))) {
+            if ($this->snippetRun($child, $assembly, $assembly->depth())) {
                 continue;
             }
             if ($child->type === 'abbreviation_def') {
-                $this->collectAbbreviation($child, $abbreviations, $out, count($open));
+                $this->collectAbbreviation($child, $assembly, $assembly->depth());
 
                 continue;
             }
-            if ($abbreviations !== []) {
-                $this->appendAbbreviations($out, $abbreviations, count($open));
-                $abbreviations = [];
+            if ($assembly->abbreviations !== []) {
+                $this->appendAbbreviations($assembly, $assembly->abbreviations, $assembly->depth());
+                $assembly->abbreviations = [];
             }
             if ($sections && $child->type === 'heading' && ($this->profile === null || $this->profile->allowsBlock($child, 0))) {
-                $this->openHeadingSection($child, $open, $out);
+                $this->openHeadingSection($child, $assembly);
 
                 continue;
             }
-            $depth = count($open);
+            $depth = $assembly->depth();
             if ($child === $this->state->placingDirective && $child->type === 'directive') {
-                $this->placeNotes($child, $depth, $out);
+                $this->placeNotes($child, $depth, $assembly);
 
                 continue;
             }
             $html = $this->block($child, $depth);
             if ($html !== null) {
-                $out[] = $html;
+                $assembly->out[] = $html;
             }
         }
-        if ($abbreviations !== []) {
-            $this->appendAbbreviations($out, $abbreviations, count($open));
+        if ($assembly->abbreviations !== []) {
+            $this->appendAbbreviations($assembly, $assembly->abbreviations, $assembly->depth());
         }
-        if ($snippets !== []) {
-            $out[] = $this->snippetTemplate($snippets, count($open));
+        if ($assembly->snippets !== []) {
+            $assembly->out[] = $this->snippetTemplate($assembly->snippets, $assembly->depth());
         }
-        while ($open !== []) {
-            array_pop($open);
-            $out[] = $this->state->pad(count($open)) . '</section>';
+        while ($assembly->open !== []) {
+            array_pop($assembly->open);
+            $assembly->out[] = $this->state->pad($assembly->depth()) . '</section>';
         }
         if (!$this->state->notesPlaced) {
             $section = $this->notes->section(0, null);
             if ($section !== null) {
-                $out[] = $section;
+                $assembly->out[] = $section;
             }
         }
         $this->log->releaseAll();
 
-        return implode("\n", $out);
+        return implode("\n", $assembly->out);
     }
 
     /**
      * @param \MarkupCarve\Carve\Node $child
-     * @param array<\MarkupCarve\Carve\Node> $abbreviations
-     * @param array<string> $out
+     * @param \MarkupCarve\Carve\Html\DocumentAssembly $assembly
      * @param int $depth
      */
-    private function collectAbbreviation(Node $child, array &$abbreviations, array &$out, int $depth): void
+    private function collectAbbreviation(Node $child, DocumentAssembly $assembly, int $depth): void
     {
         if ($child->file !== null) {
-            if ($abbreviations !== []) {
-                $this->appendAbbreviations($out, $abbreviations, $depth);
-                $abbreviations = [];
+            if ($assembly->abbreviations !== []) {
+                $this->appendAbbreviations($assembly, $assembly->abbreviations, $depth);
+                $assembly->abbreviations = [];
             }
 
             return;
         }
-        $abbreviations[] = $child;
+        $assembly->abbreviations[] = $child;
     }
 
     /**
      * @param \MarkupCarve\Carve\Node $child
      * @param int $depth
-     * @param array<string> $out
+     * @param \MarkupCarve\Carve\Html\DocumentAssembly $assembly
      */
-    private function placeNotes(Node $child, int $depth, array &$out): void
+    private function placeNotes(Node $child, int $depth, DocumentAssembly $assembly): void
     {
         foreach ($this->blocks($child->children ?? [], $depth) as $b) {
-            $out[] = $b;
+            $assembly->out[] = $b;
         }
         $section = $this->notes->section($depth, $child);
         if ($section !== null) {
-            $out[] = $section;
+            $assembly->out[] = $section;
         }
         $this->state->notesPlaced = true;
     }
@@ -369,21 +365,20 @@ final class HtmlRenderer
 
     /**
      * @param \MarkupCarve\Carve\Node $child
-     * @param array<int> $open
-     * @param array<string> $out
+     * @param \MarkupCarve\Carve\Html\DocumentAssembly $assembly
      *
      * @return void
      */
-    private function openHeadingSection(Node $child, array &$open, array &$out): void
+    private function openHeadingSection(Node $child, DocumentAssembly $assembly): void
     {
         $level = $child->level() ?? 1;
-        while ($open !== [] && end($open) >= $level) {
-            array_pop($open);
-            $out[] = $this->state->pad(count($open)) . '</section>';
+        while ($assembly->open !== [] && end($assembly->open) >= $level) {
+            array_pop($assembly->open);
+            $assembly->out[] = $this->state->pad($assembly->depth()) . '</section>';
         }
-        $out[] = $this->sectionOpen($child, count($open));
-        $open[] = $level;
-        $out[] = $this->heading($child, count($open), true);
+        $assembly->out[] = $this->sectionOpen($child, $assembly->depth());
+        $assembly->open[] = $level;
+        $assembly->out[] = $this->heading($child, $assembly->depth(), true);
     }
 
     /**
@@ -391,30 +386,28 @@ final class HtmlRenderer
      * Returns true for a definition the run took.
      *
      * @param \MarkupCarve\Carve\Node $child
-     * @param array<\MarkupCarve\Carve\Node> $snippets
-     * @param array<\MarkupCarve\Carve\Node> $abbreviations
-     * @param array<string> $out
+     * @param \MarkupCarve\Carve\Html\DocumentAssembly $assembly
      * @param int $depth
      *
      * @return bool
      */
-    private function snippetRun(Node $child, array &$snippets, array &$abbreviations, array &$out, int $depth): bool
+    private function snippetRun(Node $child, DocumentAssembly $assembly, int $depth): bool
     {
         if (!$this->o->roundtrip) {
             return false;
         }
         if ($child->type === 'snippet_definition') {
-            if ($abbreviations !== []) {
-                $this->appendAbbreviations($out, $abbreviations, $depth);
-                $abbreviations = [];
+            if ($assembly->abbreviations !== []) {
+                $this->appendAbbreviations($assembly, $assembly->abbreviations, $depth);
+                $assembly->abbreviations = [];
             }
-            $snippets[] = $child;
+            $assembly->snippets[] = $child;
 
             return true;
         }
-        if ($snippets !== []) {
-            $out[] = $this->snippetTemplate($snippets, $depth);
-            $snippets = [];
+        if ($assembly->snippets !== []) {
+            $assembly->out[] = $this->snippetTemplate($assembly->snippets, $depth);
+            $assembly->snippets = [];
         }
 
         return false;
@@ -494,16 +487,16 @@ final class HtmlRenderer
     /**
      * C2-H-178: a run ends at every other top-level node.
      *
-     * @param array<string> $out
+     * @param \MarkupCarve\Carve\Html\DocumentAssembly $assembly
      * @param array<\MarkupCarve\Carve\Node> $run
      * @param int $depth
      *
      * @return void
      */
-    private function appendAbbreviations(array &$out, array $run, int $depth): void
+    private function appendAbbreviations(DocumentAssembly $assembly, array $run, int $depth): void
     {
         if ($this->o->roundtrip) {
-            $out[] = $this->abbreviationTemplate($run, $depth);
+            $assembly->out[] = $this->abbreviationTemplate($run, $depth);
         }
     }
 
