@@ -804,6 +804,12 @@ final class RoundTrip
         $pairs = [];
         foreach ($node['attrs']['keyValues'] as [$key, $value]) {
             $lower = strtolower($key);
+            if ($node['type'] === 'span' && in_array($lower, ['abbr', 'time'], true) && isset($pairs[$lower])) {
+                // C2-M-047 keeps an authored key alongside the semantic key derived from <abbr> or <time>.
+                $pairs[strtoupper($lower)] = [strtoupper($lower), $value];
+
+                continue;
+            }
             if (str_starts_with($lower, 'data-carve-')) {
                 $this->losses[] = 'C2-H-186 authored reserved name';
 
