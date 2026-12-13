@@ -175,39 +175,9 @@ final class SourceLocations
     }
 
     /**
-     * End of a fostered clone's own text, bounded before a later explicit formatting tag.
-     *
-     * @phpstan-param TextIndex|null $index
-     *
-     * @param-out TextIndex $index
-     */
-    public static function fosteredTextEnd(string $html, string $text, int $after, int $limit, ?array &$index): ?int
-    {
-        if ($text === '') {
-            return null;
-        }
-        $index ??= self::textTokenIndex($html, true);
-        $range = null;
-        $ranges = $index['byText'][$text]['ranges'] ?? [];
-        $left = 0;
-        $right = count($ranges);
-        while ($left < $right) {
-            $middle = intdiv($left + $right, 2);
-            if ($ranges[$middle][0] < $after) {
-                $left = $middle + 1;
-            } else {
-                $right = $middle;
-            }
-        }
-        $range = $ranges[$left] ?? null;
-
-        return $range !== null && $range[1] <= $limit ? $range[1] : null;
-    }
-
-    /**
      * @return TextIndex
      */
-    private static function textTokenIndex(string $html, bool $formatting = false): array
+    public static function textTokenIndex(string $html, bool $formatting = false): array
     {
         $groups = [];
         $all = [];

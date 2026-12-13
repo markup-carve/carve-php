@@ -217,7 +217,7 @@ final class SourceAnchorMatches
             }
         }
         foreach ($tagStarts as &$starts) {
-            usort($starts, static fn (array $a, array $b): int => $a['start'] <=> $b['start']);
+            usort($starts, $this->byStart(...));
         }
         unset($starts);
         foreach ($queries as $key => $clones) {
@@ -358,7 +358,7 @@ final class SourceAnchorMatches
         $end = null;
         foreach ($clone->children as $child) {
             if ($child->isText()) {
-                $found = SourceLocations::fosteredTextEnd($html, $child->name, $after, $limit, $this->fosteredIndex);
+                $found = $this->fosteredTextEnd($html, $child->name, $after, $limit);
                 if ($found !== null) {
                     $end = $found;
                     $after = $found;
@@ -373,6 +373,28 @@ final class SourceAnchorMatches
         }
 
         return $end;
+    }
+
+    private function fosteredTextEnd(string $html, string $text, int $after, int $limit): ?int
+    {
+        if ($text === '') {
+            return null;
+        }
+        $this->fosteredIndex ??= SourceLocations::textTokenIndex($html, true);
+        $ranges = $this->fosteredIndex['byText'][$text]['ranges'] ?? [];
+        $left = 0;
+        $right = count($ranges);
+        while ($left < $right) {
+            $middle = intdiv($left + $right, 2);
+            if ($ranges[$middle][0] < $after) {
+                $left = $middle + 1;
+            } else {
+                $right = $middle;
+            }
+        }
+        $range = $ranges[$left] ?? null;
+
+        return $range !== null && $range[1] <= $limit ? $range[1] : null;
     }
 
     private function nestedSameTagEnd(HtmlNode $clone): int
@@ -539,8 +561,8 @@ final class SourceAnchorMatches
     }
 
     /**
-     * @param array{start: int, end: int} $a
-     * @param array{start: int, end: int} $b
+     * @param array{start: int} $a
+     * @param array{start: int} $b
      */
     private function byStart(array $a, array $b): int
     {
