@@ -198,12 +198,16 @@ trait WriteReferenceAndAttributeChecks
      *
      * @param string $source
      * @param array<string, mixed> $options
+     * @param bool $forms Whether the caller reads the array form of this tree.
      */
-    private function readDocument(string $source, array $options): Document
+    private function readDocument(string $source, array $options, bool $forms = true): Document
     {
-        $read = $this->compare->withForms($this->compare->memoActive() && !isset($options['extensions'])
+        $read = $this->compare->memoActive() && !isset($options['extensions'])
             ? $this->compare->read($source, $options)
-            : $this->compare->unpositioned($source, $options));
+            : $this->compare->unpositioned($source, $options);
+        if ($forms) {
+            $read = $this->compare->withForms($read);
+        }
         if (!isset($options['extensions']) && strlen($source) <= self::SHARED_READBACK_BYTES) {
             $this->lastWrittenReadback = [$source, $read];
         }

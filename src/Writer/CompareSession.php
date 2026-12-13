@@ -374,7 +374,7 @@ final class CompareSession
         if ($options === []) {
             $this->parseOptions ??= Options::from([], ['parse', 'resolve']);
 
-            return (new TypedParse($this->parseOptions))->parse($source, true, scope: $scope)->tree;
+            return (new TypedParse($this->parseOptions))->parse($source, true, scope: $scope, findings: false)->tree;
         }
 
         return (new ReadbackParse(is_array($options['extensions'] ?? null) ? $options['extensions'] : []))->tree($source, true, $scope);
@@ -393,7 +393,7 @@ final class CompareSession
         }
         $this->parseOptions ??= Options::from([], ['parse', 'resolve']);
 
-        return (new TypedParse($this->parseOptions))->parse($source, false)->tree;
+        return (new TypedParse($this->parseOptions))->parse($source, false, findings: false)->tree;
     }
 
     /**

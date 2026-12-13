@@ -28,7 +28,7 @@ final class ReadbackParse
 
     public function tree(string $source, bool $positions = false, ?ReadbackScope $scope = null): Document
     {
-        return $this->typed()->parse($source, $positions, scope: $scope)->tree;
+        return $this->typed()->parse($source, $positions, scope: $scope, findings: false)->tree;
     }
 
     /**
