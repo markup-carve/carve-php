@@ -38,4 +38,12 @@ final class ParsedStageB7219Test extends TestCase
         $source = "a+_:\na_\n";
         self::assertSame(Carve::write(Carve::parse($source)), Carve::format($source));
     }
+
+    public function testEscapedBracesWithPairMarkersUseWholeParagraphStageB(): void
+    {
+        $source = "a \\{~=}\na \\{=}\n";
+        $formatted = Carve::format($source);
+        self::assertSame(Carve::write(Carve::parse($source)), $formatted);
+        self::assertSame($formatted, Carve::format($formatted));
+    }
 }

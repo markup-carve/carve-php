@@ -27,7 +27,10 @@ trait WriteSoftBreakLines
             return null;
         }
         $children = $this->nodeRead->childList($tree);
-        if (count($children) !== 1 || !$this->nodeRead->is($children[0], NodeType::Paragraph)) {
+        if (
+            count($children) !== 1 || !$this->nodeRead->is($children[0], NodeType::Paragraph)
+            || Text::treePairOpeners($tree, []) !== []
+        ) {
             return null;
         }
         $lines = explode("\n", rtrim($parsed, "\n"));
