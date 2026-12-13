@@ -38,6 +38,7 @@ final class SourceLocations
         $positions = [];
         $anchors = new SourceAnchorMatches();
         $anchors->setDetachedCloses($scan->detachedFormattingCloses());
+        $anchors->setRawStarts($scan->rawStarts());
         self::assignNodes($root->children, $positions, $tokens, $anchors, $marks);
         self::bound($root->children, strlen($html), new TextPopEnds($html));
         $textIndex = null;
@@ -308,6 +309,21 @@ final class SourceLocations
     private static function rawTextTag(array $stack): ?string
     {
         $last = $stack === [] ? null : $stack[array_key_last($stack)];
+
+        $foreign = null;
+        for ($at = count($stack) - 1; $at >= 0; $at--) {
+            if ($stack[$at] === 'svg' || $stack[$at] === 'math') {
+                $foreign = $stack[$at];
+
+                break;
+            }
+        }
+        if ($foreign !== null) {
+            $integration = $foreign === 'svg' ? ['foreignobject', 'desc', 'title'] : ['mi', 'mo', 'mn', 'ms', 'mtext'];
+            if (array_intersect($integration, array_slice($stack, $at + 1, -1)) === []) {
+                return null;
+            }
+        }
 
         return in_array($last, ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'], true)
             ? $last : null;

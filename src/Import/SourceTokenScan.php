@@ -59,6 +59,11 @@ final class SourceTokenScan
 
     private ?string $raw = null;
 
+    /**
+     * @var array<int, true>
+     */
+    private array $rawStarts = [];
+
     private int $foreignCount = 0;
 
     private int $paragraphCount = 0;
@@ -115,6 +120,9 @@ final class SourceTokenScan
                 continue;
             }
             $tag = $this->tag($source, $offset, $at);
+            if ($this->raw !== null && $source[1] !== '/') {
+                $this->rawStarts[$offset] = true;
+            }
             if ($tag !== null) {
                 if ($tag[0] === '#') {
                     $this->pendingForeignCloseStart = null;
@@ -141,6 +149,14 @@ final class SourceTokenScan
     public function detachedFormattingCloses(): array
     {
         return $this->detachedFormattingCloses;
+    }
+
+    /**
+     * @return array<int, true>
+     */
+    public function rawStarts(): array
+    {
+        return $this->rawStarts;
     }
 
     private function tag(string $source, int $offset, int $end): ?string

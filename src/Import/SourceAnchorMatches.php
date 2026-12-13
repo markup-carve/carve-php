@@ -54,6 +54,19 @@ final class SourceAnchorMatches
     private array $selfClosedSourceTags = [];
 
     /**
+     * @var array<int, true>
+     */
+    private array $rawStarts = [];
+
+    /**
+     * @param array<int, true> $starts
+     */
+    public function setRawStarts(array $starts): void
+    {
+        $this->rawStarts = $starts;
+    }
+
+    /**
      * Original source anchors.
      *
      * @var list<array{node: \MarkupCarve\Carve\Import\HtmlNode, tag: string, attrs: array<string, string>,
@@ -510,10 +523,7 @@ final class SourceAnchorMatches
                 $raw = null;
             } elseif (preg_match('~^<([A-Za-z][A-Za-z0-9:-]*)(?=[\s/>])~', $token, $opener) === 1) {
                 $name = strtolower($opener[1]);
-                if (
-                    in_array($name, ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'], true)
-                    && !isset($this->selfClosedSourceTags[$start])
-                ) {
+                if (isset($this->rawStarts[$start]) && !isset($this->selfClosedSourceTags[$start])) {
                     $raw = $name;
                 }
             }

@@ -116,6 +116,16 @@ final class HtmlAdoptionRange7329Test extends TestCase
         );
     }
 
+    public function testForeignScriptBreakoutKeepsFosteredTextRange(): void
+    {
+        $html = '<svg><script><table><tr><i onclick=x>x<td>n</td>y</tr></table><p>z</i>';
+        $result = Carve::importDocument($html);
+        self::assertSame(
+            [['i', 24, 38], ['i', 24, 49], ['i', 24, 70]],
+            $this->attributes($result->diagnostics),
+        );
+    }
+
     public function testHtmlContextCdataOpenerIsBogusComment(): void
     {
         foreach (
