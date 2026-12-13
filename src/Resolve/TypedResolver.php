@@ -14,7 +14,6 @@ use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Utf8;
-use function count;
 use function strlen;
 
 /**
@@ -39,12 +38,7 @@ final class TypedResolver
      */
     private array $notes = [];
 
-    /**
-     * The number of each footnote definition, by object id.
-     *
-     * @var array<int, int>
-     */
-    private array $footnoteNumber = [];
+    private FootnoteNumbers $footnoteNumbers;
 
     /**
      * The contents of each footnote definition, by object id.
@@ -103,6 +97,7 @@ final class TypedResolver
         private ?array $quotes = null,
     ) {
         $this->ids = new GeneratedIds();
+        $this->footnoteNumbers = new FootnoteNumbers();
     }
 
     public function resolve(TypedFrameBuilder $root): void
@@ -240,19 +235,18 @@ final class TypedResolver
             if ($node->kind === NodeType::InlineFootnote) {
                 $this->notes[] = $node;
                 $this->scopes[spl_object_id($node)] = $scope;
-                $node->number = count($this->notes);
+                $node->number = $this->footnoteNumbers->inline();
 
                 continue;
             }
             $key = $node->key;
             $definition = $key === null ? null : $scope->footnote($key);
             if ($definition !== null) {
-                $id = spl_object_id($definition);
-                if (!isset($this->footnoteNumber[$id])) {
+                [$number, $first] = $this->footnoteNumbers->definition(spl_object_id($definition));
+                if ($first) {
                     $this->notes[] = $definition;
-                    $this->footnoteNumber[$id] = count($this->notes);
                 }
-                $node->number = $this->footnoteNumber[$id];
+                $node->number = $number;
             }
         }
     }

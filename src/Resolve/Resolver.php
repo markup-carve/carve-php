@@ -109,10 +109,7 @@ final class Resolver
      */
     public array $notes = [];
 
-    /**
-     * @var array<string, int>
-     */
-    private array $footnoteNumber = [];
+    private FootnoteNumbers $footnoteNumbers;
 
     /**
      * Every id that is taken: authored ids, then generated heading ids.
@@ -272,6 +269,7 @@ final class Resolver
     ) {
         $this->walkView = new WalkView($o->rendered);
         $this->ids = new GeneratedIds();
+        $this->footnoteNumbers = new FootnoteNumbers();
     }
 
     /**
@@ -588,7 +586,7 @@ final class Resolver
             $node = $this->nodes[$i];
             if ($node->kind === NodeType::InlineFootnote) {
                 $this->notes[] = $node;
-                $node->f['number'] = count($this->notes);
+                $node->f['number'] = $this->footnoteNumbers->inline();
                 $from = $this->end[$i];
 
                 continue;
@@ -597,12 +595,11 @@ final class Resolver
             $definition = is_string($key) ? $this->definition($node, $key, 'footnote') : null;
             if ($definition !== null) {
                 $node->noteDefinition = $definition;
-                $identity = 'n' . spl_object_id($definition);
-                if (!isset($this->footnoteNumber[$identity])) {
+                [$number, $first] = $this->footnoteNumbers->definition(spl_object_id($definition));
+                if ($first) {
                     $this->notes[] = $definition;
-                    $this->footnoteNumber[$identity] = count($this->notes);
                 }
-                $node->f['number'] = $this->footnoteNumber[$identity];
+                $node->f['number'] = $number;
             }
         }
     }
