@@ -112,6 +112,14 @@ final class DjotQuoteFence7142Test extends TestCase
                 "1. : x\n : y\n\n  - a\n    - b\n\n    - c\n  - d\n",
                 ". :: x\n  : %%\n  :: y\n  : %%\n\n  - a\n    \\- b\n    - c\n  - d\n",
             ],
+            'inline description list stays with its description' => [
+                "1. : x\n : - a\n\n  - s\n",
+                ". :: x\n  : %%\n  :: %%\n  : - a\n\n  - s\n",
+            ],
+            'split ordered list keeps its authored start' => [
+                "1. : x\n : y\n\n    5. a\n   10. b\n",
+                ". :: x\n  : %%\n  :: y\n  : {start=5}\n    . a\n\n  {start=10}\n  . b\n",
+            ],
         ];
     }
 
