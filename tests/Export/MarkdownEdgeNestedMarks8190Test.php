@@ -27,6 +27,7 @@ final class MarkdownEdgeNestedMarks8190Test extends TestCase
             'punctuation inside' => ['*a, /b./*', "**a, *b.***\n"],
             'smart quote beside' => ['*a "/b/"*', "**a “*b*”**\n"],
             'smart quote at the edge' => ['*"/b/*', "**“*b***\n"],
+            'symbol that one reader counts as punctuation' => ['{*{/b/}.{/✅b/}*}', "***b*.<em>✅b</em>**\n"],
             'both edges keep the element' => ['{*{/b/}*}', "**<em>b</em>**\n"],
             'edge whitespace keeps the element' => ['{*a {/b/} *}', "**a <em>b</em>**\n"],
             'whitespace both sides of a strong (carve#8069)' => ['{/ {*b*} /}', "***b***\n"],
@@ -46,7 +47,7 @@ final class MarkdownEdgeNestedMarks8190Test extends TestCase
     public function testGeneratedVariantsKeepTheHierarchy(): void
     {
         $sources = $this->variants();
-        self::assertCount(2700, $sources);
+        self::assertCount(5280, $sources);
         foreach ($sources as $source) {
             $tree = $this->marks(Carve::render($source));
             $exported = Carve::writeTo('markdown', Carve::parse($source));
@@ -64,8 +65,8 @@ final class MarkdownEdgeNestedMarks8190Test extends TestCase
      */
     private function variants(): array
     {
-        $sides = ['a', 'a ', 'a, ', '(', '"', 'a b ', '7 ', 'x(', ' '];
-        $words = ['b', 'b.', '(b)', 'b c', 'b_c'];
+        $sides = ['a', 'a ', 'a, ', '(', '"', 'a b ', '7 ', 'x(', ' ', '.', 'a✅'];
+        $words = ['b', 'b.', '(b)', 'b c', 'b_c', '✅b', 'b€', '«b»'];
         $outsides = ['', ' z', 'z', '.', ' {/q/}'];
         $containers = ['', '> ', '- '];
         $sources = [];
@@ -77,7 +78,8 @@ final class MarkdownEdgeNestedMarks8190Test extends TestCase
                         foreach ($containers as $container) {
                             $nested = '{' . $inner . $word . $inner . '}';
                             $sources[] = "{$container}{{$outer}{$side}{$nested}{$outer}}{$outside}";
-                            $sources[] = "{$container}{{$outer}{$nested}" . strrev($side) . "{$outer}}{$outside}";
+                            $reversed = implode('', array_reverse(mb_str_split($side)));
+                            $sources[] = "{$container}{{$outer}{$nested}{$reversed}{$outer}}{$outside}";
                         }
                     }
                 }

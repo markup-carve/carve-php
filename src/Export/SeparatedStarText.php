@@ -46,7 +46,8 @@ trait SeparatedStarText
 
     /**
      * carve#8190: the inner mark touches the enclosing delimiter on one side (`**a *b***`). The text side must be
-     * non-blank, and the inner run there must pair only one way, or it could close or open the enclosing run.
+     * non-blank, and the inner run there must pair only one way for every reader, or it could close or open the
+     * enclosing run.
      */
     private function touchingStarText(string $text, string $first, string $last, bool $atOpening): bool
     {
@@ -67,7 +68,7 @@ trait SeparatedStarText
 
     private function runPairsOneWay(string $before, string $after, bool $opening): bool
     {
-        return MarkdownSyntax::flanks($before, $after, $opening) && !MarkdownSyntax::flanks($before, $after, !$opening);
+        return MarkdownSyntax::flanks($before, $after, $opening) && !MarkdownSyntax::flanks($before, $after, !$opening, true);
     }
 
     private function emittedStarText(string $text): string
