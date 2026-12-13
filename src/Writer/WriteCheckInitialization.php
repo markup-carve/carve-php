@@ -193,6 +193,12 @@ trait WriteCheckInitialization
             fn () => $this->firstWrite($tree, $layout, $options, $risk || $this->plainGroups($tree, $options), $parsed === null),
         ));
         [$result, $localEscapes, $undecided, $localDecided, $pairEscapes, $groups] = $first;
+        if ($parsed === null && $result->diagnostics !== [] && $this->comparableShape($tree)) {
+            $rounds = $this->passesResult($tree, $layout, $options, null);
+            if ($rounds instanceof WriteResult && $rounds->source === $result->source) {
+                return $rounds;
+            }
+        }
         $risk = $risk || $plusEscaped;
         $localRanges = $this->localRanges;
         $localOwn = $this->localOwn;

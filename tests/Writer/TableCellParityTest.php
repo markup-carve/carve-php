@@ -131,6 +131,46 @@ final class TableCellParityTest extends TestCase
         );
     }
 
+    /**
+     * A local loss does not hide the rest of a cell comment's read-back losses (carve-php#6368).
+     */
+    public function testCellCommentLossStillRunsReadback(): void
+    {
+        foreach ([
+            [
+                [['type' => 'comment', 'form' => 'line', 'value' => 't '],
+                    ['type' => 'strong', 'children' => [['type' => 'text', 'value' => 's']]]],
+                "| %% t{*s*} |\n",
+                ['field-unspellable', 'structure-unspellable'],
+                ['/children/0/value', '/children/1'],
+            ],
+            [
+                [['type' => 'comment', 'form' => 'line', 'value' => 't'],
+                    ['type' => 'soft_break'], ['type' => 'text', 'value' => 'z']],
+                "| %% t z |\n",
+                ['field-unspellable', 'structure-unspellable'],
+                ['/children/0/value', '/children/2'],
+            ],
+        ] as [$children, $source, $codes, $suffixes]) {
+            $cell = ['type' => 'table_cell', 'header' => false, 'children' => [
+                ['type' => 'cell_paragraph', 'children' => $children],
+            ]];
+            $tree = ['astVersion' => '3.0', 'type' => 'document', 'children' => [[
+                'type' => 'table', 'columns' => [['type' => 'table_column']],
+                'children' => [['type' => 'table_body', 'children' => [[
+                    'type' => 'table_row', 'children' => [$cell],
+                ]]]],
+            ]]];
+            $result = Carve::writeWithDiagnostics(Opts::doc($tree));
+            self::assertSame($source, $result->source);
+            self::assertSame($codes, array_map(static fn ($d): string => $d->code->value, $result->diagnostics));
+            self::assertSame(
+                array_map(static fn (string $suffix): string => '/children/0/children/0/children/0/children/0/children/0' . $suffix, $suffixes),
+                array_map(static fn ($d): string => $d->path, $result->diagnostics),
+            );
+        }
+    }
+
     private static function tree(string $source): string
     {
         $tree = json_decode(Carve::encodeTree(Carve::parse($source)), true);
