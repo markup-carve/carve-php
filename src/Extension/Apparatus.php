@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Ast\Node as TypedNode;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Extension\Output\OutputNode;
@@ -40,7 +41,7 @@ final class Apparatus
     {
         $out = [];
         foreach ($nodes as $node) {
-            if ($node->type === 'inline_extension') {
+            if ($node->kind === NodeType::InlineExtension) {
                 $name = PlainText::str($node->f['name'] ?? '');
                 if (str_contains($name, '.')) {
                     array_push($out, ...array_map(Extensions::copy(...), PlainText::nodes($node->f['fallback'] ?? [])));
@@ -76,12 +77,12 @@ final class Apparatus
     {
         $out = [];
         foreach ($nodes as $node) {
-            if ($node->type === 'block_extension') {
+            if ($node->kind === NodeType::BlockExtension) {
                 array_push($out, ...array_map(Extensions::copy(...), PlainText::nodes($node->f['fallback'] ?? [])));
 
                 continue;
             }
-            if ($node->type === 'inline_extension') {
+            if ($node->kind === NodeType::InlineExtension) {
                 array_push($out, ...self::coreInlines([$node]));
 
                 continue;
@@ -183,7 +184,7 @@ final class Apparatus
             if ($attrs instanceof Attrs && $attrs->id !== null) {
                 $ids[$attrs->id] = true;
             }
-            if ($node->type === 'heading' && is_string($node->f['generatedId'] ?? null)) {
+            if ($node->kind === NodeType::Heading && is_string($node->f['generatedId'] ?? null)) {
                 $ids[$node->f['generatedId']] = true;
             }
 

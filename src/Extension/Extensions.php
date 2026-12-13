@@ -291,7 +291,7 @@ final class Extensions
      */
     private function replaceIn(Node $node): void
     {
-        if ($node->type === 'text') {
+        if ($node->kind === NodeType::Text) {
             return;
         }
         if (isset($node->f['title'])) {
@@ -311,7 +311,7 @@ final class Extensions
             }
         }
         $slots = $node->f['slots'] ?? null;
-        if (!is_array($slots) || !in_array($node->type, ['block_extension', 'inline_extension'], true)) {
+        if (!is_array($slots) || !in_array($node->kind, [NodeType::BlockExtension, NodeType::InlineExtension], true)) {
             return;
         }
         $name = PlainText::str($node->f['name'] ?? '');
@@ -342,7 +342,7 @@ final class Extensions
     private static function skipsField(Node $node, string $key): bool
     {
         return $key === 'title' || $key === 'slots' || $key === 'fallback' || isset(Walk::OPAQUE[$key])
-            || $key === 'caption' && $node->type === 'include' && $node->children !== null;
+            || $key === 'caption' && $node->kind === NodeType::IncludeNode && $node->children !== null;
     }
 
     /**
@@ -415,7 +415,7 @@ final class Extensions
         foreach (is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [] as $list) {
             foreach (PlainText::nodes($list) as $child) {
                 $name = PlainText::str($child->f['name'] ?? '');
-                if (in_array($child->type, ['block_extension', 'inline_extension'], true) && str_contains($name, '.')) {
+                if (in_array($child->kind, [NodeType::BlockExtension, NodeType::InlineExtension], true) && str_contains($name, '.')) {
                     self::coreFallbacks($child);
                 }
             }
@@ -424,7 +424,7 @@ final class Extensions
 
     private static function coreExtension(Node $node): bool
     {
-        return $node->type === 'inline_extension' && !str_contains(PlainText::str($node->f['name'] ?? ''), '.');
+        return $node->kind === NodeType::InlineExtension && !str_contains(PlainText::str($node->f['name'] ?? ''), '.');
     }
 
     private static function lowered(Node $node): ?Node
@@ -482,10 +482,10 @@ final class Extensions
     private static function matches(Node $node, string $form, string $name): bool
     {
         return match ($form) {
-            'div' => $node->type === 'div' && $node->sourceName === $name,
-            'fence' => $node->type === 'code_block' && ($node->f['syntax'] ?? null) === $name,
-            'inline' => $node->type === 'inline_extension' && ($node->f['name'] ?? null) === $name,
-            'leaf' => $node->type === 'leaf_extension' && ($node->f['name'] ?? null) === $name,
+            'div' => $node->kind === NodeType::Div && $node->sourceName === $name,
+            'fence' => $node->kind === NodeType::CodeBlock && ($node->f['syntax'] ?? null) === $name,
+            'inline' => $node->kind === NodeType::InlineExtension && ($node->f['name'] ?? null) === $name,
+            'leaf' => $node->kind === NodeType::LeafExtension && ($node->f['name'] ?? null) === $name,
             default => false,
         };
     }
@@ -612,7 +612,7 @@ final class Extensions
         if ($title === []) {
             return '';
         }
-        $text = count($title) === 1 && $first instanceof Node && $first->type === 'text' ? $first->value() : '';
+        $text = count($title) === 1 && $first instanceof Node && $first->kind === NodeType::Text ? $first->value() : '';
 
         return ExtensionSource::isPlainTitle($text) ? $text : null;
     }
@@ -665,7 +665,7 @@ final class Extensions
                 if (!$value instanceof Node) {
                     continue;
                 }
-                if ($value->type === 'inline_extension' || $value->type === 'block_extension') {
+                if ($value->kind === NodeType::InlineExtension || $value->kind === NodeType::BlockExtension) {
                     return true;
                 }
                 if ($value->children !== null) {
@@ -697,7 +697,7 @@ final class Extensions
      */
     private function used(Node $node, array &$used): void
     {
-        if ($node->type === 'text') {
+        if ($node->kind === NodeType::Text) {
             return;
         }
         $name = $node->f['name'] ?? null;
