@@ -118,11 +118,16 @@ final class HtmlAdoptionRange7329Test extends TestCase
 
     public function testHtmlContextCdataOpenerIsBogusComment(): void
     {
-        $result = Carve::importDocument('<![CDATA[><table><tr><i onclick=x>x<td>n</td>y</tr></table><p>z</i>');
-        self::assertSame(
-            [['i', 21, 35], ['i', 21, 46], ['i', 21, 67]],
-            $this->attributes($result->diagnostics),
-        );
+        foreach (
+            [
+                '<![CDATA[><table><tr><i onclick=x>x<td>n</td>y</tr></table><p>z</i>'
+                    => [['i', 21, 35], ['i', 21, 46], ['i', 21, 67]],
+                '<![CDATA[<table><table><tr><i onclick=x>x<td>n</td>y</tr></table><p>z</i>'
+                    => [['i', 27, 41], ['i', 27, 52], ['i', 27, 73]],
+            ] as $html => $ranges
+        ) {
+            self::assertSame($ranges, $this->attributes(Carve::importDocument($html)->diagnostics));
+        }
     }
 
     public function testFosteredCloneStopsAtNextExplicitAnchor(): void

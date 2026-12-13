@@ -472,11 +472,7 @@ final class SourceAnchorMatches
             [$token, $start] = $match[0];
             $at = $start + strlen($token);
             if ($token === '<![CDATA[') {
-                if (isset($this->htmlCdataComments[$start])) {
-                    continue;
-                }
-                $end = strpos($html, ']]>', $at);
-                $at = $end === false ? $length : $end + 3;
+                $at = $this->afterCdata($html, $start, $at, $length);
 
                 continue;
             }
@@ -503,6 +499,15 @@ final class SourceAnchorMatches
                 $this->tableTokens[] = ['start' => $start, 'close' => false];
             }
         }
+    }
+
+    private function afterCdata(string $html, int $start, int $at, int $length): int
+    {
+        $inHtml = isset($this->htmlCdataComments[$start]);
+        $terminator = $inHtml ? '>' : ']]>';
+        $end = strpos($html, $terminator, $at);
+
+        return $end === false ? $length : $end + strlen($terminator);
     }
 
     private function lastElementEnd(HtmlNode $node): int
