@@ -201,9 +201,22 @@ trait WriteReferenceAndAttributeChecks
      */
     private function readDocument(string $source, array $options): Document
     {
-        return $this->compare->withForms($this->compare->memoActive() && !isset($options['extensions'])
+        $read = $this->compare->withForms($this->compare->memoActive() && !isset($options['extensions'])
             ? $this->compare->read($source, $options)
             : $this->compare->unpositioned($source, $options));
+        if (!isset($options['extensions']) && strlen($source) <= self::SHARED_READBACK_BYTES) {
+            $this->lastWrittenReadback = [$source, $read];
+        }
+
+        return $read;
+    }
+
+    private function takeLastWrittenReadback(string $source): ?Document
+    {
+        $last = $this->lastWrittenReadback;
+        $this->lastWrittenReadback = null;
+
+        return $last !== null && $last[0] === $source ? $last[1] : null;
     }
 
     /**

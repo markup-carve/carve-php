@@ -107,6 +107,19 @@ final class WriteSession
     private ?string $parsedSource = null;
 
     /**
+     * The last unscoped read of written source for the reference href audit. Longer sources are released after their
+     * first check, as the writer's readback memo does (carve#6413).
+     *
+     * @var array{string, \MarkupCarve\Carve\Ast\Node\Document}|null
+     */
+    private ?array $lastWrittenReadback = null;
+
+    /**
+     * @var int The maximum source bytes retained for the next reference audit.
+     */
+    private const SHARED_READBACK_BYTES = 65536;
+
+    /**
      * The tree of a write with a loss and the print its escaped local write reads back as, which stands in for the
      * tree's own print in the checks of that write.
      *

@@ -76,6 +76,8 @@ trait WriteAuthoredReferences
         $outerReadsSupplied = $this->readsSupplied;
         $readPrints = $this->readPrints;
         $trimmedPrints = $this->trimmedPrints;
+        $outerReadback = $this->lastWrittenReadback;
+        $this->lastWrittenReadback = null;
         $this->readPrints ??= [];
         $this->trimmedPrints ??= [];
         $this->readsSupplied = $readsSupplied && $outerReadsSupplied;
@@ -130,7 +132,13 @@ trait WriteAuthoredReferences
             if (!$this->readsSupplied) {
                 $written = $this->withReferenceKeyLosses($written, $tree, $options);
             }
-            $written = ReferenceHrefLosses::apply($this->nodeRead, $tree, $written, $options);
+            $written = ReferenceHrefLosses::apply(
+                $this->nodeRead,
+                $tree,
+                $written,
+                $options,
+                $this->takeLastWrittenReadback($written->source),
+            );
             $written = $this->withFinalLineFeed($tree, $written);
 
             return $this->uniqueLosses($tree, $written);
@@ -141,6 +149,7 @@ trait WriteAuthoredReferences
             $this->readsSupplied = $outerReadsSupplied;
             $this->readPrints = $readPrints;
             $this->trimmedPrints = $trimmedPrints;
+            $this->lastWrittenReadback = $outerReadback;
         }
     }
 
