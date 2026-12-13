@@ -261,7 +261,7 @@ final class ProseMirrorToCarve
         $this->withRoles($tree);
         $document = $this->readonly($tree);
         if ($document !== null) {
-            $readback = self::needsSuppliedReadback(json_encode($tree, JSON_PARTIAL_OUTPUT_ON_ERROR));
+            $readback = $this->needsSuppliedReadback(json_encode($tree, JSON_PARTIAL_OUTPUT_ON_ERROR));
             // Released before the write, so the writer does not run next to the array tree.
             $tree = [];
 
@@ -296,7 +296,7 @@ final class ProseMirrorToCarve
         if ($document === null) {
             return $this->unholdable($tree, $options);
         }
-        $readback = self::needsSuppliedReadback(json_encode($tree, JSON_PARTIAL_OUTPUT_ON_ERROR));
+        $readback = $this->needsSuppliedReadback(json_encode($tree, JSON_PARTIAL_OUTPUT_ON_ERROR));
         $tree = [];
 
         return $this->generatedWrite($document, $options, $readback);
@@ -322,7 +322,7 @@ final class ProseMirrorToCarve
         return $nodes->report($this->generatedWrite(
             $document,
             $options,
-            self::needsSuppliedReadback(json_encode($tree, JSON_PARTIAL_OUTPUT_ON_ERROR)),
+            $this->needsSuppliedReadback(json_encode($tree, JSON_PARTIAL_OUTPUT_ON_ERROR)),
         ));
     }
 
@@ -341,7 +341,7 @@ final class ProseMirrorToCarve
      * The generated writer can skip read-back except where inline ownership depends on an adjacent reference,
      * whitespace atom or footnote delimiter. Those forms need the ordinary repair rounds.
      */
-    private static function needsSuppliedReadback(string|false $treeJson): bool
+    private function needsSuppliedReadback(string|false $treeJson): bool
     {
         if ($treeJson === false || json_last_error() !== JSON_ERROR_NONE) {
             return true;
