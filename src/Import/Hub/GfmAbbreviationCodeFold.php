@@ -19,12 +19,18 @@ final class GfmAbbreviationCodeFold
     private const INTERRUPT = '/\A {0,3}(?:#{1,6}(?:[ \t]|\z)|>|[-+*][ \t]+\S|1[.)][ \t]+\S|`{3,}|~{3,}'
         . '|(?:\*[ \t]*){3,}\z|(?:-[ \t]*){3,}\z|(?:_[ \t]*){3,}\z)/';
 
-    public static function fold(string $input): string
+    /**
+     * @param string $input
+     * @param array<int>|null $origins Receives, per line of the result, its 1-based line in `$input`; null when no line moved.
+     */
+    public static function fold(string $input, ?array &$origins = null): string
     {
+        $origins = null;
         if (!str_contains($input, '*[') || !str_contains($input, '`') || !str_contains($input, "\n")) {
             return $input;
         }
         $lines = preg_split('/(?<=\n)|(?<=\r)(?!\n)/', $input) ?: [];
+        $original = $lines;
         $fence = '';
         foreach ($lines as $i => $line) {
             if ($line === '' || !isset($lines[$i + 1])) {
@@ -41,6 +47,11 @@ final class GfmAbbreviationCodeFold
             $content = $match[4];
             $indent = strlen($match[2]) + strlen($match[3]);
             $lines[$i] = self::foldLine($lines, $i, $prefix, $content, $match[1], $indent);
+        }
+
+        $kept = array_keys(array_filter($lines, static fn (string $line): bool => $line !== ''));
+        if (count($kept) < count(array_filter($original, static fn (string $line): bool => $line !== ''))) {
+            $origins = array_map(static fn (int $at): int => $at + 1, $kept);
         }
 
         return implode('', $lines);

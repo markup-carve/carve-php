@@ -90,6 +90,8 @@ final class FenceMeta7851Test extends TestCase
             'CRLF' => ["p\r\n\r\n```js \"a\"\r\nx\r\n```\r\n", 'gfm', [[11, 14]]],
             'lone CR' => ["p\r\r```js \"a\"\rx\r```\r", 'gfm', [[9, 12]]],
             'lone CR frontmatter' => ["---\ra: 1\r---\r\r```js \"a\"\rx\r```\r", 'gfm', [[20, 23]]],
+            'uncalled note' => ["[^1]: n\n    ```py \"in note\"\n    y\n    ```\n", 'gfm', [[18, 27]]],
+            'folded abbreviation code span' => ["*[A]: `one\ntwo`\n\n```js title=x\nx\n```\n", 'gfm', [[23, 30]]],
             'unclosed fence' => ["```js \"a\"\nx\n", 'gfm', [[6, 9]]],
             'several fences' => ["```a \"1\"\nx\n```\n\n```b\ny\n```\n\n~~~c \"3\"\nz\n~~~\n", 'gfm', [[5, 8], [33, 36]]],
             'table repair before' => ["[r]: /u\n\n| a\\|b |\n|---|\n\n```js \"a\"\nx\n```\n", 'gfm', [[31, 34]]],

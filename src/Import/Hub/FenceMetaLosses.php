@@ -22,8 +22,9 @@ final class FenceMetaLosses
     /**
      * @param \MarkupCarve\Carve\Import\Hub\Sink $sink Receives the input line of each fence whose info holds more than the language.
      * @param int $lineBase The input lines before the parsed body (the frontmatter).
+     * @param array<int>|null $bodyLines Per parsed line, its 1-based line in the body, where a fold joined lines.
      */
-    public function __construct(private Sink $sink, private int $lineBase)
+    public function __construct(private Sink $sink, private int $lineBase, private ?array $bodyLines = null)
     {
     }
 
@@ -31,7 +32,8 @@ final class FenceMetaLosses
     {
         foreach ($event->getDocument()->iterator() as $node) {
             if ($node instanceof FencedCode && preg_match('/[ \t]/', trim((string)$node->getInfo())) === 1) {
-                $this->sink->fenceMetaLines[] = $this->lineBase + (int)$node->getStartLine();
+                $line = (int)$node->getStartLine();
+                $this->sink->fenceMetaLines[] = $this->lineBase + ($this->bodyLines[$line - 1] ?? $line);
             }
         }
     }
