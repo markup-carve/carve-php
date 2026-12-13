@@ -6,8 +6,8 @@ namespace MarkupCarve\Carve\Test\Support;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
-use MarkupCarve\Carve\Import\Alignments;
 use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Import\Alignments;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -700,15 +700,7 @@ final class RoundTrip
     private function fields(array $node): array
     {
         $type = $node['type'];
-        if ($type === 'text') {
-            $node = $this->cleanText($node);
-        }
-        if ($type === 'paragraph' && ($node['role'] ?? null) === 'image' && !isset($node['caption'])) {
-            $node = $this->blockImageOwnership($node);
-        }
-        if ($type === 'line_block') {
-            $node = $this->optionalVerseBreaks($node);
-        }
+        $node = $this->unwrittenFields($node);
         if ($type === 'list' && $node['spacing'] === 'loose' && count($node['children']) < 2) {
             $node['spacing'] = 'tight';
             $this->losses[] = 'C2-H-195 row 23 loose spacing of a list with one item';
@@ -747,6 +739,23 @@ final class RoundTrip
         }
 
         return $node;
+    }
+
+    /**
+     * @param array<mixed> $node
+     *
+     * @return array<mixed>
+     */
+    private function unwrittenFields(array $node): array
+    {
+        if ($node['type'] === 'text') {
+            return $this->cleanText($node);
+        }
+        if ($node['type'] === 'paragraph' && ($node['role'] ?? null) === 'image' && !isset($node['caption'])) {
+            return $this->blockImageOwnership($node);
+        }
+
+        return $node['type'] === 'line_block' ? $this->optionalVerseBreaks($node) : $node;
     }
 
     /**
