@@ -30,9 +30,7 @@ final class WriterClauseCasesTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const KNOWN_FAIL = [
-        'CC-3122' => 'C2-W-117 caption line at the new spec pin',
-    ];
+    private const KNOWN_FAIL = [];
 
     /**
      * @var array<string>

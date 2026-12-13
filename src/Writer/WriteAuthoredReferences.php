@@ -68,6 +68,13 @@ trait WriteAuthoredReferences
 
             return new WriteResult($written->source, EntryOrder::sort($tree, $flat->losses($written->diagnostics)));
         }
+        $lead = CaptionLeadBreaks::of($this->nodeRead, $tree);
+        if ($lead !== null) {
+            $leadTree = $this->nodeRead->withChildren($tree, $lead->children);
+            $written = $this->writeWithDiagnostics($leadTree, $lead->layout($layout), $options, $readsSupplied);
+
+            return new WriteResult($written->source, EntryOrder::sort($tree, $lead->losses($written->diagnostics)));
+        }
 
         // A write nested in another, as of an extension body, keeps its own group check.
         $captured = $this->captured;
