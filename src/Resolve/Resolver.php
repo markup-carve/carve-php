@@ -56,13 +56,6 @@ final class Resolver
      */
     public const DOCUMENT_STAGES = [DocumentStage::ReferenceResolution, DocumentStage::TableAlignment];
 
-    /**
-     * The `headingIds` value each tree was last resolved with, which its `generatedId` fields carry.
-     *
-     * @var \WeakMap<\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Option\HeadingIds>|null
-     */
-    private static ?WeakMap $resolvedHeadingIds = null;
-
     private WalkView $walkView;
 
     /**
@@ -266,7 +259,7 @@ final class Resolver
      */
     public static function resolvedHeadingIds(Node $doc): ?HeadingIds
     {
-        return self::$resolvedHeadingIds[$doc] ?? null;
+        return $doc->resolvedHeadingIds;
     }
 
     /**
@@ -346,8 +339,7 @@ final class Resolver
         gc_disable();
         try {
             if (!$opts->parseIds) {
-                self::$resolvedHeadingIds ??= new WeakMap();
-                self::$resolvedHeadingIds[$doc] = $opts->headingIds;
+                $doc->resolvedHeadingIds = $opts->headingIds;
             }
             $r = new self($doc, $opts, $findings, $published);
             $r->source = $s;
