@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\Support;
 use Closure;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\Alignments;
+use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -699,22 +700,14 @@ final class RoundTrip
     private function fields(array $node): array
     {
         $type = $node['type'];
+        if ($type === 'text') {
+            $node = $this->cleanText($node);
+        }
         if ($type === 'paragraph' && ($node['role'] ?? null) === 'image' && !isset($node['caption'])) {
             $node = $this->blockImageOwnership($node);
         }
         if ($type === 'line_block') {
-            foreach ($node['children'] as $index => $line) {
-                $last = count($line['children']) - 1;
-                if ($index === count($node['children']) - 1 || ($node['children'][$index + 1]['children'] ?? null) === []
-                    || ($line['children'][$last]['type'] ?? null) !== 'hard_break') {
-                    continue;
-                }
-                $before = $line['children'][$last - 1] ?? null;
-                if ($before !== null && ($before['type'] !== 'text' || !preg_match('/[ \t]$/', $before['value']))) {
-                    array_pop($node['children'][$index]['children']);
-                    $this->losses[] = 'C2-H-195 row 17 optional line ending break';
-                }
-            }
+            $node = $this->optionalVerseBreaks($node);
         }
         if ($type === 'list' && $node['spacing'] === 'loose' && count($node['children']) < 2) {
             $node['spacing'] = 'tight';
@@ -751,6 +744,47 @@ final class RoundTrip
         ) {
             $node['role'] = 'math';
             $this->losses[] = 'C2-H-195 row 11 display math paragraph without a role';
+        }
+
+        return $node;
+    }
+
+    /**
+     * @param array<mixed> $node
+     *
+     * @return array<mixed>
+     */
+    private function cleanText(array $node): array
+    {
+        $clean = Escape::clean($node['value']);
+        if ($clean !== $node['value']) {
+            $node['value'] = $clean;
+            $this->losses[] = 'C2-H-176 rejected HTML text character';
+        }
+
+        return $node;
+    }
+
+    /**
+     * @param array<mixed> $node
+     *
+     * @return array<mixed>
+     */
+    private function optionalVerseBreaks(array $node): array
+    {
+        foreach ($node['children'] as $index => $line) {
+            $last = count($line['children']) - 1;
+            if (
+                $index === count($node['children']) - 1 || ($node['children'][$index + 1]['children'] ?? null) === []
+                || ($line['children'][$last]['type'] ?? null) !== 'hard_break'
+            ) {
+                continue;
+            }
+            $before = $line['children'][$last - 1] ?? null;
+            if ($before !== null && ($before['type'] !== 'text' || !preg_match('/[ \t]$/', $before['value']))) {
+                array_pop($node['children'][$index]['children']);
+                $this->losses[] = 'C2-H-195 row 17 optional line ending break';
+            }
         }
 
         return $node;
