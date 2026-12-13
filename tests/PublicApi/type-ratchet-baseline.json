@@ -5,7 +5,7 @@
         "static_methods": 2604,
         "static_properties": 44,
         "kind_compares": 846,
-        "files_over_800_lines": 10
+        "files_over_800_lines": 9
     },
     "public": {
         "mixed": 12,
