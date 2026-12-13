@@ -374,7 +374,7 @@ trait TextFormatRules2
 
                     continue;
                 }
-                if (!is_array($list) || !array_is_list($list)) {
+                if (!array_is_list($list)) {
                     continue;
                 }
                 $run = [];
@@ -382,14 +382,9 @@ trait TextFormatRules2
                 foreach ([...$list, null] as $at => $child) {
                     $child = $child instanceof Node ? $child : null;
                     $childPath = $path . '/' . $key . '/' . $at;
-                    if ($child instanceof Node) {
-                        $type = $child instanceof ReadonlyText ? NodeType::Text
-                            : ($child instanceof ReadonlySoftBreak ? NodeType::SoftBreak : null);
-                        $value = $child instanceof ReadonlyText ? $child->value : null;
-                    } else {
-                        $type = $read->kind($child);
-                        $value = $type === NodeType::Text ? $read->string($child, 'value') : null;
-                    }
+                    $type = $child instanceof ReadonlyText ? NodeType::Text
+                        : ($child instanceof ReadonlySoftBreak ? NodeType::SoftBreak : null);
+                    $value = $child instanceof ReadonlyText ? $child->value : null;
                     if ($value !== null) {
                         $run[] = self::spelledEntry($childPath, $value, $escapes[$childPath] ?? []);
 
