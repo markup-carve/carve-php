@@ -27,8 +27,6 @@ final class Scanner
     use ScannerFrames;
     use ScannerClosures;
 
-    private ?AutolinkRecognizer $autolink = null;
-
     /**
      * @var int
      */

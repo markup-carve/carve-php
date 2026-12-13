@@ -53,9 +53,8 @@ trait ScannerConstructs
         }
         $body = substr($t, $i + 1, $gt - $i - 1);
         $email = false;
-        $autolink = $this->autolink ??= new AutolinkRecognizer();
-        if (!$autolink->isUrl($body)) {
-            if (!$autolink->isEmail($body)) {
+        if (!AutolinkRecognizer::isUrl($body)) {
+            if (!AutolinkRecognizer::isEmail($body)) {
                 return -1;
             }
             $email = true;
@@ -71,12 +70,12 @@ trait ScannerConstructs
 
     public static function isUrl(string $value): bool
     {
-        return (new AutolinkRecognizer())->isUrl($value);
+        return AutolinkRecognizer::isUrl($value);
     }
 
     public static function isEmail(string $value): bool
     {
-        return (new AutolinkRecognizer())->isEmail($value);
+        return AutolinkRecognizer::isEmail($value);
     }
 
     /**
@@ -122,7 +121,7 @@ trait ScannerConstructs
             if ($close > 0 && !$this->c->crossesAtomStop($i, $close)) {
                 $node = $this->node(NodeType::Comment, $i, $close);
                 $node->variant = 'braced';
-                $node->value = self::trimOne(substr($t, $i + 2, $close - $i - 4));
+                $node->value = $this->trimOne(substr($t, $i + 2, $close - $i - 4));
                 $this->commentStart[$close] = $i;
 
                 return $this->emit([self::NODE, $node, $i, $close, false, null]);
@@ -156,7 +155,7 @@ trait ScannerConstructs
      *
      * @return string
      */
-    private static function trimOne(string $v): string
+    private function trimOne(string $v): string
     {
         if (str_starts_with($v, ' ')) {
             $v = substr($v, 1);

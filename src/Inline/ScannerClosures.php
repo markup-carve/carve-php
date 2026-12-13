@@ -144,7 +144,7 @@ trait ScannerClosures
                 $node->tooltip = $tail[1];
             }
             if ($image) {
-                $node->alt = self::altText($text);
+                $node->alt = $this->altText($text);
             }
 
             return $this->form($frame, $node, $i, $tail[2]);
@@ -253,13 +253,13 @@ trait ScannerClosures
         // C2-L-049: the bracket that closes the reference.
         $node->refEnd = $this->c->src($end - 1) + 1;
         if ($image) {
-            $node->alt = self::altText($text);
+            $node->alt = $this->altText($text);
         }
 
         return $this->form($frame, $node, $i, $end);
     }
 
-    private static function altText(string $source): string
+    private function altText(string $source): string
     {
         $out = '';
         $length = strlen($source);
