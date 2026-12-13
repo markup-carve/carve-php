@@ -307,7 +307,9 @@ trait TypedMarkdownBlocks
             $message = 'Dropped the ordered list style "' . $marker->style->value . '" in Markdown';
             $this->run->losses->record($node, 'list-style-dropped', $message);
         }
-        $tight = $node->spacing === ListSpacing::Tight;
+        // A tight list writes a paragraph bare only as the first block of its item (C2-H-034). Where no item starts
+        // with one, every paragraph has `<p>`, which Markdown gives only a loose list.
+        $tight = $node->spacing === ListSpacing::Tight && !$this->paragraphsAllWrapped($node);
         $counter = $ordered ? $marker->start ?? 1 : 1;
         $out = '';
         foreach ($node->children as $at => $item) {
@@ -322,7 +324,7 @@ trait TypedMarkdownBlocks
             if ($item->task !== null) {
                 $prefix .= $item->task->mark === TaskMark::X ? '[x] ' : '[ ] ';
             }
-            $out .= MarkdownSyntax::withMarker($prefix, $this->itemContent($item->children, $tight), $pad);
+            $out .= MarkdownSyntax::withMarker($prefix, $this->itemContent($item->children, $tight, $mark), $pad);
         }
 
         return $out . "\n";
@@ -333,8 +335,9 @@ trait TypedMarkdownBlocks
      *
      * @param array<\MarkupCarve\Carve\Ast\BlockContent> $children
      * @param bool $tight
+     * @param string $mark
      */
-    private function itemContent(array $children, bool $tight): string
+    private function itemContent(array $children, bool $tight, string $mark): string
     {
         $out = '';
         $above = null;
@@ -350,6 +353,10 @@ trait TypedMarkdownBlocks
             if ($tight && $child instanceof ThematicBreak && ($above instanceof Paragraph || $above instanceof BlockQuote)) {
                 $written = "***\n\n";
             }
+            // `- ---` is a thematic break on its own, which would end the list.
+            if ($above === null && $mark === '-' && $child instanceof ThematicBreak) {
+                $written = "***\n\n";
+            }
             $joins = ($tight || $above instanceof ListNode) && str_ends_with($out, "\n\n");
             if ($joins && $this->separatorCanGo($written, $above, $aboveWritten)) {
                 $out = substr($out, 0, -1);
@@ -360,6 +367,21 @@ trait TypedMarkdownBlocks
         }
 
         return $out;
+    }
+
+    private function paragraphsAllWrapped(ListNode $node): bool
+    {
+        $paragraph = false;
+        foreach ($node->children as $item) {
+            if (!$item instanceof ListItem || ($item->children[0] ?? null) instanceof Paragraph) {
+                return false;
+            }
+            foreach ($item->children as $block) {
+                $paragraph = $paragraph || $block instanceof Paragraph;
+            }
+        }
+
+        return $paragraph;
     }
 
     private function separatorCanGo(string $written, ?BlockContent $above, string $aboveWritten): bool
