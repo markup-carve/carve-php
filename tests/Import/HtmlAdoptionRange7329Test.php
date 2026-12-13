@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Test\Import;
 
 use Dom\HTMLDocument;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Import\HtmlParser;
+use MarkupCarve\Carve\Import\SourceLocations;
 use PHPUnit\Framework\TestCase;
 
 final class HtmlAdoptionRange7329Test extends TestCase
@@ -124,6 +126,18 @@ final class HtmlAdoptionRange7329Test extends TestCase
             [['i', 24, 38], ['i', 24, 49], ['i', 24, 70]],
             $this->attributes($result->diagnostics),
         );
+    }
+
+    public function testMathHtmlIntegrationKeepsFosteredTextSource(): void
+    {
+        $html = '<table><tr><math><annotation-xml encoding="text/html"><script></table></script>'
+            . '</annotation-xml></math><td>foo</td>foo</tr></table>';
+        $root = HtmlParser::parse($html);
+        SourceLocations::assign($html, $root);
+        $text = $root->children[1];
+        self::assertTrue($text->isText());
+        self::assertSame('foo', $text->name);
+        self::assertSame([115, 118], [$text->sourceStart, $text->sourceEnd]);
     }
 
     public function testHtmlContextCdataOpenerIsBogusComment(): void

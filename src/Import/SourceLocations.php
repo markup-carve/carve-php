@@ -176,19 +176,29 @@ final class SourceLocations
     }
 
     /**
+     * @param string $html
+     * @param bool $formatting
+     * @param array<int, true>|null $rawStarts
+     *
      * @return TextIndex
      */
-    public static function textTokenIndex(string $html, bool $formatting = false): array
+    public static function textTokenIndex(string $html, bool $formatting = false, ?array $rawStarts = null): array
     {
+        if ($rawStarts === null) {
+            $scan = new SourceTokenScan();
+            $scan->scan($html);
+            $rawStarts = $scan->rawStarts();
+        }
         $groups = [];
         $all = [];
         $stack = [];
         // A bare `<` is text, including `< b` in a fostered run; only complete markup tokens change the stack.
         $pattern = '~(' . self::MARKUP_TOKEN . ')|([^<]+|<)~is';
         $at = 0;
+        $markedRaw = null;
         $length = strlen($html);
         while ($at < $length) {
-            $raw = self::rawTextTag($stack);
+            $raw = $markedRaw;
             if ($raw !== null) {
                 if ($raw === 'plaintext') {
                     break;
@@ -199,6 +209,7 @@ final class SourceLocations
                 }
                 $at = $match[0][1] + strlen($match[0][0]);
                 self::textTagStack($match[0][0], $stack);
+                $markedRaw = null;
 
                 continue;
             }
@@ -208,7 +219,10 @@ final class SourceLocations
             [$token, $offset] = $match[0];
             $at = $offset + strlen($token);
             if ($match[1][1] >= 0) {
-                self::textTagStack($token, $stack);
+                self::textTagStack($token, $stack, false);
+                if (isset($rawStarts[$offset])) {
+                    $markedRaw = strtolower(substr($token, 1, strcspn($token, " \t\n\f\r/>", 1)));
+                }
 
                 continue;
             }
@@ -268,10 +282,11 @@ final class SourceLocations
      *
      * @param string $token
      * @param array<string> $stack
+     * @param bool $trustStackRaw
      */
-    private static function textTagStack(string $token, array &$stack): void
+    private static function textTagStack(string $token, array &$stack, bool $trustStackRaw = true): void
     {
-        $raw = self::rawTextTag($stack);
+        $raw = $trustStackRaw ? self::rawTextTag($stack) : null;
         if ($raw !== null) {
             if ($raw !== 'plaintext' && preg_match('~^</' . preg_quote($raw, '~') . '(?=[\s/>])~i', $token) === 1) {
                 array_pop($stack);
@@ -309,21 +324,6 @@ final class SourceLocations
     private static function rawTextTag(array $stack): ?string
     {
         $last = $stack === [] ? null : $stack[array_key_last($stack)];
-
-        $foreign = null;
-        for ($at = count($stack) - 1; $at >= 0; $at--) {
-            if ($stack[$at] === 'svg' || $stack[$at] === 'math') {
-                $foreign = $stack[$at];
-
-                break;
-            }
-        }
-        if ($foreign !== null) {
-            $integration = $foreign === 'svg' ? ['foreignobject', 'desc', 'title'] : ['mi', 'mo', 'mn', 'ms', 'mtext'];
-            if (array_intersect($integration, array_slice($stack, $at + 1, -1)) === []) {
-                return null;
-            }
-        }
 
         return in_array($last, ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'], true)
             ? $last : null;
