@@ -19,15 +19,21 @@ use Djot\Node\Node;
  */
 final class DjotTaskQuoteParagraphs
 {
-    public function join(Node $parent): void
+    /**
+     * Join quote paragraphs only for task items whose marker line was split.
+     *
+     * @param \Djot\Node\Node $parent
+     * @param array<int> $splitItems
+     */
+    public function join(Node $parent, array $splitItems): void
     {
         $children = $parent->getChildren();
         $list = end($children);
         if (!$list instanceof ListBlock) {
             return;
         }
-        foreach ($list->getChildren() as $item) {
-            if (!$item instanceof ListItem || $item->getTaskMarker() === null) {
+        foreach ($list->getChildren() as $index => $item) {
+            if (!in_array($index, $splitItems, true) || !$item instanceof ListItem || $item->getTaskMarker() === null) {
                 continue;
             }
             foreach ($item->getChildren() as $block) {

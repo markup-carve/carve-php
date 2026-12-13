@@ -55,4 +55,17 @@ final class DjotTaskColumn6992Test extends TestCase
 
         $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
+
+    public function testSplitSiblingDoesNotJoinEarlierQuoteParagraphs(): void
+    {
+        $prefix = "- [ ] > - ```\n  >   code\n  >   ```\n  > p\n  >\n  > q\n";
+        $plain = Carve::importDocument($prefix . "- [ ] plain\n", ...Opts::import(['from' => 'djot']))->source;
+        $split = Carve::importDocument($prefix . "- [ ] : x\n", ...Opts::import(['from' => 'djot']))->source;
+
+        $plainEarlier = strstr($plain, "\n- [ ] plain", true);
+        $splitEarlier = strstr($split, "\n- [ ] :", true);
+        $this->assertNotFalse($plainEarlier);
+        $this->assertNotFalse($splitEarlier);
+        $this->assertSame($plainEarlier, $splitEarlier);
+    }
 }

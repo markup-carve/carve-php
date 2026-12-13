@@ -23,7 +23,7 @@ final class DjotTaskMarkerView
      * @param array<int, int>|null $lineMap
      * @param int $start
      *
-     * @return array{array<string>, array<int, int>, array<int, int>}|null
+     * @return array{array<string>, array<int, int>, array<int, int>, array<int>}|null
      */
     public function split(array $lines, ?array $lineMap, int $start): ?array
     {
@@ -36,15 +36,21 @@ final class DjotTaskMarkerView
         $sources = [];
         $original = [];
         $changed = false;
+        $itemIndex = -1;
+        $splitItems = [];
         foreach ($lines as $at => $line) {
             $item = $at >= $start && strspn($line, " \t") === $base
                 ? $this->lists->parseListItemMarker(ltrim($line, " \t")) : null;
+            if ($item !== null) {
+                $itemIndex++;
+            }
             $content = $item['content'] ?? '';
             $split = $item !== null && $item['type'] === ListBlock::TYPE_TASK
                 && preg_match('/\A(?:[:>](?:[ \t]|$)|[-*+][ \t]|[0-9]+[.)][ \t])/', $content) === 1;
             $source = $lineMap[$at] ?? $at;
             if ($split) {
                 $changed = true;
+                $splitItems[] = $itemIndex;
                 $column = strlen($line) - strlen($content);
                 $view[] = rtrim(substr($line, 0, $column), " \t");
                 $sources[] = $source;
@@ -56,6 +62,6 @@ final class DjotTaskMarkerView
             $original[] = $at;
         }
 
-        return $changed ? [$view, $sources, $original] : null;
+        return $changed ? [$view, $sources, $original, $splitItems] : null;
     }
 }
