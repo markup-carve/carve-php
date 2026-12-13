@@ -16,6 +16,8 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 
 /**
  * carve#7851: the info string after a fence's language does not reach the tree, so each one is reported.
+ *
+ * @internal
  */
 final class FenceMetaLosses
 {
