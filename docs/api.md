@@ -346,6 +346,23 @@ Class. Visits a readonly tree in the pinned schema's structural slot order.
 - `filter(NodeType|string $filter): Generator`
 - `children(Node $node): array`: The direct child nodes of a node, in slot order.
 
+### `MarkupCarve\Carve\Ast\TreeBuilder`
+
+Class. C2-T-082: the tree builders. Each returns the typed node that `decodeTree` gives for its JSON value.
+
+- `static text(string $value): Text`
+- `static emphasis(array|string $children): Emphasis`
+- `static strong(array|string $children): Strong`
+- `static code(string $value): Code`
+- `static link(string $href, array|string $children): Link`
+- `static paragraph(array|string $children): Paragraph`
+- `static heading(int $level, array|string $children): Heading`
+- `static listItem(array|string $children): ListItem`: A string child is a paragraph holding it.
+- `static bulletList(array $items, ListSpacing $spacing = \MarkupCarve\Carve\Ast\Enum\ListSpacing::Tight): ListNode`: A list with the bullet `-`.
+- `static orderedList(array $items, ?int $start = null, ListSpacing $spacing = \MarkupCarve\Carve\Ast\Enum\ListSpacing::Tight): ListNode`: A list numbered `1.` and up; a start of 1 is left out.
+- `static table(array $rows, bool $header = false): Table`: One column per cell of the longest row; with `$header` the first row is the head row.
+- `static codeBlock(string $value, ?string $language = null): CodeBlock`: Appends a final line feed to text that has none.
+
 ### `MarkupCarve\Carve\Ast\Enum\AdmonitionKind`
 
 Enum. A closed value set of the pinned 0.2 AST schema; `value` is the JSON spelling.

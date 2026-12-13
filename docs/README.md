@@ -210,6 +210,27 @@ $typed = (new CarveEngine())->smartTypographyTree($tree, 'de');
 assert(Carve::write($typed) === "„Hallo“ – sagte er…\n");
 ```
 
+## Building trees
+
+A host that generates documents builds the common shapes with `Ast\TreeBuilder` (C2-T-082), the same builders carve-js and
+carve-rs offer. They return ordinary typed nodes; a string stands for a text node in inline children and for a paragraph
+in a list item.
+
+```php
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\TreeBuilder as B;
+use MarkupCarve\Carve\Carve;
+
+$tree = new Document([
+    B::heading(1, 'Report'),
+    B::paragraph(['Totals for ', B::strong('November'), ', see ', B::link('https://example.com/r', 'details'), '.']),
+    B::bulletList([B::listItem('Revenue up'), B::listItem('Costs flat')]),
+    B::table([['Region', 'Sales'], ['North', '12']], header: true),
+]);
+assert(Carve::write($tree) === "= Report\n\nTotals for *November*, see [details](https://example.com/r).\n\n"
+    . "- Revenue up\n- Costs flat\n\n|= Region |= Sales |\n| North | 12 |\n");
+```
+
 ## Includes
 
 Pass a resolver in the `includes` option: `Include\FileResolver::forRoot()` reads files under an absolute root

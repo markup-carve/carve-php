@@ -4506,6 +4506,32 @@
             "readonly array $cells"
         ]
     },
+    "MarkupCarve\\Carve\\Ast\\TreeBuilder": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [],
+        "traits": [],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "static bulletList(array $items, MarkupCarve\\Carve\\Ast\\Enum\\ListSpacing $spacing = MarkupCarve\\Carve\\Ast\\Enum\\ListSpacing::Tight): MarkupCarve\\Carve\\Ast\\Node\\ListNode",
+            "static code(string $value): MarkupCarve\\Carve\\Ast\\Node\\Code",
+            "static codeBlock(string $value, ?string $language = NULL): MarkupCarve\\Carve\\Ast\\Node\\CodeBlock",
+            "static emphasis(array|string $children): MarkupCarve\\Carve\\Ast\\Node\\Emphasis",
+            "static heading(int $level, array|string $children): MarkupCarve\\Carve\\Ast\\Node\\Heading",
+            "static link(string $href, array|string $children): MarkupCarve\\Carve\\Ast\\Node\\Link",
+            "static listItem(array|string $children): MarkupCarve\\Carve\\Ast\\Node\\ListItem",
+            "static orderedList(array $items, ?int $start = NULL, MarkupCarve\\Carve\\Ast\\Enum\\ListSpacing $spacing = MarkupCarve\\Carve\\Ast\\Enum\\ListSpacing::Tight): MarkupCarve\\Carve\\Ast\\Node\\ListNode",
+            "static paragraph(array|string $children): MarkupCarve\\Carve\\Ast\\Node\\Paragraph",
+            "static strong(array|string $children): MarkupCarve\\Carve\\Ast\\Node\\Strong",
+            "static table(array $rows, bool $header = false): MarkupCarve\\Carve\\Ast\\Node\\Table",
+            "static text(string $value): MarkupCarve\\Carve\\Ast\\Node\\Text"
+        ],
+        "properties": []
+    },
     "MarkupCarve\\Carve\\Ast\\Value\\Attributes": {
         "kind": "class",
         "modifiers": [
@@ -5581,7 +5607,7 @@
         "traits": [],
         "backing": null,
         "constants": [
-            "const SPEC_COMMIT = \"f8cd26d16de4f67cb3ec5343abe6f31331414d64\"",
+            "const SPEC_COMMIT = \"e1fdb3edcfd452692a9469e5b6c59a27884bfc2b\"",
             "const SPEC_VERSION = \"0.2\""
         ],
         "methods": [

@@ -32,6 +32,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Ast\InlineContent' => 'tree',
         'MarkupCarve\Carve\Ast\NodeType' => 'tree',
         'MarkupCarve\Carve\Ast\NodeWalker' => 'tree',
+        'MarkupCarve\Carve\Ast\TreeBuilder' => 'tree',
         'MarkupCarve\Carve\Ast\Enum\AdmonitionKind' => 'tree',
         'MarkupCarve\Carve\Ast\Enum\BlockExtensionForm' => 'tree',
         'MarkupCarve\Carve\Ast\Enum\BulletChar' => 'tree',
