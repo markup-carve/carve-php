@@ -37,6 +37,8 @@ final class ImageAltFence8189Test extends TestCase
             $mark = str_repeat($index % 2 === 0 ? ':' : '%', ($index % 2 === 0 ? 3 : 2) + $index % 5);
             $alt = "a{$index}\n{$mark} c";
             self::assertSame("a{$index}\n\\{$mark} c", AltSpelling::spell($alt));
+            $result = Carve::importDocument("<p><img src=\"u\" alt=\"{$alt}\"></p>", ...Opts::import(['from' => 'html']));
+            self::assertSame("![a{$index}\n\\{$mark} c](u)\n", $result->source);
         }
     }
 }
