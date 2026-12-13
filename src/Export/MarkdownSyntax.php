@@ -365,15 +365,17 @@ final class MarkdownSyntax
 
     /**
      * CommonMark 6.2: whether a run between `$before` and `$after` (empty at a line edge) can open or close for every
-     * reader; each reader that counts the inside character as punctuation needs punctuation or an edge outside.
+     * reader (or, with `$anyReader`, for at least one); each reader that counts the inside character as punctuation
+     * needs punctuation or an edge outside.
      *
      * @param string $before
      * @param string $after
      * @param bool $opening
+     * @param bool $anyReader
      *
      * @return bool
      */
-    public static function flanks(string $before, string $after, bool $opening): bool
+    public static function flanks(string $before, string $after, bool $opening, bool $anyReader = false): bool
     {
         $inside = $opening ? $after : $before;
         $outside = $opening ? $before : $after;
@@ -385,7 +387,9 @@ final class MarkdownSyntax
             return true;
         }
 
-        return ($insidePunctuation & ~self::punctuationReaders($outside)) === 0;
+        $refusing = $insidePunctuation & ~self::punctuationReaders($outside);
+
+        return $anyReader ? $refusing !== self::EVERY_READER : $refusing === 0;
     }
 
     /**

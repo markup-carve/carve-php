@@ -83,6 +83,13 @@ final class TypedMarkdownInlines
 
     private bool $starSeparated = false;
 
+    /**
+     * The children of the innermost star run written as delimiters.
+     *
+     * @var array<\MarkupCarve\Carve\Ast\InlineContent>|null
+     */
+    private ?array $starChildren = null;
+
     private bool $combinedStrong = false;
 
     /**
@@ -195,7 +202,7 @@ final class TypedMarkdownInlines
             return $this->inline($node);
         }
         $previous = $this->starSeparated;
-        $this->starSeparated = $this->separatedByText($list, $at, $node->children);
+        $this->starSeparated = $this->separatedByText($list, $at, $node->children, $node instanceof Strong);
         try {
             return $this->inline($node);
         } finally {
@@ -207,18 +214,40 @@ final class TypedMarkdownInlines
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
      * @param int $at
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $children
+     * @param bool $strong
      */
-    private function separatedByText(array $list, int $at, array $children): bool
+    private function separatedByText(array $list, int $at, array $children, bool $strong): bool
     {
-        $before = $list[$at - 1] ?? null;
-        $after = $list[$at + 1] ?? null;
-        $first = $children[0] ?? null;
-        $last = $children[count($children) - 1] ?? null;
-        if (!$before instanceof Text || !$after instanceof Text || !$first instanceof Text || !$last instanceof Text) {
+        $first = $this->starSiblingText($children[0] ?? null);
+        $last = $this->starSiblingText($children[count($children) - 1] ?? null);
+        $before = $this->starSiblingText($list[$at - 1] ?? null);
+        $after = $this->starSiblingText($list[$at + 1] ?? null);
+        if ($first === null || $last === null) {
+            return false;
+        }
+        $edge = $this->starChildren !== null && count($list) === count($this->starChildren)
+            && $list[0] === $this->starChildren[0];
+        $opensWithOuter = $edge && $at === 0;
+        $closesWithOuter = $edge && $at === count($list) - 1;
+        if ($opensWithOuter !== $closesWithOuter) {
+            $text = $opensWithOuter ? $after : $before;
+
+            return $text !== null && $this->touchingStarText($text, $first, $last, $opensWithOuter);
+        }
+        if ($opensWithOuter || $before === null || $after === null) {
             return false;
         }
 
-        return $this->separatedStarText($before->value, $after->value, $first->value, $last->value);
+        return $this->separatedStarText($before, $after, $first, $last, $strong);
+    }
+
+    private function starSiblingText(?InlineContent $node): ?string
+    {
+        return match (true) {
+            $node instanceof Text => $node->value,
+            $node instanceof SmartPunctuation => $this->leaves->smartText($node),
+            default => null,
+        };
     }
 
     /**
@@ -633,11 +662,14 @@ final class TypedMarkdownInlines
         }
         $this->open[] = $delimiter;
         $previousCombinedStrong = $this->combinedStrong;
+        $previousChildren = $this->starChildren;
+        $this->starChildren = $delimiter === '*' || $delimiter === '**' ? $children : null;
         $this->combinedStrong = $delimiter === '*' && count($children) === 1 && $children[0] instanceof Strong;
         try {
             return MarkdownSyntax::delimited($this->inlines($children), $delimiter, $tag);
         } finally {
             $this->combinedStrong = $previousCombinedStrong;
+            $this->starChildren = $previousChildren;
             array_pop($this->open);
         }
     }
