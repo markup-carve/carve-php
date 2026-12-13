@@ -17,6 +17,26 @@ use MarkupCarve\Carve\Layout\Layout;
 trait WriteLossAndStandaloneChecks
 {
     /**
+     * A local loss can coexist with further losses found by the Stage B read-back (C2-W-117).
+     * Keep the round's ordered report when it preserves the local spelling.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, mixed> $options
+     * @param string|null $parsed
+     * @param \MarkupCarve\Carve\Writer\WriteResult $local
+     */
+    private function localLossReadback(Node $tree, ?Layout $layout, array $options, WriteResult $local, ?string $parsed): ?WriteResult
+    {
+        if ($parsed !== null || $local->diagnostics === [] || !$this->comparableShape($tree)) {
+            return null;
+        }
+        $rounds = $this->passesResult($tree, $layout, $options, null);
+
+        return $rounds instanceof WriteResult && $rounds->source === $local->source ? $rounds : null;
+    }
+
+    /**
      * `writeChecked()`, and where its write keeps a loss and its first local write left escapes to the read-back, the
      * checks again against what the escaped local write reads back as: a loss leaves no read-back equal to the tree, so
      * without a target the undecided escapes would all stay bare (C2-W-088, C2-W-090).
