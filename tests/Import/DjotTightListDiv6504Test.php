@@ -45,6 +45,11 @@ final class DjotTightListDiv6504Test extends TestCase
             "- > ::: w\n  > a\n  >\n  > b\n  > :::\n",
             "- > ::: w\n  > a\n  > b\n  > :::\n",
         ];
+
+        yield 'two images stay in one paragraph' => [
+            "- ::: w\n  ![](i.png)![](j.png)\n  :::\n",
+            "- ::: w\n  ![](i.png)![](j.png)\n  :::\n",
+        ];
     }
 
     #[DataProvider('cases')]

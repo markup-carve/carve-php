@@ -327,11 +327,27 @@ final class DjotHtmlRenderer extends HtmlRenderer
         if (
             $this->tightItem && $node->getParent() instanceof Div
             && array_diff_key($node->getAttributes(), ['data-source-line' => true]) === []
+            && !$this->isImageRun($node)
         ) {
             return rtrim($this->renderChildren($node), " \t") . "\n";
         }
 
         return parent::renderParagraph($node);
+    }
+
+    private function isImageRun(Paragraph $node): bool
+    {
+        $children = $node->getChildren();
+        if (count($children) < 2) {
+            return false;
+        }
+        foreach ($children as $child) {
+            if (!$child instanceof Image) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     protected function renderFootnote(Footnote $node): string
