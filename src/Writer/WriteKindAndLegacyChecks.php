@@ -64,7 +64,7 @@ trait WriteKindAndLegacyChecks
                 $pairsOnly,
                 $gluedNodesOnly,
                 $bareFails,
-            )
+            ) && $this->kindInputsEligible($tree, $localOwn, $parsed)
         ) {
             // C2-W-088: with escapes every form carries, the form without escapes is taken only through `mayTakeBare()`.
             // Elsewhere the procedure form is tried first, and the form without escapes is written only where it fails.
@@ -114,6 +114,23 @@ trait WriteKindAndLegacyChecks
         }
 
         return null;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param array<string, array<int, true>> $localOwn
+     * @param string $parsed
+     */
+    private function kindInputsEligible(Node $tree, array $localOwn, string $parsed): bool
+    {
+        if ($localOwn !== []) {
+            return false;
+        }
+        if (strpbrk($parsed, '\\{_*~') === false && !preg_match('~(?<!:)\\/[A-Za-z][^\\n/]{0,80}\\/~', $parsed)) {
+            return true;
+        }
+
+        return Text::treePairOpeners($tree, []) === [];
     }
 
     /**

@@ -16,12 +16,12 @@ use PHPUnit\Framework\TestCase;
 final class WriterReadbackTest extends TestCase
 {
     /**
-     * The `format()` bytes of a written source where they differ from the carve-js ones (carve-php#7219).
+     * The `format()` bytes of a written source under the Stage B spelling (carve-php#7219).
      *
      * @var array<string, string>
      */
     private const FORMATTED = [
-        'C2-I-035 an escaped quote opens no attribute value' => "hi {k=\\\"a :smile:\\\"}\n",
+        'C2-I-035 an escaped quote opens no attribute value' => "hi \\{k=\\\"a :smile:\\\"}\n",
     ];
 
     /**

@@ -84,6 +84,7 @@ trait WriteCheckInitialization
 
         $result = $this->separateNoteGroups($tree, $layout, $options, $parsed)
             ?? $this->canonicalRepeatedGroups($tree, $layout, $options, $parsed)
+            ?? $this->checkedSoftBreakLines($tree, $layout, $options, $parsed)
             ?? $this->writeCheckedOrdinary($tree, $layout, $options, $parsed);
 
         if (
@@ -546,7 +547,7 @@ trait WriteCheckInitialization
     /**
      * @param array<string, array<int, true>> $localEscapes
      * @param bool $undecided
-     * @param array<string, mixed> $localDecided
+     * @param array<string, array<int, true>> $localDecided
      * @param array<string, mixed> $localOwn
      */
     private function gluedNodesOnly(array $localEscapes, bool $undecided, array $localDecided, array $localOwn): bool
