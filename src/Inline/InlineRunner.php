@@ -73,7 +73,7 @@ final class InlineRunner
             $caption = null;
             if ($node->f !== []) {
                 $hard = $this->slots($node, $hard);
-                $caption = $node->f['caption'] ?? null;
+                $caption = $node->caption();
             }
             if ($blockChildren !== null) {
                 $child = $node->kind === NodeType::Caption ? $hard | InlineSyntax::CAPTION : $hard;

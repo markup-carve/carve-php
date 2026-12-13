@@ -126,7 +126,7 @@ final class NoteRenderer
         foreach ($visible as $block) {
             $html = $block === $last && $endsWithParagraph
                 ? $this->r->paragraph($block, $depth + 1, false, $back)
-                : ($block->type === 'paragraph' && !(($block->f['caption'] ?? null) instanceof Node)
+                : ($block->type === 'paragraph' && !(($block->caption()) instanceof Node)
                     ? $this->r->paragraph($block, $depth + 1, false)
                     : $this->r->block($block, $depth + 1));
             if ($block === $last && $degraded && $html !== null && str_ends_with($html, '</p>')) {

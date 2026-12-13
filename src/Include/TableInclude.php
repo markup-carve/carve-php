@@ -49,8 +49,9 @@ final class TableInclude
         if ($error !== null) {
             return [null, $error];
         }
-        if (($include->f['caption'] ?? null) instanceof Node) {
-            $table->f['caption'] = self::copyCaption($include->f['caption']);
+        $caption = $include->caption();
+        if ($caption !== null) {
+            $table->f['caption'] = self::copyCaption($caption);
         }
 
         return [$table, null];

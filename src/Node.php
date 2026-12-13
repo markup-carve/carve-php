@@ -179,6 +179,13 @@ final class Node
         return $attrs instanceof Attrs ? $attrs : null;
     }
 
+    public function caption(): ?self
+    {
+        $caption = $this->f['caption'] ?? null;
+
+        return $caption instanceof self ? $caption : null;
+    }
+
     /**
      * @param string $type
      * @param int $start

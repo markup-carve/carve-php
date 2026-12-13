@@ -890,7 +890,7 @@ final class HtmlRenderer
     public static function paragraphLike(Node $node): bool
     {
         return $node->type === 'paragraph'
-            || ($node->type === 'include' && $node->children === null && !(($node->f['caption'] ?? null) instanceof Node));
+            || ($node->type === 'include' && $node->children === null && !(($node->caption()) instanceof Node));
     }
 
     /**
@@ -921,7 +921,7 @@ final class HtmlRenderer
     private static function hasFigureCaption(Node $node): bool
     {
         return in_array($node->type, ['paragraph', 'code_block', 'block_quote'], true)
-            && ($node->f['caption'] ?? null) instanceof Node;
+            && ($node->caption()) instanceof Node;
     }
 
     /**
@@ -986,7 +986,7 @@ final class HtmlRenderer
             return implode("\n", $this->blocks($node->children, $depth));
         }
         $html = $this->unexpandedInclude($node, $depth, false);
-        $caption = $node->f['caption'] ?? null;
+        $caption = $node->caption();
         // C2-N-074: the caption is written as C2-H-165 writes the caption of a degraded block.
         foreach ($caption instanceof Node ? $caption->children ?? [] : [] as $block) {
             $html .= "\n" . $this->state->pad($depth) . '<p>' . Escape::text(PlainText::of($block->children ?? [])) . '</p>';
@@ -1170,7 +1170,7 @@ final class HtmlRenderer
      */
     public function writesParagraph(Node $node): bool
     {
-        if ($node->type !== 'paragraph' || ($node->f['caption'] ?? null) instanceof Node) {
+        if ($node->type !== 'paragraph' || ($node->caption()) instanceof Node) {
             return false;
         }
 
@@ -1991,7 +1991,7 @@ final class HtmlRenderer
                 $children[] = $html;
             }
         }
-        $caption = $node->f['caption'] ?? null;
+        $caption = $node->caption();
         if ($caption instanceof Node) {
             $children[] = $this->caption('figcaption', $caption, $depth + 1);
         }
