@@ -27,7 +27,7 @@ final class Scanner
     use ScannerFrames;
     use ScannerClosures;
 
-    private AutolinkRecognizer $autolink;
+    private ?AutolinkRecognizer $autolink = null;
 
     /**
      * @var int
@@ -473,7 +473,6 @@ final class Scanner
         int $mode = 0,
         private ?array $formedImages = null,
     ) {
-        $this->autolink = new AutolinkRecognizer();
         $this->t = $c->t;
         $this->n = strlen($this->t);
         // The four counts together never exceed the length, so a short content needs none of them.

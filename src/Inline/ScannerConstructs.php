@@ -48,8 +48,9 @@ trait ScannerConstructs
         }
         $body = substr($t, $i + 1, $gt - $i - 1);
         $email = false;
-        if (!$this->autolink->isUrl($body)) {
-            if (!$this->autolink->isEmail($body)) {
+        $autolink = $this->autolink ??= new AutolinkRecognizer();
+        if (!$autolink->isUrl($body)) {
+            if (!$autolink->isEmail($body)) {
                 return -1;
             }
             $email = true;
