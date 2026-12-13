@@ -309,7 +309,7 @@ final class DjotInlineParser extends InlineParser
         }
         $code = $parsed['node'];
         $content = $code->getContent();
-        $normalized = self::joinCodeBoundaryLines($content);
+        $normalized = DjotCodeBoundaryLines::join($content);
         if ($normalized !== $content) {
             $code->setContent($normalized);
         }
@@ -325,15 +325,6 @@ final class DjotInlineParser extends InlineParser
             'node' => new RawInline($parsed['node']->getContent(), $match[1]),
             'pos' => $parsed['pos'] + strlen($match[0]),
         ];
-    }
-
-    private static function joinCodeBoundaryLines(string $content): string
-    {
-        // Djot's block scanner consumes the break beside an interrupting star or table row, even inside verbatim text.
-        $marker = '(?:\*{3,}|\|[^\r\n]*\|)';
-        $joined = preg_replace('/([^\r\n])\r?\n(' . $marker . ')(?=\r?\n|$)/u', '$1 $2', $content) ?? $content;
-
-        return preg_replace('/\A(\r?\n)(' . $marker . ')\r?\n/u', '$1$2 ', $joined) ?? $joined;
     }
 
     private ?string $bracketScanText = null;

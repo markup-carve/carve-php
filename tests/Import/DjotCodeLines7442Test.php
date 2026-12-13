@@ -22,6 +22,10 @@ final class DjotCodeLines7442Test extends TestCase
             'table row inside a closed span' => ["`a\n| x |\nb`\n", "`a | x |\nb`\n"],
             'ordinary closed span retains break' => ["a `one\ntwo` z\n", "a `one\ntwo` z\n"],
             'ordinary unclosed span retains break' => ["a `one\ntwo\n", "a `one\ntwo`\n"],
+            'terminal marker retains break' => ["`a\n***`\n", "`a\n***`\n"],
+            'adjacent star rows join from the end' => ["`a\n***\n***\nb`\n", "`a\n*** ***\nb`\n"],
+            'adjacent table rows join both boundaries' => ["`a\n| x |\n| y |\nb`\n", "`a | x | | y |\nb`\n"],
+            'star then table joins the shared boundary' => ["`a\n***\n| x |\nb`\n", "`a\n*** | x |\nb`\n"],
         ];
     }
 
