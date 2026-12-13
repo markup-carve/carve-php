@@ -470,6 +470,9 @@ trait TextContextRules3
         if ($ch === ':' && $c->afterDescriptions && in_array($line[1] ?? '', [' ', "\t", ''], true)) {
             return 0;
         }
+        if ($ch === '[' && $c->owner === 'top' && $this->definitionTitleLine($line)) {
+            return 0;
+        }
         $c->writerState?->chargeRepair($c->textPath, 'first-line', $line . "\n");
         [$count, $type] = $this->blockRead($line . "\n");
         if ($count === 1 && $type === 'paragraph') {
@@ -484,6 +487,39 @@ trait TextContextRules3
         }
 
         return ctype_alnum($ch) ? strcspn($line, self::PUNCT) : 0;
+    }
+
+    /**
+     * A definition-shaped text line with a closed title quote keeps its literal opening bracket visible.
+     */
+    private function definitionTitleLine(string $line): bool
+    {
+        if (($line[0] ?? '') !== '[' || ($line[1] ?? '') === '^') {
+            return false;
+        }
+        $end = LineShapes::labelEnd($line, 1, strlen($line));
+        if (
+            $end <= 1 || trim(substr($line, 1, $end - 1)) === ''
+            || ($line[$end + 1] ?? '') !== ':' || ($line[$end + 2] ?? '') !== ' '
+        ) {
+            return false;
+        }
+        $tail = ltrim(substr($line, $end + 2), " \t");
+        $destination = strcspn($tail, " \t");
+        if ($destination === 0 || ($tail[$destination] ?? '') !== ' ') {
+            return false;
+        }
+        $title = rtrim(ltrim(substr($tail, $destination), " \t"), " \t");
+        $quote = ($title[0] ?? '') === '\\' ? ($title[1] ?? '') : ($title[0] ?? '');
+        if (($quote !== '"' && $quote !== "'") || !str_ends_with($title, $quote)) {
+            return false;
+        }
+        $slashes = 0;
+        for ($at = strlen($title) - 2; $at >= 0 && $title[$at] === '\\'; $at--) {
+            $slashes++;
+        }
+
+        return $slashes % 2 === 0;
     }
 
     /**

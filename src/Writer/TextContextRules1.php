@@ -212,8 +212,7 @@ trait TextContextRules1
             return $value;
         }
         $marks = $this->lineStartMark($value, $c, $next);
-        $caretLine = $c->caretLine;
-        $braceLines = $marks === 0 && $value[0] === '{' && Text::attributeLinesBeforeComment($c);
+        $ownedLineStart = $this->ownedLineStart($value, $marks, $c);
         $c->escapedAt = [];
         $c->gluedBraces = [];
         $out = '';
@@ -255,7 +254,7 @@ trait TextContextRules1
                 continue;
             }
             $own = ($i === $c->escapeFollowingPipeAt && $ch === '|') || isset($c->pairEscapes[$i]) || isset($c->behindMarker[$i])
-                || isset($liveTicks[$i]) || ($i === 0 && ($caretLine || $braceLines))
+                || isset($liveTicks[$i]) || ($i === 0 && $ownedLineStart)
                 || ($ch === '#' && $this->captionTexts !== null && $this->captionMark($c, $after));
             $c->gluedBrace = false;
             $repair = !$own && (($i === 0 && Text::atomRunGoesOn($value, $c, $next)) || $i === $marks
@@ -292,6 +291,19 @@ trait TextContextRules1
         }
 
         return $out;
+    }
+
+    private function ownedLineStart(string $value, int $marks, Context $c): bool
+    {
+        if ($c->caretLine) {
+            return true;
+        }
+        if ($marks !== 0) {
+            return false;
+        }
+
+        return ($value[0] === '{' && Text::attributeLinesBeforeComment($c))
+            || ($value[0] === '[' && $c->owner === 'top' && $this->definitionTitleLine($c->openedLine ?? $value));
     }
 
     private function plainRun(string $value, int $i, int $marks, Context $c): int
