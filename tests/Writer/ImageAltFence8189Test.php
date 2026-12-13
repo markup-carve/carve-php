@@ -6,12 +6,15 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Writer\AltSpelling;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ImageAltFence8189Test extends TestCase
 {
-    /** @return array<string, array{string}> */
+    /**
+     * @return array<string, array{string}>
+     */
     public static function markers(): array
     {
         return ['div' => [':::'], 'comment' => ['%%%']];
@@ -22,6 +25,18 @@ final class ImageAltFence8189Test extends TestCase
     {
         $result = Carve::importDocument("<p><img src=\"u\" alt=\"a\n{$marker} c\"></p>", ...Opts::import(['from' => 'html']));
         self::assertSame("![a\n\\{$marker} c](u)\n", $result->source);
-        self::assertNotContains('structure-unspellable', array_map(static fn ($entry): string => $entry->code->value, $result->diagnostics));
+        self::assertNotContains(
+            'structure-unspellable',
+            array_map(static fn ($entry): string => $entry->code->value, $result->diagnostics),
+        );
+    }
+
+    public function testOneThousandFenceAltSpellings(): void
+    {
+        for ($index = 0; $index < 1000; $index++) {
+            $mark = str_repeat($index % 2 === 0 ? ':' : '%', 3 + $index % 5);
+            $alt = "a{$index}\n{$mark} c";
+            self::assertSame("a{$index}\n\\{$mark} c", AltSpelling::spell($alt));
+        }
     }
 }
