@@ -129,8 +129,8 @@ final class InlineBuilder
             'autolink' => $this->text ?? (string)$this->href,
             'caption_number' => (string)$this->number,
             'symbol' => $this->symbolText($symbols),
-            'inline_extension' => $this->name === 'index' ? '' : PlainText::of($this->children ?? [], $symbols),
-            default => PlainText::of($this->children ?? [], $symbols),
+            'inline_extension' => $this->name === 'index' ? '' : PlainText::of($this->children ?? [], $symbols, $source),
+            default => PlainText::of($this->children ?? [], $symbols, $source),
         };
     }
 
