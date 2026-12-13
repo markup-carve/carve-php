@@ -412,7 +412,10 @@ trait WriteGroupReadback
             return null;
         }
         $wraps = $entry->wraps;
-        foreach ($wraps ?? [] as $i => $wrap) {
+        if ($wraps === null) {
+            return $path === $entry->path ? $entry : $entry->withPath($path);
+        }
+        foreach ($wraps as $i => $wrap) {
             $moved = $map($wrap->path);
             if ($moved === null) {
                 return null;
