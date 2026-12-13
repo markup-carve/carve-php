@@ -35,6 +35,7 @@ use WeakMap;
 final class DjotBlockParser extends BlockParser
 {
     use DjotBlockLists;
+    use DjotListTightness;
     use DjotBlockDefinitions;
 
     /**
