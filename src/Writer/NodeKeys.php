@@ -57,7 +57,7 @@ final class NodeKeys
     public function of(object $object): string
     {
         try {
-            return $this->cached($object);
+            return $object instanceof Document ? $this->documentKey($object) : $this->cached($object);
         } finally {
             $this->keys = [];
         }
@@ -88,23 +88,26 @@ final class NodeKeys
     {
         $out = [];
         foreach ($inputs as $at => $item) {
-            $out[$at] = $item instanceof Node ? [self::KEYED, $this->cached($item)] : (is_array($item) ? $this->replaced($item) : $item);
+            $out[$at] = $item instanceof Node
+                ? [self::KEYED, $item instanceof Document ? $this->documentKey($item) : $this->cached($item)]
+                : (is_array($item) ? $this->replaced($item) : $item);
         }
 
         return $out;
     }
 
-    private function cached(object $object): string
+    private function documentKey(Document $document): string
     {
-        if ($object instanceof Document && isset($this->documents[$object])) {
-            return $this->documents[$object];
-        }
-        $key = $this->keys[spl_object_id($object)] ??= $this->key($object);
-        if ($object instanceof Document) {
-            $this->documents[$object] = $key;
+        if (isset($this->documents[$document])) {
+            return $this->documents[$document];
         }
 
-        return $key;
+        return $this->documents[$document] = $this->cached($document);
+    }
+
+    private function cached(object $object): string
+    {
+        return $this->keys[spl_object_id($object)] ??= $this->key($object);
     }
 
     private function key(object $object): string
