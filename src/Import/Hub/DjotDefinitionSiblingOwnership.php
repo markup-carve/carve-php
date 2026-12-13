@@ -53,7 +53,7 @@ final class DjotDefinitionSiblingOwnership
             }
             if ($indent === $column) {
                 $marker = $this->lists->parseListItemMarker(ltrim($source, " \t"));
-                if ($marker === null || $marker['type'] !== $firstMarker['type']) {
+                if ($marker === null || !$this->lists->itemMatchesList($firstMarker, $marker)) {
                     break;
                 }
                 if ($blank) {

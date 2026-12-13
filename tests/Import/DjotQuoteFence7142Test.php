@@ -128,6 +128,10 @@ final class DjotQuoteFence7142Test extends TestCase
                 "1. : x\n : y\n\n    - a\n    ~~~php\n    - fake\n    ~~~\n   - b\n",
                 ". :: x\n  : %%\n  :: y\n  : - a\n\n    ```php\n    - fake\n    ```\n\n  - b\n",
             ],
+            'different bullet markers keep the preceding list tight' => [
+                "1. : x\n : y\n\n  - a\n  - b\n\n  * c\n",
+                ". :: x\n  : %%\n  :: y\n  : %%\n\n  - a\n  - b\n\n\n\n  - c\n",
+            ],
         ];
     }
 
