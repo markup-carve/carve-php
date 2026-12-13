@@ -40,23 +40,12 @@ trait TableWriterRules2
             return;
         }
         $source = ($attributeLine === '' ? '' : $attributeLine . "\n") . implode("\n", $written) . "\n";
-        $table = null;
-        $before = false;
-        foreach ((new ReadbackParse())->tree($source)->children as $block) {
-            // A comment before the first row reads back before the table.
-            if ($block->type() !== NodeType::Comment) {
-                $table = $block;
-
-                break;
-            }
-            $before = true;
-        }
+        [$before, $read] = $this->w->text->tableReadbacks->of($source, $this->readTable(...));
         if ($before) {
             $this->w->lose($path, 'table', null);
 
             return;
         }
-        $read = $this->readGroups($table);
         foreach ($groups as $k => [$type, $rows, $at, , $kinds, $lead]) {
             if (!isset($read[$k]) || [$read[$k][0], $read[$k][1]] !== [$type, $rows]) {
                 $this->w->lose($path . '/children/' . $at, $type->value, null);
@@ -147,6 +136,25 @@ trait TableWriterRules2
         }
 
         return [$rows, $kinds, $lead];
+    }
+
+    /**
+     * Whether a comment reads back before the table of `source`, and the groups of that table.
+     *
+     * @return array{bool, array<array{0: \MarkupCarve\Carve\Ast\NodeType, 1: int, 2: string}>}
+     */
+    private function readTable(string $source): array
+    {
+        foreach ((new ReadbackParse())->tree($source)->children as $block) {
+            // A comment before the first row reads back before the table.
+            if ($block->type() !== NodeType::Comment) {
+                return [false, $this->readGroups($block)];
+            }
+
+            return [true, []];
+        }
+
+        return [false, []];
     }
 
     /**

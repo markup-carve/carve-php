@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\SlotCopies;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\LayoutResult;
 
 /**
@@ -37,6 +38,14 @@ final class ReadbackParse
     public function withLayout(string $source): LayoutResult
     {
         return $this->typed()->withLayout($source);
+    }
+
+    /**
+     * The source-layout record of the read-back alone, whose parse gives inline texts no positions.
+     */
+    public function layout(string $source): Layout
+    {
+        return $this->typed()->withLayout($source, textPositions: false)->layout;
     }
 
     private function typed(): TypedParse
