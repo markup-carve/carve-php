@@ -19,11 +19,6 @@ use MarkupCarve\Carve\Writer\CarveWriteError;
 final class MergeCommand
 {
     /**
-     * @var string
-     */
-    private const USAGE = "Usage: carve merge [--json] BASE OURS THEIRS\nAll three files are required.\nFlags: --help, --json, --version\n";
-
-    /**
      * Whether the arguments name the merge command: a first operand `merge` is a file name only when such a file
      * exists and fewer than three operands follow it.
      *
@@ -49,7 +44,7 @@ final class MergeCommand
         try {
             [$json, $files, $help] = $this->parse($args);
             if ($help) {
-                fwrite($out, self::USAGE);
+                fwrite($out, (new CommandHelp())->text('merge'));
 
                 return 0;
             }

@@ -257,12 +257,7 @@ HELP;
         if ($command !== 'import' && !isset(self::COMMANDS[$command ?? ''])) {
             return false;
         }
-        $flags = array_map(static fn (string $name): string => '--' . $name, self::commandFlags($command));
-        if ($command !== 'import') {
-            $flags[] = '--option NAME=JSON';
-        }
-        sort($flags);
-        fwrite($out, 'Usage: carve ' . $command . " [flags] [file ...]\nFlags: " . implode(', ', $flags) . "\n");
+        fwrite($out, (new CommandHelp())->text($command));
 
         return true;
     }

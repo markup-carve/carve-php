@@ -8,6 +8,9 @@ namespace MarkupCarve\Carve\Cli;
  * The flags of each command from `data/cli.json`: the shared rows plus the `engine_flags` rows naming carve-php
  * (C2-T-003, C2-T-008). The engine offers no other flag.
  *
+ * @phpstan-type FlagRow array{name: string, commands: list<string>, kind: string, help: string,
+ *     help_for?: array<string, string>, values?: list<string>, short?: string}
+ *
  * @internal
  */
 final class CliCatalog
@@ -34,13 +37,20 @@ final class CliCatalog
     /**
      * The shared rows and this engine's rows.
      *
-     * @var list<array{name: string, commands: list<string>, short?: string}>
+     * @var list<FlagRow>
      */
     private array $rows;
 
+    /**
+     * What each command does, by name.
+     *
+     * @var array<string, string>
+     */
+    private array $commandHelp = [];
+
     private function __construct(string $path)
     {
-        /** @var array{commands: list<array{name: string, flags_of?: string}>, flags: list<array{name: string, commands: list<string>, short?: string}>, engine_flags: list<array{name: string, commands: list<string>, short?: string, engines: list<string>}>} $catalog */
+        /** @var array{commands: list<array{name: string, help: string, flags_of?: string}>, flags: list<FlagRow>, engine_flags: list<array{name: string, commands: list<string>, kind: string, help: string, help_for?: array<string, string>, values?: list<string>, short?: string, engines: list<string>}>} $catalog */
         $catalog = json_decode((string)file_get_contents($path), true, 64, JSON_THROW_ON_ERROR);
         $this->rows = $catalog['flags'];
         foreach ($catalog['engine_flags'] as $row) {
@@ -50,6 +60,7 @@ final class CliCatalog
         }
         foreach ($catalog['commands'] as $command) {
             $this->sources[$command['name']] = [$command['name'], $command['flags_of'] ?? $command['name']];
+            $this->commandHelp[$command['name']] = $command['help'];
         }
     }
 
@@ -74,6 +85,30 @@ final class CliCatalog
         }
 
         return $this->flagsByCommand[$command];
+    }
+
+    /**
+     * The rows of the flags `command` takes, without `--fix` on `fix`, which is that flag (C2-T-049).
+     *
+     * @return list<FlagRow>
+     */
+    public function rowsOf(string $command): array
+    {
+        $sources = $this->sources[$command] ?? [];
+
+        $rows = [];
+        foreach ($this->rows as $row) {
+            if ($row['name'] !== $command && array_intersect($sources, $row['commands']) !== []) {
+                $rows[] = $row;
+            }
+        }
+
+        return $rows;
+    }
+
+    public function helpOf(string $command): string
+    {
+        return $this->commandHelp[$command] ?? '';
     }
 
     /**
