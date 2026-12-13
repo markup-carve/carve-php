@@ -234,7 +234,6 @@ trait WriteLossAudit
         }
     }
 
-
     /**
      * @param string $source
      * @param array<string, mixed> $options
