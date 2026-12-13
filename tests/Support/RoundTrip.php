@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Support;
 
 use Closure;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Import\Alignments;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Inline\Chars;
@@ -699,6 +700,7 @@ final class RoundTrip
     private function fields(array $node): array
     {
         $type = $node['type'];
+        $node = $this->unwrittenFields($node);
         if ($type === 'list' && $node['spacing'] === 'loose' && count($node['children']) < 2) {
             $node['spacing'] = 'tight';
             $this->losses[] = 'C2-H-195 row 23 loose spacing of a list with one item';
@@ -740,6 +742,100 @@ final class RoundTrip
     }
 
     /**
+     * @param array<mixed> $node
+     *
+     * @return array<mixed>
+     */
+    private function unwrittenFields(array $node): array
+    {
+        if ($node['type'] === 'text') {
+            return $this->cleanText($node);
+        }
+        if ($node['type'] === 'paragraph' && ($node['role'] ?? null) === 'image' && !isset($node['caption'])) {
+            return $this->blockImageOwnership($node);
+        }
+
+        return $node['type'] === 'line_block' ? $this->optionalVerseBreaks($node) : $node;
+    }
+
+    /**
+     * @param array<mixed> $node
+     *
+     * @return array<mixed>
+     */
+    private function cleanText(array $node): array
+    {
+        $clean = Escape::clean($node['value']);
+        if ($clean !== $node['value']) {
+            $node['value'] = $clean;
+            $this->losses[] = 'C2-H-176 rejected HTML text character';
+        }
+
+        return $node;
+    }
+
+    /**
+     * @param array<mixed> $node
+     *
+     * @return array<mixed>
+     */
+    private function optionalVerseBreaks(array $node): array
+    {
+        foreach ($node['children'] as $index => $line) {
+            $last = count($line['children']) - 1;
+            if (
+                $index === count($node['children']) - 1 || ($node['children'][$index + 1]['children'] ?? null) === []
+                || ($line['children'][$last]['type'] ?? null) !== 'hard_break'
+            ) {
+                continue;
+            }
+            $before = $line['children'][$last - 1] ?? null;
+            if ($before !== null && ($before['type'] !== 'text' || !preg_match('/[ \t]$/', $before['value']))) {
+                array_pop($node['children'][$index]['children']);
+                $this->losses[] = 'C2-H-195 row 17 optional line ending break';
+            }
+        }
+
+        return $node;
+    }
+
+    /**
+     * C2-H-020 and C2-H-188: a bare image carries the paragraph's attributes and language in HTML, so their original
+     * owner cannot be recovered. Keep the merged values on the imported image, as ruled in carve-php#7168.
+     *
+     * @param array<mixed> $paragraph
+     *
+     * @return array<mixed>
+     */
+    private function blockImageOwnership(array $paragraph): array
+    {
+        foreach ($paragraph['children'] as $index => $child) {
+            if (($child['type'] ?? null) !== 'image') {
+                continue;
+            }
+            $attrs = self::mergedAttrs($paragraph['attrs'] ?? [], $child['attrs'] ?? []);
+            if ($attrs !== []) {
+                $paragraph['children'][$index]['attrs'] = $attrs;
+                if (isset($attrs['keyValues'])) {
+                    $paragraph['children'][$index] = $this->keys($paragraph['children'][$index]);
+                }
+            }
+            foreach (['lang', 'dir'] as $field) {
+                if (isset($paragraph[$field]) && !isset($child[$field])) {
+                    $paragraph['children'][$index][$field] = $paragraph[$field];
+                }
+                unset($paragraph[$field]);
+            }
+            unset($paragraph['attrs']);
+            $this->losses[] = 'C2-H-188 bare image attribute ownership';
+
+            break;
+        }
+
+        return $paragraph;
+    }
+
+    /**
      * C2-H-195 rows 7, 10, 12 and 16, and the table options a render reads (C2-H-152).
      *
      * @param array<mixed> $node
@@ -751,6 +847,12 @@ final class RoundTrip
         $pairs = [];
         foreach ($node['attrs']['keyValues'] as [$key, $value]) {
             $lower = strtolower($key);
+            if ($node['type'] === 'span' && in_array($lower, ['abbr', 'time'], true) && isset($pairs[$lower])) {
+                // C2-M-047 keeps an authored key alongside the semantic key derived from <abbr> or <time>.
+                $pairs[strtoupper($lower)] = [strtoupper($lower), $value];
+
+                continue;
+            }
             if (str_starts_with($lower, 'data-carve-')) {
                 $this->losses[] = 'C2-H-186 authored reserved name';
 
