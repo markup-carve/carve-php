@@ -242,13 +242,57 @@ final class MergeSourcePatchCasesTest extends TestCase
         if (isset($case['expectedStderrCategory'])) {
             $this->assertStringStartsWith('carve[' . $case['expectedStderrCategory'] . ']:', $stderr);
         }
-        if (in_array('--json', $case['args'], true)) {
+        if (array_key_exists('expectedStderr', $case)) {
+            $this->assertSame($case['expectedStderr'], $stderr);
+        }
+        if (isset($case['expectedStdoutPrefix'])) {
+            $this->assertStringStartsWith($case['expectedStdoutPrefix'], $stdout);
+        }
+        if (isset($case['expectedReadbackSource'])) {
+            $this->assertTrue(TreeEquality::equal(
+                json_decode(Carve::encodeTree(Carve::parse($case['expectedReadbackSource'])), true),
+                json_decode(Carve::encodeTree(Carve::parse($stdout)), true),
+            ));
+        }
+        if (in_array('--json', $case['args'], true) && $status !== 2) {
             $this->assertStringEndsWith("}\n", $stdout);
             $result = json_decode($stdout, true);
             $this->assertIsArray($result);
             $this->assertSame($status === 0 ? 'merged' : 'conflicted', $result['status']);
             $this->assertSame($status === 0, $result['tree'] !== null);
         }
+    }
+
+    /**
+     * C2-T-065 `--keep-layout` (carve#7676): OURS byte for byte when the merge leaves its tree alone, and the canonical
+     * output with one stderr line when no source patch exists.
+     */
+    public function testKeepLayoutKeepsOursAndFallsBackWithOneLine(): void
+    {
+        $dir = sys_get_temp_dir() . '/carve-merge-' . bin2hex(random_bytes(6));
+        mkdir($dir);
+        $files = [
+            'b.crv' => "|= A |\n|  x  |\n\na\n",
+            'o.crv' => "|= A |\n|  x  |\n\nb\r\n",
+            'h.crv' => "# H\n\n> q\n\na\n",
+            't.crv' => "---\n\n> q\n\na\n",
+        ];
+        foreach ($files as $name => $content) {
+            file_put_contents($dir . '/' . $name, $content);
+        }
+        try {
+            $kept = self::call(['merge', '--keep-layout', $dir . '/b.crv', $dir . '/o.crv', $dir . '/b.crv']);
+            $plain = self::call(['merge', $dir . '/h.crv', $dir . '/h.crv', $dir . '/t.crv']);
+            $fallback = self::call(['merge', '--keep-layout', $dir . '/h.crv', $dir . '/h.crv', $dir . '/t.crv']);
+        } finally {
+            foreach (array_keys($files) as $name) {
+                unlink($dir . '/' . $name);
+            }
+            rmdir($dir);
+        }
+        $this->assertSame([0, $files['o.crv'], ''], $kept);
+        $this->assertSame([0, $plain[1]], [$fallback[0], $fallback[1]]);
+        $this->assertMatchesRegularExpression('/^carve: merge --keep-layout wrote canonical output[^\n]*\n$/', $fallback[2]);
     }
 
     public function testVersionWinsOverTheMergeCommand(): void
