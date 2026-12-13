@@ -8,7 +8,6 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Block\TypedFrameBuilder;
 use MarkupCarve\Carve\Block\TypedLeafFactory;
-use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -54,20 +53,7 @@ final class TypedResolver
      */
     private array $scopes = [];
 
-    /**
-     * @var array<string, string>
-     */
-    private array $headingKeys = [];
-
-    /**
-     * @var array<string, string>
-     */
-    private array $xrefIds = [];
-
-    /**
-     * @var array<string, string>
-     */
-    private array $plainKeys = [];
+    private ReferenceTargets $referenceTargets;
 
     /**
      * @var array<int, list<\MarkupCarve\Carve\Resolve\TypedContent>>
@@ -98,6 +84,7 @@ final class TypedResolver
     ) {
         $this->ids = new GeneratedIds();
         $this->footnoteNumbers = new FootnoteNumbers();
+        $this->referenceTargets = new ReferenceTargets();
     }
 
     public function resolve(TypedFrameBuilder $root): void
@@ -152,7 +139,7 @@ final class TypedResolver
         if ($collector->numbered) {
             $captions = new TypedCaptions($this->byOwner, $this->symbols, $this->quotes);
             $captions->number($bodyBlocks, $this->noteBlocksInOrder());
-            $this->xrefIds += $captions->xrefIds;
+            $this->referenceTargets->addIds($captions->xrefIds);
         }
         foreach ($all as $content) {
             $this->references($content->refs, $content->scope ?? $this->definitions);
@@ -281,11 +268,7 @@ final class TypedResolver
             if ($id === null) {
                 continue;
             }
-            $plain = Resolver::nfc(Chars::fold($this->plain($content->nodes)));
-            if ($plain !== '') {
-                $this->headingKeys[$plain] ??= $id;
-            }
-            $this->xrefIds[Resolver::nfc($id)] ??= $id;
+            $this->referenceTargets->heading($this->plain($content->nodes), $id);
         }
     }
 
@@ -320,21 +303,24 @@ final class TypedResolver
         // C2-A-115, C2-A-135: the target (an image's source) and tooltip of a reference use are result fields.
         $node->href = $definition?->href;
         $node->tooltip = $definition?->tooltip;
-        if ($definition !== null || $node->kind === NodeType::Image || $node->refForm === 'shortcut' || $this->headingKeys === []) {
+        if (
+            $definition !== null || $node->kind === NodeType::Image || $node->refForm === 'shortcut'
+            || !$this->referenceTargets->hasHeadings()
+        ) {
             return;
         }
-        $plain = $this->plainKeys[$key] ??= Resolver::nfc(Chars::fold($this->plain(
-            InlineRunner::builders($key, [0, strlen($key)], new InlineContext()),
-        )));
-        if ($plain !== '' && isset($this->headingKeys[$plain])) {
-            $node->href = '#' . $this->headingKeys[$plain];
+        $plain = $this->referenceTargets->cachedPlain($key);
+        if ($plain === null) {
+            $plain = $this->referenceTargets->rememberPlain($key, $this->plain(
+                InlineRunner::builders($key, [0, strlen($key)], new InlineContext()),
+            ));
         }
+        $node->href = $this->referenceTargets->headingHref($plain);
     }
 
     private function xref(InlineBuilder $node, string $key): void
     {
-        $target = $this->xrefIds[Resolver::nfc($key)] ?? null;
-        $node->href = $target === null ? null : '#' . $target;
+        $node->href = $this->referenceTargets->xrefHref($key);
     }
 
     private function abbreviation(InlineBuilder $node, string $key, TypedDefinitions $scope): void

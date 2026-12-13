@@ -12,7 +12,6 @@ use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\Message;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Extension\ClaimedFence;
-use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Node;
@@ -118,26 +117,9 @@ final class Resolver
      */
     public array $taken = [];
 
-    /**
-     * C2-I-084: the id of the first heading whose folded plain text is the key.
-     *
-     * @var array<string, string>
-     */
-    private array $headingKeys = [];
-
-    /**
-     * @var array<string, string>
-     */
-    private array $plainKeys = [];
+    private ReferenceTargets $referenceTargets;
 
     private GeneratedIds $ids;
-
-    /**
-     * Ids a cross-reference resolves against (C2-H-095).
-     *
-     * @var array<string, string>
-     */
-    private array $xrefIds = [];
 
     /**
      * @var array<string, int>
@@ -270,6 +252,7 @@ final class Resolver
         $this->walkView = new WalkView($o->rendered);
         $this->ids = new GeneratedIds();
         $this->footnoteNumbers = new FootnoteNumbers();
+        $this->referenceTargets = new ReferenceTargets();
     }
 
     /**
@@ -977,11 +960,7 @@ final class Resolver
             $node = $this->nodes[$list[$h]];
             $id = self::idOf($node);
             if ($id !== null) {
-                $plain = self::nfc(Chars::fold(PlainText::of($node->children ?? [], quotes: $this->o->textQuotes())));
-                if ($plain !== '') {
-                    $this->headingKeys[$plain] ??= $id;
-                }
-                $this->xrefIds[self::nfc($id)] ??= $id;
+                $this->referenceTargets->heading(PlainText::of($node->children ?? [], quotes: $this->o->textQuotes()), $id);
             }
         }
     }
@@ -1048,7 +1027,7 @@ final class Resolver
                         $mark[0]->f['n'] = $this->next(self::labelKey($mark[1], $this->o->symbols, $this->o->textQuotes()));
                         $id = $node->kind === NodeType::IncludeNode ? null : self::idOf($node);
                         if ($id !== null) {
-                            $this->xrefIds[self::nfc($id)] ??= $id;
+                            $this->referenceTargets->id($id);
                         }
                     }
                     if ($this->end[$i] > $ownedUntil) {
@@ -1084,7 +1063,7 @@ final class Resolver
                 if ($numbered) {
                     $id = self::idOf($child);
                     if ($id !== null) {
-                        $this->xrefIds[self::nfc($id)] ??= $id;
+                        $this->referenceTargets->id($id);
                     }
                 }
             }
@@ -1207,9 +1186,9 @@ final class Resolver
 
     private function xref(Node $node, string $key): void
     {
-        $target = $this->xrefIds[self::nfc($key)] ?? null;
-        if ($target !== null) {
-            $node->f['href'] = '#' . $target;
+        $href = $this->referenceTargets->xrefHref($key);
+        if ($href !== null) {
+            $node->f['href'] = $href;
         } elseif ($this->o->fragmentTargets === null) {
             // A diff fragment lacks the target its view resolved the reference to, and keeps the view's destination.
             unset($node->f['href']);
@@ -1250,15 +1229,18 @@ final class Resolver
     private function headingHref(Node $node, string $key): ?string
     {
         // The key is read only to meet a heading id; without headings a long key costs its parse for nothing.
-        if ($node->kind === NodeType::Image || ($node->f['refForm'] ?? null) === 'shortcut' || $this->headingKeys === []) {
+        if ($node->kind === NodeType::Image || ($node->f['refForm'] ?? null) === 'shortcut' || !$this->referenceTargets->hasHeadings()) {
             return null;
         }
-        $plain = $this->plainKeys[$key] ??= self::nfc(Chars::fold(PlainText::of(
-            InlineRunner::parse($key, [0, strlen($key)], new InlineContext()),
-            quotes: $this->o->textQuotes(),
-        )));
+        $plain = $this->referenceTargets->cachedPlain($key);
+        if ($plain === null) {
+            $plain = $this->referenceTargets->rememberPlain($key, PlainText::of(
+                InlineRunner::parse($key, [0, strlen($key)], new InlineContext()),
+                quotes: $this->o->textQuotes(),
+            ));
+        }
 
-        return $plain !== '' && isset($this->headingKeys[$plain]) ? '#' . $this->headingKeys[$plain] : null;
+        return $this->referenceTargets->headingHref($plain);
     }
 
     private function definition(Node $node, string $key, string $kind): ?Node
