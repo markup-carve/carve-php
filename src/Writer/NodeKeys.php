@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use UnitEnum;
+use WeakMap;
 
 /**
  * Memo keys of AST nodes: the content of a subtree without node positions, which the writer does not read on the tree
@@ -17,6 +19,18 @@ use UnitEnum;
  */
 final class NodeKeys
 {
+    /**
+     * The final key of a readonly document used in more than one memo lookup.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, string>
+     */
+    private WeakMap $documents;
+
+    public function __construct()
+    {
+        $this->documents = new WeakMap();
+    }
+
     /**
      * @var string
      */
@@ -43,7 +57,7 @@ final class NodeKeys
     public function of(object $object): string
     {
         try {
-            return $this->cached($object);
+            return $object instanceof Document ? $this->documentKey($object) : $this->cached($object);
         } finally {
             $this->keys = [];
         }
@@ -74,10 +88,21 @@ final class NodeKeys
     {
         $out = [];
         foreach ($inputs as $at => $item) {
-            $out[$at] = $item instanceof Node ? [self::KEYED, $this->cached($item)] : (is_array($item) ? $this->replaced($item) : $item);
+            $out[$at] = $item instanceof Node
+                ? [self::KEYED, $item instanceof Document ? $this->documentKey($item) : $this->cached($item)]
+                : (is_array($item) ? $this->replaced($item) : $item);
         }
 
         return $out;
+    }
+
+    private function documentKey(Document $document): string
+    {
+        if (isset($this->documents[$document])) {
+            return $this->documents[$document];
+        }
+
+        return $this->documents[$document] = $this->cached($document);
     }
 
     private function cached(object $object): string
