@@ -924,7 +924,7 @@ final class RoundTrip
             if ($lower !== $key) {
                 $this->losses[] = 'C2-H-195 row 12 case of an attribute name';
             }
-            if ($lower === 'lang' && !isset($node['lang'])) {
+            if ($lower === 'lang' && $node['type'] !== 'link_reference_definition' && !isset($node['lang'])) {
                 $node['lang'] = $value;
                 $this->losses[] = 'C2-H-195 row 10 authored key lang';
 
