@@ -22,12 +22,12 @@ final class DocumentAssembly
     public array $open = [];
 
     /**
-     * @var list<\MarkupCarve\Carve\Html\Node>
+     * @var list<\MarkupCarve\Carve\Node>
      */
     public array $abbreviations = [];
 
     /**
-     * @var list<\MarkupCarve\Carve\Html\Node>
+     * @var list<\MarkupCarve\Carve\Node>
      */
     public array $snippets = [];
 
