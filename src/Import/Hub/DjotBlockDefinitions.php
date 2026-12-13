@@ -191,7 +191,8 @@ trait DjotBlockDefinitions
         if ($outer === null || $outer['type'] === ListBlock::TYPE_DEFINITION) {
             return null;
         }
-        if (preg_match('/:[ \t]+(?:[-+*]|[0-9]+[.)])[ \t]/', $opener) === 1) {
+        $description = preg_match('/^:[ \t]+(.+)$/', $outer['content'], $inline) === 1 ? $inline[1] : '';
+        if ($this->djotLists->parseListItemMarker($description) !== null) {
             return null;
         }
         $contentColumn = strlen($opener) - strlen($outer['content']);

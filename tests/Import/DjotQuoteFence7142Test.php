@@ -140,6 +140,10 @@ final class DjotQuoteFence7142Test extends TestCase
                 "1. : x\n : y\n\n    :::\n    - fake\n    :::\n\n    - a\n   - b\n",
                 ". :: x\n  : %%\n  :: y\n  : :::\n    - fake\n    :::\n\n    - a\n\n  - b\n",
             ],
+            'alphabetic inline list stays in its definition' => [
+                "1. : a. a\n\n  - s\n",
+                ". :: %%\n  : a. a\n\n  - s\n",
+            ],
         ];
     }
 
