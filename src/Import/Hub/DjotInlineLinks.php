@@ -20,12 +20,17 @@ trait DjotInlineLinks
      */
     private string $altKey = '';
 
+    private string $altSource = '';
+
     protected function parseImage(string $text, int $pos): ?array
     {
         // djot.js reads `[^label]` as a footnote reference before an image can open on it, so `!` stays text.
         if (self::noteRefEnd($text, $pos + 1) !== null) {
             return null;
         }
+        $previousSource = $this->altSource;
+        $end = $this->findBalancedBracketEnd($text, $pos + 1);
+        $this->altSource = $end === null ? $text : substr($text, $pos + 2, $end - $pos - 2);
         $this->imageDepth++;
         try {
             $result = parent::parseImage($text, $pos);
@@ -46,6 +51,7 @@ trait DjotInlineLinks
             return $result;
         } finally {
             $this->imageDepth--;
+            $this->altSource = $previousSource;
         }
     }
 
