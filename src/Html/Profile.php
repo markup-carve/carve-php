@@ -688,9 +688,7 @@ final class Profile
      */
     private static function level(Node $heading): int
     {
-        $level = $heading->f['level'] ?? null;
-
-        return is_int($level) ? $level : 1;
+        return $heading->level() ?? 1;
     }
 
     /**

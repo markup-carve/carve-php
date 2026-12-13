@@ -186,6 +186,13 @@ final class Node
         return $caption instanceof self ? $caption : null;
     }
 
+    public function level(): ?int
+    {
+        $level = $this->f['level'] ?? null;
+
+        return is_int($level) ? $level : null;
+    }
+
     /**
      * @param string $type
      * @param int $start

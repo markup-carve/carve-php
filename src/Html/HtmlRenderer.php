@@ -376,7 +376,7 @@ final class HtmlRenderer
      */
     private function openHeadingSection(Node $child, array &$open, array &$out): void
     {
-        $level = is_int($child->f['level'] ?? null) ? $child->f['level'] : 1;
+        $level = $child->level() ?? 1;
         while ($open !== [] && end($open) >= $level) {
             array_pop($open);
             $out[] = $this->state->pad(count($open)) . '</section>';

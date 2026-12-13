@@ -34,7 +34,7 @@ final class Shift
     {
         foreach ($nodes as $node) {
             if ($node->kind === NodeType::Heading) {
-                $context = is_int($node->f['level'] ?? null) ? $node->f['level'] : $context;
+                $context = $node->level() ?? $context;
 
                 continue;
             }
@@ -67,8 +67,9 @@ final class Shift
         $stack = $nodes;
         while ($stack !== []) {
             $node = array_pop($stack);
-            if ($node->kind === NodeType::Heading && is_int($node->f['level'] ?? null)) {
-                $minimum = min($minimum ?? 7, $node->f['level']);
+            $level = $node->level();
+            if ($node->kind === NodeType::Heading && $level !== null) {
+                $minimum = min($minimum ?? 7, $level);
             }
             foreach ($node->children ?? [] as $child) {
                 $stack[] = $child;
@@ -90,8 +91,9 @@ final class Shift
         $stack = $nodes;
         while ($stack !== []) {
             $node = array_pop($stack);
-            if ($node->kind === NodeType::Heading && is_int($node->f['level'] ?? null)) {
-                $value = $node->f['level'] + $amount;
+            $level = $node->level();
+            if ($node->kind === NodeType::Heading && $level !== null) {
+                $value = $level + $amount;
                 $node->f['level'] = max(1, min(6, $value));
                 if ($node->f['level'] !== $value) {
                     $slots = ['text' => PlainText::of($node->children ?? []), 'level' => $node->f['level']];

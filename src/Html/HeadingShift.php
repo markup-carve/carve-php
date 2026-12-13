@@ -46,8 +46,9 @@ final class HeadingShift
                 continue;
             }
             $seen->offsetSet($node);
-            if ($node->type === 'heading' && is_int($node->f['level'] ?? null)) {
-                $node->f['level'] += $shift;
+            $level = $node->level();
+            if ($node->type === 'heading' && $level !== null) {
+                $node->f['level'] = $level + $shift;
                 if ($firstAbove === null && $node->f['level'] > 6) {
                     $firstAbove = $node;
                 }
@@ -78,7 +79,7 @@ final class HeadingShift
                 continue;
             }
             $seen->offsetSet($node);
-            if ($node->type === 'heading' && is_int($node->f['level'] ?? null) && $node->f['level'] > 6) {
+            if ($node->type === 'heading' && ($node->level() ?? 0) > 6) {
                 return $node;
             }
             foreach (array_reverse(Walk::kids($node, $walkView)) as $child) {
