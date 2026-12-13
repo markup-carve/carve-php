@@ -29,6 +29,7 @@ final class MarkdownReadsBack7435Test extends TestCase
             'backslash before a letter' => ["[a](foo\\bar)\n", "[a](foo\\bar)\n"],
             'backslash before an underscore' => ["[a](a\\_b)\n", "[a](a\\\\_b)\n"],
             'comment before a paragraph' => ["- %% c\n  para\n- %% d\n  more\n", "- para\n- more\n"],
+            'include first' => ["- {{ a.crv }}\n  ```\n  x\n  ```\n  para\n", "- {{ a.crv }}\n  ```\n  x\n  ```\n  para\n"],
             'comment before code' => ["- %% c\n  ```\n  code\n  ```\n  para\n", "- ```\n  code\n  ```\n\n  para\n"],
             'paragraph after code' => ["1. ```\n   foo\n   ```\n\n   bar\n", "1. ```\n   foo\n   ```\n\n   bar\n"],
             'first paragraph stays tight' => ["- foo\n\n  ```\n  bar\n  ```\n", "- foo\n  ```\n  bar\n  ```\n"],

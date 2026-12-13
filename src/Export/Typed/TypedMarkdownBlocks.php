@@ -376,8 +376,12 @@ trait TypedMarkdownBlocks
             if (!$item instanceof ListItem) {
                 return false;
             }
-            $first = array_find($item->children, static fn (BlockContent $block): bool => !$block instanceof Comment);
-            if ($first instanceof Paragraph) {
+            $first = null;
+            foreach ($item->children as $block) {
+                $first ??= $block instanceof Comment ? null : $block;
+            }
+            // An unresolved include renders bare like a tight paragraph.
+            if ($first instanceof Paragraph || $first instanceof IncludeNode) {
                 return false;
             }
             foreach ($item->children as $block) {
