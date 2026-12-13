@@ -32,8 +32,6 @@ trait WriteStructuralRecovery
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout A layout record (`source-layout.md`).
      * @param array<string, mixed> $options
      * @param bool $readsSupplied False for the importer's own trees.
-     *
-     * @throws \InvalidArgumentException
      */
     public function writeWithDiagnostics(
         Node|array $tree,
