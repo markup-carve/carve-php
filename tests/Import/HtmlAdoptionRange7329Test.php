@@ -140,6 +140,12 @@ final class HtmlAdoptionRange7329Test extends TestCase
         self::assertSame([115, 118], [$text->sourceStart, $text->sourceEnd]);
     }
 
+    public function testIgnoredEndTagBetweenFosteredTextSegments(): void
+    {
+        $result = Carve::importDocument('<table><tr><i onclick=x>x<td>n</td>y</foo>z');
+        self::assertSame([['i', 11, 25], ['i', 11, 43]], $this->attributes($result->diagnostics));
+    }
+
     public function testHtmlContextCdataOpenerIsBogusComment(): void
     {
         foreach (

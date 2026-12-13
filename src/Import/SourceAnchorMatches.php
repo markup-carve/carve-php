@@ -393,7 +393,7 @@ final class SourceAnchorMatches
         if ($text === '') {
             return null;
         }
-        $this->fosteredIndex ??= SourceLocations::textTokenIndex($html, true);
+        $this->fosteredIndex ??= SourceLocations::textTokenIndex($html, true, $this->rawStarts);
         $ranges = $this->fosteredIndex['byText'][$text]['ranges'] ?? [];
         $left = 0;
         $right = count($ranges);
@@ -406,6 +406,10 @@ final class SourceAnchorMatches
             }
         }
         $range = $ranges[$left] ?? null;
+        if ($range === null) {
+            $entry = $this->fosteredIndex['all'];
+            $range = SourceLocations::mergedTextRange($text, $after, $entry);
+        }
 
         return $range !== null && $range[1] <= $limit ? $range[1] : null;
     }

@@ -367,7 +367,7 @@ final class SourceLocations
      *
      * @return array{int, int}|null
      */
-    private static function mergedTextRange(string $text, int $after, array &$entry): ?array
+    public static function mergedTextRange(string $text, int $after, array &$entry): ?array
     {
         $start = null;
         $end = null;
