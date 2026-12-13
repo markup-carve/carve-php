@@ -18,19 +18,19 @@ final class BlockListScans
     private const LISTS = 8;
 
     /**
-     * @var list<array{array<mixed>, list<array{string, string, string}>}>
+     * @var list<array{array<int, \MarkupCarve\Carve\Ast\Node>, list<array{string, string, string}>}>
      */
     private array $losses = [];
 
     /**
-     * @var list<array{array<mixed>, array{array<string, string>, array<string, true>}}>
+     * @var list<array{array<int, \MarkupCarve\Carve\Ast\Node>, array{array<string, string>, array<string, true>}}>
      */
     private array $definitions = [];
 
     /**
      * The `FieldLossScan` losses of `children`, null where they are not known yet.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      *
      * @return list<array{string, string, string}>|null
      */
@@ -46,7 +46,7 @@ final class BlockListScans
     }
 
     /**
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param list<array{string, string, string}> $losses The path, node type and field of each loss, in scan order.
      */
     public function rememberLosses(array $children, array $losses): void
@@ -60,7 +60,7 @@ final class BlockListScans
     /**
      * The abbreviation expansions and link reference keys `children` defines, null where they are not known yet.
      *
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      *
      * @return array{array<string, string>, array<string, true>}|null
      */
@@ -76,7 +76,7 @@ final class BlockListScans
     }
 
     /**
-     * @param array<mixed> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param array{array<string, string>, array<string, true>} $definitions
      *
      * @return array{array<string, string>, array<string, true>}
