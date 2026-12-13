@@ -435,6 +435,16 @@ final class ReferenceAttrs
             return null;
         }
 
-        return new DefinitionAttrs($value, $parts->id, $parts->classes, $parts->pairs, $parts->lang);
+        $pairs = [];
+        $lang = $parts->lang;
+        foreach ($parts->pairs as [$name, $field]) {
+            if ($name === 'lang' && $lang === null && preg_match('/^(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?$/D', $field) === 1) {
+                $lang = $field;
+            } else {
+                $pairs[] = [$name, $field];
+            }
+        }
+
+        return new DefinitionAttrs($value, $parts->id, $parts->classes, $pairs, $lang);
     }
 }

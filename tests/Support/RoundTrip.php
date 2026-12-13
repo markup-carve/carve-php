@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Import\Alignments;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeEquality;
+use Normalizer;
 
 /**
  * The round trip of C2-H-188: render with `roundtrip`, import with `rawHtml` on (C2-M-090), compare with the parsed tree
@@ -714,9 +715,11 @@ final class RoundTrip
         if ($type === 'table' && ($node['children'][0]['type'] ?? '') === 'table_head') {
             $node = $this->headAligns($node);
         }
+        $node = $type === 'table' ? $this->rowHeaders($node) : $node;
         if ($type === 'table' && !str_contains((string)json_encode($node), 'span"')) {
             $node = $this->resolvedAligns($node);
         }
+        $node = $type === 'xref' ? $this->xrefKey($node) : $node;
         if ($type === 'div' && in_array($node['attrs']['classes'][0] ?? '', self::DIRECTIVE_KINDS, true)) {
             $this->losses[] = 'C2-H-195 row 8 div with a directive class';
             $node['type'] = 'directive';
@@ -736,6 +739,51 @@ final class RoundTrip
         ) {
             $node['role'] = 'math';
             $this->losses[] = 'C2-H-195 row 11 display math paragraph without a role';
+        }
+
+        return $node;
+    }
+
+    /**
+     * The table's row-header column count becomes the HTML cell kind.
+     *
+     * @param array<mixed> $table
+     *
+     * @return array<mixed>
+     */
+    private function rowHeaders(array $table): array
+    {
+        foreach ($table['children'] as $g => $group) {
+            if ($group['type'] !== 'table_body') {
+                continue;
+            }
+            foreach ($group['children'] as $r => $row) {
+                foreach ($row['children'] as $c => $cell) {
+                    if ($c < ($group['rowHeadColumns'] ?? 0)) {
+                        $table['children'][$g]['children'][$r]['children'][$c]['header'] = true;
+                    }
+                }
+            }
+            if (isset($table['children'][$g]['rowHeadColumns'])) {
+                unset($table['children'][$g]['rowHeadColumns']);
+                $this->losses[] = 'C2-H-188 table row-header option encoded as cell kind';
+            }
+        }
+
+        return $table;
+    }
+
+    /**
+     * @param array<mixed> $node
+     *
+     * @return array<mixed>
+     */
+    private function xrefKey(array $node): array
+    {
+        $normalized = Normalizer::normalize($node['key'], Normalizer::FORM_C);
+        if ($normalized !== false && $normalized !== $node['key']) {
+            $node['key'] = $normalized;
+            $this->losses[] = 'C2-H-195 row 19 normalized cross-reference key';
         }
 
         return $node;
@@ -876,6 +924,11 @@ final class RoundTrip
 
                 continue;
             }
+            if ($node['type'] === 'table_cell' && in_array($lower, ['rowspan', 'colspan', 'scope', 'headers'], true)) {
+                $this->losses[] = 'C2-H-188 authored cell key shadowed by HTML structure';
+
+                continue;
+            }
             if ($node['type'] === 'link' && $lower === 'title' && !isset($node['tooltip'])) {
                 $node['tooltip'] = $value;
                 $this->losses[] = 'C2-H-195 row 16 structural attribute key';
@@ -900,12 +953,14 @@ final class RoundTrip
     private function headAligns(array $table): array
     {
         foreach ($table['columns'] as $c => $column) {
-            if (!isset($column['align'])) {
-                continue;
+            foreach (['align', 'valign'] as $axis) {
+                if (!isset($column[$axis])) {
+                    continue;
+                }
+                $this->losses[] = 'C2-H-195 row 7 column alignment with a head row';
+                unset($table['columns'][$c][$axis]);
+                $table['children'][0]['children'][0]['children'][$c][$axis] ??= $column[$axis];
             }
-            $this->losses[] = 'C2-H-195 row 7 column alignment with a head row';
-            unset($table['columns'][$c]['align']);
-            $table['children'][0]['children'][0]['children'][$c]['align'] ??= $column['align'];
         }
 
         return $table;
@@ -927,15 +982,20 @@ final class RoundTrip
             $inHead = $group['type'] === 'table_head';
             foreach ($group['children'] as $r => $row) {
                 foreach ($row['children'] as $c => $cell) {
-                    $align = $cell['align'] ?? ($inHead ? null : $head[$c] ?? null) ?? $table['columns'][$c]['align'] ?? null;
-                    if ($align !== null) {
-                        $table['children'][$g]['children'][$r]['children'][$c]['align'] = $align;
+                    foreach (['align', 'valign'] as $axis) {
+                        $align = $cell[$axis] ?? ($inHead ? null : $head[$axis][$c] ?? null)
+                            ?? $table['columns'][$c][$axis] ?? null;
+                        if ($align !== null) {
+                            $table['children'][$g]['children'][$r]['children'][$c][$axis] = $align;
+                        }
                     }
+                    $table['children'][$g]['children'][$r]['children'][$c] =
+                        self::styledCell($table['children'][$g]['children'][$r]['children'][$c], $cell);
                 }
             }
         }
         foreach ($table['columns'] as $c => $column) {
-            unset($table['columns'][$c]['align']);
+            unset($table['columns'][$c]['align'], $table['columns'][$c]['valign']);
         }
         $resolved = Alignments::resolve($table);
         if ($resolved !== $original) {
@@ -943,6 +1003,35 @@ final class RoundTrip
         }
 
         return $resolved;
+    }
+
+    /**
+     * The renderer joins structural alignment declarations to an authored style value.
+     *
+     * @param array<mixed> $projected
+     * @param array<mixed> $source
+     *
+     * @return array<mixed>
+     */
+    private static function styledCell(array $projected, array $source): array
+    {
+        foreach ($projected['attrs']['keyValues'] ?? [] as $k => [$name, $value]) {
+            if ($name !== 'style') {
+                continue;
+            }
+            $declarations = [];
+            foreach (['align' => 'text-align', 'valign' => 'vertical-align'] as $axis => $property) {
+                if (isset($source[$axis])) {
+                    $declarations[] = $property . ': ' . $source[$axis] . ';';
+                    unset($projected[$axis]);
+                }
+            }
+            if ($declarations !== []) {
+                $projected['attrs']['keyValues'][$k][1] = rtrim($value) . ' ' . implode(' ', $declarations);
+            }
+        }
+
+        return $projected;
     }
 
     /**
@@ -958,7 +1047,9 @@ final class RoundTrip
         foreach ($table['children'] as $group) {
             foreach ($group['type'] === 'table_head' ? $group['children'] : [] as $row) {
                 foreach ($row['children'] as $c => $cell) {
-                    $head[$c] ??= $cell['align'] ?? null;
+                    foreach (['align', 'valign'] as $axis) {
+                        $head[$axis][$c] ??= $cell[$axis] ?? null;
+                    }
                 }
             }
         }
