@@ -3205,6 +3205,16 @@ Class. Thrown under `strictLosses` when an export lost something. `diagnostics` 
 
 Fields: `array $diagnostics`, `int $suppressedDiagnostics`.
 
+### `MarkupCarve\Carve\Export\ExportLossCode`
+
+Enum. The loss codes only the Markdown, plain-text and ANSI exports report; they are outside the catalog (C2-W-106), and `allowLosses` takes them for an export only.
+
+Fields: `string $name`, `string $value`.
+
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+
 ### `MarkupCarve\Carve\Export\FenceMarker`
 
 Enum. The character of a code fence that `Carve::safeCodeFence()` builds.

@@ -6261,6 +6261,41 @@
             "readonly MarkupCarve\\Carve\\Export\\ExportTarget $target"
         ]
     },
+    "MarkupCarve\\Carve\\Export\\ExportLossCode": {
+        "kind": "enum",
+        "modifiers": [
+            "final"
+        ],
+        "parent": null,
+        "interfaces": [
+            "BackedEnum",
+            "UnitEnum"
+        ],
+        "traits": [],
+        "backing": "string",
+        "constants": [
+            "case EditorialCommentFlattened = \"editorial-comment-flattened\"",
+            "case FenceTitleDropped = \"fence-title-dropped\"",
+            "case ListStyleDropped = \"list-style-dropped\"",
+            "case MarkdownAttributesDropped = \"markdown-attributes-dropped\"",
+            "case MarkdownCaptionFlattened = \"markdown-caption-flattened\"",
+            "case MarkdownContainerFlattened = \"markdown-container-flattened\"",
+            "case RawHtmlEscaped = \"raw-html-escaped\"",
+            "case RubyFlattened = \"ruby-flattened\"",
+            "case TableHeaderCellDemoted = \"table-header-cell-demoted\"",
+            "case TableHeaderRowDemoted = \"table-header-row-demoted\"",
+            "case TableSpanFlattened = \"table-span-flattened\""
+        ],
+        "methods": [
+            "static cases(): array",
+            "static from(string|int $value): static",
+            "static tryFrom(string|int $value): ?static"
+        ],
+        "properties": [
+            "readonly string $name",
+            "readonly string $value"
+        ]
+    },
     "MarkupCarve\\Carve\\Export\\ExportResult": {
         "kind": "class",
         "modifiers": [

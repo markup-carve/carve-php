@@ -19,7 +19,7 @@ final class ExportOptionNames
      *
      * @var array<string>
      */
-    private const OPTIONS = ['smartTypography', 'strictLosses', 'maxLosses', 'urlPolicy', 'extensions', 'profile'];
+    private const OPTIONS = ['smartTypography', 'strictLosses', 'allowLosses', 'maxLosses', 'urlPolicy', 'extensions', 'profile'];
 
     /**
      * @param string $target

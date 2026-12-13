@@ -44,17 +44,6 @@ use MarkupCarve\Carve\Snippet\Placement;
 final class Exporter
 {
     /**
-     * The loss codes only the exports report, beside the render-loss codes of the catalog they share with HTML.
-     *
-     * @var array<string>
-     */
-    public const LOSS_CODES = [
-        'markdown-container-flattened', 'markdown-caption-flattened', 'markdown-attributes-dropped', 'fence-title-dropped',
-        'raw-html-escaped', 'table-header-row-demoted', 'table-header-cell-demoted', 'list-style-dropped', 'table-span-flattened',
-        'ruby-flattened', 'editorial-comment-flattened',
-    ];
-
-    /**
      * The plain text of the inline types whose text is one field behind a prefix.
      *
      * @var array<string, array{0: string, 1: string}>

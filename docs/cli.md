@@ -42,7 +42,8 @@ its clauses, a fix hint and up to eight `line:column` positions (C2-T-062). It d
 cannot be combined with `--json` or `--fix`. Every switch `--NAME` also takes the form `--no-NAME`, which turns it off (`--no-sections`, `--no-smart-typography`,
 `--no-raw-html`); the last of the two wins. Common flags: `--json`, `--includes`/`--no-includes`, `--include-root=DIR`, `--rules=JSON`, `--platforms=JSON`,
 `--option=NAME=JSON`. `render` also takes `--soft-break newline|space|br` and `--heading-shift N` (also with `--to markdown`); `render` and `import` take `--allow-loss CODE`
-(repeatable) and `--max-render-losses N`. `lint` also takes `--heading-ids=off|keep-case|lower|ascii|ascii-lower|ascii-strict|ascii-strict-lower`
+(repeatable) and `--max-render-losses N`. With `--to markdown`, `plain` or `ansi`, `--allow-loss` also takes the export's own
+loss codes, such as `list-style-dropped` and `table-span-flattened`; `--to html` and `import` refuse them. `lint` also takes `--heading-ids=off|keep-case|lower|ascii|ascii-lower|ascii-strict|ascii-strict-lower`
 and `--upgrade`, which turns on the notices about text that 0.1 or Djot read differently (an indented line under a
 heading, a bare `_x_`, `~x~` or `=x=` pair, a 0.1 cell alignment prefix, a GFM separator row, a `---` break, a Djot
 spelling, and the other rows whose catalog default is `upgrade`). They are off for a 0.2 document and on for one whose

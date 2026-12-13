@@ -96,6 +96,10 @@ final class TypedExportLosses
                 $paths->addAll($this->paths($authored));
             }
             foreach ($this->losses as [$code, $severity, $message, $node]) {
+                // C2-H-204: an allowed loss is left out of the record.
+                if (isset($options->allowLosses[$code])) {
+                    continue;
+                }
                 $pos = $node !== null && property_exists($node, 'pos') ? $node->pos : null;
                 $pos = $pos instanceof Position ? $pos : null;
                 $diagnostics[] = new Diagnostic(

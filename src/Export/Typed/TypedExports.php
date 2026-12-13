@@ -29,10 +29,8 @@ final class TypedExports
      */
     public function text(Document $tree, ?TypedOptions $options, ExportTarget $target, bool $colors = true): ExportResult
     {
-        $selected = (new OptionsConverter($options))->toSelectedArray();
-        (new ExportOptionNames())->check($target->value, array_keys($selected));
         $origin = TypedSources::origin($tree);
-        $o = Options::from($selected);
+        $o = $this->engineOptions($options, $target->value);
         $this->checkLength($origin?->source, $o);
         $direct = $origin === null && $target === ExportTarget::Plain && (new TypedPlainView())->canRead($tree);
         $view = $origin === null && !$direct ? new TypedResolvedView($tree, $o, TypedSources::resolvedHeadingIds($tree)) : null;
@@ -57,14 +55,31 @@ final class TypedExports
      */
     public function markdown(Document $tree, ?TypedOptions $options): ExportResult
     {
-        $selected = (new OptionsConverter($options))->toSelectedArray();
-        (new ExportOptionNames())->check('markdown', array_values(array_diff(array_keys($selected), ['roundtrip'])));
         // The generated options hold the definitions of a provider in `extensions` already.
-        $o = Options::from($selected);
+        $o = $this->engineOptions($options, 'markdown');
         $origin = TypedSources::origin($tree);
         $this->checkLength($origin?->source, $o);
 
         return (new TypedMarkdownExport($o))->export($tree, $origin);
+    }
+
+    /**
+     * The engine options of an export of `$target`. Its `allowLosses` also takes the export's own loss codes, which
+     * the typed options have checked already (carve-php#7425).
+     */
+    private function engineOptions(?TypedOptions $options, string $target): Options
+    {
+        $selected = (new OptionsConverter($options))->toSelectedArray();
+        // Only the Markdown export reads `roundtrip`.
+        $names = array_keys($selected);
+        (new ExportOptionNames())->check($target, $target === 'markdown' ? array_values(array_diff($names, ['roundtrip'])) : $names);
+        unset($selected['allowLosses']);
+        $o = Options::from($selected);
+        foreach ($options->allowLosses ?? [] as $code) {
+            $o->allowLosses[$code->value] = true;
+        }
+
+        return $o;
     }
 
     /**

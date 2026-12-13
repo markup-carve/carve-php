@@ -8,6 +8,8 @@ Rendering, formatting and linting need no optional extension. Import needs `ext-
 
 The Markdown, plain-text and ANSI exports are `Export\MarkdownExporter`, `Export\PlainTextExporter` and
 `Export\AnsiExporter`; each `export(Document $tree, ?Options $options)` returns an `Export\ExportResult` with the text and the losses.
+Their `allowLosses` also takes the export's own loss codes as `Export\ExportLossCode` cases, such as
+`ExportLossCode::ListStyleDropped`; the HTML render and the importers refuse those.
 
 Render options of note: `xrefDisplay` (default false) selects the `number`, `title` or `full` form requested by a resolved cross-reference in HTML. The `page` form keeps the default text for paged bridges. `softBreak` (`newline`, `space` or `br`), `allowLosses` (the render-loss codes left out of the
 record, as `Diagnostics\DiagnosticCode` cases: `allowLosses: [DiagnosticCode::DestinationDenied]`), `maxLosses` (the cap on kept losses, default 100; the result's `suppressedDiagnostics` counts the rest) and

@@ -317,6 +317,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Export\AnsiExporter' => 'export',
         'MarkupCarve\Carve\Export\ExportResult' => 'export',
         'MarkupCarve\Carve\Export\CarveExportError' => 'export',
+        'MarkupCarve\Carve\Export\ExportLossCode' => 'export',
         'MarkupCarve\Carve\ProseMirror\IgnoredAttribute' => 'editor',
         'MarkupCarve\Carve\ProseMirror\MappingEntry' => 'editor',
         'MarkupCarve\Carve\ProseMirror\Placement' => 'editor',
