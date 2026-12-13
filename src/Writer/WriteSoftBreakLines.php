@@ -23,7 +23,7 @@ trait WriteSoftBreakLines
      */
     private function checkedSoftBreakLines(Node $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
     {
-        if ($parsed === null || !str_contains($parsed, "\n") || str_ends_with($parsed, "\n\n")) {
+        if ($parsed === null || !str_contains($parsed, '\\{') || !str_contains($parsed, "\n") || str_ends_with($parsed, "\n\n")) {
             return null;
         }
         $children = $this->nodeRead->childList($tree);

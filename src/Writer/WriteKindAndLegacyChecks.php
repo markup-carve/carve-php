@@ -56,7 +56,7 @@ trait WriteKindAndLegacyChecks
         ?array &$firstBare,
     ): ?WriteResult {
         if (
-            $parsed !== null && $this->kindInputsEligible($tree, $localOwn)
+            $parsed !== null && $this->kindInputsEligible($tree, $localOwn, $parsed)
             && $this->verbatimLayout === null && $this->checkedKindEligible(
                 $tree,
                 $result,
@@ -120,10 +120,18 @@ trait WriteKindAndLegacyChecks
     /**
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, array<int, true>> $localOwn
+     * @param string $parsed
      */
-    private function kindInputsEligible(Node $tree, array $localOwn): bool
+    private function kindInputsEligible(Node $tree, array $localOwn, string $parsed): bool
     {
-        return $localOwn === [] && Text::treePairOpeners($tree, []) === [];
+        if ($localOwn !== []) {
+            return false;
+        }
+        if (strpbrk($parsed, '\\{_*~') === false && !preg_match('~(?<!:)\\/[A-Za-z][^\\n/]{0,80}\\/~', $parsed)) {
+            return true;
+        }
+
+        return Text::treePairOpeners($tree, []) === [];
     }
 
     /**
