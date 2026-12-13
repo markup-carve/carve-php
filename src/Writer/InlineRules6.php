@@ -244,7 +244,7 @@ trait InlineRules6
                 $later = false;
                 for ($at = strpos($value, $mark); $at !== false; $at = strpos($value, $mark, $at + 1)) {
                     $run = strspn($value, $mark, $at);
-                    if ($run > 1 && ($at === 0 || $value[$at - 1] !== '{')) {
+                    if ($run > 1 && ($run === 2 || $at === 0 || $value[$at - 1] !== '{')) {
                         $at += $run - 1;
 
                         continue;

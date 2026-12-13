@@ -79,7 +79,7 @@ final class AngleAndPairFormTest extends TestCase
         $this->assertTrue(TreeEquality::equal($tree, (new ReadonlyInput())->tree(Carve::parse($source, null, false))));
     }
 
-    public function testKeepsTheBracedFormWhereAnEscapeSplitsARun(): void
+    public function testKeepsTheBareFormWhereAnEscapeSplitsARun(): void
     {
         $tree = [
 
@@ -98,7 +98,7 @@ final class AngleAndPairFormTest extends TestCase
 
         $source = Carve::write(Opts::doc($tree));
 
-        $this->assertSame("{*\\{*\\*a*}\n", $source);
+        $this->assertSame("*\\{**a*\n", $source);
         $this->assertTrue(TreeEquality::equal($tree, (new ReadonlyInput())->tree(Carve::parse($source, null, false))));
     }
 }
