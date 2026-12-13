@@ -68,6 +68,11 @@ final class WriterState
     public array $escapes = [];
 
     /**
+     * The exact group source whose final Stage B parse read back as the written group.
+     */
+    public ?string $verifiedStageBSource = null;
+
+    /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Node> The text nodes of `escapes`, by id.
      */
     public array $escaped = [];

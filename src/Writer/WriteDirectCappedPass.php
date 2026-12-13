@@ -22,18 +22,25 @@ trait WriteDirectCappedPass
      */
     private function directCappedPass(Node $tree, ?Layout $layout, array $options, ?string $parsed): ?WriteResult
     {
-        if ($parsed === null || isset($options['extensions'])) {
+        if ($parsed === null || isset($options['extensions']) || !$this->hasBracketCapRisk($parsed)) {
             return null;
         }
         $children = $this->nodeRead->children($tree);
         if (!is_array($children) || count($children) !== 1 || !$this->nodeRead->is($children[0], NodeType::Paragraph)) {
             return null;
         }
-        if (!$this->hasBracketCapRisk($parsed)) {
+        // A terminal paired construct may take its canonical braced form from the local writer even when the Stage B
+        // source reads back. Keep that local choice; a trailing text node leaves no pair form to choose at the edge.
+        $inlines = $this->nodeRead->children($children[0]);
+        if (!is_array($inlines) || $inlines === [] || !$this->nodeRead->is($inlines[array_key_last($inlines)], NodeType::Text)) {
             return null;
         }
-        $candidate = $this->passesResult($tree, $layout, $options, $parsed);
-        if (!is_string($candidate) || !$this->readsBack($candidate, $this->trimmedPrint($tree, $layout, $options), $options)) {
+        $verified = false;
+        $candidate = $this->passesResult($tree, $layout, $options, $parsed, verified: $verified);
+        if (
+            !is_string($candidate)
+            || (!$verified && !$this->readsBack($candidate, $this->trimmedPrint($tree, $layout, $options), $options))
+        ) {
             return null;
         }
 

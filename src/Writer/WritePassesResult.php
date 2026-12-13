@@ -57,6 +57,7 @@ trait WritePassesResult
      * @param array{string, array<int, array{int, int, int, int, bool}>, bool}|null $localForm The local write, its groups and
      *   whether it recorded every backslash it wrote.
      * @param array{string, array<int, GroupRange>, array<int, true>}|null $localSourceForm Proven groups in that write.
+     * @param bool|null $verified Whether the returned source is the exact source Stage B verified for its group.
      */
     private function passesResult(
         AstNode $tree,
@@ -67,6 +68,7 @@ trait WritePassesResult
         ?array $plainBare = null,
         ?array $localForm = null,
         ?array $localSourceForm = null,
+        ?bool &$verified = null,
     ): WriteResult|string {
         $losses = [];
         $form = null;
@@ -85,7 +87,7 @@ trait WritePassesResult
             }
             $losses = [];
         }
-        [$repaired, $lost, $refused] = $this->passesRepair($tree, $layout, $options, $losses, null, $form, $localForm);
+        [$repaired, $lost, $refused, , $verified] = $this->passesRepair($tree, $layout, $options, $losses, null, $form, $localForm);
         if (!$lost) {
             return $repaired;
         }

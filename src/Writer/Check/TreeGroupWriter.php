@@ -180,9 +180,11 @@ final class TreeGroupWriter implements GroupWriter
         }
         $options = $this->groupOptions($w, $group, $forms);
         $bare = $w->groupBare;
-        // document() rebuilds an equivalent document for the marked trace. Its identity changes, but the prior bare
-        // source still belongs to this tree when its value, escapes, block map and write state agree.
-        $known = $bare !== null && $bare[0] === $this && $bare[1] == $tree && $bare[2] === $escapes && $bare[3] === $map
+        // document() rebuilds a wrapper around the same immutable block nodes. Its identity changes, while identical
+        // children and the checked escape, map and write state keep the prior bare source valid for this trace.
+        $known = $bare !== null && $bare[0] === $this && $bare[1] instanceof Document
+            && $bare[1]->children === $tree->children
+            && $bare[2] === $escapes && $bare[3] === $map
             && $bare[4] === $this->writer->text->writeState() ? [$bare[5], $bare[6]] : null;
 
         return $this->writer->rangeCandidate($tree, $this->layoutFor($map), $options, $escapes, $known);
