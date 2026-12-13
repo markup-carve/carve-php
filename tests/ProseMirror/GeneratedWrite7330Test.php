@@ -30,4 +30,21 @@ final class GeneratedWrite7330Test extends TestCase
             self::assertSame($expected, $converter->convertWithDiagnostics($editor)->source);
         }
     }
+
+    public function testDeepEditorDataRetainsWriterDiagnostics(): void
+    {
+        $data = 'x';
+        for ($depth = 0; $depth < 511; $depth++) {
+            $data = ['a' => $data];
+        }
+        $editor = [
+            'type' => 'doc',
+            'attrs' => ['carve' => ['data' => ['x.y' => $data]]],
+            'content' => [],
+        ];
+
+        $written = (new ProseMirrorToCarve())->convertWithDiagnostics($editor);
+
+        self::assertNotEmpty($written->diagnostics);
+    }
 }
