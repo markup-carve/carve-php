@@ -89,6 +89,11 @@ final class DjotBlockParser extends BlockParser
     public array $headingLabels = [];
 
     /**
+     * @var array<string, true>
+     */
+    public array $authoredReferenceKeys = [];
+
+    /**
      * @var array<string, bool> Per label, whether its last definition had attributes attached.
      */
     private array $attachedNotes = [];
@@ -583,6 +588,7 @@ final class DjotBlockParser extends BlockParser
      */
     protected function extractHeadingReferences(Document $document): void
     {
+        $this->authoredReferenceKeys = array_fill_keys(array_keys($this->references), true);
         $this->applyNoteIds($document);
         $tracker = new DjotHeadingIdTracker($this->djotInline, $this->headingIdTransformer);
         $tracker->reserveExplicitIds($document);

@@ -18,11 +18,19 @@ final class DjotNestedReferenceSourceTest extends TestCase
         self::assertSame(['structure-unspellable'], $result->codes());
     }
 
-    public function testNestedLinkKeepsTheReferenceTitle(): void
+    public function testNestedLinkKeepsAuthoredReferenceWithTitle(): void
     {
         $result = Carve::importDocument("[[q][z]][%% x]\n\n{title=Title}\n[%% x]: /u\n", ...Opts::import(['from' => 'djot']));
 
-        self::assertSame("[[q][z]](/u \"Title\")\n", $result->source);
+        self::assertSame("[[q][z]][%% x]\n\n[%% x]: /u \"Title\"\n", $result->source);
         self::assertSame(['structure-unspellable'], $result->codes());
+    }
+
+    public function testDefinitionTextInsideCodeDoesNotBlockHeadingReference(): void
+    {
+        $input = "# %% x\n\n[[q][z]][%% x]\n\n```\n[%% x]: /u\n```\n";
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
+
+        self::assertSame("= \\%% x\n\n[[q][z]](#x)\n\n```\n[%% x]: /u\n```\n", $result->source);
     }
 }

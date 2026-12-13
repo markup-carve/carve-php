@@ -44,6 +44,7 @@ final class DjotHtml
 
         // Checked here so a document that cannot need the class does not compile it.
         $document = $converter->parse(str_contains($input, '{%') ? RejectedDjotComments::protect($input) : $input);
+        $sink->djotAuthoredReferenceKeys = $parser->authoredReferenceKeys;
         if (DjotWhitespaceLoss::mayLose($input)) {
             array_push($sink->losses, ...DjotWhitespaceLoss::losses($document));
         }
