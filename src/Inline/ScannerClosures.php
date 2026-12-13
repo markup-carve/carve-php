@@ -32,28 +32,30 @@ trait ScannerClosures
             return -1;
         }
         $frame = new BracketFrame(...array_pop($this->frames));
+        $kind = $frame->kind;
+        $start = $frame->start;
+        $contentStart = $frame->contentStart;
         $this->dropTextNoteFloors();
-        $this->leaveProbe($frame->start);
-        if ($frame->kind === self::F_FOOTNOTE) {
-            $this->closeNote($frame->start, $i);
+        $this->leaveProbe($start);
+        if ($kind === self::F_FOOTNOTE) {
+            $this->closeNote($start, $i);
         }
-        $caretFrame = $frame->kind === self::F_BRACKET && $frame->start > 0
-            && $this->t[$frame->start - 1] === '^';
-        if ($frame->kind === self::F_FOOTNOTE || $caretFrame) {
-            $this->caretCloses[$frame->contentStart - 1] = $i;
+        $caretFrame = $kind === self::F_BRACKET && $start > 0
+            && $this->t[$start - 1] === '^';
+        if ($kind === self::F_FOOTNOTE || $caretFrame) {
+            $this->caretCloses[$contentStart - 1] = $i;
         }
-        if ($frame->kind === self::F_BRACKET && ($this->t[$frame->start + 1] ?? '') === '^') {
-            $this->caretRefCloses[$frame->start] = $i;
+        if ($kind === self::F_BRACKET && ($this->t[$start + 1] ?? '') === '^') {
+            $this->caretRefCloses[$start] = $i;
         }
         $lastBrace = count($this->openBraces) - 1;
-        while ($lastBrace >= 0 && $this->openBraces[$lastBrace][1] > $frame->start) {
+        while ($lastBrace >= 0 && $this->openBraces[$lastBrace][1] > $start) {
             array_pop($this->openBraces);
             $lastBrace--;
         }
-        $kind = $frame->kind;
         if ($kind === self::F_FOOTNOTE || $kind === self::F_EXTENSION) {
             $type = $kind === self::F_FOOTNOTE ? NodeType::InlineFootnote : NodeType::InlineExtension;
-            $node = $this->node($type, $frame->start, $i + 1);
+            $node = $this->node($type, $start, $i + 1);
             if ($kind === self::F_EXTENSION) {
                 $node->name = $frame->name;
             }
