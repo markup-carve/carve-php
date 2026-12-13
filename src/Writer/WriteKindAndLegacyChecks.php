@@ -56,8 +56,7 @@ trait WriteKindAndLegacyChecks
         ?array &$firstBare,
     ): ?WriteResult {
         if (
-            $parsed !== null && $this->kindInputsEligible($tree, $localOwn, $parsed)
-            && $this->verbatimLayout === null && $this->checkedKindEligible(
+            $parsed !== null && $this->verbatimLayout === null && $this->checkedKindEligible(
                 $tree,
                 $result,
                 $parsed,
@@ -65,7 +64,7 @@ trait WriteKindAndLegacyChecks
                 $pairsOnly,
                 $gluedNodesOnly,
                 $bareFails,
-            )
+            ) && $this->kindInputsEligible($tree, $localOwn, $parsed)
         ) {
             // C2-W-088: with escapes every form carries, the form without escapes is taken only through `mayTakeBare()`.
             // Elsewhere the procedure form is tried first, and the form without escapes is written only where it fails.
