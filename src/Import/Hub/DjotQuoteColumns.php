@@ -76,6 +76,7 @@ final class DjotQuoteColumns
      * A complete attribute run starts a block outside the quote.
      *
      * @param array<string> $lines
+     * @param int $at
      */
     private function opensCompletedAttribute(array $lines, int $at): bool
     {
