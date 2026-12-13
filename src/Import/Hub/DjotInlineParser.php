@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import\Hub;
 
 use Djot\Node\Block\Heading;
-use Djot\Node\ContentNodeInterface;
 use Djot\Node\Inline\Code;
 use Djot\Node\Inline\Delete;
 use Djot\Node\Inline\Emphasis;
@@ -14,7 +13,6 @@ use Djot\Node\Inline\Highlight;
 use Djot\Node\Inline\Insert;
 use Djot\Node\Inline\Link;
 use Djot\Node\Inline\RawInline;
-use Djot\Node\Inline\SoftBreak;
 use Djot\Node\Inline\Span;
 use Djot\Node\Inline\Strong;
 use Djot\Node\Inline\Subscript;
