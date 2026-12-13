@@ -43,6 +43,11 @@ final class FieldLossScan
      */
     private array $steps = [];
 
+    /**
+     * @var list<array{string, string, string}> The losses of the scan, in its order.
+     */
+    private array $losses = [];
+
     public function __construct(private State $w)
     {
     }
@@ -52,8 +57,25 @@ final class FieldLossScan
      */
     public function scan(array $children): void
     {
+        $known = $this->w->text->blockListScans->losses($children);
+        if ($known !== null) {
+            foreach ($known as [$path, $type, $field]) {
+                $this->w->lose($path, $type, $field);
+            }
+
+            return;
+        }
+        $this->losses = [];
         $this->steps = ['children'];
         $this->list($children);
+        $this->w->text->blockListScans->rememberLosses($children, $this->losses);
+    }
+
+    private function lose(string $type, string $field): void
+    {
+        $path = $this->path();
+        $this->losses[] = [$path, $type, $field];
+        $this->w->lose($path, $type, $field);
     }
 
     /**
@@ -79,11 +101,11 @@ final class FieldLossScan
         $type = $node->type()->value;
         foreach (self::UNSPELLED_FIELDS[$type] ?? [] as $field) {
             if ($this->w->read->has($node, $field)) {
-                $this->w->lose($this->path(), $type, $field);
+                $this->lose($type, $field);
             }
         }
         if (isset($node->dir) && !(isset(Inline::NO_HOSTS[$type]) && (isset($node->attrs) || isset($node->lang)))) {
-            $this->w->lose($this->path(), $type, 'dir');
+            $this->lose($type, 'dir');
         }
         $depth = count($this->steps);
         foreach ($this->w->read->walkedValues($node) as $field => $value) {

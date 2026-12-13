@@ -255,20 +255,53 @@ trait WriteLossAudit
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
-     * @param \MarkupCarve\Carve\Writer\State $w
+     * Adds the abbreviations and link reference keys the blocks define to `w`, scanned once per identical block list.
      *
-     * @return void
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param \MarkupCarve\Carve\Writer\State $w
      */
-    private function collect(array $nodes, State $w): void
+    private function collect(array $children, State $w): void
+    {
+        [$abbreviations, $labels] = $this->text->blockListScans->definitions($children)
+            ?? $this->text->blockListScans->rememberDefinitions($children, $this->definitionKeys($children));
+        foreach ($abbreviations as $key => $expansion) {
+            $w->abbreviations[$key] ??= $expansion;
+        }
+        foreach ($labels as $key => $_) {
+            $w->labels[$key] = true;
+        }
+    }
+
+    /**
+     * The expansion of each abbreviation key the nodes define, the first one winning, and their link reference keys.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     *
+     * @return array{array<string, string>, array<string, true>}
+     */
+    private function definitionKeys(array $nodes): array
+    {
+        $abbreviations = [];
+        $labels = [];
+        $this->collectDefinitions($nodes, $abbreviations, $labels);
+
+        return [$abbreviations, $labels];
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<string, string> $abbreviations
+     * @param array<string, true> $labels
+     */
+    private function collectDefinitions(array $nodes, array &$abbreviations, array &$labels): void
     {
         foreach ($nodes as $node) {
             if ($node instanceof AbbreviationDef) {
-                $w->abbreviations[$node->key] ??= $node->expansion;
+                $abbreviations[$node->key] ??= $node->expansion;
             } elseif ($node instanceof LinkReferenceDefinition) {
-                $w->labels[$node->key] = true;
+                $labels[$node->key] = true;
             }
-            $this->collect($this->nodeRead->childList($node), $w);
+            $this->collectDefinitions($this->nodeRead->childList($node), $abbreviations, $labels);
         }
     }
 

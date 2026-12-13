@@ -41,11 +41,12 @@ final class ReadbackParse
     }
 
     /**
-     * The source-layout record of the read-back alone, whose parse gives inline texts no positions.
+     * The source-layout record of the read-back alone. With no extension, whose claim transforms could read them, the
+     * parse gives inline texts no positions: the record never reads those.
      */
     public function layout(string $source): Layout
     {
-        return $this->typed()->withLayout($source, textPositions: false)->layout;
+        return $this->typed()->withLayout($source, textPositions: $this->extensions !== [])->layout;
     }
 
     private function typed(): TypedParse
