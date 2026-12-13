@@ -307,8 +307,15 @@ final class DjotInlineParser extends InlineParser
         if ($parsed === null || !$parsed['node'] instanceof Code) {
             return $parsed;
         }
+        $code = $parsed['node'];
+        $content = $code->getContent();
+        $normalized = self::joinCodeBoundaryLines($content);
+        if ($normalized !== $content) {
+            $code->setContent($normalized);
+        }
+        $closed = substr($text, $parsed['pos'] - $width, $width) === str_repeat('`', $width);
         $after = $parsed['pos'];
-        if (substr($text, $after - $width, $width) !== str_repeat('`', $width)) {
+        if (!$closed) {
             return $parsed;
         }
         $format = '/\G\{=([^{}`_' . DjotHtmlRenderer::JS_SPACE . ']+)\}/u';
@@ -320,6 +327,15 @@ final class DjotInlineParser extends InlineParser
             'node' => new RawInline($parsed['node']->getContent(), $match[1]),
             'pos' => $after + strlen($match[0]),
         ];
+    }
+
+    private static function joinCodeBoundaryLines(string $content): string
+    {
+        // Djot's block scanner consumes the break beside an interrupting star or table row, even inside verbatim text.
+        $marker = '(?:\*{3,}|\|[^\r\n]*\|)';
+        $joined = preg_replace('/([^\r\n])\r?\n(' . $marker . ')(?=\r?\n|$)/u', '$1 $2', $content) ?? $content;
+
+        return preg_replace('/\A(\r?\n)(' . $marker . ')\r?\n/u', '$1$2 ', $joined) ?? $joined;
     }
 
     private ?string $bracketScanText = null;

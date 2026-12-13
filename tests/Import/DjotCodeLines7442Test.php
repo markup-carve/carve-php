@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class DjotCodeLines7442Test extends TestCase
+{
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function cases(): array
+    {
+        return [
+            'definition after a star break' => [": t\n  ```\n  ***\nx\n", ":: t\n   `\n   *** x`\n: %%\n"],
+            'star break inside a closed span' => ["`a\n***\nb`\n", "`a ***\nb`\n"],
+            'table row inside a closed span' => ["`a\n| x |\nb`\n", "`a | x |\nb`\n"],
+            'ordinary closed span retains break' => ["a `one\ntwo` z\n", "a `one\ntwo` z\n"],
+            'ordinary unclosed span retains break' => ["a `one\ntwo\n", "a `one\ntwo`\n"],
+        ];
+    }
+
+    #[DataProvider('cases')]
+    public function testDjotCodeLineBreaks(string $input, string $expected): void
+    {
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
+        self::assertSame($expected, $result->source);
+    }
+}
