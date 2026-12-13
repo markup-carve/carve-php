@@ -29,6 +29,7 @@ final class MarkdownEdgeNestedMarks8190Test extends TestCase
             'smart quote at the edge' => ['*"/b/*', "**“*b***\n"],
             'both edges keep the element' => ['{*{/b/}*}', "**<em>b</em>**\n"],
             'edge whitespace keeps the element' => ['{*a {/b/} *}', "**a <em>b</em>**\n"],
+            'whitespace both sides of a strong (carve#8069)' => ['{/ {*b*} /}', "***b***\n"],
         ];
     }
 

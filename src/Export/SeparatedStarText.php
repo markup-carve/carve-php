@@ -11,15 +11,21 @@ namespace MarkupCarve\Carve\Export;
  */
 trait SeparatedStarText
 {
-    private function separatedStarText(string $before, string $after, string $first, string $last): bool
+    /**
+     * Whitespace on one side joins the runs; on both sides only a strong inside emphasis reads back (`***b***`,
+     * carve#8069).
+     */
+    private function separatedStarText(string $before, string $after, string $first, string $last, bool $strong): bool
     {
         $before = $this->emittedStarText($before);
         $after = $this->emittedStarText($after);
         $first = $this->emittedStarText($first);
         $last = $this->emittedStarText($last);
+        $blankBefore = preg_match('/^\p{White_Space}*$/uD', $before) === 1;
+        $blankAfter = preg_match('/^\p{White_Space}*$/uD', $after) === 1;
         if (
-            $first === '' || $last === '' || preg_match('/^\p{White_Space}*$/uD', $before) === 1
-            || preg_match('/^\p{White_Space}*$/uD', $after) === 1
+            $first === '' || $last === '' || $before === '' || $after === ''
+            || (($blankBefore || $blankAfter) && !($strong && $blankBefore && $blankAfter))
         ) {
             return false;
         }

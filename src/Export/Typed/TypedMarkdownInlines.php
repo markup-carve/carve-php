@@ -202,7 +202,7 @@ final class TypedMarkdownInlines
             return $this->inline($node);
         }
         $previous = $this->starSeparated;
-        $this->starSeparated = $this->separatedByText($list, $at, $node->children);
+        $this->starSeparated = $this->separatedByText($list, $at, $node->children, $node instanceof Strong);
         try {
             return $this->inline($node);
         } finally {
@@ -214,8 +214,9 @@ final class TypedMarkdownInlines
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $list
      * @param int $at
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $children
+     * @param bool $strong
      */
-    private function separatedByText(array $list, int $at, array $children): bool
+    private function separatedByText(array $list, int $at, array $children, bool $strong): bool
     {
         $first = $this->starSiblingText($children[0] ?? null);
         $last = $this->starSiblingText($children[count($children) - 1] ?? null);
@@ -237,7 +238,7 @@ final class TypedMarkdownInlines
             return false;
         }
 
-        return $this->separatedStarText($before, $after, $first, $last);
+        return $this->separatedStarText($before, $after, $first, $last, $strong);
     }
 
     private function starSiblingText(?InlineContent $node): ?string
