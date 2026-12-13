@@ -45,7 +45,10 @@ final class DjotQuoteColumns
             if (preg_match('/\G>[ \t]/', $lines[$end], $marker, 0, $lead) === 1) {
                 $sourced[$end] = $this->markerColumn($lines, $end, $lineMap);
                 $leads[$end] = $end === $start ? 0 : $lead;
-            } elseif (!str_starts_with(ltrim($lines[$end], " \t"), '>') && ($this->opensBlock)($lines[$end])) {
+            } elseif (
+                !str_starts_with(ltrim($lines[$end], " \t"), '>')
+                && (($this->opensBlock)($lines[$end]) || ($this->opensCompletedAttribute($lines, $end)))
+            ) {
                 break;
             }
         }
@@ -66,7 +69,33 @@ final class DjotQuoteColumns
             $quote[$at] = $shifted;
         }
 
-        return $moved ? $quote : null;
+        return $moved || $end < $count ? $quote : null;
+    }
+
+    /**
+     * A complete attribute run starts a block outside the quote.
+     *
+     * @param array<string> $lines
+     * @param int $at
+     */
+    private function opensCompletedAttribute(array $lines, int $at): bool
+    {
+        $first = ltrim($lines[$at], " \t");
+        if (!DjotAttributeOpener::opens($first)) {
+            return false;
+        }
+        $run = [$first];
+        for ($next = $at + 1, $count = count($lines); $next < $count; $next++) {
+            if (IndentationHelper::isBlankLine($lines[$next]) || str_starts_with(ltrim($lines[$next], " \t"), '>')) {
+                break;
+            }
+            $run[] = ltrim($lines[$next], " \t");
+            if (DjotAttributeOpener::closes($run)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

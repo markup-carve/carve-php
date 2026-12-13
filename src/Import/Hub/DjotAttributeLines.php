@@ -74,11 +74,17 @@ final class DjotAttributeLines
                 if ($marker === null && str_starts_with($text, '{') && DjotAttributeOpener::closes([$text])) {
                     return [$k, $tags];
                 }
+                if ($this->lazyRefusedLine($lines, $run, $start, $k, $text, $previous)) {
+                    $tags[$k] = self::TEXT_TAG;
+                    $previous = self::TEXT_TAG;
+
+                    continue;
+                }
                 if ($this->endsAt($text, $previous, $marker)) {
                     return $tags === [] ? null : [$k, $tags];
                 }
                 // A sibling item opens a paragraph of its own.
-                if ($marker === null ? str_starts_with($text, ':') : $this->listParser->parseListItemMarker($text) !== null) {
+                if ($this->siblingMarker($marker !== null, $text)) {
                     $run = $k;
                 }
             }
@@ -94,14 +100,58 @@ final class DjotAttributeLines
     }
 
     /**
+     * A refused group at the region's base column stays with the open paragraph as a lazy line.
+     *
+     * @param array<string> $lines
+     * @param int $run
+     * @param int $start
+     * @param int $at
+     * @param string $text
+     * @param string|null $previous
+     */
+    private function lazyRefusedLine(
+        array $lines,
+        int $run,
+        int $start,
+        int $at,
+        string $text,
+        ?string $previous,
+    ): bool {
+        return str_starts_with($text, '{') && !str_starts_with(ltrim(substr($text, 1), " \t"), '%')
+            && $previous !== 'blank' && $previous !== self::TAG && $run < $at
+            && ($this->plainTermMarker($lines[$run]) || $this->paragraphMarker($lines, $run, $start) !== null)
+            && !DjotAttributeOpener::closes([$text]);
+    }
+
+    private function plainTermMarker(string $line): bool
+    {
+        $text = ltrim($line, " \t");
+
+        return str_starts_with($text, ': ') && ctype_alnum($text[2] ?? '');
+    }
+
+    private function siblingMarker(bool $inList, string $text): bool
+    {
+        return !$inList ? str_starts_with($text, ':') : $this->listParser->parseListItemMarker($text) !== null;
+    }
+
+    /**
      * @param array<string> $lines
      * @param array<int, string> $tags
      *
      * @return array<string>
      */
-    public static function tag(array $lines, array $tags): array
+    public function tag(array $lines, array $tags): array
     {
         foreach ($tags as $index => $tag) {
+            if ($tag === self::TEXT_TAG && str_starts_with($lines[$index], '{') && $index > 0) {
+                $above = $index - 1;
+                while ($above > 0 && IndentationHelper::isBlankLine($lines[$above])) {
+                    $above--;
+                }
+                $column = $this->afterMarkers($lines[$above])[2];
+                $lines[$index] = str_repeat(' ', $column) . $lines[$index];
+            }
             $lines[$index] = rtrim($lines[$index], "\r\n") . $tag;
         }
 

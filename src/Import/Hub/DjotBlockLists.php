@@ -390,7 +390,7 @@ trait DjotBlockLists
             $tags[$at - $start] = $tag;
         }
 
-        return [DjotAttributeLines::tag($view, $tags), $map];
+        return [$this->attributeLines->tag($view, $tags), $map];
     }
 
     /**
