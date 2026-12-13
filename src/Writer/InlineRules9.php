@@ -233,7 +233,7 @@ trait InlineRules9
             $c->last = 0x5B;
             $this->loseCommentBeforeCloser($node, $path, $c->bareBreaks);
 
-            return ':' . $name . $this->bracketed('[', $node, $path, $c);
+            return ':' . $name . $this->bracketed('[', $node, $path, $c, false);
         }
         $text = $this->read->inlineSourceText($node);
         if ($text !== null) {

@@ -189,16 +189,11 @@ trait WriteCheckInitialization
     {
         $risk = $this->hasRoundRisk($tree);
         $noteSource = $this->noteRoundSource($tree, $layout, $parsed);
-        [$first, $depthCapSeen] = $this->text->captureDepthCap(
-            fn () => $this->firstWrite(
-                $tree,
-                $layout,
-                $options,
-                $risk || $this->plainGroups($tree, $options),
-                $parsed === null,
-            ),
-        );
+        [[$first, $depthCapSeen], $plusEscaped] = $this->tracingPlusEscapes(fn () => $this->text->captureDepthCap(
+            fn () => $this->firstWrite($tree, $layout, $options, $risk || $this->plainGroups($tree, $options), $parsed === null),
+        ));
         [$result, $localEscapes, $undecided, $localDecided, $pairEscapes, $groups] = $first;
+        $risk = $risk || $plusEscaped;
         $localRanges = $this->localRanges;
         $localOwn = $this->localOwn;
         $localSpelling = $this->localSpelling;
@@ -473,12 +468,13 @@ trait WriteCheckInitialization
         if ($certified !== null) {
             return $certified;
         }
-        // A stable plain paragraph or independently escaped caret line settles with one read-back.
+        // A stable plain paragraph or independently escaped caret line settles with one read-back. A paragraph with a
+        // backslash is not settled here: Stage B may escape every opener of a kind its bare form reports (C2-W-088).
         if (
             $parsed !== null && $result->diagnostics === [] && !$undecided && !$risk
             && !str_contains($parsed, '\\{') && !str_contains($result->source, '\\{')
             && (
-                ($parsed === $result->source && $this->stablePlainParagraph($tree, $result->source))
+                ($parsed === $result->source && !str_contains($parsed, '\\') && $this->stablePlainParagraph($tree, $parsed))
                 || $this->onlyLineCaretEscapes($parsed, $result->source)
             )
         ) {

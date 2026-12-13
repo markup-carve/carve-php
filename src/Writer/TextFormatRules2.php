@@ -368,7 +368,13 @@ trait TextFormatRules2
         while ($pending !== []) {
             [$path, $node] = array_pop($pending);
             foreach ($read->fieldValues($node) as $key => $list) {
-                if (!is_array($list) || !array_is_list($list)) {
+                // A single node field, as a caption, is a slot of its own (carve-js `forEachSlot`).
+                if ($list instanceof Node) {
+                    $pending[] = [$path . '/' . $key, $list];
+
+                    continue;
+                }
+                if (!array_is_list($list)) {
                     continue;
                 }
                 $run = [];
@@ -376,14 +382,9 @@ trait TextFormatRules2
                 foreach ([...$list, null] as $at => $child) {
                     $child = $child instanceof Node ? $child : null;
                     $childPath = $path . '/' . $key . '/' . $at;
-                    if ($child instanceof Node) {
-                        $type = $child instanceof ReadonlyText ? NodeType::Text
-                            : ($child instanceof ReadonlySoftBreak ? NodeType::SoftBreak : null);
-                        $value = $child instanceof ReadonlyText ? $child->value : null;
-                    } else {
-                        $type = $read->kind($child);
-                        $value = $type === NodeType::Text ? $read->string($child, 'value') : null;
-                    }
+                    $type = $child instanceof ReadonlyText ? NodeType::Text
+                        : ($child instanceof ReadonlySoftBreak ? NodeType::SoftBreak : null);
+                    $value = $child instanceof ReadonlyText ? $child->value : null;
                     if ($value !== null) {
                         $run[] = self::spelledEntry($childPath, $value, $escapes[$childPath] ?? []);
 

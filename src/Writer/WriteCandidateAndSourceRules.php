@@ -193,6 +193,48 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
+     * C2-W-161: the written lines with every plus form escaped. A group write leaves a plus form to the comparison, as
+     * carve-js does (C2-W-088).
+     *
+     * @param array<string> $lines
+     * @param array<string, DecodedValue> $options
+     *
+     * @return array<string>
+     */
+    private function plusFreeLines(array $lines, array $options): array
+    {
+        if (($options['__group'] ?? false) === true) {
+            return $lines;
+        }
+        $lines = array_values($lines);
+        $escaped = (new PlusFree($lines))->escaped();
+        $this->plusEscaped = $this->plusEscaped || $escaped !== $lines;
+
+        return $escaped;
+    }
+
+    /**
+     * Runs `$write` and tells whether a write in it escaped a plus form: that local write is no bare form, so Stage B
+     * decides its group (C2-W-088).
+     *
+     * @template T
+     *
+     * @param \Closure(): T $write
+     *
+     * @return array{T, bool}
+     */
+    private function tracingPlusEscapes(Closure $write): array
+    {
+        $outer = $this->plusEscaped;
+        $this->plusEscaped = false;
+        try {
+            return [$write(), $this->plusEscaped];
+        } finally {
+            $this->plusEscaped = $outer;
+        }
+    }
+
+    /**
      * The first round's bare result when a nested link's surrounding brackets need no repair.
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
@@ -487,7 +529,7 @@ trait WriteCandidateAndSourceRules
             return new WriteResult($children === [] ? "\n" : '', $w->losses);
         }
         HeapPages::release();
-        $w->lines = (new PlusFree(array_values($w->lines)))->escaped();
+        $w->lines = $this->plusFreeLines($w->lines, $options);
         $source = implode("\n", $w->lines) . "\n";
         $joined = $source;
         $source = $this->keptAbove($source, $layout, $w);
