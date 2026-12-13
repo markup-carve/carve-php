@@ -162,7 +162,7 @@ final class TypedResolver
             $this->collectHeadings($contents);
         }
         if ($collector->numbered) {
-            $captions = new TypedCaptions($this->byOwner, $this->symbols);
+            $captions = new TypedCaptions($this->byOwner, $this->symbols, $this->quotes);
             $captions->number($bodyBlocks, $this->noteBlocksInOrder());
             $this->xrefIds += $captions->xrefIds;
         }
@@ -367,8 +367,6 @@ final class TypedResolver
      */
     private function plain(array $nodes): string
     {
-        return $this->quotes === null
-            ? PlainText::of($nodes)
-            : PlainText::withTextTypography(true, $this->quotes, static fn (): string => PlainText::of($nodes));
+        return PlainText::of($nodes, quotes: $this->quotes);
     }
 }

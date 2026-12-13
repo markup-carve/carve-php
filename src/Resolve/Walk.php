@@ -34,25 +34,23 @@ final class Walk
         'columns' => true,
     ];
 
-    public static ?WalkView $view = null;
-
     /**
      * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Resolve\WalkView $view
      *
      * @return array<\MarkupCarve\Carve\Node>
      */
-    public static function kids(Node $node): array
+    public static function kids(Node $node, WalkView $view): array
     {
         if (isset($node->f['extensions'])) {
-            self::$view ??= new WalkView([]);
-            self::$view->declare($node);
+            $view->declare($node);
         }
         // C2-N-090: a snippet definition renders nothing, and its notes take no number.
         if ($node->kind === NodeType::SnippetDefinition) {
             return [];
         }
         if (isset($node->f['fallback']) && ($node->kind === NodeType::BlockExtension || $node->kind === NodeType::InlineExtension)) {
-            return self::extensionView($node);
+            return self::extensionView($node, $view);
         }
         $out = [];
         if (isset($node->f['title'])) {
@@ -113,14 +111,15 @@ final class Walk
      * is registered for it or for the extension node whose slots hold it, and its fallback otherwise.
      *
      * @param \MarkupCarve\Carve\Node $node
+     * @param \MarkupCarve\Carve\Resolve\WalkView $view
      *
      * @return array<\MarkupCarve\Carve\Node>
      */
-    public static function extensionView(Node $node): array
+    public static function extensionView(Node $node, WalkView $view): array
     {
         $out = [];
-        $caption = ClaimedFence::captioned($node)?->f['caption'] ?? null;
-        if (!$caption instanceof Node && !$node->slotView && !isset(self::$view?->rendered[self::key($node)])) {
+        $caption = ClaimedFence::captioned($node)?->caption();
+        if (!$caption instanceof Node && !$node->slotView && !isset($view->rendered[self::key($node)])) {
             self::collect($node->f['fallback'], $out);
 
             return $out;
@@ -128,7 +127,7 @@ final class Walk
         foreach ($node->children ?? [] as $child) {
             $out[] = $child;
         }
-        array_push($out, ...(self::$view ?? new WalkView([]))->slotChildren($node));
+        array_push($out, ...$view->slotChildren($node));
         if ($caption instanceof Node) {
             $out[] = $caption;
         }
@@ -164,10 +163,11 @@ final class Walk
      * built with an explicit stack so depth costs no PHP recursion.
      *
      * @param \MarkupCarve\Carve\Node $root
+     * @param \MarkupCarve\Carve\Resolve\WalkView $view
      *
      * @return array{0: array<int, \MarkupCarve\Carve\Node>, 1: array<int, int>} Nodes and subtree ends.
      */
-    public static function order(Node $root): array
+    public static function order(Node $root, WalkView $view): array
     {
         $nodes = [];
         $end = [];
@@ -184,7 +184,7 @@ final class Walk
             $nodes[$n] = $node;
             $end[$n] = $n + 1;
             $i = $n++;
-            $kids = self::kids($node);
+            $kids = self::kids($node, $view);
             if ($kids === []) {
                 continue;
             }

@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Resolve\WalkView;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use WeakMap;
 
@@ -25,6 +26,8 @@ use WeakMap;
  */
 final class RenderState
 {
+    private WalkView $walkView;
+
     /**
      * Indentation strings in this render.
      *
@@ -68,6 +71,8 @@ final class RenderState
     public ?SourceLineState $sourceLines = null;
 
     public bool $notesPlaced = false;
+
+    private ?CaptionTitleText $captionText = null;
 
     private int $extensionIds = 0;
 
@@ -155,14 +160,10 @@ final class RenderState
 
     public ?Node $placingDirective = null;
 
-    /**
-     * Whether any image carries a long description, so paragraphs need a search for them.
-     */
+    // Images with long descriptions need a paragraph search.
     public bool $longDescriptions = false;
 
-    /**
-     * Whether the tree holds a comment, so inline lists need the C2-H-069 line check.
-     */
+    // Comments require the C2-H-069 inline line check.
     public bool $comments = false;
 
     /**
@@ -263,6 +264,7 @@ final class RenderState
         ?Facts $facts = null,
         ?string $source = null,
     ) {
+        $this->walkView = new WalkView($o->rendered);
         $this->silenced = new WeakMap();
         if ($o->sourceLines) {
             $this->sourceLines = new SourceLineState($doc, $source);
@@ -406,7 +408,7 @@ final class RenderState
     {
         $this->nodes[0] = $this->doc;
         $n = 1;
-        foreach (Walk::kids($this->doc) as $kid) {
+        foreach (Walk::kids($this->doc, $this->walkView) as $kid) {
             $at = $n;
             $this->pos[spl_object_id($kid)] ??= $at;
             $n = $this->scanFrom($kid, $n);
@@ -445,7 +447,7 @@ final class RenderState
             $kids = Walk::children($node);
             foreach ($f as $key => $value) {
                 if (($value instanceof Node || is_array($value) && Walk::nests($value)) && !isset(Walk::OPAQUE[$key])) {
-                    $kids = Walk::kids($node);
+                    $kids = Walk::kids($node, $this->walkView);
 
                     break;
                 }
@@ -565,7 +567,11 @@ final class RenderState
         $id = Resolver::nfc($id);
         $text = $this->xrefText[$id] ?? null;
         if ($text instanceof Node) {
-            $text = $this->xrefText[$id] = PlainText::written($text->children ?? []);
+            $text = $this->xrefText[$id] = PlainText::written(
+                $text->children ?? [],
+                $this->o->smartTypography,
+                $this->o->textQuotes(),
+            );
         }
 
         if ($display === '' || $text === null || !isset($this->xrefTitle[$id])) {
@@ -610,14 +616,14 @@ final class RenderState
         $caption = $node->type === 'block_extension' ? ClaimedFence::caption($node) : $f['caption'] ?? null;
         $mark = $caption instanceof Node ? Resolver::captionMark($caption) : null;
         if ($mark !== null && is_int($mark[0]->f['n'] ?? null)) {
-            $label = Resolver::labelKey($mark[1], $this->o->symbols);
+            $label = Resolver::labelKey($mark[1], $this->o->symbols, $this->o->textQuotes());
             $text = ltrim($label . ' ' . $mark[0]->f['n']);
             if ($id !== null) {
                 $key = Resolver::nfc($id);
                 if (!isset($this->xrefText[$key])) {
                     $this->xrefText[$key] = $text;
                     if ($this->o->xrefDisplay) {
-                        $this->xrefTitle[$key] = self::captionTitle($caption);
+                        $this->xrefTitle[$key] = ($this->captionText ??= new CaptionTitleText($this->o))->of($caption);
                     }
                 }
             }
@@ -625,64 +631,6 @@ final class RenderState
                 $this->panelTargets($node, $text);
             }
         }
-    }
-
-    private static function captionTitle(Node $caption): string
-    {
-        $blocks = $caption->children ?? [];
-        foreach ($blocks as $blockIndex => $block) {
-            if (!isset(Node::INLINE_PARENTS[$block->type])) {
-                continue;
-            }
-            $inlines = $block->children ?? [];
-            foreach ($inlines as $i => $inline) {
-                if ($inline->type === 'caption_number') {
-                    $tail = self::captionTail(array_slice($inlines, $i + 1));
-
-                    return implode(' ', array_filter(
-                        [
-                            self::captionBlocksText(array_slice($blocks, 0, $blockIndex)),
-                            $tail,
-                            self::captionBlocksText(array_slice($blocks, $blockIndex + 1)),
-                        ],
-                        static fn (string $part): bool => $part !== '',
-                    ));
-                }
-            }
-        }
-
-        return self::captionBlocksText($blocks);
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Node> $inlines
-     */
-    private static function captionTail(array $inlines): string
-    {
-        $tail = PlainText::written($inlines);
-
-        return preg_replace('/^\s*(?:(?![@#])[\p{Pd}\p{Po}])+\s*|^\s+/u', '', $tail) ?? $tail;
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Node> $blocks
-     */
-    private static function captionBlocksText(array $blocks): string
-    {
-        $parts = [];
-        $pending = array_reverse($blocks);
-        while (($block = array_pop($pending)) instanceof Node) {
-            if (isset(Node::INLINE_PARENTS[$block->type])) {
-                $parts[] = PlainText::written($block->children ?? []);
-
-                continue;
-            }
-            foreach (array_reverse($block->children ?? []) as $child) {
-                $pending[] = $child;
-            }
-        }
-
-        return implode(' ', $parts);
     }
 
     private function panelTargets(Node $group, string $text): void
@@ -700,7 +648,8 @@ final class RenderState
                     $this->xrefText[$key] = $text . PanelLetter::of($index);
                     if ($this->o->xrefDisplay) {
                         $caption = ClaimedFence::caption($child);
-                        $this->xrefTitle[$key] = $caption instanceof Node ? self::captionTitle($caption) : '';
+                        $this->xrefTitle[$key] = $caption instanceof Node
+                            ? ($this->captionText ??= new CaptionTitleText($this->o))->of($caption) : '';
                     }
                 }
             }

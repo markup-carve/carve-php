@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Inline;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -60,12 +61,12 @@ final class EngineInlines
             $node->children = $this->of($builder->children);
         }
         $plain = $builder->attrs === null && $builder->lang === null;
-        if ($builder->type === 'text' && $plain) {
+        if ($builder->kind === NodeType::Text && $plain) {
             $node->f = ['value' => $builder->value];
 
             return $node;
         }
-        if ($builder->type === 'smart_punctuation' && $plain) {
+        if ($builder->kind === NodeType::SmartPunctuation && $plain) {
             $node->f = $this->smart[$builder->variant . "\0" . $builder->value] ??= $this->fields($builder);
 
             return $node;
@@ -83,20 +84,20 @@ final class EngineInlines
      */
     private function fields(InlineBuilder $b): array
     {
-        $f = match ($b->type) {
-            'text', 'code', 'literal_inline', 'critic_comment' => ['value' => $b->value],
-            'raw_inline' => ['format' => $b->variant, 'value' => $b->value],
-            'math' => ['display' => $b->display, 'value' => $b->value],
-            'comment' => ['form' => $b->variant, 'value' => $b->value],
-            'autolink' => ['href' => $b->href, 'text' => $b->text],
-            'snippet_use' => ['name' => $b->name, 'mode' => $b->variant],
-            'symbol', 'tag', 'inline_extension' => ['name' => $b->name],
-            'mention' => ['target' => $b->name, 'kind' => $b->variant],
-            'smart_punctuation' => ['kind' => $b->variant, 'glyph' => $b->text, 'source' => $b->value],
+        $f = match ($b->kind) {
+            NodeType::Text, NodeType::Code, NodeType::LiteralInline, NodeType::CriticComment => ['value' => $b->value],
+            NodeType::RawInline => ['format' => $b->variant, 'value' => $b->value],
+            NodeType::Math => ['display' => $b->display, 'value' => $b->value],
+            NodeType::Comment => ['form' => $b->variant, 'value' => $b->value],
+            NodeType::Autolink => ['href' => $b->href, 'text' => $b->text],
+            NodeType::SnippetUse => ['name' => $b->name, 'mode' => $b->variant],
+            NodeType::Symbol, NodeType::Tag, NodeType::InlineExtension => ['name' => $b->name],
+            NodeType::Mention => ['target' => $b->name, 'kind' => $b->variant],
+            NodeType::SmartPunctuation => ['kind' => $b->variant, 'glyph' => $b->text, 'source' => $b->value],
             default => $this->referenceFields($b),
         };
         if ($b->number !== null) {
-            $f[$b->type === 'caption_number' ? 'n' : 'number'] = $b->number;
+            $f[$b->kind === NodeType::CaptionNumber ? 'n' : 'number'] = $b->number;
         }
 
         return $this->withAttributes($b, array_filter($f, static fn (string|int|bool|null $value): bool => $value !== null));
@@ -107,13 +108,13 @@ final class EngineInlines
      */
     private function referenceFields(InlineBuilder $b): array
     {
-        return match ($b->type) {
-            'xref', 'footnote_ref' => ['key' => $b->key, 'namespace' => $b->namespace],
-            'abbreviation' => ['key' => $b->key, 'namespace' => $b->namespace, 'expansion' => $b->text],
-            'link' => $b->key === null
+        return match ($b->kind) {
+            NodeType::Xref, NodeType::FootnoteRef => ['key' => $b->key, 'namespace' => $b->namespace],
+            NodeType::Abbreviation => ['key' => $b->key, 'namespace' => $b->namespace, 'expansion' => $b->text],
+            NodeType::Link => $b->key === null
                 ? ['href' => $b->href, 'tooltip' => $b->tooltip]
                 : ['key' => $b->key, 'namespace' => $b->namespace, 'refForm' => $b->refForm],
-            'image' => $b->key === null
+            NodeType::Image => $b->key === null
                 ? ['src' => $b->href, 'tooltip' => $b->tooltip, 'alt' => $b->alt]
                 : ['key' => $b->key, 'namespace' => $b->namespace, 'refForm' => $b->refForm, 'alt' => $b->alt],
             default => [],

@@ -46,7 +46,7 @@ final class TableRenderer
         $columns = PlainText::nodes($table->f['columns'] ?? []);
         $lines = [];
         $pad = $this->r->state->pad($depth + 1);
-        $caption = $table->f['caption'] ?? null;
+        $caption = $table->caption();
         if ($caption instanceof Node) {
             $lines[] = $this->r->caption('caption', $caption, $depth + 1);
         }

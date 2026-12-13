@@ -180,7 +180,6 @@ final class HtmlRenderer
 
             return ['', $log];
         }
-        Walk::$view = new WalkView($opts->rendered);
         $gc = gc_enabled();
         // The tree holds no cycles; with the collector on, each walk fills its root buffer and starts full scans.
         gc_disable();
@@ -193,7 +192,8 @@ final class HtmlRenderer
             }
             $r = new self($doc, $opts, $source, $resolved);
             $html = $r->document();
-            $above = $shiftFactKnown ? $shiftAbove : ($opts->headingShift !== 0 ? HeadingShift::firstAboveSix($doc) : null);
+            $above = $shiftFactKnown ? $shiftAbove : ($opts->headingShift !== 0
+                ? HeadingShift::firstAboveSix($doc, new WalkView($opts->rendered)) : null);
             if ($above !== null) {
                 $r->log->loss(HeadingShift::CODE, 'warning', ['shift' => $opts->headingShift], $above->file, node: $above);
                 $r->log->lastMessage('The heading shift of ' . $opts->headingShift . ' raises a heading above level 6.');
@@ -376,7 +376,7 @@ final class HtmlRenderer
      */
     private function openHeadingSection(Node $child, array &$open, array &$out): void
     {
-        $level = is_int($child->f['level'] ?? null) ? $child->f['level'] : 1;
+        $level = $child->level() ?? 1;
         while ($open !== [] && end($open) >= $level) {
             array_pop($open);
             $out[] = $this->state->pad(count($open)) . '</section>';
@@ -890,7 +890,7 @@ final class HtmlRenderer
     public static function paragraphLike(Node $node): bool
     {
         return $node->type === 'paragraph'
-            || ($node->type === 'include' && $node->children === null && !(($node->f['caption'] ?? null) instanceof Node));
+            || ($node->type === 'include' && $node->children === null && !(($node->caption()) instanceof Node));
     }
 
     /**
@@ -921,7 +921,7 @@ final class HtmlRenderer
     private static function hasFigureCaption(Node $node): bool
     {
         return in_array($node->type, ['paragraph', 'code_block', 'block_quote'], true)
-            && ($node->f['caption'] ?? null) instanceof Node;
+            && ($node->caption()) instanceof Node;
     }
 
     /**
@@ -986,10 +986,11 @@ final class HtmlRenderer
             return implode("\n", $this->blocks($node->children, $depth));
         }
         $html = $this->unexpandedInclude($node, $depth, false);
-        $caption = $node->f['caption'] ?? null;
+        $caption = $node->caption();
         // C2-N-074: the caption is written as C2-H-165 writes the caption of a degraded block.
         foreach ($caption instanceof Node ? $caption->children ?? [] : [] as $block) {
-            $html .= "\n" . $this->state->pad($depth) . '<p>' . Escape::text(PlainText::of($block->children ?? [])) . '</p>';
+            $html .= "\n" . $this->state->pad($depth) . '<p>'
+                . Escape::text(PlainText::of($block->children ?? [], quotes: $this->o->textQuotes())) . '</p>';
         }
 
         return $html;
@@ -1149,7 +1150,7 @@ final class HtmlRenderer
                 $image = true;
             } elseif (
                 $kid->type !== 'soft_break' && $kid->type !== 'comment'
-                && !($kid->type === 'text' && trim(PlainText::str($kid->f['value'] ?? ''), " \t\n") === '')
+                && !($kid->type === 'text' && trim($kid->value(), " \t\n") === '')
             ) {
                 return true;
             }
@@ -1170,7 +1171,7 @@ final class HtmlRenderer
      */
     public function writesParagraph(Node $node): bool
     {
-        if ($node->type !== 'paragraph' || ($node->f['caption'] ?? null) instanceof Node) {
+        if ($node->type !== 'paragraph' || ($node->caption()) instanceof Node) {
             return false;
         }
 
@@ -1404,7 +1405,7 @@ final class HtmlRenderer
         $attrs = $node->attrs();
         $title = $node->f['title'] ?? null;
         if (is_array($title) && !($attrs instanceof Attrs && $attrs->get('title') !== null)) {
-            $structural[] = ['title', PlainText::of(PlainText::nodes($title))];
+            $structural[] = ['title', PlainText::of(PlainText::nodes($title), quotes: $this->o->textQuotes())];
         }
         if ($this->o->roundtrip && is_string($node->f['groupLabel'] ?? null)) {
             $structural[] = ['data-carve-label', $node->f['groupLabel']];
@@ -1413,7 +1414,7 @@ final class HtmlRenderer
         $class = is_string($syntax) && $syntax !== '' ? ' class="' . Escape::attr('language-' . $syntax) . '"' : '';
 
         return '<pre' . $this->attrs($node, [], [], $structural) . '><code' . $class . '>'
-            . Escape::text(PlainText::str($node->f['value'] ?? '')) . '</code></pre>';
+            . Escape::text($node->value()) . '</code></pre>';
     }
 
     /**
@@ -1427,7 +1428,7 @@ final class HtmlRenderer
     private function rawBlock(Node $node, int $depth): ?string
     {
         $format = PlainText::str($node->f['format'] ?? '');
-        $value = PlainText::str($node->f['value'] ?? '');
+        $value = $node->value();
         if ($format !== 'html') {
             $this->log->loss('raw-format-dropped', 'warning', ['kind' => 'block', 'format' => $format, 'target' => 'HTML']);
 
@@ -1594,14 +1595,14 @@ final class HtmlRenderer
         $otherContent = false;
         foreach ($item->children ?? [] as $child) {
             if ($child->type === 'paragraph' || $child->type === 'heading') {
-                $label[] = PlainText::written($child->children ?? []);
+                $label[] = PlainText::written($child->children ?? [], $this->o->smartTypography, $this->o->textQuotes());
                 $otherContent = true;
             } elseif (!isset(self::SILENT[$child->type])) {
                 $otherContent = true;
             }
         }
         $text = implode(' ', $label);
-        if (($this->taskName ??= new TaskName($this->o))->isBlank($text)) {
+        if (($this->taskName ??= new TaskName($this->o, $this->doc))->isBlank($text)) {
             $text = $this->taskName->fallback($item, $otherContent);
         }
         $box = '<input type="checkbox"' . ((Tables::TASK_CHECKED[$mark] ?? false) ? ' checked' : '') . ' disabled'
@@ -1991,7 +1992,7 @@ final class HtmlRenderer
                 $children[] = $html;
             }
         }
-        $caption = $node->f['caption'] ?? null;
+        $caption = $node->caption();
         if ($caption instanceof Node) {
             $children[] = $this->caption('figcaption', $caption, $depth + 1);
         }
@@ -2109,7 +2110,7 @@ final class HtmlRenderer
         return new TypedRenderHelpers(
             $this->hostBlocks(...),
             $this->hostInlines(...),
-            PlainText::of(...),
+            fn (array $nodes): string => PlainText::of($nodes, quotes: $this->o->textQuotes()),
             $this->hostAttributes(...),
             $this->hostNextId(...),
             $map,

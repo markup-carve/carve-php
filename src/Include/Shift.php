@@ -20,21 +20,27 @@ use function is_string;
  */
 final class Shift
 {
-    public static function apply(Node $root, Findings $findings): void
+    /**
+     * @param \MarkupCarve\Carve\Node $root
+     * @param \MarkupCarve\Carve\Diagnostics\Findings $findings
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
+     */
+    public static function apply(Node $root, Findings $findings, ?array $quotes = null): void
     {
-        self::sequence($root->children ?? [], 0, $findings);
+        self::sequence($root->children ?? [], 0, $findings, $quotes);
     }
 
     /**
      * @param array<\MarkupCarve\Carve\Node> $nodes
      * @param \MarkupCarve\Carve\Diagnostics\Findings $findings
      * @param int $context
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      */
-    private static function sequence(array $nodes, int $context, Findings $findings): int
+    private static function sequence(array $nodes, int $context, Findings $findings, ?array $quotes): int
     {
         foreach ($nodes as $node) {
             if ($node->kind === NodeType::Heading) {
-                $context = is_int($node->f['level'] ?? null) ? $node->f['level'] : $context;
+                $context = $node->level() ?? $context;
 
                 continue;
             }
@@ -44,14 +50,14 @@ final class Shift
                 $minimum = is_string($shift) ? self::minimum($node->children) : null;
                 $amount = is_int($shift) ? $shift : ($minimum === null ? 0 : $context + 1 - $minimum);
                 if ($amount !== 0) {
-                    self::change($node->children, $amount, $findings);
+                    self::change($node->children, $amount, $findings, $quotes);
                 }
-                $context = self::sequence($node->children ?? [], $context, $findings);
+                $context = self::sequence($node->children ?? [], $context, $findings, $quotes);
 
                 continue;
             }
             if ($node->children !== null) {
-                self::sequence($node->children, $context, $findings);
+                self::sequence($node->children, $context, $findings, $quotes);
             }
         }
 
@@ -67,8 +73,9 @@ final class Shift
         $stack = $nodes;
         while ($stack !== []) {
             $node = array_pop($stack);
-            if ($node->kind === NodeType::Heading && is_int($node->f['level'] ?? null)) {
-                $minimum = min($minimum ?? 7, $node->f['level']);
+            $level = $node->level();
+            if ($node->kind === NodeType::Heading && $level !== null) {
+                $minimum = min($minimum ?? 7, $level);
             }
             foreach ($node->children ?? [] as $child) {
                 $stack[] = $child;
@@ -84,17 +91,19 @@ final class Shift
      * @param array<\MarkupCarve\Carve\Node> $nodes
      * @param int $amount
      * @param \MarkupCarve\Carve\Diagnostics\Findings $findings
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      */
-    private static function change(array $nodes, int $amount, Findings $findings): void
+    private static function change(array $nodes, int $amount, Findings $findings, ?array $quotes): void
     {
         $stack = $nodes;
         while ($stack !== []) {
             $node = array_pop($stack);
-            if ($node->kind === NodeType::Heading && is_int($node->f['level'] ?? null)) {
-                $value = $node->f['level'] + $amount;
+            $level = $node->level();
+            if ($node->kind === NodeType::Heading && $level !== null) {
+                $value = $level + $amount;
                 $node->f['level'] = max(1, min(6, $value));
                 if ($node->f['level'] !== $value) {
-                    $slots = ['text' => PlainText::of($node->children ?? []), 'level' => $node->f['level']];
+                    $slots = ['text' => PlainText::of($node->children ?? [], quotes: $quotes), 'level' => $node->f['level']];
                     $text = Message::fill('include-heading-clamp', $slots);
                     $findings->add('include-heading-clamp', $node, $node->file, message: $text);
                 }

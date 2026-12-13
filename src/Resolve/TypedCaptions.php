@@ -35,8 +35,9 @@ final class TypedCaptions
     /**
      * @param array<int, list<\MarkupCarve\Carve\Resolve\TypedContent>> $byOwner
      * @param array<string, string> $symbols
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      */
-    public function __construct(private array $byOwner, private array $symbols)
+    public function __construct(private array $byOwner, private array $symbols, private ?array $quotes)
     {
     }
 
@@ -65,7 +66,7 @@ final class TypedCaptions
         $mark = $this->mark($contents);
         if ($mark !== null) {
             if (!$panel) {
-                $mark[0]->number = $this->next(Resolver::labelKey($mark[1], $this->symbols));
+                $mark[0]->number = $this->next(Resolver::labelKey($mark[1], $this->symbols, $this->quotes));
                 $this->target($item);
             }
             $owned = true;

@@ -51,20 +51,15 @@ final class WalkView
      */
     public function slotChildren(Node $node): array
     {
-        $slots = is_array($node->f['slots'] ?? null) ? $node->f['slots'] : [];
+        $slots = $node->slots();
         $name = $node->f['name'] ?? null;
         $order = is_string($name) ? $this->declaredSlots[$name] ?? array_keys($slots) : array_keys($slots);
         $out = [];
         foreach ($order as $slot) {
             $list = $slots[$slot] ?? [];
-            if (!is_array($list)) {
-                continue;
-            }
             foreach ($list as $kid) {
-                if ($kid instanceof Node) {
-                    $kid->slotView = true;
-                    $out[] = $kid;
-                }
+                $kid->slotView = true;
+                $out[] = $kid;
             }
         }
 

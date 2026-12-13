@@ -65,7 +65,7 @@ final class LayoutBuilder
             $blocks = !$inner && isset(SourceFacts::BLOCK_PARENTS[$node->type]);
             $this->list($node->children, $path . '/children', $node, $quotes, $blocks, $inner);
         }
-        $caption = $node->f['caption'] ?? null;
+        $caption = $node->caption();
         if ($caption instanceof Node) {
             $around = $inCaption ? null : [max(0, $node->start), $blanks[1] ?? strlen($this->facts->lines->s)];
             $this->walk($caption, $path . '/caption', $around, $quotes, true);

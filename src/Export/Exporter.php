@@ -32,6 +32,7 @@ use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Resolve\Facts;
 use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Resolve\WalkView;
 use MarkupCarve\Carve\Snippet\Placement;
 
 /**
@@ -174,15 +175,11 @@ final class Exporter
             null,
             Engine::class,
         );
-        [$document, $source, $facts] = PlainText::withTextTypography(
-            $opts->smartTypography,
-            $opts->quotes,
-            static fn (): array => $resolve($tree, $opts),
-        );
+        [$document, $source, $facts] = $resolve($tree, $opts);
         HeadingShift::apply($document, $opts->headingShift, $opts->rendered);
         $x = new self($target, $document, $opts, $facts);
         $x->texts = $source === null ? [] : ['' => $source] + $document->includeSources;
-        $above = $opts->headingShift !== 0 ? HeadingShift::firstAboveSix($document) : null;
+        $above = $opts->headingShift !== 0 ? HeadingShift::firstAboveSix($document, new WalkView($opts->rendered)) : null;
         if ($above !== null) {
             $x->loss($above, HeadingShift::CODE, Message::fill(HeadingShift::CODE, ['shift' => $opts->headingShift]));
         }
@@ -244,7 +241,7 @@ final class Exporter
      */
     public function write(Closure $write): string
     {
-        return PlainText::withTextTypography($this->smartTypography, $this->quotes, $write);
+        return $write();
     }
 
     /**
@@ -606,7 +603,7 @@ final class Exporter
                 $comment = true;
             } elseif ($node->type === 'soft_break' || $node->type === 'hard_break') {
                 return $comment && !$atEnd;
-            } elseif ($node->type !== 'text' || preg_match('/^[ \t]*$/', self::str($node->f['value'] ?? '')) !== 1) {
+            } elseif ($node->type !== 'text' || preg_match('/^[ \t]*$/', $node->value()) !== 1) {
                 return false;
             }
         }

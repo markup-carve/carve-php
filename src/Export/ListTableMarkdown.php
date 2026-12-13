@@ -76,9 +76,8 @@ final class ListTableMarkdown
         if (!$attrs instanceof Attrs || ($attrs->classes[0] ?? null) !== 'list-table' || count($children) !== 1) {
             return null;
         }
-        $title = $node->f['title'] ?? null;
 
-        return self::gridTable($children[0], $attrs, is_array($title) ? PlainText::nodes($title) : []);
+        return self::gridTable($children[0], $attrs, $node->titleNodes());
     }
 
     /**
@@ -283,7 +282,7 @@ final class ListTableMarkdown
         if ($block->type === 'code_block') {
             $text = new Node('text');
             // The closing line ending writes no space before the next block of the cell, as 0.1.17.
-            $value = (string)preg_replace('/(?:\r\n|\r|\n)$/D', '', PlainText::str($block->f['value'] ?? ''));
+            $value = (string)preg_replace('/(?:\r\n|\r|\n)$/D', '', $block->value());
             $text->f['value'] = (string)preg_replace('/\r\n|\r|\n/', ' ', $value);
 
             return [$text];

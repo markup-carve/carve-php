@@ -1,10 +1,10 @@
 {
     "source": {
-        "mixed": 2234,
+        "mixed": 2233,
         "undocumented_array": 514,
-        "static_methods": 2608,
-        "static_properties": 49,
-        "kind_compares": 911,
+        "static_methods": 2604,
+        "static_properties": 44,
+        "kind_compares": 846,
         "files_over_800_lines": 11
     },
     "public": {

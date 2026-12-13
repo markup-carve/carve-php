@@ -23,7 +23,11 @@ use function is_string;
  */
 final readonly class TypedHeadingShift
 {
-    public function __construct(private TypedFindings $findings)
+    /**
+     * @param \MarkupCarve\Carve\Diagnostics\TypedFindings $findings
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
+     */
+    public function __construct(private TypedFindings $findings, private ?array $quotes)
     {
     }
 
@@ -139,7 +143,7 @@ final readonly class TypedHeadingShift
             return;
         }
         $mode = $entry->builder->hardBreaks ? InlineSyntax::HARD_BREAKS : 0;
-        $text = PlainText::of($entry->leaves->parseInline($frame->spans, $mode));
+        $text = PlainText::of($entry->leaves->parseInline($frame->spans, $mode), quotes: $this->quotes);
         $code = DiagnosticCode::IncludeHeadingClamp;
         $message = Message::fill($code->value, ['text' => $text, 'level' => $frame->level]);
         $this->findings->includeNote($frame, $code, $message, $entry->expansion->origin);

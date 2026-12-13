@@ -56,12 +56,7 @@ final class Resolver
      */
     public const DOCUMENT_STAGES = [DocumentStage::ReferenceResolution, DocumentStage::TableAlignment];
 
-    /**
-     * The `headingIds` value each tree was last resolved with, which its `generatedId` fields carry.
-     *
-     * @var \WeakMap<\MarkupCarve\Carve\Node, \MarkupCarve\Carve\Option\HeadingIds>|null
-     */
-    private static ?WeakMap $resolvedHeadingIds = null;
+    private WalkView $walkView;
 
     /**
      * @var array<string, \MarkupCarve\Carve\Node>
@@ -217,9 +212,7 @@ final class Resolver
 
     private ?string $source = null;
 
-    /**
-     * Set by resolve() when asked to keep what it found for the renderer.
-     */
+    // Kept for the renderer when resolve() requests it.
     public ?Facts $facts = null;
 
     /**
@@ -266,7 +259,7 @@ final class Resolver
      */
     public static function resolvedHeadingIds(Node $doc): ?HeadingIds
     {
-        return self::$resolvedHeadingIds[$doc] ?? null;
+        return $doc->resolvedHeadingIds();
     }
 
     /**
@@ -282,6 +275,7 @@ final class Resolver
         private ?Findings $findings,
         private ?WeakMap $published = null,
     ) {
+        $this->walkView = new WalkView($o->rendered);
     }
 
     /**
@@ -344,10 +338,8 @@ final class Resolver
         // The tree holds no cycles; with the collector on, each walk fills its root buffer and starts full scans.
         gc_disable();
         try {
-            Walk::$view = new WalkView($opts->rendered);
             if (!$opts->parseIds) {
-                self::$resolvedHeadingIds ??= new WeakMap();
-                self::$resolvedHeadingIds[$doc] = $opts->headingIds;
+                $doc->rememberHeadingIds($opts->headingIds);
             }
             $r = new self($doc, $opts, $findings, $published);
             $r->source = $s;
@@ -496,7 +488,7 @@ final class Resolver
                 $this->collectIncludedDefinition($node->children, $inside, $file);
                 $scope = $inside;
             }
-            foreach (array_reverse(Walk::kids($node)) as $child) {
+            foreach (array_reverse(Walk::kids($node, $this->walkView)) as $child) {
                 $stack[] = [$child, $scope];
             }
         }
@@ -629,7 +621,7 @@ final class Resolver
     {
         $this->nodes[0] = $this->doc;
         $n = 1;
-        foreach (Walk::kids($this->doc) as $kid) {
+        foreach (Walk::kids($this->doc, $this->walkView) as $kid) {
             $at = $n;
             $this->pos[spl_object_id($kid)] ??= $at;
             $n = $this->prepareFrom($kid, $n);
@@ -668,7 +660,7 @@ final class Resolver
             $kids = Walk::children($node);
             foreach ($f as $key => $value) {
                 if (($value instanceof Node || is_array($value) && Walk::nests($value)) && !isset(Walk::OPAQUE[$key])) {
-                    $kids = Walk::kids($node);
+                    $kids = Walk::kids($node, $this->walkView);
 
                     break;
                 }
@@ -949,7 +941,7 @@ final class Resolver
      */
     private function generateId(Node $node, ?WeakMap $published): void
     {
-        $slug = Slug::of(PlainText::of($node->children ?? []), $this->o->headingIds);
+        $slug = Slug::of(PlainText::of($node->children ?? [], quotes: $this->o->textQuotes()), $this->o->headingIds);
         $n = $this->suffix[$slug] ?? 2;
         $id = $this->free($slug, $n);
         $kept = $published[$node] ?? null;
@@ -1016,7 +1008,7 @@ final class Resolver
             $node = $this->nodes[$list[$h]];
             $id = self::idOf($node);
             if ($id !== null) {
-                $plain = self::nfc(Chars::fold(PlainText::of($node->children ?? [])));
+                $plain = self::nfc(Chars::fold(PlainText::of($node->children ?? [], quotes: $this->o->textQuotes())));
                 if ($plain !== '') {
                     $this->headingKeys[$plain] ??= $id;
                 }
@@ -1079,12 +1071,12 @@ final class Resolver
             $i = $list[$c];
             $node = $this->nodes[$i];
             $kind = $node->kind;
-            $caption = $kind === NodeType::BlockExtension ? ClaimedFence::caption($node) : $node->f['caption'] ?? null;
+            $caption = $kind === NodeType::BlockExtension ? ClaimedFence::caption($node) : $node->caption();
             if ($caption instanceof Node) {
                 $mark = self::captionMark($caption);
                 if ($mark !== null) {
                     if (!isset($panels[spl_object_id($node)])) {
-                        $mark[0]->f['n'] = $this->next(self::labelKey($mark[1], $this->o->symbols));
+                        $mark[0]->f['n'] = $this->next(self::labelKey($mark[1], $this->o->symbols, $this->o->textQuotes()));
                         $id = $node->kind === NodeType::IncludeNode ? null : self::idOf($node);
                         if ($id !== null) {
                             $this->xrefIds[self::nfc($id)] ??= $id;
@@ -1115,7 +1107,7 @@ final class Resolver
      */
     private function markPanels(Node $node, array &$panels): void
     {
-        $caption = $node->f['caption'] ?? null;
+        $caption = $node->caption();
         $numbered = $caption instanceof Node && self::captionMark($caption) !== null;
         foreach ($node->children ?? [] as $child) {
             if (self::isPanel($child)) {
@@ -1135,7 +1127,7 @@ final class Resolver
         $kinds = [NodeType::Paragraph, NodeType::CodeBlock, NodeType::BlockQuote, NodeType::Math, NodeType::BlockExtension];
 
         return $node->kind === NodeType::Table || in_array($node->kind, $kinds, true)
-            && ($node->kind === NodeType::BlockExtension ? ClaimedFence::caption($node) : $node->f['caption'] ?? null) instanceof Node;
+            && ($node->kind === NodeType::BlockExtension ? ClaimedFence::caption($node) : $node->caption()) instanceof Node;
     }
 
     /**
@@ -1178,12 +1170,13 @@ final class Resolver
      *
      * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $label
      * @param array<string, string> $symbols
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      *
      * @return string
      */
-    public static function labelKey(array $label, array $symbols): string
+    public static function labelKey(array $label, array $symbols, ?array $quotes = null): string
     {
-        return rtrim(PlainText::of($label, $symbols), " \t\n\r\u{00A0}");
+        return rtrim(PlainText::of($label, $symbols, quotes: $quotes), " \t\n\r\u{00A0}");
     }
 
     /**
@@ -1293,6 +1286,7 @@ final class Resolver
         }
         $plain = $this->plainKeys[$key] ??= self::nfc(Chars::fold(PlainText::of(
             InlineRunner::parse($key, [0, strlen($key)], new InlineContext()),
+            quotes: $this->o->textQuotes(),
         )));
 
         return $plain !== '' && isset($this->headingKeys[$plain]) ? '#' . $this->headingKeys[$plain] : null;

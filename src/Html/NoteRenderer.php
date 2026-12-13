@@ -126,7 +126,7 @@ final class NoteRenderer
         foreach ($visible as $block) {
             $html = $block === $last && $endsWithParagraph
                 ? $this->r->paragraph($block, $depth + 1, false, $back)
-                : ($block->type === 'paragraph' && !(($block->f['caption'] ?? null) instanceof Node)
+                : ($block->type === 'paragraph' && !(($block->caption()) instanceof Node)
                     ? $this->r->paragraph($block, $depth + 1, false)
                     : $this->r->block($block, $depth + 1));
             if ($block === $last && $degraded && $html !== null && str_ends_with($html, '</p>')) {
@@ -162,7 +162,7 @@ final class NoteRenderer
                 return $block;
             }
             $renders = $profile !== null && !$profile->allowsBlock($block, $depth)
-                ? rtrim(PlainText::str($block->f['value'] ?? ''), "\n") !== ''
+                ? rtrim($block->value(), "\n") !== ''
                 : PlainText::str($block->f['format'] ?? '') === 'html';
             if ($renders) {
                 return $block;

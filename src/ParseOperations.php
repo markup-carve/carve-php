@@ -46,7 +46,6 @@ use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options as TypedOptions;
 use MarkupCarve\Carve\Preservation\TablePreservation;
 use MarkupCarve\Carve\Preservation\TablePreservationOutput;
-use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Walk;
 use MarkupCarve\Carve\Resolve\WalkView;
@@ -192,11 +191,7 @@ trait ParseOperations
             : EngineOptions::from(self::normalize($options), ['parse', 'resolve', 'render']);
         $host?->apply($opts);
 
-        return PlainText::withTextTypography(
-            $opts->smartTypography,
-            $opts->quotes,
-            static fn (): Node => self::renderViewWith($input, $opts),
-        );
+        return self::renderViewWith($input, $opts);
     }
 
     /**
@@ -296,11 +291,7 @@ trait ParseOperations
             $transforms = [...self::registeredTransforms($opts->extensions), ...$transforms];
         }
 
-        return PlainText::withTextTypography(
-            $opts->smartTypography,
-            $opts->quotes,
-            static fn (): RenderResult => self::renderDetailedWith($input, $transforms, $opts, $assess, $parseEntries),
-        );
+        return self::renderDetailedWith($input, $transforms, $opts, $assess, $parseEntries);
     }
 
     /**
@@ -562,7 +553,7 @@ trait ParseOperations
      */
     private static function authoredIdCounts(Node $doc, EngineOptions $opts): array
     {
-        Walk::$view = new WalkView($opts->rendered);
+        $walkView = new WalkView($opts->rendered);
         $counts = [];
         $pending = [$doc];
         while ($pending !== []) {
@@ -572,7 +563,7 @@ trait ParseOperations
                 $counts[$attrs->id] = ($counts[$attrs->id] ?? 0) + 1;
             }
             // A count needs no document order.
-            array_push($pending, ...Walk::kids($node));
+            array_push($pending, ...Walk::kids($node, $walkView));
         }
 
         return $counts;
@@ -616,6 +607,7 @@ trait ParseOperations
                     $findings,
                     $source,
                     $opts->replay?->takeClaims(),
+                    $opts->textQuotes(),
                 );
             }
             if ($keep) {

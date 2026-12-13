@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Resolve\WalkView;
 
 /**
  * Render profiles (C2-H-129, C2-H-163 to C2-H-167): which nodes a profile accepts and the degraded
@@ -196,15 +197,17 @@ final class Profile
         if ($this->maxNesting === null) {
             return;
         }
+        $rendered = $this->o === null ? [] : $this->o->rendered;
+        $walkView = new WalkView($rendered);
         $stack = [];
-        foreach (Walk::kids($doc) as $kid) {
+        foreach (Walk::kids($doc, $walkView) as $kid) {
             $stack[] = [$kid, 0];
         }
         while ($stack !== []) {
             [$node, $parentLevel] = array_pop($stack);
             $level = $parentLevel + (isset(self::NESTING_CONTAINERS[$node->type]) ? 1 : 0);
             $this->level[spl_object_id($node)] = $level;
-            foreach (Walk::kids($node) as $kid) {
+            foreach (Walk::kids($node, $walkView) as $kid) {
                 $stack[] = [$kid, $level];
             }
         }
@@ -240,7 +243,7 @@ final class Profile
     public function allowsBlock(Node $node, int $depth): bool
     {
         $type = in_array($node->type, ['paragraph', 'code_block', 'block_quote', 'block_extension'], true)
-            && ($node->type === 'block_extension' ? ClaimedFence::caption($node) : $node->f['caption'] ?? null) instanceof Node
+            && ($node->type === 'block_extension' ? ClaimedFence::caption($node) : $node->caption()) instanceof Node
             ? 'figure' : $node->type;
         if (isset($this->deniedBlock[$type]) || $this->tooDeep($node)) {
             return false;
@@ -337,7 +340,7 @@ final class Profile
         $type = $node->type;
         if (
             $block && in_array($type, ['paragraph', 'code_block', 'block_quote'], true)
-            && ($node->f['caption'] ?? null) instanceof Node
+            && ($node->caption()) instanceof Node
         ) {
             $type = 'figure';
         }
@@ -412,7 +415,11 @@ final class Profile
 
         return match ($node->type) {
             'image' => '[img: ' . PlainText::str($f['alt'] ?? '') . ']',
-            'smart_punctuation' => PlainText::written([$node]),
+            'smart_punctuation' => PlainText::written(
+                [$node],
+                $this->o === null ? true : $this->o->smartTypography,
+                $this->o?->textQuotes(),
+            ),
             'autolink' => PlainText::str($f['text'] ?? $f['href'] ?? ''),
             'code', 'literal_inline', 'math', 'raw_inline' => $this->leafValue($f),
             'xref' => $this->xrefText($node),
@@ -536,7 +543,7 @@ final class Profile
             isset(self::HOLDS_BLOCKS[$node->type]) => $this->blockList($node->children ?? []),
             default => [Escape::text($this->plainOf($node))],
         };
-        $caption = $node->type === 'definition_list' ? null : $node->f['caption'] ?? null;
+        $caption = $node->type === 'definition_list' ? null : $node->caption();
 
         return $caption instanceof Node ? array_merge($out, $this->captionList($caption)) : $out;
     }
@@ -618,7 +625,7 @@ final class Profile
             'list' => $this->listText($node),
             'table' => implode(' ', $this->tableRows($node)),
             'thematic_break' => '---',
-            'code_block', 'raw_block' => rtrim(PlainText::str($node->f['value'] ?? ''), "\n"),
+            'code_block', 'raw_block' => rtrim($node->value(), "\n"),
             'block_extension' => $this->joined(PlainText::nodes($node->f['fallback'] ?? [])),
             'include' => HtmlRenderer::includeText($node),
             default => $this->joined($kids),
@@ -635,8 +642,7 @@ final class Profile
      */
     private function titledText(Node $node, array $kids): string
     {
-        $title = $node->f['title'] ?? null;
-        $parts = [is_array($title) ? $this->blockInlineText(PlainText::nodes($title)) : '', $this->joined($kids)];
+        $parts = [$this->blockInlineText($node->titleNodes()), $this->joined($kids)];
 
         return implode(' ', array_filter($parts, static fn (string $part): bool => $part !== ''));
     }
@@ -671,7 +677,11 @@ final class Profile
             } elseif ($node->children !== null && PlainText::usesChildren($node->type)) {
                 $out .= $this->blockInlineText($node->children);
             } else {
-                $out .= PlainText::written([$node]);
+                $out .= PlainText::written(
+                    [$node],
+                    $this->o === null ? true : $this->o->smartTypography,
+                    $this->o?->textQuotes(),
+                );
             }
         }
 
@@ -685,9 +695,7 @@ final class Profile
      */
     private static function level(Node $heading): int
     {
-        $level = $heading->f['level'] ?? null;
-
-        return is_int($level) ? $level : 1;
+        return $heading->level() ?? 1;
     }
 
     /**
@@ -727,7 +735,7 @@ final class Profile
                 $parts[] = $text;
             }
             // C2-H-165: a caption follows the text of its block.
-            $caption = $block->type === 'definition_list' ? null : $block->f['caption'] ?? null;
+            $caption = $block->type === 'definition_list' ? null : $block->caption();
             foreach ($caption instanceof Node ? $caption->children ?? [] : [] as $para) {
                 $text = $this->blockInlineText($para->children ?? []);
                 if ($text !== '') {

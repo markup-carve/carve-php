@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Option\HeadingIds;
 use RecursiveArrayIterator;
 use RecursiveIteratorIterator;
 use function is_array;
+use function is_float;
+use function is_int;
+use function is_string;
 
 /**
  * One node of the AST 2.0 tree (C2-A-021). The type name is the schema type; fields other than
@@ -177,6 +181,106 @@ final class Node
         $attrs = $this->f['attrs'] ?? null;
 
         return $attrs instanceof Attrs ? $attrs : null;
+    }
+
+    public function caption(): ?self
+    {
+        $caption = $this->f['caption'] ?? null;
+
+        return $caption instanceof self ? $caption : null;
+    }
+
+    public function titleNode(): ?self
+    {
+        $title = $this->f['title'] ?? null;
+
+        return $title instanceof self ? $title : null;
+    }
+
+    /**
+     * @return list<self>
+     */
+    public function titleNodes(): array
+    {
+        $title = $this->f['title'] ?? null;
+        $nodes = [];
+        if (is_array($title)) {
+            foreach ($title as $node) {
+                if ($node instanceof self) {
+                    $nodes[] = $node;
+                }
+            }
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * @return list<self>
+     */
+    public function fallbackNodes(): array
+    {
+        $fallback = $this->f['fallback'] ?? null;
+        $nodes = [];
+        if (is_array($fallback)) {
+            foreach ($fallback as $node) {
+                if ($node instanceof self) {
+                    $nodes[] = $node;
+                }
+            }
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * @return array<string, list<self>>
+     */
+    public function slots(): array
+    {
+        $value = $this->f['slots'] ?? null;
+        if (!is_array($value)) {
+            return [];
+        }
+        $slots = [];
+        foreach ($value as $name => $nodes) {
+            if (is_string($name) && is_array($nodes)) {
+                $slots[$name] = [];
+                foreach ($nodes as $node) {
+                    if ($node instanceof self) {
+                        $slots[$name][] = $node;
+                    }
+                }
+            }
+        }
+
+        return $slots;
+    }
+
+    public function rememberHeadingIds(HeadingIds $mode): void
+    {
+        $this->layout['resolvedHeadingIds'] = $mode;
+    }
+
+    public function resolvedHeadingIds(): ?HeadingIds
+    {
+        $mode = $this->layout['resolvedHeadingIds'] ?? null;
+
+        return $mode instanceof HeadingIds ? $mode : null;
+    }
+
+    public function level(): ?int
+    {
+        $level = $this->f['level'] ?? null;
+
+        return is_int($level) ? $level : null;
+    }
+
+    public function value(): string
+    {
+        $value = $this->f['value'] ?? null;
+
+        return is_string($value) ? $value : (is_int($value) || is_float($value) ? (string)$value : '');
     }
 
     /**

@@ -73,7 +73,7 @@ final class InlineRunner
             $caption = null;
             if ($node->f !== []) {
                 $hard = $this->slots($node, $hard);
-                $caption = $node->f['caption'] ?? null;
+                $caption = $node->caption();
             }
             if ($blockChildren !== null) {
                 $child = $node->kind === NodeType::Caption ? $hard | InlineSyntax::CAPTION : $hard;
@@ -160,8 +160,8 @@ final class InlineRunner
         if ($node->kind === NodeType::Div && $attrs instanceof Attrs && in_array('hardbreaks', $attrs->classes, true)) {
             $hard = InlineSyntax::HARD_BREAKS;
         }
-        $title = $node->f['title'] ?? null;
-        if ($title instanceof Node) {
+        $title = $node->titleNode();
+        if ($title !== null) {
             $node->f['title'] = self::title($node, $title, $this->source, $this->context, 0, $hard !== 0);
         }
 

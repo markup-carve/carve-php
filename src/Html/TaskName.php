@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Lint\Support;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Walk;
+use MarkupCarve\Carve\Resolve\WalkView;
 
 /**
  * The accessible name of a task checkbox (C2-H-032, C2-H-174).
@@ -17,8 +18,19 @@ use MarkupCarve\Carve\Resolve\Walk;
  */
 final class TaskName
 {
-    public function __construct(private Options $options)
+    private WalkView $walkView;
+
+    public function __construct(private Options $options, ?Node $document = null)
     {
+        $this->walkView = new WalkView($options->rendered);
+        if ($document !== null) {
+            $this->declare($document);
+        }
+    }
+
+    public function declare(Node $document): void
+    {
+        $this->walkView->declare($document);
     }
 
     public function isBlank(string $text): bool
@@ -68,12 +80,12 @@ final class TaskName
                 $parts[] = $title;
             }
             if (in_array($node->type, ['paragraph', 'heading', 'definition_term', 'cell_paragraph', 'line', 'leaf_extension'], true)) {
-                $text = Support::trim(PlainText::written($node->children ?? []));
+                $text = Support::trim($this->written($node->children ?? []));
                 if ($text !== '') {
                     $parts[] = $text;
                 }
             }
-            $children = Walk::kids($node);
+            $children = Walk::kids($node, $this->walkView);
             for ($i = count($children) - 1; $i >= 0; $i--) {
                 $stack[] = $children[$i];
             }
@@ -84,17 +96,14 @@ final class TaskName
 
     private function title(Node $node): string
     {
-        $values = $node->f['title'] ?? null;
-        if (!is_array($values)) {
-            return '';
-        }
-        $nodes = [];
-        foreach ($values as $value) {
-            if ($value instanceof Node) {
-                $nodes[] = $value;
-            }
-        }
+        return Support::trim($this->written($node->titleNodes()));
+    }
 
-        return Support::trim(PlainText::written($nodes));
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     */
+    public function written(array $nodes): string
+    {
+        return PlainText::written($nodes, $this->options->smartTypography, $this->options->textQuotes());
     }
 }

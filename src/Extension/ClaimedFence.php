@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Extension;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Node;
-use MarkupCarve\Carve\Resolve\PlainText;
 use function count;
 use function is_array;
 
@@ -18,13 +18,13 @@ final class ClaimedFence
 {
     public static function captioned(Node $node): ?Node
     {
-        if ($node->type !== 'block_extension') {
+        if ($node->kind !== NodeType::BlockExtension) {
             return null;
         }
-        $fallback = PlainText::nodes($node->f['fallback'] ?? []);
+        $fallback = $node->fallbackNodes();
         if (
-            count($fallback) !== 1 || $fallback[0]->type !== 'code_block'
-            || !($fallback[0]->f['caption'] ?? null) instanceof Node
+            count($fallback) !== 1 || $fallback[0]->kind !== NodeType::CodeBlock
+            || $fallback[0]->caption() === null
         ) {
             return null;
         }
@@ -41,13 +41,12 @@ final class ClaimedFence
 
     public static function caption(Node $node): ?Node
     {
-        $own = $node->f['caption'] ?? null;
-        if ($own instanceof Node) {
+        $own = $node->caption();
+        if ($own !== null) {
             return $own;
         }
         $fence = self::captioned($node);
-        $caption = $fence?->f['caption'] ?? null;
 
-        return $caption instanceof Node ? $caption : null;
+        return $fence?->caption();
     }
 }

@@ -72,7 +72,7 @@ final class Expander
             $stack[$this->options->includeFile] = true;
         }
         $this->walk($root, $this->options->includeFile, 0, $stack);
-        Shift::apply($root, $this->findings);
+        Shift::apply($root, $this->findings, $this->options->textQuotes());
         if ($this->options->includeResolver !== null) {
             $root->f['stages'] = ['includeExpansion'];
         }
