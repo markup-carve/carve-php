@@ -949,7 +949,7 @@ final class Resolver
      */
     private function generateId(Node $node, ?WeakMap $published): void
     {
-        $slug = Slug::of(PlainText::of($node->children ?? []), $this->o->headingIds);
+        $slug = Slug::of(PlainText::of($node->children ?? [], quotes: $this->o->textQuotes()), $this->o->headingIds);
         $n = $this->suffix[$slug] ?? 2;
         $id = $this->free($slug, $n);
         $kept = $published[$node] ?? null;
@@ -1016,7 +1016,7 @@ final class Resolver
             $node = $this->nodes[$list[$h]];
             $id = self::idOf($node);
             if ($id !== null) {
-                $plain = self::nfc(Chars::fold(PlainText::of($node->children ?? [])));
+                $plain = self::nfc(Chars::fold(PlainText::of($node->children ?? [], quotes: $this->o->textQuotes())));
                 if ($plain !== '') {
                     $this->headingKeys[$plain] ??= $id;
                 }
@@ -1084,7 +1084,7 @@ final class Resolver
                 $mark = self::captionMark($caption);
                 if ($mark !== null) {
                     if (!isset($panels[spl_object_id($node)])) {
-                        $mark[0]->f['n'] = $this->next(self::labelKey($mark[1], $this->o->symbols));
+                        $mark[0]->f['n'] = $this->next(self::labelKey($mark[1], $this->o->symbols, $this->o->textQuotes()));
                         $id = $node->kind === NodeType::IncludeNode ? null : self::idOf($node);
                         if ($id !== null) {
                             $this->xrefIds[self::nfc($id)] ??= $id;
@@ -1178,12 +1178,13 @@ final class Resolver
      *
      * @param array<\MarkupCarve\Carve\Node|\MarkupCarve\Carve\Inline\InlineBuilder|\MarkupCarve\Carve\Ast\InlineContent> $label
      * @param array<string, string> $symbols
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      *
      * @return string
      */
-    public static function labelKey(array $label, array $symbols): string
+    public static function labelKey(array $label, array $symbols, ?array $quotes = null): string
     {
-        return rtrim(PlainText::of($label, $symbols), " \t\n\r\u{00A0}");
+        return rtrim(PlainText::of($label, $symbols, quotes: $quotes), " \t\n\r\u{00A0}");
     }
 
     /**
@@ -1293,6 +1294,7 @@ final class Resolver
         }
         $plain = $this->plainKeys[$key] ??= self::nfc(Chars::fold(PlainText::of(
             InlineRunner::parse($key, [0, strlen($key)], new InlineContext()),
+            quotes: $this->o->textQuotes(),
         )));
 
         return $plain !== '' && isset($this->headingKeys[$plain]) ? '#' . $this->headingKeys[$plain] : null;

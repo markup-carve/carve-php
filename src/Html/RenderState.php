@@ -72,6 +72,8 @@ final class RenderState
 
     public bool $notesPlaced = false;
 
+    private ?CaptionTitleText $captionText = null;
+
     private int $extensionIds = 0;
 
     public function pad(int $depth): string
@@ -565,7 +567,11 @@ final class RenderState
         $id = Resolver::nfc($id);
         $text = $this->xrefText[$id] ?? null;
         if ($text instanceof Node) {
-            $text = $this->xrefText[$id] = PlainText::written($text->children ?? [], $this->o->smartTypography);
+            $text = $this->xrefText[$id] = PlainText::written(
+                $text->children ?? [],
+                $this->o->smartTypography,
+                $this->o->textQuotes(),
+            );
         }
 
         if ($display === '' || $text === null || !isset($this->xrefTitle[$id])) {
@@ -610,14 +616,14 @@ final class RenderState
         $caption = $node->type === 'block_extension' ? ClaimedFence::caption($node) : $f['caption'] ?? null;
         $mark = $caption instanceof Node ? Resolver::captionMark($caption) : null;
         if ($mark !== null && is_int($mark[0]->f['n'] ?? null)) {
-            $label = Resolver::labelKey($mark[1], $this->o->symbols);
+            $label = Resolver::labelKey($mark[1], $this->o->symbols, $this->o->textQuotes());
             $text = ltrim($label . ' ' . $mark[0]->f['n']);
             if ($id !== null) {
                 $key = Resolver::nfc($id);
                 if (!isset($this->xrefText[$key])) {
                     $this->xrefText[$key] = $text;
                     if ($this->o->xrefDisplay) {
-                        $this->xrefTitle[$key] = $this->captionTitle($caption);
+                        $this->xrefTitle[$key] = ($this->captionText ??= new CaptionTitleText($this->o))->of($caption);
                     }
                 }
             }
@@ -625,64 +631,6 @@ final class RenderState
                 $this->panelTargets($node, $text);
             }
         }
-    }
-
-    private function captionTitle(Node $caption): string
-    {
-        $blocks = $caption->children ?? [];
-        foreach ($blocks as $blockIndex => $block) {
-            if (!isset(Node::INLINE_PARENTS[$block->type])) {
-                continue;
-            }
-            $inlines = $block->children ?? [];
-            foreach ($inlines as $i => $inline) {
-                if ($inline->type === 'caption_number') {
-                    $tail = $this->captionTail(array_slice($inlines, $i + 1));
-
-                    return implode(' ', array_filter(
-                        [
-                            $this->captionBlocksText(array_slice($blocks, 0, $blockIndex)),
-                            $tail,
-                            $this->captionBlocksText(array_slice($blocks, $blockIndex + 1)),
-                        ],
-                        static fn (string $part): bool => $part !== '',
-                    ));
-                }
-            }
-        }
-
-        return $this->captionBlocksText($blocks);
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Node> $inlines
-     */
-    private function captionTail(array $inlines): string
-    {
-        $tail = PlainText::written($inlines, $this->o->smartTypography);
-
-        return preg_replace('/^\s*(?:(?![@#])[\p{Pd}\p{Po}])+\s*|^\s+/u', '', $tail) ?? $tail;
-    }
-
-    /**
-     * @param array<\MarkupCarve\Carve\Node> $blocks
-     */
-    private function captionBlocksText(array $blocks): string
-    {
-        $parts = [];
-        $pending = array_reverse($blocks);
-        while (($block = array_pop($pending)) instanceof Node) {
-            if (isset(Node::INLINE_PARENTS[$block->type])) {
-                $parts[] = PlainText::written($block->children ?? [], $this->o->smartTypography);
-
-                continue;
-            }
-            foreach (array_reverse($block->children ?? []) as $child) {
-                $pending[] = $child;
-            }
-        }
-
-        return implode(' ', $parts);
     }
 
     private function panelTargets(Node $group, string $text): void
@@ -700,7 +648,8 @@ final class RenderState
                     $this->xrefText[$key] = $text . PanelLetter::of($index);
                     if ($this->o->xrefDisplay) {
                         $caption = ClaimedFence::caption($child);
-                        $this->xrefTitle[$key] = $caption instanceof Node ? self::captionTitle($caption) : '';
+                        $this->xrefTitle[$key] = $caption instanceof Node
+                            ? ($this->captionText ??= new CaptionTitleText($this->o))->of($caption) : '';
                     }
                 }
             }

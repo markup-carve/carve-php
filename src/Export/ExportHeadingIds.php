@@ -38,10 +38,11 @@ final class ExportHeadingIds
      *
      * @param \MarkupCarve\Carve\Node $document The tree before snippet expansion.
      * @param \MarkupCarve\Carve\Node|null $original The caller's tree `$document` was copied from.
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      *
      * @return \MarkupCarve\Carve\Option\HeadingIds|null Null keeps the heading ids the tree holds.
      */
-    public static function of(Node $document, ?Node $original = null): ?HeadingIds
+    public static function of(Node $document, ?Node $original = null, ?array $quotes = null): ?HeadingIds
     {
         $stages = $document->f['stages'] ?? null;
         if (!is_array($stages) || !in_array('referenceResolution', $stages, true)) {
@@ -67,7 +68,8 @@ final class ExportHeadingIds
             return null;
         }
 
-        return $headings === [] ? HeadingIds::KeepCase : self::carriedMode($headings, Resolver::resolvedHeadingIds($original ?? $document));
+        return $headings === [] ? HeadingIds::KeepCase
+            : self::carriedMode($headings, Resolver::resolvedHeadingIds($original ?? $document), $quotes);
     }
 
     /**
@@ -75,10 +77,11 @@ final class ExportHeadingIds
      *
      * @param array<\MarkupCarve\Carve\Node> $headings The headings without an authored id.
      * @param \MarkupCarve\Carve\Option\HeadingIds|null $resolved The value the tree was resolved with, if known.
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      *
      * @return \MarkupCarve\Carve\Option\HeadingIds
      */
-    private static function carriedMode(array $headings, ?HeadingIds $resolved): HeadingIds
+    private static function carriedMode(array $headings, ?HeadingIds $resolved, ?array $quotes): HeadingIds
     {
         $generated = [];
         foreach ($headings as $heading) {
@@ -91,11 +94,11 @@ final class ExportHeadingIds
             return HeadingIds::Off;
         }
         // A tree edited after its resolve may no longer carry the value it was resolved with.
-        if ($resolved !== null && $resolved !== HeadingIds::Off && self::carries($generated, $resolved)) {
+        if ($resolved !== null && $resolved !== HeadingIds::Off && self::carries($generated, $resolved, $quotes)) {
             return $resolved;
         }
         foreach (self::SLUG_MODES as $mode) {
-            if (self::carries($generated, $mode)) {
+            if (self::carries($generated, $mode, $quotes)) {
                 return $mode;
             }
         }
@@ -106,13 +109,14 @@ final class ExportHeadingIds
     /**
      * @param array<array{0: string, 1: \MarkupCarve\Carve\Node}> $headings Each generated id and its heading.
      * @param \MarkupCarve\Carve\Option\HeadingIds $mode
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      *
      * @return bool
      */
-    private static function carries(array $headings, HeadingIds $mode): bool
+    private static function carries(array $headings, HeadingIds $mode, ?array $quotes): bool
     {
         foreach ($headings as [$id, $heading]) {
-            $slug = Slug::of(PlainText::of($heading->children ?? []), $mode);
+            $slug = Slug::of(PlainText::of($heading->children ?? [], quotes: $quotes), $mode);
             // C2-H-024: the slug, or the slug with a numeric suffix.
             $suffixed = str_starts_with($id, $slug . '-') && preg_match('/^[1-9][0-9]*$/D', substr($id, strlen($slug) + 1)) === 1;
             if ($id !== $slug && !$suffixed) {

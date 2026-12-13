@@ -785,13 +785,10 @@ final class TypedViewResolver
         if ($node instanceof Image || $node->refForm === RefForm::Shortcut || $this->headingKeys === []) {
             return;
         }
-        $plain = $this->plainKeys[$key] ??= PlainText::withTextTypography(
-            $this->o->smartTypography,
-            $this->o->quotes,
-            static fn (): string => Resolver::nfc(Chars::fold(PlainText::of(
-                InlineRunner::parse($key, [0, strlen($key)], new InlineContext()),
-            ))),
-        );
+        $plain = $this->plainKeys[$key] ??= Resolver::nfc(Chars::fold(PlainText::of(
+            InlineRunner::parse($key, [0, strlen($key)], new InlineContext()),
+            quotes: $this->o->textQuotes(),
+        )));
         if ($plain !== '' && isset($this->headingKeys[$plain])) {
             $this->results[$node] = new TypedReference('#' . $this->headingKeys[$plain]);
         }

@@ -31,7 +31,6 @@ use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Option\PhpImport;
 use MarkupCarve\Carve\Option\PhpRender;
 use MarkupCarve\Carve\Options as TypedOptions;
-use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 use MarkupCarve\Carve\Writer\Writer;
@@ -70,11 +69,7 @@ trait OutputOperations
         $host?->apply($opts);
         $opts->replay = $replay;
 
-        return PlainText::withTextTypography(
-            $opts->smartTypography,
-            $opts->quotes,
-            static fn (): string => self::sourceHtml($source, $options, $opts),
-        );
+        return self::sourceHtml($source, $options, $opts);
     }
 
     /**
@@ -117,6 +112,7 @@ trait OutputOperations
                     static fn (Node $div): string => self::divBody($div, $linkKeys[$div->file ?? ''] ?? []),
                     source: $source,
                     replay: $opts->replay?->takeClaims(),
+                    quotes: $opts->textQuotes(),
                 );
             }
             SnippetExpander::expand($doc, $opts->roundtrip, $opts->extensions === []);
@@ -311,11 +307,7 @@ trait OutputOperations
         $opts->replay = $replay;
         $opts->fragmentTargets = $fragment;
 
-        return PlainText::withTextTypography(
-            $opts->smartTypography,
-            $opts->quotes,
-            static fn (): string => self::treeHtml($input, $options, $opts),
-        );
+        return self::treeHtml($input, $options, $opts);
     }
 
     /**

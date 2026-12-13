@@ -175,11 +175,7 @@ final class Exporter
             null,
             Engine::class,
         );
-        [$document, $source, $facts] = PlainText::withTextTypography(
-            $opts->smartTypography,
-            $opts->quotes,
-            static fn (): array => $resolve($tree, $opts),
-        );
+        [$document, $source, $facts] = $resolve($tree, $opts);
         HeadingShift::apply($document, $opts->headingShift, $opts->rendered);
         $x = new self($target, $document, $opts, $facts);
         $x->texts = $source === null ? [] : ['' => $source] + $document->includeSources;
@@ -245,7 +241,7 @@ final class Exporter
      */
     public function write(Closure $write): string
     {
-        return PlainText::withTextTypography($this->smartTypography, $this->quotes, $write);
+        return $write();
     }
 
     /**

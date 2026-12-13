@@ -120,7 +120,7 @@ final class TypedExpander
         $this->register($sink);
         $site = new TypedIncludeSite($file, 0, $file === null ? [] : [$file => true], $sink->findings->origin, $sink->definitions());
         $this->walk($root->children, $site);
-        (new TypedHeadingShift($this->findings))->apply($root->children);
+        (new TypedHeadingShift($this->findings, $this->quotes))->apply($root->children);
     }
 
     private function register(TypedTreeSink $sink): void

@@ -115,6 +115,6 @@ final class TaskName
      */
     public function written(array $nodes): string
     {
-        return PlainText::written($nodes, $this->options->smartTypography);
+        return PlainText::written($nodes, $this->options->smartTypography, $this->options->textQuotes());
     }
 }

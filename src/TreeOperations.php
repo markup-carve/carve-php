@@ -598,7 +598,7 @@ trait TreeOperations
         }
         if ($exportIds) {
             $opts = clone $opts;
-            $ids = ExportHeadingIds::of($doc, $tree instanceof Node ? $tree : null);
+            $ids = ExportHeadingIds::of($doc, $tree instanceof Node ? $tree : null, $opts->textQuotes());
             $opts->parseIds = $ids === null;
             $opts->headingIds = $ids ?? $opts->headingIds;
         }

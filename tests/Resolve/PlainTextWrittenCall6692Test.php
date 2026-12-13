@@ -20,4 +20,15 @@ final class PlainTextWrittenCall6692Test extends TestCase
         self::assertSame('--', PlainText::written([$punctuation], false));
         self::assertSame('–', PlainText::written([$punctuation], true));
     }
+
+    public function testQuoteGlyphsBelongToEachCall(): void
+    {
+        $quote = Node::of(NodeType::SmartPunctuation);
+        $quote->f = ['kind' => 'left_double_quote', 'source' => '"', 'glyph' => '“'];
+        $french = ['«', '»', '‹', '›', '’'];
+
+        self::assertSame('«', PlainText::of([$quote], quotes: $french));
+        self::assertSame('“', PlainText::of([$quote]));
+        self::assertSame('«', PlainText::written([$quote], true, $french));
+    }
 }

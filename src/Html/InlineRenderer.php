@@ -746,7 +746,8 @@ final class InlineRenderer
         if ($this->o->profile === RenderProfile::Comment && !UrlPolicy::passes(PlainText::str($href), $this->o)) {
             $this->destination(PlainText::str($href));
 
-            return $this->profile?->plainInline($node) ?? Escape::text(PlainText::of($node->children ?? []));
+            return $this->profile?->plainInline($node)
+                ?? Escape::text(PlainText::of($node->children ?? [], quotes: $this->o->textQuotes()));
         }
         $merged = self::mergeDefinition($attrs, $def);
         $structural = $this->linkStructural($node, is_string($key) ? $key : null, PlainText::str($href), $def, $merged);

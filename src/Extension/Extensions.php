@@ -63,12 +63,14 @@ final class Extensions
      * @param \Closure(\MarkupCarve\Carve\Node): string $body The canonical spelling of the blocks of a div (C2-X-026).
      * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings
      * @param array<string, string> $texts
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      */
     private function __construct(
         private array $definitions,
         private Closure $body,
         private ?Findings $findings,
         private array $texts,
+        private ?array $quotes,
     ) {
         foreach ($definitions as $definition) {
             $type = self::CLAIMED_TYPES[$definition->matcher?->form->value ?? ''] ?? null;
@@ -85,6 +87,7 @@ final class Extensions
      * @param \MarkupCarve\Carve\Diagnostics\Findings|null $findings Where a refused transform is noted.
      * @param string|null $source The main source, for the positions of a claimed node read as a readonly node.
      * @param \MarkupCarve\Carve\Extension\ClaimReplay|null $replay
+     * @param array{0: string, 1: string, 2: string, 3: string, 4: string}|null $quotes
      *
      * @return void
      */
@@ -95,11 +98,12 @@ final class Extensions
         ?Findings $findings = null,
         ?string $source = null,
         ?ClaimReplay $replay = null,
+        ?array $quotes = null,
     ): void {
         if ($definitions === []) {
             return;
         }
-        $pass = new self($definitions, $body, $findings, $source === null ? [] : ['' => $source] + $doc->includeSources);
+        $pass = new self($definitions, $body, $findings, $source === null ? [] : ['' => $source] + $doc->includeSources, $quotes);
         $pass->replay = $replay;
         $pass->replaceIn($doc);
         $used = [];
@@ -476,7 +480,7 @@ final class Extensions
             InlineExtensionForm::Inline => new InlineExtensionSource(InlineExtensionForm::Inline, $name, $this->inlineBody($node, $name)),
         };
 
-        return new Claim($matcher->form, $name, $source, $site, (new PlainText())->textQuotes());
+        return new Claim($matcher->form, $name, $source, $site, $this->quotes);
     }
 
     private static function matches(Node $node, string $form, string $name): bool
@@ -564,7 +568,7 @@ final class Extensions
             BlockExtensionForm::Fence,
             $name,
             $fence->value(),
-            is_array($title) ? PlainText::of(PlainText::nodes($title)) : null,
+            is_array($title) ? PlainText::of(PlainText::nodes($title), quotes: $this->quotes) : null,
             $fence,
         );
     }

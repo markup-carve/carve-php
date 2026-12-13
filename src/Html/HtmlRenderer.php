@@ -989,7 +989,8 @@ final class HtmlRenderer
         $caption = $node->caption();
         // C2-N-074: the caption is written as C2-H-165 writes the caption of a degraded block.
         foreach ($caption instanceof Node ? $caption->children ?? [] : [] as $block) {
-            $html .= "\n" . $this->state->pad($depth) . '<p>' . Escape::text(PlainText::of($block->children ?? [])) . '</p>';
+            $html .= "\n" . $this->state->pad($depth) . '<p>'
+                . Escape::text(PlainText::of($block->children ?? [], quotes: $this->o->textQuotes())) . '</p>';
         }
 
         return $html;
@@ -1404,7 +1405,7 @@ final class HtmlRenderer
         $attrs = $node->attrs();
         $title = $node->f['title'] ?? null;
         if (is_array($title) && !($attrs instanceof Attrs && $attrs->get('title') !== null)) {
-            $structural[] = ['title', PlainText::of(PlainText::nodes($title))];
+            $structural[] = ['title', PlainText::of(PlainText::nodes($title), quotes: $this->o->textQuotes())];
         }
         if ($this->o->roundtrip && is_string($node->f['groupLabel'] ?? null)) {
             $structural[] = ['data-carve-label', $node->f['groupLabel']];
@@ -1594,7 +1595,7 @@ final class HtmlRenderer
         $otherContent = false;
         foreach ($item->children ?? [] as $child) {
             if ($child->type === 'paragraph' || $child->type === 'heading') {
-                $label[] = PlainText::written($child->children ?? [], $this->o->smartTypography);
+                $label[] = PlainText::written($child->children ?? [], $this->o->smartTypography, $this->o->textQuotes());
                 $otherContent = true;
             } elseif (!isset(self::SILENT[$child->type])) {
                 $otherContent = true;
@@ -2109,7 +2110,7 @@ final class HtmlRenderer
         return new TypedRenderHelpers(
             $this->hostBlocks(...),
             $this->hostInlines(...),
-            PlainText::of(...),
+            fn (array $nodes): string => PlainText::of($nodes, quotes: $this->o->textQuotes()),
             $this->hostAttributes(...),
             $this->hostNextId(...),
             $map,

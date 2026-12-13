@@ -129,8 +129,8 @@ final class InlineBuilder
             NodeType::Autolink => $this->text ?? (string)$this->href,
             NodeType::CaptionNumber => (string)$this->number,
             NodeType::Symbol => $this->symbolText($symbols),
-            NodeType::InlineExtension => $this->name === 'index' ? '' : PlainText::of($this->children ?? [], $symbols, $source),
-            default => PlainText::of($this->children ?? [], $symbols, $source),
+            NodeType::InlineExtension => $this->name === 'index' ? '' : PlainText::of($this->children ?? [], $symbols, $source, $quotes),
+            default => PlainText::of($this->children ?? [], $symbols, $source, $quotes),
         };
     }
 
