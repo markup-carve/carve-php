@@ -177,4 +177,29 @@ final class DjotQuoteFence7142Test extends TestCase
         self::assertStringContainsString("\n    - a\n", $actual);
         self::assertStringNotContainsString("\n  - a\n", $actual);
     }
+
+    public function testFenceAtEnclosingItemColumnFollowsDefinition(): void
+    {
+        $input = "1. : x\n : y\n   ~~~\n   - fake\n   ~~~\n\n  - a\n  - b\n";
+        $expected = ". :: x\n  : %%\n  :: y\n  : %%\n\n  ```\n  - fake\n  ```\n\n  - a\n  - b\n";
+
+        self::assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
+
+    public function testDefinitionMarkerFenceKeepsFollowingListOutsideCode(): void
+    {
+        $input = "1. : x\n : ~~~\n   code\n   ~~~\n\n  - next\n";
+        $actual = Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source;
+
+        self::assertSame(2, substr_count($actual, '```'));
+    }
+
+    public function testBareDefinitionMarkerOwnsFollowingFence(): void
+    {
+        $input = "1. : x\n :\n   ~~~\n   code\n   ~~~\n\n  - next\n";
+        $actual = Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source;
+
+        self::assertStringContainsString("\n  - next\n", $actual);
+        self::assertStringContainsString("  : ```\n", $actual);
+    }
 }

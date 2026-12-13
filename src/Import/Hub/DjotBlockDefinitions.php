@@ -102,6 +102,11 @@ trait DjotBlockDefinitions
     private function tryParseDjotDefinitionListAt(Node $parent, array $lines, int $start, ?array $lineMap): ?int
     {
         [$end, $changed] = $this->definitionViewEnd($lines, $start);
+        $fenceAt = (new DjotDefinitionFenceBoundary($this->sourceLines))->at($parent, $lines, $start, $end, $lineMap);
+        if ($fenceAt !== null) {
+            $lines = array_slice($lines, 0, $fenceAt);
+            $end = $fenceAt;
+        }
         if (!$changed) {
             $columns = $this->descriptionColumns($lines, $start);
             $consumed = $this->oneTermPerItem($parent, parent::tryParseDjotDefinitionList($parent, $columns, $start, $lineMap));
