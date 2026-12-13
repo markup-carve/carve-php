@@ -132,6 +132,14 @@ final class DjotQuoteFence7142Test extends TestCase
                 "1. : x\n : y\n\n  - a\n  - b\n\n  * c\n",
                 ". :: x\n  : %%\n  :: y\n  : %%\n\n  - a\n  - b\n\n\n\n  - c\n",
             ],
+            'continuation paragraph loosens its moved list' => [
+                "1. : x\n : y\n\n  - a\n\n    paragraph\n  - b\n",
+                ". :: x\n  : %%\n  :: y\n  : %%\n\n  - a\n\n    paragraph\n\n  - b\n",
+            ],
+            'div content does not add a definition list item' => [
+                "1. : x\n : y\n\n    :::\n    - fake\n    :::\n\n    - a\n   - b\n",
+                ". :: x\n  : %%\n  :: y\n  : :::\n    - fake\n    :::\n\n    - a\n\n  - b\n",
+            ],
         ];
     }
 

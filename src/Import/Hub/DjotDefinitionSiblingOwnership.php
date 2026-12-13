@@ -46,6 +46,9 @@ final class DjotDefinitionSiblingOwnership
                 break;
             }
             if ($indent > $column) {
+                if ($blank && $this->lists->parseListItemMarker(ltrim($source, " \t")) === null) {
+                    return true;
+                }
                 // A blank within a nested item does not space this list's sibling items.
                 $blank = false;
 
@@ -132,12 +135,25 @@ final class DjotDefinitionSiblingOwnership
         $indents = [];
         $codeWidth = 0;
         $fence = '';
+        $divFence = 0;
         for ($at = $sourceStart + 1; $at < $siblingAt; $at++) {
             $source = $this->sourceLines[$at] ?? '';
             if ($this->fenceLine($source, $fence)) {
                 continue;
             }
             if ($fence !== '') {
+                continue;
+            }
+            if ($divFence > 0) {
+                if (preg_match('/^\s*:{' . $divFence . ',}\s*$/', $source) === 1) {
+                    $divFence = 0;
+                }
+
+                continue;
+            }
+            if (preg_match('/^\s*(:{3,})(?:\s|$)/', $source, $divMatch) === 1) {
+                $divFence = strlen($divMatch[1]);
+
                 continue;
             }
             if (trim($source) === '') {
