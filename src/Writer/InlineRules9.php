@@ -169,7 +169,7 @@ trait InlineRules9
             return (str_starts_with($value, "\n") ? '{%' : '{% ') . $value . ' %}';
         }
         $kept = rtrim($value, " \t");
-        if ($kept !== $value || str_contains($kept, "\n")) {
+        if ($kept !== $value || str_contains($kept, "\n") || (!$c->inCell && str_ends_with($kept, "\r"))) {
             $this->w->lose($path, 'comment', 'value');
         }
         // C2-I-023: a line comment starts at the start of a line or after whitespace, which it takes with it, so a
