@@ -757,11 +757,22 @@ final class RoundTrip
             if ($group['type'] !== 'table_body') {
                 continue;
             }
+            $freeAt = [];
             foreach ($group['children'] as $r => $row) {
+                $column = 0;
                 foreach ($row['children'] as $c => $cell) {
-                    if ($c < ($group['rowHeadColumns'] ?? 0)) {
+                    while (($freeAt[$column] ?? 0) > $r) {
+                        $column++;
+                    }
+                    if ($column < ($group['rowHeadColumns'] ?? 0)) {
                         $table['children'][$g]['children'][$r]['children'][$c]['header'] = true;
                     }
+                    $span = $cell['colspan'] ?? 1;
+                    $end = $r + ($cell['rowspan'] ?? 1);
+                    for ($covered = 0; $covered < $span; $covered++) {
+                        $freeAt[$column + $covered] = max($freeAt[$column + $covered] ?? 0, $end);
+                    }
+                    $column += $span;
                 }
             }
             if (isset($table['children'][$g]['rowHeadColumns'])) {
@@ -924,7 +935,7 @@ final class RoundTrip
 
                 continue;
             }
-            if ($node['type'] === 'table_cell' && in_array($lower, ['rowspan', 'colspan', 'scope', 'headers'], true)) {
+            if ($node['type'] === 'table_cell' && in_array($lower, ['rowspan', 'colspan', 'scope'], true)) {
                 $this->losses[] = 'C2-H-188 authored cell key shadowed by HTML structure';
 
                 continue;
@@ -1019,6 +1030,19 @@ final class RoundTrip
             if ($name !== 'style') {
                 continue;
             }
+            $prefix = rtrim($value);
+            if ($prefix === '') {
+                unset($projected['attrs']['keyValues'][$k]);
+                $projected['attrs']['keyValues'] = array_values($projected['attrs']['keyValues']);
+                if ($projected['attrs']['keyValues'] === []) {
+                    unset($projected['attrs']['keyValues']);
+                }
+                if ($projected['attrs'] === []) {
+                    unset($projected['attrs']);
+                }
+
+                continue;
+            }
             $declarations = [];
             foreach (['align' => 'text-align', 'valign' => 'vertical-align'] as $axis => $property) {
                 if (isset($source[$axis])) {
@@ -1027,7 +1051,10 @@ final class RoundTrip
                 }
             }
             if ($declarations !== []) {
-                $projected['attrs']['keyValues'][$k][1] = rtrim($value) . ' ' . implode(' ', $declarations);
+                if (!str_ends_with($prefix, ';')) {
+                    $prefix .= ';';
+                }
+                $projected['attrs']['keyValues'][$k][1] = $prefix . ' ' . implode(' ', $declarations);
             }
         }
 
