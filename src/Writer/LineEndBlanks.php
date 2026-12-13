@@ -17,7 +17,11 @@ use WeakMap;
  * on its path.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
- * @phpstan-type TrimmedTree array{array<string, \MarkupCarve\Carve\Layout\SourceFormat>, \MarkupCarve\Carve\Ast\Node, array<string, array<int>>}
+ * @phpstan-type TrimmedTree array{
+ *     array<string, \MarkupCarve\Carve\Layout\SourceFormat>,
+ *     \MarkupCarve\Carve\Ast\Node|null,
+ *     array<string, array<int>>,
+ * }
  *
  * @internal
  */
@@ -66,16 +70,17 @@ final class LineEndBlanks
             if ($knownFormats === $formats) {
                 $removed = $knownRemoved;
 
-                return $known;
+                return $known ?? $tree;
             }
         }
         $removed = [];
-        $trimmed = (new self())->node($tree, '', $formats, $removed) ?? $tree;
+        $trimmed = (new self())->node($tree, '', $formats, $removed);
         $entries = self::$trimmedOf[$tree] ?? [];
+        // An unchanged tree is kept as null: a value holding its own key would keep the entry alive.
         $entries[] = [$formats, $trimmed, $removed];
         self::$trimmedOf[$tree] = array_slice($entries, -self::TRIMMED_PER_TREE);
 
-        return $trimmed;
+        return $trimmed ?? $tree;
     }
 
     /**
