@@ -6,11 +6,13 @@ namespace MarkupCarve\Carve\Import\Hub;
 
 use Closure;
 use Djot\Node\Block\BlockNode;
+use Djot\Node\Block\BlockQuote;
 use Djot\Node\Block\CodeBlock;
 use Djot\Node\Block\Div;
 use Djot\Node\Block\Footnote;
 use Djot\Node\Block\Heading;
 use Djot\Node\Block\ListBlock;
+use Djot\Node\Block\ListItem;
 use Djot\Node\Block\RawBlock;
 use Djot\Node\Document;
 use Djot\Node\Inline\EscapedText;
@@ -33,6 +35,7 @@ use WeakMap;
 final class DjotBlockParser extends BlockParser
 {
     use DjotBlockLists;
+    use DjotListTightness;
     use DjotBlockDefinitions;
 
     /**
@@ -123,6 +126,11 @@ final class DjotBlockParser extends BlockParser
      */
     private array $noteStack = [];
 
+    /**
+     * @var list<\Djot\Node\Block\ListBlock>
+     */
+    private array $movedDefinitionLists = [];
+
     private ?Document $document = null;
 
     /**
@@ -209,6 +217,7 @@ final class DjotBlockParser extends BlockParser
         $this->blockLine = -1;
         $this->nestedNotes = [];
         $this->noteStack = [];
+        $this->movedDefinitionLists = [];
         $this->document = null;
         $this->headingLabels = [];
         $this->groupFrames = [];
@@ -229,6 +238,10 @@ final class DjotBlockParser extends BlockParser
             DjotCommentSpaces::mark($document, $this->spaceMarker);
         }
         $this->loosenListsAfterClosedDivs($document);
+        foreach ($this->movedDefinitionLists as $list) {
+            $list->setTight(false);
+        }
+        $this->movedDefinitionLists = [];
 
         return $document;
     }
@@ -284,16 +297,50 @@ final class DjotBlockParser extends BlockParser
             return null;
         }
 
+        $sourceLine = $lineMap === null ? $start : ($lineMap[$start] ?? -1);
+        $opener = $lines[$start];
+        $boundary = (new DjotQuoteBoundary($this->djotFences, $this->djotLists))->end($lines, $start);
+        if ($boundary !== null) {
+            $map = [];
+            foreach (range($start, $boundary - 1) as $at) {
+                $map[] = $lineMap === null ? $at : ($lineMap[$at] ?? -1);
+            }
+            $lines = array_slice($lines, $start, $boundary - $start);
+            $lineMap = $map;
+            $start = 0;
+        }
         $quote = (new DjotQuoteColumns($this->sourceLines, $this->opensBlock))->shift($lines, $start, $lineMap);
         if ($quote === null) {
-            return parent::tryParseBlockQuote($parent, $lines, $start, $lineMap);
+            $consumed = parent::tryParseBlockQuote($parent, $lines, $start, $lineMap);
+        } else {
+            $map = [];
+            foreach (array_keys($quote) as $at) {
+                $map[] = $lineMap === null ? $start + $at : ($lineMap[$start + $at] ?? -1);
+            }
+            $consumed = parent::tryParseBlockQuote($parent, $quote, 0, $map);
         }
-        $map = [];
-        foreach (array_keys($quote) as $at) {
-            $map[] = $lineMap === null ? $start + $at : ($lineMap[$start + $at] ?? -1);
-        }
+        $this->dropOuterBareQuoteBlank($parent, $opener, $sourceLine, $consumed);
 
-        return parent::tryParseBlockQuote($parent, $quote, 0, $map);
+        return $consumed;
+    }
+
+    private function dropOuterBareQuoteBlank(Node $parent, string $opener, int $sourceLine, ?int $consumed): void
+    {
+        if (
+            !$parent instanceof ListItem || $consumed === null || $sourceLine < 0
+            || preg_match('/^>[ \t]+(.*)$/', $opener, $match) !== 1
+            || $this->djotFences->parseCodeFenceOpener($match[1]) === null
+            || preg_match('/^[ \t]*>[ \t]*>[ \t]*$/', $this->sourceLines[$sourceLine + 1] ?? '') !== 1
+            || strspn($this->sourceLines[$sourceLine + 1], " \t") >= strspn($this->sourceLines[$sourceLine], " \t")
+        ) {
+            return;
+        }
+        $children = $parent->getChildren();
+        $quote = $children[count($children) - 1] ?? null;
+        $code = $quote instanceof BlockQuote ? ($quote->getChildren()[0] ?? null) : null;
+        if ($code instanceof CodeBlock && $code->getContent() === "\n") {
+            $code->setContent('');
+        }
     }
 
     /**
