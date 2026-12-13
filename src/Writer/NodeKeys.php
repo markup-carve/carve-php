@@ -19,7 +19,11 @@ use WeakMap;
  */
 final class NodeKeys
 {
-    /** @var WeakMap<Document, string> */
+    /**
+     * The final key of a readonly document used in more than one memo lookup.
+     *
+     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node\Document, string>
+     */
     private WeakMap $documents;
 
     public function __construct()
