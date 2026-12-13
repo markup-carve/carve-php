@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Layout\Layout;
  * @phpstan-import-type BareRead from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedCandidate from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedBare from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @internal
  */
 trait WriteLossAndStandaloneChecks
@@ -23,7 +24,7 @@ trait WriteLossAndStandaloneChecks
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, bool|int|float|string|null|array<string, bool|int|float|string|null>> $options
+     * @param array<string, DecodedValue> $options
      * @param string|null $parsed
      * @param \MarkupCarve\Carve\Writer\WriteResult $local
      */

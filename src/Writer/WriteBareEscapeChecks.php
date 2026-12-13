@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Node as TreeNode;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
+ * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type BareRead from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedCandidate from \MarkupCarve\Carve\Writer\WriteSession
  * @phpstan-import-type MarkedBare from \MarkupCarve\Carve\Writer\WriteSession
@@ -24,7 +25,7 @@ trait WriteBareEscapeChecks
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, bool|int|float|string|null|array<string, bool|int|float|string|null>> $options
+     * @param array<string, DecodedValue> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $result
      */
     private function verifiedUnneededEscapes(
