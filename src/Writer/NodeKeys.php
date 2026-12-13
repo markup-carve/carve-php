@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use UnitEnum;
+use WeakMap;
 
 /**
  * Memo keys of AST nodes: the content of a subtree without node positions, which the writer does not read on the tree
@@ -17,6 +19,14 @@ use UnitEnum;
  */
 final class NodeKeys
 {
+    /** @var WeakMap<Document, string> */
+    private WeakMap $documents;
+
+    public function __construct()
+    {
+        $this->documents = new WeakMap();
+    }
+
     /**
      * @var string
      */
@@ -82,7 +92,15 @@ final class NodeKeys
 
     private function cached(object $object): string
     {
-        return $this->keys[spl_object_id($object)] ??= $this->key($object);
+        if ($object instanceof Document && isset($this->documents[$object])) {
+            return $this->documents[$object];
+        }
+        $key = $this->keys[spl_object_id($object)] ??= $this->key($object);
+        if ($object instanceof Document) {
+            $this->documents[$object] = $key;
+        }
+
+        return $key;
     }
 
     private function key(object $object): string
