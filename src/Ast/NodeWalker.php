@@ -77,7 +77,19 @@ final readonly class NodeWalker
      */
     public function children(Node $node): array
     {
-        return iterator_to_array($this->slotNodes($node, false), false);
+        $nodes = [];
+        foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $path) {
+            if ($path === 'slots.*' && ($node instanceof BlockExtension || $node instanceof InlineExtension)) {
+                foreach ($this->extensionSlotNodes($node, false) as $inside) {
+                    $nodes[] = $inside;
+                }
+
+                continue;
+            }
+            $this->collectAt($node, explode('.', $path), $nodes, false);
+        }
+
+        return $nodes;
     }
 
     /**
@@ -93,7 +105,7 @@ final readonly class NodeWalker
      * `visit()` without generators, in the same order and with the same errors.
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
      */
     private function collect(Node $node, array &$nodes): void
     {
@@ -115,21 +127,22 @@ final readonly class NodeWalker
      *
      * @param object|array<array-key, TValue> $value
      * @param list<string> $parts
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param bool $deep Collect each node's own subtree as well.
      *
      * @throws \LogicException When a generated node is missing a declared slot.
      */
-    private function collectAt(object|array $value, array $parts, array &$nodes): void
+    private function collectAt(object|array $value, array $parts, array &$nodes, bool $deep = true): void
     {
         if ($parts === []) {
-            $this->collectNodes($value, $nodes);
+            $this->collectNodes($value, $nodes, $deep);
 
             return;
         }
         $part = array_shift($parts);
         if ($part === '*') {
             foreach ($this->members($value) as $member) {
-                $this->collectAt($member, $parts, $nodes);
+                $this->collectAt($member, $parts, $nodes, $deep);
             }
 
             return;
@@ -139,7 +152,7 @@ final readonly class NodeWalker
         }
         $next = is_array($value) ? ($value[$part] ?? null) : $value->{$part};
         if (is_object($next) || is_array($next)) {
-            $this->collectAt($next, $parts, $nodes);
+            $this->collectAt($next, $parts, $nodes, $deep);
         }
     }
 
@@ -147,26 +160,31 @@ final readonly class NodeWalker
      * @template TValue
      *
      * @param object|array<array-key, TValue> $value
-     * @param array<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param bool $deep
      */
-    private function collectNodes(object|array $value, array &$nodes): void
+    private function collectNodes(object|array $value, array &$nodes, bool $deep = true): void
     {
         if ($value instanceof Node) {
-            $this->collect($value, $nodes);
+            if ($deep) {
+                $this->collect($value, $nodes);
+            } else {
+                $nodes[] = $value;
+            }
 
             return;
         }
         if (is_array($value) && array_is_list($value)) {
             foreach ($value as $member) {
                 if (is_object($member) || is_array($member)) {
-                    $this->collectNodes($member, $nodes);
+                    $this->collectNodes($member, $nodes, $deep);
                 }
             }
 
             return;
         }
         foreach ($this->members($value) as $member) {
-            $this->collectNodes($member, $nodes);
+            $this->collectNodes($member, $nodes, $deep);
         }
     }
 

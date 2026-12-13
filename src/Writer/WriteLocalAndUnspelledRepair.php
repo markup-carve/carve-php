@@ -307,13 +307,14 @@ trait WriteLocalAndUnspelledRepair
         ?array &$treeParts,
         ?string &$treePrint,
     ): ?WriteResult {
-        $tree = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);
+        $tree = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed);
         $layout = LineEndBlanks::remapLayout($layout, $removed);
         // `trimmedPrint()` of the supplied tree, which the first bare read-back compared with.
         $treeParts = null;
         $preprint = $firstBare[4] ?? $pairPrint;
         if ($preprint === null) {
-            [$treePrint, $treeParts] = RepairPlanner::readPrints($tree);
+            // The session's prints keep this hash for `trimmedPrint()` of the same trimmed tree later in the call.
+            [$treePrint, $treeParts] = $tree instanceof Document ? $this->compare->parts($tree) : RepairPlanner::readPrints($tree);
         } else {
             $treePrint = $preprint;
         }

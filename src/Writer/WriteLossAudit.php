@@ -7,9 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\DocumentData;
@@ -255,20 +253,20 @@ trait WriteLossAudit
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
-     * @param \MarkupCarve\Carve\Writer\State $w
+     * Adds the abbreviations and link reference keys the blocks define to `w`, scanned once per identical block list.
      *
-     * @return void
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param \MarkupCarve\Carve\Writer\State $w
      */
-    private function collect(array $nodes, State $w): void
+    private function collect(array $children, State $w): void
     {
-        foreach ($nodes as $node) {
-            if ($node instanceof AbbreviationDef) {
-                $w->abbreviations[$node->key] ??= $node->expansion;
-            } elseif ($node instanceof LinkReferenceDefinition) {
-                $w->labels[$node->key] = true;
-            }
-            $this->collect($this->nodeRead->childList($node), $w);
+        [$abbreviations, $labels] = $this->text->blockListScans->definitions($children)
+            ?? $this->text->blockListScans->rememberDefinitions($children, (new DefinitionKeys($this->nodeRead))->of($children));
+        foreach ($abbreviations as $key => $expansion) {
+            $w->abbreviations[$key] ??= $expansion;
+        }
+        foreach ($labels as $key => $_) {
+            $w->labels[$key] = true;
         }
     }
 
@@ -311,7 +309,7 @@ trait WriteLossAudit
         }
         $read = $this->compare->withForms($this->compare->unpositioned($written->source, $options));
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
-        $expected = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options));
+        $expected = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options));
         $this->unreadBlocks($expected, $read, '', $lost, $below, $w, !$structure);
         $this->unreadReferenceKeys($expected, $read, '', $lost, $w);
 

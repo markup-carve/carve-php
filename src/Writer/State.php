@@ -242,13 +242,20 @@ final class State
     private ?Node $repairGroup = null;
 
     /**
-     * @var array<mixed>|null
+     * @var array<int, \MarkupCarve\Carve\Ast\Node>|null
      */
     private ?array $repairDocument = null;
 
     private int $repairRead = 0;
 
     private ?int $repairLimit = null;
+
+    /**
+     * The blocks or group the limit is sized from: those of the first charge since the budget began.
+     *
+     * @var \MarkupCarve\Carve\Ast\Node|array<int, \MarkupCarve\Carve\Ast\Node>|null
+     */
+    private array|Node|null $repairScope = null;
 
     /**
      * @var array<string, true>
@@ -284,6 +291,7 @@ final class State
         $this->repairDocument = $children;
         $this->repairRead = 0;
         $this->repairLimit = null;
+        $this->repairScope = null;
     }
 
     /**
@@ -322,8 +330,13 @@ final class State
         }
         $this->repairStates[$key] = true;
         $this->repairRead += strlen($text);
+        $this->repairScope ??= $this->repairDocument ?? $this->repairGroup;
+        // The limit is never below the floor, so the costly size of the scope is only taken above it.
+        if ($this->repairRead <= self::REPAIR_FLOOR) {
+            return;
+        }
         if ($this->repairLimit === null) {
-            $encoded = json_encode($this->repairDocument ?? $this->repairGroup, JSON_INVALID_UTF8_SUBSTITUTE);
+            $encoded = json_encode($this->repairScope, JSON_INVALID_UTF8_SUBSTITUTE);
             $allowance = $encoded === false ? 0 : strlen($encoded) * 4;
             $this->repairLimit = max(self::REPAIR_FLOOR, self::REPAIR_FACTOR * $allowance);
         }
