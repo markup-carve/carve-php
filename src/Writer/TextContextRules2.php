@@ -364,9 +364,6 @@ trait TextContextRules2
         }
         $next = $value[$i + 1] ?? '';
         $rest = substr($value, $i);
-        if ($this->braceBeforeOwnRun($value, $i, $span[0], $c)) {
-            return true;
-        }
         if (Text::emptyPairAt($rest, $i === 0 && $span[2])) {
             return false;
         }
@@ -380,30 +377,6 @@ trait TextContextRules2
         if ($later === null) {
             return ($next === $span[0] && $i < strlen($value) - 1) || $this->undecided();
         }
-
-        return $this->braceWithSpanCloser($value, $i, $c, $span, $next, $rest, $later);
-    }
-
-    /**
-     * Whether the brace can open across the enclosing span's closer.
-     *
-     * @param string $value
-     * @param int $i
-     * @param \MarkupCarve\Carve\Writer\Context $c
-     * @param array{0: string, 1: bool, 2: bool, 3: bool, 4: int, 5: array<int, \MarkupCarve\Carve\Ast\Node>} $span
-     * @param string $next
-     * @param string $rest
-     * @param string $later
-     */
-    private function braceWithSpanCloser(
-        string $value,
-        int $i,
-        Context $c,
-        array $span,
-        string $next,
-        string $rest,
-        string $later,
-    ): bool {
         $probe = $rest . $span[0] . '}';
         // C2-I-043: a braced opener needs its closer behind at least one character, a comment none. A brace before `/`
         // or `*` takes the mark from the bare pairs (C2-I-060), so the pairing escapes decide those.
@@ -439,17 +412,6 @@ trait TextContextRules2
         }
 
         return Text::blockTakesSpanCloser($probe, $c);
-    }
-
-    private function braceBeforeOwnRun(string $value, int $at, string $mark, Context $c): bool
-    {
-        if ($at !== 0 || ($value[1] ?? '') !== $mark || ($value[2] ?? '') !== $mark) {
-            return false;
-        }
-        $c->gluedBrace = true;
-        $c->gluedNode = false;
-
-        return true;
     }
 
     /**
@@ -676,9 +638,6 @@ trait TextContextRules2
         }
         // C2-I-043: in `{//}` the second mark closes the bare brace's opener, which holds nothing, and pairs with nothing.
         if (($value[$i + 1] ?? '') === '}') {
-            return false;
-        }
-        if (($c->escapedAt[$i - 2] ?? false) === true) {
             return false;
         }
         $span = $c->spanTexts[$c->textPath] ?? null;

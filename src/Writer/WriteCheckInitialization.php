@@ -230,8 +230,6 @@ trait WriteCheckInitialization
             $groups,
             $marked,
             $localSourceForm,
-            $gluedNodesOnly,
-            $pairEscapes,
         );
         $quoteOnly = $localEscapes === $localDecided && $pairEscapes === [];
         $early = $this->certifiedGeneratedWrite($early, $tree, $layout, $options, $result, $localEscapes, $undecided, $risk, $quoteOnly);
@@ -453,8 +451,6 @@ trait WriteCheckInitialization
      * @param array<int, array{int, int, int, int, bool}>|null $groups The group ranges of the local write.
      * @param array<string, mixed> $marked The paths of the local write's escapes and decisions.
      * @param array{string, array<int, GroupRange>, array<int, true>}|null $localSourceForm
-     * @param bool $gluedNodesOnly
-     * @param array<string, array<int, true>> $pairEscapes
      */
     private function earlyReadBack(
         WriteResult $result,
@@ -467,11 +463,8 @@ trait WriteCheckInitialization
         ?array $groups,
         array $marked,
         ?array $localSourceForm,
-        bool $gluedNodesOnly,
-        array $pairEscapes,
     ): ?WriteResult {
-        $lossReadback = $this->verifiedGluedLocal($tree, $layout, $options, $result, $gluedNodesOnly, $risk, $pairEscapes)
-            ?? $this->localLossReadback($tree, $layout, $options, $result, $parsed);
+        $lossReadback = $this->localLossReadback($tree, $layout, $options, $result, $parsed);
         if ($lossReadback !== null) {
             return $lossReadback;
         }
@@ -550,6 +543,18 @@ trait WriteCheckInitialization
     private function localMarks(WriteResult $result, array $marks): array
     {
         return $result->diagnostics === [] ? [] : array_merge(...$marks);
+    }
+
+    /**
+     * @param array<string, array<int, true>> $localEscapes
+     * @param bool $undecided
+     * @param array<string, array<int, true>> $localDecided
+     * @param array<string, mixed> $localOwn
+     */
+    private function gluedNodesOnly(array $localEscapes, bool $undecided, array $localDecided, array $localOwn): bool
+    {
+        return $localEscapes !== [] && !$undecided && $localDecided === [] && $localOwn === []
+            && !$this->localGluedElsewhere;
     }
 
     /**

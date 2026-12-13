@@ -20,44 +20,6 @@ use MarkupCarve\Carve\Node as TreeNode;
 trait WriteBareEscapeChecks
 {
     /**
-     * C2-W-125 escapes do not report a kind. A read-back verifies them even when the glued brace is inside text.
-     *
-     * @param array<string, array<int, true>> $localEscapes
-     * @param bool $undecided
-     * @param array<string, array<int, true>> $localDecided
-     * @param array<string, mixed> $localOwn
-     */
-    private function gluedNodesOnly(array $localEscapes, bool $undecided, array $localDecided, array $localOwn): bool
-    {
-        return $localEscapes !== [] && !$undecided && $localDecided === [] && $localOwn === [];
-    }
-
-    /**
-     * A local form whose only escapes are C2-W-125's glued braces is settled once it reads back.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, mixed> $options
-     * @param \MarkupCarve\Carve\Writer\WriteResult $result
-     * @param bool $gluedNodesOnly
-     * @param bool $risk
-     * @param array<string, array<int, true>> $pairEscapes
-     */
-    private function verifiedGluedLocal(
-        Node $tree,
-        ?Layout $layout,
-        array $options,
-        WriteResult $result,
-        bool $gluedNodesOnly,
-        bool $risk,
-        array $pairEscapes,
-    ): ?WriteResult {
-        return $gluedNodesOnly && !$risk && $pairEscapes === [] && $result->diagnostics === []
-            && $this->readsBack($result->source, $this->trimmedPrint($tree, $layout, $options), $options)
-            ? $result : null;
-    }
-
-    /**
      * Whether the local write differs from the parsed source only by added
      * backslashes before the given punctuation.
      */
