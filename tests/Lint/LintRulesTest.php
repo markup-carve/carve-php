@@ -8,71 +8,60 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Lint\Linter;
+use MarkupCarve\Carve\Test\Support\Corpus;
 use MarkupCarve\Carve\Test\Support\Held;
+use MarkupCarve\Carve\Test\Support\LintCaseAssertions;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C2-W-106: every rule of the catalog with an input that reports it and one that does not. The inputs and the expected
- * findings are those of carve-js (`tests/fixtures/lint-cases.json`); a dataset is named by the rule id.
+ * C2-W-106: every rule of the catalog with an input that reports it and one that does not, both run with the same
+ * options. The pairs come from the spec (`spec/conformance/lint-pairs.json`); a dataset is named by the rule id.
  */
 final class LintRulesTest extends TestCase
 {
+    use LintCaseAssertions;
+
     /**
-     * @return array<string, array{0: string, 1: string, 2: string, 3: array<string, mixed>, 4: array<array<mixed>>}>
+     * @return array<string, array{0: array<string, mixed>}>
      */
     public static function rules(): array
     {
-        $data = json_decode((string)file_get_contents(dirname(__DIR__) . '/fixtures/lint-cases.json'), true, 512, JSON_THROW_ON_ERROR);
         $out = [];
-        foreach (is_array($data) && is_array($data['cases'] ?? null) ? $data['cases'] : [] as $name => $case) {
-            if (!is_array($case)) {
-                continue;
-            }
-            // The shared fixture still pins a bare opener; the 0.2 catalog needs a value line for this warning.
-            if ($name === 'frontmatter-shaped-thematic-break') {
-                continue;
-            }
-            $id = explode('#', (string)$name)[0];
-            /** @var array<string, mixed> $options */
-            $options = is_array($case['options'] ?? null) ? $case['options'] : [];
-            // C2-W-156: a migration notice is checked with the option that turns it on.
-            if ((Linter::catalog()[$id]['default'] ?? null) === 'upgrade') {
-                $options += ['upgrade' => true];
-            }
-            /** @var array<array<mixed>> $findings */
-            $findings = is_array($case['findings'] ?? null) ? $case['findings'] : [];
-            $out[(string)$name] = [$id, (string)$case['trigger'], (string)$case['near'], $options, $findings];
+        foreach (Corpus::file('conformance/lint-pairs.json')['pairs'] as $pair) {
+            $out[(string)$pair['rule']] = [$pair];
         }
 
         return $out;
     }
 
     /**
-     * @param string $id
-     * @param string $trigger
-     * @param string $near
-     * @param array<string, mixed> $options
-     * @param array<array<mixed>> $expected
+     * @param array<string, mixed> $pair
      *
      * @return void
      */
     #[DataProvider('rules')]
-    public function testRule(string $id, string $trigger, string $near, array $options, array $expected): void
+    public function testRule(array $pair): void
     {
-        Held::run('lint-rules/' . $this->dataName(), function () use ($id, $trigger, $near, $options, $expected): void {
-            $this->assertSame($expected, self::found($trigger, $options, $id));
-            $this->assertSame([], self::found($near, $options, $id));
+        Held::run('lint-rules/' . $this->dataName(), function () use ($pair): void {
+            $case = static fn (array $side, array $expected): array => [
+                'id' => $side['case'],
+                'input' => $side['input'],
+                'options' => $pair['options'],
+                'expected' => $expected,
+            ] + (isset($side['files']) ? ['files' => $side['files']] : []);
+            $this->checkLintCase($case($pair['trigger'], ['diagnostics' => $pair['trigger']['findings']]));
+            $this->checkLintCase($case($pair['nearMiss'], ['notReported' => [$pair['rule']]]));
         });
     }
 
     public function testEveryCatalogRuleHasACase(): void
     {
         Held::run('lint-rules/catalog', function (): void {
-            $ids = array_unique(array_map(static fn (array $row): string => $row[0], self::rules()));
+            $ids = array_keys(self::rules());
             sort($ids);
-            $catalog = array_keys(Linter::catalog());
+            $catalog = array_keys(array_filter(Linter::catalog(), static fn (array $row): bool => $row['status'] !== 'void'));
             sort($catalog);
             $this->assertSame($catalog, array_values($ids));
         });
@@ -190,25 +179,6 @@ final class LintRulesTest extends TestCase
             }
         }
         $this->assertSame($expected, $found);
-    }
-
-    /**
-     * @param string $source
-     * @param array<string, mixed> $options
-     * @param string $id
-     *
-     * @return array<array<mixed>>
-     */
-    private static function found(string $source, array $options, string $id): array
-    {
-        $out = [];
-        foreach (Carve::lint($source, Opts::of($options)) as $d) {
-            if ($d->code->value === $id) {
-                $out[] = [$d->code->value, $d->path, $d->range?->startOffset, $d->range?->endOffset, $d->message];
-            }
-        }
-
-        return $out;
     }
 
     /**
