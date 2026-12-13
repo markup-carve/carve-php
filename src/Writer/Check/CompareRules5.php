@@ -12,6 +12,19 @@ use MarkupCarve\Carve\Ast\NodeType;
 trait CompareRules5
 {
     /**
+     * @var array<string, array<string, true>> The node types `plainBreaks()` counts and the fields each may carry besides
+     *   its type and position.
+     */
+    private const PLAIN_BREAK_FIELDS = [
+        'text' => ['value' => true],
+        'soft_break' => [],
+        'hard_break' => [],
+        'strong' => [],
+        'emphasis' => [],
+        'link' => ['href' => true, 'tooltip' => true, 'key' => true, 'targetKind' => true, 'refForm' => true],
+    ];
+
+    /**
      * Loses the siblings from the cursor on whose spelling starts before `end`.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
@@ -348,7 +361,8 @@ trait CompareRules5
             && $prior['flags'] === $this->c->flags ? $prior : null;
         $breaks = $current['breaks'] ?? 0;
         for ($k = $current['end'] ?? 0; $k < $end; $k++) {
-            $breaks += substr_count($this->c->w->spell->inline($this->c->w, $es[$k], $this->c->flags), "\n");
+            $breaks += $this->plainBreaks($es[$k])
+                ?? substr_count($this->c->w->spell->inline($this->c->w, $es[$k], $this->c->flags), "\n");
         }
 
         $this->c->breakPrefix = [
@@ -363,6 +377,47 @@ trait CompareRules5
         ];
 
         return $breaks;
+    }
+
+    /**
+     * The line ends of a subtree whose spelling holds one per break and leaves the writer state as it is: text without
+     * a line end, breaks, and strong, emphasis and link nodes without attributes. Null for any other subtree.
+     */
+    private function plainBreaks(Node $root): ?int
+    {
+        if (($this->c->flags & Spell::IN_CELL) !== 0 || $this->c->w->lost !== []) {
+            return null;
+        }
+        $breaks = 0;
+        $pending = [$root];
+        while (($node = array_pop($pending)) !== null) {
+            $fields = self::PLAIN_BREAK_FIELDS[$node->type] ?? null;
+            if ($fields === null || !$this->plainFields($node, $fields)) {
+                return null;
+            }
+            $breaks += $node->isBreak() ? 1 : 0;
+            array_push($pending, ...$node->children());
+        }
+
+        return $breaks;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\Node $node
+     * @param array<string, true> $allowed
+     */
+    private function plainFields(Node $node, array $allowed): bool
+    {
+        foreach ($node->fieldMap() as $name => $value) {
+            if ($name === 'type' || $name === 'pos') {
+                continue;
+            }
+            if (!isset($allowed[$name]) || (is_string($value) && strpbrk($value, "\r\n") !== false)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
