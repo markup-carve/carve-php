@@ -126,6 +126,11 @@ final class DjotHtml
         foreach ($sink->djotNotePositions as $index => $position) {
             $sink->djotNotePositions[$index]['key'] = str_replace($sentinel, $replacement, $position['key']);
         }
+        $authored = [];
+        foreach ($sink->djotAuthoredReferenceKeys as $key => $_) {
+            $authored[str_replace($sentinel, $replacement, $key)] = true;
+        }
+        $sink->djotAuthoredReferenceKeys = $authored;
 
         return str_replace($sentinel, $replacement, $html);
     }

@@ -33,4 +33,13 @@ final class DjotNestedReferenceSourceTest extends TestCase
 
         self::assertSame("= \\%% x\n\n[[q][z]](#x)\n\n```\n[%% x]: /u\n```\n", $result->source);
     }
+
+    public function testAuthoredReplacementCharacterKeySurvivesTheDjotSentinel(): void
+    {
+        $input = "# %% \u{FFFD}\n\n[[q][z]][%% \u{FFFD}]\n\n[%% \u{FFFD}]: /u\n\n\0\n";
+        $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
+
+        self::assertSame("= \\%% \u{FFFD}\n\n[[q][z]][%% \u{FFFD}]\n\n\u{FFFD}\n\n[%% \u{FFFD}]: /u\n", $result->source);
+        self::assertSame(['structure-unspellable'], $result->codes());
+    }
 }
