@@ -464,7 +464,8 @@ trait WriteCheckInitialization
         array $marked,
         ?array $localSourceForm,
     ): ?WriteResult {
-        $lossReadback = $this->localLossReadback($tree, $layout, $options, $result, $parsed);
+        $lossReadback = $this->verifiedUnneededEscapes($tree, $layout, $options, $result)
+            ?? $this->localLossReadback($tree, $layout, $options, $result, $parsed);
         if ($lossReadback !== null) {
             return $lossReadback;
         }
