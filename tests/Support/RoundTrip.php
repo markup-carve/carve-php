@@ -260,7 +260,7 @@ final class RoundTrip
      */
     private function definitionLanguage(array $def, array $blocks, string $key): array
     {
-        $keyLang = self::languageKey($def['attrs'] ?? []);
+        $keyLang = $this->languageKey($def['attrs'] ?? []);
         if ($keyLang === null) {
             return [$def, null];
         }
@@ -287,7 +287,7 @@ final class RoundTrip
     /**
      * @param array<mixed> $attrs
      */
-    private static function languageKey(array $attrs): ?string
+    private function languageKey(array $attrs): ?string
     {
         foreach ($attrs['keyValues'] ?? [] as [$name, $value]) {
             if (strtolower($name) === 'lang') {
@@ -311,7 +311,7 @@ final class RoundTrip
     {
         $type = $value['type'] ?? '';
         if (in_array($type, ['link', 'image'], true) && isset($value['key'], $shared[$value['key']])) {
-            $kept = self::ownOf($value, $shared[$value['key']]);
+            $kept = $this->ownOf($value, $shared[$value['key']]);
             if ($kept !== $value) {
                 $this->losses[] = 'C2-H-195 row 14 attribute a use and its definition both give';
             }
@@ -332,9 +332,9 @@ final class RoundTrip
      *
      * @return array<mixed>
      */
-    private static function ownOf(array $use, array $given): array
+    private function ownOf(array $use, array $given): array
     {
-        $use = self::withoutSharedLanguage($use, $given);
+        $use = $this->withoutSharedLanguage($use, $given);
         $attrs = $use['attrs'] ?? [];
         $defined = $given['attrs'] ?? [];
         if (isset($attrs['id'], $defined['id']) && $attrs['id'] === $defined['id']) {
@@ -371,9 +371,9 @@ final class RoundTrip
      *
      * @return array<mixed>
      */
-    private static function withoutSharedLanguage(array $use, array $given): array
+    private function withoutSharedLanguage(array $use, array $given): array
     {
-        $language = $given['lang'] ?? self::languageKey($given['attrs'] ?? []);
+        $language = $given['lang'] ?? $this->languageKey($given['attrs'] ?? []);
         if ($language !== null && ($use['lang'] ?? null) === $language) {
             unset($use['lang']);
         }
@@ -1070,7 +1070,7 @@ final class RoundTrip
                         }
                     }
                     $table['children'][$g]['children'][$r]['children'][$c] =
-                        self::styledCell($table['children'][$g]['children'][$r]['children'][$c], $cell);
+                        $this->styledCell($table['children'][$g]['children'][$r]['children'][$c], $cell);
                 }
             }
         }
@@ -1093,7 +1093,7 @@ final class RoundTrip
      *
      * @return array<mixed>
      */
-    private static function styledCell(array $projected, array $source): array
+    private function styledCell(array $projected, array $source): array
     {
         foreach ($projected['attrs']['keyValues'] ?? [] as $k => [$name, $value]) {
             if ($name !== 'style') {
