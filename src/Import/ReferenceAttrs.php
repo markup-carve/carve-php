@@ -248,7 +248,12 @@ final class ReferenceAttrs
             if ($reason !== null) {
                 $this->context->ignoredCarrier($node, self::CARRIER, $reason);
             } elseif ($read !== null) {
-                $accepted = $read->withHeldKeys(J::pairs(J::attrs($mapped)));
+                $held = J::pairs(J::attrs($mapped));
+                $mappedLang = J::str($mapped, 'lang');
+                if (isset($mapped['lang']) && $read->heldLanguageKey($mappedLang)) {
+                    $held[] = ['lang', $mappedLang];
+                }
+                $accepted = $read->withHeldKeys($held);
             }
         }
         if (!array_key_exists($key, $this->first)) {
@@ -312,7 +317,10 @@ final class ReferenceAttrs
      */
     private function ownAttrs(array $mapped, DefinitionAttrs $read): array
     {
-        if ($read->lang !== null && ($mapped['lang'] ?? null) === $read->lang) {
+        if (
+            ($read->lang !== null && ($mapped['lang'] ?? null) === $read->lang)
+            || $read->heldLanguageKey(J::str($mapped, 'lang'))
+        ) {
             unset($mapped['lang']);
         }
         if (!isset($mapped['attrs'])) {

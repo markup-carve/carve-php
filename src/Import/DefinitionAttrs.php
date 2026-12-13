@@ -38,6 +38,23 @@ final class DefinitionAttrs
     }
 
     /**
+     * An authored `lang` key of the definition that the rendered element still holds as its HTML language.
+     */
+    public function heldLanguageKey(?string $lang): bool
+    {
+        if ($lang === null || $this->lang !== null) {
+            return false;
+        }
+        foreach ($this->keyValues as [$name, $value]) {
+            if (strtolower($name) === 'lang' && $value === $lang) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * C2-H-225: without the keys the element does not hold, as the render drops them (C2-H-116, C2-H-161).
      *
      * @param array<array{0: string, 1: string}> $held

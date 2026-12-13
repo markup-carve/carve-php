@@ -11,12 +11,15 @@ use MarkupCarve\Carve\Import\Alignments;
 use MarkupCarve\Carve\Import\HtmlImporter;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeEquality;
+use Normalizer;
 
 /**
  * The round trip of C2-H-188: render with `roundtrip`, import with `rawHtml` on (C2-M-090), compare with the parsed tree
  * under the equality of C2-A-162. The parsed tree first loses what the clauses say does not survive, each loss under the
  * name of its clause: the rows of C2-H-195, the definitions of C2-H-193 and C2-H-194, and the facts a render does not
  * write (C2-H-188). A difference that remains is a defect of the importer, of the renderer or of the list.
+ *
+ * @phpstan-import-type Json from \MarkupCarve\Carve\Merge\JsonValue
  */
 final class RoundTrip
 {
@@ -218,6 +221,11 @@ final class RoundTrip
                 unset($defs[$key]['dir'], $def['dir']);
                 $this->losses[] = 'gap: dir of a link definition';
             }
+            [$def, $movedLang] = $this->definitionLanguage($def, $blocks, (string)$key);
+            $defs[$key] = $def;
+            if ($movedLang !== null) {
+                $merged[$key] = ['lang' => $movedLang];
+            }
             $given = array_intersect_key($def, ['attrs' => true, 'lang' => true]);
             if (self::toHeading((string)$key, $def, $headings)) {
                 // C2-H-225: no definition is rebuilt, so the carrier attributes stay on each use.
@@ -243,6 +251,65 @@ final class RoundTrip
     }
 
     /**
+     * C2-H-225: a definition key hidden by the first use's own language is not rebuilt from its carrier.
+     * Later uses still show that key's value as their HTML language.
+     *
+     * @param array<array-key, Json> $def
+     * @param array<array-key, Json> $blocks
+     * @param string $key
+     *
+     * @return array{array<array-key, Json>, string|null}
+     */
+    private function definitionLanguage(array $def, array $blocks, string $key): array
+    {
+        $keyLang = $this->languageKey($def['attrs'] ?? []);
+        if ($keyLang === null) {
+            return [$def, null];
+        }
+        if (isset($def['lang'])) {
+            $def['attrs']['keyValues'] = array_values(array_filter(
+                $def['attrs']['keyValues'],
+                static fn (array $pair): bool => strtolower($pair[0]) !== 'lang',
+            ));
+            $this->losses[] = 'C2-H-225 definition key shadowed by language field';
+
+            return [self::tidy($def), null];
+        }
+        $firstLang = null;
+        $seen = false;
+        self::walk($blocks, static function (array $node) use (&$firstLang, &$seen, $key): void {
+            if (!$seen && in_array($node['type'] ?? '', ['link', 'image'], true) && ($node['key'] ?? null) === $key) {
+                $firstLang = $node['lang'] ?? null;
+                $seen = true;
+            }
+        });
+        if ($firstLang === null || $firstLang === $keyLang) {
+            return [$def, null];
+        }
+        $def['attrs']['keyValues'] = array_values(array_filter(
+            $def['attrs']['keyValues'],
+            static fn (array $pair): bool => strtolower($pair[0]) !== 'lang',
+        ));
+        $this->losses[] = 'C2-H-225 definition key hidden by first reference';
+
+        return [self::tidy($def), $keyLang];
+    }
+
+    /**
+     * @param array<array-key, Json> $attrs
+     */
+    private function languageKey(array $attrs): ?string
+    {
+        foreach ($attrs['keyValues'] ?? [] as [$name, $value]) {
+            if (strtolower($name) === 'lang') {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * C2-H-195 row 14: an id, a language, a class or a key of a use that its definition also gives comes back on the
      * definition alone (C2-H-225).
      *
@@ -255,7 +322,7 @@ final class RoundTrip
     {
         $type = $value['type'] ?? '';
         if (in_array($type, ['link', 'image'], true) && isset($value['key'], $shared[$value['key']])) {
-            $kept = self::ownOf($value, $shared[$value['key']]);
+            $kept = $this->ownOf($value, $shared[$value['key']]);
             if ($kept !== $value) {
                 $this->losses[] = 'C2-H-195 row 14 attribute a use and its definition both give';
             }
@@ -271,16 +338,14 @@ final class RoundTrip
     }
 
     /**
-     * @param array<mixed> $use
-     * @param array<string, mixed> $given
+     * @param array<array-key, Json> $use
+     * @param array<string, Json> $given
      *
-     * @return array<mixed>
+     * @return array<array-key, Json>
      */
-    private static function ownOf(array $use, array $given): array
+    private function ownOf(array $use, array $given): array
     {
-        if (isset($given['lang'], $use['lang']) && $use['lang'] === $given['lang']) {
-            unset($use['lang']);
-        }
+        $use = $this->withoutSharedLanguage($use, $given);
         $attrs = $use['attrs'] ?? [];
         $defined = $given['attrs'] ?? [];
         if (isset($attrs['id'], $defined['id']) && $attrs['id'] === $defined['id']) {
@@ -306,6 +371,22 @@ final class RoundTrip
         }
         if ($attrs !== []) {
             $use['attrs'] = $attrs;
+        }
+
+        return $use;
+    }
+
+    /**
+     * @param array<mixed> $use
+     * @param array<string, mixed> $given
+     *
+     * @return array<mixed>
+     */
+    private function withoutSharedLanguage(array $use, array $given): array
+    {
+        $language = $given['lang'] ?? $this->languageKey($given['attrs'] ?? []);
+        if ($language !== null && ($use['lang'] ?? null) === $language) {
+            unset($use['lang']);
         }
 
         return $use;
@@ -714,9 +795,11 @@ final class RoundTrip
         if ($type === 'table' && ($node['children'][0]['type'] ?? '') === 'table_head') {
             $node = $this->headAligns($node);
         }
+        $node = $type === 'table' ? $this->rowHeaders($node) : $node;
         if ($type === 'table' && !str_contains((string)json_encode($node), 'span"')) {
             $node = $this->resolvedAligns($node);
         }
+        $node = $type === 'xref' ? $this->xrefKey($node) : $node;
         if ($type === 'div' && in_array($node['attrs']['classes'][0] ?? '', self::DIRECTIVE_KINDS, true)) {
             $this->losses[] = 'C2-H-195 row 8 div with a directive class';
             $node['type'] = 'directive';
@@ -736,6 +819,62 @@ final class RoundTrip
         ) {
             $node['role'] = 'math';
             $this->losses[] = 'C2-H-195 row 11 display math paragraph without a role';
+        }
+
+        return $node;
+    }
+
+    /**
+     * The table's row-header column count becomes the HTML cell kind.
+     *
+     * @param array<array-key, Json> $table
+     *
+     * @return array<array-key, Json>
+     */
+    private function rowHeaders(array $table): array
+    {
+        foreach ($table['children'] as $g => $group) {
+            if ($group['type'] !== 'table_body') {
+                continue;
+            }
+            $freeAt = [];
+            foreach ($group['children'] as $r => $row) {
+                $column = 0;
+                foreach ($row['children'] as $c => $cell) {
+                    while (($freeAt[$column] ?? 0) > $r) {
+                        $column++;
+                    }
+                    if ($column < ($group['rowHeadColumns'] ?? 0)) {
+                        $table['children'][$g]['children'][$r]['children'][$c]['header'] = true;
+                    }
+                    $span = $cell['colspan'] ?? 1;
+                    $end = $r + ($cell['rowspan'] ?? 1);
+                    for ($covered = 0; $covered < $span; $covered++) {
+                        $freeAt[$column + $covered] = max($freeAt[$column + $covered] ?? 0, $end);
+                    }
+                    $column += $span;
+                }
+            }
+            if (isset($table['children'][$g]['rowHeadColumns'])) {
+                unset($table['children'][$g]['rowHeadColumns']);
+                $this->losses[] = 'C2-H-188 table row-header option encoded as cell kind';
+            }
+        }
+
+        return $table;
+    }
+
+    /**
+     * @param array<array-key, Json> $node
+     *
+     * @return array<array-key, Json>
+     */
+    private function xrefKey(array $node): array
+    {
+        $normalized = Normalizer::normalize($node['key'], Normalizer::FORM_C);
+        if ($normalized !== false && $normalized !== $node['key']) {
+            $node['key'] = $normalized;
+            $this->losses[] = 'C2-H-195 row 19 normalized cross-reference key';
         }
 
         return $node;
@@ -865,7 +1004,7 @@ final class RoundTrip
             if ($lower !== $key) {
                 $this->losses[] = 'C2-H-195 row 12 case of an attribute name';
             }
-            if ($lower === 'lang' && !isset($node['lang'])) {
+            if ($lower === 'lang' && $node['type'] !== 'link_reference_definition' && !isset($node['lang'])) {
                 $node['lang'] = $value;
                 $this->losses[] = 'C2-H-195 row 10 authored key lang';
 
@@ -873,6 +1012,11 @@ final class RoundTrip
             }
             if ($node['type'] === 'table' && in_array($lower, ['aligns', 'widths', 'header-rows', 'footer-rows'], true)) {
                 $this->losses[] = 'gap: table option key the render reads';
+
+                continue;
+            }
+            if ($node['type'] === 'table_cell' && in_array($lower, ['rowspan', 'colspan', 'scope'], true)) {
+                $this->losses[] = 'C2-H-188 authored cell key shadowed by HTML structure';
 
                 continue;
             }
@@ -900,12 +1044,14 @@ final class RoundTrip
     private function headAligns(array $table): array
     {
         foreach ($table['columns'] as $c => $column) {
-            if (!isset($column['align'])) {
-                continue;
+            foreach (['align', 'valign'] as $axis) {
+                if (!isset($column[$axis])) {
+                    continue;
+                }
+                $this->losses[] = 'C2-H-195 row 7 column alignment with a head row';
+                unset($table['columns'][$c][$axis]);
+                $table['children'][0]['children'][0]['children'][$c][$axis] ??= $column[$axis];
             }
-            $this->losses[] = 'C2-H-195 row 7 column alignment with a head row';
-            unset($table['columns'][$c]['align']);
-            $table['children'][0]['children'][0]['children'][$c]['align'] ??= $column['align'];
         }
 
         return $table;
@@ -927,15 +1073,20 @@ final class RoundTrip
             $inHead = $group['type'] === 'table_head';
             foreach ($group['children'] as $r => $row) {
                 foreach ($row['children'] as $c => $cell) {
-                    $align = $cell['align'] ?? ($inHead ? null : $head[$c] ?? null) ?? $table['columns'][$c]['align'] ?? null;
-                    if ($align !== null) {
-                        $table['children'][$g]['children'][$r]['children'][$c]['align'] = $align;
+                    foreach (['align', 'valign'] as $axis) {
+                        $align = $cell[$axis] ?? ($inHead ? null : $head[$axis][$c] ?? null)
+                            ?? $table['columns'][$c][$axis] ?? null;
+                        if ($align !== null) {
+                            $table['children'][$g]['children'][$r]['children'][$c][$axis] = $align;
+                        }
                     }
+                    $table['children'][$g]['children'][$r]['children'][$c] =
+                        $this->styledCell($table['children'][$g]['children'][$r]['children'][$c], $cell);
                 }
             }
         }
         foreach ($table['columns'] as $c => $column) {
-            unset($table['columns'][$c]['align']);
+            unset($table['columns'][$c]['align'], $table['columns'][$c]['valign']);
         }
         $resolved = Alignments::resolve($table);
         if ($resolved !== $original) {
@@ -943,6 +1094,54 @@ final class RoundTrip
         }
 
         return $resolved;
+    }
+
+    /**
+     * The renderer joins structural alignment declarations to an authored style value.
+     *
+     * @param array<array-key, Json> $projected
+     * @param array<array-key, Json> $source
+     *
+     * @return array<array-key, Json>
+     */
+    private function styledCell(array $projected, array $source): array
+    {
+        foreach ($projected['attrs']['keyValues'] ?? [] as $k => [$name, $value]) {
+            if ($name !== 'style') {
+                continue;
+            }
+            $prefix = rtrim($value);
+            if ($prefix === '') {
+                if (!isset($source['align']) && !isset($source['valign'])) {
+                    continue;
+                }
+                unset($projected['attrs']['keyValues'][$k]);
+                $projected['attrs']['keyValues'] = array_values($projected['attrs']['keyValues']);
+                if ($projected['attrs']['keyValues'] === []) {
+                    unset($projected['attrs']['keyValues']);
+                }
+                if ($projected['attrs'] === []) {
+                    unset($projected['attrs']);
+                }
+
+                continue;
+            }
+            $declarations = [];
+            foreach (['align' => 'text-align', 'valign' => 'vertical-align'] as $axis => $property) {
+                if (isset($source[$axis])) {
+                    $declarations[] = $property . ': ' . $source[$axis] . ';';
+                    unset($projected[$axis]);
+                }
+            }
+            if ($declarations !== []) {
+                if (!str_ends_with($prefix, ';')) {
+                    $prefix .= ';';
+                }
+                $projected['attrs']['keyValues'][$k][1] = $prefix . ' ' . implode(' ', $declarations);
+            }
+        }
+
+        return $projected;
     }
 
     /**
@@ -958,7 +1157,9 @@ final class RoundTrip
         foreach ($table['children'] as $group) {
             foreach ($group['type'] === 'table_head' ? $group['children'] : [] as $row) {
                 foreach ($row['children'] as $c => $cell) {
-                    $head[$c] ??= $cell['align'] ?? null;
+                    foreach (['align', 'valign'] as $axis) {
+                        $head[$axis][$c] ??= $cell[$axis] ?? null;
+                    }
                 }
             }
         }
