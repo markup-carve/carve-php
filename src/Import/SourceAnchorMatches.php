@@ -49,6 +49,11 @@ final class SourceAnchorMatches
     private array $htmlCdataComments = [];
 
     /**
+     * @var array<int, true>
+     */
+    private array $selfClosedSourceTags = [];
+
+    /**
      * Original source anchors.
      *
      * @var list<array{node: \MarkupCarve\Carve\Import\HtmlNode, tag: string, attrs: array<string, string>,
@@ -117,6 +122,9 @@ final class SourceAnchorMatches
                 continue;
             }
             for ($at = 0, $count = count($positions); $at + 3 < $count; $at += 4) {
+                if ($positions[$at + 1] === $positions[$at + 2] && $positions[$at + 2] === $positions[$at + 3]) {
+                    $this->selfClosedSourceTags[$positions[$at]] = true;
+                }
                 $start = $positions[$at + 3];
                 if (
                     $start < $positions[$at + 2]
@@ -482,7 +490,7 @@ final class SourceAnchorMatches
                 $name = strtolower($opener[1]);
                 if (
                     in_array($name, ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext'], true)
-                    && preg_match('~/\\s*>$~', $token) !== 1
+                    && !isset($this->selfClosedSourceTags[$start])
                 ) {
                     $raw = $name;
                 }
