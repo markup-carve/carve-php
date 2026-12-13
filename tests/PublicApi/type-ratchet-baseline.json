@@ -4,7 +4,7 @@
         "undocumented_array": 514,
         "static_methods": 2608,
         "static_properties": 47,
-        "kind_compares": 818,
+        "kind_compares": 846,
         "files_over_800_lines": 11
     },
     "public": {
