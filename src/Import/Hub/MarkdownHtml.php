@@ -74,8 +74,9 @@ final class MarkdownHtml
         $input = self::frontmatter($input, $sink);
         $sink->markdownBody = $input;
         $assessments = self::assessments($gfm, $original, $input, $sink);
+        $foldedLines = null;
         if ($gfm && $abbreviations) {
-            $input = GfmAbbreviationFollowers::protect(GfmAbbreviationCodeFold::fold($input));
+            $input = GfmAbbreviationFollowers::protect(GfmAbbreviationCodeFold::fold($input, $foldedLines));
         }
         $input = self::protectDefinitionFollowers($input);
         if ($gfm) {
@@ -99,6 +100,11 @@ final class MarkdownHtml
             $footnoteLabels,
             $outerReferences,
         );
+        if (str_contains($input, '```') || str_contains($input, '~~~')) {
+            $lineBase = (int)preg_match_all('/\r\n?|\n/', substr($original, 0, strlen($original) - strlen($sink->markdownBody)));
+            $fences = new FenceMetaLosses($sink, $lineBase, $foldedLines);
+            $environment->addEventListener(DocumentParsedEvent::class, [$fences, 'onDocumentParsed'], PHP_INT_MAX - 1);
+        }
         if ($titles !== null) {
             $input = $titles;
             $environment->addEventListener(

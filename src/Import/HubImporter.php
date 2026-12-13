@@ -9,6 +9,7 @@ use Exception;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Import\Hub\DjotHtml;
+use MarkupCarve\Carve\Import\Hub\FenceMetaLosses;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviationResolution;
 use MarkupCarve\Carve\Import\Hub\GfmAbbreviations;
 use MarkupCarve\Carve\Import\Hub\GfmAdmonitionCarriers;
@@ -174,8 +175,10 @@ final class HubImporter
 
                     return NoteKeys::respell($inlineFootnotes || $attributes ? MarkdownDialect::restoreNotes($finished) : $finished);
                 },
-                report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink, $format): array {
-                    return array_merge($assessments, $fixups, $sink->losses, self::withoutHtmlRanges($diagnostics, $format));
+                report: static function (array $diagnostics) use (&$fixups, &$assessments, $sink, $format, $input): array {
+                    $fences = (new FenceMetaLosses($sink))->losses($input);
+
+                    return array_merge($assessments, $fixups, $sink->losses, $fences, self::withoutHtmlRanges($diagnostics, $format));
                 },
                 checksTree: $checksTree,
                 gfmAbbreviationWords: $hasAbbreviations,
