@@ -176,6 +176,8 @@ final class DjotQuoteFence7142Test extends TestCase
 
         self::assertStringContainsString("\n    - a\n", $actual);
         self::assertStringNotContainsString("\n  - a\n", $actual);
+    }
+
     public function testFenceAtEnclosingItemColumnFollowsDefinition(): void
     {
         $input = "1. : x\n : y\n   ~~~\n   - fake\n   ~~~\n\n  - a\n  - b\n";
