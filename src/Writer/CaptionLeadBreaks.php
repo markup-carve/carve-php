@@ -36,34 +36,23 @@ final class CaptionLeadBreaks
      */
     private array $removed = [];
 
-    /**
-     * The children of the root without the dropped breaks; the caller copies the root with them.
-     *
-     * @var array<int, \MarkupCarve\Carve\Ast\Node>
-     */
-    public array $children = [];
-
-    private function __construct(private readonly NodeRead $nodeRead)
+    public function __construct(private readonly NodeRead $nodeRead)
     {
     }
 
     /**
-     * The pass over the children of `$tree`, or null where no caption starts with a soft break.
+     * The children of the root without the dropped breaks, which the caller copies the root with; null where no
+     * caption starts with a soft break.
      *
-     * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param \MarkupCarve\Carve\Ast\Node $tree
+     *
+     * @return array<int, \MarkupCarve\Carve\Ast\Node>|null
      */
-    public static function of(NodeRead $nodeRead, Node $tree): ?self
+    public function children(Node $tree): ?array
     {
-        $pass = new self($nodeRead);
-        $children = $nodeRead->children($tree);
-        $children = $children !== null ? $pass->list($children, '/children') : null;
-        if ($children === null) {
-            return null;
-        }
-        $pass->children = $children;
+        $children = $this->nodeRead->children($tree);
 
-        return $pass;
+        return $children !== null ? $this->list($children, '/children') : null;
     }
 
     /**

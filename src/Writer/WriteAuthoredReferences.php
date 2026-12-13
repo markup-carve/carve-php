@@ -69,9 +69,10 @@ trait WriteAuthoredReferences
 
             return new WriteResult($written->source, EntryOrder::sort($tree, $flat->losses($written->diagnostics)));
         }
-        $lead = $leadBreaks ? CaptionLeadBreaks::of($this->nodeRead, $tree) : null;
-        if ($lead !== null) {
-            $leadTree = $this->nodeRead->withChildren($tree, $lead->children);
+        $lead = $leadBreaks ? new CaptionLeadBreaks($this->nodeRead) : null;
+        $leadChildren = $lead?->children($tree);
+        if ($lead !== null && $leadChildren !== null) {
+            $leadTree = $this->nodeRead->withChildren($tree, $leadChildren);
             $written = $this->writeWithDiagnostics($leadTree, $lead->layout($layout), $options, $readsSupplied);
 
             return new WriteResult($written->source, EntryOrder::sort($tree, $lead->losses($written->diagnostics)));
