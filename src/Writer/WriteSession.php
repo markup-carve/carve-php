@@ -109,6 +109,12 @@ final class WriteSession
     private ?string $parsedSource = null;
 
     /**
+     * Whether a write since the last reset escaped a plus form (`PlusFree`): that local write is no bare form, so
+     * Stage B decides its group (C2-W-088).
+     */
+    private bool $plusEscaped = false;
+
+    /**
      * The last unscoped read of written source for the reference href audit. Longer sources are released after their
      * first check, as the writer's readback memo does (carve#6413).
      *

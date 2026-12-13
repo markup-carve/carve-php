@@ -487,7 +487,12 @@ trait WriteCandidateAndSourceRules
             return new WriteResult($children === [] ? "\n" : '', $w->losses);
         }
         HeapPages::release();
-        $w->lines = (new PlusFree(array_values($w->lines)))->escaped();
+        // A group write leaves a plus form to the comparison, as carve-js does (C2-W-088, C2-W-161).
+        if (($options['__group'] ?? false) !== true) {
+            $lines = (new PlusFree(array_values($w->lines)))->escaped();
+            $this->plusEscaped = $this->plusEscaped || $lines !== $w->lines;
+            $w->lines = $lines;
+        }
         $source = implode("\n", $w->lines) . "\n";
         $joined = $source;
         $source = $this->keptAbove($source, $layout, $w);

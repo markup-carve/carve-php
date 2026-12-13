@@ -189,6 +189,8 @@ trait WriteCheckInitialization
     {
         $risk = $this->hasRoundRisk($tree);
         $noteSource = $this->noteRoundSource($tree, $layout, $parsed);
+        $outerPlus = $this->plusEscaped;
+        $this->plusEscaped = false;
         [$first, $depthCapSeen] = $this->text->captureDepthCap(
             fn () => $this->firstWrite(
                 $tree,
@@ -199,6 +201,8 @@ trait WriteCheckInitialization
             ),
         );
         [$result, $localEscapes, $undecided, $localDecided, $pairEscapes, $groups] = $first;
+        $risk = $risk || $this->plusEscaped;
+        $this->plusEscaped = $outerPlus;
         $localRanges = $this->localRanges;
         $localOwn = $this->localOwn;
         $localSpelling = $this->localSpelling;
