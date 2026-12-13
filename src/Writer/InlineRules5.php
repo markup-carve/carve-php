@@ -431,7 +431,7 @@ trait InlineRules5
             if ($form) {
                 return false;
             }
-            if (self::bareFits($inner, $mark, $around[0], $around[1])) {
+            if (self::bareFits($inner, $mark, $around[0], $around[1]) || self::escapedBraceBeforeEndMark($inner, $mark)) {
                 return true;
             }
             $this->w->text->group->note($path);
@@ -549,7 +549,10 @@ trait InlineRules5
      */
     private static function bareFits(string $inner, string $mark, int $prev, int $next): bool
     {
-        if ($inner === '' || $inner[0] === $mark || ($inner[strlen($inner) - 1] === $mark && !self::bracedOpenerEnd($inner))) {
+        if (
+            $inner === '' || $inner[0] === $mark || ($inner[strlen($inner) - 1] === $mark
+            && !self::bracedOpenerEnd($inner) && !self::escapedMarkEnd($inner))
+        ) {
             return false;
         }
         $first = Chars::at($inner, 0);
@@ -568,6 +571,30 @@ trait InlineRules5
         }
 
         return $slashes % 2 === 0;
+    }
+
+    private static function escapedMarkEnd(string $inner): bool
+    {
+        $slashes = 0;
+        for ($at = strlen($inner) - 2; $at >= 0 && $inner[$at] === '\\'; $at--) {
+            $slashes++;
+        }
+
+        return $slashes % 2 === 1;
+    }
+
+    private static function escapedBraceBeforeEndMark(string $inner, string $mark): bool
+    {
+        $end = strlen($inner) - 1;
+        if ($end < 2 || $inner[$end] !== $mark || $inner[$end - 1] !== '{') {
+            return false;
+        }
+        $slashes = 0;
+        for ($at = $end - 2; $at >= 0 && $inner[$at] === '\\'; $at--) {
+            $slashes++;
+        }
+
+        return $slashes % 2 === 1;
     }
 
     /**
