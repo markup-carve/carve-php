@@ -36,7 +36,7 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
  */
 final class TreeBuilder
 {
-    public static function text(string $value): Text
+    public function text(string $value): Text
     {
         return new Text($value);
     }
@@ -44,20 +44,20 @@ final class TreeBuilder
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent|string>|string $children
      */
-    public static function emphasis(array|string $children): Emphasis
+    public function emphasis(array|string $children): Emphasis
     {
-        return new Emphasis(self::inlines($children));
+        return new Emphasis($this->inlines($children));
     }
 
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent|string>|string $children
      */
-    public static function strong(array|string $children): Strong
+    public function strong(array|string $children): Strong
     {
-        return new Strong(self::inlines($children));
+        return new Strong($this->inlines($children));
     }
 
-    public static function code(string $value): Code
+    public function code(string $value): Code
     {
         return new Code($value);
     }
@@ -66,26 +66,26 @@ final class TreeBuilder
      * @param string $href
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent|string>|string $children
      */
-    public static function link(string $href, array|string $children): Link
+    public function link(string $href, array|string $children): Link
     {
-        return new Link(self::inlines($children), href: $href);
+        return new Link($this->inlines($children), href: $href);
     }
 
     /**
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent|string>|string $children
      */
-    public static function paragraph(array|string $children): Paragraph
+    public function paragraph(array|string $children): Paragraph
     {
-        return new Paragraph(self::inlines($children));
+        return new Paragraph($this->inlines($children));
     }
 
     /**
      * @param int<1, 6>|int $level
      * @param array<int, \MarkupCarve\Carve\Ast\InlineContent|string>|string $children
      */
-    public static function heading(int $level, array|string $children): Heading
+    public function heading(int $level, array|string $children): Heading
     {
-        return new Heading(self::inlines($children), $level);
+        return new Heading($this->inlines($children), $level);
     }
 
     /**
@@ -93,11 +93,11 @@ final class TreeBuilder
      *
      * @param array<int, \MarkupCarve\Carve\Ast\BlockContent|string>|string $children
      */
-    public static function listItem(array|string $children): ListItem
+    public function listItem(array|string $children): ListItem
     {
         $blocks = [];
         foreach (is_string($children) ? [$children] : $children as $child) {
-            $blocks[] = is_string($child) ? self::paragraph($child) : $child;
+            $blocks[] = is_string($child) ? $this->paragraph($child) : $child;
         }
 
         return new ListItem($blocks);
@@ -109,7 +109,7 @@ final class TreeBuilder
      * @param array<int, \MarkupCarve\Carve\Ast\Node\ListItem> $items
      * @param \MarkupCarve\Carve\Ast\Enum\ListSpacing $spacing
      */
-    public static function bulletList(array $items, ListSpacing $spacing = ListSpacing::Tight): ListNode
+    public function bulletList(array $items, ListSpacing $spacing = ListSpacing::Tight): ListNode
     {
         return new ListNode(array_values($items), new ListNodeMarkerBullet(BulletChar::Hyphen), $spacing);
     }
@@ -121,7 +121,7 @@ final class TreeBuilder
      * @param \MarkupCarve\Carve\Ast\Enum\ListSpacing $spacing
      * @param int|null $start
      */
-    public static function orderedList(array $items, ?int $start = null, ListSpacing $spacing = ListSpacing::Tight): ListNode
+    public function orderedList(array $items, ?int $start = null, ListSpacing $spacing = ListSpacing::Tight): ListNode
     {
         $marker = new ListNodeMarkerOrdered(OrderedStyle::Decimal, OrderedDelimiter::Period, $start === 1 ? null : $start);
 
@@ -134,7 +134,7 @@ final class TreeBuilder
      * @param array<int, array<int, string|array<int, \MarkupCarve\Carve\Ast\InlineContent|string>>> $rows
      * @param bool $header
      */
-    public static function table(array $rows, bool $header = false): Table
+    public function table(array $rows, bool $header = false): Table
     {
         $rows = array_values($rows);
         $headRows = $header ? array_slice($rows, 0, 1) : [];
@@ -145,10 +145,14 @@ final class TreeBuilder
         }
         $groups = [];
         if ($headRows !== []) {
-            $groups[] = new TableHead(array_map(static fn (array $cells): TableRow => self::tableRow($cells, true), $headRows));
+            $groups[] = new TableHead([$this->tableRow($headRows[0], true)]);
         }
         if ($bodyRows !== []) {
-            $groups[] = new TableBody(array_map(static fn (array $cells): TableRow => self::tableRow($cells, false), $bodyRows));
+            $body = [];
+            foreach ($bodyRows as $cells) {
+                $body[] = $this->tableRow($cells, false);
+            }
+            $groups[] = new TableBody($body);
         }
         $columns = [];
         for ($i = 0; $i < $width; $i++) {
@@ -161,7 +165,7 @@ final class TreeBuilder
     /**
      * Appends a final line feed to text that has none.
      */
-    public static function codeBlock(string $value, ?string $language = null): CodeBlock
+    public function codeBlock(string $value, ?string $language = null): CodeBlock
     {
         if ($value !== '' && !str_ends_with($value, "\n")) {
             $value .= "\n";
@@ -175,7 +179,7 @@ final class TreeBuilder
      *
      * @return array<int, \MarkupCarve\Carve\Ast\InlineContent>
      */
-    private static function inlines(array|string $children): array
+    private function inlines(array|string $children): array
     {
         $nodes = [];
         foreach (is_string($children) ? [$children] : $children as $child) {
@@ -189,11 +193,11 @@ final class TreeBuilder
      * @param array<int, string|array<int, \MarkupCarve\Carve\Ast\InlineContent|string>> $cells
      * @param bool $header
      */
-    private static function tableRow(array $cells, bool $header): TableRow
+    private function tableRow(array $cells, bool $header): TableRow
     {
         $children = [];
         foreach ($cells as $cell) {
-            $children[] = new TableCell([new CellParagraph(self::inlines($cell))], $header);
+            $children[] = new TableCell([new CellParagraph($this->inlines($cell))], $header);
         }
 
         return new TableRow($children);

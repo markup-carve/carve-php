@@ -350,18 +350,18 @@ Class. Visits a readonly tree in the pinned schema's structural slot order.
 
 Class. C2-T-082: the tree builders. Each returns the typed node that `decodeTree` gives for its JSON value.
 
-- `static text(string $value): Text`
-- `static emphasis(array|string $children): Emphasis`
-- `static strong(array|string $children): Strong`
-- `static code(string $value): Code`
-- `static link(string $href, array|string $children): Link`
-- `static paragraph(array|string $children): Paragraph`
-- `static heading(int $level, array|string $children): Heading`
-- `static listItem(array|string $children): ListItem`: A string child is a paragraph holding it.
-- `static bulletList(array $items, ListSpacing $spacing = \MarkupCarve\Carve\Ast\Enum\ListSpacing::Tight): ListNode`: A list with the bullet `-`.
-- `static orderedList(array $items, ?int $start = null, ListSpacing $spacing = \MarkupCarve\Carve\Ast\Enum\ListSpacing::Tight): ListNode`: A list numbered `1.` and up; a start of 1 is left out.
-- `static table(array $rows, bool $header = false): Table`: One column per cell of the longest row; with `$header` the first row is the head row.
-- `static codeBlock(string $value, ?string $language = null): CodeBlock`: Appends a final line feed to text that has none.
+- `text(string $value): Text`
+- `emphasis(array|string $children): Emphasis`
+- `strong(array|string $children): Strong`
+- `code(string $value): Code`
+- `link(string $href, array|string $children): Link`
+- `paragraph(array|string $children): Paragraph`
+- `heading(int $level, array|string $children): Heading`
+- `listItem(array|string $children): ListItem`: A string child is a paragraph holding it.
+- `bulletList(array $items, ListSpacing $spacing = \MarkupCarve\Carve\Ast\Enum\ListSpacing::Tight): ListNode`: A list with the bullet `-`.
+- `orderedList(array $items, ?int $start = null, ListSpacing $spacing = \MarkupCarve\Carve\Ast\Enum\ListSpacing::Tight): ListNode`: A list numbered `1.` and up; a start of 1 is left out.
+- `table(array $rows, bool $header = false): Table`: One column per cell of the longest row; with `$header` the first row is the head row.
+- `codeBlock(string $value, ?string $language = null): CodeBlock`: Appends a final line feed to text that has none.
 
 ### `MarkupCarve\Carve\Ast\Enum\AdmonitionKind`
 

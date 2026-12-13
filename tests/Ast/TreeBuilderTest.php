@@ -78,7 +78,7 @@ final class TreeBuilderTest extends TestCase
 
     public function testStartOneIsLeftOut(): void
     {
-        $list = TreeBuilder::orderedList([TreeBuilder::listItem('a')], start: 1);
+        $list = (new TreeBuilder())->orderedList([(new TreeBuilder())->listItem('a')], start: 1);
         self::assertStringNotContainsString('start', Carve::encodeTree(new Document([$list])));
     }
 
@@ -94,10 +94,10 @@ final class TreeBuilderTest extends TestCase
         $args = array_map(self::evaluate(...), $value['args']);
 
         return match ($value['builder']) {
-            'bulletList' => TreeBuilder::bulletList($args[0], self::spacing($args[1] ?? [])),
-            'orderedList' => TreeBuilder::orderedList($args[0], $args[1]['start'] ?? null, self::spacing($args[1] ?? [])),
-            'table' => TreeBuilder::table($args[0], ($args[1]['header'] ?? false) === true),
-            default => TreeBuilder::{$value['builder']}(...$args),
+            'bulletList' => (new TreeBuilder())->bulletList($args[0], self::spacing($args[1] ?? [])),
+            'orderedList' => (new TreeBuilder())->orderedList($args[0], $args[1]['start'] ?? null, self::spacing($args[1] ?? [])),
+            'table' => (new TreeBuilder())->table($args[0], ($args[1]['header'] ?? false) === true),
+            default => (new TreeBuilder())->{$value['builder']}(...$args),
         };
     }
 
