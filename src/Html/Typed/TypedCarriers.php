@@ -23,8 +23,11 @@ use MarkupCarve\Carve\Html\HeadingPolicy;
  */
 final class TypedCarriers
 {
+    private HeadingPolicy $headingPolicy;
+
     public function __construct(private Options $o, private AttrWriter $aw, private TypedHeadingIds $headingIds)
     {
+        $this->headingPolicy = new HeadingPolicy($o->headingShift, $o->roundtrip);
     }
 
     /**
@@ -53,12 +56,7 @@ final class TypedCarriers
      */
     public function heading(Heading $node, int $level, bool $inSection): array
     {
-        return HeadingPolicy::structural(
-            $inSection ? [] : $this->idCarriers($node),
-            $level,
-            $this->o->headingShift,
-            $this->o->roundtrip,
-        );
+        return $this->headingPolicy->structural($inSection ? [] : $this->idCarriers($node), $level);
     }
 
     /**

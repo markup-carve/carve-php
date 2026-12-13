@@ -29,7 +29,7 @@ trait HeadingAndCodeHtml
     {
         $f = $node->f;
         $level = is_int($f['level'] ?? null) ? max(1, $f['level']) : 1;
-        $sourceLevel = HeadingPolicy::sourceLevel($level, $this->o->headingShift, $this->o->roundtrip);
+        $sourceLevel = $this->headingPolicy->sourceLevel($level);
         if (
             $level <= 6 && $this->state->sourceLines === null && !isset($f['attrs']) && !isset($f['lang']) && !isset($f['dir'])
             && ($inSection || !$this->o->roundtrip) && $sourceLevel === null
@@ -41,8 +41,8 @@ trait HeadingAndCodeHtml
         $lang = is_string($node->f['lang'] ?? null) ? $node->f['lang'] : null;
         $id = $inSection ? '' : $this->headingElementId($node);
         $structural = $inSection ? [] : $this->idCarriers($node);
-        $tag = HeadingPolicy::tag($level);
-        $structural = HeadingPolicy::structural($structural, $level, $this->o->headingShift, $this->o->roundtrip);
+        $tag = $this->headingPolicy->tag($level);
+        $structural = $this->headingPolicy->structural($structural, $level);
         $line = $this->line($node);
         $dir = AttrWriter::dirOf($node);
         $attr = $this->aw->build($structural, $id, $attrs, $lang, style: ['align' => true], sourceLine: $line, dir: $dir);

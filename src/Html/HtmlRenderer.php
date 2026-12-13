@@ -92,6 +92,8 @@ final class HtmlRenderer
 
     private ?TaskName $taskName = null;
 
+    private HeadingPolicy $headingPolicy;
+
     /**
      * The encoder behind the readonly nodes extension renderers read; it reads each text's line starts once.
      */
@@ -115,6 +117,7 @@ final class HtmlRenderer
             $this->profile->renderState = $this->state;
         }
         $this->aw = new AttrWriter($o, $this->log);
+        $this->headingPolicy = new HeadingPolicy($o->headingShift, $o->roundtrip);
         $this->inline = new InlineRenderer($o, $this->state, $this->aw, $this->log, $this->renderExtension(...));
         $this->inline->profile = $this->profile;
         $this->tables = new TableRenderer($this);
