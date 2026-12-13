@@ -44,7 +44,7 @@ final class MergeCommand
         try {
             [$json, $files, $help] = $this->parse($args);
             if ($help) {
-                fwrite($out, CommandHelp::text('merge'));
+                fwrite($out, (new CommandHelp())->text('merge'));
 
                 return 0;
             }

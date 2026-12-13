@@ -68,7 +68,7 @@ final class Help8147Test extends TestCase
         self::assertStringContainsString($replaces, $fix);
         self::assertStringNotContainsString('      --fix ', $fix);
         self::assertStringContainsString(
-            '--output <path>         Write the imported result to this path (a directory with --directory)',
+            '--output <path>         Write the imported result to this path (a directory for directory import)',
             self::call(['import', '--help'])[1],
         );
         $merge = self::call(['merge', '--help'])[1];

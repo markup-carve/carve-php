@@ -257,7 +257,7 @@ HELP;
         if ($command !== 'import' && !isset(self::COMMANDS[$command ?? ''])) {
             return false;
         }
-        fwrite($out, CommandHelp::text($command));
+        fwrite($out, (new CommandHelp())->text($command));
 
         return true;
     }

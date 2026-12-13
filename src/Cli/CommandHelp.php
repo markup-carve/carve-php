@@ -30,18 +30,18 @@ final class CommandHelp
      */
     private const LAST = ['help', 'version'];
 
-    public static function text(string $command): string
+    public function text(string $command): string
     {
-        $rows = self::rows($command);
+        $rows = $this->rows($command);
         $merge = $command === 'merge';
         $text = 'Usage: carve ' . $command . ($merge ? ' [--json] BASE OURS THEIRS' : ' [FLAG...] [FILE...]') . "\n\n"
             . CliCatalog::get()->helpOf($command) . ".\n"
-            . ($merge ? 'All three files are required.' : 'Use - or omit FILE to read standard input' . self::writeNote($rows) . '.')
+            . ($merge ? 'All three files are required.' : 'Use - or omit FILE to read standard input' . $this->writeNote($rows) . '.')
             . "\n\nFlags:\n";
         foreach ($rows as $row) {
-            $text .= self::line($row['short'] ?? null, $row['name'] . self::value($row), self::helpFor($command, $row));
+            $text .= $this->line($row['short'] ?? null, $row['name'] . $this->value($row), $this->helpFor($command, $row));
         }
-        $switch = self::firstSwitch($rows);
+        $switch = $this->firstSwitch($rows);
 
         return $switch === null ? $text : $text
             . "\nA flag without a value, except --help and --version, also has a --no- form that turns it off,\n"
@@ -52,10 +52,10 @@ final class CommandHelp
      * @param string $command
      * @param array{name: string, help: string, help_for?: array<string, string>} $row
      */
-    private static function helpFor(string $command, array $row): string
+    private function helpFor(string $command, array $row): string
     {
         if ($command === 'import' && $row['name'] === 'output') {
-            return 'Write the imported result to this path (a directory with --directory)';
+            return 'Write the imported result to this path (a directory for directory import)';
         }
 
         return $row['help_for'][$command] ?? $row['help'];
@@ -66,7 +66,7 @@ final class CommandHelp
      *
      * @return list<FlagRow>
      */
-    private static function rows(string $command): array
+    private function rows(string $command): array
     {
         $rows = CliCatalog::get()->rowsOf($command);
         if ($command !== 'import' && $command !== 'merge') {
@@ -77,16 +77,25 @@ final class CommandHelp
                 'help' => 'Set an option by its library name; repeatable',
             ];
         }
-        $key = static fn (array $row): array => [in_array($row['name'], self::LAST, true), $row['name']];
-        usort($rows, static fn (array $a, array $b): int => $key($a) <=> $key($b));
+        usort($rows, $this->compareRows(...));
 
         return $rows;
     }
 
     /**
+     * @param array{name: string} $a
+     * @param array{name: string} $b
+     */
+    private function compareRows(array $a, array $b): int
+    {
+        return [in_array($a['name'], self::LAST, true), $a['name']]
+            <=> [in_array($b['name'], self::LAST, true), $b['name']];
+    }
+
+    /**
      * @param list<FlagRow> $rows
      */
-    private static function writeNote(array $rows): string
+    private function writeNote(array $rows): string
     {
         return in_array('write', array_column($rows, 'name'), true) ? '; --write needs a file' : '';
     }
@@ -94,10 +103,11 @@ final class CommandHelp
     /**
      * @param list<FlagRow> $rows
      */
-    private static function firstSwitch(array $rows): ?string
+    private function firstSwitch(array $rows): ?string
     {
         foreach ($rows as $row) {
-            if ($row['kind'] === 'switch' && !in_array($row['name'], self::LAST, true)) {
+            $flagMode = $row['kind'];
+            if ($flagMode === 'switch' && !in_array($row['name'], self::LAST, true)) {
                 return $row['name'];
             }
         }
@@ -108,11 +118,13 @@ final class CommandHelp
     /**
      * @param array{name: string, kind: string, values?: list<string>} $row
      */
-    private static function value(array $row): string
+    private function value(array $row): string
     {
         $extra = $row['name'] === 'from' ? self::EXTRA_FROM : [];
 
-        return match ($row['kind']) {
+        $flagMode = $row['kind'];
+
+        return match ($flagMode) {
             'switch' => '',
             'option' => ' NAME=JSON',
             'enum' => ' <' . implode('|', [...$row['values'] ?? [], ...$extra]) . '>',
@@ -120,7 +132,7 @@ final class CommandHelp
         };
     }
 
-    private static function line(?string $short, string $long, string $help): string
+    private function line(?string $short, string $long, string $help): string
     {
         $left = '  ' . ($short === null ? '    ' : $short . ', ') . '--' . $long;
 

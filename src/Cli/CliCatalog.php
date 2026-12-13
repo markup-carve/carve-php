@@ -96,10 +96,14 @@ final class CliCatalog
     {
         $sources = $this->sources[$command] ?? [];
 
-        return array_values(array_filter(
-            $this->rows,
-            static fn (array $row): bool => $row['name'] !== $command && array_intersect($sources, $row['commands']) !== [],
-        ));
+        $rows = [];
+        foreach ($this->rows as $row) {
+            if ($row['name'] !== $command && array_intersect($sources, $row['commands']) !== []) {
+                $rows[] = $row;
+            }
+        }
+
+        return $rows;
     }
 
     public function helpOf(string $command): string
