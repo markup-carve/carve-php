@@ -21,7 +21,7 @@ final class AutolinkRecognizer
      *
      * @return bool
      */
-    public static function isUrl(string $b): bool
+    public function isUrl(string $b): bool
     {
         // C2-B-218: a NUL or a malformed byte reads as U+FFFD before the target is tested.
         if (str_contains($b, "\0") || !mb_check_encoding($b, 'UTF-8')) {
@@ -63,7 +63,7 @@ final class AutolinkRecognizer
      *
      * @return bool
      */
-    public static function isEmail(string $b): bool
+    public function isEmail(string $b): bool
     {
         $len = strlen($b);
         $at = strspn($b, Tables::AUTOLINK_EMAIL_CHARS);
