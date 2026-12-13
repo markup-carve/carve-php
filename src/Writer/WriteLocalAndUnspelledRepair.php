@@ -313,7 +313,8 @@ trait WriteLocalAndUnspelledRepair
         $treeParts = null;
         $preprint = $firstBare[4] ?? $pairPrint;
         if ($preprint === null) {
-            [$treePrint, $treeParts] = RepairPlanner::readPrints($tree);
+            // The session's prints keep this hash for `trimmedPrint()` of the same trimmed tree later in the call.
+            [$treePrint, $treeParts] = $tree instanceof Document ? $this->compare->parts($tree) : RepairPlanner::readPrints($tree);
         } else {
             $treePrint = $preprint;
         }
