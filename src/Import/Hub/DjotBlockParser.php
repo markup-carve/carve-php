@@ -8,11 +8,15 @@ use Closure;
 use Djot\Node\Block\BlockNode;
 use Djot\Node\Block\CodeBlock;
 use Djot\Node\Block\Div;
+use Djot\Node\Block\Footnote;
+use Djot\Node\Block\Heading;
 use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\RawBlock;
 use Djot\Node\Document;
+use Djot\Node\Inline\EscapedText;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
+use Djot\Node\Inline\Text;
 use Djot\Node\Node;
 use Djot\Parser\BlockParser;
 use Djot\Parser\ReferenceDefinition;
@@ -567,10 +571,33 @@ final class DjotBlockParser extends BlockParser
     {
         parent::collectHeadingIds($node, $tracker, $out);
         if ($node instanceof Document) {
-            $this->headingLabels = array_map('strval', array_keys($out));
+            $this->headingLabels = $this->bodyHeadingLabels($node, $tracker);
             // carve#7304: a heading without plain text defines no reference for an empty key.
             unset($out['']);
         }
+    }
+
+    /**
+     * A heading in a footnote is a Djot reference, but it does not shadow a Carve reference in the body.
+     *
+     * @return list<string>
+     */
+    private function bodyHeadingLabels(Node $node, HeadingIdTracker $tracker): array
+    {
+        $labels = [];
+        foreach ($node->getChildren() as $child) {
+            if ($child instanceof Footnote) {
+                continue;
+            }
+            if ($child instanceof Heading) {
+                $plain = $tracker->getPlainText($child);
+                $labels[] = preg_replace('/\s+/', ' ', trim($plain)) ?? $plain;
+            } else {
+                array_push($labels, ...$this->bodyHeadingLabels($child, $tracker));
+            }
+        }
+
+        return $labels;
     }
 
     /**
@@ -586,7 +613,30 @@ final class DjotBlockParser extends BlockParser
             return null;
         }
 
-        return [$key, $node->getReferenceLabel() === ''];
+        $collapsed = $node->getReferenceLabel() === '';
+
+        return [$collapsed && $node instanceof Link ? $this->escapedCollapsedKey($node, $key) : $key, $collapsed];
+    }
+
+    /**
+     * The Djot library drops escapes from a collapsed label's key. Carve keeps them in the key.
+     */
+    private function escapedCollapsedKey(Link $node, string $key): string
+    {
+        $source = '';
+        $escaped = false;
+        foreach ($node->getChildren() as $child) {
+            if (!$child instanceof Text && !$child instanceof EscapedText) {
+                return $key;
+            }
+            if ($child instanceof EscapedText) {
+                $source .= '\\';
+                $escaped = true;
+            }
+            $source .= $child->getContent();
+        }
+
+        return $escaped && preg_replace('/\\\\(.)/u', '$1', $source) === $key ? $source : $key;
     }
 
     /**
@@ -670,7 +720,7 @@ final class DjotBlockParser extends BlockParser
     }
 
     /**
-     * @var array{0: int, 1: int}|null The start line and line count of the block attribute run refused last.
+     * @var array{0: int, 1: int, 2?: int}|null The start line, line count and optional byte end of the refused run.
      */
     private ?array $refusedRun = null;
 

@@ -52,6 +52,8 @@ final class DjotInlineParser extends InlineParser
 
     private int $attributeFreeLines = 0;
 
+    private ?int $attributeFreeOffset = null;
+
     /**
      * @var \WeakMap<\Djot\Node\Node, array<string>> The id of each inline attribute set read in a container, applied
      *   or not; djot.js reserves it for heading ids either way (carve#7053).
@@ -87,9 +89,10 @@ final class DjotInlineParser extends InlineParser
     /**
      * The next paragraph begins with the given number of lines of a refused block attribute run.
      */
-    public function withoutAttributesInLines(int $lines): void
+    public function withoutAttributesInLines(int $lines, ?int $firstLineEnd = null): void
     {
         $this->attributeFreeLines = $lines;
+        $this->attributeFreeOffset = $firstLineEnd;
     }
 
     public function parse(
@@ -105,6 +108,7 @@ final class DjotInlineParser extends InlineParser
         $this->scansSpans = str_contains($text, '[^') || strpbrk($text, '"\'') !== false;
         $this->attributeFreeEnd = $this->attributeFreeLines > 0 ? $this->refusedRunEnd($text) : 0;
         $this->attributeFreeLines = 0;
+        $this->attributeFreeOffset = null;
         $this->parsedText = $text;
         $this->pairedQuotes = null;
         $this->keyDepth = $parent instanceof Heading ? 1 : 0;
@@ -172,6 +176,9 @@ final class DjotInlineParser extends InlineParser
 
     private function refusedRunEnd(string $text): int
     {
+        if ($this->attributeFreeOffset !== null) {
+            return min($this->attributeFreeOffset, strlen($text));
+        }
         $end = -1;
         for ($line = 0; $line < $this->attributeFreeLines && $end !== false; $line++) {
             $end = strpos($text, "\n", $end + 1);

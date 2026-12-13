@@ -63,6 +63,51 @@ final class DjotAttributeOpener
     }
 
     /**
+     * A percent sign inside an id refuses the whole attribute run in djot.js.
+     */
+    public function percentIdRunEnd(string $line): ?int
+    {
+        if (($line[0] ?? '') !== '{') {
+            return null;
+        }
+        $state = 'scan';
+        $length = strlen($line);
+        for ($at = 1; $at < $length; $at++) {
+            $char = $line[$at];
+            if ($state === 'id' && $char === '%') {
+                return $this->refusedRunEnd($line, $at);
+            }
+            $state = self::step($state, $char);
+            if ($state === 'fail' || $state === 'done') {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    private function refusedRunEnd(string $line, int $from): int
+    {
+        $quoted = false;
+        $escaped = false;
+        $length = strlen($line);
+        for ($at = $from; $at < $length; $at++) {
+            $char = $line[$at];
+            if ($escaped) {
+                $escaped = false;
+            } elseif ($quoted && $char === '\\') {
+                $escaped = true;
+            } elseif ($char === '"') {
+                $quoted = !$quoted;
+            } elseif (!$quoted && $char === '}') {
+                return $at + 1;
+            }
+        }
+
+        return $length;
+    }
+
+    /**
      * Whether the run over these lines, later lines without their indentation, closes on the last character.
      *
      * @param array<string> $lines

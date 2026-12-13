@@ -55,7 +55,19 @@ final class DjotHeadingIdTracker extends HeadingIdTracker
                 }
             }
 
-            return parent::generateId($withoutId);
+            $node = $withoutId;
+        }
+
+        // djot.js starts an otherwise empty heading identifier at `s`.
+        if ($this->normalizeId($this->extractPlainText($node, forId: true)) === '') {
+            $this->getPlainText($node);
+            do {
+                $this->sectionCounter++;
+                $fallback = $this->sectionCounter === 1 ? 's' : 's-' . $this->sectionCounter;
+            } while (isset($this->usedIds[$fallback]));
+            $this->usedIds[$fallback] = 0;
+
+            return $fallback;
         }
 
         return parent::generateId($node);

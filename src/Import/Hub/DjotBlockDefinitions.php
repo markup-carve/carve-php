@@ -645,6 +645,12 @@ trait DjotBlockDefinitions
     {
         $this->refusedRun = null;
         $line = $lines[$start];
+        $refusedEnd = (new DjotAttributeOpener())->percentIdRunEnd($line);
+        if ($refusedEnd !== null) {
+            $this->refusedRun = [$start, 1, $refusedEnd];
+
+            return null;
+        }
         if (
             !str_starts_with($line, '{') || preg_match('/^\{\s*\}\s*$/', $line) === 1
             || AttributeParser::findEnd($line) !== null || DjotAttributeOpener::quotedIdEnd($line, 0) !== null
@@ -683,7 +689,7 @@ trait DjotBlockDefinitions
     protected function tryParseParagraph(Node $parent, array $lines, int $start, ?array $lineMap = null, ?string $firstLine = null): int
     {
         if ($this->refusedRun !== null && $this->refusedRun[0] === $start && $this->inlineParser instanceof DjotInlineParser) {
-            $this->inlineParser->withoutAttributesInLines($this->refusedRun[1]);
+            $this->inlineParser->withoutAttributesInLines($this->refusedRun[1], $this->refusedRun[2] ?? null);
         }
         $this->refusedRun = null;
 
