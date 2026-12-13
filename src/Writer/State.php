@@ -242,7 +242,7 @@ final class State
     private ?Node $repairGroup = null;
 
     /**
-     * @var array<mixed>|null
+     * @var array<int, \MarkupCarve\Carve\Ast\Node>|null
      */
     private ?array $repairDocument = null;
 
@@ -253,7 +253,7 @@ final class State
     /**
      * The blocks or group the limit is sized from: those of the first charge since the budget began.
      *
-     * @var \MarkupCarve\Carve\Ast\Node|array<mixed>|null
+     * @var \MarkupCarve\Carve\Ast\Node|array<int, \MarkupCarve\Carve\Ast\Node>|null
      */
     private array|Node|null $repairScope = null;
 

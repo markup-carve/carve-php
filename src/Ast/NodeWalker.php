@@ -77,7 +77,6 @@ final readonly class NodeWalker
      */
     public function children(Node $node): array
     {
-        static $split = [];
         $nodes = [];
         foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $path) {
             if ($path === 'slots.*' && ($node instanceof BlockExtension || $node instanceof InlineExtension)) {
@@ -87,7 +86,7 @@ final readonly class NodeWalker
 
                 continue;
             }
-            $this->collectAt($node, $split[$path] ??= explode('.', $path), $nodes, false);
+            $this->collectAt($node, explode('.', $path), $nodes, false);
         }
 
         return $nodes;

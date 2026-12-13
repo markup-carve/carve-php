@@ -347,7 +347,7 @@ trait WriteReferenceAndAttributeChecks
     private function continuations(Node $tree, ?Layout $layout, array $options, array $paths): array
     {
         $removed = [];
-        $probe = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);
+        $probe = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed);
         $probeLayout = $this->withoutRawRefs($removed === [] ? $layout : LineEndBlanks::remapLayout($layout, $removed));
         $moved = $this->probeBlocks($probe, $probeLayout, $paths);
         // A mark that no text of the probe holds, so only the inserted one is found.

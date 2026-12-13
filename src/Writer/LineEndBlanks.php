@@ -9,7 +9,6 @@ use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
-use WeakMap;
 
 /**
  * C2-W-151: spaces and tabs that would end a source line in text are insignificant. The tree without them is what a
@@ -17,11 +16,6 @@ use WeakMap;
  * on its path.
  *
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
- * @phpstan-type TrimmedTree array{
- *     array<string, \MarkupCarve\Carve\Layout\SourceFormat>,
- *     \MarkupCarve\Carve\Ast\Node|null,
- *     array<string, array<int>>,
- * }
  *
  * @internal
  */
@@ -33,16 +27,6 @@ final class LineEndBlanks
      * @var array<string>
      */
     private const KEEPING_FIELDS = ['attrs', 'data', 'lang', 'dir', 'metadata'];
-
-    /**
-     * @var int
-     */
-    private const TRIMMED_PER_TREE = 4;
-
-    /**
-     * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, list<TrimmedTree>>|null
-     */
-    private static ?WeakMap $trimmedOf = null;
 
     private NodeRead $read;
 
@@ -64,23 +48,9 @@ final class LineEndBlanks
      */
     public static function trimmed(Node $tree, array $formats = [], array &$removed = []): Node
     {
-        // A format call trims the same immutable tree at several steps; the result depends on the tree and formats only.
-        self::$trimmedOf ??= new WeakMap();
-        foreach (self::$trimmedOf[$tree] ?? [] as [$knownFormats, $known, $knownRemoved]) {
-            if ($knownFormats === $formats) {
-                $removed = $knownRemoved;
-
-                return $known ?? $tree;
-            }
-        }
         $removed = [];
-        $trimmed = (new self())->node($tree, '', $formats, $removed);
-        $entries = self::$trimmedOf[$tree] ?? [];
-        // An unchanged tree is kept as null: a value holding its own key would keep the entry alive.
-        $entries[] = [$formats, $trimmed, $removed];
-        self::$trimmedOf[$tree] = array_slice($entries, -self::TRIMMED_PER_TREE);
 
-        return $trimmed ?? $tree;
+        return (new self())->node($tree, '', $formats, $removed) ?? $tree;
     }
 
     /**

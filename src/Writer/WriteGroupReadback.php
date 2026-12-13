@@ -117,7 +117,7 @@ trait WriteGroupReadback
         }
         // Nothing to prune needs no fingerprint: the read-back and the trimmed tree are compared in one walk (carve-php#5965).
         $removed = [];
-        $trimmed = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);
+        $trimmed = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed);
         $read = $this->compare->tree($this->compare->memoActive() && !isset($options['extensions'])
             ? $this->compare->read($result->source, $options)
             : $this->compare->unpositioned($result->source, $options));
@@ -144,7 +144,7 @@ trait WriteGroupReadback
             }
         }
         $removed = [];
-        $trimmed = LineEndBlanks::trimmed($tree, $formats, $removed);
+        $trimmed = $this->text->trimmedTrees->of($tree, $formats, $removed);
         $print = $this->compare->fingerprint($trimmed);
         if ($this->trimmedPrints !== null) {
             $entry = [$tree, $formats, $print, $trimmed === $tree];

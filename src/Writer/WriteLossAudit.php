@@ -7,9 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\DocumentData;
@@ -263,45 +261,12 @@ trait WriteLossAudit
     private function collect(array $children, State $w): void
     {
         [$abbreviations, $labels] = $this->text->blockListScans->definitions($children)
-            ?? $this->text->blockListScans->rememberDefinitions($children, $this->definitionKeys($children));
+            ?? $this->text->blockListScans->rememberDefinitions($children, (new DefinitionKeys($this->nodeRead))->of($children));
         foreach ($abbreviations as $key => $expansion) {
             $w->abbreviations[$key] ??= $expansion;
         }
         foreach ($labels as $key => $_) {
             $w->labels[$key] = true;
-        }
-    }
-
-    /**
-     * The expansion of each abbreviation key the nodes define, the first one winning, and their link reference keys.
-     *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
-     *
-     * @return array{array<string, string>, array<string, true>}
-     */
-    private function definitionKeys(array $nodes): array
-    {
-        $abbreviations = [];
-        $labels = [];
-        $this->collectDefinitions($nodes, $abbreviations, $labels);
-
-        return [$abbreviations, $labels];
-    }
-
-    /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
-     * @param array<string, string> $abbreviations
-     * @param array<string, true> $labels
-     */
-    private function collectDefinitions(array $nodes, array &$abbreviations, array &$labels): void
-    {
-        foreach ($nodes as $node) {
-            if ($node instanceof AbbreviationDef) {
-                $abbreviations[$node->key] ??= $node->expansion;
-            } elseif ($node instanceof LinkReferenceDefinition) {
-                $labels[$node->key] = true;
-            }
-            $this->collectDefinitions($this->nodeRead->childList($node), $abbreviations, $labels);
         }
     }
 
@@ -344,7 +309,7 @@ trait WriteLossAudit
         }
         $read = $this->compare->withForms($this->compare->unpositioned($written->source, $options));
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
-        $expected = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options));
+        $expected = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options));
         $this->unreadBlocks($expected, $read, '', $lost, $below, $w, !$structure);
         $this->unreadReferenceKeys($expected, $read, '', $lost, $w);
 

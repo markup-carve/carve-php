@@ -683,7 +683,7 @@ trait WriteAuthoredReferences
             return [];
         }
         $removed = [];
-        $tree = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);
+        $tree = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed);
         if ($removed !== []) {
             $facts = $this->facts(LineEndBlanks::remapLayout($layout, $removed));
         }
@@ -770,7 +770,7 @@ trait WriteAuthoredReferences
             return $this->alignedVerbatimReferences($found, $verbatim, $treePrint, $layout, $options) ?? $found;
         }
         $removed = [];
-        $trimmed = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);
+        $trimmed = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed);
         $final = $this->verbatimByBlock($source, $spans, $read, $trimmed, $options);
         if ($final === []) {
             return $this->alignedVerbatimReferences($written, $verbatim, $treePrint, $layout, $options) ?? $written;

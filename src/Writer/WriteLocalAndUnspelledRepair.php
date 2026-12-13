@@ -307,7 +307,7 @@ trait WriteLocalAndUnspelledRepair
         ?array &$treeParts,
         ?string &$treePrint,
     ): ?WriteResult {
-        $tree = LineEndBlanks::trimmed($tree, $this->tableFormats($layout, $options), $removed);
+        $tree = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed);
         $layout = LineEndBlanks::remapLayout($layout, $removed);
         // `trimmedPrint()` of the supplied tree, which the first bare read-back compared with.
         $treeParts = null;
