@@ -11,8 +11,8 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeDepth;
 use MarkupCarve\Carve\Json\TreeErrorReason;
@@ -29,7 +29,7 @@ use WeakMap;
 /**
  * Carve from ProseMirror JSON in the schema of the carve-grammars Tiptap kit (`tiptap/tree.js`).
  *
- * `toTree()` builds the 0.2 tree, `convert()` writes its readonly nodes with `Carve::write()`. A ProseMirror node or mark with no
+ * `toTree()` builds the 0.2 tree, `convert()` writes its readonly nodes. A ProseMirror node or mark with no
  * Carve node in the kit or the `mapping` option is an error, not a skip.
  *
  * @phpstan-type CallbackTree array<array-key, mixed>
@@ -260,10 +260,17 @@ final class ProseMirrorToCarve
         $this->withRoles($tree);
         $document = $this->readonly($tree);
         if ($document !== null) {
+            $readback = self::needsSuppliedReadback($tree);
             // Released before the write, so the writer does not run next to the array tree.
             $tree = [];
 
-            return Carve::write($document, $options);
+            $written = $this->generatedWrite($document, $options, $readback);
+            $refused = Writer::refusing($written->diagnostics);
+            if ($refused !== []) {
+                throw new CarveWriteError($refused);
+            }
+
+            return $written->source;
         }
         $written = $this->unholdable($tree, $options);
         $refused = Writer::refusing($written->diagnostics);
@@ -288,9 +295,10 @@ final class ProseMirrorToCarve
         if ($document === null) {
             return $this->unholdable($tree, $options);
         }
+        $readback = self::needsSuppliedReadback($tree);
         $tree = [];
 
-        return Carve::writeWithDiagnostics($document, $options);
+        return $this->generatedWrite($document, $options, $readback);
     }
 
     /**
@@ -310,7 +318,33 @@ final class ProseMirrorToCarve
             throw new CarveTreeError('', TreeErrorReason::InvalidValue);
         }
 
-        return $nodes->report(Carve::writeWithDiagnostics($document, $options));
+        return $nodes->report($this->generatedWrite($document, $options, self::needsSuppliedReadback($tree)));
+    }
+
+    /**
+     * The editor adapter built this tree here, so the writer can certify its generated form without the supplied-tree
+     * read-back. Keep the same option conversion as the public write entry point.
+     */
+    private function generatedWrite(Document $document, ?TypedOptions $options, bool $readback): WriteResult
+    {
+        $format = (new OptionsConverter($options))->toFormatArray();
+
+        return Writer::writeWithDiagnostics($document, null, $format, $readback);
+    }
+
+    /**
+     * The generated writer can skip read-back except where inline ownership depends on an adjacent reference,
+     * whitespace atom or footnote delimiter. Those forms need the ordinary repair rounds.
+     *
+     * @param array<string, mixed> $tree
+     */
+    private static function needsSuppliedReadback(array $tree): bool
+    {
+        $json = json_encode($tree, JSON_THROW_ON_ERROR);
+
+        return str_contains($json, '"refForm":"shortcut"')
+            || str_contains($json, '"type":"non_breaking_space"')
+            || str_contains($json, '"type":"inline_footnote"');
     }
 
     /**
