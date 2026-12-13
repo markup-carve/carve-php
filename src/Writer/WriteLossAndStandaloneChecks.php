@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -28,12 +29,32 @@ trait WriteLossAndStandaloneChecks
      */
     private function localLossReadback(Node $tree, ?Layout $layout, array $options, WriteResult $local, ?string $parsed): ?WriteResult
     {
-        if ($parsed !== null || $local->diagnostics === [] || !$this->comparableShape($tree)) {
+        if ($parsed !== null || $local->diagnostics === [] || !$this->comparableShape($tree) || !$this->hasCellLineComment($tree)) {
             return null;
         }
         $rounds = $this->passesResult($tree, $layout, $options, null);
 
         return $rounds instanceof WriteResult && $rounds->source === $local->source ? $rounds : null;
+    }
+
+    private function hasCellLineComment(Node $tree): bool
+    {
+        $pending = [[$tree, false]];
+        while (($entry = array_pop($pending)) !== null) {
+            [$node, $inCell] = $entry;
+            $inCell = $inCell || $this->nodeRead->is($node, NodeType::TableCell);
+            if (
+                $inCell && $this->nodeRead->is($node, NodeType::Comment)
+                && $this->nodeRead->string($node, 'form') === 'line'
+            ) {
+                return true;
+            }
+            foreach ($this->nodeRead->childList($node) as $child) {
+                $pending[] = [$child, $inCell];
+            }
+        }
+
+        return false;
     }
 
     /**
