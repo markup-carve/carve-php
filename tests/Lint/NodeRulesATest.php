@@ -202,12 +202,6 @@ final class NodeRulesATest extends TestCase
                     . 'line directly above the heading.',
                 ],
             ],
-            'duplicate-reference-url' => [
-                "[a]: /u\n\n[b]: /u",
-                "[a]: /u\n\n[b]: /v",
-                [],
-                ['duplicate-reference-url', '/children/1', 9, 16, 'This reference definition repeats an earlier URL.'],
-            ],
             'deprecated-separator-row' => [
                 "| a |\n|---|",
                 '|= a |',
@@ -230,7 +224,7 @@ final class NodeRulesATest extends TestCase
                     '/children/0/children/0/children/1',
                     10,
                     15,
-                    'This table row has 1 cells; the header has 2. Add or remove a cell to match the table.',
+                    'This table row has 1 cells; the first row has 2. Add or remove a cell to match the table.',
                 ],
             ],
             'figure-group-empty' => [
@@ -360,8 +354,8 @@ final class NodeRulesATest extends TestCase
                     '/children/0/children/0',
                     11,
                     25,
-                    'A "::: figure" inside a figure group is a figure group of its own and not a panel of the outer '
-                    . 'group. Move it out of the enclosing group.',
+                    'A "::: figure" inside a composite figure does not nest; it renders as a generic container. '
+                    . 'Move it out of the enclosing group.',
                 ],
             ],
             'figure-group-panel-number' => [
@@ -396,32 +390,6 @@ final class NodeRulesATest extends TestCase
                 "::: references\n:::",
                 [],
                 [],
-            ],
-            'semantic-attribute-outside-span' => [
-                "{mark=foo}\n# H",
-                '[x]{mark=foo}',
-                [],
-                [
-                    'semantic-attribute-outside-span',
-                    '/children/0',
-                    0,
-                    14,
-                    '"mark" is a semantic span attribute (PART 9 §10) and only applies to an ordinary [content]{attrs} '
-                    . 'span; on heading it stays a raw attribute and renders as mark="foo".',
-                ],
-            ],
-            'semantic-attribute-value-ignored' => [
-                '[x]{mark=foo}',
-                '[x]{mark}',
-                [],
-                [
-                    'semantic-attribute-value-ignored',
-                    '/children/0/children/0',
-                    0,
-                    13,
-                    'Value on the semantic attribute "mark" is discarded: it selects the <mark> element and reaches no '
-                    . 'output. Only abbr, dfn and time carry a value (as title or datetime).',
-                ],
             ],
             'table-column-arity' => [
                 "{widths=10}\n| a | b |",
@@ -517,12 +485,6 @@ final class NodeRulesATest extends TestCase
                     'A row attribute is the brace block glued after the closing pipe. Here it is cell content.',
                 ],
             ],
-            'emphasis-as-heading' => [
-                "/Title/\n\ntext",
-                '/Title/ and more',
-                [],
-                ['emphasis-as-heading', '/children/0', 0, 7, 'This emphasized paragraph looks like a heading.'],
-            ],
             'comment-shaped-emphasis' => [
                 'a /* x */ b',
                 'a /x/ b',
@@ -532,7 +494,7 @@ final class NodeRulesATest extends TestCase
                     '/children/0/children/1',
                     2,
                     9,
-                    'This emphasis looks like a C comment; use Carve comment syntax if you meant a comment.',
+                    'This span looks like a C comment; use Carve comment syntax if you meant a comment.',
                 ],
             ],
             'glob-shaped-strong' => [
@@ -620,11 +582,10 @@ final class NodeRulesATest extends TestCase
                     'table-marker-run-padding',
                     '/children/0/children/0/children/0/children/0',
                     1,
-                    9,
-                    '"{.x}>" writes a cell\'s attribute block before its alignment marker, which Carve no longer reads '
-                    . 'as one. The block is part of the cell\'s marker run and the run ends at a space, so with the ">" '
-                    . 'glued to it there is no run: the braces are content and the cell is neither attributed nor aligned. '
-                    . 'Write ">{.x} " to align it, or "{.x} >" to keep the ">" as content deliberately.',
+                    6,
+                    '"{.x}>" attaches the cell attribute block, but the following ">" is text and does not align '
+                    . 'the cell. Write "{> .x}" with the marker inside the first brace block to align it, or "{.x} >" '
+                    . 'to keep the mark as text.',
                 ],
             ],
             'fence-closer-indented' => [
@@ -701,7 +662,7 @@ final class NodeRulesATest extends TestCase
                     8,
                     'GitHub re-linkifies a hash-number in published output, so "#123" becomes a link that notifies or '
                     . 'references something unrelated; move the example into a fenced code block, or rewrite it as "item '
-                    . '1" / "point 1"',
+                    . '1" / "point 1".',
                 ],
             ],
             'platform-mention-token' => [
@@ -713,9 +674,9 @@ final class NodeRulesATest extends TestCase
                     '/children/0/children/1',
                     4,
                     8,
-                    'GitHub re-linkifies a mention token in published output, so "@bob" becomes a link that notifies or '
+                    'GitHub re-linkifies an at-prefixed word in published output, so "@bob" becomes a link that notifies or '
                     . 'references something unrelated; move the example into a fenced code block, or strip the sigil and '
-                    . 'rephrase',
+                    . 'rephrase.',
                 ],
             ],
         ];

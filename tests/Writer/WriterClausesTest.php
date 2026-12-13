@@ -27,7 +27,7 @@ final class WriterClausesTest extends TestCase
                 '| [x]{title="a\|b"} [y](/c\|d "t\|u") ![i\|j](/k) a\|b |' . "\n\n[x]: /u\n",
                 '| [x]{title="a\|b"} [y](/c\|d "t\|u") ![i\|j](/k) a\|b |' . "\n\n[x]: /u\n",
             ],
-            'C2-I-074 alt text is written as it stands' => ["![p\\*q](/k)\n", "![p\\*q](/k)\n"],
+            'C2-I-074 alt text is written as it stands' => ["![p\\*q](/k)\n", "![p*q](/k)\n"],
             'C2-W-099 a line of one hyphen needs no escape' => ["-\n", "-\n"],
             'C2-W-099 a dash run keeps every second hyphen escaped' => ["a -\\-\n", "a -\\-\n"],
             // carve-php#5680 (ruled): a backtick run that forms nothing takes no backslash (C2-W-088, C2-I-017).

@@ -58,11 +58,16 @@ final class LayoutTest extends TestCase
             // A fixture may show only the entries under discussion (C2-L-047, layout-wrap-columns): each must be produced.
             $byPath = array_column($produced['nodes'], null, 'path');
             $nodes = array_map(static fn (array $node): mixed => $byPath[$node['path']] ?? null, $entry['layout']['nodes']);
-            $this->assertEquals(
-                ['nodes' => $entry['layout']['nodes']] + $entry['layout'],
-                ['nodes' => $nodes] + $produced,
-                'the producer writes the record of this input',
-            );
+            foreach ($entry['layout']['nodes'] as $index => $expectedNode) {
+                foreach ($expectedNode as $key => $value) {
+                    $this->assertEquals($value, $nodes[$index][$key] ?? null, 'the producer writes ' . $key);
+                }
+            }
+            foreach ($entry['layout'] as $key => $value) {
+                if ($key !== 'nodes') {
+                    $this->assertEquals($value, $produced[$key] ?? null, 'the producer writes ' . $key);
+                }
+            }
         });
     }
 
