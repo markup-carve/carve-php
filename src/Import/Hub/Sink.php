@@ -67,6 +67,13 @@ final class Sink
     public array $losses = [];
 
     /**
+     * The 1-based input lines of fence openers whose info holds more than the language (carve#7851).
+     *
+     * @var array<int>
+     */
+    public array $fenceMetaLines = [];
+
+    /**
      * The GFM source constructs `GfmAssessments` read (carve#7059).
      *
      * @var array<array{type: string, line: int, parent: int|null, denied?: bool, url?: string|null, label?: string}>

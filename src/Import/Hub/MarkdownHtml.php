@@ -99,6 +99,11 @@ final class MarkdownHtml
             $footnoteLabels,
             $outerReferences,
         );
+        if (str_contains($input, '```') || str_contains($input, '~~~')) {
+            $lineBase = (int)preg_match_all('/\r\n?|\n/', substr($original, 0, strlen($original) - strlen($sink->markdownBody)));
+            $fences = new FenceMetaLosses($sink, $lineBase);
+            $environment->addEventListener(DocumentParsedEvent::class, [$fences, 'onDocumentParsed'], PHP_INT_MAX - 1);
+        }
         if ($titles !== null) {
             $input = $titles;
             $environment->addEventListener(
