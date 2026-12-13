@@ -12,7 +12,8 @@ use MarkupCarve\Carve\Ast\NodeType;
 trait CompareRules5
 {
     /**
-     * @var array<string, array<string, true>> The node types `plainBreaks()` counts and the fields each may carry.
+     * @var array<string, array<string, true>> The node types `plainBreaks()` counts and the fields each may carry besides
+     *   its type and position.
      */
     private const PLAIN_BREAK_FIELDS = [
         'text' => ['value' => true],
@@ -408,7 +409,7 @@ trait CompareRules5
     private static function plainFields(Node $node, array $allowed): bool
     {
         foreach ($node->fieldMap() as $name => $value) {
-            if ($name === 'type') {
+            if ($name === 'type' || $name === 'pos') {
                 continue;
             }
             if (!isset($allowed[$name]) || (is_string($value) && strpbrk($value, "\r\n") !== false)) {
