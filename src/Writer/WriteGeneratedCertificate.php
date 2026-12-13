@@ -33,6 +33,11 @@ use MarkupCarve\Carve\Layout\Layout;
 trait WriteGeneratedCertificate
 {
     /**
+     * The walk `generatedReadsBack()` proves a read-back equal with; its prints are never taken.
+     */
+    private ?ReadbackPrint $readbackEquality = null;
+
+    /**
      * The closed grammar of generated nodes with no structural slots beyond children and table columns.
      *
      * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, true>
@@ -94,8 +99,34 @@ trait WriteGeneratedCertificate
             return $result;
         }
 
-        return $this->readsBack($result->source, $this->trimmedPrint($tree, $layout, $options), $options)
-            ? $result : null;
+        return $this->generatedReadsBack($result->source, $tree, $layout, $options) ? $result : null;
+    }
+
+    /**
+     * `readsBack()` of the source against the trimmed tree, with the read-back compared to that tree node by node first;
+     * only a pair the walk cannot prove equal is printed.
+     *
+     * @param string $source
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     */
+    private function generatedReadsBack(string $source, Node $tree, ?Layout $layout, array $options): bool
+    {
+        if (isset($options['extensions']) || isset($this->readPrints[$source]) || $this->lossTarget !== null) {
+            return $this->readsBack($source, $this->trimmedPrint($tree, $layout, $options), $options);
+        }
+        $read = $this->compare->memoActive()
+            ? $this->compare->read($source, $options, printed: true)
+            : $this->compare->unpositioned($source);
+        $removed = [];
+        $trimmed = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed);
+        $this->readbackEquality ??= new ReadbackPrint(new ReadonlyInput(kinds: true, readBack: true, nodeIds: false));
+        if ($this->readbackEquality->proven($read, $trimmed)) {
+            return true;
+        }
+
+        return $this->readsBack($source, $this->trimmedPrint($tree, $layout, $options), $options, read: $read);
     }
 
     /**
