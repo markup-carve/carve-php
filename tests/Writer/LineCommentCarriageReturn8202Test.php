@@ -33,4 +33,12 @@ final class LineCommentCarriageReturn8202Test extends TestCase
         self::assertSame('field-unspellable', $result->diagnostics[0]->code->value);
         self::assertCount(1, $result->diagnostics);
     }
+
+    public function testCarriageReturnBeforeClosingCellPipeRemainsSpellable(): void
+    {
+        $source = "| %% x\r |\n";
+        $result = Carve::formatWithDiagnostics($source);
+        self::assertSame($source, $result->source);
+        self::assertSame([], $result->diagnostics);
+    }
 }
