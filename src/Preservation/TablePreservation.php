@@ -205,6 +205,8 @@ final class TablePreservation
             unset($options['useColors']);
         }
         (new ExportOptionNames())->check($target->value, array_keys($options));
+        // The export reads `allowLosses` from the typed options, which took the export's own codes (carve-php#7425).
+        unset($options['allowLosses']);
         if (isset($options['extensions']) && is_array($options['extensions'])) {
             $definitions = [];
             foreach ($options['extensions'] as $extension) {

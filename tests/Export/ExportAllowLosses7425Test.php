@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Export\ExportLossCode;
 use MarkupCarve\Carve\Export\MarkdownExporter;
 use MarkupCarve\Carve\Export\PlainTextExporter;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Preservation\TableTarget;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -147,6 +148,34 @@ final class ExportAllowLosses7425Test extends TestCase
     {
         $this->expectException(CarveOptionError::class);
         Carve::importDocument('<p>a</p>', new Options(allowLosses: [ExportLossCode::TableSpanFlattened]));
+    }
+
+    /**
+     * @return array<string, array{0: \MarkupCarve\Carve\Preservation\TableTarget}>
+     */
+    public static function tableExportTargets(): array
+    {
+        return ['markdown' => [TableTarget::Markdown], 'plain' => [TableTarget::Plain], 'ansi' => [TableTarget::Ansi]];
+    }
+
+    #[DataProvider('tableExportTargets')]
+    public function testTablePreservationExportsTakeTheTypedCodes(TableTarget $target): void
+    {
+        $options = new Options(allowLosses: [ExportLossCode::ListStyleDropped, DiagnosticCode::RawFormatDropped]);
+        $document = Carve::parse(self::LIST . "\n" . self::RAW);
+
+        self::assertSame(0, Carve::assessTablePreservation($document, $target, $options)->totalDiagnostics);
+        self::assertSame([], Carve::renderWithTablePreservation($document, $target, $options)->diagnostics);
+    }
+
+    public function testTablePreservationHtmlRefusesATypedExportCode(): void
+    {
+        $this->expectException(CarveOptionError::class);
+        Carve::assessTablePreservation(
+            Carve::parse(self::LIST),
+            TableTarget::Html,
+            new Options(allowLosses: [ExportLossCode::ListStyleDropped]),
+        );
     }
 
     public function testTypedOptionsRefuseACodeOfAnotherChannel(): void
