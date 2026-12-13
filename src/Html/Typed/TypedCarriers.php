@@ -13,6 +13,7 @@ use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Html\HeadingPolicy;
 
 /**
  * The section and heading ids, and the attributes `roundtrip` adds so HTML reads back as the same source
@@ -52,7 +53,12 @@ final class TypedCarriers
      */
     public function heading(Heading $node, int $level, bool $inSection): array
     {
-        return $this->withSourceLevel($inSection ? [] : $this->idCarriers($node), $level, []);
+        return HeadingPolicy::structural(
+            $inSection ? [] : $this->idCarriers($node),
+            $level,
+            $this->o->headingShift,
+            $this->o->roundtrip,
+        );
     }
 
     /**
@@ -62,9 +68,7 @@ final class TypedCarriers
      */
     public function deepHeading(Heading $node, int $level, bool $inSection): array
     {
-        $element = [['role', 'heading'], ['aria-level', (string)$level]];
-
-        return $this->withSourceLevel($inSection ? [] : $this->idCarriers($node), $level, $element);
+        return $this->heading($node, $level, $inSection);
     }
 
     /**
@@ -124,23 +128,5 @@ final class TypedCarriers
         }
 
         return $this->headingIds->generated($heading) !== null ? [['data-carve-generated-id', null]] : [];
-    }
-
-    /**
-     * C2-H-208: under `roundtrip` a shifted heading carries its source level after the id carrier, before the role.
-     *
-     * @param array<array{0: string, 1: string|null}> $carriers
-     * @param int $level
-     * @param array<array{0: string, 1: string|null}> $element
-     *
-     * @return array<array{0: string, 1: string|null}>
-     */
-    private function withSourceLevel(array $carriers, int $level, array $element): array
-    {
-        if (!$this->o->roundtrip || $this->o->headingShift === 0) {
-            return [...$element, ...$carriers];
-        }
-
-        return [...$carriers, ['data-carve-source-level', (string)($level - $this->o->headingShift)], ...$element];
     }
 }

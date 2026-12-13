@@ -1327,7 +1327,7 @@ final class HtmlRenderer
     {
         $f = $node->f;
         $level = is_int($f['level'] ?? null) ? max(1, $f['level']) : 1;
-        $sourceLevel = $this->sourceLevel($level);
+        $sourceLevel = HeadingPolicy::sourceLevel($level, $this->o->headingShift, $this->o->roundtrip);
         if (
             $level <= 6 && $this->state->sourceLines === null && !isset($f['attrs']) && !isset($f['lang']) && !isset($f['dir'])
             && ($inSection || !$this->o->roundtrip) && $sourceLevel === null
@@ -1339,31 +1339,14 @@ final class HtmlRenderer
         $lang = is_string($node->f['lang'] ?? null) ? $node->f['lang'] : null;
         $id = $inSection ? '' : $this->headingElementId($node);
         $structural = $inSection ? [] : $this->idCarriers($node);
-        $tag = 'h' . $level;
-        $element = $level > 6 ? [['role', 'heading'], ['aria-level', (string)$level]] : [];
-        if ($level > 6) {
-            $tag = 'div';
-        }
-        // C2-H-208: the source level follows the id carrier and stands before the role.
-        $structural = $sourceLevel === null
-            ? array_merge($element, $structural)
-            : array_merge($structural, [['data-carve-source-level', (string)$sourceLevel]], $element);
+        $tag = HeadingPolicy::tag($level);
+        $structural = HeadingPolicy::structural($structural, $level, $this->o->headingShift, $this->o->roundtrip);
         $line = $this->line($node);
         $dir = AttrWriter::dirOf($node);
         $attr = $this->aw->build($structural, $id, $attrs, $lang, style: ['align' => true], sourceLine: $line, dir: $dir);
 
         return $this->state->pad($depth) . '<' . $tag . $attr . '>'
             . $this->inline->leaf($node->children ?? [], $depth + 1) . '</' . $tag . '>';
-    }
-
-    /**
-     * C2-H-208: under `roundtrip` a heading carries its rendered element level minus N.
-     */
-    private function sourceLevel(int $level): ?int
-    {
-        $source = $level - $this->o->headingShift;
-
-        return $this->o->roundtrip && $this->o->headingShift !== 0 ? $source : null;
     }
 
     /**
