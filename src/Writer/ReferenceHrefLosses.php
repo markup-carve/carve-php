@@ -36,9 +36,15 @@ final class ReferenceHrefLosses
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Writer\WriteResult $written
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $readback
      */
-    public static function apply(NodeRead $nodeRead, ReadonlyNode $tree, WriteResult $written, array $options): WriteResult
-    {
+    public static function apply(
+        NodeRead $nodeRead,
+        ReadonlyNode $tree,
+        WriteResult $written,
+        array $options,
+        ?Document $readback = null,
+    ): WriteResult {
         if (!str_contains($written->source, '[')) {
             return $written;
         }
@@ -54,7 +60,7 @@ final class ReferenceHrefLosses
             return $written;
         }
 
-        return self::withLosses($nodeRead, $tree, $written, $options, $definitions, $definitionLost, $links, $hasHeading);
+        return self::withLosses($nodeRead, $tree, $written, $options, $definitions, $definitionLost, $links, $hasHeading, $readback);
     }
 
     /**
@@ -66,6 +72,7 @@ final class ReferenceHrefLosses
      * @param bool $definitionLost
      * @param list<array{string, string, string, string|null, int, int}> $links
      * @param bool $hasHeading
+     * @param \MarkupCarve\Carve\Ast\Node\Document|null $readback
      */
     private static function withLosses(
         NodeRead $nodeRead,
@@ -76,8 +83,9 @@ final class ReferenceHrefLosses
         bool $definitionLost,
         array $links,
         bool $hasHeading,
+        ?Document $readback,
     ): WriteResult {
-        $parsed = null;
+        $parsed = $readback;
         if ($definitionLost) {
             $definitions = self::sourceDefinitions($written->source, $parsed);
         }
