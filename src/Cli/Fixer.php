@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
@@ -62,9 +64,26 @@ final class Fixer
         $edits = [];
         $headings = [];
         $specials = new FixSpecials($source, $fixable);
+        $fenceFix = null;
         foreach (Carve::lint($source, $typed) as $entry) {
             if ($entry->code->value === 'snippet-in-heading-id' && $entry->file === null && $entry->range !== null) {
                 $headings[$entry->range->startOffset] = true;
+            }
+            if ($entry->code->value === 'fence-title-syntax') {
+                if ($fenceFix === null) {
+                    $fenceFix = new FenceLineOptionsFix();
+                    foreach ((new NodeWalker(Carve::parse($source)))->filter(CodeBlock::class) as $block) {
+                        if ($block instanceof CodeBlock && $block->pos !== null) {
+                            $fenceFix->addCodeBlock($block->pos->startOffset, $block->pos->endOffset);
+                        }
+                    }
+                }
+                $edit = $fenceFix->edit($source, $entry);
+                if ($edit !== null) {
+                    $edits[] = $edit;
+                }
+
+                continue;
             }
             if ($entry->code->value === 'plus-attach' || $entry->code->value === 'deprecated-semantic-name-form') {
                 $edit = $specials->edit($entry);

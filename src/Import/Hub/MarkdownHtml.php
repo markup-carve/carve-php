@@ -9,6 +9,7 @@ use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Event\DocumentPreParsedEvent;
 use League\CommonMark\Extension\Autolink\AutolinkExtension;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
+use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
 use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
 use League\CommonMark\Extension\Footnote\Node\Footnote;
@@ -257,6 +258,7 @@ final class MarkdownHtml
             $environment->addEventListener(DocumentParsedEvent::class, [$tags, 'onDocumentParsed']);
         }
         $raw = new RawHtmlRenderer($sink, $assessments, $tags);
+        $environment->addRenderer(FencedCode::class, new FenceLineOptionsRenderer(), self::PRIORITY);
         $environment->addRenderer(HtmlBlock::class, $raw, self::PRIORITY);
         $environment->addRenderer(HtmlInline::class, $raw, self::PRIORITY);
         if ($math) {
