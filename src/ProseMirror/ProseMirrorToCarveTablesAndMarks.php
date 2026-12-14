@@ -535,7 +535,7 @@ trait ProseMirrorToCarveTablesAndMarks
     private function inferredDepth(?float $left, ?float $next, int $order): float
     {
         if ($left !== null && $next !== null) {
-            return $left < $next ? ($left + $next) / 2 : $left + 0.5;
+            return $next - $left > 1 ? ($left + $next) / 2 : max($left, $next) + 0.5;
         }
         if ($left !== null) {
             return $left + 0.5;

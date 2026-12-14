@@ -1321,12 +1321,6 @@ parameters:
 			path: ../../src/ProseMirror/ProseMirrorToCarve.php
 
 		-
-			message: '#^Parameter \#1 \$pm of static method MarkupCarve\\Carve\\ProseMirror\\Kit\:\:carveOf\(\) expects array\<string, mixed\>, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/ProseMirror/ProseMirrorToCarve.php
-
-		-
 			message: '#^Parameter \#1 \$pm of static method MarkupCarve\\Carve\\ProseMirror\\ProseMirrorToCarve\:\:content\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
 			identifier: argument.type
 			count: 1
