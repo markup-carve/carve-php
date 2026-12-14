@@ -228,14 +228,21 @@ trait DjotInlineScan
         $tableAnchor = false;
         for ($at = count($lines) - 2; $at >= 0; $at--) {
             $markerForm = $this->codeBoundaryMarker($lines[$at]);
-            if ($markerForm === null || isset($consumed[$at])) {
+            if ($markerForm === null) {
                 $tableAnchor = false;
 
+                continue;
+            }
+            if (isset($consumed[$at])) {
                 continue;
             }
             if ($markerForm === 'star-spaced' || $markerForm === 'table-spaced') {
                 if ($markerForm === 'table-spaced' && $tableAnchor && $at > 0) {
                     $joins[$at - 1] = true;
+                    $previous = $this->codeBoundaryMarker($lines[$at - 1]);
+                    if ($previous !== null && !str_starts_with($previous, 'table')) {
+                        $consumed[$at - 1] = true;
+                    }
                 }
                 $joins[$at] = true;
                 if ($markerForm === 'star-spaced') {
