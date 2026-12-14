@@ -156,6 +156,25 @@ final class MappingTest extends TestCase
             ],
         ];
         self::assertSame("*[x]{.text-style color=#c00}*\n", $bridge->convert($kitOutside));
+        $deletedOuter = [
+            'type' => 'doc',
+            'content' => [
+                [
+                    'type' => 'paragraph',
+                    'content' => [
+                        [
+                            'type' => 'text',
+                            'text' => 'x',
+                            'marks' => [
+                                ['type' => 'bold', 'attrs' => ['carve' => ['$depth' => 1]]],
+                                ['type' => 'textStyle', 'attrs' => ['color' => '#c00']],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        self::assertSame("*[x]{.text-style color=#c00}*\n", $bridge->convert($deletedOuter));
         for ($variant = 0; $variant < 1000; $variant++) {
             $marks = [['type' => 'textStyle', 'attrs' => ['color' => '#c00']], ['type' => 'bold']];
             if ($variant % 2 !== 0) {

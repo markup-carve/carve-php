@@ -504,23 +504,29 @@ trait ProseMirrorToCarveTablesAndMarks
             return $fresh;
         }
         $depths = [];
-        $used = [];
         foreach ($leaf['marks'] as $order => $mark) {
             $depth = Kit::carveOf($mark)['$depth'] ?? null;
             $depths[$order] = is_int($depth) || is_float($depth) ? (float)$depth : null;
-            if ($depths[$order] !== null) {
-                $used[(string)$depths[$order]] = true;
+        }
+        $following = [];
+        $right = null;
+        for ($at = count($depths) - 1; $at >= 0; $at--) {
+            $following[$at] = $right;
+            if ($depths[$at] !== null) {
+                $right = $depths[$at];
             }
         }
-        $next = 0;
+        $left = null;
         foreach ($depths as $order => $depth) {
             if ($depth !== null) {
+                $left = $depth;
+
                 continue;
             }
-            while (isset($used[(string)$next])) {
-                $next++;
-            }
-            $depths[$order] = (float)$next++;
+            $next = $following[$order];
+            $depths[$order] = $left !== null && $next !== null ? ($left + $next) / 2
+                : ($left !== null ? $left + 0.5
+                    : ($next !== null ? ($next > 0 ? $next - 0.5 : $next + 0.5) : (float)$order));
         }
         usort($fresh, static fn (array $a, array $b): int => [$run[$b['key']], $depths[$a['order']], $a['order']]
             <=> [$run[$a['key']], $depths[$b['order']], $b['order']]);
