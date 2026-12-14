@@ -115,6 +115,9 @@ final class TypedHtmlRenderer
      */
     private bool $strict = false;
 
+    /** @var array<int, string> Document-wide generated title ids for diff fragments. */
+    private array $diffTitleIds = [];
+
     private TypedResolution $resolution;
 
     /**
@@ -162,6 +165,7 @@ final class TypedHtmlRenderer
         $this->degrade = null;
         $this->aw = new AttrWriter($this->o, $this->log);
         $this->inline = new TypedInlineRenderer($this->o, $this->aw, $this->log, $this->resolution);
+        $this->inline->diffTitleIds = $this->diffTitleIds;
         $this->figures = new TypedFigures($this, $this->inline, $this->aw);
         $this->inline->extensionRenderer = $this->o->extensions === [] && $this->o->rendered === []
             ? null : new TypedExtensionRenderer($this, $this->inline, $this->aw, $this->log, $this->figures);
@@ -184,6 +188,18 @@ final class TypedHtmlRenderer
         $this->inline->document = null;
         $this->inline->snippets = null;
         $this->inline->plain->useText = null;
+    }
+
+    public function diffTitleId(\MarkupCarve\Carve\Ast\Node\Admonition $node): ?string
+    {
+        return $this->inline->notes?->titleId($node);
+    }
+
+    /** @param array<int, string> $ids */
+    public function diffTitleIds(array $ids): void
+    {
+        $this->diffTitleIds = $ids;
+        $this->inline->diffTitleIds = $ids;
     }
 
     /**

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -19,6 +20,7 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
@@ -97,6 +99,7 @@ final class TypedDiffRenderer
     public function render(): ?string
     {
         try {
+            $this->oldTitleIds();
             if ($this->keys->equal($this->old, $this->next)) {
                 return $this->documentHtml($this->nextHtml, $this->next, $this->nextTargets);
             }
@@ -110,6 +113,23 @@ final class TypedDiffRenderer
         } catch (UnsupportedNode) {
             return null;
         }
+    }
+
+    private function oldTitleIds(): void
+    {
+        $admonitions = iterator_to_array((new NodeWalker($this->old))->filter(Admonition::class));
+        if ($admonitions === []) {
+            return;
+        }
+        $this->documentHtml($this->oldHtml, $this->old, $this->oldTargets);
+        $ids = [];
+        foreach ($admonitions as $node) {
+            $id = $this->oldHtml->diffTitleId($node);
+            if ($id !== null) {
+                $ids[spl_object_id($node)] = $id;
+            }
+        }
+        $this->oldHtml->diffTitleIds($ids);
     }
 
     /**

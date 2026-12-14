@@ -104,6 +104,9 @@ final class TypedInlineRenderer
 
     public ?TypedNotes $notes = null;
 
+    /** @var array<int, string> Document-wide generated title ids for diff fragments. */
+    public array $diffTitleIds = [];
+
     /**
      * The first link definition of each key among the document's blocks (C2-B-085).
      *
