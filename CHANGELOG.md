@@ -18,6 +18,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - **GFM and HTML import retain source information and repaired content.** Escaped reference titles, implied table nodes, adopted formatting, line block alignment, table alignment and round-trip losses are attributed to the right source; malformed table and fence inputs report their losses (#7365, #7368, #7372, #7379, #7381, #7385, #7388, #7392, #7396, #7419, #7422, #7430, #7451, #7453).
 - **Markdown export reads back as the same tree** for literal exclamation marks before links, list breaks, URL backslashes, code-first items and nested stars (#7432, #7439).
 - **Lint, CLI and the public API follow their declared contracts.** Lint rule settings are enum backed and per-rule pairs come from the spec; export loss codes work with `--allow-loss`; mapped host marks and partial link edits retain their metadata (#7361, #7427, #7429, #7468).
+- Djot import requires parser 0.1.37, which fixes its input cases (#7417).
 - **The last readiness cases pass** for the star before an escaped no-break space and Djot heading references (#7443).
 
 ### Improvements
