@@ -94,7 +94,18 @@ trait RepairPlannerRules3
         };
         $low = 0;
         $high = count($placed);
-        if ($high === 0 || $readsBack($high) !== true) {
+        if ($high === 0) {
+            return;
+        }
+        $full = $readsBack($high);
+        if ($full === false) {
+            foreach ($placed as $path) {
+                $this->addEscape($path, $offset);
+            }
+
+            return;
+        }
+        if ($full === null) {
             return;
         }
         // The rounds stop a few escapes short of the end of the run at most, so the search starts there and widens.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Inline\Chars;
 
 /**
  * C2-W-088 depth-cap rescue, C2-I-118: openers that text leaves open across nodes, such as `{=` in a text behind each
@@ -82,10 +83,21 @@ final class DepthCapStack
         }
         $opens = isset(Compare::CLOSING_MARKS[$node->type]) || $node->kind === NodeType::Image;
         if ($opens) {
-            $excess = count($this->open) - self::CAP + 1;
-            foreach ($excess > 0 ? array_splice($this->open, -$excess) : [] as $escape) {
+            $openCount = count($this->open);
+            while ($openCount >= self::CAP) {
+                $escape = array_pop($this->open);
                 $id = spl_object_id($escape->node);
                 $this->escapes[$id] = [$escape->node, [...$this->escapes[$id][1] ?? [], $escape->at]];
+                $value = $escape->node->value ?? '';
+                $afterBrace = $value[$escape->at + 1] ?? '';
+                if (
+                    ($value[$escape->at] ?? '') === '{' && ($afterBrace === '*' || $afterBrace === '/')
+                    && !in_array($escape->at + 1, $this->w->escapesOf($escape->node), true)
+                ) {
+                    // Escaping the brace exposes its mark as a bare opener at the same cap.
+                    $this->bareMark($escape->node, $escape->at + 1, $afterBrace);
+                }
+                $openCount = count($this->open);
             }
         }
         $depth = count($this->open);
@@ -111,17 +123,42 @@ final class DepthCapStack
                 $this->open[] = new Escape($text, $at);
             } elseif ($char === ']' || ($char === '}' && $at > 0 && str_contains(self::BRACED_MARKS, $value[$at - 1]))) {
                 $this->closeLast($char === ']' ? '[' : $value[$at - 1]);
+            } elseif (($char === '*' || $char === '/') && ($at === 0 || $value[$at - 1] !== '{' || isset($escaped[$at - 1]))) {
+                $this->bareMark($text, $at, $char);
             }
         }
     }
 
-    private function closeLast(string $mark): void
+    private function bareMark(Node $text, int $at, string $mark): void
+    {
+        $value = $text->value ?? '';
+        if (($value[$at - 1] ?? '') === $mark || ($value[$at + 1] ?? '') === $mark) {
+            // A run of two or more bare marks is literal, not a series of openers.
+            return;
+        }
+        $before = Chars::before($value, $at);
+        $after = Chars::at($value, $at + 1);
+        $opens = !Chars::isWord($before) && !Chars::isSpace($after);
+        $closes = !Chars::isSpace($before) && !Chars::isWord($after);
+        if ($closes && $this->closeLast($mark, true)) {
+            return;
+        }
+        if ($opens) {
+            $this->open[] = new Escape($text, $at);
+        }
+    }
+
+    private function closeLast(string $mark, bool $bare = false): bool
     {
         for ($k = count($this->open) - 1; $k >= 0; $k--) {
             $opener = $this->open[$k];
             $value = $opener->node->value ?? '';
             $isBracket = $value[$opener->at] === '[';
-            if ($mark === '[' ? $isBracket : !$isBracket && ($value[$opener->at + 1] ?? '') === $mark) {
+            if (
+                $mark === '[' ? $isBracket : ($bare
+                ? $value[$opener->at] === $mark
+                : $value[$opener->at] === '{' && ($value[$opener->at + 1] ?? '') === $mark)
+            ) {
                 // `array_splice()` reindexes the whole stack; the innermost opener, the usual one, pops in constant time.
                 if ($k === count($this->open) - 1) {
                     array_pop($this->open);
@@ -129,8 +166,10 @@ final class DepthCapStack
                     array_splice($this->open, $k, 1);
                 }
 
-                return;
+                return true;
             }
         }
+
+        return false;
     }
 }
