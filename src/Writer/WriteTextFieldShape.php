@@ -77,16 +77,18 @@ trait WriteTextFieldShape
             $children = $this->nodeRead->childList($parent);
             $codes = array_filter($children, static fn (Node $child): bool => $child instanceof Code);
             if (count($codes) >= 2 && $this->hasEmptyCode($codes) && $this->simpleCodeRun($children)) {
-                $readParent = $this->nodeAt($read, $path);
-                $readCodes = $readParent === null ? [] : array_values(array_filter(
-                    $this->nodeRead->childList($readParent),
-                    static fn (Node $child): bool => $child instanceof Code,
-                ));
-                $this->reconcileCodeParent($codes, $readCodes, $path, $template, $replaced, $added);
-                foreach ($children as $at => $child) {
-                    if ($child instanceof Text && $child->value === '') {
-                        $replaced[$path . '/children/' . $at] = true;
-                        $added[] = $this->emptyTextLoss($template, $path, $at);
+                $readParent = $this->alignedCodeParent($tree, $read, $path);
+                if ($readParent !== null) {
+                    $readCodes = array_values(array_filter(
+                        $this->nodeRead->childList($readParent),
+                        static fn (Node $child): bool => $child instanceof Code,
+                    ));
+                    $this->reconcileCodeParent($codes, $readCodes, $path, $template, $replaced, $added);
+                    foreach ($children as $at => $child) {
+                        if ($child instanceof Text && $child->value === '') {
+                            $replaced[$path . '/children/' . $at] = true;
+                            $added[] = $this->emptyTextLoss($template, $path, $at);
+                        }
                     }
                 }
             }
@@ -109,13 +111,62 @@ trait WriteTextFieldShape
         return new WriteResult($written->source, EntryOrder::sort($tree, [...$kept, ...$added]));
     }
 
+    private function alignedCodeParent(Node $tree, Node $read, string $path): ?Node
+    {
+        if ($this->stableCodeParent($tree, $read, $path)) {
+            return $this->nodeAt($read, $path);
+        }
+        $pending = [$read];
+        $found = null;
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            $children = $this->nodeRead->childList($node);
+            if (array_filter($children, static fn (Node $child): bool => $child instanceof Code) !== []) {
+                if ($found !== null) {
+                    return null;
+                }
+                $found = $node;
+            }
+            array_push($pending, ...$children);
+        }
+
+        return $found;
+    }
+
+    private function stableCodeParent(Node $tree, Node $read, string $path): bool
+    {
+        $original = $tree;
+        $actual = $read;
+        foreach (explode('/', trim($path, '/')) as $step) {
+            if ($step === 'children') {
+                continue;
+            }
+            if (!ctype_digit($step)) {
+                return false;
+            }
+            $before = $this->nodeRead->childList($original);
+            $after = $this->nodeRead->childList($actual);
+            $at = (int)$step;
+            if (count($before) !== count($after) || !isset($before[$at], $after[$at])) {
+                return false;
+            }
+            if ($before[$at]::class !== $after[$at]::class) {
+                return false;
+            }
+            $original = $before[$at];
+            $actual = $after[$at];
+        }
+
+        return $original::class === $actual::class;
+    }
+
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $codes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node\Code> $codes
      */
     private function hasEmptyCode(array $codes): bool
     {
         foreach ($codes as $code) {
-            if ($code instanceof Code && $code->value === '') {
+            if ($code->value === '') {
                 return true;
             }
         }
@@ -124,7 +175,7 @@ trait WriteTextFieldShape
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Node> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      */
     private function simpleCodeRun(array $children): bool
     {
@@ -144,7 +195,7 @@ trait WriteTextFieldShape
     }
 
     /**
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $codes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node\Code> $codes
      * @param list<\MarkupCarve\Carve\Ast\Node\Code> $readCodes
      * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $template
      * @param string $parent
@@ -159,7 +210,7 @@ trait WriteTextFieldShape
         array &$replaced,
         array &$added,
     ): void {
-        $codes = array_map(static fn (int $at, Node $node): array => [$at, $node], array_keys($codes), array_values($codes));
+        $codes = array_map(static fn (int $at, Code $node) => [$at, $node], array_keys($codes), array_values($codes));
         $count = count($codes);
         $cursor = 0;
         foreach ($readCodes as $actual) {
