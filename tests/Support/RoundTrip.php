@@ -1097,7 +1097,7 @@ final class RoundTrip
     }
 
     /**
-     * The renderer joins structural alignment declarations to an authored style value.
+     * The renderer joins structural alignment declarations to an authored style value; the import takes them back out.
      *
      * @param array<array-key, Json> $projected
      * @param array<array-key, Json> $source
@@ -1126,22 +1126,55 @@ final class RoundTrip
 
                 continue;
             }
-            $declarations = [];
+            $taken = [];
             foreach (['align' => 'text-align', 'valign' => 'vertical-align'] as $axis => $property) {
-                if (isset($source[$axis])) {
-                    $declarations[] = $property . ': ' . $source[$axis] . ';';
-                    unset($projected[$axis]);
+                if (isset($projected[$axis])) {
+                    $taken[] = $property;
                 }
             }
-            if ($declarations !== []) {
-                if (!str_ends_with($prefix, ';')) {
-                    $prefix .= ';';
-                }
-                $projected['attrs']['keyValues'][$k][1] = $prefix . ' ' . implode(' ', $declarations);
+            if ($taken === []) {
+                continue;
+            }
+            $kept = self::keptDeclarations($value, $taken);
+            if ($kept !== '') {
+                $projected['attrs']['keyValues'][$k][1] = $kept;
+
+                continue;
+            }
+            unset($projected['attrs']['keyValues'][$k]);
+            $projected['attrs']['keyValues'] = array_values($projected['attrs']['keyValues']);
+            if ($projected['attrs']['keyValues'] === []) {
+                unset($projected['attrs']['keyValues']);
+            }
+            if ($projected['attrs'] === []) {
+                unset($projected['attrs']);
             }
         }
 
         return $projected;
+    }
+
+    /**
+     * C2-M-040 (carve#8195): the import reads the merged alignment back and keeps the other declarations.
+     *
+     * @param string $style
+     * @param array<string> $taken
+     *
+     * @return string
+     */
+    private static function keptDeclarations(string $style, array $taken): string
+    {
+        $kept = [];
+        foreach (explode(';', $style) as $piece) {
+            $piece = trim($piece, " \t\n\f\r");
+            $colon = strpos($piece, ':');
+            $name = $colon === false ? '' : strtolower(trim(substr($piece, 0, $colon), " \t\n\f\r"));
+            if ($piece !== '' && !in_array($name, $taken, true)) {
+                $kept[] = $piece;
+            }
+        }
+
+        return implode('; ', $kept);
     }
 
     /**

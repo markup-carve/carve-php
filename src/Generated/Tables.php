@@ -338,7 +338,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => 'e1fdb3edcfd452692a9469e5b6c59a27884bfc2b',
+        'commit' => 'e1adb621e97bd84af168809416d4b6ea0a1d14d9',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -2022,7 +2022,18 @@ final class Tables
             'No snippet is named "$${name}". Wrote the use as text.',
         ],
         'structure-unspellable' => [
-            'Carve source cannot spell ${what}',
+            [
+                'when' => 'the writer cannot spell a node or wrapper of the tree',
+                'text' => 'Carve source cannot spell ${what}',
+            ],
+            [
+                'when' => 'the Djot importer keeps the text of an unresolved Djot link reference without its link element',
+                'text' => 'An unresolved Djot reference loses its link element.',
+            ],
+            [
+                'when' => 'the Djot importer keeps the text of an unresolved Djot image reference without its image element',
+                'text' => 'An unresolved Djot image reference loses its image element.',
+            ],
         ],
         'table-attribute-invalid' => [
             'The value of ${key} is not valid, so the table ignores the whole attribute. Correct every entry, or remove the attribute.',
@@ -2464,7 +2475,10 @@ final class Tables
         'structure-unspellable' => [
             'warning',
             'render-loss',
-            'Carve source cannot spell ${what}',
+            [
+                'when' => 'the writer cannot spell a node or wrapper of the tree',
+                'text' => 'Carve source cannot spell ${what}',
+            ],
         ],
         'unclosed-code-fence' => [
             'error',

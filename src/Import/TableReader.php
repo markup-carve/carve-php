@@ -425,43 +425,89 @@ final class TableReader
         } elseif ($scope !== null && !isset(self::SCOPES[$scope])) {
             $this->context->report($node, 'import-attribute-dropped', 'Invalid scope attribute dropped');
         }
-        [$styleAlign, $styleValign] = self::styleAxes($node->attr('style'));
-        $attrAlign = $node->attr('align');
-        $attrValign = $node->attr('valign');
-        $align = $styleAlign ?? ($attrAlign === null ? null : strtolower($attrAlign));
-        if ($align !== null && isset(self::ALIGNS[$align])) {
+        $declarations = $node->attr('style') === null ? null : new CssDeclarations((string)$node->attr('style'));
+        $styleAlign = $declarations === null ? null : $this->axis($declarations, 'text-align', self::ALIGNS);
+        $styleValign = $declarations === null ? null : $this->axis($declarations, 'vertical-align', self::VALIGNS);
+        $align = $this->cellAxis($node, 'align', $styleAlign, self::ALIGNS);
+        if ($align !== null) {
             $out['align'] = $align;
         }
-        $valign = $styleValign ?? ($attrValign === null ? null : strtolower($attrValign));
-        if ($valign !== null && isset(self::VALIGNS[$valign])) {
+        $valign = $this->cellAxis($node, 'valign', $styleValign, self::VALIGNS);
+        if ($valign !== null) {
             $out['valign'] = $valign;
         }
-        if ($attrAlign !== null && ($styleAlign !== null || !isset(self::ALIGNS[strtolower($attrAlign)]))) {
-            $this->context->report($node, 'import-attribute-dropped', 'Align attribute dropped');
-        }
-        if ($attrValign !== null && ($styleValign !== null || !isset(self::VALIGNS[strtolower($attrValign)]))) {
-            $this->context->report($node, 'import-attribute-dropped', 'Valign attribute dropped');
-        }
-        $omit = ['colspan', 'rowspan', 'scope', 'align', 'valign'];
 
-        return $out + Attrs::of($node, $this->context, $styleAlign !== null || $styleValign !== null ? [...$omit, 'style'] : $omit);
+        [$source, $omit] = $this->attrSource($node, $declarations, $styleAlign !== null, $styleValign !== null);
+
+        return $out + Attrs::of($source, $this->context, $omit);
     }
 
     /**
-     * @return array{0: string|null, 1: string|null}
+     * C2-M-040: the value of one axis, from the style where it gives one, or else from the attribute; an attribute that
+     * gives no value of the set, or stands beside a style that gives the axis, is dropped and reported.
+     *
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param string $name
+     * @param string|null $styled
+     * @param array<string, true> $set
+     *
+     * @return string|null
      */
-    private static function styleAxes(?string $style): array
+    private function cellAxis(HtmlNode $node, string $name, ?string $styled, array $set): ?string
     {
-        $pattern = '/\A(?:text-align: (left|right|center);(?: vertical-align: (top|middle|bottom|baseline);)?'
-            . '|vertical-align: (top|middle|bottom|baseline);)\z/D';
-        if ($style === null || preg_match($pattern, $style, $match) !== 1) {
-            return [null, null];
+        $attr = $node->attr($name);
+        $value = $attr === null ? null : strtolower($attr);
+        if ($attr !== null && ($styled !== null || !isset($set[(string)$value]))) {
+            $this->context->report($node, 'import-attribute-dropped', ucfirst($name) . ' attribute dropped');
         }
+        $value = $styled ?? $value;
 
-        return [
-            $match[1] !== '' ? $match[1] : null,
-            ($match[2] ?? '') !== '' ? $match[2] : (($match[3] ?? '') !== '' ? $match[3] : null),
-        ];
+        return $value !== null && isset($set[$value]) ? $value : null;
+    }
+
+    /**
+     * C2-M-040: the element and the omitted names to read the cell's attributes from, with the declarations of each axis
+     * the style gives taken out of the `style`.
+     *
+     * @param \MarkupCarve\Carve\Import\HtmlNode $node
+     * @param \MarkupCarve\Carve\Import\CssDeclarations|null $declarations
+     * @param bool $align
+     * @param bool $valign
+     *
+     * @return array{\MarkupCarve\Carve\Import\HtmlNode, array<string>}
+     */
+    private function attrSource(HtmlNode $node, ?CssDeclarations $declarations, bool $align, bool $valign): array
+    {
+        $omit = ['colspan', 'rowspan', 'scope', 'align', 'valign'];
+        if ($declarations === null || (!$align && !$valign)) {
+            return [$node, $omit];
+        }
+        $rest = $declarations->without(array_keys(array_filter(['text-align' => $align, 'vertical-align' => $valign])));
+        if ($rest === '') {
+            return [$node, [...$omit, 'style']];
+        }
+        // The declarations left keep the style's place among the attributes.
+        $source = clone $node;
+        $source->attrs['style'] = $rest;
+
+        return [$source, $omit];
+    }
+
+    /**
+     * C2-M-040: the axis value of the declaration of `$property` that applies, where it is in `$set`.
+     *
+     * @param \MarkupCarve\Carve\Import\CssDeclarations $declarations
+     * @param string $property
+     * @param array<string, true> $set
+     *
+     * @return string|null
+     */
+    private function axis(CssDeclarations $declarations, string $property, array $set): ?string
+    {
+        $value = $declarations->applying($property)?->value;
+        $value = $value === null ? null : strtolower($value);
+
+        return $value !== null && isset($set[$value]) ? $value : null;
     }
 
     /**
@@ -563,7 +609,7 @@ final class TableReader
                 continue;
             }
             $style = $col->attr('style');
-            [$value, $other] = $style === null ? [null, false] : self::styleWidth($style);
+            [$value, $other] = $style === null ? [null, false] : $this->styleWidth($style);
             $widths[] = $value;
             if ($style !== null && ($value === null || $other)) {
                 $this->context->report($col, 'import-attribute-dropped', 'Column style dropped: no width, another or an important one');
@@ -585,37 +631,18 @@ final class TableReader
      *
      * @return array{0: float|null, 1: bool}
      */
-    private static function styleWidth(string $style): array
+    private function styleWidth(string $style): array
     {
-        $ws = " \t\n\f\r";
-        $last = null;
-        $important = null;
-        $count = 0;
-        foreach (explode(';', $style) as $piece) {
-            if (trim($piece, $ws) === '') {
-                continue;
-            }
-            $count++;
-            $colon = strpos($piece, ':');
-            if ($colon === false || strcasecmp(trim(substr($piece, 0, $colon), $ws), 'width') !== 0) {
-                continue;
-            }
-            $value = trim(substr($piece, $colon + 1), $ws);
-            if (preg_match('/\A(.*?)[ \t\n\f\r]*![ \t\n\f\r]*important\z/is', $value, $m) === 1) {
-                $important = $m[1];
-            } else {
-                $last = $value;
-            }
-        }
-        $value = $important ?? $last;
+        $declarations = new CssDeclarations($style);
+        $applying = $declarations->applying('width');
         $width = null;
-        if ($value !== null && preg_match('/\A([0-9]+(?:\.[0-9]+)?)%\z/', $value, $m) === 1) {
+        if ($applying !== null && preg_match('/\A([0-9]+(?:\.[0-9]+)?)%\z/', $applying->value, $m) === 1) {
             $n = (float)$m[1];
             if ($n > 0 && $n <= 100) {
                 $width = $n / 100;
             }
         }
 
-        return [$width, $width === null || $important !== null || $count > 1];
+        return [$width, $width === null || $applying->important || count($declarations->all) > 1];
     }
 }
