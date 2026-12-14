@@ -294,7 +294,7 @@ trait DjotInlineLinks
         }
         $location = $this->warningLocation($pos, substr($text, $pos, $labelEnd - $pos + 1));
         $endPos = $this->applyConsecutiveAttributes($link, $text, $labelEnd + 1);
-        if ($ref === '' && $endPos === $labelEnd + 1) {
+        if ($ref === '' && $endPos === $labelEnd + 1 && !$this->hasNestedLink($link)) {
             $this->emptyReferenceSources[$link] = substr($text, $end, $endPos - $end);
         }
         if ($this->blockParser->defersReferences()) {

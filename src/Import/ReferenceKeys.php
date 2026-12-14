@@ -69,8 +69,19 @@ final class ReferenceKeys
         }
 
         $hasLabel = trim($node->plain(), " \t\n\r\f") !== '';
-        if ($djotImageLabel && !$hasLabel && str_starts_with($key, '![')) {
-            $hasLabel = $node->firstElement('img') !== null;
+        if ($djotImageLabel && !$hasLabel) {
+            $pending = $node->children;
+            while ($pending !== []) {
+                $child = array_pop($pending);
+                if ($child->isElement('img')) {
+                    $hasLabel = true;
+
+                    break;
+                }
+                foreach ($child->children as $nested) {
+                    $pending[] = $nested;
+                }
+            }
         }
 
         return $collapsed && !$shortcut && $hasLabel && !self::holdsComment($key);

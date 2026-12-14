@@ -662,11 +662,15 @@ final class DjotBlockParser extends BlockParser
     public function unresolvedReference(Link|Image $node): ?array
     {
         $key = $this->labels[$node] ?? null;
-        if ($key === null || $key === '' || $this->getReference($key) !== null) {
+        if ($key === null || $this->getReference($key) !== null) {
             return null;
         }
 
         $collapsed = $node->getReferenceLabel() === '';
+
+        if ($key === '' && (!$collapsed || !$node instanceof Link || $this->collapsedKey($node, '') === '')) {
+            return null;
+        }
 
         return [$collapsed && $node instanceof Link ? $this->collapsedKey($node, $key) : $key, $collapsed];
     }
