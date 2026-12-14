@@ -64,12 +64,18 @@ final class GoogleDocsPaste
             $inherited->unmappedStyle,
         ));
         if (Elements::isBlock($node) || in_array($node->name, self::TABLE_BOUNDARIES, true)) {
-            $plain = new GoogleDocsStyleState(false, false, $state->unmappedWeight, $state->unmappedStyle);
-            $this->replaceChildren($node, $this->finish($this->children($node, $plain)));
+            $this->replaceChildren($node, $this->finish($this->children($node, $state)));
 
             return [new GoogleDocsRun($node, false, false)];
         }
         if ($semanticBold || $semanticItalic) {
+            $parent = $node->parent;
+            if (
+                $node->name === 'strong' && $parent !== null && $parent->name === 'span'
+                && preg_match('/^(mention|tag)(?:\\s|$)/', $parent->attr('class') ?? '') === 1
+            ) {
+                return $this->inline($node, $state, $inherited, false);
+            }
             if ($node->attrs === []) {
                 return $this->children($node, $state);
             }
@@ -124,7 +130,7 @@ final class GoogleDocsPaste
     ): array {
         $runs = $this->children($node, $state);
         if ($runs === []) {
-            return [new GoogleDocsRun($node, false, false)];
+            return [new GoogleDocsRun($node, $state->bold, $state->italic)];
         }
         $first = $runs[0];
         $uniform = true;

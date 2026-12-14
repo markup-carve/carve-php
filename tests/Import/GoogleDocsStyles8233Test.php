@@ -116,6 +116,14 @@ final class GoogleDocsStyles8233Test extends TestCase
                 '<table><tr><td><span style="font-weight:700">A</span></td></tr></table>',
                 "| *A* |\n",
             ],
+            'semantic strong keeps a child image bold' => [
+                '<strong><img src="x" alt="foo"></strong>',
+                "*![foo](x)*\n",
+            ],
+            'styled span carries bold into a block child' => [
+                '<span style="font-weight:700"><p>A</p></span>',
+                "*A*\n",
+            ],
         ];
     }
 
@@ -123,6 +131,20 @@ final class GoogleDocsStyles8233Test extends TestCase
     public function testEffectiveStyles(string $html, string $expected): void
     {
         self::assertSame($expected, HtmlImporter::import($html, ['adapter' => 'google-docs'])->source);
+    }
+
+    public function testSocialCarriersKeepTheirDirectStrongChild(): void
+    {
+        foreach (
+            [
+                '<span class="mention"><strong>@bob</strong></span>',
+                '<span class="tag"><strong>#wow</strong></span>',
+            ] as $html
+        ) {
+            $generic = HtmlImporter::import($html, ['adapter' => 'generic'])->jsonSerialize()['tree'];
+            $docs = HtmlImporter::import($html, ['adapter' => 'google-docs'])->jsonSerialize()['tree'];
+            self::assertEquals($generic, $docs);
+        }
     }
 
     public function testThousandEffectiveStyleVariants(): void
