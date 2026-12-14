@@ -1097,7 +1097,16 @@ final class RoundTrip
     }
 
     /**
-     * The renderer joins structural alignment declarations to an authored style value.
+     * @var array<string, array{string, array<string>}>
+     */
+    private const CELL_AXES = [
+        'align' => ['text-align', ['left', 'right', 'center']],
+        'valign' => ['vertical-align', ['top', 'middle', 'bottom', 'baseline']],
+    ];
+
+    /**
+     * The renderer joins structural alignment declarations to an authored style value; the import reads the style back
+     * as declarations (C2-M-040, carve#8195), so an authored alignment declaration becomes the cell's alignment too.
      *
      * @param array<array-key, Json> $projected
      * @param array<array-key, Json> $source
@@ -1110,38 +1119,81 @@ final class RoundTrip
             if ($name !== 'style') {
                 continue;
             }
-            $prefix = rtrim($value);
-            if ($prefix === '') {
-                if (!isset($source['align']) && !isset($source['valign'])) {
-                    continue;
+            if (rtrim($value) === '' && !isset($source['align']) && !isset($source['valign'])) {
+                continue;
+            }
+            $pieces = array_values(array_filter(array_map(
+                static fn (string $piece): string => trim($piece, " \t\n\f\r"),
+                explode(';', $value),
+            ), static fn (string $piece): bool => $piece !== ''));
+            foreach (self::CELL_AXES as $axis => [$property]) {
+                if (isset($projected[$axis])) {
+                    $pieces[] = $property . ': ' . $projected[$axis];
                 }
-                unset($projected['attrs']['keyValues'][$k]);
-                $projected['attrs']['keyValues'] = array_values($projected['attrs']['keyValues']);
-                if ($projected['attrs']['keyValues'] === []) {
-                    unset($projected['attrs']['keyValues']);
-                }
-                if ($projected['attrs'] === []) {
-                    unset($projected['attrs']);
-                }
+            }
+            $given = self::givenAxes($pieces);
+            if ($given === []) {
+                continue;
+            }
+            $projected = array_merge($projected, $given);
+            $taken = array_map(static fn (string $axis): string => self::CELL_AXES[$axis][0], array_keys($given));
+            $kept = array_filter($pieces, static fn (string $piece): bool => !in_array(self::property($piece), $taken, true));
+            if ($kept !== []) {
+                $projected['attrs']['keyValues'][$k][1] = implode('; ', $kept);
 
                 continue;
             }
-            $declarations = [];
-            foreach (['align' => 'text-align', 'valign' => 'vertical-align'] as $axis => $property) {
-                if (isset($source[$axis])) {
-                    $declarations[] = $property . ': ' . $source[$axis] . ';';
-                    unset($projected[$axis]);
-                }
+            unset($projected['attrs']['keyValues'][$k]);
+            $projected['attrs']['keyValues'] = array_values($projected['attrs']['keyValues']);
+            if ($projected['attrs']['keyValues'] === []) {
+                unset($projected['attrs']['keyValues']);
             }
-            if ($declarations !== []) {
-                if (!str_ends_with($prefix, ';')) {
-                    $prefix .= ';';
-                }
-                $projected['attrs']['keyValues'][$k][1] = $prefix . ' ' . implode(' ', $declarations);
+            if ($projected['attrs'] === []) {
+                unset($projected['attrs']);
             }
         }
 
         return $projected;
+    }
+
+    /**
+     * C2-M-040: each axis whose last important declaration, or else last declaration, holds a value of its set.
+     *
+     * @param array<string> $pieces
+     *
+     * @return array<string, string>
+     */
+    private static function givenAxes(array $pieces): array
+    {
+        $given = [];
+        foreach (self::CELL_AXES as $axis => [$property, $set]) {
+            $last = null;
+            $important = null;
+            foreach ($pieces as $piece) {
+                if (self::property($piece) !== $property) {
+                    continue;
+                }
+                $value = trim(substr($piece, (int)strpos($piece, ':') + 1), " \t\n\f\r");
+                if (preg_match('/\A(.*?)[ \t\n\f\r]*![ \t\n\f\r]*important\z/is', $value, $m) === 1) {
+                    $important = $m[1];
+                } else {
+                    $last = $value;
+                }
+            }
+            $value = strtolower($important ?? $last ?? '');
+            if (in_array($value, $set, true)) {
+                $given[$axis] = $value;
+            }
+        }
+
+        return $given;
+    }
+
+    private static function property(string $piece): string
+    {
+        $colon = strpos($piece, ':');
+
+        return $colon === false ? '' : strtolower(trim(substr($piece, 0, $colon), " \t\n\f\r"));
     }
 
     /**
