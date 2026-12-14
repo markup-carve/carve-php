@@ -254,7 +254,7 @@ trait WriteTextFieldShape
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Node> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param bool $textAnchors
      * @param bool $hardBreaks
      *
@@ -275,8 +275,8 @@ trait WriteTextFieldShape
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Node> $children
-     * @param list<\MarkupCarve\Carve\Ast\Node> $read
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $read
      * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $template
      * @param string $path
      * @param array<string, bool> $replaced
