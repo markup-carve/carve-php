@@ -63,6 +63,7 @@ use WeakMap;
 final class TypedHtmlRenderer
 {
     use TypedHtmlRareBlocks;
+    use TypedDiffIdContext;
 
     /**
      * @var array<int, string>
@@ -114,11 +115,6 @@ final class TypedHtmlRenderer
      * Every loss sends the render to the engine path: under `strictLosses`, or for a caller that reports losses.
      */
     private bool $strict = false;
-
-    /**
-     * @var array<int, string> Document-wide generated title ids for diff fragments.
-     */
-    private array $diffTitleIds = [];
 
     private TypedResolution $resolution;
 
@@ -190,20 +186,6 @@ final class TypedHtmlRenderer
         $this->inline->document = null;
         $this->inline->snippets = null;
         $this->inline->plain->useText = null;
-    }
-
-    public function diffTitleId(Admonition $node): ?string
-    {
-        return $this->inline->notes?->titleId($node);
-    }
-
-    /**
-     * @param array<int, string> $ids
-     */
-    public function diffTitleIds(array $ids): void
-    {
-        $this->diffTitleIds = $ids;
-        $this->inline->diffTitleIds = $ids;
     }
 
     /**
