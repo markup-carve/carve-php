@@ -40,7 +40,10 @@ trait WriteTextFieldShape
             }
             $read ??= $this->compare->unpositioned($written->source);
             $other = $this->nodeAt($read, $entry->path);
-            if ($node->attrs !== null && $other instanceof Code) {
+            if (
+                $node->attrs !== null && $other instanceof Code
+                && !$this->readbackCodeShifted($tree, $entry->path, $other)
+            ) {
                 $diagnostics = array_values(array_filter(
                     $diagnostics,
                     static fn (Diagnostic $item): bool => $item !== $entry,
@@ -69,6 +72,22 @@ trait WriteTextFieldShape
             $entry->range,
             $entry->file,
         );
+    }
+
+    private function readbackCodeShifted(Node $tree, string $path, Code $read): bool
+    {
+        if (!preg_match('~^(.*)/(\\d+)$~', $path, $parts)) {
+            return false;
+        }
+        for ($at = (int)$parts[2] + 1;; $at++) {
+            $later = $this->nodeAt($tree, $parts[1] . '/' . $at);
+            if (!$later instanceof Code) {
+                return false;
+            }
+            if ($later->value === $read->value && $later->attrs == $read->attrs) {
+                return true;
+            }
+        }
     }
 
     /**

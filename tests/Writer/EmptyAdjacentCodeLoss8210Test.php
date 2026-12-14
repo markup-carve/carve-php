@@ -42,6 +42,23 @@ final class EmptyAdjacentCodeLoss8210Test extends TestCase
         );
     }
 
+    public function testShiftedLaterCodeKeepsTheMiddleStructureLoss(): void
+    {
+        $this->check(
+            [
+                ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['c']]],
+                ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['d']]],
+                ['type' => 'code', 'value' => 'a'],
+            ],
+            "``{.c}``{.d}`a`\n",
+            [
+                ['field-unspellable', '/children/0/children/0/attrs'],
+                ['field-unspellable', '/children/0/children/0/value'],
+                ['structure-unspellable', '/children/0/children/1'],
+            ],
+        );
+    }
+
     /**
      * @param list<array<string, string|array<string, array<int, string>>>> $children
      * @param string $source
