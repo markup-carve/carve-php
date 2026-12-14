@@ -31,6 +31,14 @@ final class FenceLineOptions6948Test extends TestCase
         self::assertSame($unknown, Fixer::fix($unknown, []));
     }
 
+    public function testListAndLanguagePrefixKeepTheirMeaning(): void
+    {
+        $list = "- ```js {1}\n  a\n  ```\n";
+        self::assertSame("- {data-highlight=1}\n  ```js\n  a\n  ```\n", Fixer::fix($list, []));
+        $imported = Carve::importDocument("```language-js showLineNumbers\na\n```\n", ...Opts::import(['from' => 'markdown']));
+        self::assertSame("{.line-numbers}\n```js\na\n```\n", $imported->source);
+    }
+
     public function testOneThousandLanguageRangeStartContainerAndMergeVariants(): void
     {
         $checked = 0;

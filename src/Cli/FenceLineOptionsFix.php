@@ -57,6 +57,10 @@ final class FenceLineOptionsFix
             return [$priorStart, $range->endOffset, $prior . $break . $opener, $entry->code->value];
         }
         $break = str_contains($source, "\r\n") ? "\r\n" : "\n";
+        if (preg_match('/^(.*?)(?:[-+*]|[0-9]+[.)]) $/', $prefix, $list) === 1) {
+            $opener = $list[1] . str_repeat(' ', strlen($prefix) - strlen($list[1]))
+                . substr($opener, strlen($prefix));
+        }
 
         return [$lineStart, $range->endOffset, $prefix . '{' . implode(' ', $parts) . '}' . $break . $opener, $entry->code->value];
     }

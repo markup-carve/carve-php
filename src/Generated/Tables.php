@@ -1721,6 +1721,10 @@ final class Tables
                 'when' => 'a tab separates a parsed code-fence language from later info-string parts',
                 'text' => 'The tab does not separate valid info-string parts; the block keeps its language, but does not keep the later title or label. Use "${respaced}" with spaces between parts.',
             ],
+            [
+                'when' => 'a code fence has a complete suffix made of recognized line options',
+                'text' => 'These line options are not part of the code fence. Run lint --fix to move them to a preceding attribute line as .line-numbers, data-highlight and data-line-start where applicable; existing attribute keys win.',
+            ],
         ],
         'field-unspellable' => [
             'Carve source cannot spell ${what}',

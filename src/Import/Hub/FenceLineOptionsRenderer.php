@@ -30,7 +30,7 @@ final class FenceLineOptionsRenderer implements NodeRendererInterface
             throw new InvalidArgumentException('Expected a fenced code block');
         }
         $options = FenceLineOptions::fromInfo((string)$node->getInfo());
-        if ($options === null) {
+        if ($options === null || $options->language === null) {
             return $this->ordinary->render($node, $childRenderer);
         }
         $pre = [];
@@ -44,7 +44,8 @@ final class FenceLineOptionsRenderer implements NodeRendererInterface
             $pre['data-line-start'] = $options->start;
         }
         $code = $node->data->getData('attributes');
-        $code->append('class', 'language-' . $options->language);
+        $language = $options->language;
+        $code->append('class', str_starts_with($language, 'language-') ? $language : 'language-' . $language);
 
         /** @var array<string, array<string>|bool|string> $codeAttrs */
         $codeAttrs = $code->export();
