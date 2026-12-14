@@ -135,7 +135,7 @@ final class MappingTest extends TestCase
                 ],
             ],
         ];
-        self::assertSame("*[[x](https://example.com)]{.text-style color=#c00}*\n", $bridge->convert($mixedDepth));
+        self::assertSame("*[[x]{.text-style color=#c00}](https://example.com)*\n", $bridge->convert($mixedDepth));
         $kitOutside = [
 
             'type' => 'doc',
@@ -175,6 +175,26 @@ final class MappingTest extends TestCase
             ],
         ];
         self::assertSame("*[x]{.text-style color=#c00}*\n", $bridge->convert($deletedOuter));
+        $normalizedThree = [
+            'type' => 'doc',
+            'content' => [
+                [
+                    'type' => 'paragraph',
+                    'content' => [
+                        [
+                            'type' => 'text',
+                            'text' => 'x',
+                            'marks' => [
+                                ['type' => 'italic', 'attrs' => ['carve' => ['$depth' => 1]]],
+                                ['type' => 'textStyle', 'attrs' => ['color' => '#c00']],
+                                ['type' => 'bold', 'attrs' => ['carve' => ['$depth' => 0]]],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        self::assertSame("*/[x]{.text-style color=#c00}/*\n", $bridge->convert($normalizedThree));
         for ($variant = 0; $variant < 1000; $variant++) {
             $marks = [['type' => 'textStyle', 'attrs' => ['color' => '#c00']], ['type' => 'bold']];
             if ($variant % 2 !== 0) {

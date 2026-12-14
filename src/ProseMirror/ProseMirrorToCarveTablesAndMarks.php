@@ -524,7 +524,7 @@ trait ProseMirrorToCarveTablesAndMarks
                 continue;
             }
             $next = $following[$order];
-            $depths[$order] = $left !== null && $next !== null ? ($left + $next) / 2
+            $depths[$order] = $left !== null && $next !== null ? ($left < $next ? ($left + $next) / 2 : $left + 0.5)
                 : ($left !== null ? $left + 0.5
                     : ($next !== null ? ($next > 0 ? $next - 0.5 : $next + 0.5) : (float)$order));
         }
