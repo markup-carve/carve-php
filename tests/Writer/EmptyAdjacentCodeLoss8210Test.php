@@ -26,6 +26,24 @@ final class EmptyAdjacentCodeLoss8210Test extends TestCase
         );
     }
 
+    public function testLaterAttributeSuffixAcrossEmptyCodeDoesNotPreserveFirstAttribute(): void
+    {
+        $this->check(
+            [
+                ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['a']]],
+                ['type' => 'code', 'value' => ''],
+                ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['a']]],
+            ],
+            "``{.a}``{.a}\n",
+            [
+                ['field-unspellable', '/children/0/children/0/attrs'],
+                ['field-unspellable', '/children/0/children/0/value'],
+                ['structure-unspellable', '/children/0/children/1'],
+                ['structure-unspellable', '/children/0/children/2'],
+            ],
+        );
+    }
+
     public function testEmptyAttributedCodeLosesBothFields(): void
     {
         $this->check(

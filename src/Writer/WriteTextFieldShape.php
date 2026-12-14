@@ -49,7 +49,7 @@ trait WriteTextFieldShape
                     $diagnostics,
                     static fn (Diagnostic $item): bool => $item !== $entry,
                 ));
-                if ($node->attrs != $other->attrs || $this->nextCodeHasAttrs($tree, $entry->path)) {
+                if ($node->attrs != $other->attrs || $this->laterCodeHasAttrs($tree, $entry->path)) {
                     $diagnostics[] = $this->emptyCodeFieldLoss($entry, 'attrs');
                 }
                 if ($node->value !== $other->value) {
@@ -75,14 +75,20 @@ trait WriteTextFieldShape
         );
     }
 
-    private function nextCodeHasAttrs(Node $tree, string $path): bool
+    private function laterCodeHasAttrs(Node $tree, string $path): bool
     {
         if (!preg_match('~^(.*)/(\\d+)$~', $path, $parts)) {
             return false;
         }
-        $next = $this->nodeAt($tree, $parts[1] . '/' . ((int)$parts[2] + 1));
-
-        return $next instanceof Code && $next->attrs !== null;
+        for ($at = (int)$parts[2] + 1;; $at++) {
+            $next = $this->nodeAt($tree, $parts[1] . '/' . $at);
+            if (!$next instanceof Code) {
+                return false;
+            }
+            if ($next->attrs !== null) {
+                return true;
+            }
+        }
     }
 
     private function readbackCodeShifted(Node $tree, Node $readTree, string $path, Code $read): bool
