@@ -383,7 +383,8 @@ final class State
         $this->lost[$where] = true;
         $message = $field === null
             ? "Carve source cannot spell a $type node here"
-            : "Carve source cannot spell the $field field of a $type node here";
+            : ($field === 'key' ? "Carve source cannot spell the field key of a $type node here"
+                : "Carve source cannot spell the $field field of a $type node here");
         $code = $field === null ? 'structure-unspellable' : 'field-unspellable';
         $this->losses[] = new Diagnostic(new RecordCode($code), Severity::Warning, Channel::RenderLoss, $message, $where);
     }
