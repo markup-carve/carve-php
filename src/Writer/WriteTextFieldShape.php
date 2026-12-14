@@ -19,7 +19,7 @@ trait WriteTextFieldShape
 {
     private function withEmptyCodeLosses(WriteResult $written, Node $tree): WriteResult
     {
-        if (!str_contains($written->source, '``') || $written->diagnostics === []) {
+        if ($written->diagnostics === [] || !str_contains($written->source, '``')) {
             return $written;
         }
         $read = null;
@@ -59,7 +59,287 @@ trait WriteTextFieldShape
             $this->lostEmptyCodeBefore($tree, $read, $entry, $paths, $diagnostics);
         }
 
-        return new WriteResult($written->source, EntryOrder::sort($tree, $diagnostics));
+        $result = new WriteResult($written->source, EntryOrder::sort($tree, $diagnostics));
+        if ($read === null && !$this->hasEmptyCodeRun($tree)) {
+            return $result;
+        }
+
+        return $this->reconcileCodeRunLosses($result, $tree, $read ?? $this->compare->unpositioned($written->source));
+    }
+
+    private function hasEmptyCodeRun(Node $tree): bool
+    {
+        $pending = [$tree];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            $children = $this->nodeRead->childList($node);
+            $codes = array_filter($children, static fn (Node $child): bool => $child instanceof Code);
+            if (count($codes) >= 2 && $this->hasEmptyCode($codes)) {
+                return true;
+            }
+            array_push($pending, ...$children);
+        }
+
+        return false;
+    }
+
+    private function reconcileCodeRunLosses(WriteResult $written, Node $tree, Node $read): WriteResult
+    {
+        $pending = [[$tree, '']];
+        $replaced = [];
+        $added = [];
+        $template = $written->diagnostics[0];
+        while ($pending !== []) {
+            [$parent, $path] = array_pop($pending);
+            $children = $this->nodeRead->childList($parent);
+            $codes = array_filter($children, static fn (Node $child): bool => $child instanceof Code);
+            if (count($codes) >= 2 && $this->hasEmptyCode($codes) && $this->simpleCodeRun($children)) {
+                $readParent = $this->alignedCodeParent($tree, $read, $path);
+                if ($readParent !== null) {
+                    $readCodes = array_values(array_filter(
+                        $this->nodeRead->childList($readParent),
+                        static fn (Node $child): bool => $child instanceof Code,
+                    ));
+                    $this->reconcileCodeParent($codes, $readCodes, $path, $template, $replaced, $added);
+                    foreach ($children as $at => $child) {
+                        if ($child instanceof Text && $child->value === '') {
+                            $replaced[$path . '/children/' . $at] = true;
+                            $added[] = $this->emptyTextLoss($template, $path, $at);
+                        }
+                    }
+                }
+            }
+            foreach ($children as $at => $child) {
+                $pending[] = [$child, $path . '/children/' . $at];
+            }
+        }
+        if ($replaced === []) {
+            return $written;
+        }
+        $kept = array_values(array_filter($written->diagnostics, static function (Diagnostic $entry) use ($replaced): bool {
+            if ($entry->path === null || !in_array($entry->code->value, ['structure-unspellable', 'field-unspellable'], true)) {
+                return true;
+            }
+            $path = preg_replace('~/(attrs|value)$~', '', $entry->path);
+
+            return !isset($replaced[$path]);
+        }));
+
+        return new WriteResult($written->source, EntryOrder::sort($tree, [...$kept, ...$added]));
+    }
+
+    private function alignedCodeParent(Node $tree, Node $read, string $path): ?Node
+    {
+        if ($this->stableCodeParent($tree, $read, $path)) {
+            return $this->nodeAt($read, $path);
+        }
+        $pending = [$read];
+        $found = null;
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            $children = $this->nodeRead->childList($node);
+            if (array_filter($children, static fn (Node $child): bool => $child instanceof Code) !== []) {
+                if ($found !== null) {
+                    return null;
+                }
+                $found = $node;
+            }
+            array_push($pending, ...$children);
+        }
+
+        $original = $this->nodeAt($tree, $path);
+
+        return $found !== null && $original !== null && $this->relatedCodeParent($original, $found) ? $found : null;
+    }
+
+    private function relatedCodeParent(Node $original, Node $actual): bool
+    {
+        foreach ($this->nodeRead->childList($actual) as $read) {
+            if (!$read instanceof Code) {
+                continue;
+            }
+            foreach ($this->nodeRead->childList($original) as $supplied) {
+                if (!$supplied instanceof Code) {
+                    continue;
+                }
+                if (
+                    ($supplied->value !== '' && $supplied->value === $read->value)
+                    || ($supplied->attrs !== null && str_contains($read->value, '{'))
+                ) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private function stableCodeParent(Node $tree, Node $read, string $path): bool
+    {
+        $original = $tree;
+        $actual = $read;
+        foreach (explode('/', trim($path, '/')) as $step) {
+            if ($step === 'children') {
+                continue;
+            }
+            if (!ctype_digit($step)) {
+                return false;
+            }
+            $before = $this->nodeRead->childList($original);
+            $after = $this->nodeRead->childList($actual);
+            $at = (int)$step;
+            if (count($before) !== count($after) || !isset($before[$at], $after[$at])) {
+                return false;
+            }
+            if ($before[$at]::class !== $after[$at]::class) {
+                return false;
+            }
+            $original = $before[$at];
+            $actual = $after[$at];
+        }
+
+        return $original::class === $actual::class;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node\Code> $codes
+     */
+    private function hasEmptyCode(array $codes): bool
+    {
+        foreach ($codes as $code) {
+            if ($code->value === '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     */
+    private function simpleCodeRun(array $children): bool
+    {
+        foreach ($children as $child) {
+            if ($child instanceof Text && $child->value !== '') {
+                return false;
+            }
+            if (
+                $child instanceof Code && ($child->lang !== null || $child->dir !== null
+                || $child->data !== null || $child->metadata !== null)
+            ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node\Code> $codes
+     * @param list<\MarkupCarve\Carve\Ast\Node\Code> $readCodes
+     * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $template
+     * @param string $parent
+     * @param array<string, bool> $replaced
+     * @param list<\MarkupCarve\Carve\Diagnostics\Diagnostic> $added
+     */
+    private function reconcileCodeParent(
+        array $codes,
+        array $readCodes,
+        string $parent,
+        Diagnostic $template,
+        array &$replaced,
+        array &$added,
+    ): void {
+        $codes = array_map(static fn (int $at, Code $node) => [$at, $node], array_keys($codes), array_values($codes));
+        $count = count($codes);
+        $cursor = 0;
+        foreach ($readCodes as $actual) {
+            if ($cursor >= $count) {
+                break;
+            }
+            $target = $this->exactCodeAfter($codes, $actual, $cursor) ?? $cursor;
+            for (; $cursor < $target; $cursor++) {
+                $added[] = $this->codeLoss($template, $parent, $codes[$cursor][0], null);
+            }
+            [$at, $original] = $codes[$target];
+            if (
+                $original->attrs !== null && ($original->attrs != $actual->attrs
+                || ($original->value === '' && $original->value !== $actual->value && $this->laterCodeHasAttrsIn($codes, $target)))
+            ) {
+                $added[] = $this->codeLoss($template, $parent, $at, 'attrs');
+            }
+            if ($original->value !== $actual->value) {
+                $added[] = $this->codeLoss($template, $parent, $at, 'value');
+            }
+            $cursor = $target + 1;
+        }
+        for (; $cursor < $count; $cursor++) {
+            $added[] = $this->codeLoss($template, $parent, $codes[$cursor][0], null);
+        }
+        foreach ($codes as [$at]) {
+            $replaced[$parent . '/children/' . $at] = true;
+        }
+    }
+
+    /**
+     * @param list<array{int, \MarkupCarve\Carve\Ast\Node\Code}> $codes
+     * @param int $cursor
+     * @param \MarkupCarve\Carve\Ast\Node\Code $actual
+     */
+    private function exactCodeAfter(array $codes, Code $actual, int $cursor): ?int
+    {
+        for ($at = $cursor, $count = count($codes); $at < $count; $at++) {
+            $node = $codes[$at][1];
+            if ($node->value === $actual->value && $node->attrs == $actual->attrs) {
+                return $at;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param list<array{int, \MarkupCarve\Carve\Ast\Node\Code}> $codes
+     * @param int $at
+     */
+    private function laterCodeHasAttrsIn(array $codes, int $at): bool
+    {
+        for ($next = $at + 1, $count = count($codes); $next < $count; $next++) {
+            if ($codes[$next][1]->attrs !== null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function codeLoss(Diagnostic $template, string $parent, int $at, ?string $field): Diagnostic
+    {
+        $path = $parent . '/children/' . $at;
+
+        return new Diagnostic(
+            new RecordCode($field === null ? 'structure-unspellable' : 'field-unspellable'),
+            $template->severity,
+            $template->channel,
+            $field === null ? 'Carve source cannot spell a code node here' : "Carve source cannot spell field $field of a code node here",
+            $field === null ? $path : $path . '/' . $field,
+            $template->range,
+            $template->file,
+        );
+    }
+
+    private function emptyTextLoss(Diagnostic $template, string $parent, int $at): Diagnostic
+    {
+        return new Diagnostic(
+            new RecordCode('structure-unspellable'),
+            $template->severity,
+            $template->channel,
+            'Carve source cannot spell a text node here',
+            $parent . '/children/' . $at,
+            $template->range,
+            $template->file,
+        );
     }
 
     private function emptyCodeFieldLoss(Diagnostic $entry, string $field): Diagnostic
