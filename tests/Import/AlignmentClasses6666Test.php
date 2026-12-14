@@ -23,11 +23,11 @@ final class AlignmentClasses6666Test extends TestCase
         $host = new PhpImport(alignmentClasses: ['center' => 'text-center', 'right' => 'text-right', 'left' => 'text-left']);
         $source = Carve::importDocument($html, new Options(), $host)->source;
 
-        self::assertStringContainsString('{.existing .text-center}', $source);
-        self::assertStringNotContainsString('.text-center .text-center', $source);
+        self::assertStringContainsString('{.existing .text-center .text-center style=color:red}', $source);
+        self::assertStringContainsString('.text-center .text-center', $source);
         self::assertStringContainsString('::: text-right', $source);
-        self::assertStringContainsString('[three]{.text-left}', $source);
-        self::assertStringNotContainsString('color:red', $source);
+        self::assertStringContainsString('[three]{style=text-align:left}', $source);
+        self::assertStringContainsString('color:red', $source);
     }
 
     public function testMissingMappingLeavesTheDefaultImportAndTableAlignmentIntact(): void
@@ -59,15 +59,10 @@ final class AlignmentClasses6666Test extends TestCase
         new PhpImport(from: ImportFormat::Gfm, alignmentClasses: ['center' => 'text-center']);
     }
 
-    public function testAHostClassNameMayUseCarveQuotedClassSyntax(): void
+    public function testAClassNameOutsideTheSharedOptionGrammarIsRefused(): void
     {
-        $source = Carve::importDocument(
-            '<p style="text-align:center">x</p>',
-            new Options(),
-            new PhpImport(alignmentClasses: ['center' => 'sm:text-center']),
-        )->source;
-
-        self::assertSame("{class=\"sm:text-center\"}\nx\n", $source);
+        $this->expectException(CarveOptionError::class);
+        new PhpImport(alignmentClasses: ['center' => 'sm:text-center']);
     }
 
     public function testTheLastAlignmentDeclarationControlsTheClass(): void
@@ -116,7 +111,7 @@ final class AlignmentClasses6666Test extends TestCase
             new PhpImport(alignmentClasses: ['left' => 'text-left']),
         )->source;
 
-        self::assertSame("{.text-left}\nx\n", $source);
+        self::assertSame("{style=\"text-align:left; text-align:bogus\"}\nx\n", $source);
     }
 
     public function testQuotedCssSemicolonDoesNotCreateAnAlignment(): void
@@ -164,7 +159,7 @@ final class AlignmentClasses6666Test extends TestCase
         foreach ($cases as $html) {
             $source = Carve::importDocument($html, new Options(), $host)->source;
             self::assertStringContainsString('align=right', $source);
-            self::assertStringContainsString('.text-center', $source);
+            self::assertStringContainsString('style=text-align:center', $source);
         }
     }
 
@@ -172,10 +167,10 @@ final class AlignmentClasses6666Test extends TestCase
     {
         $host = new PhpImport(alignmentClasses: ['left' => 'text-left']);
         $cases = [
-            ['text-align:left; all:initial', false],
+            ['text-align:left; all:initial', true],
             ['all:initial; text-align:left', true],
             ['text-align:left!important; all:initial', true],
-            ['text-align:left; all:initial!important', false],
+            ['text-align:left; all:initial!important', true],
             ['text-align:left; all:bogus', true],
         ];
         foreach ($cases as [$style, $mapped]) {

@@ -114,21 +114,34 @@ final class Attrs
     public static function of(HtmlNode $node, ImportContext $context, array $omit = [], bool $alignStyle = false): array
     {
         $entries = [];
-        $alignmentClass = $node->isElement('td') || $node->isElement('th')
-            ? null : $context->alignmentClasses?->forStyle($node->attr('style'));
-        if ($alignmentClass !== null) {
-            $omit[] = 'style';
-        }
-        $styleTakesPrecedence = $alignStyle && ($alignmentClass !== null || self::alignOf($node->attr('style')) !== null);
+        $tag = $node->name;
+        $supportsClasses = $tag === 'p' || $tag === 'div' || preg_match('/^h[1-6]$/D', $tag) === 1;
+        $mapping = $supportsClasses
+            ? $context->alignmentClasses?->mapped($node->attr('style'), $node->attr('align')) : null;
+        $styleTakesPrecedence = $alignStyle && ($mapping !== null || self::alignOf($node->attr('style')) !== null);
         foreach ($node->attrs as $name => $value) {
             $name = (string)$name;
+            if ($mapping !== null && $name === 'align') {
+                if ($mapping['fromStyle']) {
+                    $context->report($node, 'import-attribute-dropped', 'Align attribute dropped: style takes precedence');
+                }
+
+                continue;
+            }
+            if ($mapping !== null && $name === 'style' && $mapping['fromStyle']) {
+                if ($mapping['restStyle'] !== null && $mapping['restStyle'] !== '') {
+                    $entries[] = ['style', self::oneLine($node, 'style', $mapping['restStyle'], $context)];
+                }
+
+                continue;
+            }
             $entry = self::authoredEntry($node, $name, $value, $omit, $styleTakesPrecedence, $alignStyle, $context);
             if ($entry !== null) {
                 $entries[] = $entry;
             }
         }
-        if ($alignmentClass !== null && !in_array($alignmentClass, $node->classes(), true)) {
-            $entries[] = ['class', $alignmentClass];
+        if ($mapping !== null) {
+            $entries[] = ['class', $mapping['className']];
         }
         $out = [];
         $lang = $node->attr('lang');
