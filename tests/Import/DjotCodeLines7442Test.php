@@ -29,6 +29,10 @@ final class DjotCodeLines7442Test extends TestCase
             'escaped closing pipe is not a table row' => ["`a\n|x\\|\nb`\n", "`a\n|x\\|\nb`\n"],
             'even backslashes leave a table closing pipe' => ["`a\n|x\\\\|\nb`\n", "`a |x\\\\|\nb`\n"],
             'image alt retains the authored break' => ["![`a\n***\nb`](url)\n", "![a\n***\nb](url)\n"],
+            'empty last code line joins after star row' => ["`\n***\n`\n", "`\n*** `\n"],
+            'empty last code line joins after table row' => ["`\n| x |\n`\n", "`\n| x | `\n"],
+            'spaced star row joins after itself' => ["`a\n*** \nb`\n", "`a\n***  b`\n"],
+            'spaced table row joins after itself' => ["`a\n| x | \nb`\n", "`a\n| x |  b`\n"],
         ];
     }
 

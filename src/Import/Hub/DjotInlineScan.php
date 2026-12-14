@@ -230,13 +230,18 @@ trait DjotInlineScan
             if ($markerForm === null || isset($consumed[$at])) {
                 continue;
             }
+            if ($markerForm === 'spaced') {
+                $joins[$at] = true;
+
+                continue;
+            }
             if ($at > 0 && $lines[$at - 1] !== '') {
                 $joins[$at - 1] = true;
                 $previous = $this->codeBoundaryMarker($lines[$at - 1]);
                 if ($previous !== null && ($markerForm !== 'table' || $previous !== 'table')) {
                     $consumed[$at - 1] = true;
                 }
-            } elseif ($at > 0 && $lines[$at + 1] !== '') {
+            } elseif ($at > 0) {
                 $joins[$at] = true;
             }
         }
@@ -253,10 +258,14 @@ trait DjotInlineScan
 
     private function codeBoundaryMarker(string $line): ?string
     {
+        if (preg_match('/\A\*{3,}[ \t]+\r?\z/u', $line) === 1) {
+            return 'spaced';
+        }
         if (preg_match('/\A\*{3,}\r?\z/u', $line) === 1) {
             return 'star';
         }
-        if (preg_match('/\A\|[^\r\n]*\|\r?\z/u', $line) !== 1) {
+        $spaced = preg_match('/\A\|[^\r\n]*\|[ \t]+\r?\z/u', $line) === 1;
+        if (!$spaced && preg_match('/\A\|[^\r\n]*\|\r?\z/u', $line) !== 1) {
             return null;
         }
         $pipe = strrpos($line, '|');
@@ -265,6 +274,6 @@ trait DjotInlineScan
             $slashes++;
         }
 
-        return $slashes % 2 === 0 ? 'table' : null;
+        return $slashes % 2 === 0 ? ($spaced ? 'spaced' : 'table') : null;
     }
 }
