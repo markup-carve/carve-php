@@ -73,7 +73,7 @@ final class Fixer
                 if ($fenceFix === null) {
                     $fenceFix = new FenceLineOptionsFix();
                     foreach ((new NodeWalker(Carve::parse($source)))->filter(CodeBlock::class) as $block) {
-                        if ($block->pos !== null) {
+                        if ($block instanceof CodeBlock && $block->pos !== null) {
                             $fenceFix->addCodeBlock($block->pos->startOffset, $block->pos->endOffset);
                         }
                     }
