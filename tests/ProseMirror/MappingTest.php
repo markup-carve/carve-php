@@ -115,6 +115,20 @@ final class MappingTest extends TestCase
         $loaded = (new ProseMirrorRenderer(mapping: $mapping))->renderSource($source);
 
         self::assertSame($source, $bridge->convert($loaded));
+        for ($variant = 0; $variant < 1000; $variant++) {
+            $marks = [['type' => 'textStyle', 'attrs' => ['color' => '#c00']], ['type' => 'bold']];
+            if ($variant % 2 !== 0) {
+                $marks = array_reverse($marks);
+            }
+            $doc = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [
+                ['type' => 'text', 'text' => "before{$variant} "],
+                ['type' => 'text', 'text' => "mark{$variant}", 'marks' => $marks],
+                ['type' => 'text', 'text' => " after{$variant}"],
+            ]]]];
+            $first = $bridge->convert($doc);
+            $again = (new ProseMirrorRenderer(mapping: $mapping))->renderSource($first);
+            self::assertSame($first, $bridge->convert($again));
+        }
     }
 
     /**
