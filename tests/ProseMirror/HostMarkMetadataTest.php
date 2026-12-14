@@ -207,6 +207,27 @@ final class HostMarkMetadataTest extends TestCase
         self::assertSame("[ab]{.text-style color=red}\n", (new ProseMirrorToCarve($mapping))->convert($loaded));
     }
 
+    public function testStockLinkViewAttributesDoNotSplitTheLoadedMark(): void
+    {
+        $loaded = (new ProseMirrorRenderer())->renderSource("[ab](https://a.example)\n");
+        $first = $loaded['content'][0]['content'][0];
+        $loaded['content'][0]['content'] = [
+            ['type' => 'text', 'text' => 'a', 'marks' => $first['marks']],
+            [
+
+                'type' => 'text',
+                'text' => 'b',
+                'marks' => [
+                    [
+                        'type' => 'link',
+                        'attrs' => [...$first['marks'][0]['attrs'], 'target' => '_blank', 'rel' => 'noopener noreferrer nofollow'],
+                    ],
+                ],
+            ],
+        ];
+        self::assertSame("[ab](https://a.example)\n", (new ProseMirrorToCarve())->convert($loaded));
+    }
+
     public function testCarveIsReservedAsADeclaredMarkAttribute(): void
     {
         $this->expectException(CarveOptionError::class);

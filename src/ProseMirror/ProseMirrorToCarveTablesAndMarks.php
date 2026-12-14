@@ -393,6 +393,10 @@ trait ProseMirrorToCarveTablesAndMarks
                         unset($attrs[$ignored]);
                     }
                 }
+            } else {
+                $this->marks ??= Kit::inverse(Kit::MARKS);
+                $owned = $this->marks[$type][1] ?? [];
+                $attrs = array_intersect_key($attrs, array_flip($owned));
             }
 
             return '#' . Kit::encode(['id' => $id, 'type' => $type, 'attrs' => $attrs]);
