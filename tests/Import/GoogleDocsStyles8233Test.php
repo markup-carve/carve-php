@@ -95,6 +95,15 @@ final class GoogleDocsStyles8233Test extends TestCase
                 '<p style="font-weight:700">A <span style="font-weight:normal">N</span> C</p>',
                 "{style=font-weight:700}\nA [N]{style=\"font-weight: normal\"} C\n",
             ],
+            'normal declaration under unmapped span style' => [
+                '<span style="font-style:oblique">A <span style="font-style:normal">B</span> C</span>',
+                "[A [B]{style=\"font-style: normal\"} C]{style=\"font-style: oblique\"}\n",
+            ],
+            'semantic strong attributes stay on strong' => ['<strong id="x">A</strong>', "*A*{#x}\n"],
+            'table cells keep their styled content' => [
+                '<table><tr><td><span style="font-weight:700">A</span></td></tr></table>',
+                "| *A* |\n",
+            ],
         ];
     }
 

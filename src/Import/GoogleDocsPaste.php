@@ -17,7 +17,9 @@ final class GoogleDocsPaste
     private const BLOCKS = [
         'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'blockquote', 'section',
         'div',
-        'ul', 'ol', 'menu', 'dl', 'pre', 'table', 'figure', 'aside', 'li', 'dt',
+        'ul', 'ol', 'menu', 'dl', 'pre', 'table', 'tbody', 'thead', 'tfoot', 'tr',
+        'td', 'th', 'colgroup', 'col',
+        'figure', 'aside', 'li', 'dt',
         'dd', 'caption', 'figcaption',
         'summary', 'legend', 'html', 'body', 'head', 'title', 'meta', 'link', 'base',
     ];
@@ -79,7 +81,6 @@ final class GoogleDocsPaste
             if ($node->attrs === []) {
                 return $this->children($node, $state);
             }
-            $node->name = 'span';
         }
         if ($node->name === 'span' && $node->attrs === []) {
             return $this->children($node, $state);
@@ -107,7 +108,12 @@ final class GoogleDocsPaste
         $this->styles->filter($node, static fn (string $key): bool => ($key === 'font-weight' && $consumeWeight)
             || ($key === 'font-style' && $consumeStyle));
 
-        return new GoogleDocsStyleState($bold, $italic, $inherited->unmappedWeight, $inherited->unmappedStyle);
+        return new GoogleDocsStyleState(
+            $bold,
+            $italic,
+            $inherited->unmappedWeight || ($weight !== '' && !$this->boldWeight($weight) && !$this->normalWeight($weight)),
+            $inherited->unmappedStyle || ($fontStyle !== '' && $fontStyle !== 'italic' && $fontStyle !== 'normal'),
+        );
     }
 
     /**
@@ -129,11 +135,17 @@ final class GoogleDocsPaste
             $uniform = $uniform && $run->bold === $first->bold && $run->italic === $first->italic;
         }
         if (!$uniform) {
+            if (in_array($node->name, ['strong', 'b', 'em', 'i'], true)) {
+                $node->name = 'span';
+            }
             $this->replaceChildren($node, $this->finish($runs));
 
             return [new GoogleDocsRun($node, false, false)];
         }
         $this->replaceChildren($node, array_map(static fn (GoogleDocsRun $run): HtmlNode => $run->node, $runs));
+        if (in_array($node->name, ['strong', 'b', 'em', 'i'], true)) {
+            return [new GoogleDocsRun($node, false, false)];
+        }
         if ($semanticSpan && ($first->bold || $first->italic)) {
             $node->name = $first->bold ? 'strong' : 'em';
             if ($first->bold && $first->italic) {
