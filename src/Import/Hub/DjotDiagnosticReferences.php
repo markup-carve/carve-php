@@ -89,6 +89,11 @@ trait DjotDiagnosticReferences
             foreach ($child->getChildren() as $nested) {
                 $pending[] = $nested;
             }
+            if ($child instanceof Image) {
+                foreach ($this->imageChildren[$child] ?? [] as $nested) {
+                    $pending[] = $nested;
+                }
+            }
         }
 
         return $count;

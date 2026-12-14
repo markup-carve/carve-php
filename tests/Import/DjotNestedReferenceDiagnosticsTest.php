@@ -32,6 +32,17 @@ final class DjotNestedReferenceDiagnosticsTest extends TestCase
         );
     }
 
+    public function testNestedImageAltReportsItsLostLink(): void
+    {
+        $result = Carve::importDocument('![![[a][z]](u)](v)', ...Opts::import(['from' => 'djot']));
+
+        self::assertSame("![a](v)\n", $result->source);
+        self::assertSame(
+            ['An unresolved Djot reference loses its link element.'],
+            array_map(static fn ($entry): string => $entry->message, $result->diagnostics),
+        );
+    }
+
     public function testImageOnlyCollapsedLinkKeepsItsOuterReference(): void
     {
         $result = Carve::importDocument('[![q](u)][]', ...Opts::import(['from' => 'djot']));
