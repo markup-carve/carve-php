@@ -355,6 +355,9 @@ final class Kit
     public static function carveOf(array $pm): array
     {
         $attrs = $pm['attrs'] ?? null;
+        if ($attrs instanceof stdClass) {
+            $attrs = get_object_vars($attrs);
+        }
         $carve = is_array($attrs) ? ($attrs['carve'] ?? null) : null;
 
         return self::map($carve);
@@ -368,6 +371,10 @@ final class Kit
     public static function map(mixed $value): array
     {
         if (!is_array($value)) {
+            if ($value instanceof stdClass) {
+                return get_object_vars($value);
+            }
+
             return [];
         }
         $out = [];

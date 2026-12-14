@@ -131,6 +131,7 @@ A declared entry takes:
   A declared mark cannot list `carve` among its owned attributes because that key holds the source metadata.
   A callback mark's `fromTree` result cannot use a scalar `carve` attribute for the same reason. An object-valued
   `carve` attribute retains its application fields beside `$id` and `$depth`; changes to those fields split a mark.
+  A callback's object-valued `attrs` stays an object on load, so its `toTree` callback can continue to read object properties.
   Attributes listed in `ignoredAttributes` do not affect a mark's identity on save.
 
 Only a span or div of exactly that shape loads back as the application type: the one class, the listed keys and

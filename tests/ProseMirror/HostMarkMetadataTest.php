@@ -17,6 +17,7 @@ use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 final class HostMarkMetadataTest extends TestCase
 {
@@ -299,7 +300,7 @@ final class HostMarkMetadataTest extends TestCase
                 'host' => MappingEntry::custom(
                     fromTree: static fn (Node $node): ?array => $node instanceof Span
                     && ($node->attrs?->classes ?? []) === ['host']
-                    ? ['type' => 'host', 'attrs' => (object)['shade' => 'red', 'carve' => (object)['shade' => 'red']]] : null,
+                    ? ['type' => 'host', 'attrs' => ['carve' => (object)['shade' => 'red']]] : null,
                     toTree: static fn (array $mark): Span => new Span([], attrs: new Attributes(
                         classes: ['host'],
                         keyValues: [['shade', $mark['attrs']['carve']['shade']]],
@@ -311,7 +312,6 @@ final class HostMarkMetadataTest extends TestCase
         $loaded = (new ProseMirrorRenderer($mapping))->renderSource($source);
         self::assertSame($source, (new ProseMirrorToCarve($mapping))->convert($loaded));
         $first = $loaded['content'][0]['content'][0];
-        self::assertSame('red', $first['marks'][0]['attrs']['shade']);
         $second = $first['marks'][0];
         $second['attrs']['carve']['shade'] = 'blue';
         $loaded['content'][0]['content'] = [
@@ -322,5 +322,32 @@ final class HostMarkMetadataTest extends TestCase
             "[a]{.host shade=red}[b]{.host shade=blue}\n",
             (new ProseMirrorToCarve($mapping))->convert($loaded),
         );
+    }
+
+    public function testCallbackWholeAttrsObjectRetainsItsRepresentation(): void
+    {
+        $mapping = [
+
+            'marks' => [
+
+                'host' => MappingEntry::custom(
+                    fromTree: static fn (Node $node): ?array => $node instanceof Span
+                    && ($node->attrs?->classes ?? []) === ['host']
+                    ? ['type' => 'host', 'attrs' => (object)['shade' => 'red', 'carve' => (object)['origin' => 'editor']]] : null,
+                    toTree: static fn (array $mark): Span => new Span([], attrs: new Attributes(
+                        classes: ['host'],
+                        keyValues: [['shade', $mark['attrs']->shade]],
+                    )),
+                ),
+            ],
+        ];
+        $source = "[x]{.host shade=red}\n";
+        $loaded = (new ProseMirrorRenderer($mapping))->renderSource($source);
+        $attrs = $loaded['content'][0]['content'][0]['marks'][0]['attrs'];
+        self::assertInstanceOf(stdClass::class, $attrs);
+        self::assertSame('red', $attrs->shade);
+        self::assertInstanceOf(stdClass::class, $attrs->carve);
+        self::assertSame('editor', $attrs->carve->origin);
+        self::assertSame($source, (new ProseMirrorToCarve($mapping))->convert($loaded));
     }
 }

@@ -87,25 +87,25 @@ trait ProseMirrorRendererNodes
                 if (is_array($mark)) {
                     $mark = Kit::map($mark);
                     $rawAttrs = $mark['attrs'] ?? null;
-                    if ($rawAttrs instanceof stdClass) {
-                        $rawAttrs = get_object_vars($rawAttrs);
-                    }
                     $attrs = Kit::map($rawAttrs);
-                    $carve = $attrs['carve'] ?? null;
-                    if ($carve instanceof stdClass) {
-                        $carve = get_object_vars($carve);
-                    }
-                    if ($carve !== null && !is_array($carve)) {
+                    $rawCarve = $attrs['carve'] ?? null;
+                    if ($rawCarve !== null && !is_array($rawCarve) && !$rawCarve instanceof stdClass) {
                         throw new CarveOptionError('mapping', sprintf(
                             'the mark "%s" cannot use a scalar "carve" attribute: it is reserved for source metadata',
                             $name,
                         ));
                     }
-                    $carve = Kit::map($carve);
+                    $carve = Kit::map($rawCarve);
                     $carve['$id'] = ++$this->id;
                     $carve['$depth'] = $depth;
-                    $attrs['carve'] = $carve;
-                    $mark['attrs'] = $attrs;
+                    if ($rawAttrs instanceof stdClass) {
+                        $rawAttrs = clone $rawAttrs;
+                        $rawAttrs->carve = $rawCarve instanceof stdClass ? (object)$carve : $carve;
+                        $mark['attrs'] = $rawAttrs;
+                    } else {
+                        $attrs['carve'] = $carve;
+                        $mark['attrs'] = $attrs;
+                    }
 
                     return $mark;
                 }
