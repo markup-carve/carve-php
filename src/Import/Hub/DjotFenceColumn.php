@@ -202,7 +202,20 @@ final class DjotFenceColumn
             $spaces = (string)substr($this->sourceLines[$at], $column);
             $tail .= (strspn($spaces, " \t") === strlen($spaces) ? $spaces : '') . "\n";
         }
-        $block->setContent($block->getContent() . $tail);
+        $content = $block->getContent();
+        // The library adds one empty payload line for a whitespace-only final source line.
+        // That line already supplies the separator before the synthetic closer.
+        $lastSource = $source($last);
+        $final = $this->sourceLines[$lastSource] ?? null;
+        $opener = $this->sourceLines[$source($start)] ?? '';
+        $container = preg_match('/\A[ \t]*(?:>[ \t]*|[-+*][ \t]+|[0-9]+[.)][ \t]+)+[`~]{3}/', $opener) === 1;
+        if (
+            $container && $tail === '' && $final !== null && $lastSource >= count($this->sourceLines) - 2
+            && preg_match($blank, $final) === 1 && str_ends_with($content, "\n\n")
+        ) {
+            $content = substr($content, 0, -1);
+        }
+        $block->setContent($content . $tail);
     }
 
     /**
