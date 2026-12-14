@@ -132,6 +132,10 @@ final class DepthCapStack
     private function bareMark(Node $text, int $at, string $mark): void
     {
         $value = $text->value ?? '';
+        if (($value[$at - 1] ?? '') === $mark || ($value[$at + 1] ?? '') === $mark) {
+            // A run of two or more bare marks is literal, not a series of openers.
+            return;
+        }
         $before = Chars::before($value, $at);
         $after = Chars::at($value, $at + 1);
         $opens = !Chars::isWord($before) && !Chars::isSpace($after);

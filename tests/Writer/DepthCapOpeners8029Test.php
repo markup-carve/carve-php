@@ -21,6 +21,8 @@ final class DepthCapOpeners8029Test extends TestCase
         return [
             'brace exposes a bare star' => [201, '{*x} ', str_repeat('[r]{}{*x} ', 199) . '[r]{}\\{\\*x} [r]{}{*x}' . "\n"],
             'bare star' => [201, '*x ', str_repeat('[r]{}*x ', 199) . '[r]{}\\*x [r]{}*x' . "\n"],
+            'literal star run' => [201, '**x {=y} ', str_repeat('[r]{}**x {=y} ', 199) . '[r]{}**x \\{=y} [r]{}**x {=y}' . "\n"],
+            'literal slash run' => [201, '//x {=y} ', str_repeat('[r]{}//x {=y} ', 199) . '[r]{}//x \\{=y} [r]{}//x {=y}' . "\n"],
             'two brace openers per text' => [
                 102, '{=x}{_y} ', str_repeat('[r]{}{=x}{_y} ', 99) . '[r]{}{=x}\\{_y} [r]{}\\{=x}\\{_y} [r]{}{=x}{_y}' . "\n",
             ],
