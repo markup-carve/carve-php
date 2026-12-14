@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Admonition;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\CellParagraph;
 use MarkupCarve\Carve\Ast\Node\DefinitionList;
@@ -19,9 +20,11 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
+use MarkupCarve\Carve\Html\Typed\TypedNotes;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Option\RenderProfile;
 
@@ -64,6 +67,11 @@ final class TypedDiffRenderer
     private array $inner = [];
 
     /**
+     * @var array<int, string>
+     */
+    private array $oldIds = [];
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $old
      * @param \MarkupCarve\Carve\Ast\Node\Document $next
      * @param \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer $oldHtml The renderer with the old-only options.
@@ -100,6 +108,7 @@ final class TypedDiffRenderer
             if ($this->keys->equal($this->old, $this->next)) {
                 return $this->documentHtml($this->nextHtml, $this->next, $this->nextTargets);
             }
+            $this->oldTitleIds();
             $html = $this->documentSteps($this->old->children, $this->next->children);
             $notes = $this->diffNotes();
             if ($notes !== '') {
@@ -110,6 +119,27 @@ final class TypedDiffRenderer
         } catch (UnsupportedNode) {
             return null;
         }
+    }
+
+    private function oldTitleIds(): void
+    {
+        $admonitions = iterator_to_array((new NodeWalker($this->old))->filter(Admonition::class));
+        if ($admonitions === []) {
+            return;
+        }
+        $notes = new TypedNotes($this->old);
+        $ids = [];
+        foreach ($admonitions as $node) {
+            if (!$node instanceof Admonition) {
+                continue;
+            }
+            $id = $notes->titleId($node);
+            if ($id !== null) {
+                $ids[spl_object_id($node)] = $id;
+            }
+        }
+        $this->oldHtml->diffTitleIds($ids);
+        $this->oldIds = $ids;
     }
 
     /**
@@ -152,6 +182,9 @@ final class TypedDiffRenderer
             $options->sections = false;
             $this->inner[(int)$deleted] = new TypedHtmlRenderer($options);
             $this->inner[(int)$deleted]->taskLabels->share($renderer->taskLabels);
+            if ($deleted) {
+                $this->inner[1]->diffTitleIds($this->oldIds);
+            }
         }
 
         return $this->inner[(int)$deleted];

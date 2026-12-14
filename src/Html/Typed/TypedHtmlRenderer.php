@@ -63,6 +63,7 @@ use WeakMap;
 final class TypedHtmlRenderer
 {
     use TypedHtmlRareBlocks;
+    use TypedDiffIdContext;
 
     /**
      * @var array<int, string>
@@ -162,6 +163,7 @@ final class TypedHtmlRenderer
         $this->degrade = null;
         $this->aw = new AttrWriter($this->o, $this->log);
         $this->inline = new TypedInlineRenderer($this->o, $this->aw, $this->log, $this->resolution);
+        $this->inline->diffTitleIds = $this->diffTitleIds;
         $this->figures = new TypedFigures($this, $this->inline, $this->aw);
         $this->inline->extensionRenderer = $this->o->extensions === [] && $this->o->rendered === []
             ? null : new TypedExtensionRenderer($this, $this->inline, $this->aw, $this->log, $this->figures);

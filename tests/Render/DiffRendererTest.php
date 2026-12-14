@@ -54,6 +54,42 @@ final class DiffRendererTest extends TestCase
         self::assertSame($html, Carve::renderDiff(Carve::parse($before), Carve::parse($after), Opts::of($options)));
     }
 
+    public function testDeletedLaterAdmonitionKeepsDocumentId(): void
+    {
+        $before = "::: note \"A\"\nA.\n:::\n\n::: note \"B\"\nB.\n:::\n";
+        $after = str_replace("B.\n", "C.\n", $before);
+        $html = Carve::renderDiff(Carve::parse($before), Carve::parse($after));
+        self::assertStringContainsString(
+            '<del class="carve-diff">' . "\n" . '  <aside class="admonition note" aria-labelledby="adm-2">',
+            $html,
+        );
+        self::assertStringContainsString('<p class="admonition-title">B</p>', $html);
+    }
+
+    public function testDeletedLaterAdmonitionInsideQuoteKeepsDocumentId(): void
+    {
+        $before = "> ::: note \"A\"\n> A.\n> :::\n\n> ::: note \"B\"\n> B.\n> :::\n";
+        $after = str_replace("B.\n", "C.\n", $before);
+        $html = Carve::renderDiff(Carve::parse($before), Carve::parse($after));
+        self::assertStringContainsString('aria-labelledby="adm-2"', $html);
+        self::assertStringNotContainsString('aria-labelledby="adm-1"' . "\n" . '      <p class="admonition-title">B</p>', $html);
+    }
+
+    public function testTitleIdAllocationDoesNotInvokeHostCodeRenderer(): void
+    {
+        $before = Carve::parse("::: note \"A\"\nA\n:::\n\n```\nx\n```\n");
+        $after = Carve::parse("::: note \"A\"\nB\n:::\n\n```\nx\n```\n");
+        $calls = 0;
+        $options = Opts::of([
+
+            'codeBlockRenderer' => static function () use (&$calls): string {
+                return '<b>' . ++$calls . '</b>';
+            },
+        ]);
+        Carve::renderDiff($before, $after, $options);
+        self::assertSame(6, $calls);
+    }
+
     public function testSiblingStructures(): void
     {
         $pairs = [
