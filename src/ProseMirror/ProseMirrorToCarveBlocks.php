@@ -633,4 +633,30 @@ trait ProseMirrorToCarveBlocks
 
         return $child;
     }
+
+    /**
+     * The values a declared mark writes, in declaration order.
+     *
+     * @template TValue
+     *
+     * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
+     * @param array<string, TValue> $attrs
+     *
+     * @return array<string, string>
+     */
+    private function declaredMarkAttrs(MappingEntry $entry, array $attrs): array
+    {
+        $owned = [];
+        foreach ($entry->attributes ?? [] as $name) {
+            $value = $attrs[$name] ?? null;
+            if ($value !== null) {
+                $owned[$name] = is_string($value) ? $value : json_encode(
+                    $value,
+                    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+                );
+            }
+        }
+
+        return $owned;
+    }
 }

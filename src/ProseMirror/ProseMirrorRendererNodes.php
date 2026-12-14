@@ -36,6 +36,8 @@ use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
+use MarkupCarve\Carve\CarveOptionError;
+use stdClass;
 
 /**
  * A cohesive part of the ProseMirror renderer.
@@ -69,16 +71,43 @@ trait ProseMirrorRendererNodes
     /**
      * The host mark an inline container loads as, or null.
      *
+     * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
+     * @param int $depth
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     *
      * @return array<string, mixed>|null
      */
-    private function loadMappedMark(Node|BlockContent|InlineContent $node): ?array
+    private function loadMappedMark(Node|BlockContent|InlineContent $node, int $depth): ?array
     {
         foreach ($this->mapping['marks'] as $name => $entry) {
             if ($entry->as === null) {
                 $fromTree = $entry->fromTree;
                 $mark = $fromTree !== null ? $fromTree($node) : null;
                 if (is_array($mark)) {
-                    return Kit::map($mark);
+                    $mark = Kit::map($mark);
+                    $rawAttrs = $mark['attrs'] ?? null;
+                    $attrs = Kit::map($rawAttrs);
+                    $rawCarve = $attrs['carve'] ?? null;
+                    if ($rawCarve !== null && !is_array($rawCarve) && !$rawCarve instanceof stdClass) {
+                        throw new CarveOptionError('mapping', sprintf(
+                            'the mark "%s" cannot use a scalar "carve" attribute: it is reserved for source metadata',
+                            $name,
+                        ));
+                    }
+                    $carve = Kit::map($rawCarve);
+                    $carve['$id'] = ++$this->id;
+                    $carve['$depth'] = $depth;
+                    if ($rawAttrs instanceof stdClass) {
+                        $rawAttrs = clone $rawAttrs;
+                        $rawAttrs->carve = $rawCarve instanceof stdClass ? (object)$carve : $carve;
+                        $mark['attrs'] = $rawAttrs;
+                    } else {
+                        $attrs['carve'] = $rawCarve instanceof stdClass ? (object)$carve : $carve;
+                        $mark['attrs'] = $attrs;
+                    }
+
+                    return $mark;
                 }
 
                 continue;
@@ -90,13 +119,10 @@ trait ProseMirrorRendererNodes
             if (!Kit::declared($entry, $fields, $node->children !== [], false)) {
                 continue;
             }
-            $mark = ['type' => $name];
             $attrs = Kit::declaredAttrs($fields);
-            if ($attrs !== []) {
-                $mark['attrs'] = $attrs;
-            }
+            $attrs['carve'] = ['$id' => ++$this->id, '$depth' => $depth];
 
-            return $mark;
+            return ['type' => $name, 'attrs' => $attrs];
         }
 
         return null;
@@ -390,7 +416,7 @@ trait ProseMirrorRendererNodes
     {
         foreach ($children as $child) {
             $inner = $this->kinds->inner($child);
-            $hostMark = $inner !== [] ? $this->loadMappedMark($child) : null;
+            $hostMark = $inner !== [] ? $this->loadMappedMark($child, count($marks)) : null;
             $hostName = Kit::str($hostMark['type'] ?? null);
             if ($hostMark !== null && !isset($open[$hostName])) {
                 $this->pushInlines($inner, [...$marks, $hostMark], $open + [$hostName => true], $out);

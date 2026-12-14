@@ -1,7 +1,7 @@
 {
     "source": {
         "mixed": 2232,
-        "undocumented_array": 514,
+        "undocumented_array": 513,
         "static_methods": 2602,
         "static_properties": 42,
         "kind_compares": 846,

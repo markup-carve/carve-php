@@ -53,7 +53,7 @@ final class MappingTest extends TestCase
     /**
      * @var string
      */
-    private const SOURCE = "Dear []{.placeholder name=first}, [red]{.text-style color=#f00} and *[bold red]{.text-style color=#f00}*\n\n"
+    private const SOURCE = "Dear []{.placeholder name=first}, [red]{.text-style color=#f00} and [*bold red*]{.text-style color=#f00}\n\n"
         . "{question=Lunch? votes=3}\n::: poll\n\n:::\n";
 
     /**
@@ -99,9 +99,15 @@ final class MappingTest extends TestCase
         $loaded = (new ProseMirrorRenderer(mapping: DeclaredMappings::fromFixture(self::MAPPING)))->renderSource(self::SOURCE);
         $paragraph = $loaded['content'][0]['content'];
         $this->assertSame(['type' => 'placeholderToken', 'attrs' => ['name' => 'first']], $paragraph[1]);
-        $this->assertSame([['type' => 'textStyle', 'attrs' => ['color' => '#f00']]], $paragraph[3]['marks']);
-        $this->assertSame('bold', $paragraph[5]['marks'][0]['type']);
-        $this->assertSame(['type' => 'textStyle', 'attrs' => ['color' => '#f00']], $paragraph[5]['marks'][1]);
+        $this->assertSame(
+            [['type' => 'textStyle', 'attrs' => ['color' => '#f00', 'carve' => ['$id' => 1, '$depth' => 0]]]],
+            $paragraph[3]['marks'],
+        );
+        $this->assertSame(
+            ['type' => 'textStyle', 'attrs' => ['color' => '#f00', 'carve' => ['$id' => 2, '$depth' => 0]]],
+            $paragraph[5]['marks'][0],
+        );
+        $this->assertSame('bold', $paragraph[5]['marks'][1]['type']);
         // A key/value pair holds text, so a number loads back as a string.
         $this->assertSame(['type' => 'poll', 'attrs' => ['question' => 'Lunch?', 'votes' => '3']], $loaded['content'][1]);
         $this->assertSame(self::SOURCE, $bridge->convert($loaded));
@@ -316,7 +322,10 @@ final class MappingTest extends TestCase
         $this->assertSame($source, (new ProseMirrorToCarve(mapping: $mapping))->convert($doc));
         $loaded = (new ProseMirrorRenderer(mapping: $mapping))->renderSource($source);
         $this->assertSame(['type' => 'mention', 'attrs' => ['id' => '7', 'label' => 'Ann']], $loaded['content'][0]['content'][1]);
-        $this->assertSame([['type' => 'marker']], $loaded['content'][0]['content'][3]['marks']);
+        $this->assertSame(
+            [['type' => 'marker', 'attrs' => ['carve' => ['$id' => 1, '$depth' => 0]]]],
+            $loaded['content'][0]['content'][3]['marks'],
+        );
         $this->assertSame('callout', $loaded['content'][1]['type']);
         $this->assertSame($source, (new ProseMirrorToCarve(mapping: $mapping))->convert($loaded));
     }

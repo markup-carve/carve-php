@@ -118,6 +118,12 @@ final class MappingValidator
             ), below: $path);
         }
         foreach ($names as $attribute) {
+            if ($isMark && $attribute === 'carve') {
+                throw new CarveOptionError('mapping', sprintf(
+                    'the mark "%s" cannot keep the attribute "carve": it is reserved for source metadata',
+                    $name,
+                ), below: $path);
+            }
             if (preg_match('/^(?:id|class)$/iD', $attribute) === 1) {
                 throw new CarveOptionError('mapping', sprintf(
                     'the %s "%s" cannot keep the attribute "%s": '
