@@ -10,6 +10,22 @@ use PHPUnit\Framework\TestCase;
 
 final class EmptyAdjacentCodeLoss8210Test extends TestCase
 {
+    public function testRepeatedAttributeSpellingDoesNotPreserveFirstAttribute(): void
+    {
+        $this->check(
+            [
+                ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['c']]],
+                ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['c']]],
+            ],
+            "``{.c}``{.c}\n",
+            [
+                ['field-unspellable', '/children/0/children/0/attrs'],
+                ['field-unspellable', '/children/0/children/0/value'],
+                ['structure-unspellable', '/children/0/children/1'],
+            ],
+        );
+    }
+
     public function testEmptyAttributedCodeLosesBothFields(): void
     {
         $this->check(
