@@ -4,147 +4,228 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import;
 
-use WeakMap;
-
 /**
- * Read the Google Docs clipboard carrier and effective span styles before generic HTML mapping (C2-M-102).
+ * Read Google Docs effective font styles before generic HTML mapping (C2-M-102).
  *
  * @internal
  */
 final class GoogleDocsPaste
 {
     /**
-     * @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, bool>
+     * @var list<string>
      */
-    private WeakMap $normalOverrides;
+    private const TABLE_BOUNDARIES = ['tbody', 'thead', 'tfoot', 'tr', 'td', 'th', 'colgroup', 'col'];
 
     private readonly PasteStyles $styles;
 
     public function __construct()
     {
-        $this->normalOverrides = new WeakMap();
         $this->styles = new PasteStyles();
     }
 
     public function apply(HtmlNode $root): void
     {
-        $this->visit($root);
-    }
-
-    private function visit(HtmlNode $parent): void
-    {
-        $output = [];
-        foreach ($parent->children as $child) {
-            if (!$child->isElement()) {
-                $output[] = $child;
-
-                continue;
-            }
-            $this->visit($child);
-            $id = $child->attr('id');
-            if ($child->name === 'b' && $id !== null && str_starts_with($id, 'docs-internal-guid-')) {
-                array_push($output, ...$child->children);
-            } elseif ($child->name === 'span') {
-                array_push($output, ...$this->span($child));
-            } else {
-                $output[] = $child;
-            }
-        }
-        $this->replaceChildren($parent, $output);
+        $this->replaceChildren($root, $this->finish($this->children($root, new GoogleDocsStyleState())));
     }
 
     /**
-     * @return array<\MarkupCarve\Carve\Import\HtmlNode>
+     * @return array<\MarkupCarve\Carve\Import\GoogleDocsRun>
      */
-    private function span(HtmlNode $node): array
+    private function children(HtmlNode $parent, GoogleDocsStyleState $state): array
+    {
+        $runs = [];
+        foreach ($parent->children as $child) {
+            array_push($runs, ...$this->node($child, $state));
+        }
+
+        return $runs;
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\Import\GoogleDocsRun>
+     */
+    private function node(HtmlNode $node, GoogleDocsStyleState $inherited): array
+    {
+        if (!$node->isElement()) {
+            return [new GoogleDocsRun($node, $inherited->bold, $inherited->italic)];
+        }
+        if ($node->name === 'b' && str_starts_with($node->attr('id') ?? '', 'docs-internal-guid-')) {
+            return $this->children($node, $inherited);
+        }
+        $semanticBold = $node->name === 'strong' || $node->name === 'b';
+        $semanticItalic = $node->name === 'em' || $node->name === 'i';
+        $semanticSpan = $node->name === 'span' && !$inherited->bold && !$inherited->italic
+            && ($this->boldWeight(strtolower($this->styles->last($node, 'font-weight') ?? ''))
+                || strtolower($this->styles->last($node, 'font-style') ?? '') === 'italic');
+        $state = $this->style($node, new GoogleDocsStyleState(
+            $inherited->bold || $semanticBold,
+            $inherited->italic || $semanticItalic,
+            $inherited->unmappedWeight,
+            $inherited->unmappedStyle,
+        ));
+        if (Elements::isBlock($node) || in_array($node->name, self::TABLE_BOUNDARIES, true)) {
+            $this->replaceChildren($node, $this->finish($this->children($node, $state)));
+
+            return [new GoogleDocsRun($node, false, false)];
+        }
+        if ($semanticBold || $semanticItalic) {
+            $parent = $node->parent;
+            if (
+                $node->name === 'strong' && $parent !== null && $parent->name === 'span'
+                && preg_match('/^(mention|tag)(?:\\s|$)/', $parent->attr('class') ?? '') === 1
+            ) {
+                return $this->inline($node, $state, $inherited, false);
+            }
+            if ($node->attrs === []) {
+                return $this->children($node, $state);
+            }
+        }
+        if ($node->name === 'span' && $node->attrs === []) {
+            return $this->children($node, $state);
+        }
+
+        return $this->inline($node, $state, $inherited, $semanticSpan);
+    }
+
+    private function style(HtmlNode $node, GoogleDocsStyleState $inherited): GoogleDocsStyleState
     {
         $weight = strtolower($this->styles->last($node, 'font-weight') ?? '');
-        $italic = strtolower($this->styles->last($node, 'font-style') ?? '') === 'italic';
-        $bold = $weight === 'bold' || (ctype_digit($weight) && (int)$weight >= 600);
-        if (!$bold && !$italic) {
-            return [$node];
+        $fontStyle = strtolower($this->styles->last($node, 'font-style') ?? '');
+        $fontShorthand = $this->styles->last($node, 'font') !== null;
+        if ($node->name !== 'span') {
+            return new GoogleDocsStyleState(
+                $inherited->bold,
+                $inherited->italic,
+                $inherited->unmappedWeight || $weight !== '' || $fontShorthand,
+                $inherited->unmappedStyle || $fontStyle !== '' || $fontShorthand,
+            );
         }
-        if ($this->normalWeight($weight)) {
-            $this->normalOverrides[$node] = true;
-        }
-        $this->styles->filter($node, static fn (string $key): bool => $key === 'font-weight' || $key === 'font-style');
-        $parts = $bold ? $this->splitBold($node, $italic) : null;
-        if ($parts !== null) {
-            if ($node->attrs === []) {
-                return $parts;
-            }
-            $this->replaceChildren($node, $parts);
+        $bold = $this->boldWeight($weight) ? true : ($this->normalWeight($weight) ? false : $inherited->bold);
+        $italic = $fontStyle === 'italic' ? true : ($fontStyle === 'normal' ? false : $inherited->italic);
+        $unmappedWeight = $inherited->unmappedWeight || $fontShorthand
+            || ($weight !== '' && !$this->boldWeight($weight) && !$this->normalWeight($weight));
+        $unmappedStyle = $inherited->unmappedStyle || $fontShorthand
+            || ($fontStyle !== '' && $fontStyle !== 'italic' && $fontStyle !== 'normal');
+        $consumeWeight = !$unmappedWeight && ($this->boldWeight($weight) || $this->normalWeight($weight));
+        $consumeStyle = !$unmappedStyle && ($fontStyle === 'italic' || $fontStyle === 'normal');
+        $this->styles->filter($node, static fn (string $key): bool => ($key === 'font-weight' && $consumeWeight)
+            || ($key === 'font-style' && $consumeStyle));
 
-            return [$node];
-        }
-        $node->name = $bold ? 'strong' : 'em';
-        if ($bold && $italic) {
-            $inner = new HtmlNode(HtmlNode::ELEMENT, 'em');
-            $this->replaceChildren($inner, $node->children);
-            $this->replaceChildren($node, [$inner]);
-        }
-
-        return [$node];
+        return new GoogleDocsStyleState(
+            $bold,
+            $italic,
+            $unmappedWeight,
+            $unmappedStyle,
+        );
     }
 
     /**
-     * @return array<\MarkupCarve\Carve\Import\HtmlNode>|null
+     * @return array<\MarkupCarve\Carve\Import\GoogleDocsRun>
      */
-    private function splitBold(HtmlNode $node, bool $italic): ?array
+    private function inline(
+        HtmlNode $node,
+        GoogleDocsStyleState $state,
+        GoogleDocsStyleState $inherited,
+        bool $semanticSpan,
+    ): array {
+        $runs = $this->children($node, $state);
+        if ($runs === []) {
+            return [new GoogleDocsRun($node, $state->bold, $state->italic)];
+        }
+        $first = $runs[0];
+        $uniform = true;
+        foreach ($runs as $run) {
+            $uniform = $uniform && $run->bold === $first->bold && $run->italic === $first->italic;
+        }
+        if (!$uniform) {
+            if (in_array($node->name, ['strong', 'b', 'em', 'i'], true)) {
+                $node->name = 'span';
+            }
+            $this->replaceChildren($node, $this->finish($runs));
+
+            return [new GoogleDocsRun($node, false, false)];
+        }
+        $this->replaceChildren($node, array_map(static fn (GoogleDocsRun $run): HtmlNode => $run->node, $runs));
+        if (in_array($node->name, ['strong', 'b', 'em', 'i'], true)) {
+            if (
+                ($first->bold === false && in_array($node->name, ['strong', 'b'], true))
+                || ($first->italic === false && in_array($node->name, ['em', 'i'], true))
+            ) {
+                $node->name = 'span';
+
+                return [new GoogleDocsRun($node, $first->bold, $first->italic)];
+            }
+
+            return [
+                new GoogleDocsRun(
+                    $node,
+                    $first->bold && !in_array($node->name, ['strong', 'b'], true),
+                    $first->italic && !in_array($node->name, ['em', 'i'], true),
+                ),
+            ];
+        }
+        if ($semanticSpan && ($first->bold || $first->italic)) {
+            $node->name = $first->bold ? 'strong' : 'em';
+            if ($first->bold && $first->italic) {
+                $this->replaceChildren($node, [$this->element('em', $node->children)]);
+            }
+
+            return [new GoogleDocsRun($node, false, false)];
+        }
+        if ($node->name === 'a' && (($first->bold && !$inherited->bold) || ($first->italic && !$inherited->italic))) {
+            $this->replaceChildren($node, $this->finish($runs));
+
+            return [new GoogleDocsRun($node, false, false)];
+        }
+
+        return [new GoogleDocsRun($node, $first->bold, $first->italic)];
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Import\GoogleDocsRun> $runs
+     *
+     * @return array<\MarkupCarve\Carve\Import\HtmlNode>
+     */
+    private function finish(array $runs): array
     {
-        $hasNormal = false;
-        foreach ($node->children as $child) {
-            $hasNormal = $hasNormal || $this->isNormalChild($child);
-        }
-        if (!$hasNormal) {
-            return null;
-        }
         $output = [];
         $pending = [];
-        foreach ($node->children as $child) {
-            if (!$this->isNormalChild($child)) {
-                $pending[] = $child;
-
-                continue;
+        $bold = false;
+        $italic = false;
+        foreach ($runs as $run) {
+            if ($pending !== [] && ($run->bold !== $bold || $run->italic !== $italic)) {
+                array_push($output, ...$this->wrap($pending, $bold, $italic));
+                $pending = [];
             }
-            $this->flushBold($output, $pending, $italic);
-            $this->styles->filter($child, static fn (string $key): bool => $key === 'font-weight');
-            $normal = $child->name === 'span' && $child->attrs === [] ? $child->children : [$child];
-            if ($italic) {
-                $output[] = $this->element('em', $normal);
-            } else {
-                array_push($output, ...$normal);
-            }
+            $bold = $run->bold;
+            $italic = $run->italic;
+            $pending[] = $run->node;
         }
-        $this->flushBold($output, $pending, $italic);
+        array_push($output, ...$this->wrap($pending, $bold, $italic));
 
         return $output;
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $output
-     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $pending
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $children
      * @param bool $italic
+     * @param bool $bold
+     *
+     * @return array<\MarkupCarve\Carve\Import\HtmlNode>
      */
-    private function flushBold(array &$output, array &$pending, bool $italic): void
+    private function wrap(array $children, bool $bold, bool $italic): array
     {
-        if ($pending === []) {
-            return;
+        if ($children === []) {
+            return [];
         }
-        $output[] = $this->element('strong', $italic ? [$this->element('em', $pending)] : $pending);
-        $pending = [];
+        $inner = $italic ? [$this->element('em', $children)] : $children;
+
+        return $bold ? [$this->element('strong', $inner)] : $inner;
     }
 
-    private function isNormalChild(HtmlNode $child): bool
+    private function boldWeight(string $weight): bool
     {
-        if (!$child->isElement()) {
-            return false;
-        }
-        if (isset($this->normalOverrides[$child])) {
-            return true;
-        }
-
-        return $child->name === 'span' && $this->normalWeight(strtolower($this->styles->last($child, 'font-weight') ?? ''));
+        return $weight === 'bold' || ($weight !== '' && ctype_digit($weight) && (int)$weight >= 600);
     }
 
     private function normalWeight(string $weight): bool
