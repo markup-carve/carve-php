@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\LineOptions;
 
+/** @internal */
 final readonly class FenceLineOptions
 {
     private function __construct(

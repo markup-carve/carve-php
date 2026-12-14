@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\LineOptions\FenceLineOptions;
 
+/** @internal */
 final class FenceLineOptionsFix
 {
     /**
