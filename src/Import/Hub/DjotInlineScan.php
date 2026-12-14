@@ -225,20 +225,30 @@ trait DjotInlineScan
         $lines = explode("\n", $content);
         $joins = [];
         $consumed = [];
+        $tableAnchor = false;
         for ($at = count($lines) - 2; $at >= 0; $at--) {
             $markerForm = $this->codeBoundaryMarker($lines[$at]);
             if ($markerForm === null || isset($consumed[$at])) {
-                continue;
-            }
-            if ($markerForm === 'spaced') {
-                $joins[$at] = true;
+                $tableAnchor = false;
 
                 continue;
             }
+            if ($markerForm === 'star-spaced' || $markerForm === 'table-spaced') {
+                if ($markerForm === 'table-spaced' && $tableAnchor && $at > 0) {
+                    $joins[$at - 1] = true;
+                }
+                $joins[$at] = true;
+                if ($markerForm === 'star-spaced') {
+                    $tableAnchor = false;
+                }
+
+                continue;
+            }
+            $tableAnchor = $markerForm === 'table';
             if ($at > 0 && $lines[$at - 1] !== '') {
                 $joins[$at - 1] = true;
                 $previous = $this->codeBoundaryMarker($lines[$at - 1]);
-                if ($previous !== null && ($markerForm !== 'table' || $previous !== 'table')) {
+                if ($previous !== null && ($markerForm !== 'table' || !str_starts_with($previous, 'table'))) {
                     $consumed[$at - 1] = true;
                 }
             } elseif ($at > 0) {
@@ -259,7 +269,7 @@ trait DjotInlineScan
     private function codeBoundaryMarker(string $line): ?string
     {
         if (preg_match('/\A\*{3,}[ \t]+\r?\z/u', $line) === 1) {
-            return 'spaced';
+            return 'star-spaced';
         }
         if (preg_match('/\A\*{3,}\r?\z/u', $line) === 1) {
             return 'star';
@@ -269,7 +279,7 @@ trait DjotInlineScan
             return null;
         }
         if ($spaced) {
-            return 'spaced';
+            return 'table-spaced';
         }
         $pipe = strrpos($line, '|');
         $slashes = 0;
