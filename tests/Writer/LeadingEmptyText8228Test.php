@@ -37,4 +37,52 @@ final class LeadingEmptyText8228Test extends TestCase
             array_map(static fn ($entry): string => $entry->code->value . ' ' . $entry->path, $result->diagnostics),
         );
     }
+
+    public function testAnEmptyHeadingStillReportsItsWrapper(): void
+    {
+        $result = Writer::writeBlocksWithDiagnostics([
+            ['type' => 'heading', 'level' => 2, 'children' => [['type' => 'text', 'value' => '']]],
+        ]);
+
+        self::assertSame("\n", $result->source);
+        self::assertSame(
+            ['structure-unspellable /children/0'],
+            array_map(static fn ($entry): string => $entry->code->value . ' ' . $entry->path, $result->diagnostics),
+        );
+    }
+
+    public function testAnAttributedEmptyParagraphStillReportsItsWrapper(): void
+    {
+        $result = Writer::writeBlocksWithDiagnostics([
+            ['type' => 'paragraph', 'attrs' => ['id' => 'a'], 'children' => [['type' => 'text', 'value' => '']]],
+        ]);
+
+        self::assertSame("\n", $result->source);
+        self::assertSame(
+            ['structure-unspellable /children/0'],
+            array_map(static fn ($entry): string => $entry->code->value . ' ' . $entry->path, $result->diagnostics),
+        );
+    }
+
+    public function testTheEmptyTextInsideAQuoteKeepsItsReadbackFieldLoss(): void
+    {
+        $result = Writer::writeBlocksWithDiagnostics([
+            [
+                'type' => 'block_quote',
+                'children' => [
+                    ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => '']]],
+                    ['type' => 'paragraph', 'children' => [['type' => 'code', 'value' => 'x']]],
+                ],
+            ],
+        ]);
+
+        self::assertSame(">\n>\n> `x`\n", $result->source);
+        self::assertSame(
+            [
+                'field-unspellable /children/0/children/0/children/0/value',
+                'structure-unspellable /children/0/children/1/children/0',
+            ],
+            array_map(static fn ($entry): string => $entry->code->value . ' ' . $entry->path, $result->diagnostics),
+        );
+    }
 }

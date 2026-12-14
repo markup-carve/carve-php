@@ -544,7 +544,7 @@ trait WriteLossAudit
         $kept = $this->keptChildren($expected, $path, $lost);
         // A paragraph absent only because its last supplied child was lost
         // has no second loss at the wrapper (C2-W-124).
-        if ($read === null && $name === 'paragraph' && $kept === [] && isset($below[$path])) {
+        if ($read === null && $name === 'paragraph' && ($this->soleEmptyText($expected) || ($kept === [] && isset($below[$path])))) {
             return;
         }
         $pruned = $this->pruned($expected, $kept);
@@ -577,6 +577,13 @@ trait WriteLossAudit
             return;
         }
         $this->unreadChildren($kept, $readChildren, $lost, $below, $w, $detectExtra);
+    }
+
+    private function soleEmptyText(Node $node): bool
+    {
+        $children = $this->nodeRead->childList($node);
+
+        return count($children) === 1 && $children[0] instanceof Text && $children[0]->value === '';
     }
 
     /**

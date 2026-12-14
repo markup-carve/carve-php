@@ -106,13 +106,16 @@ trait BlocksRules3
         $children = $read->childList($node);
         $type = Kinds::name($node);
         // C2-W-151: content of only spaces and tabs that end its line is dropped, which leaves the leaf empty.
-        $emptyText = count($children) === 1 && $children[0] instanceof ReadonlyText && $children[0]->value === '';
+        $emptyText = $node instanceof Paragraph && $node->attrs === null && $node->caption === null
+            && $node->id === null && $node->role === null && $node->metadata === null
+            && $node->lang === null && $node->dir === null
+            && count($children) === 1 && $children[0] instanceof ReadonlyText && $children[0]->value === '';
         if ($this->onlyBlankText($children) && !$emptyText) {
             $this->w->lose($path, $type, null);
 
             return null;
         }
-        if ($emptyText) {
+        if ($emptyText && $this->blockDepth === 1) {
             $this->w->lose($path . '/children/0', 'text', null);
         }
         // C2-B-236: a snippet value keeps the blanks behind the marker's one space.
