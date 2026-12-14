@@ -14,7 +14,7 @@ use MarkupCarve\Carve\Ast\Node\Admonition;
 trait TypedDiffIdContext
 {
     /**
-     * @var array<int|string, string>
+     * @var array<int, string>
      */
     private array $diffTitleIds = [];
 
@@ -24,7 +24,7 @@ trait TypedDiffIdContext
     }
 
     /**
-     * @param array<int|string, string> $ids
+     * @param array<int, string> $ids
      */
     public function diffTitleIds(array $ids): void
     {

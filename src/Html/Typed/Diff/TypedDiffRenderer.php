@@ -66,7 +66,7 @@ final class TypedDiffRenderer
     private array $inner = [];
 
     /**
-     * @var array<int|string, string>
+     * @var array<int, string>
      */
     private array $oldIds = [];
 
@@ -129,12 +129,12 @@ final class TypedDiffRenderer
         $this->documentHtml($this->oldHtml, $this->old, $this->oldTargets);
         $ids = [];
         foreach ($admonitions as $node) {
+            if (!$node instanceof Admonition) {
+                continue;
+            }
             $id = $this->oldHtml->diffTitleId($node);
             if ($id !== null) {
                 $ids[spl_object_id($node)] = $id;
-                if ($node->pos !== null) {
-                    $ids['pos:' . $node->pos->startOffset] = $id;
-                }
             }
         }
         $this->oldHtml->diffTitleIds($ids);
