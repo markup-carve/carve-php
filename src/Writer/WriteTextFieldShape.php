@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
@@ -92,15 +93,35 @@ trait WriteTextFieldShape
         while ($pending !== []) {
             [$parent, $path] = array_pop($pending);
             $children = $this->nodeRead->childList($parent);
+            foreach ($children as $at => $child) {
+                $pending[] = [$child, $path . '/children/' . $at];
+            }
             $codes = array_filter($children, static fn (Node $child): bool => $child instanceof Code);
-            if (count($codes) >= 2 && $this->hasEmptyCode($codes) && $this->simpleCodeRun($children)) {
+            if (count($codes) >= 2 && $this->hasEmptyCode($codes)) {
                 $readParent = $this->alignedCodeParent($tree, $read, $path);
                 if ($readParent !== null) {
-                    $readCodes = array_values(array_filter(
-                        $this->nodeRead->childList($readParent),
-                        static fn (Node $child): bool => $child instanceof Code,
-                    ));
-                    $this->reconcileCodeParent($codes, $readCodes, $path, $template, $replaced, $added);
+                    $readChildren = $this->nodeRead->childList($readParent);
+                    if ($this->absorbedCodeText($children, $readChildren, $path, $template, $replaced, $added)) {
+                        continue;
+                    }
+                    if (!$this->simpleCodeRun($children)) {
+                        continue;
+                    }
+                    $breaks = count(array_filter($children, static fn (Node $node): bool => $node instanceof HardBreak));
+                    $readBreaks = count(array_filter($readChildren, static fn (Node $node): bool => $node instanceof HardBreak));
+                    $splitBreaks = $breaks > 0 && $breaks === $readBreaks;
+                    $readSegments = $this->codeSegments($readChildren, $splitBreaks, false);
+                    foreach ($this->codeSegments($children, $splitBreaks, true) as $at => $segment) {
+                        $this->reconcileCodeParent(
+                            $segment,
+                            array_values($readSegments[$at] ?? []),
+                            $path,
+                            $template,
+                            $replaced,
+                            $added,
+                            $splitBreaks,
+                        );
+                    }
                     foreach ($children as $at => $child) {
                         if ($child instanceof Text && $child->value === '') {
                             $replaced[$path . '/children/' . $at] = true;
@@ -108,9 +129,6 @@ trait WriteTextFieldShape
                         }
                     }
                 }
-            }
-            foreach ($children as $at => $child) {
-                $pending[] = [$child, $path . '/children/' . $at];
             }
         }
         if ($replaced === []) {
@@ -236,12 +254,82 @@ trait WriteTextFieldShape
     }
 
     /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param bool $textAnchors
+     * @param bool $hardBreaks
+     *
+     * @return list<array<int, \MarkupCarve\Carve\Ast\Node\Code>>
+     */
+    private function codeSegments(array $children, bool $hardBreaks, bool $textAnchors): array
+    {
+        $segments = [[]];
+        foreach ($children as $at => $child) {
+            if ($hardBreaks && $child instanceof HardBreak || $textAnchors && $child instanceof Text && $child->value !== '') {
+                $segments[] = [];
+            } elseif ($child instanceof Code) {
+                $segments[array_key_last($segments)][$at] = $child;
+            }
+        }
+
+        return $segments;
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $read
+     * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $template
+     * @param string $path
+     * @param array<string, bool> $replaced
+     * @param list<\MarkupCarve\Carve\Diagnostics\Diagnostic> $added
+     */
+    private function absorbedCodeText(
+        array $children,
+        array $read,
+        string $path,
+        Diagnostic $template,
+        array &$replaced,
+        array &$added,
+    ): bool {
+        $codes = array_filter($children, static fn (Node $node): bool => $node instanceof Code);
+        $texts = array_filter($children, static fn (Node $node): bool => $node instanceof Text && $node->value !== '');
+        $readCodes = array_values(array_filter($read, static fn (Node $node): bool => $node instanceof Code));
+        if (
+            count($codes) < 2 || $texts === [] || count($readCodes) !== 1
+            || count($codes) + count(array_filter($children, static fn (Node $node): bool => $node instanceof Text)) !== count($children)
+            || count($read) !== 1 || $readCodes[0]->attrs !== null
+            || array_filter($codes, static fn (Code $node): bool => $node->value !== '') !== []
+            || $readCodes[0]->value !== implode('', array_map(static fn (Text $node): string => $node->value, $texts))
+        ) {
+            return false;
+        }
+        $first = true;
+        foreach ($codes as $at => $code) {
+            $replaced[$path . '/children/' . $at] = true;
+            $added[] = $this->codeLoss($template, $path, $at, $first ? 'value' : null);
+            if ($first && $code->attrs !== null) {
+                $added[] = $this->codeLoss($template, $path, $at, 'attrs');
+            }
+            $first = false;
+        }
+        foreach ($children as $at => $node) {
+            if (!$node instanceof Text) {
+                continue;
+            }
+            $replaced[$path . '/children/' . $at] = true;
+            $added[] = $this->emptyTextLoss($template, $path, $at);
+        }
+
+        return true;
+    }
+
+    /**
      * @param array<int, \MarkupCarve\Carve\Ast\Node\Code> $codes
      * @param list<\MarkupCarve\Carve\Ast\Node\Code> $readCodes
      * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $template
      * @param string $parent
      * @param array<string, bool> $replaced
      * @param list<\MarkupCarve\Carve\Diagnostics\Diagnostic> $added
+     * @param bool $reportGainedAttrs
      */
     private function reconcileCodeParent(
         array $codes,
@@ -250,6 +338,7 @@ trait WriteTextFieldShape
         Diagnostic $template,
         array &$replaced,
         array &$added,
+        bool $reportGainedAttrs,
     ): void {
         $codes = array_map(static fn (int $at, Code $node) => [$at, $node], array_keys($codes), array_values($codes));
         $count = count($codes);
@@ -263,6 +352,9 @@ trait WriteTextFieldShape
                 $added[] = $this->codeLoss($template, $parent, $codes[$cursor][0], null);
             }
             [$at, $original] = $codes[$target];
+            if ($reportGainedAttrs && $original->attrs === null && $actual->attrs !== null) {
+                $added[] = $this->codeLoss($template, $parent, $at, null);
+            }
             if (
                 $original->attrs !== null && ($original->attrs != $actual->attrs
                 || ($original->value === '' && $original->value !== $actual->value && $this->laterCodeHasAttrsIn($codes, $target)))
