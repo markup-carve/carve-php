@@ -101,10 +101,11 @@ trait InlineRules5
     {
         $prefix = '';
         // C2-W-125 case six: a name character behind a mention or a tag would lengthen its name. Stage B group writes
-        // leave this candidate bare so the ordered repair can choose the escape from its read-back.
+        // leave an underscore bare so the ordered repair can choose the escape from its read-back. Hyphen and dot
+        // stay in the local candidate: their name-boundary repair also participates in the block-level bulk choice.
         if (
-            !$this->w->text->group->active()
-            && $before instanceof Node && $this->read->isAny($before, self::KINDS_MENTION_TAG) && $value !== ''
+            $before instanceof Node && $this->read->isAny($before, self::KINDS_MENTION_TAG) && $value !== ''
+            && ($value[0] !== '_' || !$this->w->text->group->active())
             && str_contains('_-.', $value[0])
                 && self::lengthens($this->read->string($before, $before instanceof Tag ? 'name' : 'target') ?? '', $value)
         ) {
