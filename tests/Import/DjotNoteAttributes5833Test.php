@@ -47,6 +47,8 @@ final class DjotNoteAttributes5833Test extends TestCase
             'a multi-line block' => ["{.a\n .b}\n[^n]: note\n\nx[^n]\n", [$at(0, 3)]],
             'a comment block before an id' => ["x[^n]\n\n{%c%}\n{#i}\n[^n]: y\n", [$at(13, 17)]],
             'a comment block only' => ["{%c%}\n[^n]: y\n\nx[^n]\n", []],
+            'an empty class group only' => ["{.}\n[^n]: y\n\nx[^n]\n", []],
+            'an empty class group after a real loss' => ["{.a}\n[^a]: alpha\n\n{.}\n[^b]: beta\n", [$at(0, 4)]],
             'a class with a comment' => ["{.a %c%}\n[^n]: y\n\nx[^n]\n", [$at(0, 8)]],
             'two brace groups on a line' => ["x[^n]\n\n# h\n{%x%}{.y}\n{.a %c%}\n[^n]: y\n", [$at(21, 29)]],
             'an unclosed comment to the brace' => ["{.b}\n{.a %c}\n[^n]: y\n\nx[^n]\n", [$at(0, 4), $at(5, 12)]],

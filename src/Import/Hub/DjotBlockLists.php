@@ -539,6 +539,10 @@ trait DjotBlockLists
     private function readOddKeys(array $run): ?int
     {
         $group = implode(' ', $run);
+        // djot.js consumes a class with no name; the library emits it as text.
+        if (preg_match('/^\{\.\}[ \t]*$/', $group) === 1) {
+            return count($run);
+        }
         $spelled = DjotAttributeOpener::spellIds($group);
         $odd = $spelled !== $group || preg_match('/^\{\s*[0-9_:-]/', implode("\n", array_slice($run, 0, 2))) === 1;
         if (!$odd || !DjotAttributeOpener::closes($run)) {
@@ -679,7 +683,7 @@ trait DjotBlockLists
         if ($text === '' || IndentationHelper::isBlankLine($line) || ($text[0] === '{' && $text !== $line)) {
             return;
         }
-        if (str_starts_with($text, '{%') && DjotNoteAttributes::commentOnly(rtrim($text))) {
+        if (str_starts_with($text, '{%') && DjotNoteAttributes::setsNothing(rtrim($text))) {
             return;
         }
         $this->settleGroups(true);
