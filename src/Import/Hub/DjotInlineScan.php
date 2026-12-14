@@ -268,12 +268,15 @@ trait DjotInlineScan
         if (!$spaced && preg_match('/\A\|[^\r\n]*\|\r?\z/u', $line) !== 1) {
             return null;
         }
+        if ($spaced) {
+            return 'spaced';
+        }
         $pipe = strrpos($line, '|');
         $slashes = 0;
         for ($at = $pipe - 1; $at >= 0 && $line[$at] === '\\'; $at--) {
             $slashes++;
         }
 
-        return $slashes % 2 === 0 ? ($spaced ? 'spaced' : 'table') : null;
+        return $slashes % 2 === 0 ? 'table' : null;
     }
 }

@@ -33,6 +33,7 @@ final class DjotCodeLines7442Test extends TestCase
             'empty last code line joins after table row' => ["`\n| x |\n`\n", "`\n| x | `\n"],
             'spaced star row joins after itself' => ["`a\n*** \nb`\n", "`a\n***  b`\n"],
             'spaced table row joins after itself' => ["`a\n| x | \nb`\n", "`a\n| x |  b`\n"],
+            'spaced pipe row joins after an escaped pipe' => ["`a\n|x\\| \nb`\n", "`a\n|x\\|  b`\n"],
         ];
     }
 
