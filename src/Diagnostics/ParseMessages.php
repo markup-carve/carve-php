@@ -171,7 +171,8 @@ final class ParseMessages
         $run = self::run($s, $start);
         $lineEnd = self::lineEnd($s, $start);
         $afterRun = $start + strlen($run);
-        if ($code && (new FenceLineOptionsParser())->parse(substr($s, $from, $lineEnd - $from)) !== null) {
+        if ($code && !str_contains(substr($s, $afterRun, $from - $afterRun), "\t")
+            && (new FenceLineOptionsParser())->parse(substr($s, $from, $lineEnd - $from)) !== null) {
             return Message::fill('fence-title-syntax', [], 7);
         }
 

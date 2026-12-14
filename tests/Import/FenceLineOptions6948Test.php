@@ -68,4 +68,16 @@ final class FenceLineOptions6948Test extends TestCase
         }
         self::assertSame(1000, $checked);
     }
+
+    public function testFixKeepsTaskItemTitleAndValidWhitespaceDiagnostic(): void
+    {
+        $task = "- [ ] ```js {1}\n      a\n      ```\n";
+        self::assertSame("- [ ] {data-highlight=1}\n      ```js\n      a\n      ```\n", Fixer::fix($task, []));
+        foreach (['"hi"', '[foo]'] as $suffix) {
+            $input = "```js $suffix {1}\na\n```\n";
+            self::assertSame("{data-highlight=1}\n```js $suffix\na\n```\n", Fixer::fix($input, []));
+        }
+        $tab = "```js\t{1}\na\n```\n";
+        self::assertSame($tab, Fixer::fix($tab, []));
+    }
 }

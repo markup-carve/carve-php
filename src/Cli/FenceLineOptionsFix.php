@@ -30,7 +30,7 @@ final class FenceLineOptionsFix
         $lineStart = strrpos(substr($source, 0, $range->startOffset), "\n");
         $lineStart = $lineStart === false ? 0 : $lineStart + 1;
         $head = substr($source, $lineStart, $range->startOffset - $lineStart);
-        if (preg_match('/^(.*?)(?:`{3,}|~{3,}) ?[A-Za-z0-9_+.-]+ ?$/', $head, $match) !== 1) {
+        if (preg_match('/^(.*?)(?:`{3,}|~{3,}) ?[A-Za-z0-9_+.-]+(?: ?"[^"\r\n]*")?(?: ?\[[^\]\r\n]*\])? ?$/', $head, $match) !== 1) {
             return null;
         }
         $prefix = $match[1];
@@ -95,6 +95,10 @@ final class FenceLineOptionsFix
             if ($char === '>' && ($prefix[$at + 1] ?? '') === ' ') {
                 $out .= '> ';
                 $at += 2;
+            } elseif (str_contains('-+*', $char) && preg_match('/^[-+*] \[[ xX]\] /', substr($prefix, $at), $task) === 1) {
+                $out .= str_repeat(' ', strlen($task[0]));
+                $at += strlen($task[0]);
+                $changed = true;
             } elseif (str_contains('-+*', $char) && ($prefix[$at + 1] ?? '') === ' ') {
                 $out .= '  ';
                 $at += 2;
