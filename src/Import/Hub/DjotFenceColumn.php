@@ -208,9 +208,9 @@ final class DjotFenceColumn
         $lastSource = $source($last);
         $final = $this->sourceLines[$lastSource] ?? null;
         $opener = $this->sourceLines[$source($start)] ?? '';
-        $container = preg_match('/\A[ \t]*(?:>|[-+*][ \t]+|[0-9]+[.)][ \t]+)/', $opener) === 1;
+        $container = preg_match('/\A[ \t]*(?:>[ \t]*|[-+*][ \t]+|[0-9]+[.)][ \t]+)+[`~]{3}/', $opener) === 1;
         if (
-            $container && $tail === '' && $final !== null
+            $container && $tail === '' && $final !== null && $lastSource >= count($this->sourceLines) - 2
             && preg_match($blank, $final) === 1 && str_ends_with($content, "\n\n")
         ) {
             $content = substr($content, 0, -1);
