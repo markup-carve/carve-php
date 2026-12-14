@@ -142,7 +142,9 @@ final class LayoutBuilder
      */
     private function entry(Node $node, string $path, ?array $blanks, int $quotes): void
     {
-        if ($blanks === null && $node->layout === [] && !isset(SourceFacts::MEASURED[$node->type])) {
+        $facts = $node->layout;
+        unset($facts['parsedSource'], $facts['spanSource']);
+        if ($blanks === null && $facts === [] && !isset(SourceFacts::MEASURED[$node->type])) {
             return;
         }
         $cell = [];
@@ -154,7 +156,7 @@ final class LayoutBuilder
             $node->kind,
             $node->start,
             $node->end,
-            $node->layout,
+            $facts,
             $path,
             $blanks,
             $quotes,
