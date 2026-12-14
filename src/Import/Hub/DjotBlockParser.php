@@ -15,10 +15,8 @@ use Djot\Node\Block\ListBlock;
 use Djot\Node\Block\ListItem;
 use Djot\Node\Block\RawBlock;
 use Djot\Node\Document;
-use Djot\Node\Inline\EscapedText;
 use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
-use Djot\Node\Inline\Text;
 use Djot\Node\Node;
 use Djot\Parser\BlockParser;
 use Djot\Parser\ReferenceDefinition;
@@ -37,6 +35,7 @@ final class DjotBlockParser extends BlockParser
     use DjotBlockLists;
     use DjotListTightness;
     use DjotBlockDefinitions;
+    use DjotDiagnosticReferences;
 
     /**
      * The library records an anchor before the inline parser corrects an escaped space in its destination.
@@ -180,6 +179,7 @@ final class DjotBlockParser extends BlockParser
         $this->sublistLines = new DjotSublistLines($this->djotLists, $this->fencedBlockParser, $this->opensBlock);
         $this->listTip = new DjotListTip($this->djotLists, $this->fencedBlockParser);
         $this->labels = new WeakMap();
+        $this->initDiagnosticReferences();
         $this->ownClasses = new WeakMap();
         $this->notes = new WeakMap();
         $this->notePositions = [];
@@ -668,28 +668,7 @@ final class DjotBlockParser extends BlockParser
 
         $collapsed = $node->getReferenceLabel() === '';
 
-        return [$collapsed && $node instanceof Link ? $this->escapedCollapsedKey($node, $key) : $key, $collapsed];
-    }
-
-    /**
-     * The Djot library drops escapes from a collapsed label's key. Carve keeps them in the key.
-     */
-    private function escapedCollapsedKey(Link $node, string $key): string
-    {
-        $source = '';
-        $escaped = false;
-        foreach ($node->getChildren() as $child) {
-            if (!$child instanceof Text && !$child instanceof EscapedText) {
-                return $key;
-            }
-            if ($child instanceof EscapedText) {
-                $source .= '\\';
-                $escaped = true;
-            }
-            $source .= $child->getContent();
-        }
-
-        return $escaped && preg_replace('/\\\\(.)/u', '$1', $source) === $key ? $source : $key;
+        return [$collapsed && $node instanceof Link ? $this->collapsedKey($node, $key) : $key, $collapsed];
     }
 
     /**

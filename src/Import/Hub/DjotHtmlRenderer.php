@@ -366,6 +366,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
     {
         $this->carryAuthoredAlt($node);
         if ($this->parser?->hasUndefinedReference($node) !== true) {
+            $this->reportImageChildren($node);
             $node->setSource(self::encodeDestination($node->getSource()));
 
             return parent::renderImage($node);
@@ -374,6 +375,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
         $suffix = $this->parser->emptyReferenceSource($node);
         if ($suffix !== null) {
             $this->reportLoss('An unresolved Djot image reference loses its image element.');
+            $this->reportImageChildren($node);
 
             return '![' . $this->escape($node->getAlt()) . $this->escape($suffix);
         }
@@ -381,6 +383,7 @@ final class DjotHtmlRenderer extends HtmlRenderer
         if ($this->parser->referenceKey($node) !== '') {
             $this->reportLoss('An unresolved Djot image reference loses its image element.');
         }
+        $this->reportImageChildren($node);
         if ($reference !== null) {
             [$key, $collapsed] = $reference;
             if (!$collapsed && ReferenceKeys::unspellable($key)) {
@@ -394,6 +397,13 @@ final class DjotHtmlRenderer extends HtmlRenderer
 
         return '<img alt="' . $this->escapeAttribute($node->getAlt()) . '"' . $this->renderAttributesExcluding($node, ['alt'])
             . ($this->xhtml ? ' />' : '>');
+    }
+
+    private function reportImageChildren(Image $node): void
+    {
+        for ($losses = $this->parser?->unresolvedImageLinks($node) ?? 0; $losses > 0; $losses--) {
+            $this->reportLoss('An unresolved Djot reference loses its link element.');
+        }
     }
 
     /**
