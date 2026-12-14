@@ -37,6 +37,12 @@ final class FenceLineOptions6948Test extends TestCase
     {
         $list = "- ```js {1}\n  a\n  ```\n";
         self::assertSame("- {data-highlight=1}\n  ```js\n  a\n  ```\n", Fixer::fix($list, []));
+        $nested = "- > ```js {1}\n  > a\n  > ```\n";
+        self::assertSame("- > {data-highlight=1}\n  > ```js\n  > a\n  > ```\n", Fixer::fix($nested, []));
+        $priorItem = "- {x=1}\n- ```js {1}\n  a\n  ```\n";
+        self::assertSame("- {x=1}\n- {data-highlight=1}\n  ```js\n  a\n  ```\n", Fixer::fix($priorItem, []));
+        $similarClass = "{.line-numbers-extra}\n```js showLineNumbers\na\n```\n";
+        self::assertSame("{.line-numbers-extra .line-numbers}\n```js\na\n```\n", Fixer::fix($similarClass, []));
         $imported = Carve::importDocument("```language-js showLineNumbers\na\n```\n", ...Opts::import(['from' => 'markdown']));
         self::assertSame("{.line-numbers}\n```js\na\n```\n", $imported->source);
     }

@@ -36,7 +36,8 @@ final class FenceLineOptionsFix
         $priorStart = $priorStart === false ? 0 : $priorStart + 1;
         $prior = substr($source, $priorStart, max(0, $priorEnd - $priorStart));
         $attrs = new Attrs();
-        $hasPrior = str_starts_with($prior, $prefix)
+        $continuation = self::listContinuation($prefix);
+        $hasPrior = $continuation === null && str_starts_with($prior, $prefix)
             && LineShapes::attributeLine($prior, strlen($prefix), strlen($prior), $attrs);
         $existing = $hasPrior ? self::existingKeys($attrs) : [];
         $parts = $options->attributeParts($existing);
@@ -57,9 +58,8 @@ final class FenceLineOptionsFix
             return [$priorStart, $range->endOffset, $prior . $break . $opener, $entry->code->value];
         }
         $break = str_contains($source, "\r\n") ? "\r\n" : "\n";
-        if (preg_match('/^(.*?)(?:[-+*]|[0-9]+[.)]) $/', $prefix, $list) === 1) {
-            $opener = $list[1] . str_repeat(' ', strlen($prefix) - strlen($list[1]))
-                . substr($opener, strlen($prefix));
+        if ($continuation !== null) {
+            $opener = $continuation . substr($opener, strlen($prefix));
         }
 
         return [$lineStart, $range->endOffset, $prefix . '{' . implode(' ', $parts) . '}' . $break . $opener, $entry->code->value];
@@ -79,5 +79,22 @@ final class FenceLineOptionsFix
         }
 
         return $existing;
+    }
+
+    private static function listContinuation(string $prefix): ?string
+    {
+        $changed = 0;
+        $continuation = preg_replace_callback(
+            '/(^|[ >])((?:[-+*]|[0-9]+[.)]) )/',
+            /** @param array{0: string, 1: string, 2: string} $match */
+            static function (array $match): string {
+                return $match[1] . str_repeat(' ', strlen($match[2]));
+            },
+            $prefix,
+            -1,
+            $changed,
+        );
+
+        return $changed > 0 ? $continuation : null;
     }
 }
