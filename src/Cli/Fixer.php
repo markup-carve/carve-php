@@ -66,6 +66,14 @@ final class Fixer
             if ($entry->code->value === 'snippet-in-heading-id' && $entry->file === null && $entry->range !== null) {
                 $headings[$entry->range->startOffset] = true;
             }
+            if ($entry->code->value === 'fence-title-syntax') {
+                $edit = FenceLineOptionsFix::edit($source, $entry);
+                if ($edit !== null) {
+                    $edits[] = $edit;
+                }
+
+                continue;
+            }
             if ($entry->code->value === 'plus-attach' || $entry->code->value === 'deprecated-semantic-name-form') {
                 $edit = $specials->edit($entry);
                 if ($edit !== null) {

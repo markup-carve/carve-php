@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Diagnostics;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\LineOptions\FenceLineOptions;
 use MarkupCarve\Carve\Node;
 use function in_array;
 use function strlen;
@@ -170,6 +171,10 @@ final class ParseMessages
         $run = self::run($s, $start);
         $lineEnd = self::lineEnd($s, $start);
         $afterRun = $start + strlen($run);
+        if ($code && FenceLineOptions::parse(substr($s, $from, $lineEnd - $from)) !== null) {
+            return Message::fill('fence-title-syntax', [], 7);
+        }
+
         $before = $from > $afterRun ? substr($s, $afterRun, $from - $afterRun) : '';
         $type = self::word(ltrim($before, " \t"));
         $rest = trim(substr($s, max($from, $afterRun), $lineEnd - max($from, $afterRun)), " \t\r");
