@@ -27,7 +27,7 @@ Writer options: `normalize` (ignore the layout record), `alignTables` (pad pipe 
 (`ImportFormat::Html`, `Markdown`, `Gfm` or `Djot`), `rawHtml` (HTML only: keep raw HTML nodes), `adapter` (HTML only: the editor
 that wrote the HTML, `generic` by default; `word` and `google-docs` read exported notes as footnotes, C2-M-102; every
 adapter reads a Tiptap task item, the box in a leading `<label>`, `data-checked` and `data-type`, as a task),
-`PhpImport(alignmentClasses: ['center' => 'text-center'])` (HTML only: map `left`, `center` and `right` CSS `text-align` values outside table cells to one caller-chosen class; existing classes remain; styles with CSS strings, escapes, comments or nested components stay authored),
+`PhpImport(alignmentClasses: ['center' => 'text-center'])` (HTML only, C2-M-121: map effective `left`, `center` or `right` text alignment on paragraphs, divs and headings to a class. A mapped value consumes its `align` attribute or all `text-align` declarations, keeps other style declarations, and appends the class after authored classes. The empty default keeps ordinary import; table-cell alignment stays structural),
 `strictLosses`, `allowLosses` and `maxLosses`, `maxNodes` and `maxDepth` (HTML only: the element and nesting budgets, past
 which the import throws `ImportLimitError` naming the option and its `limit`, C2-M-114), and `labels` (an `Option\Labels`, the labels used to render generated accessible names: the 15 core labels are named
 arguments, `new Labels(footnoteBacklink: 'Zurück')`, and extension labels go in `extensions` under a qualified

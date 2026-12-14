@@ -67,68 +67,99 @@ final class HtmlAlignmentClasses
         $out = [];
         foreach ($classes as $alignment => $class) {
             if (
-                !is_string($alignment) || !in_array(strtolower($alignment), ['left', 'center', 'right'], true)
-                || !is_string($class) || preg_match('/^[^\s\p{Cc}]+$/uD', $class) !== 1
+                !is_string($alignment) || !in_array($alignment, ['left', 'center', 'right'], true)
+                || !is_string($class) || preg_match('/^[A-Za-z0-9_-]+$/D', $class) !== 1
             ) {
                 throw new CarveOptionError('alignmentClasses', 'expected left, center or right mapped to one class name');
             }
-            $out[strtolower($alignment)] = $class;
+            $out[$alignment] = $class;
         }
 
         $this->classes = $out;
     }
 
     /**
-     * Map the effective inline declaration, honoring CSS priority and order. Unknown values retain the authored style.
+     * C2-M-121: map a supported effective alignment and retain other style declarations.
+     *
+     * @return array{className: string, restStyle: string|null, fromStyle: bool}|null
      */
-    public function forStyle(?string $style): ?string
+    public function mapped(?string $style, ?string $align): ?array
     {
-        if ($style === null || $this->classes === []) {
+        if ($this->classes === []) {
             return null;
         }
-        // Strings, escapes, comments and nested CSS components can hide semicolons; keep those styles as authored.
-        if (str_contains($style, '/*') || str_contains($style, '\\') || strpbrk($style, "\"'(){}[]") !== false) {
+        if ($style !== null && $this->hasComplexCss($style)) {
             return null;
         }
-        $class = null;
+        [$effective, $hasAlignment, $rest] = $this->readStyle($style);
+        $value = $hasAlignment ? $effective : strtolower($align ?? '');
+        if ($value === null || !isset($this->classes[$value])) {
+            return null;
+        }
+
+        return [
+            'className' => $this->classes[$value],
+            'restStyle' => $hasAlignment ? implode('; ', $rest) : null,
+            'fromStyle' => $hasAlignment,
+        ];
+    }
+
+    /**
+     * @return array{string|null, bool, list<string>}
+     */
+    private function readStyle(?string $style): array
+    {
+        $parts = $style === null ? [] : explode(';', $style);
+        $effective = null;
         $important = false;
-        foreach (explode(';', $style) as $declaration) {
-            $parts = explode(':', $declaration, 2);
-            if (count($parts) !== 2) {
+        $hasAlignment = false;
+        $rest = [];
+        foreach ($parts as $part) {
+            $text = trim($part);
+            if ($text === '') {
                 continue;
             }
-            $property = strtolower(trim($parts[0]));
+            $pair = explode(':', $text, 2);
+            $property = count($pair) === 2 ? strtolower(trim($pair[0])) : '';
             if ($property !== 'text-align' && $property !== 'all') {
-                continue;
-            }
-            $value = trim($parts[1]);
-            $priority = preg_match('/\s*!\s*important\s*$/iD', $value) === 1;
-            if ($important && !$priority) {
-                continue;
-            }
-            if ($priority) {
-                $value = preg_replace('/\s*!\s*important\s*$/iD', '', $value) ?? $value;
-            }
-            $value = strtolower(trim($value));
-            if ($property === 'all') {
-                if (!isset(self::CSS_GLOBAL_VALUES[$value])) {
-                    continue;
-                }
-                $class = null;
-                $important = $priority;
+                $rest[] = $text;
 
                 continue;
             }
-            if (
-                !isset(self::CSS_VALUES[$value]) && !str_starts_with($value, 'var(')
-                && !str_starts_with($value, 'env(') && !str_starts_with($value, '-')
-            ) {
+            $value = trim($pair[1]);
+            $priority = preg_match('/\s*!\s*important\s*$/iD', $value) === 1;
+            $value = strtolower(trim(preg_replace('/\s*!\s*important\s*$/iD', '', $value) ?? $value));
+            if ($property === 'all') {
+                $rest[] = $text;
+                if (isset(self::CSS_GLOBAL_VALUES[$value]) && (!$important || $priority)) {
+                    $effective = null;
+                    $important = $priority;
+                }
+
                 continue;
             }
-            $class = $this->classes[$value] ?? null;
-            $important = $priority;
+            $hasAlignment = true;
+            if (!$this->supportedCssValue($value)) {
+                continue;
+            }
+            if (!$important || $priority) {
+                $effective = $value;
+                $important = $priority;
+            }
         }
 
-        return $class;
+        return [$effective, $hasAlignment, $rest];
+    }
+
+    private function hasComplexCss(string $style): bool
+    {
+        return str_contains($style, '/*') || str_contains($style, '\\')
+            || strpbrk($style, "\"'(){}[]") !== false;
+    }
+
+    private function supportedCssValue(string $value): bool
+    {
+        return isset(self::CSS_VALUES[$value]) || str_starts_with($value, 'var(')
+            || str_starts_with($value, 'env(') || str_starts_with($value, '-');
     }
 }
