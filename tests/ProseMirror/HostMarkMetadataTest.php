@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -287,5 +288,38 @@ final class HostMarkMetadataTest extends TestCase
         $this->expectException(CarveOptionError::class);
         $this->expectExceptionMessage('reserved for source metadata');
         (new ProseMirrorRenderer($mapping))->renderSource("[x]{.host}\n");
+    }
+
+    public function testObjectCallbackCarveAttributeSurvivesAndOwnsPartialEdits(): void
+    {
+        $mapping = [
+
+            'marks' => [
+
+                'host' => MappingEntry::custom(
+                    fromTree: static fn (Node $node): ?array => $node instanceof Span
+                    && ($node->attrs?->classes ?? []) === ['host']
+                    ? ['type' => 'host', 'attrs' => ['carve' => (object)['shade' => 'red']]] : null,
+                    toTree: static fn (array $mark): Span => new Span([], attrs: new Attributes(
+                        classes: ['host'],
+                        keyValues: [['shade', $mark['attrs']['carve']['shade']]],
+                    )),
+                ),
+            ],
+        ];
+        $source = "[ab]{.host shade=red}\n";
+        $loaded = (new ProseMirrorRenderer($mapping))->renderSource($source);
+        self::assertSame($source, (new ProseMirrorToCarve($mapping))->convert($loaded));
+        $first = $loaded['content'][0]['content'][0];
+        $second = $first['marks'][0];
+        $second['attrs']['carve']['shade'] = 'blue';
+        $loaded['content'][0]['content'] = [
+            ['type' => 'text', 'text' => 'a', 'marks' => $first['marks']],
+            ['type' => 'text', 'text' => 'b', 'marks' => [$second]],
+        ];
+        self::assertSame(
+            "[a]{.host shade=red}[b]{.host shade=blue}\n",
+            (new ProseMirrorToCarve($mapping))->convert($loaded),
+        );
     }
 }

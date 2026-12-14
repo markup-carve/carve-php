@@ -387,10 +387,14 @@ trait ProseMirrorToCarveTablesAndMarks
             $host = $this->mapping['marks'][$type] ?? null;
             if ($host !== null) {
                 if ($host->attributes !== null) {
-                    $attrs = $this->declaredMarkAttrs($host, $attrs);
+                    $attrs = ['pairs' => $this->mappedPairs($host, $attrs)];
                 } else {
                     foreach ($host->ignoredAttributes as $ignored) {
                         unset($attrs[$ignored]);
+                    }
+                    $callbackCarve = Kit::treeFields(Kit::carveOf($mark));
+                    if ($callbackCarve !== []) {
+                        $attrs['carve'] = $callbackCarve;
                     }
                 }
             } else {
@@ -411,32 +415,6 @@ trait ProseMirrorToCarveTablesAndMarks
         }
 
         return $type . ':' . Kit::encode($attrs);
-    }
-
-    /**
-     * The values a declared mark writes, in declaration order.
-     *
-     * @template TValue
-     *
-     * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
-     * @param array<string, TValue> $attrs
-     *
-     * @return array<string, string>
-     */
-    private function declaredMarkAttrs(MappingEntry $entry, array $attrs): array
-    {
-        $owned = [];
-        foreach ($entry->attributes ?? [] as $name) {
-            $value = $attrs[$name] ?? null;
-            if ($value !== null) {
-                $owned[$name] = is_string($value) ? $value : json_encode(
-                    $value,
-                    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
-                );
-            }
-        }
-
-        return $owned;
     }
 
     /**
@@ -649,7 +627,7 @@ trait ProseMirrorToCarveTablesAndMarks
     private function saveMappedMark(array $mark, MappingEntry $entry): array
     {
         if ($entry->as !== null) {
-            return ['type' => 'span', 'attrs' => Kit::mappedAttrs($entry, Kit::map($mark['attrs'] ?? null)), 'children' => []];
+            return ['type' => 'span', 'attrs' => $this->mappedAttrs($entry, Kit::map($mark['attrs'] ?? null)), 'children' => []];
         }
         $toTree = $entry->toTree;
         if ($toTree === null) {

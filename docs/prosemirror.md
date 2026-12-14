@@ -129,7 +129,8 @@ A declared entry takes:
   so changing part of a link or styled span keeps the edit. Older JSON without metadata uses the lowest free depth
   from the marks already open, then records metadata when loaded again; its first save may rewrite mark nesting.
   A declared mark cannot list `carve` among its owned attributes because that key holds the source metadata.
-  A callback mark's `fromTree` result cannot use a scalar `carve` attribute for the same reason.
+  A callback mark's `fromTree` result cannot use a scalar `carve` attribute for the same reason. An object-valued
+  `carve` attribute retains its application fields beside `$id` and `$depth`; changes to those fields split a mark.
   Attributes listed in `ignoredAttributes` do not affect a mark's identity on save.
 
 Only a span or div of exactly that shape loads back as the application type: the one class, the listed keys and

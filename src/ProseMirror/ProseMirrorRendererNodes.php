@@ -37,6 +37,7 @@ use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\CarveOptionError;
+use stdClass;
 
 /**
  * A cohesive part of the ProseMirror renderer.
@@ -86,13 +87,17 @@ trait ProseMirrorRendererNodes
                 if (is_array($mark)) {
                     $mark = Kit::map($mark);
                     $attrs = Kit::map($mark['attrs'] ?? null);
-                    if (isset($attrs['carve']) && !is_array($attrs['carve'])) {
+                    $carve = $attrs['carve'] ?? null;
+                    if ($carve instanceof stdClass) {
+                        $carve = get_object_vars($carve);
+                    }
+                    if ($carve !== null && !is_array($carve)) {
                         throw new CarveOptionError('mapping', sprintf(
                             'the mark "%s" cannot use a scalar "carve" attribute: it is reserved for source metadata',
                             $name,
                         ));
                     }
-                    $carve = Kit::map($attrs['carve'] ?? null);
+                    $carve = Kit::map($carve);
                     $carve['$id'] = ++$this->id;
                     $carve['$depth'] = $depth;
                     $attrs['carve'] = $carve;
