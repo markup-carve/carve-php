@@ -53,12 +53,12 @@ final class GoogleDocsStyles8233Test extends TestCase
             'mixed link under bold' => [
                 '<span style="font-weight:700">A '
                 . '<a href="/x"><span style="font-weight:400">plain</span> bold</a> C</span>',
-                "{*A *}[plain](/x)*[ bold](/x) C*\n",
+                "{*A *}[plain{* bold*}](/x){* C*}\n",
             ],
             'mixed link under italic' => [
                 '<span style="font-style:italic">A '
                 . '<a href="/x"><span style="font-style:normal">plain</span> italic</a> C</span>',
-                "{/A /}[plain](/x)/[ italic](/x) C/\n",
+                "{/A /}[plain{/ italic/}](/x){/ C/}\n",
             ],
             'normal weight under semantic strong' => [
                 '<strong>A <span style="font-weight:normal">plain</span> C</strong>',
@@ -67,6 +67,33 @@ final class GoogleDocsStyles8233Test extends TestCase
             'normal style under semantic emphasis' => [
                 '<em>A <span style="font-style:normal">plain</span> C</em>',
                 "{/A /}plain{/ C/}\n",
+            ],
+            'nested weight and style resets' => [
+                '<span style="font-weight:700;font-style:italic">A <span style="font-weight:400">B '
+                . '<span style="font-style:normal">C</span> D</span> E</span>',
+                "*{/A /}*{/B /}C{/ D/}*{/ E/}*\n",
+            ],
+            'one link target around mixed runs' => [
+                '<span style="font-weight:700">A <a href="/x" id="target">B '
+                . '<span style="font-weight:400">N</span> C</a> D</span>',
+                "{*A *}[{*B *}N{* C*}](/x){#target}{* D*}\n",
+            ],
+            'normal style under semantic italic' => [
+                '<i>A <span style="font-style:normal">B</span> C</i>',
+                "{/A /}B{/ C/}\n",
+            ],
+            'normal weight under semantic bold' => [
+                '<b>A <span style="font-weight:normal">B</span> C</b>',
+                "{*A *}B{* C*}\n",
+            ],
+            'reset inside nested semantic strong' => [
+                '<span style="font-weight:700">A '
+                . '<strong>X <span style="font-weight:400">N</span> Y</strong> C</span>',
+                "{*A X *}N{* Y C*}\n",
+            ],
+            'normal declaration under unmapped block style' => [
+                '<p style="font-weight:700">A <span style="font-weight:normal">N</span> C</p>',
+                "{style=font-weight:700}\nA [N]{style=\"font-weight: normal\"} C\n",
             ],
         ];
     }
@@ -101,7 +128,7 @@ final class GoogleDocsStyles8233Test extends TestCase
             self::assertStringContainsString('tail' . $at, $source);
             self::assertStringNotContainsString('font-weight', $source);
             if ($at % 3 === 0 || $at % 5 === 0) {
-                self::assertStringContainsString('[plain' . $at . '](/x)', $source);
+                self::assertSame(1, substr_count($source, '(/x)'));
             }
         }
     }
