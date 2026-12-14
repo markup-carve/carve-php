@@ -20,6 +20,7 @@ final class StageBReconciledTicketsTest extends TestCase
             ["x{#a\\---} \\*s*\n", "x{#a\\---} \\*s*\n"],
             ["\\*s* x{#a\\_--} *s*\n", "\\*s* x{#a\\_--} *s*\n"],
             ["x{#a\\_--} \\*s*\n", "x{#a\\_--} \\*s*\n"],
+            ["x{#a\\_\\--}\n", "x{#a\\_-\\-}\n"],
             ["x{#a\\-w} #b\\_\n", "x{#a\\-w} #b\\_\n"],
             ["x{#a\\-w}\n\n\\---\n", "x{#a\\-w}\n\n\\---\n"],
             ["/\\`\\/`\n", "\\/\\`/`\n"],
