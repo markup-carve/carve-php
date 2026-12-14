@@ -299,7 +299,7 @@ final class HostMarkMetadataTest extends TestCase
                 'host' => MappingEntry::custom(
                     fromTree: static fn (Node $node): ?array => $node instanceof Span
                     && ($node->attrs?->classes ?? []) === ['host']
-                    ? ['type' => 'host', 'attrs' => ['carve' => (object)['shade' => 'red']]] : null,
+                    ? ['type' => 'host', 'attrs' => (object)['shade' => 'red', 'carve' => (object)['shade' => 'red']]] : null,
                     toTree: static fn (array $mark): Span => new Span([], attrs: new Attributes(
                         classes: ['host'],
                         keyValues: [['shade', $mark['attrs']['carve']['shade']]],
@@ -311,6 +311,7 @@ final class HostMarkMetadataTest extends TestCase
         $loaded = (new ProseMirrorRenderer($mapping))->renderSource($source);
         self::assertSame($source, (new ProseMirrorToCarve($mapping))->convert($loaded));
         $first = $loaded['content'][0]['content'][0];
+        self::assertSame('red', $first['marks'][0]['attrs']['shade']);
         $second = $first['marks'][0];
         $second['attrs']['carve']['shade'] = 'blue';
         $loaded['content'][0]['content'] = [

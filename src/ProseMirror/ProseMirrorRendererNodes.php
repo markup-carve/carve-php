@@ -86,7 +86,11 @@ trait ProseMirrorRendererNodes
                 $mark = $fromTree !== null ? $fromTree($node) : null;
                 if (is_array($mark)) {
                     $mark = Kit::map($mark);
-                    $attrs = Kit::map($mark['attrs'] ?? null);
+                    $rawAttrs = $mark['attrs'] ?? null;
+                    if ($rawAttrs instanceof stdClass) {
+                        $rawAttrs = get_object_vars($rawAttrs);
+                    }
+                    $attrs = Kit::map($rawAttrs);
                     $carve = $attrs['carve'] ?? null;
                     if ($carve instanceof stdClass) {
                         $carve = get_object_vars($carve);
