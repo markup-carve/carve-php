@@ -95,7 +95,7 @@ Class. An engine with reusable, validated options: every call of `Carve` (C2-T-0
 
 Class. Named, immutable options from the pinned 0.2 options table (C2-H-137). Engine services read it through the internal `OptionsConverter`.
 
-Fields: `Adapter $adapter`, `bool $alignTables`, `array $allowLosses`, `?CodeBlockRenderer $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `Labels $labels`, `bool $listTable`, `?int $maxDepth`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `Renderers $renderers`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `UrlPolicy $urlPolicy`, `bool $xrefDisplay`, `string $idPrefix`.
+Fields: `Adapter $adapter`, `bool $alignTables`, `array $alignmentClasses`, `array $allowLosses`, `?CodeBlockRenderer $codeBlockRenderer`, `array $extensions`, `HeadingIds $headingIds`, `int $headingShift`, `?Includes $includes`, `Labels $labels`, `bool $listTable`, `?int $maxDepth`, `int $maxLosses`, `?int $maxNodes`, `RenderMode $mode`, `bool $normalize`, `array $platforms`, `RenderProfile $profile`, `bool $rawHtml`, `Renderers $renderers`, `bool $roundtrip`, `array $rules`, `bool $sections`, `bool $smartTypography`, `?Social $social`, `SoftBreak $softBreak`, `bool $sourceLines`, `bool $strictLosses`, `array $symbols`, `bool $upgrade`, `UrlPolicy $urlPolicy`, `bool $xrefDisplay`, `string $idPrefix`.
 
 - `static defaults(): Options`
 - `withProfile(RenderProfile $profile): Options`

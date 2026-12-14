@@ -338,7 +338,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => 'e1adb621e97bd84af168809416d4b6ea0a1d14d9',
+        'commit' => 'ec06cef0cd945c41b24b1ac0de19d269ab1f5a21',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -1052,6 +1052,13 @@ final class Tables
             'type' => 'boolean',
             'values' => null,
             'default' => false,
+        ],
+        'alignmentClasses' => [
+            'kind' => 'import',
+            'readBy' => 'import',
+            'type' => 'map',
+            'values' => null,
+            'default' => [],
         ],
         'allowLosses' => [
             'kind' => 'render',

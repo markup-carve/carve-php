@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Export\ExportLossCode;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Option\PhpImport;
+use MarkupCarve\Carve\Option\ImportFormat;
 use MarkupCarve\Carve\Option\Platform;
 use MarkupCarve\Carve\Option\RuleState;
 use MarkupCarve\Carve\OptionErrorReason;
@@ -31,7 +32,7 @@ final readonly class OptionsConverter
         'headingShift', 'includes', 'labels', 'listTable', 'maxLosses', 'maxNodes', 'mode',
         'normalize', 'platforms', 'profile', 'rawHtml', 'renderers', 'roundtrip', 'rules',
         'sections', 'smartTypography', 'social', 'softBreak', 'sourceLines', 'strictLosses',
-        'symbols', 'upgrade', 'urlPolicy', 'xrefDisplay', 'idPrefix', 'maxDepth',
+        'symbols', 'upgrade', 'urlPolicy', 'xrefDisplay', 'idPrefix', 'maxDepth', 'alignmentClasses',
     ];
 
     private const ALIGN_TABLES = 1;
@@ -39,6 +40,8 @@ final readonly class OptionsConverter
     private const EXTENSIONS = 4;
 
     private const NORMALIZE = 13;
+
+    private const ALIGNMENT_CLASSES = 32;
 
     public function __construct(private ?Options $options)
     {
@@ -73,6 +76,9 @@ final readonly class OptionsConverter
             if ($budget !== null) {
                 throw new CarveOptionError($name, 'HTML only', OptionErrorReason::UnreadOption);
             }
+        }
+        if ($options->alignmentClasses !== []) {
+            throw new CarveOptionError('alignmentClasses', 'HTML only', OptionErrorReason::UnreadOption);
         }
 
         return LegacyOptions::from($this->legacyArray($options));
@@ -127,7 +133,8 @@ final readonly class OptionsConverter
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array{adapter: string, rawHtml: bool, labels: array<string, string>, listTable: bool,
-     *     strictLosses: bool, allowLosses: list<string>, maxLosses: int, maxNodes?: int, maxDepth?: int}
+     *     strictLosses: bool, allowLosses: list<string>, maxLosses: int, alignmentClasses?: array<string, string>,
+     *     maxNodes?: int, maxDepth?: int}
      */
     public function toHtmlImportArray(): array
     {
@@ -142,6 +149,9 @@ final readonly class OptionsConverter
             'allowLosses' => array_map(static fn (DiagnosticCode|ExportLossCode $code): string => $code->value, $options->allowLosses),
             'maxLosses' => $options->maxLosses,
         ];
+        if (($this->mask() & (1 << self::ALIGNMENT_CLASSES)) !== 0) {
+            $input['alignmentClasses'] = $options->alignmentClasses;
+        }
         if ($options->maxNodes !== null) {
             $input['maxNodes'] = $options->maxNodes;
         }
@@ -161,6 +171,11 @@ final readonly class OptionsConverter
      */
     public function toDocumentImportArray(?PhpImport $host): array
     {
+        if ($host !== null && $host->from !== ImportFormat::Html
+            && ($this->mask() & (1 << self::ALIGNMENT_CLASSES)) !== 0) {
+            throw new CarveOptionError('alignmentClasses', 'HTML only', OptionErrorReason::UnreadOption);
+        }
+
         return array_merge($this->toHtmlImportArray(), $host === null ? [] : (new OptionArrays())->phpImport($host));
     }
 
@@ -208,6 +223,7 @@ final readonly class OptionsConverter
         $all = $this->legacyArray($options);
         $all['maxNodes'] = $options->maxNodes;
         $all['maxDepth'] = $options->maxDepth;
+        $all['alignmentClasses'] = $options->alignmentClasses;
         $mask = $this->mask();
         $out = [];
         foreach (self::OPTION_NAMES as $index => $name) {
