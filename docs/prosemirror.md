@@ -104,7 +104,8 @@ $source = (new ProseMirrorToCarve($mapping))->convert($doc);
 assert($source === "Dear []{.placeholder name=first}, [red]{.text-style color=#f00}\n");
 
 $loaded = (new ProseMirrorRenderer($mapping))->renderSource($source);
-assert($loaded['content'][0]['content'] === $doc['content'][0]['content']);
+assert($loaded['content'][0]['content'][3]['marks'][0]['attrs']['carve'] === ['$id' => 1, '$depth' => 0]);
+assert((new ProseMirrorToCarve($mapping))->convert($loaded) === $source);
 ```
 
 A declared entry takes:
@@ -118,11 +119,15 @@ A declared entry takes:
 - `content`: `true` for a node with content (inlines in a span, blocks in a div). Without it the node is an atom.
 - `marks`: `true` to give a mapped inline atom the surrounding source marks. An atom has no inherited marks by
   default, as in 0.1. A `fromTree` closure can instead return its own `marks` field; the loader preserves it.
-- `carve`: `true` when the editor's node type has a `carve` attribute (`addAttributes: () => ({ carve: { default:
+- `carve`: for nodes, `true` when the editor's node type has a `carve` attribute (`addAttributes: () => ({ carve: { default:
   null, rendered: false } })`). The renderer then records a top-level node's place in the loaded document, so
   `toTreeWithOrigins()` reports its origin and the kit's `serializeToCarve(..., { source })` keeps its text after an
   edit elsewhere. Without it the node has no `carve` attribute, which ProseMirror's schema check would reject, and
-  a top-level host node counts as new. A callback entry takes `carve` too.
+  a top-level host node counts as new. A callback entry takes `carve` too. For marks, the flag is accepted and ignored:
+  every mapped host mark records `$id` and `$depth` on load. `CarveKit` registers the `carve` schema attribute on
+  mapped marks, including third-party marks. A mark's saved identity combines its `$id` with editor-owned attributes,
+  so changing part of a link or styled span keeps the edit. Older JSON without metadata uses the lowest free depth
+  from the marks already open, then records metadata when loaded again; its first save may rewrite mark nesting.
 
 Only a span or div of exactly that shape loads back as the application type: the one class, the listed keys and
 nothing else. Any other span or div stays a kit node, so nothing it carries is lost. `ignoredAttributes()` lists an

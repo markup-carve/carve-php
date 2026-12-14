@@ -69,16 +69,19 @@ trait ProseMirrorRendererNodes
     /**
      * The host mark an inline container loads as, or null.
      *
+     * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
+     * @param int $depth
+     *
      * @return array<string, mixed>|null
      */
-    private function loadMappedMark(Node|BlockContent|InlineContent $node): ?array
+    private function loadMappedMark(Node|BlockContent|InlineContent $node, int $depth): ?array
     {
         foreach ($this->mapping['marks'] as $name => $entry) {
             if ($entry->as === null) {
                 $fromTree = $entry->fromTree;
                 $mark = $fromTree !== null ? $fromTree($node) : null;
                 if (is_array($mark)) {
-                    return Kit::map($mark);
+                    return $this->withMarkOrigin(Kit::map($mark), $depth);
                 }
 
                 continue;
@@ -96,10 +99,28 @@ trait ProseMirrorRendererNodes
                 $mark['attrs'] = $attrs;
             }
 
-            return $mark;
+            return $this->withMarkOrigin($mark, $depth);
         }
 
         return null;
+    }
+
+    /**
+     * @param array<string, mixed> $mark
+     * @param int $depth
+     *
+     * @return array<string, mixed>
+     */
+    private function withMarkOrigin(array $mark, int $depth): array
+    {
+        $attrs = Kit::map($mark['attrs'] ?? null);
+        $carve = Kit::map($attrs['carve'] ?? null);
+        $carve['$id'] = ++$this->id;
+        $carve['$depth'] = $depth;
+        $attrs['carve'] = $carve;
+        $mark['attrs'] = $attrs;
+
+        return $mark;
     }
 
     /**
@@ -390,7 +411,7 @@ trait ProseMirrorRendererNodes
     {
         foreach ($children as $child) {
             $inner = $this->kinds->inner($child);
-            $hostMark = $inner !== [] ? $this->loadMappedMark($child) : null;
+            $hostMark = $inner !== [] ? $this->loadMappedMark($child, count($marks)) : null;
             $hostName = Kit::str($hostMark['type'] ?? null);
             if ($hostMark !== null && !isset($open[$hostName])) {
                 $this->pushInlines($inner, [...$marks, $hostMark], $open + [$hostName => true], $out);

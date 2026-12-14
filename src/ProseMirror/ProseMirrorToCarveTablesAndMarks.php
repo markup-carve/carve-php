@@ -373,18 +373,22 @@ trait ProseMirrorToCarveTablesAndMarks
     }
 
     /**
-     * A mark's identity: the loaded node it came from, or for a mark the editor added, its type and attributes.
+     * A loaded node and its editor-owned attributes identify a mark instance.
      *
      * @param array<string, mixed> $mark
      */
     private function markKey(array $mark): string
     {
         $id = Kit::carveOf($mark)['$id'] ?? null;
+        $type = Kit::str($mark['type'] ?? null);
+        $attrs = Kit::map($mark['attrs'] ?? null);
         if ($id !== null) {
-            return '#' . (is_scalar($id) ? (string)$id : Kit::encode(['id' => $id]));
+            unset($attrs['carve']);
+
+            return '#' . Kit::encode(['id' => $id, 'type' => $type, 'attrs' => $attrs]);
         }
 
-        return Kit::str($mark['type'] ?? null) . ':' . Kit::encode(Kit::map($mark['attrs'] ?? null));
+        return $type . ':' . Kit::encode($attrs);
     }
 
     /**
@@ -416,7 +420,7 @@ trait ProseMirrorToCarveTablesAndMarks
                 $keep++;
             }
             $stack = array_slice($stack, 0, $keep);
-            foreach ($this->fresh($leaf, array_column($stack, 'key'), $runs[$index]) as $entry) {
+            foreach ($this->fresh($leaf, array_column($stack, 'key'), $runs[$index], count($stack)) as $entry) {
                 $id = count($nodes);
                 $nodes[] = $this->tag($this->markNode($entry['mark']), $leaf['markPointers'][$entry['order']]);
                 $kids[$stack === [] ? -1 : $stack[count($stack) - 1]['id']][] = $id;
@@ -488,10 +492,11 @@ trait ProseMirrorToCarveTablesAndMarks
      * } $leaf
      * @param array<string> $opened
      * @param array<string, int> $run
+     * @param int $openCount
      *
      * @return array<array{mark: array<string, mixed>, order: int, key: string}>
      */
-    private function fresh(array $leaf, array $opened, array $run): array
+    private function fresh(array $leaf, array $opened, array $run, int $openCount): array
     {
         $fresh = [];
         foreach ($leaf['marks'] as $order => $mark) {
@@ -503,13 +508,31 @@ trait ProseMirrorToCarveTablesAndMarks
         if (count($fresh) < 2) {
             return $fresh;
         }
-        $depth = static function (array $entry): float {
+        $used = [];
+        foreach ($fresh as $entry) {
             $depth = Kit::carveOf($entry['mark'])['$depth'] ?? null;
-
-            return is_int($depth) || is_float($depth) ? (float)$depth : INF;
-        };
-        usort($fresh, static fn (array $a, array $b): int => [$run[$b['key']], $depth($a), $a['order']]
-            <=> [$run[$a['key']], $depth($b), $b['order']]);
+            if (is_int($depth)) {
+                $used[$depth] = true;
+            }
+        }
+        $next = $openCount;
+        foreach ($fresh as &$entry) {
+            $depth = Kit::carveOf($entry['mark'])['$depth'] ?? null;
+            if (is_int($depth)) {
+                $entry['depth'] = $depth;
+            } elseif (isset($this->mapping['marks'][Kit::str($entry['mark']['type'] ?? null)])) {
+                while (isset($used[$next])) {
+                    $next++;
+                }
+                $entry['depth'] = $next;
+                $used[$next++] = true;
+            } else {
+                $entry['depth'] = INF;
+            }
+        }
+        unset($entry);
+        usort($fresh, static fn (array $a, array $b): int => [$run[$b['key']], $a['depth'], $a['order']]
+            <=> [$run[$a['key']], $b['depth'], $b['order']]);
 
         return $fresh;
     }
