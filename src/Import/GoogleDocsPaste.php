@@ -18,17 +18,34 @@ final class GoogleDocsPaste
      */
     private WeakMap $normalOverrides;
 
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, bool>
+     */
+    private WeakMap $normalStyleOverrides;
+
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Import\HtmlNode, bool>
+     */
+    private WeakMap $consumedSpans;
+
     private readonly PasteStyles $styles;
 
     public function __construct()
     {
         $this->normalOverrides = new WeakMap();
+        $this->normalStyleOverrides = new WeakMap();
+        $this->consumedSpans = new WeakMap();
         $this->styles = new PasteStyles();
     }
 
     public function apply(HtmlNode $root): void
     {
         $this->visit($root);
+        $children = [];
+        foreach ($root->children as $child) {
+            array_push($children, ...$this->clean($child, false, false));
+        }
+        $this->replaceChildren($root, $children);
     }
 
     private function visit(HtmlNode $parent): void
@@ -59,15 +76,25 @@ final class GoogleDocsPaste
     private function span(HtmlNode $node): array
     {
         $weight = strtolower($this->styles->last($node, 'font-weight') ?? '');
-        $italic = strtolower($this->styles->last($node, 'font-style') ?? '') === 'italic';
+        $fontStyle = strtolower($this->styles->last($node, 'font-style') ?? '');
+        $italic = $fontStyle === 'italic';
         $bold = $weight === 'bold' || (ctype_digit($weight) && (int)$weight >= 600);
-        if (!$bold && !$italic) {
-            return [$node];
+        $mappedWeight = $bold || $this->normalWeight($weight);
+        $mappedStyle = $italic || $fontStyle === 'normal';
+        if ($mappedWeight || $mappedStyle) {
+            $this->consumedSpans[$node] = true;
         }
         if ($this->normalWeight($weight)) {
             $this->normalOverrides[$node] = true;
         }
-        $this->styles->filter($node, static fn (string $key): bool => $key === 'font-weight' || $key === 'font-style');
+        if (strtolower($this->styles->last($node, 'font-style') ?? '') === 'normal') {
+            $this->normalStyleOverrides[$node] = true;
+        }
+        $this->styles->filter($node, static fn (string $key): bool => ($key === 'font-weight' && $mappedWeight)
+            || ($key === 'font-style' && $mappedStyle));
+        if (!$bold && !$italic) {
+            return [$node];
+        }
         $parts = $bold ? $this->splitBold($node, $italic) : $this->splitItalic($node);
         if ($parts !== null) {
             if ($node->attrs === []) {
@@ -94,7 +121,7 @@ final class GoogleDocsPaste
     {
         $hasNormal = false;
         foreach ($node->children as $child) {
-            $hasNormal = $hasNormal || $this->isNormalChild($child);
+            $hasNormal = $hasNormal || $this->isNormalChild($child) || ($italic && $this->isNormalStyleChild($child));
         }
         if (!$hasNormal) {
             return null;
@@ -102,19 +129,22 @@ final class GoogleDocsPaste
         $output = [];
         $pending = [];
         foreach ($node->children as $child) {
-            if (!$this->isNormalChild($child)) {
+            $normalWeight = $this->isNormalChild($child);
+            $normalStyle = $italic && $this->isNormalStyleChild($child);
+            if (!$normalWeight && !$normalStyle) {
                 $pending[] = $child;
 
                 continue;
             }
             $this->flushBold($output, $pending, $italic);
-            $this->consumeNormalWeight($child);
-            $normal = $child->name === 'span' && $child->attrs === [] ? $child->children : [$child];
-            if ($italic && !(count($normal) === 1 && $normal[0]->name === 'em')) {
-                $output[] = $this->element('em', $normal);
-            } else {
-                array_push($output, ...$normal);
+            if ($normalWeight) {
+                $this->consumeNormalWeight($child);
             }
+            if ($normalStyle) {
+                $this->consumeNormalStyle($child);
+            }
+            $normal = $child->name === 'span' && $child->attrs === [] ? $child->children : [$child];
+            array_push($output, ...$this->wrapStyles($normal, !$normalWeight, $italic && !$normalStyle));
         }
         $this->flushBold($output, $pending, $italic);
 
@@ -153,8 +183,10 @@ final class GoogleDocsPaste
 
     private function consumeNormalWeight(HtmlNode $node): void
     {
-        if ($node->name === 'span') {
+        if (isset($this->normalOverrides[$node])) {
             $this->styles->filter($node, static fn (string $key): bool => $key === 'font-weight');
+
+            return;
         }
         foreach ($node->children as $child) {
             if ($child->isElement()) {
@@ -210,7 +242,10 @@ final class GoogleDocsPaste
         if (!$node->isElement()) {
             return false;
         }
-        if ($node->name === 'span' && strtolower($this->styles->last($node, 'font-style') ?? '') === 'normal') {
+        if (
+            isset($this->normalStyleOverrides[$node])
+            || ($node->name === 'span' && strtolower($this->styles->last($node, 'font-style') ?? '') === 'normal')
+        ) {
             return true;
         }
 
@@ -219,8 +254,10 @@ final class GoogleDocsPaste
 
     private function consumeNormalStyle(HtmlNode $node): void
     {
-        if ($node->name === 'span') {
+        if (isset($this->normalStyleOverrides[$node])) {
             $this->styles->filter($node, static fn (string $key): bool => $key === 'font-style');
+
+            return;
         }
         foreach ($node->children as $child) {
             if ($child->isElement()) {
@@ -250,6 +287,54 @@ final class GoogleDocsPaste
             $output[] = $this->element('em', $pending);
             $pending = [];
         }
+    }
+
+    /**
+     * Wrap one effective-style run without duplicating an existing direct mark.
+     *
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $children
+     * @param bool $italic
+     * @param bool $bold
+     *
+     * @return array<\MarkupCarve\Carve\Import\HtmlNode>
+     */
+    private function wrapStyles(array $children, bool $bold, bool $italic): array
+    {
+        if ($children === []) {
+            return [];
+        }
+        $inner = $italic && !(count($children) === 1 && $children[0]->name === 'em')
+            ? [$this->element('em', $children)] : $children;
+        if ($bold && !(count($inner) === 1 && $inner[0]->name === 'strong')) {
+            return [$this->element('strong', $inner)];
+        }
+
+        return $inner;
+    }
+
+    /**
+     * @return array<\MarkupCarve\Carve\Import\HtmlNode>
+     */
+    private function clean(HtmlNode $node, bool $bold, bool $italic): array
+    {
+        if (!$node->isElement()) {
+            return [$node];
+        }
+        $isBold = $node->name === 'strong';
+        $isItalic = $node->name === 'em';
+        $children = [];
+        foreach ($node->children as $child) {
+            array_push($children, ...$this->clean($child, $bold || $isBold, $italic || $isItalic));
+        }
+        if (
+            $node->attrs === [] && (($isBold && $bold) || ($isItalic && $italic)
+            || ($node->name === 'span' && isset($this->consumedSpans[$node])))
+        ) {
+            return $children;
+        }
+        $this->replaceChildren($node, $children);
+
+        return [$node];
     }
 
     private function normalWeight(string $weight): bool

@@ -34,6 +34,22 @@ final class GoogleDocsStyles8233Test extends TestCase
                 . '<span style="font-style:italic">italic <span style="font-style:normal">plain</span> italic</span></b>',
                 "{/italic /}plain{/ italic/}\n",
             ],
+            'normal style inside bold italic link' => [
+                '<b id="docs-internal-guid-x"><span style="font-weight:700;font-style:italic">L '
+                . '<a href="/x"><span style="font-style:normal">N</span></a> R</span></b>',
+                "*{/L /}*{*[N](/x)*}*{/ R/}*\n",
+            ],
+            'bold normal style inside italic link' => [
+                '<b id="docs-internal-guid-x"><span style="font-style:italic">L '
+                . '<a href="/x"><span style="font-weight:700;font-style:normal">N</span></a> R</span></b>',
+                "{/L /}[*N*](/x){/ R/}\n",
+            ],
+            'unmapped descendant style remains' => [
+                '<b id="docs-internal-guid-x"><span style="font-weight:700">L '
+                . '<a href="/x"><span style="font-weight:400">N '
+                . '<span style="font-weight:bolder">X</span></span></a> R</span></b>',
+                "{*L *}[N [X]{style=\"font-weight: bolder\"}](/x){* R*}\n",
+            ],
         ];
     }
 
