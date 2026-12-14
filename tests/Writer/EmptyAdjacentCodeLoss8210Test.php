@@ -91,6 +91,24 @@ final class EmptyAdjacentCodeLoss8210Test extends TestCase
         );
     }
 
+    public function testMatchingLaterCodeThatRemainsAfterTextDoesNotShiftFirstReadback(): void
+    {
+        $this->check(
+            [
+                ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['a']]],
+                ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['b']]],
+                ['type' => 'text', 'value' => 'x'],
+                ['type' => 'code', 'value' => '{.a}', 'attrs' => ['classes' => ['b']]],
+            ],
+            "``{.a}``{.b}x`{.a}`{.b}\n",
+            [
+                ['field-unspellable', '/children/0/children/0/attrs'],
+                ['field-unspellable', '/children/0/children/0/value'],
+                ['structure-unspellable', '/children/0/children/1'],
+            ],
+        );
+    }
+
     public function testOtherCodeFieldsKeepTheStructureLoss(): void
     {
         $this->check(

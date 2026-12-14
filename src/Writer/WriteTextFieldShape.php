@@ -43,7 +43,7 @@ trait WriteTextFieldShape
             if (
                 $node->attrs !== null && $node->lang === null && $node->dir === null
                 && $node->data === null && $node->metadata === null && $other instanceof Code
-                && !$this->readbackCodeShifted($tree, $entry->path, $other)
+                && !$this->readbackCodeShifted($tree, $read, $entry->path, $other)
             ) {
                 $diagnostics = array_values(array_filter(
                     $diagnostics,
@@ -85,13 +85,26 @@ trait WriteTextFieldShape
         return $next instanceof Code && $next->attrs !== null;
     }
 
-    private function readbackCodeShifted(Node $tree, string $path, Code $read): bool
+    private function readbackCodeShifted(Node $tree, Node $readTree, string $path, Code $read): bool
     {
         if (!preg_match('~^(.*)/(\\d+)$~', $path, $parts)) {
             return false;
         }
         for ($at = (int)$parts[2] + 1;; $at++) {
             $later = $this->nodeAt($tree, $parts[1] . '/' . $at);
+            if ($later === null) {
+                return false;
+            }
+            if ($later instanceof Code && $later->value === $read->value && $later->attrs == $read->attrs) {
+                return !$this->hasLaterMatchingReadbackCode($readTree, $parts[1], (int)$parts[2], $read);
+            }
+        }
+    }
+
+    private function hasLaterMatchingReadbackCode(Node $readTree, string $parent, int $at, Code $read): bool
+    {
+        for ($next = $at + 1;; $next++) {
+            $later = $this->nodeAt($readTree, $parent . '/' . $next);
             if ($later === null) {
                 return false;
             }
