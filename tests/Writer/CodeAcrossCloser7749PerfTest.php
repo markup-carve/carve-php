@@ -22,4 +22,14 @@ final class CodeAcrossCloser7749PerfTest extends TestCase
         self::assertSame([], $result->diagnostics);
         self::assertSame('[\\`a]()a\\`\\`b\\`' . "\n", $result->source);
     }
+
+    public function testEditedTreeWithOldLayoutStillRepairs(): void
+    {
+        $layout = Carve::parseWithLayout('[\\`a]()a``b`')->layout;
+        $tree = Carve::parse('[\\`x]()a``b`');
+        $result = Carve::writeWithDiagnostics($tree, null, $layout);
+
+        self::assertSame([], $result->diagnostics);
+        self::assertSame($result->source, Carve::write($tree, null, $layout));
+    }
 }

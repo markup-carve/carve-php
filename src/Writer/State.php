@@ -157,6 +157,11 @@ final class State
     public bool $authoredSource = false;
 
     /**
+     * The formatter parsed this exact source for the tree now being written.
+     */
+    public bool $sourceMatchesTree = false;
+
+    /**
      * @var array<string, string> C2-I-098: the expansion of each key the document defines as an abbreviation.
      */
     public array $abbreviations = [];
