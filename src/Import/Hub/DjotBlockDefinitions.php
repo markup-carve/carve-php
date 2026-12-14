@@ -742,6 +742,11 @@ trait DjotBlockDefinitions
     {
         $this->refusedRun = null;
         $line = $lines[$start];
+        // djot.js consumes a class with no name as an empty attribute group.
+        // The library rejects it as invalid and would emit it as paragraph text.
+        if (preg_match('/^\{\.\}[ \t]*$/', $line) === 1) {
+            return 1;
+        }
         $refusedEnd = (new DjotAttributeOpener())->percentIdRunEnd($line);
         if ($refusedEnd !== null) {
             $this->refusedRun = [$start, 1, $refusedEnd];
