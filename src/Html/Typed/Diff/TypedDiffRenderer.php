@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Ast\NodeWalker;
 use MarkupCarve\Carve\CarveRenderError;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
+use MarkupCarve\Carve\Html\Typed\TypedNotes;
 use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Option\RenderProfile;
 
@@ -126,13 +127,13 @@ final class TypedDiffRenderer
         if ($admonitions === []) {
             return;
         }
-        $this->documentHtml($this->oldHtml, $this->old, $this->oldTargets);
+        $notes = new TypedNotes($this->old);
         $ids = [];
         foreach ($admonitions as $node) {
             if (!$node instanceof Admonition) {
                 continue;
             }
-            $id = $this->oldHtml->diffTitleId($node);
+            $id = $notes->titleId($node);
             if ($id !== null) {
                 $ids[spl_object_id($node)] = $id;
             }

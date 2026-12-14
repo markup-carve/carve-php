@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html\Typed;
 
-use MarkupCarve\Carve\Ast\Node\Admonition;
-
 /**
  * The document-wide generated title ids used while rendering diff fragments.
  *
@@ -17,11 +15,6 @@ trait TypedDiffIdContext
      * @var array<int, string>
      */
     private array $diffTitleIds = [];
-
-    public function diffTitleId(Admonition $node): ?string
-    {
-        return $this->inline->notes?->titleId($node);
-    }
 
     /**
      * @param array<int, string> $ids

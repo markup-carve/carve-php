@@ -75,6 +75,21 @@ final class DiffRendererTest extends TestCase
         self::assertStringNotContainsString('aria-labelledby="adm-1"' . "\n" . '      <p class="admonition-title">B</p>', $html);
     }
 
+    public function testTitleIdAllocationDoesNotInvokeHostCodeRenderer(): void
+    {
+        $before = Carve::parse("::: note \"A\"\nA\n:::\n\n```\nx\n```\n");
+        $after = Carve::parse("::: note \"A\"\nB\n:::\n\n```\nx\n```\n");
+        $calls = 0;
+        $options = Opts::of([
+
+            'codeBlockRenderer' => static function () use (&$calls): string {
+                return '<b>' . ++$calls . '</b>';
+            },
+        ]);
+        Carve::renderDiff($before, $after, $options);
+        self::assertSame(6, $calls);
+    }
+
     public function testSiblingStructures(): void
     {
         $pairs = [
