@@ -98,7 +98,7 @@ final class LinkCarriers
             $key === null => null,
             $key === '' || Chars::fold($key) !== $key => 'the key is not folded',
             count(self::linkForms($node)) > 1 => 'the link has one form',
-            ReferenceKeys::unspelled($node, $key) => ReferenceKeys::UNSPELLABLE,
+            ReferenceKeys::unspelled($node, $key, $this->context->djotImageAlt !== null) => ReferenceKeys::UNSPELLABLE,
             $this->definesNothing($node, $key) => 'a definition needs a destination',
             default => null,
         };

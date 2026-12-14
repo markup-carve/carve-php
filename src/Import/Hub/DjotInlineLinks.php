@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
 use Djot\Node\Inline\Span;
 use Djot\Node\Node;
+use MarkupCarve\Carve\Inline\Chars;
 
 /**
  * Helpers moved from the owning parser or writer to keep that class focused.
@@ -22,6 +24,13 @@ trait DjotInlineLinks
 
     private string $altSource = '';
 
+    /**
+     * The outer link temporarily built for each image label.
+     *
+     * @var array<array{int, \Djot\Node\Inline\Link|null}>
+     */
+    private array $imageLinks = [];
+
     protected function parseImage(string $text, int $pos): ?array
     {
         // djot.js reads `[^label]` as a footnote reference before an image can open on it, so `!` stays text.
@@ -32,8 +41,13 @@ trait DjotInlineLinks
         $end = $this->findBalancedBracketEnd($text, $pos + 1);
         $this->altSource = $end === null ? $text : substr($text, $pos + 2, $end - $pos - 2);
         $this->imageDepth++;
+        $this->imageLinks[] = [$pos + 1, null];
         try {
             $result = parent::parseImage($text, $pos);
+            $imageLink = $this->imageLinks[array_key_last($this->imageLinks)][1];
+            if ($result !== null && $imageLink !== null && $this->blockParser instanceof DjotBlockParser) {
+                $this->blockParser->holdImageChildren($result['node'], $imageLink->getChildren());
+            }
             if ($result !== null && $this->keyDepth > 0) {
                 $this->referenceText->set($result['node'], $this->altKey);
             }
@@ -50,6 +64,7 @@ trait DjotInlineLinks
 
             return $result;
         } finally {
+            array_pop($this->imageLinks);
             $this->imageDepth--;
             $this->altSource = $previousSource;
         }
@@ -193,7 +208,7 @@ trait DjotInlineLinks
         if ($end !== null && $next === '[') {
             $labelEnd = $this->bracketScanLabelEnds[$pos] ?? null;
             if ($labelEnd !== null) {
-                return $this->referenceLink($text, $pos, $end, $labelEnd);
+                return $this->captureImageLink($this->referenceLink($text, $pos, $end, $labelEnd), $pos);
             }
         }
         $result = parent::parseLink($text, $pos);
@@ -205,6 +220,22 @@ trait DjotInlineLinks
             $this->parseInlines($span, substr($text, $pos + 1, $end - $pos - 1), $this->textOrigin + $pos + 1);
 
             return ['node' => $span, 'pos' => $end + 1];
+        }
+
+        return $this->captureImageLink($result, $pos);
+    }
+
+    /**
+     * @param array{node: \Djot\Node\Inline\InlineNode,pos:int}|array{unclosed_link:true,link_text:string,continue_pos:int}|null $result
+     * @param int $pos
+     *
+     * @return array{node: \Djot\Node\Inline\InlineNode,pos:int}|array{unclosed_link:true,link_text:string,continue_pos:int}|null
+     */
+    private function captureImageLink(?array $result, int $pos): ?array
+    {
+        $at = array_key_last($this->imageLinks);
+        if ($at !== null && $this->imageLinks[$at][0] === $pos && ($result['node'] ?? null) instanceof Link) {
+            $this->imageLinks[$at][1] = $result['node'];
         }
 
         return $result;
@@ -258,9 +289,12 @@ trait DjotInlineLinks
         $ref = $label === '' ? $this->referenceText->of($link, $linkText, !str_contains($linkText, '][')) : self::unescapeLabel($label);
         $ref = trim(preg_replace('/[ \t\r\n]+/', ' ', $ref) ?? '', " \t\r\n");
         $link->setReferenceLabel($label === '' ? '' : $ref);
+        if ($label === '' && $this->blockParser instanceof DjotBlockParser && $this->hasNestedLink($link)) {
+            $this->blockParser->setCollapsedKey($link, Chars::fold($linkText));
+        }
         $location = $this->warningLocation($pos, substr($text, $pos, $labelEnd - $pos + 1));
         $endPos = $this->applyConsecutiveAttributes($link, $text, $labelEnd + 1);
-        if ($ref === '' && $endPos === $labelEnd + 1) {
+        if ($ref === '' && $endPos === $labelEnd + 1 && !$this->hasNestedLink($link)) {
             $this->emptyReferenceSources[$link] = substr($text, $end, $endPos - $end);
         }
         if ($this->blockParser->defersReferences()) {
@@ -285,6 +319,22 @@ trait DjotInlineLinks
         }
 
         return ['node' => $link, 'pos' => $endPos];
+    }
+
+    private function hasNestedLink(Link $link): bool
+    {
+        $pending = $link->getChildren();
+        while ($pending !== []) {
+            $child = array_pop($pending);
+            if ($child instanceof Link || $child instanceof Image) {
+                return true;
+            }
+            foreach ($child->getChildren() as $nested) {
+                $pending[] = $nested;
+            }
+        }
+
+        return false;
     }
 
     /**
