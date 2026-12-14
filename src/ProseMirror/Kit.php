@@ -371,11 +371,10 @@ final class Kit
     public static function map(mixed $value): array
     {
         if (!is_array($value)) {
-            if ($value instanceof stdClass) {
-                return get_object_vars($value);
+            if (!$value instanceof stdClass) {
+                return [];
             }
-
-            return [];
+            $value = get_object_vars($value);
         }
         $out = [];
         foreach ($value as $key => $item) {

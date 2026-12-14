@@ -303,7 +303,7 @@ final class HostMarkMetadataTest extends TestCase
                     ? ['type' => 'host', 'attrs' => ['carve' => (object)['shade' => 'red']]] : null,
                     toTree: static fn (array $mark): Span => new Span([], attrs: new Attributes(
                         classes: ['host'],
-                        keyValues: [['shade', $mark['attrs']['carve']['shade']]],
+                        keyValues: [['shade', $mark['attrs']['carve']->shade]],
                     )),
                 ),
             ],
@@ -312,8 +312,10 @@ final class HostMarkMetadataTest extends TestCase
         $loaded = (new ProseMirrorRenderer($mapping))->renderSource($source);
         self::assertSame($source, (new ProseMirrorToCarve($mapping))->convert($loaded));
         $first = $loaded['content'][0]['content'][0];
+        self::assertInstanceOf(stdClass::class, $first['marks'][0]['attrs']['carve']);
         $second = $first['marks'][0];
-        $second['attrs']['carve']['shade'] = 'blue';
+        $second['attrs']['carve'] = clone $second['attrs']['carve'];
+        $second['attrs']['carve']->shade = 'blue';
         $loaded['content'][0]['content'] = [
             ['type' => 'text', 'text' => 'a', 'marks' => $first['marks']],
             ['type' => 'text', 'text' => 'b', 'marks' => [$second]],

@@ -103,7 +103,7 @@ trait ProseMirrorRendererNodes
                         $rawAttrs->carve = $rawCarve instanceof stdClass ? (object)$carve : $carve;
                         $mark['attrs'] = $rawAttrs;
                     } else {
-                        $attrs['carve'] = $carve;
+                        $attrs['carve'] = $rawCarve instanceof stdClass ? (object)$carve : $carve;
                         $mark['attrs'] = $attrs;
                     }
 
