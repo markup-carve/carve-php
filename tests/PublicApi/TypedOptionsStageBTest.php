@@ -46,7 +46,7 @@ final class TypedOptionsStageBTest extends TestCase
         );
         sort($properties);
 
-        self::assertCount(32, $names);
+        self::assertCount(33, $names);
         self::assertSame($names, $properties);
     }
 

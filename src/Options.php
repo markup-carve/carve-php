@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Extension\ExtensionProvider;
 use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Import\HtmlAlignmentClasses;
 use MarkupCarve\Carve\Option\Adapter;
 use MarkupCarve\Carve\Option\ClosureCodeBlockRenderer;
 use MarkupCarve\Carve\Option\CodeBlockRenderer;
@@ -47,6 +48,13 @@ final readonly class Options extends OptionSelection
     public Adapter $adapter;
 
     public bool $alignTables;
+
+    /**
+     * Carve class names keyed by the HTML text alignment they replace.
+     *
+     * @var array<string, string>
+     */
+    public array $alignmentClasses;
 
     /**
      * C2-H-204: the render-loss codes left out of the loss record; an export also takes its own codes.
@@ -158,6 +166,7 @@ final readonly class Options extends OptionSelection
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $xrefDisplay
      * @param \MarkupCarve\Carve\Option\UrlPolicy|\MarkupCarve\Carve\Option\OptionDefault $urlPolicy
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $upgrade
+     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, string> $alignmentClasses
      */
     public function __construct(
         Adapter|OptionDefault $adapter = OptionDefault::Unset,
@@ -192,6 +201,7 @@ final readonly class Options extends OptionSelection
         OptionDefault|bool $xrefDisplay = OptionDefault::Unset,
         OptionDefault|string $idPrefix = OptionDefault::Unset,
         OptionDefault|int|null $maxDepth = OptionDefault::Unset,
+        OptionDefault|array $alignmentClasses = OptionDefault::Unset,
     ) {
         $this->assignImportAndFormat(
             $adapter,
@@ -204,6 +214,7 @@ final readonly class Options extends OptionSelection
             $maxDepth,
             $normalize,
             $strictLosses,
+            $alignmentClasses,
         );
         $this->assignRender(
             $codeBlockRenderer,
@@ -226,7 +237,7 @@ final readonly class Options extends OptionSelection
         $this->assignParseAndLint($extensions, $headingIds, $includes, $platforms, $rules, $upgrade);
         $mask = 0;
         foreach (func_get_args() as $index => $value) {
-            if ($index < 32 && $value !== OptionDefault::Unset) {
+            if ($value !== OptionDefault::Unset) {
                 $mask |= 1 << $index;
             }
         }
@@ -245,6 +256,7 @@ final readonly class Options extends OptionSelection
      * @param \MarkupCarve\Carve\Option\OptionDefault|int|null $maxNodes
      * @param \MarkupCarve\Carve\Option\OptionDefault|int $maxLosses
      * @param \MarkupCarve\Carve\Option\OptionDefault|bool $listTable
+     * @param \MarkupCarve\Carve\Option\OptionDefault|array<string, string> $alignmentClasses
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      */
@@ -259,6 +271,7 @@ final readonly class Options extends OptionSelection
         OptionDefault|int|null $maxDepth,
         OptionDefault|bool $normalize,
         OptionDefault|bool $strictLosses,
+        OptionDefault|array $alignmentClasses,
     ): void {
         $this->adapter = $adapter === OptionDefault::Unset ? Adapter::Generic : $adapter;
         $this->alignTables = $alignTables === OptionDefault::Unset ? false : $alignTables;
@@ -270,6 +283,11 @@ final readonly class Options extends OptionSelection
         $this->maxDepth = $maxDepth === OptionDefault::Unset ? null : $maxDepth;
         $this->normalize = $normalize === OptionDefault::Unset ? false : $normalize;
         $this->strictLosses = $strictLosses === OptionDefault::Unset ? false : $strictLosses;
+        $this->alignmentClasses = $alignmentClasses === OptionDefault::Unset ? [] : $alignmentClasses;
+        if ($alignmentClasses !== OptionDefault::Unset) {
+            $alignmentInput = ['alignmentClasses' => $this->alignmentClasses];
+            (new HtmlAlignmentClasses())->take($alignmentInput);
+        }
         if ($this->maxNodes !== null && $this->maxNodes < 0) {
             throw new CarveOptionError('maxNodes', 'not a count');
         }
@@ -448,6 +466,7 @@ final readonly class Options extends OptionSelection
             xrefDisplay: $this->copyXrefDisplay(),
             idPrefix: $this->copyIdPrefix(),
             maxDepth: $this->copyMaxDepth(),
+            alignmentClasses: $this->copyAlignmentClasses(),
         );
     }
 
@@ -624,6 +643,16 @@ final readonly class Options extends OptionSelection
     private function copyMaxDepth(): OptionDefault|int|null
     {
         return $this->selected(31) ? $this->maxDepth : OptionDefault::Unset;
+    }
+
+    /**
+     * Return the selected mapping or its unset marker.
+     *
+     * @return \MarkupCarve\Carve\Option\OptionDefault|array<string, string>
+     */
+    private function copyAlignmentClasses(): OptionDefault|array
+    {
+        return $this->selected(32) ? $this->alignmentClasses : OptionDefault::Unset;
     }
 
     /**
