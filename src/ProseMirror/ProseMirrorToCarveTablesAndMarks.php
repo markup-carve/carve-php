@@ -407,7 +407,9 @@ trait ProseMirrorToCarveTablesAndMarks
             }
             ksort($attrs);
 
-            return '#' . Kit::encode(['id' => $id, 'type' => $type, 'attrs' => $attrs]);
+            $idKey = is_scalar($id) ? (string)$id : Kit::encode(['id' => $id]);
+
+            return '#' . strlen($idKey) . ':' . $idKey . ':' . strlen($type) . ':' . $type . ':' . Kit::encode($attrs);
         }
 
         return $type . ':' . Kit::encode($attrs);
