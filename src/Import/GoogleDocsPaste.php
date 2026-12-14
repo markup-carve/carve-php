@@ -14,15 +14,7 @@ final class GoogleDocsPaste
     /**
      * @var list<string>
      */
-    private const BLOCKS = [
-        'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'blockquote', 'section',
-        'div',
-        'ul', 'ol', 'menu', 'dl', 'pre', 'table', 'tbody', 'thead', 'tfoot', 'tr',
-        'td', 'th', 'colgroup', 'col',
-        'figure', 'aside', 'li', 'dt',
-        'dd', 'caption', 'figcaption',
-        'summary', 'legend', 'html', 'body', 'head', 'title', 'meta', 'link', 'base',
-    ];
+    private const TABLE_BOUNDARIES = ['tbody', 'thead', 'tfoot', 'tr', 'td', 'th', 'colgroup', 'col'];
 
     private readonly PasteStyles $styles;
 
@@ -71,7 +63,7 @@ final class GoogleDocsPaste
             $inherited->unmappedWeight,
             $inherited->unmappedStyle,
         ));
-        if (in_array($node->name, self::BLOCKS, true)) {
+        if (Elements::isBlock($node) || in_array($node->name, self::TABLE_BOUNDARIES, true)) {
             $plain = new GoogleDocsStyleState(false, false, $state->unmappedWeight, $state->unmappedStyle);
             $this->replaceChildren($node, $this->finish($this->children($node, $plain)));
 
@@ -93,26 +85,31 @@ final class GoogleDocsPaste
     {
         $weight = strtolower($this->styles->last($node, 'font-weight') ?? '');
         $fontStyle = strtolower($this->styles->last($node, 'font-style') ?? '');
+        $fontShorthand = $this->styles->last($node, 'font') !== null;
         if ($node->name !== 'span') {
             return new GoogleDocsStyleState(
                 $inherited->bold,
                 $inherited->italic,
-                $inherited->unmappedWeight || $weight !== '',
-                $inherited->unmappedStyle || $fontStyle !== '',
+                $inherited->unmappedWeight || $weight !== '' || $fontShorthand,
+                $inherited->unmappedStyle || $fontStyle !== '' || $fontShorthand,
             );
         }
         $bold = $this->boldWeight($weight) ? true : ($this->normalWeight($weight) ? false : $inherited->bold);
         $italic = $fontStyle === 'italic' ? true : ($fontStyle === 'normal' ? false : $inherited->italic);
-        $consumeWeight = $this->boldWeight($weight) || ($this->normalWeight($weight) && !$inherited->unmappedWeight);
-        $consumeStyle = $fontStyle === 'italic' || ($fontStyle === 'normal' && !$inherited->unmappedStyle);
+        $unmappedWeight = $inherited->unmappedWeight || $fontShorthand
+            || ($weight !== '' && !$this->boldWeight($weight) && !$this->normalWeight($weight));
+        $unmappedStyle = $inherited->unmappedStyle || $fontShorthand
+            || ($fontStyle !== '' && $fontStyle !== 'italic' && $fontStyle !== 'normal');
+        $consumeWeight = !$unmappedWeight && ($this->boldWeight($weight) || $this->normalWeight($weight));
+        $consumeStyle = !$unmappedStyle && ($fontStyle === 'italic' || $fontStyle === 'normal');
         $this->styles->filter($node, static fn (string $key): bool => ($key === 'font-weight' && $consumeWeight)
             || ($key === 'font-style' && $consumeStyle));
 
         return new GoogleDocsStyleState(
             $bold,
             $italic,
-            $inherited->unmappedWeight || ($weight !== '' && !$this->boldWeight($weight) && !$this->normalWeight($weight)),
-            $inherited->unmappedStyle || ($fontStyle !== '' && $fontStyle !== 'italic' && $fontStyle !== 'normal'),
+            $unmappedWeight,
+            $unmappedStyle,
         );
     }
 
@@ -144,7 +141,22 @@ final class GoogleDocsPaste
         }
         $this->replaceChildren($node, array_map(static fn (GoogleDocsRun $run): HtmlNode => $run->node, $runs));
         if (in_array($node->name, ['strong', 'b', 'em', 'i'], true)) {
-            return [new GoogleDocsRun($node, false, false)];
+            if (
+                ($first->bold === false && in_array($node->name, ['strong', 'b'], true))
+                || ($first->italic === false && in_array($node->name, ['em', 'i'], true))
+            ) {
+                $node->name = 'span';
+
+                return [new GoogleDocsRun($node, $first->bold, $first->italic)];
+            }
+
+            return [
+                new GoogleDocsRun(
+                    $node,
+                    $first->bold && !in_array($node->name, ['strong', 'b'], true),
+                    $first->italic && !in_array($node->name, ['em', 'i'], true),
+                ),
+            ];
         }
         if ($semanticSpan && ($first->bold || $first->italic)) {
             $node->name = $first->bold ? 'strong' : 'em';

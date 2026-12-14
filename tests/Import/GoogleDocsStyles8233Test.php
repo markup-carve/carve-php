@@ -100,6 +100,18 @@ final class GoogleDocsStyles8233Test extends TestCase
                 "[A [B]{style=\"font-style: normal\"} C]{style=\"font-style: oblique\"}\n",
             ],
             'semantic strong attributes stay on strong' => ['<strong id="x">A</strong>', "*A*{#x}\n"],
+            'nested semantic styles retain their inherited weight' => [
+                '<strong><em id="x">A</em></strong>',
+                "*/A/{#x}*\n",
+            ],
+            'normal weight cancels attributed semantic strong' => [
+                '<strong id="x"><span style="font-weight:normal">A</span></strong>',
+                "[A]{#x}\n",
+            ],
+            'font shorthand keeps normal longhand override' => [
+                '<span style="font:italic 16px Arial;font-style:normal">A</span>',
+                "[A]{style=\"font: italic 16px Arial; font-style: normal\"}\n",
+            ],
             'table cells keep their styled content' => [
                 '<table><tr><td><span style="font-weight:700">A</span></td></tr></table>',
                 "| *A* |\n",
