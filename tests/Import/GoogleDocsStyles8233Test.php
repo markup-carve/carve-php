@@ -1,0 +1,72 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Import\HtmlImporter;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class GoogleDocsStyles8233Test extends TestCase
+{
+    /**
+     * Supply inherited-style transitions.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function cases(): array
+    {
+        return [
+            'normal weight inside a link' => [
+                '<b id="docs-internal-guid-x">'
+                . '<span style="font-weight:700">bold <a href="/x"><span style="font-weight:400">plain</span></a></span></b>',
+                "{*bold *}[plain](/x)\n",
+            ],
+            'italic descendant without duplicate emphasis' => [
+                '<b id="docs-internal-guid-x">'
+                . '<span style="font-weight:700;font-style:italic">bold '
+                . '<span style="font-weight:400;font-style:italic">plain</span> bold</span></b>',
+                "*{/bold /}*/plain/*{/ bold/}*\n",
+            ],
+            'normal style breaks italic' => [
+                '<b id="docs-internal-guid-x">'
+                . '<span style="font-style:italic">italic <span style="font-style:normal">plain</span> italic</span></b>',
+                "{/italic /}plain{/ italic/}\n",
+            ],
+        ];
+    }
+
+    #[DataProvider('cases')]
+    public function testEffectiveStyles(string $html, string $expected): void
+    {
+        self::assertSame($expected, HtmlImporter::import($html, ['adapter' => 'google-docs'])->source);
+    }
+
+    public function testThousandEffectiveStyleVariants(): void
+    {
+        $containers = ['p', 'div', 'blockquote'];
+        $weights = ['normal', '400', '500'];
+        $boldWeights = ['600', '700', 'bold'];
+        for ($at = 0; $at < 1000; $at++) {
+            $container = $containers[$at % 3];
+            $weight = $weights[$at % 3];
+            $bold = $boldWeights[$at % 3];
+            $sibling = $at % 2 === 0 ? '<p>Before</p>' : '';
+            $inner = $at % 3 === 0
+                ? '<a href="/x"><span style="font-weight:' . $weight . '">plain' . $at . '</span></a>'
+                : '<span style="font-weight:' . $weight . ';font-style:italic">plain' . $at . '</span>';
+            $html = $sibling . '<' . $container . '><b id="docs-internal-guid-' . $at . '">'
+                . '<span style="font-weight:' . $bold . '">bold' . $at . ' ' . $inner . ' tail' . $at . '</span>'
+                . '</b></' . $container . '>';
+            $source = HtmlImporter::import($html, ['adapter' => 'google-docs'])->source;
+            self::assertStringContainsString('plain' . $at, $source);
+            self::assertStringContainsString('bold' . $at, $source);
+            self::assertStringContainsString('tail' . $at, $source);
+            self::assertStringNotContainsString('font-weight', $source);
+            if ($at % 3 === 0) {
+                self::assertStringContainsString('[plain' . $at . '](/x)', $source);
+            }
+        }
+    }
+}
