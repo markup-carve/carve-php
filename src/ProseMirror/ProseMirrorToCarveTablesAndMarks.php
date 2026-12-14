@@ -387,7 +387,7 @@ trait ProseMirrorToCarveTablesAndMarks
             $host = $this->mapping['marks'][$type] ?? null;
             if ($host !== null) {
                 if ($host->attributes !== null) {
-                    $attrs = array_intersect_key($attrs, array_flip($host->attributes));
+                    $attrs = Kit::mappedAttrs($host, $attrs);
                 } else {
                     foreach ($host->ignoredAttributes as $ignored) {
                         unset($attrs[$ignored]);
@@ -398,6 +398,14 @@ trait ProseMirrorToCarveTablesAndMarks
                 $owned = $this->marks[$type][1] ?? [];
                 $attrs = array_intersect_key($attrs, array_flip($owned));
             }
+            if ($host === null) {
+                foreach ($attrs as $name => $value) {
+                    if ($value === null) {
+                        unset($attrs[$name]);
+                    }
+                }
+            }
+            ksort($attrs);
 
             return '#' . Kit::encode(['id' => $id, 'type' => $type, 'attrs' => $attrs]);
         }

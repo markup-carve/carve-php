@@ -228,6 +228,33 @@ final class HostMarkMetadataTest extends TestCase
         self::assertSame("[ab](https://a.example)\n", (new ProseMirrorToCarve())->convert($loaded));
     }
 
+    public function testEquivalentOwnedValuesKeepOneHostSpan(): void
+    {
+        $mapping = [
+
+            'marks' => [
+
+                'textStyle' => MappingEntry::declared(
+                    Placement::Inline,
+                    'text-style',
+                    ['color'],
+                ),
+            ],
+        ];
+        foreach ([['', null], [' color=1', 1]] as [$suffix, $value]) {
+            $source = "[ab]{.text-style{$suffix}}\n";
+            $loaded = (new ProseMirrorRenderer($mapping))->renderSource($source);
+            $first = $loaded['content'][0]['content'][0];
+            $second = $first['marks'][0];
+            $second['attrs']['color'] = $value;
+            $loaded['content'][0]['content'] = [
+                ['type' => 'text', 'text' => 'a', 'marks' => $first['marks']],
+                ['type' => 'text', 'text' => 'b', 'marks' => [$second]],
+            ];
+            self::assertSame($source, (new ProseMirrorToCarve($mapping))->convert($loaded));
+        }
+    }
+
     public function testCarveIsReservedAsADeclaredMarkAttribute(): void
     {
         $this->expectException(CarveOptionError::class);
