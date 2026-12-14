@@ -124,6 +124,30 @@ final class HostMarkMetadataTest extends TestCase
         self::assertSame("[*x*]{.text-style color=red}\n", (new ProseMirrorToCarve(self::mapping()))->convert($doc));
     }
 
+    public function testPartialLinkEditWithCopiedIdKeepsTheNewHref(): void
+    {
+        $loaded = (new ProseMirrorRenderer())->renderSource("[ab](https://a.example)\n");
+        $first = $loaded['content'][0]['content'][0];
+        $loaded['content'][0]['content'] = [
+            ['type' => 'text', 'text' => 'a', 'marks' => $first['marks']],
+            [
+
+                'type' => 'text',
+                'text' => 'b',
+                'marks' => [
+                    [
+                        'type' => 'link',
+                        'attrs' => [...$first['marks'][0]['attrs'], 'href' => 'https://b.example'],
+                    ],
+                ],
+            ],
+        ];
+        self::assertSame(
+            "[a](https://a.example)[b](https://b.example)\n",
+            (new ProseMirrorToCarve())->convert($loaded),
+        );
+    }
+
     public function testPartialHostEditWithCopiedIdKeepsTheNewColor(): void
     {
         $mapping = self::mapping();
