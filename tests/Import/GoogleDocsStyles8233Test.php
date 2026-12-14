@@ -50,6 +50,24 @@ final class GoogleDocsStyles8233Test extends TestCase
                 . '<span style="font-weight:bolder">X</span></span></a> R</span></b>',
                 "{*L *}[N [X]{style=\"font-weight: bolder\"}](/x){* R*}\n",
             ],
+            'mixed link under bold' => [
+                '<span style="font-weight:700">A '
+                . '<a href="/x"><span style="font-weight:400">plain</span> bold</a> C</span>',
+                "{*A *}[plain](/x)*[ bold](/x) C*\n",
+            ],
+            'mixed link under italic' => [
+                '<span style="font-style:italic">A '
+                . '<a href="/x"><span style="font-style:normal">plain</span> italic</a> C</span>',
+                "{/A /}[plain](/x)/[ italic](/x) C/\n",
+            ],
+            'normal weight under semantic strong' => [
+                '<strong>A <span style="font-weight:normal">plain</span> C</strong>',
+                "{*A *}plain{* C*}\n",
+            ],
+            'normal style under semantic emphasis' => [
+                '<em>A <span style="font-style:normal">plain</span> C</em>',
+                "{/A /}plain{/ C/}\n",
+            ],
         ];
     }
 
@@ -69,9 +87,11 @@ final class GoogleDocsStyles8233Test extends TestCase
             $weight = $weights[$at % 3];
             $bold = $boldWeights[$at % 3];
             $sibling = $at % 2 === 0 ? '<p>Before</p>' : '';
-            $inner = $at % 3 === 0
-                ? '<a href="/x"><span style="font-weight:' . $weight . '">plain' . $at . '</span></a>'
-                : '<span style="font-weight:' . $weight . ';font-style:italic">plain' . $at . '</span>';
+            $inner = $at % 5 === 0
+                ? '<a href="/x"><span style="font-weight:' . $weight . '">plain' . $at . '</span> link' . $at . '</a>'
+                : ($at % 3 === 0
+                    ? '<a href="/x"><span style="font-weight:' . $weight . '">plain' . $at . '</span></a>'
+                    : '<span style="font-weight:' . $weight . ';font-style:italic">plain' . $at . '</span>');
             $html = $sibling . '<' . $container . '><b id="docs-internal-guid-' . $at . '">'
                 . '<span style="font-weight:' . $bold . '">bold' . $at . ' ' . $inner . ' tail' . $at . '</span>'
                 . '</b></' . $container . '>';
@@ -80,7 +100,7 @@ final class GoogleDocsStyles8233Test extends TestCase
             self::assertStringContainsString('bold' . $at, $source);
             self::assertStringContainsString('tail' . $at, $source);
             self::assertStringNotContainsString('font-weight', $source);
-            if ($at % 3 === 0) {
+            if ($at % 3 === 0 || $at % 5 === 0) {
                 self::assertStringContainsString('[plain' . $at . '](/x)', $source);
             }
         }

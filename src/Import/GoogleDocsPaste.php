@@ -63,6 +63,17 @@ final class GoogleDocsPaste
                 array_push($output, ...$child->children);
             } elseif ($child->name === 'span') {
                 array_push($output, ...$this->span($child));
+            } elseif ($child->name === 'strong' || $child->name === 'em') {
+                $parts = $child->name === 'strong' ? $this->splitBold($child, false) : $this->splitItalic($child);
+                if ($parts === null) {
+                    $output[] = $child;
+                } elseif ($child->attrs === []) {
+                    array_push($output, ...$parts);
+                } else {
+                    $child->name = 'span';
+                    $this->replaceChildren($child, $parts);
+                    $output[] = $child;
+                }
             } else {
                 $output[] = $child;
             }
@@ -119,18 +130,20 @@ final class GoogleDocsPaste
      */
     private function splitBold(HtmlNode $node, bool $italic): ?array
     {
+        $segments = $this->childSegments($node);
         $hasNormal = false;
-        foreach ($node->children as $child) {
-            $hasNormal = $hasNormal || $this->isNormalChild($child) || ($italic && $this->isNormalStyleChild($child));
+        foreach ($segments as $segment) {
+            $hasNormal = $hasNormal || $segment['normalWeight'] || ($italic && $segment['normalStyle']);
         }
         if (!$hasNormal) {
             return null;
         }
         $output = [];
         $pending = [];
-        foreach ($node->children as $child) {
-            $normalWeight = $this->isNormalChild($child);
-            $normalStyle = $italic && $this->isNormalStyleChild($child);
+        foreach ($segments as $segment) {
+            $child = $segment['node'];
+            $normalWeight = $segment['normalWeight'];
+            $normalStyle = $italic && $segment['normalStyle'];
             if (!$normalWeight && !$normalStyle) {
                 $pending[] = $child;
 
@@ -165,22 +178,6 @@ final class GoogleDocsPaste
         $pending = [];
     }
 
-    private function isNormalChild(HtmlNode $child): bool
-    {
-        if (!$child->isElement()) {
-            return false;
-        }
-        if (isset($this->normalOverrides[$child])) {
-            return true;
-        }
-
-        if ($child->name === 'span' && $this->normalWeight(strtolower($this->styles->last($child, 'font-weight') ?? ''))) {
-            return true;
-        }
-
-        return count($child->children) === 1 && $this->isNormalChild($child->children[0]);
-    }
-
     private function consumeNormalWeight(HtmlNode $node): void
     {
         if (isset($this->normalOverrides[$node])) {
@@ -213,17 +210,19 @@ final class GoogleDocsPaste
      */
     private function splitItalic(HtmlNode $node): ?array
     {
+        $segments = $this->childSegments($node);
         $hasNormal = false;
-        foreach ($node->children as $child) {
-            $hasNormal = $hasNormal || $this->isNormalStyleChild($child);
+        foreach ($segments as $segment) {
+            $hasNormal = $hasNormal || $segment['normalStyle'];
         }
         if (!$hasNormal) {
             return null;
         }
         $output = [];
         $pending = [];
-        foreach ($node->children as $child) {
-            if (!$this->isNormalStyleChild($child)) {
+        foreach ($segments as $segment) {
+            $child = $segment['node'];
+            if (!$segment['normalStyle']) {
                 $pending[] = $child;
 
                 continue;
@@ -237,19 +236,66 @@ final class GoogleDocsPaste
         return $output;
     }
 
-    private function isNormalStyleChild(HtmlNode $node): bool
+    /**
+     * @return array<array{node: \MarkupCarve\Carve\Import\HtmlNode, normalWeight: bool, normalStyle: bool}>
+     */
+    private function childSegments(HtmlNode $node): array
     {
-        if (!$node->isElement()) {
-            return false;
-        }
-        if (
-            isset($this->normalStyleOverrides[$node])
-            || ($node->name === 'span' && strtolower($this->styles->last($node, 'font-style') ?? '') === 'normal')
-        ) {
-            return true;
+        $segments = [];
+        foreach ($node->children as $child) {
+            array_push($segments, ...$this->segments($child));
         }
 
-        return count($node->children) === 1 && $this->isNormalStyleChild($node->children[0]);
+        return $segments;
+    }
+
+    /**
+     * @return array<array{node: \MarkupCarve\Carve\Import\HtmlNode, normalWeight: bool, normalStyle: bool}>
+     */
+    private function segments(HtmlNode $node): array
+    {
+        $normalWeight = isset($this->normalOverrides[$node]);
+        $normalStyle = isset($this->normalStyleOverrides[$node]);
+        if (!$node->isElement() || $normalWeight || $normalStyle) {
+            return [['node' => $node, 'normalWeight' => $normalWeight, 'normalStyle' => $normalStyle]];
+        }
+        $children = $this->childSegments($node);
+        $hasOverride = false;
+        foreach ($children as $child) {
+            $hasOverride = $hasOverride || $child['normalWeight'] || $child['normalStyle'];
+        }
+        if (!$hasOverride) {
+            return [['node' => $node, 'normalWeight' => false, 'normalStyle' => false]];
+        }
+        $groups = [];
+        foreach ($children as $child) {
+            $last = array_key_last($groups);
+            if (
+                $last !== null && $groups[$last][0]['normalWeight'] === $child['normalWeight']
+                && $groups[$last][0]['normalStyle'] === $child['normalStyle']
+            ) {
+                $groups[$last][] = $child;
+            } else {
+                $groups[] = [$child];
+            }
+        }
+        $out = [];
+        foreach ($groups as $group) {
+            $copy = clone $node;
+            $contents = [];
+            foreach ($group as $child) {
+                $contents[] = $child['node'];
+            }
+            $this->replaceChildren($copy, $contents);
+            $out[] = [
+
+                'node' => $copy,
+                'normalWeight' => $group[0]['normalWeight'],
+                'normalStyle' => $group[0]['normalStyle'],
+            ];
+        }
+
+        return $out;
     }
 
     private function consumeNormalStyle(HtmlNode $node): void
