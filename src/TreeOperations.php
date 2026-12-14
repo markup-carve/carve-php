@@ -620,6 +620,7 @@ trait TreeOperations
     private static function sourceOf(Node $tree): ?string
     {
         $holder = $tree->layout['parsedSource'] ?? null;
+
         return $holder instanceof ParsedSource ? $holder->for($tree) : null;
     }
 }

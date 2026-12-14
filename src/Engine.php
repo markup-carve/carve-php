@@ -30,5 +30,4 @@ final class Engine
      * @var array{block: array<string>, inline: array<string>}
      */
     public const NODE_TYPES = Tables::NODE_TYPES;
-
 }

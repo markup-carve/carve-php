@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve;
 
 use WeakReference;
 
-/** @internal Source owned only by the exact tree returned by the parser. */
+/**
+ * @internal Source owned only by the exact tree returned by the parser.
+ */
 final class ParsedSource
 {
     private ?WeakReference $owner;
@@ -21,13 +23,17 @@ final class ParsedSource
         return $this->owner?->get() === $node ? $this->source : null;
     }
 
-    /** @return array{} */
+    /**
+     * @return array{}
+     */
     public function __serialize(): array
     {
         return [];
     }
 
-    /** @param array{} $data */
+    /**
+     * @param array{} $data
+     */
     public function __unserialize(array $data): void
     {
         $this->owner = null;

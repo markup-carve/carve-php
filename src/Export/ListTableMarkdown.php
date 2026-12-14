@@ -39,6 +39,7 @@ final class ListTableMarkdown
     public static function spanSource(Node $cell): ?Node
     {
         $source = $cell->layout['spanSource'] ?? null;
+
         return $source instanceof Node ? $source : null;
     }
 
