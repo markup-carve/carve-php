@@ -85,4 +85,20 @@ final class LeadingEmptyText8228Test extends TestCase
             array_map(static fn ($entry): string => $entry->code->value . ' ' . $entry->path, $result->diagnostics),
         );
     }
+
+    public function testEmptyParagraphsAroundContentKeepOnlyTheirOwnLosses(): void
+    {
+        $empty = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => '']]];
+        $real = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'x']]];
+        $result = Writer::writeBlocksWithDiagnostics([$empty, $real, $empty]);
+
+        self::assertSame("\n\n\nx\n\n\n", $result->source);
+        self::assertSame(
+            [
+                'structure-unspellable /children/0/children/0',
+                'structure-unspellable /children/2/children/0',
+            ],
+            array_map(static fn ($entry): string => $entry->code->value . ' ' . $entry->path, $result->diagnostics),
+        );
+    }
 }
