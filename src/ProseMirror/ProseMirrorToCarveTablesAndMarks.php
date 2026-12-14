@@ -503,13 +503,22 @@ trait ProseMirrorToCarveTablesAndMarks
         if (count($fresh) < 2) {
             return $fresh;
         }
-        $depth = static function (array $entry): float {
+        $depth = static function (array $entry): ?float {
             $depth = Kit::carveOf($entry['mark'])['$depth'] ?? null;
 
-            return is_int($depth) || is_float($depth) ? (float)$depth : INF;
+            return is_int($depth) || is_float($depth) ? (float)$depth : null;
         };
-        usort($fresh, static fn (array $a, array $b): int => [$run[$b['key']], $depth($a), $a['order']]
-            <=> [$run[$a['key']], $depth($b), $b['order']]);
+        usort($fresh, static function (array $a, array $b) use ($run, $depth): int {
+            $byRun = $run[$b['key']] <=> $run[$a['key']];
+            if ($byRun !== 0) {
+                return $byRun;
+            }
+            $aDepth = $depth($a);
+            $bDepth = $depth($b);
+
+            return ($aDepth !== null && $bDepth !== null ? $aDepth <=> $bDepth : 0)
+                ?: $a['order'] <=> $b['order'];
+        });
 
         return $fresh;
     }

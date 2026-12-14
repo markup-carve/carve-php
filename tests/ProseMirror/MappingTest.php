@@ -107,6 +107,16 @@ final class MappingTest extends TestCase
         $this->assertSame(self::SOURCE, $bridge->convert($loaded));
     }
 
+    public function testAnUnrecordedHostMarkKeepsItsPlaceOnSecondSave(): void
+    {
+        $source = "note [*marked*]{.text-style color=#c00} end\n";
+        $mapping = DeclaredMappings::fromFixture(self::MAPPING);
+        $bridge = new ProseMirrorToCarve(mapping: $mapping);
+        $loaded = (new ProseMirrorRenderer(mapping: $mapping))->renderSource($source);
+
+        self::assertSame($source, $bridge->convert($loaded));
+    }
+
     /**
      * @return array<string, array{class-string, array<string, mixed>, string}>
      */
