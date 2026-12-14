@@ -207,7 +207,12 @@ final class DjotFenceColumn
         // That line already supplies the separator before the synthetic closer.
         $lastSource = $source($last);
         $final = $this->sourceLines[$lastSource] ?? null;
-        if ($tail === '' && $final !== null && preg_match($blank, $final) === 1 && str_ends_with($content, "\n\n")) {
+        $opener = $this->sourceLines[$source($start)] ?? '';
+        $container = preg_match('/\A[ \t]*(?:>|[-+*][ \t]+|[0-9]+[.)][ \t]+)/', $opener) === 1;
+        if (
+            $container && $tail === '' && $final !== null
+            && preg_match($blank, $final) === 1 && str_ends_with($content, "\n\n")
+        ) {
             $content = substr($content, 0, -1);
         }
         $block->setContent($content . $tail);

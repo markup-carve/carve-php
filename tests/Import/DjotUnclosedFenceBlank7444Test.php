@@ -22,4 +22,10 @@ final class DjotUnclosedFenceBlank7444Test extends TestCase
             }
         }
     }
+
+    public function testTopLevelFenceKeepsItsPayloadBlank(): void
+    {
+        $input = "```\nx\n \n";
+        self::assertSame("```\nx\n \n```\n", Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
 }
