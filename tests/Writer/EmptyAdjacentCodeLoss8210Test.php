@@ -220,6 +220,101 @@ final class EmptyAdjacentCodeLoss8210Test extends TestCase
         );
     }
 
+    public function testAbsorbedSeparatorTextReportsEachOriginalPath8230(): void
+    {
+        $this->check(
+            [
+                [
+                    'type' => 'code',
+                    'value' => '',
+                ], [
+                    'type' => 'code',
+                    'value' => '',
+                ],
+                ['type' => 'text', 'value' => 'x'], ['type' => 'code', 'value' => ''],
+            ],
+            "``x``\n",
+            [
+                ['field-unspellable', '/children/0/children/0/value'],
+                ['structure-unspellable', '/children/0/children/1'],
+                ['structure-unspellable', '/children/0/children/2'],
+                ['structure-unspellable', '/children/0/children/3'],
+            ],
+        );
+    }
+
+    public function testHardBreakSeparatesTwoEmptyCodeRuns8231(): void
+    {
+        $this->check(
+            [
+                [
+                    'type' => 'code',
+                    'value' => '',
+                    'attrs' => ['classes' => ['a']],
+                ],
+                ['type' => 'code', 'value' => ''], ['type' => 'hard_break'],
+                ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['b']]],
+                ['type' => 'code', 'value' => ''],
+            ],
+            "``{.a}``\\\n``{.b}``\n",
+            [
+                ['field-unspellable', '/children/0/children/0/attrs'],
+                ['field-unspellable', '/children/0/children/0/value'],
+                ['structure-unspellable', '/children/0/children/1'],
+                ['field-unspellable', '/children/0/children/3/attrs'],
+                ['field-unspellable', '/children/0/children/3/value'],
+                ['structure-unspellable', '/children/0/children/4'],
+            ],
+        );
+    }
+
+    public function testSwallowedHardBreakKeepsFirstAttributeLoss(): void
+    {
+        $json = json_encode([
+
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                [
+
+                    'type' => 'paragraph',
+                    'children' => [
+                        ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['c']]],
+                        ['type' => 'hard_break'],
+                        ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['c']]],
+                    ],
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR);
+        $result = Carve::writeWithDiagnostics(Carve::decodeTree($json));
+        $paths = array_map(static fn (Diagnostic $entry): ?string => $entry->path, $result->diagnostics);
+        self::assertContains('/children/0/children/0/attrs', $paths);
+    }
+
+    public function testSyntheticTextAfterHardBreakKeepsLaterCode(): void
+    {
+        $json = json_encode([
+
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                [
+
+                    'type' => 'paragraph',
+                    'children' => [
+                        ['type' => 'hard_break'],
+                        ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['c']]],
+                        ['type' => 'code', 'value' => 'x'],
+                        ['type' => 'code', 'value' => ''],
+                    ],
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR);
+        $result = Carve::writeWithDiagnostics(Carve::decodeTree($json));
+        $losses = array_map(static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path, $result->diagnostics);
+        self::assertNotContains('structure-unspellable /children/0/children/2', $losses);
+    }
+
     /**
      * @param list<array<string, string|array<string, array<int, string>>>> $children
      * @param string $source
