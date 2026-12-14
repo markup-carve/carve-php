@@ -66,6 +66,11 @@ final class TypedDiffRenderer
     private array $inner = [];
 
     /**
+     * @var array<int|string, string>
+     */
+    private array $oldIds = [];
+
+    /**
      * @param \MarkupCarve\Carve\Ast\Node\Document $old
      * @param \MarkupCarve\Carve\Ast\Node\Document $next
      * @param \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer $oldHtml The renderer with the old-only options.
@@ -99,10 +104,10 @@ final class TypedDiffRenderer
     public function render(): ?string
     {
         try {
-            $this->oldTitleIds();
             if ($this->keys->equal($this->old, $this->next)) {
                 return $this->documentHtml($this->nextHtml, $this->next, $this->nextTargets);
             }
+            $this->oldTitleIds();
             $html = $this->documentSteps($this->old->children, $this->next->children);
             $notes = $this->diffNotes();
             if ($notes !== '') {
@@ -127,9 +132,13 @@ final class TypedDiffRenderer
             $id = $this->oldHtml->diffTitleId($node);
             if ($id !== null) {
                 $ids[spl_object_id($node)] = $id;
+                if ($node->pos !== null) {
+                    $ids['pos:' . $node->pos->startOffset] = $id;
+                }
             }
         }
         $this->oldHtml->diffTitleIds($ids);
+        $this->oldIds = $ids;
     }
 
     /**
@@ -172,6 +181,9 @@ final class TypedDiffRenderer
             $options->sections = false;
             $this->inner[(int)$deleted] = new TypedHtmlRenderer($options);
             $this->inner[(int)$deleted]->taskLabels->share($renderer->taskLabels);
+            if ($deleted) {
+                $this->inner[1]->diffTitleIds($this->oldIds);
+            }
         }
 
         return $this->inner[(int)$deleted];

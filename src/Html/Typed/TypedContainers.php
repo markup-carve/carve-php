@@ -104,6 +104,7 @@ final class TypedContainers
         if ($attrs === null || ($attrs->get('aria-label') === null && $attrs->get('aria-labelledby') === null)) {
             if ($node->title !== null) {
                 $titleId = $this->inline->diffTitleIds[spl_object_id($node)]
+                    ?? ($node->pos === null ? null : $this->inline->diffTitleIds['pos:' . $node->pos->startOffset] ?? null)
                     ?? $this->inline->notes()->titleId($node) ?? throw new UnsupportedNode();
             }
             $generated[] = $titleId !== null

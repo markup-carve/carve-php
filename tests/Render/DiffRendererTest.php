@@ -66,6 +66,15 @@ final class DiffRendererTest extends TestCase
         self::assertStringContainsString('<p class="admonition-title">B</p>', $html);
     }
 
+    public function testDeletedLaterAdmonitionInsideQuoteKeepsDocumentId(): void
+    {
+        $before = "> ::: note \"A\"\n> A.\n> :::\n\n> ::: note \"B\"\n> B.\n> :::\n";
+        $after = str_replace("B.\n", "C.\n", $before);
+        $html = Carve::renderDiff(Carve::parse($before), Carve::parse($after));
+        self::assertStringContainsString('aria-labelledby="adm-2"', $html);
+        self::assertStringNotContainsString('aria-labelledby="adm-1"' . "\n" . '      <p class="admonition-title">B</p>', $html);
+    }
+
     public function testSiblingStructures(): void
     {
         $pairs = [
