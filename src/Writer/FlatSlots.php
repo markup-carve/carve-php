@@ -56,6 +56,11 @@ final class FlatSlots
     private array $wrapped = [];
 
     /**
+     * Whether a caption it leaves in place starts with a soft break, which `CaptionLeadBreaks` takes out.
+     */
+    private bool $leadBreaks = false;
+
+    /**
      * The children of the root with the text of the blocks in place; the caller copies the root with them.
      *
      * @var array<int, \MarkupCarve\Carve\Ast\Node>
@@ -72,12 +77,14 @@ final class FlatSlots
      *
      * @param \MarkupCarve\Carve\Writer\NodeRead $nodeRead
      * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param bool $leadBreaks Set to whether a caption left in place starts with a soft break.
      */
-    public static function of(NodeRead $nodeRead, Node $tree): ?self
+    public static function of(NodeRead $nodeRead, Node $tree, bool &$leadBreaks = false): ?self
     {
         $flat = new self($nodeRead);
         $children = $nodeRead->children($tree);
         $children = $children !== null ? $flat->list($children, '/children') : null;
+        $leadBreaks = $flat->leadBreaks;
         if ($children === null) {
             return null;
         }
@@ -244,7 +251,15 @@ final class FlatSlots
         $type = $this->nodeRead->kind($node);
         // A slot that source can hold has one leaf of inline content, so nothing below it is a slot.
         if ($type === NodeType::Caption || $type === NodeType::TableCell) {
-            return $this->isSpelled($node) ? null : $this->replaced($node, $path);
+            if (!$this->isSpelled($node)) {
+                return $this->replaced($node, $path);
+            }
+            $this->leadBreaks = $this->leadBreaks || ($type === NodeType::Caption && $this->nodeRead->is(
+                $this->nodeRead->childList($this->nodeRead->childList($node)[0] ?? null)[0] ?? null,
+                NodeType::SoftBreak,
+            ));
+
+            return null;
         }
         if ($type === null || !$this->nodeRead->holdsInlines($type)) {
             return $this->fields($node, $path);
