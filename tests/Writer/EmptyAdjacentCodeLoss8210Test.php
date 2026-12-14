@@ -75,6 +75,21 @@ final class EmptyAdjacentCodeLoss8210Test extends TestCase
         );
     }
 
+    public function testOtherCodeFieldsKeepTheStructureLoss(): void
+    {
+        $this->check(
+            [
+                ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['c']], 'lang' => 'de'],
+                ['type' => 'code', 'value' => ''],
+            ],
+            "``{.c :de}``\n",
+            [
+                ['structure-unspellable', '/children/0/children/0'],
+                ['structure-unspellable', '/children/0/children/1'],
+            ],
+        );
+    }
+
     /**
      * @param list<array<string, string|array<string, array<int, string>>>> $children
      * @param string $source

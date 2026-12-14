@@ -41,7 +41,8 @@ trait WriteTextFieldShape
             $read ??= $this->compare->unpositioned($written->source);
             $other = $this->nodeAt($read, $entry->path);
             if (
-                $node->attrs !== null && $other instanceof Code
+                $node->attrs !== null && $node->lang === null && $node->dir === null
+                && $node->data === null && $node->metadata === null && $other instanceof Code
                 && !$this->readbackCodeShifted($tree, $entry->path, $other)
             ) {
                 $diagnostics = array_values(array_filter(
