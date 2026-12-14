@@ -82,7 +82,6 @@ trait WriteCheckInitialization
         $parsed = $this->parsedSource;
         $this->parsedSource = null;
         $this->sourceForWrite = $parsed;
-
         $result = $this->separateNoteGroups($tree, $layout, $options, $parsed)
             ?? $this->canonicalRepeatedGroups($tree, $layout, $options, $parsed)
             ?? $this->checkedSoftBreakLines($tree, $layout, $options, $parsed)
