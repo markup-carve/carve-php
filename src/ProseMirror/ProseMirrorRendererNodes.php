@@ -113,8 +113,14 @@ trait ProseMirrorRendererNodes
      */
     private function withMarkOrigin(array $mark, int $depth): array
     {
-        $attrs = Kit::map($mark['attrs'] ?? null);
-        $carve = Kit::map($attrs['carve'] ?? null);
+        $attrs = $mark['attrs'] ?? [];
+        if (!is_array($attrs)) {
+            $attrs = [];
+        }
+        $carve = $attrs['carve'] ?? [];
+        if (!is_array($carve)) {
+            $carve = [];
+        }
         $carve['$id'] = ++$this->id;
         $carve['$depth'] = $depth;
         $attrs['carve'] = $carve;
