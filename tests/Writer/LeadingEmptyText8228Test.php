@@ -4,11 +4,20 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\TestCase;
 
 final class LeadingEmptyText8228Test extends TestCase
 {
+    public function testAnEmptyDocumentStillFormatsWithoutALoss(): void
+    {
+        $result = Carve::formatWithDiagnostics('');
+
+        self::assertSame("\n", $result->source);
+        self::assertSame([], $result->diagnostics);
+    }
+
     public function testTheEmptyTextLeafKeepsItsLineAndOwnsTheLoss(): void
     {
         $result = Writer::writeBlocksWithDiagnostics([
@@ -97,6 +106,36 @@ final class LeadingEmptyText8228Test extends TestCase
             [
                 'structure-unspellable /children/0/children/0',
                 'structure-unspellable /children/2/children/0',
+            ],
+            array_map(static fn ($entry): string => $entry->code->value . ' ' . $entry->path, $result->diagnostics),
+        );
+    }
+
+    public function testEmptyParagraphAtEndOfLooseListKeepsItsLinesAndLeafLoss(): void
+    {
+        $result = Writer::writeBlocksWithDiagnostics([
+            [
+                'type' => 'list',
+                'marker' => ['kind' => 'bullet', 'char' => '-'],
+                'spacing' => 'loose',
+                'children' => [
+                    [
+
+                        'type' => 'list_item',
+                        'children' => [
+                            ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'x']]],
+                            ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => '']]],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertSame("- x\n\n\n", $result->source);
+        self::assertSame(
+            [
+                'field-unspellable /children/0/spacing',
+                'structure-unspellable /children/0/children/0/children/1/children/0',
             ],
             array_map(static fn ($entry): string => $entry->code->value . ' ' . $entry->path, $result->diagnostics),
         );

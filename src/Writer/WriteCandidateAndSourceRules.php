@@ -522,7 +522,7 @@ trait WriteCandidateAndSourceRules
         $w->beginRepairDocument($children);
         (new Blocks($w))->blocks($children, '/children', '');
         $this->lineLosses($children, $w);
-        $this->finishFinalLines($w, $children[array_key_last($children)] ?? null);
+        $this->finishFinalLines($w, $children[count($children) - 1] ?? null);
         if ($w->lines === []) {
             return new WriteResult($children === [] ? "\n" : '', $w->losses);
         }
@@ -543,7 +543,7 @@ trait WriteCandidateAndSourceRules
 
     private function finishFinalLines(State $w, ?Node $lastBlock): void
     {
-        if (PlainEmptyParagraph::matches($lastBlock)) {
+        if ($this->nodeRead->isPlainEmptyParagraph($lastBlock) || $this->nodeRead->listEndsWithPlainEmptyParagraph($lastBlock)) {
             if (count($w->lines) === 1 && $w->lines[0] === '') {
                 $w->lines[] = '';
             }

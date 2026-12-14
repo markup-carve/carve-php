@@ -119,6 +119,9 @@ final class Blocks
 
     private string $bodyOwner = 'body';
 
+    private int $looseListItemDepth = 0;
+    private int $unspellableListLeadDepth = 0;
+
     private int $blockDepth = 0;
 
     private int $untrackedDepth = 0;

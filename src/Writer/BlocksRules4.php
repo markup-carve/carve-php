@@ -573,10 +573,15 @@ trait BlocksRules4
             }
         }
         $tight = ($read->string($node, 'spacing') ?? 'tight') !== 'loose';
-        if (!$tight && count($items) === 1) {
+        $firstBlocks = $read->childList($items[0] ?? null);
+        $unspellableLead = !$tight && $read->isPlainEmptyParagraph($firstBlocks[0] ?? null);
+        if ($unspellableLead) {
+            $this->w->lose($path, 'list', null);
+        } elseif (!$tight && count($items) === 1) {
             $this->w->lose($path, 'list', 'spacing');
         }
         $this->untrackedDepth++;
+        $this->unspellableListLeadDepth += (int)$unspellableLead;
         try {
             foreach ($items as $at => $item) {
                 if ($at > 0 && !$tight) {
@@ -586,6 +591,7 @@ trait BlocksRules4
             }
         } finally {
             $this->untrackedDepth--;
+            $this->unspellableListLeadDepth -= (int)$unspellableLead;
         }
     }
 }

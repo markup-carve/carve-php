@@ -546,7 +546,7 @@ trait WriteLossAudit
         // has no second loss at the wrapper (C2-W-124).
         if (
             $read === null && $name === 'paragraph'
-            && (PlainEmptyParagraph::matches($expected) || ($kept === [] && isset($below[$path])))
+            && ($this->nodeRead->isPlainEmptyParagraph($expected) || (isset($below[$path]) && $kept === []))
         ) {
             return;
         }
@@ -615,7 +615,7 @@ trait WriteLossAudit
             $childPath = $path . '/children/' . $at;
             if (
                 !($lost[$childPath] ?? false)
-                && !(PlainEmptyParagraph::matches($child) && ($lost[$childPath . '/children/0'] ?? false))
+                && !($this->nodeRead->isPlainEmptyParagraph($child) && ($lost[$childPath . '/children/0'] ?? false))
             ) {
                 $kept[$childPath] = $child;
             }
