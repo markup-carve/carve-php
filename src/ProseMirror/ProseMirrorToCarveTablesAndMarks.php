@@ -387,7 +387,7 @@ trait ProseMirrorToCarveTablesAndMarks
             $host = $this->mapping['marks'][$type] ?? null;
             if ($host !== null) {
                 if ($host->attributes !== null) {
-                    $attrs = ['pairs' => $this->mappedPairs($host, $attrs)];
+                    $attrs = $this->declaredMarkAttrs($host, $attrs);
                 } else {
                     foreach ($host->ignoredAttributes as $ignored) {
                         unset($attrs[$ignored]);
@@ -627,7 +627,7 @@ trait ProseMirrorToCarveTablesAndMarks
     private function saveMappedMark(array $mark, MappingEntry $entry): array
     {
         if ($entry->as !== null) {
-            return ['type' => 'span', 'attrs' => $this->mappedAttrs($entry, Kit::map($mark['attrs'] ?? null)), 'children' => []];
+            return ['type' => 'span', 'attrs' => Kit::mappedAttrs($entry, Kit::map($mark['attrs'] ?? null)), 'children' => []];
         }
         $toTree = $entry->toTree;
         if ($toTree === null) {

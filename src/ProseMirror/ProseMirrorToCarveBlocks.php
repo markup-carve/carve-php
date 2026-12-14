@@ -293,7 +293,7 @@ trait ProseMirrorToCarveBlocks
 
         return [
             'type' => $want->value,
-            'attrs' => $this->mappedAttrs($entry, Kit::map($pm['attrs'] ?? null)),
+            'attrs' => Kit::mappedAttrs($entry, Kit::map($pm['attrs'] ?? null)),
             'children' => $position === 'block' ? $this->blocks($content, $pointer) : $this->inlines($content, $pointer),
         ];
     }
@@ -635,41 +635,28 @@ trait ProseMirrorToCarveBlocks
     }
 
     /**
+     * The values a declared mark writes, in declaration order.
+     *
      * @template TValue
      *
      * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
      * @param array<string, TValue> $attrs
      *
-     * @return list<array{string, string}>
+     * @return array<string, string>
      */
-    private function mappedPairs(MappingEntry $entry, array $attrs): array
+    private function declaredMarkAttrs(MappingEntry $entry, array $attrs): array
     {
-        $pairs = [];
+        $owned = [];
         foreach ($entry->attributes ?? [] as $name) {
             $value = $attrs[$name] ?? null;
             if ($value !== null) {
-                $pairs[] = [
-                    $name,
-                    is_string($value) ? $value : json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-                ];
+                $owned[$name] = is_string($value) ? $value : json_encode(
+                    $value,
+                    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+                );
             }
         }
 
-        return $pairs;
-    }
-
-    /**
-     * @template TValue
-     *
-     * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
-     * @param array<string, TValue> $attrs
-     *
-     * @return array{classes: list<string>, keyValues?: list<array{string, string}>}
-     */
-    private function mappedAttrs(MappingEntry $entry, array $attrs): array
-    {
-        $pairs = $this->mappedPairs($entry, $attrs);
-
-        return $pairs === [] ? ['classes' => [$entry->class]] : ['classes' => [$entry->class], 'keyValues' => $pairs];
+        return $owned;
     }
 }
