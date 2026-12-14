@@ -35,7 +35,7 @@ final class CodeAcrossCloser
      */
     private array $runs = [];
 
-    public function __construct(private NodeRead $read)
+    public function __construct(private NodeRead $read, private bool $sourceBacked)
     {
     }
 
@@ -97,7 +97,7 @@ final class CodeAcrossCloser
         }
         $seen = false;
         foreach ($this->runs as $run) {
-            if ($seen && $earlierDouble && $run->sibling !== $k && !$run->glued && isset($inside[$run->length])) {
+            if ($seen && ($this->sourceBacked || $earlierDouble) && $run->sibling !== $k && !$run->glued && isset($inside[$run->length])) {
                 return true;
             }
             if (!$seen && $run->sibling !== $k && $run->length === 2 && !$run->glued && !$run->fence) {

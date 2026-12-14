@@ -509,6 +509,7 @@ trait WriteCandidateAndSourceRules
         ), true);
         $w->repairTrace = $trace;
         $w->authoredSource = $layout?->source !== null;
+        $w->sourceMatchesTree = $this->sourceMatchesLayout($layout);
         $keepRanges = $this->takeKeepRanges();
         $w->recordGroups = $this->recordsGroups($keepRanges);
         $w->extensions = is_array($options['extensions'] ?? null) ? $options['extensions'] : [];
@@ -539,6 +540,11 @@ trait WriteCandidateAndSourceRules
         $this->keepRanges($keepRanges, $w, $joined, $source);
 
         return new WriteResult($source, $w->losses);
+    }
+
+    private function sourceMatchesLayout(?Layout $layout): bool
+    {
+        return $this->sourceForWrite !== null && $this->sourceForWrite === $layout?->bytes();
     }
 
     private function finishFinalLines(State $w, ?Node $lastBlock): void
