@@ -191,7 +191,7 @@ final class HtmlImporter
         $reportRanges = SourceLocations::assign($rangeSource, $root);
         // The generic adapter has no pass, and the common import does not load the editor adapters.
         if ($opts->adapter !== Adapter::Generic) {
-            Adapters::apply($root, $opts->adapter);
+            Adapters::apply($root, $opts->adapter, $opts->rawHtml);
         }
         if ($prepare !== null) {
             $prepare($root);

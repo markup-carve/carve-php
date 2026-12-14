@@ -1,0 +1,213 @@
+[
+  {
+    "id": "ticket-carve-6273-word",
+    "input": "<p class=MsoListParagraph style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">1.</span>First</p><p class=MsoListParagraph style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">2.</span>Second</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": ". First\n. Second\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"First\"}]}]},{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Second\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"1\",\"delimiter\":\".\"},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-heading",
+    "input": "<h3 style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">·</span>½ cup white vinegar</h3>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "- === ½ cup white vinegar\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"heading\",\"level\":3,\"children\":[{\"type\":\"text\",\"value\":\"½ cup white vinegar\"}]}]}],\"marker\":{\"kind\":\"bullet\",\"char\":\"-\"},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-letter",
+    "input": "<p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">A.</span>Alpha</p><p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">B.</span>Beta</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "A.  Alpha\nB.  Beta\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Alpha\"}]}]},{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Beta\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"A\",\"delimiter\":\".\"},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-gap",
+    "input": "<p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">1.</span>One</p><p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">3.</span>Three</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": ". One\n\n\n\n{start=3}\n. Three\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"One\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"1\",\"delimiter\":\".\"},\"spacing\":\"tight\"},{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Three\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"1\",\"delimiter\":\".\",\"start\":3},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-comment",
+    "input": "<p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">1.</span>One</p><!-- between --><p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">2.</span>Two</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": ". One\n. Two\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"One\"}]}]},{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Two\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"1\",\"delimiter\":\".\"},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[{\"code\":\"import-element-dropped\",\"range\":{\"startOffset\":81,\"endOffset\":97}}]"
+  },
+  {
+    "id": "ticket-carve-6273-word-roman",
+    "input": "<p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">I.</span>One</p><p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">II.</span>Two</p><p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">III.</span>Three</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "I.  One\nII.  Two\nIII.  Three\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"One\"}]}]},{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Two\"}]}]},{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Three\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"I\",\"delimiter\":\".\"},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-bookmark",
+    "input": "<p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">1.</span><span id=\"bookmark\"></span><a href=\"#bookmark\">Jump</a></p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": ". []{#bookmark}[Jump](#bookmark)\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"span\",\"children\":[],\"attrs\":{\"id\":\"bookmark\"}},{\"type\":\"link\",\"children\":[{\"type\":\"text\",\"value\":\"Jump\"}],\"href\":\"#bookmark\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"1\",\"delimiter\":\".\"},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-raw-comment",
+    "input": "<p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">1.</span>One</p><!-- separator --><p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">2.</span>Two</p>",
+    "options": {
+      "adapter": "word",
+      "rawHtml": true
+    },
+    "carve": ". One\n\n```=html\n<!-- separator -->\n```\n\n{start=2}\n. Two\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"One\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"1\",\"delimiter\":\".\"},\"spacing\":\"tight\"},{\"type\":\"raw_block\",\"format\":\"html\",\"value\":\"<!-- separator -->\\n\"},{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Two\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"1\",\"delimiter\":\".\",\"start\":2},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-parenthesized",
+    "input": "<p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">(1)</span>One</p><p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">(2)</span>Two</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "1) One\n2) Two\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"One\"}]}]},{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Two\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"1\",\"delimiter\":\")\"},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-delimiter",
+    "input": "<p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">1)</span>One</p><p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">2)</span>Two</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "1) One\n2) Two\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"One\"}]}]},{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Two\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"1\",\"delimiter\":\")\"},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-alpha-overflow",
+    "input": "<p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">Z.</span>Zed</p><p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">AA.</span>Double</p><p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">AB.</span>Next</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "Z.  Zed\nA.  Double\nA.  Next\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Zed\"}]}]},{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Double\"}]}]},{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Next\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"A\",\"delimiter\":\".\",\"start\":26},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-level-root",
+    "input": "<p style=\"mso-list:l0 level2 lfo1\"><span style=\"mso-list:Ignore\">a.</span>Alpha</p><p style=\"mso-list:l0 level2 lfo1\"><span style=\"mso-list:Ignore\">b.</span>Beta</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "a. Alpha\nb. Beta\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Alpha\"}]}]},{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Beta\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"a\",\"delimiter\":\".\"},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-compound-marker",
+    "input": "<p style=\"mso-list:l0 level2 lfo1\"><span style=\"mso-list:Ignore\">1.1.</span>One</p><p style=\"mso-list:l0 level2 lfo1\"><span style=\"mso-list:Ignore\">1.2.</span>Two</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": ". One\n. Two\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"One\"}]}]},{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Two\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"1\",\"delimiter\":\".\"},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-css-semicolon",
+    "input": "<p style=\"mso-list:l0 level1 lfo1;background-image:url(data:image/svg+xml;base64,abc);color:red\"><span style=\"mso-list:Ignore\">1.</span>One</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": ".{style=\"background-image: url(data:image/svg+xml;base64,abc); color: red\"} One\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"One\"}]}],\"attrs\":{\"keyValues\":[[\"style\",\"background-image: url(data:image/svg+xml;base64,abc); color: red\"]]}}],\"marker\":{\"kind\":\"ordered\",\"style\":\"1\",\"delimiter\":\".\"},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-later-roman",
+    "input": "<p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">V.</span>Five</p><p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">VI.</span>Six</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "{start=5}\nI.  Five\nII.  Six\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Five\"}]}]},{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Six\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"I\",\"delimiter\":\".\",\"start\":5},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-google-docs-duplicate-weight",
+    "input": "<b id=\"docs-internal-guid-x\"><span style=\"font-weight:400;font-weight:700\">Bold</span></b>",
+    "options": {
+      "adapter": "google-docs"
+    },
+    "carve": "*Bold*\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"strong\",\"children\":[{\"type\":\"text\",\"value\":\"Bold\"}]}]}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-nested-roman",
+    "input": "<p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">V.</span>Five</p><p style=\"mso-list:l0 level2 lfo1\"><span style=\"mso-list:Ignore\">1.</span>Inner</p><p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">VI.</span>Six</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "{start=5}\nI.  Five\n    . Inner\nII.  Six\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Five\"}]},{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Inner\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"1\",\"delimiter\":\".\"},\"spacing\":\"tight\"}]},{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Six\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"I\",\"delimiter\":\".\",\"start\":5},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-google-docs-nested-normal",
+    "input": "<b id=\"docs-internal-guid-x\"><span style=\"font-weight:700\">Bold <span style=\"font-weight:400\">plain</span> bold</span></b>",
+    "options": {
+      "adapter": "google-docs"
+    },
+    "carve": "{*Bold *}plain{* bold*}\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"strong\",\"children\":[{\"type\":\"text\",\"value\":\"Bold \"}]},{\"type\":\"text\",\"value\":\"plain\"},{\"type\":\"strong\",\"children\":[{\"type\":\"text\",\"value\":\" bold\"}]}]}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-word-alphabetic-i",
+    "input": "<p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">I.</span>First</p><p style=\"mso-list:l0 level1 lfo1\"><span style=\"mso-list:Ignore\">J.</span>Second</p>",
+    "options": {
+      "adapter": "word"
+    },
+    "carve": "{start=9}\nA.  First\nB.  Second\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"list\",\"children\":[{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"First\"}]}]},{\"type\":\"list_item\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"value\":\"Second\"}]}]}],\"marker\":{\"kind\":\"ordered\",\"style\":\"A\",\"delimiter\":\".\",\"start\":9},\"spacing\":\"tight\"}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-google-docs-normal-italic",
+    "input": "<b id=\"docs-internal-guid-x\"><span style=\"font-weight:700\">Bold <span style=\"font-weight:400;font-style:italic\">plain italic</span> bold</span></b>",
+    "options": {
+      "adapter": "google-docs"
+    },
+    "carve": "{*Bold *}/plain italic/{* bold*}\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"strong\",\"children\":[{\"type\":\"text\",\"value\":\"Bold \"}]},{\"type\":\"emphasis\",\"children\":[{\"type\":\"text\",\"value\":\"plain italic\"}]},{\"type\":\"strong\",\"children\":[{\"type\":\"text\",\"value\":\" bold\"}]}]}]}",
+    "lossesJson": "[]"
+  },
+  {
+    "id": "ticket-carve-6273-google-docs",
+    "input": "<b style=\"font-weight:normal\" id=\"docs-internal-guid-x\"><span style=\"font-weight:700\">Bold</span> normal <span style=\"font-style:italic\">italic</span></b>",
+    "options": {
+      "adapter": "google-docs"
+    },
+    "carve": "*Bold* normal /italic/\n",
+    "treeJson": "{\"type\":\"document\",\"astVersion\":\"3.0\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"strong\",\"children\":[{\"type\":\"text\",\"value\":\"Bold\"}]},{\"type\":\"text\",\"value\":\" normal \"},{\"type\":\"emphasis\",\"children\":[{\"type\":\"text\",\"value\":\"italic\"}]}]}]}",
+    "lossesJson": "[]"
+  }
+]

@@ -74,10 +74,15 @@ final class Adapters
     /**
      * C2-M-102: `word` and `google-docs` run the note pass; every other adapter leaves the tree as it is.
      */
-    public static function apply(HtmlNode $root, Adapter $adapter): void
+    public static function apply(HtmlNode $root, Adapter $adapter, bool $rawHtml = false): void
     {
         if ($adapter === Adapter::Word || $adapter === Adapter::GoogleDocs) {
             (new self($root))->notePass();
+        }
+        if ($adapter === Adapter::Word) {
+            WordPaste::apply($root, $rawHtml);
+        } elseif ($adapter === Adapter::GoogleDocs) {
+            (new GoogleDocsPaste())->apply($root);
         }
     }
 
