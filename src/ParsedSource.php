@@ -11,6 +11,9 @@ use WeakReference;
  */
 final class ParsedSource
 {
+    /**
+     * @var \WeakReference<\MarkupCarve\Carve\Node>|null
+     */
     private ?WeakReference $owner;
 
     public function __construct(Node $owner, private ?string $source)
