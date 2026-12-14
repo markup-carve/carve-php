@@ -15,6 +15,18 @@ use MarkupCarve\Carve\LineOptions\FenceLineOptionsParser;
 final class FenceLineOptionsFix
 {
     /**
+     * The code-block spans in source order.
+     *
+     * @var list<array{int, int}>
+     */
+    private array $codeBlocks = [];
+
+    public function addCodeBlock(int $start, int $end): void
+    {
+        $this->codeBlocks[] = [$start, $end];
+    }
+
+    /**
      * @return array{int, int, string, string}|null
      */
     public function edit(string $source, Diagnostic $entry): ?array
@@ -40,8 +52,8 @@ final class FenceLineOptionsFix
         $prior = substr($source, $priorStart, max(0, $priorEnd - $priorStart));
         $attrs = new Attrs();
         $continuation = $this->listContinuation($prefix);
-        $hasPrior = $continuation === null && str_starts_with($prior, $prefix)
-            && LineShapes::attributeLine($prior, strlen($prefix), strlen($prior), $attrs);
+        $hasPrior = $this->attached($priorEnd, $lineStart)
+            && $this->priorAttributes($prior, $prefix, $attrs);
         $existing = $hasPrior ? $this->existingKeys($attrs) : [];
         $parts = $options->attributeParts($existing);
         $suffixStart = $range->startOffset > 0 && $source[$range->startOffset - 1] === ' '
@@ -60,12 +72,53 @@ final class FenceLineOptionsFix
 
             return [$priorStart, $range->endOffset, $prior . $break . $opener, $entry->code->value];
         }
-        $break = str_contains($source, "\r\n") ? "\r\n" : "\n";
+        $break = $this->lineBreak($source, $range->endOffset);
+        $separator = $prefix === '' && trim($prior) !== ''
+            ? substr($source, $priorEnd, $lineStart - $priorEnd) : '';
         if ($continuation !== null) {
             $opener = $continuation . substr($opener, strlen($prefix));
         }
 
-        return [$lineStart, $range->endOffset, $prefix . '{' . implode(' ', $parts) . '}' . $break . $opener, $entry->code->value];
+        $replacement = $separator . $prefix . '{' . implode(' ', $parts) . '}' . $break . $opener;
+
+        return [$lineStart, $range->endOffset, $replacement, $entry->code->value];
+    }
+
+    private function attached(int $priorEnd, int $marker): bool
+    {
+        $low = 0;
+        $high = count($this->codeBlocks);
+        while ($low < $high) {
+            $middle = intdiv($low + $high, 2);
+            if ($this->codeBlocks[$middle][0] <= $priorEnd) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        return $low > 0 && $this->codeBlocks[$low - 1][1] > $marker;
+    }
+
+    private function priorAttributes(string $prior, string $prefix, Attrs $attrs): bool
+    {
+        $brace = strpos($prior, '{');
+        if ($brace === false) {
+            return false;
+        }
+        $priorPrefix = substr($prior, 0, $brace);
+        if ($priorPrefix !== $prefix && $this->listContinuation($priorPrefix) !== $prefix) {
+            return false;
+        }
+
+        return LineShapes::attributeLine($prior, $brace, strlen($prior), $attrs);
+    }
+
+    private function lineBreak(string $source, int $from): string
+    {
+        $lineEnd = strpos($source, "\n", $from);
+
+        return $lineEnd !== false && $lineEnd > 0 && $source[$lineEnd - 1] === "\r" ? "\r\n" : "\n";
     }
 
     /**
@@ -103,9 +156,9 @@ final class FenceLineOptionsFix
                 $out .= '  ';
                 $at += 2;
                 $changed = true;
-            } elseif (ctype_digit($char)) {
+            } elseif (ctype_digit($char) || ctype_alpha($char)) {
                 $end = $at;
-                while ($end < $length && ctype_digit($prefix[$end])) {
+                while ($end < $length && (ctype_digit($char) ? ctype_digit($prefix[$end]) : ctype_alpha($prefix[$end]))) {
                     $end++;
                 }
                 if (!str_contains('.)', $prefix[$end] ?? '') || ($prefix[$end + 1] ?? '') !== ' ') {

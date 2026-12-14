@@ -80,4 +80,12 @@ final class FenceLineOptions6948Test extends TestCase
         $tab = "```js\t{1}\na\n```\n";
         self::assertSame($tab, Fixer::fix($tab, []));
     }
+
+    public function testFixKeepsAttributeOwnershipAndAlphabeticLists(): void
+    {
+        self::assertSame("text\n\n{data-highlight=1}\n```js\na\n```\n", Fixer::fix("text\n```js {1}\na\n```\n", []));
+        self::assertSame("text\n{x=1}\n\n{data-highlight=1}\n```js\na\n```\n", Fixer::fix("text\n{x=1}\n```js {1}\na\n```\n", []));
+        self::assertSame("- {data-highlight=9}\n  ```js\n  a\n  ```\n", Fixer::fix("- {data-highlight=9}\n  ```js {1}\n  a\n  ```\n", []));
+        self::assertSame("a. {data-highlight=1}\n   ```js\n   a\n   ```\n", Fixer::fix("a. ```js {1}\n   a\n   ```\n", []));
+    }
 }

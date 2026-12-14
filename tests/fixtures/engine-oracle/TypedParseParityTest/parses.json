@@ -9723,7 +9723,7 @@
                 "code": "fence-title-syntax",
                 "severity": "warning",
                 "channel": "parse",
-                "message": "These further words are not read as a title, label or attributes. The block opens without them. Use \"``` js\" for the same block with only valid opener parts; put attributes on their own line above it.",
+                "message": "These line options are not part of the code fence. Run lint --fix to move them to a preceding attribute line as .line-numbers, data-highlight and data-line-start where applicable; existing attribute keys win.",
                 "path": "/children/0",
                 "range": {
                     "startOffset": 6,
