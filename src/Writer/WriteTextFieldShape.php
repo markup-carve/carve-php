@@ -112,7 +112,15 @@ trait WriteTextFieldShape
                     $splitBreaks = $breaks > 0 && $breaks === $readBreaks;
                     $readSegments = $this->codeSegments($readChildren, $splitBreaks, false);
                     foreach ($this->codeSegments($children, $splitBreaks, true) as $at => $segment) {
-                        $this->reconcileCodeParent($segment, array_values($readSegments[$at] ?? []), $path, $template, $replaced, $added);
+                        $this->reconcileCodeParent(
+                            $segment,
+                            array_values($readSegments[$at] ?? []),
+                            $path,
+                            $template,
+                            $replaced,
+                            $added,
+                            $splitBreaks,
+                        );
                     }
                     foreach ($children as $at => $child) {
                         if ($child instanceof Text && $child->value === '') {
@@ -321,6 +329,7 @@ trait WriteTextFieldShape
      * @param string $parent
      * @param array<string, bool> $replaced
      * @param list<\MarkupCarve\Carve\Diagnostics\Diagnostic> $added
+     * @param bool $reportGainedAttrs
      */
     private function reconcileCodeParent(
         array $codes,
@@ -329,6 +338,7 @@ trait WriteTextFieldShape
         Diagnostic $template,
         array &$replaced,
         array &$added,
+        bool $reportGainedAttrs,
     ): void {
         $codes = array_map(static fn (int $at, Code $node) => [$at, $node], array_keys($codes), array_values($codes));
         $count = count($codes);
@@ -342,7 +352,7 @@ trait WriteTextFieldShape
                 $added[] = $this->codeLoss($template, $parent, $codes[$cursor][0], null);
             }
             [$at, $original] = $codes[$target];
-            if ($original->attrs === null && $actual->attrs !== null) {
+            if ($reportGainedAttrs && $original->attrs === null && $actual->attrs !== null) {
                 $added[] = $this->codeLoss($template, $parent, $at, null);
             }
             if (
