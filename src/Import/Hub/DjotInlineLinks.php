@@ -225,10 +225,10 @@ trait DjotInlineLinks
     }
 
     /**
-     * @param array{node: \Djot\Node\Inline\InlineNode, pos: int}|array{
-     *     unclosed_link: true, link_text: string, continue_pos: int
-     * }|null $result
+     * @param array{node: \Djot\Node\Inline\InlineNode,pos:int}|array{unclosed_link:true,link_text:string,continue_pos:int}|null $result
      * @param int $pos
+     *
+     * @return array{node: \Djot\Node\Inline\InlineNode,pos:int}|array{unclosed_link:true,link_text:string,continue_pos:int}|null
      */
     private function captureImageLink(?array $result, int $pos): ?array
     {
