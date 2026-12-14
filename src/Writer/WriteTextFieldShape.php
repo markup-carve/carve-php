@@ -59,11 +59,28 @@ trait WriteTextFieldShape
             $this->lostEmptyCodeBefore($tree, $read, $entry, $paths, $diagnostics);
         }
 
-        return $this->reconcileCodeRunLosses(
-            new WriteResult($written->source, EntryOrder::sort($tree, $diagnostics)),
-            $tree,
-            $read ?? $this->compare->unpositioned($written->source),
-        );
+        $result = new WriteResult($written->source, EntryOrder::sort($tree, $diagnostics));
+        if ($read === null && !$this->hasEmptyCodeRun($tree)) {
+            return $result;
+        }
+
+        return $this->reconcileCodeRunLosses($result, $tree, $read ?? $this->compare->unpositioned($written->source));
+    }
+
+    private function hasEmptyCodeRun(Node $tree): bool
+    {
+        $pending = [$tree];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            $children = $this->nodeRead->childList($node);
+            $codes = array_filter($children, static fn (Node $child): bool => $child instanceof Code);
+            if (count($codes) >= 2 && $this->hasEmptyCode($codes)) {
+                return true;
+            }
+            array_push($pending, ...$children);
+        }
+
+        return false;
     }
 
     private function reconcileCodeRunLosses(WriteResult $written, Node $tree, Node $read): WriteResult
