@@ -45,9 +45,9 @@ final class ReferenceKeys
     /**
      * Whether no label spells `key` where `node` stands.
      */
-    public static function unspelled(HtmlNode $node, string $key, bool $djotImageLabel = false): bool
+    public static function unspelled(HtmlNode $node, string $key, bool $djotNestedLabel = false): bool
     {
-        return (self::unspellable($key) && !self::spelledByText($node, $key, $djotImageLabel)) || self::splitsCell($node, $key);
+        return (self::unspellable($key) && !self::spelledByText($node, $key, $djotNestedLabel)) || self::splitsCell($node, $key);
     }
 
     private static function holdsBracket(string $key, string $brackets): bool
@@ -60,7 +60,7 @@ final class ReferenceKeys
      * C2-I-072: the text of a collapsed reference spells its key, with the brackets in it; a heading may resolve it (C2-H-198).
      * C2-I-074: alt text is not parsed, so no comment starts in it.
      */
-    private static function spelledByText(HtmlNode $node, string $key, bool $djotImageLabel): bool
+    private static function spelledByText(HtmlNode $node, string $key, bool $djotNestedLabel): bool
     {
         $collapsed = $node->has('data-carve-ref-collapsed');
         $shortcut = $node->has('data-carve-ref-shortcut');
@@ -69,11 +69,11 @@ final class ReferenceKeys
         }
 
         $hasLabel = trim($node->plain(), " \t\n\r\f") !== '';
-        if ($djotImageLabel && !$hasLabel) {
+        if ($djotNestedLabel && !$hasLabel) {
             $pending = $node->children;
             while ($pending !== []) {
                 $child = array_pop($pending);
-                if ($child->isElement('img')) {
+                if ($child->isElement('img') || $child->isElement('a')) {
                     $hasLabel = true;
 
                     break;
