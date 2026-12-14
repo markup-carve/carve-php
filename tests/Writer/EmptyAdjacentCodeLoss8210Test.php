@@ -369,15 +369,25 @@ final class EmptyAdjacentCodeLoss8210Test extends TestCase
             ], JSON_THROW_ON_ERROR);
             $result = Carve::writeWithDiagnostics(Carve::decodeTree($json));
             $losses = array_map(static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path, $result->diagnostics);
-            self::assertContains('field-unspellable /children/0/children/0/value', $losses, (string)$seed);
+            $expected = ['field-unspellable /children/0/children/0/value'];
             if ($seed % 2 === 0) {
                 for ($at = 1, $count = count($nodes); $at < $count; $at++) {
-                    self::assertContains('structure-unspellable /children/0/children/' . $at, $losses, (string)$seed);
+                    $expected[] = 'structure-unspellable /children/0/children/' . $at;
                 }
             } else {
-                self::assertContains('structure-unspellable /children/0/children/' . ($left - 1), $losses, (string)$seed);
-                self::assertContains('field-unspellable /children/0/children/' . ($left + 1) . '/value', $losses, (string)$seed);
+                $expected[] = 'field-unspellable /children/0/children/0/attrs';
+                $expected[] = 'field-unspellable /children/0/children/' . ($left + 1) . '/attrs';
+                $expected[] = 'field-unspellable /children/0/children/' . ($left + 1) . '/value';
+                for ($at = 1; $at < $left; $at++) {
+                    $expected[] = 'structure-unspellable /children/0/children/' . $at;
+                }
+                for ($at = $left + 2, $count = count($nodes); $at < $count; $at++) {
+                    $expected[] = 'structure-unspellable /children/0/children/' . $at;
+                }
             }
+            sort($losses);
+            sort($expected);
+            self::assertSame($expected, $losses, (string)$seed);
         }
     }
 
