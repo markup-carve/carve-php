@@ -25,4 +25,13 @@ final class ParsedSourceOwnership7408Test extends TestCase
         self::assertStringNotContainsString('"pos"', Engine::encodeTree($restored));
         self::assertStringContainsString('"pos"', Engine::encodeTree($tree));
     }
+
+    public function testParseWithLayoutDoesNotExposeInternalSourceHolder(): void
+    {
+        $result = Engine::parseWithLayout("= A\n");
+        $record = json_encode($result->layout);
+
+        self::assertIsString($record);
+        self::assertStringNotContainsString('parsedSource', $record);
+    }
 }
