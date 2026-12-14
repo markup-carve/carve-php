@@ -19,7 +19,7 @@ trait WriteTextFieldShape
 {
     private function withEmptyCodeLosses(WriteResult $written, Node $tree): WriteResult
     {
-        if (!str_contains($written->source, '``') || $written->diagnostics === []) {
+        if ($written->diagnostics === [] || !str_contains($written->source, '``')) {
             return $written;
         }
         $read = null;
