@@ -77,7 +77,10 @@ final readonly class FenceLineOptions
     {
         foreach (explode(',', $value) as $item) {
             $ends = explode('-', $item);
-            if (isset($ends[1]) && (int)$ends[0] > (int)$ends[1]) {
+            if (
+                isset($ends[1]) && (strlen($ends[0]) > strlen($ends[1])
+                || (strlen($ends[0]) === strlen($ends[1]) && strcmp($ends[0], $ends[1]) > 0))
+            ) {
                 return false;
             }
         }

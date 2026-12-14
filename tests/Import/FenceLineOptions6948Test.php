@@ -29,6 +29,8 @@ final class FenceLineOptions6948Test extends TestCase
         self::assertSame("{data-highlight=9 .line-numbers}\n```js\na\n```\n", Fixer::fix($source, []));
         $unknown = "```js title=unknown\na\n```\n";
         self::assertSame($unknown, Fixer::fix($unknown, []));
+        $reversed = "```js {9999999999999999999999-9999999999999999999998}\na\n```\n";
+        self::assertSame($reversed, Fixer::fix($reversed, []));
     }
 
     public function testListAndLanguagePrefixKeepTheirMeaning(): void
