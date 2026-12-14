@@ -503,22 +503,27 @@ trait ProseMirrorToCarveTablesAndMarks
         if (count($fresh) < 2) {
             return $fresh;
         }
-        $depth = static function (array $entry): ?float {
-            $depth = Kit::carveOf($entry['mark'])['$depth'] ?? null;
-
-            return is_int($depth) || is_float($depth) ? (float)$depth : null;
-        };
-        usort($fresh, static function (array $a, array $b) use ($run, $depth): int {
-            $byRun = $run[$b['key']] <=> $run[$a['key']];
-            if ($byRun !== 0) {
-                return $byRun;
+        $depths = [];
+        $used = [];
+        foreach ($leaf['marks'] as $order => $mark) {
+            $depth = Kit::carveOf($mark)['$depth'] ?? null;
+            $depths[$order] = is_int($depth) || is_float($depth) ? (float)$depth : null;
+            if ($depths[$order] !== null) {
+                $used[(string)$depths[$order]] = true;
             }
-            $aDepth = $depth($a);
-            $bDepth = $depth($b);
-
-            return ($aDepth !== null && $bDepth !== null ? $aDepth <=> $bDepth : 0)
-                ?: $a['order'] <=> $b['order'];
-        });
+        }
+        $next = 0;
+        foreach ($depths as $order => $depth) {
+            if ($depth !== null) {
+                continue;
+            }
+            while (isset($used[(string)$next])) {
+                $next++;
+            }
+            $depths[$order] = (float)$next++;
+        }
+        usort($fresh, static fn (array $a, array $b): int => [$run[$b['key']], $depths[$a['order']], $a['order']]
+            <=> [$run[$a['key']], $depths[$b['order']], $b['order']]);
 
         return $fresh;
     }

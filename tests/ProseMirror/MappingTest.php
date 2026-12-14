@@ -115,16 +115,67 @@ final class MappingTest extends TestCase
         $loaded = (new ProseMirrorRenderer(mapping: $mapping))->renderSource($source);
 
         self::assertSame($source, $bridge->convert($loaded));
+        $mixedDepth = [
+
+            'type' => 'doc',
+            'content' => [
+                [
+
+                    'type' => 'paragraph',
+                    'content' => [
+                        [
+                            'type' => 'text',
+                            'text' => 'x', 'marks' => [
+                                ['type' => 'link', 'attrs' => ['href' => 'https://example.com', 'carve' => ['$depth' => 2]]],
+                                ['type' => 'textStyle', 'attrs' => ['color' => '#c00']],
+                                ['type' => 'bold', 'attrs' => ['carve' => ['$depth' => 0]]],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        self::assertSame("*[[x](https://example.com)]{.text-style color=#c00}*\n", $bridge->convert($mixedDepth));
+        $kitOutside = [
+
+            'type' => 'doc',
+            'content' => [
+                [
+
+                    'type' => 'paragraph',
+                    'content' => [
+                        [
+                            'type' => 'text',
+                            'text' => 'x', 'marks' => [
+                                ['type' => 'textStyle', 'attrs' => ['color' => '#c00']],
+                                ['type' => 'bold', 'attrs' => ['carve' => ['$depth' => 0]]],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        self::assertSame("*[x]{.text-style color=#c00}*\n", $bridge->convert($kitOutside));
         for ($variant = 0; $variant < 1000; $variant++) {
             $marks = [['type' => 'textStyle', 'attrs' => ['color' => '#c00']], ['type' => 'bold']];
             if ($variant % 2 !== 0) {
                 $marks = array_reverse($marks);
             }
-            $doc = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [
-                ['type' => 'text', 'text' => "before{$variant} "],
-                ['type' => 'text', 'text' => "mark{$variant}", 'marks' => $marks],
-                ['type' => 'text', 'text' => " after{$variant}"],
-            ]]]];
+            $doc = [
+
+                'type' => 'doc',
+                'content' => [
+                    [
+
+                        'type' => 'paragraph',
+                        'content' => [
+                            ['type' => 'text', 'text' => "before{$variant} "],
+                            ['type' => 'text', 'text' => "mark{$variant}", 'marks' => $marks],
+                            ['type' => 'text', 'text' => " after{$variant}"],
+                        ],
+                    ],
+                ],
+            ];
             $first = $bridge->convert($doc);
             $again = (new ProseMirrorRenderer(mapping: $mapping))->renderSource($first);
             self::assertSame($first, $bridge->convert($again));
