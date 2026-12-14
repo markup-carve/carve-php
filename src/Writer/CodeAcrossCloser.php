@@ -89,6 +89,7 @@ final class CodeAcrossCloser
     private function pairsBehind(string|int $k): bool
     {
         $inside = [];
+        $earlierDouble = false;
         foreach ($this->runs as $run) {
             if ($run->sibling === $k && !$run->glued && !$run->fence) {
                 $inside[$run->length] = true;
@@ -96,8 +97,11 @@ final class CodeAcrossCloser
         }
         $seen = false;
         foreach ($this->runs as $run) {
-            if ($seen && $run->sibling !== $k && !$run->glued && isset($inside[$run->length])) {
+            if ($seen && $earlierDouble && $run->sibling !== $k && !$run->glued && isset($inside[$run->length])) {
                 return true;
+            }
+            if (!$seen && $run->sibling !== $k && $run->length === 2 && !$run->glued && !$run->fence) {
+                $earlierDouble = true;
             }
             $seen = $seen || $run->sibling === $k;
         }
