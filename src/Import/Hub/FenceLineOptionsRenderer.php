@@ -15,7 +15,9 @@ use League\CommonMark\Util\Xml;
 use MarkupCarve\Carve\LineOptions\FenceLineOptions;
 use Stringable;
 
-/** @internal */
+/**
+ * @internal
+ */
 final class FenceLineOptionsRenderer implements NodeRendererInterface
 {
     private FencedCodeRenderer $ordinary;
