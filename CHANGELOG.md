@@ -9,14 +9,25 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-14
+
 ### Fixes
 
-- **The Markdown export reads back as the tree in more places** (#7435, port of carve-js#6590). A literal `!` before a link is escaped instead of turning the pair into an image, a thematic break that starts a `-` list item is written as `***` instead of `---`, which ended the list, a backslash before punctuation in a link destination is escaped, a comment before an item's first block no longer decides the list spacing, and a tight list whose items do not start with a paragraph is written loose so its paragraphs keep `<p>`.
-- **An `image` start tag standing directly in a table keeps its picture** (#7352). The HTML Standard's tokenizer reads every `image` start tag as `img`, but PHP's `Dom\HTMLDocument` drops one in a table, so the import lost it without a diagnostic. The parser now writes it as `img` before the parse, at the same byte length, and leaves a raw-text element alone.
+- **The writer and formatter preserve more authored structures and recover more supplied trees.** Escaped braces, code runs, nested text, captions, extension carets, list markers and terminal line breaks survive read-back; code losses and empty paragraphs receive accurate diagnostics (#7393, #7394, #7397, #7405, #7415, #7420, #7433, #7434, #7437, #7440, #7441, #7446, #7454, #7458, #7460, #7463, #7464, #7465, #7466).
+- **Djot import keeps nested and quoted content in place.** This includes task blocks, description and list content, fenced blocks, attributes, reference keys, image alt punctuation, smart dashes and code span line breaks (#7386, #7378, #7380, #7382, #7384, #7387, #7390, #7395, #7398, #7403, #7404, #7438, #7445, #7450, #7452, #7462).
+- **GFM and HTML import retain source information and repaired content.** Escaped reference titles, implied table nodes, adopted formatting, line block alignment, table alignment and round-trip losses are attributed to the right source; malformed table and fence inputs report their losses (#7365, #7368, #7372, #7379, #7381, #7385, #7388, #7392, #7396, #7419, #7422, #7430, #7451, #7453).
+- **Markdown export reads back as the same tree** for literal exclamation marks before links, list breaks, URL backslashes, code-first items and nested stars (#7432, #7439).
+- **Lint, CLI and the public API follow their declared contracts.** Lint rule settings are enum backed and per-rule pairs come from the spec; export loss codes work with `--allow-loss`; mapped host marks and partial link edits retain their metadata (#7361, #7427, #7429, #7468).
+- Djot import requires parser 0.1.37, which fixes its input cases (#7417).
+- **The last readiness cases pass** for the star before an escaped no-break space and Djot heading references (#7443).
 
 ### Improvements
 
-- `carve COMMAND --help` says what the command and each of its flags do, and shows the short form next to the long one (carve#8147).
+- `carve merge --keep-layout` preserves the layout of the selected side (#7426). Tree builders cover the C2-T-082 shapes (#7431).
+- HTML import can opt into alignment classes, and Word lists and Google Docs styled paste produce structured content (#7455, #7456, #7457).
+- `carve COMMAND --help` explains every command and flag (#7402).
+- Warm HTML render, generated HTML import, ProseMirror conversion, formatter read-back and writer resynchronization use fewer instructions (#7367, #7377, #7391, #7407, #7410, #7412, #7416, #7418, #7421, #7428, #7467).
+- Resolution, HTML rendering, the inline scanner and engine-node metadata use smaller shared components without changing their public results (#7406, #7411, #7413, #7414, #7459).
 
 ## [0.2.1] - 2026-12-12
 
