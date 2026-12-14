@@ -683,7 +683,7 @@ trait DjotBlockLists
         if ($text === '' || IndentationHelper::isBlankLine($line) || ($text[0] === '{' && $text !== $line)) {
             return;
         }
-        if (str_starts_with($text, '{%') && DjotNoteAttributes::commentOnly(rtrim($text))) {
+        if (str_starts_with($text, '{%') && DjotNoteAttributes::setsNothing(rtrim($text))) {
             return;
         }
         $this->settleGroups(true);

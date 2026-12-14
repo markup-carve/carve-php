@@ -93,11 +93,11 @@ final class DjotNoteAttributes
     }
 
     /**
-     * Whether the `{...}` block holds only comments.
+     * Whether the `{...}` block sets no attribute.
      */
-    public static function commentOnly(string $block): bool
+    public static function setsNothing(string $block): bool
     {
-        return preg_match(self::COMMENT_BLOCK, $block) === 1;
+        return preg_match(self::COMMENT_BLOCK, $block) === 1 || $block === '{.}';
     }
 
     /**
@@ -124,7 +124,7 @@ final class DjotNoteAttributes
 
                 continue;
             }
-            if (preg_match(self::COMMENT_BLOCK, substr($text, $at, $close - $at + 1)) !== 1) {
+            if (!self::setsNothing(substr($text, $at, $close - $at + 1))) {
                 $line = substr_count($text, "\n", 0, $at);
                 $lineStart = $line === 0 ? 0 : (int)strrpos(substr($text, 0, $at), "\n") + 1;
                 $found[] = [$line, $at - $lineStart];
@@ -228,7 +228,7 @@ final class DjotNoteAttributes
             if ($close === null) {
                 continue;
             }
-            $blocks[] = [$at, $close, preg_match(self::COMMENT_BLOCK, substr($text, $at, $close - $at + 1)) === 1];
+            $blocks[] = [$at, $close, self::setsNothing(substr($text, $at, $close - $at + 1))];
             $at = $close;
         }
 
