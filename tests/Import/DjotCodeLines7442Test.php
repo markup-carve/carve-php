@@ -36,6 +36,9 @@ final class DjotCodeLines7442Test extends TestCase
             'spaced pipe row joins after an escaped pipe' => ["`a\n|x\\| \nb`\n", "`a\n|x\\|  b`\n"],
             'spaced table row before a bare table row joins both sides' => ["`a\n| x | \n| y |\nz`\n", "`a | x |  | y |\nz`\n"],
             'two spaced table rows keep the first boundary' => ["`a\n| x | \n| y | \nz`\n", "`a\n| x |  | y |  z`\n"],
+            'star before a spaced and bare table pair' => ["`a\n***\n| x | \n| y |\nb`\n", "`a\n*** | x |  | y |\nb`\n"],
+            'spaced table before star and bare table' => ["`a\n| x | \n***\n| y |\nb`\n", "`a | x |  *** | y |\nb`\n"],
+            'rejected raw suffix keeps its code break' => ["`a\n***\nb`{=foo_bar}\n", "`a\n***\nb`{=foo_bar}\n"],
         ];
     }
 
