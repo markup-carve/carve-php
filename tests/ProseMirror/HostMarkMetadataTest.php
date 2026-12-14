@@ -271,4 +271,21 @@ final class HostMarkMetadataTest extends TestCase
             ],
         ]);
     }
+
+    public function testScalarCallbackCarveAttributeIsRejected(): void
+    {
+        $mapping = [
+
+            'marks' => [
+
+                'host' => MappingEntry::custom(
+                    fromTree: static fn (Node $node): ?array => $node instanceof Span
+                    ? ['type' => 'host', 'attrs' => ['carve' => 'foo']] : null,
+                ),
+            ],
+        ];
+        $this->expectException(CarveOptionError::class);
+        $this->expectExceptionMessage('reserved for source metadata');
+        (new ProseMirrorRenderer($mapping))->renderSource("[x]{.host}\n");
+    }
 }
