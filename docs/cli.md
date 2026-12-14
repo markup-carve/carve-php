@@ -30,7 +30,7 @@ that patch applied. When no safe patch exists it writes the canonical output, ex
 standard error. `--keep-layout` cannot be combined with `--json`.
 
 `carve --help` (`-h`) lists every flag, and `carve COMMAND --help` those of one command. `carve --version` (`-V`)
-writes `carve-php` and the package version, as `carve-php 0.2.1` (C2-T-081); a script that needs only the version
+writes `carve-php` and the package version, as `carve-php 0.2.2` (C2-T-081); a script that needs only the version
 takes the text after the first space.
 
 The flags of each command are the rows of the shared catalog `spec/data/cli.json`, plus the engine flags that catalog
