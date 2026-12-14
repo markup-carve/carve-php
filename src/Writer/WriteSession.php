@@ -109,6 +109,11 @@ final class WriteSession
     private ?string $parsedSource = null;
 
     /**
+     * The formatter source retained while its checked writer runs.
+     */
+    private ?string $sourceForWrite = null;
+
+    /**
      * Whether a write since the last reset escaped a plus form (`PlusFree`): that local write is no bare form, so
      * Stage B decides its group (C2-W-088).
      */

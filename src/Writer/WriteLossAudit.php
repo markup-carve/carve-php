@@ -229,6 +229,7 @@ trait WriteLossAudit
             return new WriteResult($written->source, [...$parseDiagnostics, ...$written->diagnostics]);
         } finally {
             $this->parsedSource = null;
+            $this->sourceForWrite = null;
         }
     }
 
