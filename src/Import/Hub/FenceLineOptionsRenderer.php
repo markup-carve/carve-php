@@ -12,7 +12,7 @@ use League\CommonMark\Renderer\ChildNodeRendererInterface;
 use League\CommonMark\Renderer\NodeRendererInterface;
 use League\CommonMark\Util\HtmlElement;
 use League\CommonMark\Util\Xml;
-use MarkupCarve\Carve\LineOptions\FenceLineOptions;
+use MarkupCarve\Carve\LineOptions\FenceLineOptionsParser;
 use Stringable;
 
 /**
@@ -32,7 +32,7 @@ final class FenceLineOptionsRenderer implements NodeRendererInterface
         if (!$node instanceof FencedCode) {
             throw new InvalidArgumentException('Expected a fenced code block');
         }
-        $options = FenceLineOptions::fromInfo((string)$node->getInfo());
+        $options = (new FenceLineOptionsParser())->fromInfo((string)$node->getInfo());
         if ($options === null || $options->language === null) {
             return $this->ordinary->render($node, $childRenderer);
         }

@@ -13,7 +13,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Fidelity;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
-use MarkupCarve\Carve\LineOptions\FenceLineOptions;
+use MarkupCarve\Carve\LineOptions\FenceLineOptionsParser;
 
 /**
  * carve#7851: the info string after a fence's language does not reach the tree, so each one is reported.
@@ -36,7 +36,7 @@ final class FenceMetaLosses
         foreach ($event->getDocument()->iterator() as $node) {
             if (
                 $node instanceof FencedCode && preg_match('/[ \t]/', trim((string)$node->getInfo())) === 1
-                && FenceLineOptions::fromInfo((string)$node->getInfo()) === null
+                && (new FenceLineOptionsParser())->fromInfo((string)$node->getInfo()) === null
             ) {
                 $line = (int)$node->getStartLine();
                 $this->sink->fenceMetaLines[] = $this->lineBase + ($this->bodyLines[$line - 1] ?? $line);

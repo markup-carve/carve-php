@@ -67,7 +67,7 @@ final class Fixer
                 $headings[$entry->range->startOffset] = true;
             }
             if ($entry->code->value === 'fence-title-syntax') {
-                $edit = FenceLineOptionsFix::edit($source, $entry);
+                $edit = (new FenceLineOptionsFix())->edit($source, $entry);
                 if ($edit !== null) {
                     $edits[] = $edit;
                 }

@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Cli;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
-use MarkupCarve\Carve\LineOptions\FenceLineOptions;
+use MarkupCarve\Carve\LineOptions\FenceLineOptionsParser;
 
 /**
  * @internal
@@ -17,13 +17,13 @@ final class FenceLineOptionsFix
     /**
      * @return array{int, int, string, string}|null
      */
-    public static function edit(string $source, Diagnostic $entry): ?array
+    public function edit(string $source, Diagnostic $entry): ?array
     {
         $range = $entry->range;
         if ($range === null || $entry->file !== null) {
             return null;
         }
-        $options = FenceLineOptions::parse(substr($source, $range->startOffset, $range->endOffset - $range->startOffset));
+        $options = (new FenceLineOptionsParser())->parse(substr($source, $range->startOffset, $range->endOffset - $range->startOffset));
         if ($options === null) {
             return null;
         }
@@ -39,10 +39,10 @@ final class FenceLineOptionsFix
         $priorStart = $priorStart === false ? 0 : $priorStart + 1;
         $prior = substr($source, $priorStart, max(0, $priorEnd - $priorStart));
         $attrs = new Attrs();
-        $continuation = self::listContinuation($prefix);
+        $continuation = $this->listContinuation($prefix);
         $hasPrior = $continuation === null && str_starts_with($prior, $prefix)
             && LineShapes::attributeLine($prior, strlen($prefix), strlen($prior), $attrs);
-        $existing = $hasPrior ? self::existingKeys($attrs) : [];
+        $existing = $hasPrior ? $this->existingKeys($attrs) : [];
         $parts = $options->attributeParts($existing);
         $suffixStart = $range->startOffset > 0 && $source[$range->startOffset - 1] === ' '
             ? $range->startOffset - 1 : $range->startOffset;
@@ -71,7 +71,7 @@ final class FenceLineOptionsFix
     /**
      * @return array<string, true>
      */
-    private static function existingKeys(Attrs $attrs): array
+    private function existingKeys(Attrs $attrs): array
     {
         $existing = [];
         foreach ($attrs->classes as $class) {
@@ -84,20 +84,40 @@ final class FenceLineOptionsFix
         return $existing;
     }
 
-    private static function listContinuation(string $prefix): ?string
+    private function listContinuation(string $prefix): ?string
     {
-        $changed = 0;
-        $continuation = preg_replace_callback(
-            '/(^|[ >])((?:[-+*]|[0-9]+[.)]) )/',
-            /** @param array{0: string, 1: string, 2: string} $match */
-            static function (array $match): string {
-                return $match[1] . str_repeat(' ', strlen($match[2]));
-            },
-            $prefix,
-            -1,
-            $changed,
-        );
+        $at = 0;
+        $length = strlen($prefix);
+        $out = '';
+        $changed = false;
+        while ($at < $length) {
+            $char = $prefix[$at];
+            if ($char === '>' && ($prefix[$at + 1] ?? '') === ' ') {
+                $out .= '> ';
+                $at += 2;
+            } elseif (str_contains('-+*', $char) && ($prefix[$at + 1] ?? '') === ' ') {
+                $out .= '  ';
+                $at += 2;
+                $changed = true;
+            } elseif (ctype_digit($char)) {
+                $end = $at;
+                while ($end < $length && ctype_digit($prefix[$end])) {
+                    $end++;
+                }
+                if (!str_contains('.)', $prefix[$end] ?? '') || ($prefix[$end + 1] ?? '') !== ' ') {
+                    return null;
+                }
+                $out .= str_repeat(' ', $end + 2 - $at);
+                $at = $end + 2;
+                $changed = true;
+            } elseif ($char === ' ') {
+                $out .= ' ';
+                $at++;
+            } else {
+                return null;
+            }
+        }
 
-        return $changed > 0 ? $continuation : null;
+        return $changed ? $out : null;
     }
 }
