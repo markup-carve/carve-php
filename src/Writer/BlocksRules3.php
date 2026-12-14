@@ -112,9 +112,11 @@ trait BlocksRules3
 
             return null;
         }
-        if ($emptyText && ($this->blockDepth === 1 || ($this->looseListItemDepth > 0
+        if (
+            $emptyText && ($this->blockDepth === 1 || ($this->looseListItemDepth > 0
             && $this->unspellableListLeadDepth === 0
-            && !str_contains($prefix, '>') && !str_ends_with($path, '/children/0')))) {
+            && !str_contains($prefix, '>') && !str_ends_with($path, '/children/0')))
+        ) {
             $this->w->lose($path . '/children/0', 'text', null);
         }
         // C2-B-236: a snippet value keeps the blanks behind the marker's one space.
