@@ -309,7 +309,7 @@ final class DjotInlineParser extends InlineParser
         }
         $code = $parsed['node'];
         $content = $code->getContent();
-        $normalized = $this->joinCodeBoundaryLines($content);
+        $normalized = $this->imageDepth > 0 ? $content : $this->joinCodeBoundaryLines($content);
         if ($normalized !== $content) {
             $code->setContent($normalized);
         }

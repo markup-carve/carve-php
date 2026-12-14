@@ -28,6 +28,7 @@ final class DjotCodeLines7442Test extends TestCase
             'star then table joins the shared boundary' => ["`a\n***\n| x |\nb`\n", "`a\n*** | x |\nb`\n"],
             'escaped closing pipe is not a table row' => ["`a\n|x\\|\nb`\n", "`a\n|x\\|\nb`\n"],
             'even backslashes leave a table closing pipe' => ["`a\n|x\\\\|\nb`\n", "`a |x\\\\|\nb`\n"],
+            'image alt retains the authored break' => ["![`a\n***\nb`](url)\n", "![a\n***\nb](url)\n"],
         ];
     }
 
