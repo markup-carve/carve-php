@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Test\ProseMirror;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\ProseMirror\Kit;
 use MarkupCarve\Carve\ProseMirror\MappingEntry;
@@ -171,5 +172,55 @@ final class HostMarkMetadataTest extends TestCase
             "[a]{.text-style color=red}[b]{.text-style color=blue}\n",
             (new ProseMirrorToCarve($mapping))->convert($loaded),
         );
+    }
+
+    public function testIgnoredHostAttributeDoesNotSplitTheLoadedMark(): void
+    {
+        $mapping = [
+
+            'marks' => [
+
+                'textStyle' => MappingEntry::declared(
+                    Placement::Inline,
+                    'text-style',
+                    ['color'],
+                    ignoredAttributes: ['displayColor'],
+                ),
+            ],
+        ];
+        $loaded = (new ProseMirrorRenderer($mapping))->renderSource("[ab]{.text-style color=red}\n");
+        $first = $loaded['content'][0]['content'][0];
+        $loaded['content'][0]['content'] = [
+            ['type' => 'text', 'text' => 'a', 'marks' => $first['marks']],
+            [
+
+                'type' => 'text',
+                'text' => 'b',
+                'marks' => [
+                    [
+                        'type' => 'textStyle',
+                        'attrs' => [...$first['marks'][0]['attrs'], 'displayColor' => 'navy'],
+                    ],
+                ],
+            ],
+        ];
+        self::assertSame("[ab]{.text-style color=red}\n", (new ProseMirrorToCarve($mapping))->convert($loaded));
+    }
+
+    public function testCarveIsReservedAsADeclaredMarkAttribute(): void
+    {
+        $this->expectException(CarveOptionError::class);
+        $this->expectExceptionMessage('reserved for source metadata');
+        new ProseMirrorRenderer([
+
+            'marks' => [
+
+                'host' => MappingEntry::declared(
+                    Placement::Inline,
+                    'host',
+                    ['carve'],
+                ),
+            ],
+        ]);
     }
 }

@@ -81,7 +81,15 @@ trait ProseMirrorRendererNodes
                 $fromTree = $entry->fromTree;
                 $mark = $fromTree !== null ? $fromTree($node) : null;
                 if (is_array($mark)) {
-                    return $this->withMarkOrigin(Kit::map($mark), $depth);
+                    $mark = Kit::map($mark);
+                    $attrs = Kit::map($mark['attrs'] ?? null);
+                    $carve = Kit::map($attrs['carve'] ?? null);
+                    $carve['$id'] = ++$this->id;
+                    $carve['$depth'] = $depth;
+                    $attrs['carve'] = $carve;
+                    $mark['attrs'] = $attrs;
+
+                    return $mark;
                 }
 
                 continue;
@@ -93,40 +101,13 @@ trait ProseMirrorRendererNodes
             if (!Kit::declared($entry, $fields, $node->children !== [], false)) {
                 continue;
             }
-            $mark = ['type' => $name];
             $attrs = Kit::declaredAttrs($fields);
-            if ($attrs !== []) {
-                $mark['attrs'] = $attrs;
-            }
+            $attrs['carve'] = ['$id' => ++$this->id, '$depth' => $depth];
 
-            return $this->withMarkOrigin($mark, $depth);
+            return ['type' => $name, 'attrs' => $attrs];
         }
 
         return null;
-    }
-
-    /**
-     * @param array<string, mixed> $mark
-     * @param int $depth
-     *
-     * @return array<string, mixed>
-     */
-    private function withMarkOrigin(array $mark, int $depth): array
-    {
-        $attrs = $mark['attrs'] ?? [];
-        if (!is_array($attrs)) {
-            $attrs = [];
-        }
-        $carve = $attrs['carve'] ?? [];
-        if (!is_array($carve)) {
-            $carve = [];
-        }
-        $carve['$id'] = ++$this->id;
-        $carve['$depth'] = $depth;
-        $attrs['carve'] = $carve;
-        $mark['attrs'] = $attrs;
-
-        return $mark;
     }
 
     /**

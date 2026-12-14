@@ -384,6 +384,16 @@ trait ProseMirrorToCarveTablesAndMarks
         $attrs = Kit::map($mark['attrs'] ?? null);
         if ($id !== null) {
             unset($attrs['carve']);
+            $host = $this->mapping['marks'][$type] ?? null;
+            if ($host !== null) {
+                if ($host->attributes !== null) {
+                    $attrs = array_intersect_key($attrs, array_flip($host->attributes));
+                } else {
+                    foreach ($host->ignoredAttributes as $ignored) {
+                        unset($attrs[$ignored]);
+                    }
+                }
+            }
 
             return '#' . Kit::encode(['id' => $id, 'type' => $type, 'attrs' => $attrs]);
         }
