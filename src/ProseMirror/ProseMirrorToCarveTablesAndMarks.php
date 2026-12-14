@@ -524,14 +524,27 @@ trait ProseMirrorToCarveTablesAndMarks
                 continue;
             }
             $next = $following[$order];
-            $depths[$order] = $left !== null && $next !== null ? ($left < $next ? ($left + $next) / 2 : $left + 0.5)
-                : ($left !== null ? $left + 0.5
-                    : ($next !== null ? ($next > 0 ? $next - 0.5 : $next + 0.5) : (float)$order));
+            $depths[$order] = $this->inferredDepth($left, $next, $order);
         }
         usort($fresh, static fn (array $a, array $b): int => [$run[$b['key']], $depths[$a['order']], $a['order']]
             <=> [$run[$a['key']], $depths[$b['order']], $b['order']]);
 
         return $fresh;
+    }
+
+    private function inferredDepth(?float $left, ?float $next, int $order): float
+    {
+        if ($left !== null && $next !== null) {
+            return $left < $next ? ($left + $next) / 2 : $left + 0.5;
+        }
+        if ($left !== null) {
+            return $left + 0.5;
+        }
+        if ($next !== null) {
+            return $next > 0 ? $next - 0.5 : $next + 0.5;
+        }
+
+        return (float)$order;
     }
 
     /**
