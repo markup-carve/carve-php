@@ -124,8 +124,8 @@ trait WriteTextFieldShape
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Ast\Node $read
      * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $entry
-@param array<string, bool> $paths @param list<Diagnostic> $diagnostics
-     * @param array $diagnostics
+     * @param array<string, bool> $paths
+     * @param array<int, \MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
      */
     private function lostEmptyCodeBefore(Node $tree, Node $read, Diagnostic $entry, array &$paths, array &$diagnostics): void
     {
