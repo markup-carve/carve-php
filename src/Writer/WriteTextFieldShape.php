@@ -342,6 +342,9 @@ trait WriteTextFieldShape
                 $added[] = $this->codeLoss($template, $parent, $codes[$cursor][0], null);
             }
             [$at, $original] = $codes[$target];
+            if ($original->attrs === null && $actual->attrs !== null) {
+                $added[] = $this->codeLoss($template, $parent, $at, null);
+            }
             if (
                 $original->attrs !== null && ($original->attrs != $actual->attrs
                 || ($original->value === '' && $original->value !== $actual->value && $this->laterCodeHasAttrsIn($codes, $target)))

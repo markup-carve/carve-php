@@ -315,6 +315,72 @@ final class EmptyAdjacentCodeLoss8210Test extends TestCase
         self::assertNotContains('structure-unspellable /children/0/children/2', $losses);
     }
 
+    public function testCodeWithNewReadbackAttributesReportsItsNode(): void
+    {
+        $json = json_encode([
+
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                [
+
+                    'type' => 'paragraph',
+                    'children' => [
+                        ['type' => 'code', 'value' => ''], ['type' => 'hard_break'],
+                        ['type' => 'code', 'value' => 'x'],
+                        ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['a']]],
+                    ],
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR);
+        $result = Carve::writeWithDiagnostics(Carve::decodeTree($json));
+        $losses = array_map(static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path, $result->diagnostics);
+        self::assertContains('structure-unspellable /children/0/children/2', $losses);
+    }
+
+    public function testGeneratedTextAndHardBreakRunPaths(): void
+    {
+        for ($seed = 0; $seed < 1000; $seed++) {
+            $left = 2 + $seed % 3;
+            $right = 1 + $seed % 3;
+            $nodes = [];
+            for ($at = 0; $at < $left; $at++) {
+                $node = ['type' => 'code', 'value' => ''];
+                if ($seed % 2 !== 0 && $at === 0) {
+                    $node['attrs'] = ['classes' => ['a' . $seed]];
+                }
+                $nodes[] = $node;
+            }
+            $nodes[] = $seed % 2 === 0 ? ['type' => 'text', 'value' => 'x' . $seed] : ['type' => 'hard_break'];
+            for ($at = 0, $count = $right + ($seed % 2); $at < $count; $at++) {
+                $node = ['type' => 'code', 'value' => ''];
+                if ($seed % 2 !== 0 && $at === 0) {
+                    $node['attrs'] = ['classes' => ['b' . $seed]];
+                }
+                $nodes[] = $node;
+            }
+            $json = json_encode([
+
+                'type' => 'document',
+                'astVersion' => '3.0',
+                'children' => [
+                    ['type' => 'paragraph', 'children' => $nodes],
+                ],
+            ], JSON_THROW_ON_ERROR);
+            $result = Carve::writeWithDiagnostics(Carve::decodeTree($json));
+            $losses = array_map(static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path, $result->diagnostics);
+            self::assertContains('field-unspellable /children/0/children/0/value', $losses, (string)$seed);
+            if ($seed % 2 === 0) {
+                for ($at = 1, $count = count($nodes); $at < $count; $at++) {
+                    self::assertContains('structure-unspellable /children/0/children/' . $at, $losses, (string)$seed);
+                }
+            } else {
+                self::assertContains('structure-unspellable /children/0/children/' . ($left - 1), $losses, (string)$seed);
+                self::assertContains('field-unspellable /children/0/children/' . ($left + 1) . '/value', $losses, (string)$seed);
+            }
+        }
+    }
+
     /**
      * @param list<array<string, string|array<string, array<int, string>>>> $children
      * @param string $source
