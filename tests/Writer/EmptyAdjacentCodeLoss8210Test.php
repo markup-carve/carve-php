@@ -40,6 +40,36 @@ final class EmptyAdjacentCodeLoss8210Test extends TestCase
         ));
     }
 
+    public function testShiftedReadbackCodeDoesNotBelongToAnEarlierBareRun(): void
+    {
+        $json = json_encode([
+            'type' => 'document',
+            'astVersion' => '3.0',
+            'children' => [
+                ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => '']]],
+                [
+                    'type' => 'paragraph',
+                    'children' => [
+                        ['type' => 'code', 'value' => ''], ['type' => 'code', 'value' => ''],
+                    ],
+                ],
+                [
+                    'type' => 'paragraph',
+                    'children' => [
+                        ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['c']]],
+                        ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['c']]],
+                    ],
+                ],
+            ],
+        ], JSON_THROW_ON_ERROR);
+        $result = Carve::writeWithDiagnostics(Carve::decodeTree($json));
+        $paths = array_map(
+            static fn (Diagnostic $entry): string => $entry->code->value . ' ' . $entry->path,
+            $result->diagnostics,
+        );
+        self::assertNotContains('field-unspellable /children/1/children/0/value', $paths);
+    }
+
     public function testThreeEmptyCodesRetainAllOriginalLossPaths(): void
     {
         $this->check(

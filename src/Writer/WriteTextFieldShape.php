@@ -147,7 +147,31 @@ trait WriteTextFieldShape
             array_push($pending, ...$children);
         }
 
-        return $found;
+        $original = $this->nodeAt($tree, $path);
+
+        return $found !== null && $original !== null && $this->relatedCodeParent($original, $found) ? $found : null;
+    }
+
+    private function relatedCodeParent(Node $original, Node $actual): bool
+    {
+        foreach ($this->nodeRead->childList($actual) as $read) {
+            if (!$read instanceof Code) {
+                continue;
+            }
+            foreach ($this->nodeRead->childList($original) as $supplied) {
+                if (!$supplied instanceof Code) {
+                    continue;
+                }
+                if (
+                    ($supplied->value !== '' && $supplied->value === $read->value)
+                    || ($supplied->attrs !== null && str_contains($read->value, '{'))
+                ) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private function stableCodeParent(Node $tree, Node $read, string $path): bool
