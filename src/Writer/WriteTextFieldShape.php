@@ -83,6 +83,12 @@ trait WriteTextFieldShape
                     static fn (Node $child): bool => $child instanceof Code,
                 ));
                 $this->reconcileCodeParent($codes, $readCodes, $path, $template, $replaced, $added);
+                foreach ($children as $at => $child) {
+                    if ($child instanceof Text && $child->value === '') {
+                        $replaced[$path . '/children/' . $at] = true;
+                        $added[] = $this->emptyTextLoss($template, $path, $at);
+                    }
+                }
             }
             foreach ($children as $at => $child) {
                 $pending[] = [$child, $path . '/children/' . $at];
@@ -226,6 +232,19 @@ trait WriteTextFieldShape
             $template->channel,
             $field === null ? 'Carve source cannot spell a code node here' : "Carve source cannot spell field $field of a code node here",
             $field === null ? $path : $path . '/' . $field,
+            $template->range,
+            $template->file,
+        );
+    }
+
+    private function emptyTextLoss(Diagnostic $template, string $parent, int $at): Diagnostic
+    {
+        return new Diagnostic(
+            new RecordCode('structure-unspellable'),
+            $template->severity,
+            $template->channel,
+            'Carve source cannot spell a text node here',
+            $parent . '/children/' . $at,
             $template->range,
             $template->file,
         );
