@@ -438,6 +438,11 @@ trait BlocksRules1
             $nested = $layout === self::ENTRIES || ($layout === self::TIGHT_ITEM && $this->isNestedList($before, $node, $at, $path));
             $blanks = $attributes !== '' ? 1 : ($this->w->prewritten === $path . '/' . $at ? 0
                 : $this->blankLinesBetween($before, $list, $node, $nested, $path . '/' . $at));
+            // A document that starts with an empty block needs its own
+            // leading line before the separator to the next sibling.
+            if ($blanks > 0 && $path === '/children' && count($this->w->lines) === 1 && $this->w->lines[0] === '') {
+                $blanks++;
+            }
             for (; $blanks > 0; $blanks--) {
                 $this->w->emit($prefix, '');
             }

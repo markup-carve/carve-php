@@ -54,7 +54,12 @@ trait BlocksRules5
         $this->w->boxLead = !$task ? ($this->w->lead ?? $prefix) . $head . $gap : null;
         // C2-B-043: a bare dot right behind a bare dot opens no list, so a list first in this body takes numbers.
         $this->w->bareDotLead = $marker === '.' && !$task ? ($this->w->lead ?? $prefix) . $head . $gap : null;
-        $this->body($node, $path, $prefix, $head . $gap . $box, strlen($marker) + strlen($gap), $tight);
+        $this->looseListItemDepth += (int)!$tight;
+        try {
+            $this->body($node, $path, $prefix, $head . $gap . $box, strlen($marker) + strlen($gap), $tight);
+        } finally {
+            $this->looseListItemDepth -= (int)!$tight;
+        }
     }
 
     private function lists(): Lists
