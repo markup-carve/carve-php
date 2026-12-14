@@ -14,38 +14,6 @@ use MarkupCarve\Carve\CarveOptionError;
 final class HtmlAlignmentClasses
 {
     /**
-     * Recognized CSS text-align values, including those the host has not mapped to a class.
-     *
-     * @var array<string, true>
-     */
-    private const CSS_VALUES = [
-        'left' => true,
-        'center' => true,
-        'right' => true,
-        'start' => true,
-        'end' => true,
-        'justify' => true,
-        'justify-all' => true,
-        'match-parent' => true,
-        'inherit' => true,
-        'initial' => true,
-        'unset' => true,
-        'revert' => true,
-        'revert-layer' => true,
-    ];
-
-    /**
-     * @var array<string, true>
-     */
-    private const CSS_GLOBAL_VALUES = [
-        'inherit' => true,
-        'initial' => true,
-        'unset' => true,
-        'revert' => true,
-        'revert-layer' => true,
-    ];
-
-    /**
      * The caller's class for each supported alignment value.
      *
      * @var array<string, string>
@@ -121,27 +89,15 @@ final class HtmlAlignmentClasses
             }
             $pair = explode(':', $text, 2);
             $property = count($pair) === 2 ? strtolower(trim($pair[0])) : '';
-            if ($property !== 'text-align' && $property !== 'all') {
+            if ($property !== 'text-align') {
                 $rest[] = $text;
-
-                continue;
-            }
-            $value = trim($pair[1]);
-            $priority = preg_match('/\s*!\s*important\s*$/iD', $value) === 1;
-            $value = strtolower(trim(preg_replace('/\s*!\s*important\s*$/iD', '', $value) ?? $value));
-            if ($property === 'all') {
-                $rest[] = $text;
-                if (isset(self::CSS_GLOBAL_VALUES[$value]) && (!$important || $priority)) {
-                    $effective = null;
-                    $important = $priority;
-                }
 
                 continue;
             }
             $hasAlignment = true;
-            if (!$this->supportedCssValue($value)) {
-                continue;
-            }
+            $value = trim($pair[1]);
+            $priority = preg_match('/\s*!\s*important\s*$/iD', $value) === 1;
+            $value = strtolower(trim(preg_replace('/\s*!\s*important\s*$/iD', '', $value) ?? $value));
             if (!$important || $priority) {
                 $effective = $value;
                 $important = $priority;
@@ -155,11 +111,5 @@ final class HtmlAlignmentClasses
     {
         return str_contains($style, '/*') || str_contains($style, '\\')
             || strpbrk($style, "\"'(){}[]") !== false;
-    }
-
-    private function supportedCssValue(string $value): bool
-    {
-        return isset(self::CSS_VALUES[$value]) || str_starts_with($value, 'var(')
-            || str_starts_with($value, 'env(') || str_starts_with($value, '-');
     }
 }

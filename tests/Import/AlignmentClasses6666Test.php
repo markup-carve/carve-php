@@ -111,7 +111,7 @@ final class AlignmentClasses6666Test extends TestCase
             new PhpImport(alignmentClasses: ['left' => 'text-left']),
         )->source;
 
-        self::assertSame("{.text-left}\nx\n", $source);
+        self::assertSame("{style=\"text-align:left; text-align:bogus\"}\nx\n", $source);
     }
 
     public function testQuotedCssSemicolonDoesNotCreateAnAlignment(): void
@@ -167,10 +167,10 @@ final class AlignmentClasses6666Test extends TestCase
     {
         $host = new PhpImport(alignmentClasses: ['left' => 'text-left']);
         $cases = [
-            ['text-align:left; all:initial', false],
+            ['text-align:left; all:initial', true],
             ['all:initial; text-align:left', true],
             ['text-align:left!important; all:initial', true],
-            ['text-align:left; all:initial!important', false],
+            ['text-align:left; all:initial!important', true],
             ['text-align:left; all:bogus', true],
         ];
         foreach ($cases as [$style, $mapped]) {

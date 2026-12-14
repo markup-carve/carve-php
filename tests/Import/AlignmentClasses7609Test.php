@@ -41,6 +41,13 @@ final class AlignmentClasses7609Test extends TestCase
         self::assertSame("{.align-left .align-left style=color:red}\nx\n", $source);
     }
 
+    public function testUnsupportedFinalDeclarationOverridesAnEarlierMappedValue(): void
+    {
+        $html = '<p style="text-align:left; text-align:bogus">x</p>';
+        $mapped = Carve::importDocument($html, new Options(), new PhpImport(alignmentClasses: ['left' => 'align-left']));
+        self::assertSame(Carve::importDocument($html)->source, $mapped->source);
+    }
+
     public function testUnsupportedStyleOverridesAnAuthoredAlign(): void
     {
         $html = '<p align="right" style="text-align:justify">x</p>';
