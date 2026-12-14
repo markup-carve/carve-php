@@ -29,7 +29,7 @@ final class EmptyAdjacentCodeLoss8210Test extends TestCase
         ], JSON_THROW_ON_ERROR);
         $result = Carve::writeWithDiagnostics(Carve::decodeTree($json));
         self::assertSame([
-            ['structure-unspellable', '/children/0'],
+            ['structure-unspellable', '/children/0/children/0'],
             ['field-unspellable', '/children/1/children/0/attrs'],
             ['field-unspellable', '/children/1/children/0/value'],
             ['structure-unspellable', '/children/1/children/1'],
