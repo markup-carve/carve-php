@@ -542,6 +542,11 @@ trait WriteLossAudit
         $type = Kinds::of($expected);
         $name = $type->value ?? '';
         $kept = $this->keptChildren($expected, $path, $lost);
+        // A paragraph absent only because its last supplied child was lost
+        // has no second loss at the wrapper (C2-W-124).
+        if ($read === null && $name === 'paragraph' && $kept === [] && isset($below[$path])) {
+            return;
+        }
         $pruned = $this->pruned($expected, $kept);
         if ($read !== null && $pruned !== null && $this->readEqual($pruned, $read)) {
             return;
