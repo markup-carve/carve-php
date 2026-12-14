@@ -80,7 +80,7 @@ final class Adapters
             (new self($root))->notePass();
         }
         if ($adapter === Adapter::Word) {
-            WordPaste::apply($root, $rawHtml);
+            (new WordPaste())->apply($root, $rawHtml);
         } elseif ($adapter === Adapter::GoogleDocs) {
             (new GoogleDocsPaste())->apply($root);
         }

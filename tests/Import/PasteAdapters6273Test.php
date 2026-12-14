@@ -12,7 +12,8 @@ use PHPUnit\Framework\TestCase;
 final class PasteAdapters6273Test extends TestCase
 {
     /**
-     * @return array<string, array{array{id: string, input: string, options: array{adapter: string, rawHtml?: bool}, carve: string, treeJson: string, lossesJson: string}}>
+     * @return array<string, array{array{id: string, input: string, options: array{adapter: string, rawHtml?: bool},
+     *     carve: string, treeJson: string, lossesJson: string}}>
      */
     public static function cases(): array
     {
@@ -26,7 +27,8 @@ final class PasteAdapters6273Test extends TestCase
     }
 
     /**
-     * @param array{id: string, input: string, options: array{adapter: string, rawHtml?: bool}, carve: string, treeJson: string, lossesJson: string} $case
+     * @param array{id: string, input: string, options: array{adapter: string, rawHtml?: bool},
+     *     carve: string, treeJson: string, lossesJson: string} $case
      */
     #[DataProvider('cases')]
     public function testMergedSpecCase(array $case): void

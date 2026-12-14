@@ -23,8 +23,11 @@ final class WordPasteRun
 
     private ?int $baseLevel = null;
 
-    public function __construct(private readonly bool $rawHtml)
-    {
+    public function __construct(
+        private readonly bool $rawHtml,
+        private readonly WordPaste $paste,
+        private readonly WordPasteMarkers $markers,
+    ) {
     }
 
     public function add(HtmlNode $child, ?WordPasteItem $info, ?WordPasteItem $next): void
@@ -34,12 +37,12 @@ final class WordPasteRun
 
             return;
         }
-        WordPaste::dropMarker($child);
+        $this->paste->dropMarker($child);
         $this->baseLevel ??= $info->level;
         $level = min(max(1, $info->level - $this->baseLevel + 1), count($this->frames) + 1);
         $previous = $this->frames[$level - 1] ?? null;
-        $hint = ($previous?->key === $info->key ? $previous->style : null) ?? WordPasteMarkers::hint($info, $next);
-        $resolved = WordPasteMarkers::resolve($info, $hint);
+        $hint = ($previous?->key === $info->key ? $previous->style : null) ?? $this->markers->hint($info, $next);
+        $resolved = $this->markers->resolve($info, $hint);
         $this->frames = array_slice($this->frames, 0, $level);
         $frame = $this->frame($resolved, $level);
         $item = $this->listItem($child);
@@ -103,9 +106,9 @@ final class WordPasteRun
             foreach ($block->children as $child) {
                 $item->append($child);
             }
-            WordPaste::cleanAttrs($item);
+            $this->paste->cleanAttrs($item);
         } else {
-            WordPaste::cleanAttrs($block);
+            $this->paste->cleanAttrs($block);
             $item->append($block);
         }
 

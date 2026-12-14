@@ -19,24 +19,28 @@ final class WordPasteMarkers
      */
     private const VALUES = ['I' => 1, 'V' => 5, 'X' => 10, 'L' => 50, 'C' => 100, 'D' => 500, 'M' => 1000];
 
-    public static function item(HtmlNode $node): ?WordPasteItem
+    public function __construct(private readonly PasteStyles $styles)
+    {
+    }
+
+    public function item(HtmlNode $node): ?WordPasteItem
     {
         if (!$node->isElement() || ($node->name !== 'p' && preg_match('/^h[1-6]$/', $node->name) !== 1)) {
             return null;
         }
-        $value = PasteStyles::last($node, 'mso-list');
+        $value = $this->styles->last($node, 'mso-list');
         if ($value === null || preg_match('/\b(l\d+)\s+level(\d+)\s+(lfo\d+)\b/i', $value, $match) !== 1) {
             return null;
         }
-        $marker = self::marker($node);
+        $marker = $this->marker($node);
         $item = new WordPasteItem($match[1] . ':' . $match[3], max(1, (int)$match[2]), $marker, 'ul', null, null, null);
 
-        return self::resolve($item);
+        return $this->resolve($item);
     }
 
-    public static function resolve(WordPasteItem $item, ?string $hint = null): WordPasteItem
+    public function resolve(WordPasteItem $item, ?string $hint = null): WordPasteItem
     {
-        $parts = self::parts($item->marker);
+        $parts = $this->parts($item->marker);
         if ($parts === null) {
             return $item->withMarker('ul', null, null, null);
         }
@@ -49,18 +53,18 @@ final class WordPasteMarkers
                 && (strlen($value) > 1 || strtoupper($value) === 'I')));
         $upper = strtoupper($value) === $value;
         $style = $roman ? ($upper ? 'I' : 'i') : ($upper ? 'A' : 'a');
-        $start = $roman ? self::roman($value) : self::alphabetic($value);
+        $start = $roman ? $this->roman($value) : $this->alphabetic($value);
 
         return $item->withMarker('ol', $style, $delimiter, $start);
     }
 
-    public static function hint(WordPasteItem $item, ?WordPasteItem $next): ?string
+    public function hint(WordPasteItem $item, ?WordPasteItem $next): ?string
     {
         if ($next === null || $next->key !== $item->key || $next->level !== $item->level) {
             return null;
         }
-        $first = self::parts($item->marker);
-        $second = self::parts($next->marker);
+        $first = $this->parts($item->marker);
+        $second = $this->parts($next->marker);
         if (
             $first === null || $second === null || $first[1] !== $second[1]
             || (strtoupper($first[0]) === $first[0]) !== (strtoupper($second[0]) === $second[0])
@@ -70,13 +74,13 @@ final class WordPasteMarkers
         $upper = strtoupper($first[0]) === $first[0];
         if (
             strlen($first[0]) === 1 && strlen($second[0]) === 1 && ctype_alpha($first[0])
-            && ctype_alpha($second[0]) && self::alphabetic($second[0]) === self::alphabetic($first[0]) + 1
+            && ctype_alpha($second[0]) && $this->alphabetic($second[0]) === $this->alphabetic($first[0]) + 1
         ) {
             return $upper ? 'A' : 'a';
         }
         if (
             strlen($first[0]) === 1 && strlen($second[0]) >= 2 && preg_match(self::ROMAN, $first[0]) === 1
-            && preg_match(self::ROMAN, $second[0]) === 1 && self::roman($second[0]) === self::roman($first[0]) + 1
+            && preg_match(self::ROMAN, $second[0]) === 1 && $this->roman($second[0]) === $this->roman($first[0]) + 1
         ) {
             return $upper ? 'I' : 'i';
         }
@@ -87,7 +91,7 @@ final class WordPasteMarkers
     /**
      * @return array{string, string}|null
      */
-    private static function parts(string $marker): ?array
+    private function parts(string $marker): ?array
     {
         if (
             preg_match('/^(?:[0-9A-Za-z]+[.)]){2,}/', $marker, $compound) === 1
@@ -107,7 +111,7 @@ final class WordPasteMarkers
         return null;
     }
 
-    private static function marker(HtmlNode $node): string
+    private function marker(HtmlNode $node): string
     {
         $pending = $node->children;
         while ($pending !== []) {
@@ -115,7 +119,7 @@ final class WordPasteMarkers
             if (!$child->isElement()) {
                 continue;
             }
-            if (strtolower(PasteStyles::last($child, 'mso-list') ?? '') === 'ignore') {
+            if (strtolower($this->styles->last($child, 'mso-list') ?? '') === 'ignore') {
                 return trim($child->plain());
             }
             array_push($pending, ...$child->children);
@@ -124,7 +128,7 @@ final class WordPasteMarkers
         return '';
     }
 
-    private static function roman(string $text): int
+    private function roman(string $text): int
     {
         $letters = str_split(strtoupper($text));
         $value = 0;
@@ -136,7 +140,7 @@ final class WordPasteMarkers
         return $value;
     }
 
-    private static function alphabetic(string $text): int
+    private function alphabetic(string $text): int
     {
         $value = 0;
         foreach (str_split(strtoupper($text)) as $letter) {

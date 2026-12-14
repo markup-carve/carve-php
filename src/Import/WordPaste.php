@@ -11,15 +11,25 @@ namespace MarkupCarve\Carve\Import;
  */
 final class WordPaste
 {
-    public static function apply(HtmlNode $root, bool $rawHtml): void
+    private readonly PasteStyles $styles;
+
+    private readonly WordPasteMarkers $markers;
+
+    public function __construct()
     {
-        if (!self::isClipboard($root)) {
-            return;
-        }
-        self::visit($root, $rawHtml);
+        $this->styles = new PasteStyles();
+        $this->markers = new WordPasteMarkers($this->styles);
     }
 
-    private static function isClipboard(HtmlNode $root): bool
+    public function apply(HtmlNode $root, bool $rawHtml): void
+    {
+        if (!$this->isClipboard($root)) {
+            return;
+        }
+        $this->visit($root, $rawHtml);
+    }
+
+    private function isClipboard(HtmlNode $root): bool
     {
         $pending = $root->children;
         while ($pending !== []) {
@@ -30,7 +40,7 @@ final class WordPaste
             if ($node->isElement()) {
                 if (
                     ($node->name === 'p' || preg_match('/^h[1-6]$/', $node->name) === 1)
-                    && PasteStyles::last($node, 'mso-list') !== null
+                    && $this->styles->last($node, 'mso-list') !== null
                 ) {
                     return true;
                 }
@@ -41,10 +51,10 @@ final class WordPaste
         return false;
     }
 
-    private static function visit(HtmlNode $parent, bool $rawHtml): void
+    private function visit(HtmlNode $parent, bool $rawHtml): void
     {
         $children = $parent->children;
-        $items = array_map(WordPasteMarkers::item(...), $children);
+        $items = array_map($this->markers->item(...), $children);
         $following = array_fill(0, count($children), null);
         $next = [];
         for ($at = count($children) - 1; $at >= 0; $at--) {
@@ -57,15 +67,15 @@ final class WordPaste
                 $next = [];
             }
         }
-        $run = new WordPasteRun($rawHtml);
+        $run = new WordPasteRun($rawHtml, $this, $this->markers);
         foreach ($children as $at => $child) {
             $run->add($child, $items[$at], $following[$at]);
         }
-        self::replaceChildren($parent, $run->output);
+        $this->replaceChildren($parent, $run->output);
         foreach ($parent->children as $child) {
             if ($child->isElement()) {
-                self::cleanAttrs($child);
-                self::visit($child, $rawHtml);
+                $this->cleanAttrs($child);
+                $this->visit($child, $rawHtml);
             }
         }
     }
@@ -74,7 +84,7 @@ final class WordPaste
      * @param \MarkupCarve\Carve\Import\HtmlNode $parent
 @param array<\MarkupCarve\Carve\Import\HtmlNode> $children
      */
-    public static function replaceChildren(HtmlNode $parent, array $children): void
+    public function replaceChildren(HtmlNode $parent, array $children): void
     {
         $parent->children = $children;
         foreach ($children as $child) {
@@ -82,7 +92,7 @@ final class WordPaste
         }
     }
 
-    public static function cleanAttrs(HtmlNode $node): void
+    public function cleanAttrs(HtmlNode $node): void
     {
         $classes = array_values(array_filter($node->classes(), static fn (string $name): bool => preg_match('/^Mso/i', $name) !== 1));
         if ($node->has('class')) {
@@ -92,10 +102,10 @@ final class WordPaste
                 $node->attrs['class'] = implode(' ', $classes);
             }
         }
-        PasteStyles::filter($node, static fn (string $name): bool => str_starts_with($name, 'mso-'));
+        $this->styles->filter($node, static fn (string $name): bool => str_starts_with($name, 'mso-'));
     }
 
-    public static function dropMarker(HtmlNode $parent): bool
+    public function dropMarker(HtmlNode $parent): bool
     {
         $generated = false;
         $removed = false;
@@ -119,12 +129,12 @@ final class WordPaste
                 continue;
             }
             if ($child->isElement()) {
-                if (strtolower(PasteStyles::last($child, 'mso-list') ?? '') === 'ignore') {
+                if (strtolower($this->styles->last($child, 'mso-list') ?? '') === 'ignore') {
                     $removed = true;
 
                     continue;
                 }
-                $childRemoved = self::dropMarker($child);
+                $childRemoved = $this->dropMarker($child);
                 if (
                     $child->name === 'span' && $child->children === [] && $childRemoved
                     && !$child->has('id') && !$child->has('name')
@@ -137,7 +147,7 @@ final class WordPaste
             }
             $kept[] = $child;
         }
-        self::replaceChildren($parent, $kept);
+        $this->replaceChildren($parent, $kept);
 
         return $removed;
     }

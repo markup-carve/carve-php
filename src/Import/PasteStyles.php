@@ -16,7 +16,7 @@ final class PasteStyles
     /**
      * @return array<\MarkupCarve\Carve\Import\CssDeclaration>
      */
-    public static function of(HtmlNode $node): array
+    public function of(HtmlNode $node): array
     {
         $style = $node->attr('style') ?? '';
         $parts = [];
@@ -58,10 +58,10 @@ final class PasteStyles
         return $out;
     }
 
-    public static function last(HtmlNode $node, string $name): ?string
+    public function last(HtmlNode $node, string $name): ?string
     {
         $value = null;
-        foreach (self::of($node) as $entry) {
+        foreach ($this->of($node) as $entry) {
             if ($entry->name === $name) {
                 $value = $entry->value;
             }
@@ -74,13 +74,13 @@ final class PasteStyles
      * @param \MarkupCarve\Carve\Import\HtmlNode $node
      * @param \Closure(string): bool $drop
      */
-    public static function filter(HtmlNode $node, Closure $drop): void
+    public function filter(HtmlNode $node, Closure $drop): void
     {
         if (!$node->has('style')) {
             return;
         }
         $kept = [];
-        foreach (self::of($node) as $entry) {
+        foreach ($this->of($node) as $entry) {
             if (!$drop($entry->name)) {
                 $kept[] = $entry->name . ': ' . $entry->value;
             }

@@ -18,9 +18,12 @@ final class GoogleDocsPaste
      */
     private WeakMap $normalOverrides;
 
+    private readonly PasteStyles $styles;
+
     public function __construct()
     {
         $this->normalOverrides = new WeakMap();
+        $this->styles = new PasteStyles();
     }
 
     public function apply(HtmlNode $root): void
@@ -47,7 +50,7 @@ final class GoogleDocsPaste
                 $output[] = $child;
             }
         }
-        WordPaste::replaceChildren($parent, $output);
+        $this->replaceChildren($parent, $output);
     }
 
     /**
@@ -55,8 +58,8 @@ final class GoogleDocsPaste
      */
     private function span(HtmlNode $node): array
     {
-        $weight = strtolower(PasteStyles::last($node, 'font-weight') ?? '');
-        $italic = strtolower(PasteStyles::last($node, 'font-style') ?? '') === 'italic';
+        $weight = strtolower($this->styles->last($node, 'font-weight') ?? '');
+        $italic = strtolower($this->styles->last($node, 'font-style') ?? '') === 'italic';
         $bold = $weight === 'bold' || (ctype_digit($weight) && (int)$weight >= 600);
         if (!$bold && !$italic) {
             return [$node];
@@ -64,21 +67,21 @@ final class GoogleDocsPaste
         if ($this->normalWeight($weight)) {
             $this->normalOverrides[$node] = true;
         }
-        PasteStyles::filter($node, static fn (string $key): bool => $key === 'font-weight' || $key === 'font-style');
+        $this->styles->filter($node, static fn (string $key): bool => $key === 'font-weight' || $key === 'font-style');
         $parts = $bold ? $this->splitBold($node, $italic) : null;
         if ($parts !== null) {
             if ($node->attrs === []) {
                 return $parts;
             }
-            WordPaste::replaceChildren($node, $parts);
+            $this->replaceChildren($node, $parts);
 
             return [$node];
         }
         $node->name = $bold ? 'strong' : 'em';
         if ($bold && $italic) {
             $inner = new HtmlNode(HtmlNode::ELEMENT, 'em');
-            WordPaste::replaceChildren($inner, $node->children);
-            WordPaste::replaceChildren($node, [$inner]);
+            $this->replaceChildren($inner, $node->children);
+            $this->replaceChildren($node, [$inner]);
         }
 
         return [$node];
@@ -105,10 +108,10 @@ final class GoogleDocsPaste
                 continue;
             }
             $this->flushBold($output, $pending, $italic);
-            PasteStyles::filter($child, static fn (string $key): bool => $key === 'font-weight');
+            $this->styles->filter($child, static fn (string $key): bool => $key === 'font-weight');
             $normal = $child->name === 'span' && $child->attrs === [] ? $child->children : [$child];
             if ($italic) {
-                $output[] = self::element('em', $normal);
+                $output[] = $this->element('em', $normal);
             } else {
                 array_push($output, ...$normal);
             }
@@ -128,7 +131,7 @@ final class GoogleDocsPaste
         if ($pending === []) {
             return;
         }
-        $output[] = self::element('strong', $italic ? [self::element('em', $pending)] : $pending);
+        $output[] = $this->element('strong', $italic ? [$this->element('em', $pending)] : $pending);
         $pending = [];
     }
 
@@ -141,7 +144,7 @@ final class GoogleDocsPaste
             return true;
         }
 
-        return $child->name === 'span' && $this->normalWeight(strtolower(PasteStyles::last($child, 'font-weight') ?? ''));
+        return $child->name === 'span' && $this->normalWeight(strtolower($this->styles->last($child, 'font-weight') ?? ''));
     }
 
     private function normalWeight(string $weight): bool
@@ -150,13 +153,25 @@ final class GoogleDocsPaste
     }
 
     /**
-     * @param string $name
-@param array<\MarkupCarve\Carve\Import\HtmlNode> $children
+     * @param \MarkupCarve\Carve\Import\HtmlNode $parent
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $children
      */
-    private static function element(string $name, array $children): HtmlNode
+    private function replaceChildren(HtmlNode $parent, array $children): void
+    {
+        $parent->children = $children;
+        foreach ($children as $child) {
+            $child->parent = $parent;
+        }
+    }
+
+    /**
+     * @param string $name
+     * @param array<\MarkupCarve\Carve\Import\HtmlNode> $children
+     */
+    private function element(string $name, array $children): HtmlNode
     {
         $node = new HtmlNode(HtmlNode::ELEMENT, $name);
-        WordPaste::replaceChildren($node, $children);
+        $this->replaceChildren($node, $children);
 
         return $node;
     }
