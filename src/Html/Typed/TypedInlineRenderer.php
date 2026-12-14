@@ -104,7 +104,9 @@ final class TypedInlineRenderer
 
     public ?TypedNotes $notes = null;
 
-    /** @var array<int, string> Document-wide generated title ids for diff fragments. */
+    /**
+     * @var array<int, string> Document-wide generated title ids for diff fragments.
+     */
     public array $diffTitleIds = [];
 
     /**
