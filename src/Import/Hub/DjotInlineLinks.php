@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Djot\Node\Inline\Image;
 use Djot\Node\Inline\Link;
 use Djot\Node\Inline\Span;
 use Djot\Node\Node;
@@ -288,7 +289,7 @@ trait DjotInlineLinks
         $ref = $label === '' ? $this->referenceText->of($link, $linkText, !str_contains($linkText, '][')) : self::unescapeLabel($label);
         $ref = trim(preg_replace('/[ \t\r\n]+/', ' ', $ref) ?? '', " \t\r\n");
         $link->setReferenceLabel($label === '' ? '' : $ref);
-        if ($label === '' && $this->blockParser instanceof DjotBlockParser) {
+        if ($label === '' && $this->blockParser instanceof DjotBlockParser && $this->hasNestedLink($link)) {
             $this->blockParser->setCollapsedKey($link, Chars::fold($linkText));
         }
         $location = $this->warningLocation($pos, substr($text, $pos, $labelEnd - $pos + 1));
@@ -318,6 +319,22 @@ trait DjotInlineLinks
         }
 
         return ['node' => $link, 'pos' => $endPos];
+    }
+
+    private function hasNestedLink(Link $link): bool
+    {
+        $pending = $link->getChildren();
+        while ($pending !== []) {
+            $child = array_pop($pending);
+            if ($child instanceof Link || $child instanceof Image) {
+                return true;
+            }
+            foreach ($child->getChildren() as $nested) {
+                $pending[] = $nested;
+            }
+        }
+
+        return false;
     }
 
     /**
