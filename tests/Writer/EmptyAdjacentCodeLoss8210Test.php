@@ -59,6 +59,22 @@ final class EmptyAdjacentCodeLoss8210Test extends TestCase
         );
     }
 
+    public function testShiftAcrossTextKeepsTheStructureLoss(): void
+    {
+        $this->check(
+            [
+                ['type' => 'text', 'value' => 'x'],
+                ['type' => 'code', 'value' => '', 'attrs' => ['classes' => ['c']]],
+                ['type' => 'text', 'value' => 'x'],
+                ['type' => 'code', 'value' => 'a'],
+            ],
+            "x``{.c}x`a`\n",
+            [
+                ['structure-unspellable', '/children/0/children/1'],
+            ],
+        );
+    }
+
     /**
      * @param list<array<string, string|array<string, array<int, string>>>> $children
      * @param string $source

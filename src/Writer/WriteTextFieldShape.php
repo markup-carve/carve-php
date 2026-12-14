@@ -81,10 +81,10 @@ trait WriteTextFieldShape
         }
         for ($at = (int)$parts[2] + 1;; $at++) {
             $later = $this->nodeAt($tree, $parts[1] . '/' . $at);
-            if (!$later instanceof Code) {
+            if ($later === null) {
                 return false;
             }
-            if ($later->value === $read->value && $later->attrs == $read->attrs) {
+            if ($later instanceof Code && $later->value === $read->value && $later->attrs == $read->attrs) {
                 return true;
             }
         }
