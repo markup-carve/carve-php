@@ -24,7 +24,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 ### Improvements
 
 - `carve merge --keep-layout` preserves the layout of the selected side (#7426). Tree builders cover the C2-T-082 shapes (#7431).
-- HTML import can opt into alignment classes, and Word lists and Google Docs styled paste produce structured content (#7455, #7456, #7457).
+- HTML import can opt into alignment classes, and Word lists and Google Docs styled paste produce structured content (#7455, #7456, #7457, #7470).
 - `carve COMMAND --help` explains every command and flag (#7402).
 - Warm HTML render, generated HTML import, ProseMirror conversion, formatter read-back and writer resynchronization use fewer instructions (#7367, #7377, #7391, #7407, #7410, #7412, #7416, #7418, #7421, #7428, #7467).
 - Resolution, HTML rendering, the inline scanner and engine-node metadata use smaller shared components without changing their public results (#7406, #7411, #7413, #7414, #7459).
