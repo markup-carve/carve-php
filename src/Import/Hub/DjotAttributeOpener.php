@@ -53,6 +53,15 @@ final class DjotAttributeOpener
             ? $at + strlen($run[0]) - 1 : null;
     }
 
+    public function afterQuotedRun(string $text, int $at): ?int
+    {
+        if (preg_match('/\G' . self::RUN . '/s', $text, $run, 0, $at) !== 1 || !str_contains($run[0], '="')) {
+            return null;
+        }
+
+        return $at + strlen($run[0]);
+    }
+
     public static function opens(string $line): bool
     {
         if (!str_starts_with($line, '{') || str_starts_with(ltrim(substr($line, 1), " \t"), '%')) {
