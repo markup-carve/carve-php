@@ -73,6 +73,7 @@ trait DjotInlineScan
             '\\' => $next === '' ? null : $at + 2,
             '`' => $this->findVerbatimEnd($text, $at),
             '<' => $this->findAutolinkEnd($text, $at),
+            '{' => $this->afterAttributes($text, $at),
             '[' => $next === '^' ? self::noteRefEnd($text, $at) : null,
             default => null,
         };
@@ -125,12 +126,19 @@ trait DjotInlineScan
         if ($next === '(') {
             return $this->findLinkDestinationEnd($text, $at + 1) ?? $at + 1;
         }
-        $attributeEnd = $this->findAttributeEnd($text, $at + 1);
-        if ($attributeEnd !== null && $this->isValidAttrPayload(substr($text, $at + 2, $attributeEnd - $at - 2))) {
-            return $attributeEnd + 1;
-        }
 
-        return $at + 1;
+        return $this->afterAttributes($text, $at + 1) ?? $at + 1;
+    }
+
+    private function afterAttributes(string $text, int $at): ?int
+    {
+        if ($this->textOrigin + $at < $this->attributeFreeEnd) {
+            return null;
+        }
+        $end = $this->findAttributeEnd($text, $at);
+
+        return $end !== null && $this->isValidAttrPayload(substr($text, $at + 1, $end - $at - 1))
+            ? $end + 1 : null;
     }
 
     /**
