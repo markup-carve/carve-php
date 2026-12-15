@@ -49,8 +49,14 @@ final class DjotAttributeOpener
     public static function quotedIdEnd(string $text, int $at): ?int
     {
         return preg_match('/\G\{(?=(?:[^{}"%]|%[^%}]*+%|"(?:[^"\\\\]|\\\\.)*+")*?#[^\s{}"\']*["\'])/s', $text, offset: $at) === 1
-            && preg_match('/\G' . self::RUN . '/s', $text, $run, 0, $at) === 1
-            ? $at + strlen($run[0]) - 1 : null;
+            && ($after = self::afterRun($text, $at)) !== null
+            ? $after - 1 : null;
+    }
+
+    public static function afterRun(string $text, int $at): ?int
+    {
+        return preg_match('/\G' . self::RUN . '/s', $text, $run, 0, $at) === 1
+            ? $at + strlen($run[0]) : null;
     }
 
     public static function opens(string $line): bool
