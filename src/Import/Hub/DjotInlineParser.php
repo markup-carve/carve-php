@@ -249,6 +249,9 @@ final class DjotInlineParser extends InlineParser
             }
         }
         parent::emitSmartQuote($parent, $buffer, $text, $pos, $quote, $forced);
+        if ($quote === '"') {
+            $this->attributeWordBoundary = count($parent->getChildren());
+        }
         if ($quotedValueBrace) {
             $buffer .= '}';
         }
@@ -417,8 +420,7 @@ final class DjotInlineParser extends InlineParser
             $nextClose = strpos($future, '](');
             $futureLink = $open !== false && ($close === false || $open > $close)
                 && $nextClose !== false && ($nextOpen === false || $nextClose < $nextOpen);
-            $boundary = str_contains(substr($text, 0, $pos), '{}') ? $wordBoundary : 0;
-            (new DjotWordRun($parent, $futureLink, $boundary))->repair();
+            (new DjotWordRun($parent, $futureLink, $wordBoundary))->repair();
         }
         $end = $read === null ? null : $this->findAttributeEnd($text, $pos);
         if ($end !== null) {

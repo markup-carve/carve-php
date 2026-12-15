@@ -29,6 +29,15 @@ final class DjotQuotedAttributesTest extends TestCase
         );
     }
 
+    public function testWordAfterQuoteInEscapedAttributeOpener(): void
+    {
+        $this->assertImport(
+            'hi\\{key="abc{#hi}"',
+            'hi\\{key=“[abc]{#hi}”',
+            '<p>hi{key=“<span id="hi">abc</span>”</p>',
+        );
+    }
+
     private function assertImport(string $input, string $source, string $html): void
     {
         $result = Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Djot));
