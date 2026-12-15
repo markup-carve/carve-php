@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
-use MarkupCarve\Carve\Import\ImportResult;
-
 /**
  * What a hub import keeps outside the library HTML: the frontmatter and the raw blocks behind their placeholders.
  *
@@ -26,20 +24,6 @@ final class Sink
      * @var array<string, string>
      */
     public array $spaceLabelRestore = [];
-
-    public function restoreTableShadows(ImportResult $result): ImportResult
-    {
-        if ($this->tableShadowRestore === []) {
-            return $result;
-        }
-
-        return new ImportResult(
-            $result->tree,
-            $result->diagnostics,
-            strtr($result->source, $this->tableShadowRestore),
-            $result->suppressedDiagnostics,
-        );
-    }
 
     public ?string $frontmatterFormat = null;
 
@@ -86,11 +70,6 @@ final class Sink
      * @var array<string, string>
      */
     public array $noteLabels = [];
-
-    /**
-     * @var array<string, string> Temporary GFM table labels to replace in the written source.
-     */
-    public array $tableShadowRestore = [];
 
     /**
      * @var array<array{key: string, before: int}> The place of Djot notes among their source blocks.
