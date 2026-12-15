@@ -73,10 +73,19 @@ trait DjotInlineScan
             '\\' => $next === '' ? null : $at + 2,
             '`' => $this->findVerbatimEnd($text, $at),
             '<' => $this->findAutolinkEnd($text, $at),
-            '{' => $this->textOrigin + $at < $this->attributeFreeEnd ? null : DjotAttributeOpener::afterRun($text, $at),
+            '{' => $this->skipQuotedAttributes($text, $at, $next),
             '[' => $next === '^' ? self::noteRefEnd($text, $at) : null,
             default => null,
         };
+    }
+
+    private function skipQuotedAttributes(string $text, int $at, string $next): ?int
+    {
+        if ($this->textOrigin + $at < $this->attributeFreeEnd || str_contains(self::DELIMITERS, $next)) {
+            return null;
+        }
+
+        return (new DjotAttributeOpener())->afterQuotedRun($text, $at);
     }
 
     /**

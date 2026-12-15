@@ -38,6 +38,21 @@ final class DjotQuotedAttributesTest extends TestCase
         );
     }
 
+    public function testBracedMarkersAndCommentsRemainDistinctFromQuotedValues(): void
+    {
+        $host = new PhpImport(from: ImportFormat::Djot);
+        foreach (
+            [
+                'a {_foo=bar_}' => 'a /foo=bar/',
+                'a {-foo=bar-}' => 'a {-foo=bar-}',
+                'abc{% comment %}def{.c}' => '[abcdef]{.c}',
+                'a *b{title="c{%*%}' => 'a *b\\{title=“c\\{%*%}',
+            ] as $input => $source
+        ) {
+            self::assertSame($source . "\n", Carve::importDocument($input, host: $host)->source);
+        }
+    }
+
     private function assertImport(string $input, string $source, string $html): void
     {
         $result = Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Djot));

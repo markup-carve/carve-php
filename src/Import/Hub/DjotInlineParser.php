@@ -120,6 +120,8 @@ final class DjotInlineParser extends InlineParser
         }
     }
 
+    private int $quoteBoundary = 0;
+
     private string $parsedText = '';
 
     /**
@@ -250,7 +252,7 @@ final class DjotInlineParser extends InlineParser
         }
         parent::emitSmartQuote($parent, $buffer, $text, $pos, $quote, $forced);
         if ($quote === '"') {
-            $this->attributeWordBoundary = count($parent->getChildren());
+            $this->quoteBoundary = $this->attributeWordBoundary = count($parent->getChildren());
         }
         if ($quotedValueBrace) {
             $buffer .= '}';
@@ -360,6 +362,8 @@ final class DjotInlineParser extends InlineParser
 
     protected function parseInlines(Node $parent, string $text, int $origin = 0): void
     {
+        $outerQuoteBoundary = $this->quoteBoundary;
+        $this->quoteBoundary = 0;
         $outerText = $this->bracketScanText;
         $outerEnds = $this->bracketScanEnds;
         $outerLabelEnds = $this->bracketScanLabelEnds;
@@ -374,6 +378,7 @@ final class DjotInlineParser extends InlineParser
             }
             parent::parseInlines($parent, $text, $origin);
         } finally {
+            $this->quoteBoundary = $outerQuoteBoundary;
             $this->bracketScanText = $outerText;
             $this->bracketScanEnds = $outerEnds;
             $this->bracketScanLabelEnds = $outerLabelEnds;
@@ -420,7 +425,8 @@ final class DjotInlineParser extends InlineParser
             $nextClose = strpos($future, '](');
             $futureLink = $open !== false && ($close === false || $open > $close)
                 && $nextClose !== false && ($nextOpen === false || $nextClose < $nextOpen);
-            (new DjotWordRun($parent, $futureLink, $wordBoundary))->repair();
+            $boundary = str_contains(substr($text, 0, $pos), '{}') ? $wordBoundary : $this->quoteBoundary;
+            (new DjotWordRun($parent, $futureLink, $boundary))->repair();
         }
         $end = $read === null ? null : $this->findAttributeEnd($text, $pos);
         if ($end !== null) {
