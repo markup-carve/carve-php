@@ -18,6 +18,14 @@ final class GfmTableShadowResolutionTest extends TestCase
         self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
     }
 
+    public function testIndentedParagraphLineIsNoDefinition(): void
+    {
+        // markup-carve/carve#8246
+        $input = "Para\n    [^a|b]: fake\n\n| T[^a\\|b] |\n|---|\n\n[^a\\|b]: Real\n";
+        $expected = "Para\n\\[^a|b]: fake\n\n|= T[^a\\|b] |\n\n[^a\\|b]: Real\n";
+        self::assertSame($expected, Carve::importDocument($input, host: new PhpImport(from: ImportFormat::Gfm))->source);
+    }
+
     public function testFencedDefinitionDoesNotShadow(): void
     {
         $input = "````\nx\n    [^a|b]: fake\n````\n\n[^a|b]: Real\n\n| T[^a\\|b] |\n|---|\n";

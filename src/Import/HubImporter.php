@@ -209,7 +209,7 @@ final class HubImporter
                 },
             );
 
-            return $sink->restoreTableShadows($result);
+            return $result;
         } catch (ImportInputError $e) {
             throw $e->withFrom($format);
         }

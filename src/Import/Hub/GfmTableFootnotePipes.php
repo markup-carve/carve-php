@@ -20,9 +20,7 @@ final class GfmTableFootnotePipes
             return $input;
         }
         $lines = explode("\n", $input);
-        [$definitions, $ignored, $nonParagraph] = self::sourceContext($lines);
-        $shadows = str_contains($input, '    [^') || str_contains($input, "\t[^")
-            ? new GfmTableShadows($input, $nonParagraph) : null;
+        [$definitions, $ignored] = self::sourceContext($lines);
         $spaceLabels = new GfmTableSpaceLabels($input, $ignored);
         $sink->spaceLabelRestore = $spaceLabels->outputKeys();
         $resolves = static function (string $label) use ($input, $sink): ?string {
@@ -50,15 +48,9 @@ final class GfmTableFootnotePipes
                     $line,
                     $definitions,
                     $resolves,
-                    fn (string $label): ?string => $shadows?->keyFor($label),
                     $spaceLabels->keyFor(...),
                 );
             }
-        }
-
-        if ($shadows !== null) {
-            $shadows->replaceDefinitions($lines);
-            $sink->tableShadowRestore = $shadows->restorations();
         }
 
         $spaceLabels->rewriteDefinitions($lines);
@@ -84,16 +76,15 @@ final class GfmTableFootnotePipes
      * @param string $line
      * @param array<string, bool> $definitions
      * @param \Closure(string): ?string $resolves
-     * @param \Closure(string): ?string $shadowKey
      * @param \Closure(string): ?string $spaceKey
      */
-    private static function cell(string $line, array $definitions, Closure $resolves, Closure $shadowKey, Closure $spaceKey): string
+    private static function cell(string $line, array $definitions, Closure $resolves, Closure $spaceKey): string
     {
         // Consume complete code spans first; their bracket text must remain literal.
         $pattern = '/(?<!\\\\)(?:\\\\\\\\)*\K(?<!`)(`+)(?!`).*?\1(?!`)'
             . '|(?<!\\\\)\[\^([^\]\r\n]*\\\\\|[^\]\r\n]*)\](\([^()\r\n]*\)|\[[^\]\r\n]*\])?/';
 
-        return preg_replace_callback($pattern, static function (array $match) use ($definitions, $resolves, $shadowKey, $spaceKey): string {
+        return preg_replace_callback($pattern, static function (array $match) use ($definitions, $resolves, $spaceKey): string {
             $label = $match[2] ?? '';
             if (($match[3] ?? '') !== '') {
                 return $match[0];
@@ -102,11 +93,6 @@ final class GfmTableFootnotePipes
             $space = $label === '' ? null : $spaceKey($label);
             if ($space !== null && $resolved !== null) {
                 return '[^' . $space . ']';
-            }
-            $shadow = $label === '' || ($resolved !== null && !str_contains($resolved, '\\|'))
-                ? null : $shadowKey($label);
-            if ($shadow !== null) {
-                return '[^' . $shadow . ']';
             }
             if ($label === '' || isset($definitions[GfmNotes::fold($label)]) || $resolved !== null) {
                 return $match[0];
@@ -120,15 +106,13 @@ final class GfmTableFootnotePipes
     /**
      * @param list<string> $lines
      *
-     * @return array{array<string, bool>, array<int, bool>, array<int, bool>}
+     * @return array{array<string, bool>, array<int, bool>}
      */
     private static function sourceContext(array $lines): array
     {
         $definitions = [];
         /** @var array<int, bool> $ignored */
         $ignored = [];
-        /** @var array<int, bool> $nonParagraph */
-        $nonParagraph = [];
         $fence = '';
         $fenceQuoteDepth = 0;
         $raw = '';
@@ -141,7 +125,6 @@ final class GfmTableFootnotePipes
             $content = self::containerContent($line);
             if ($raw !== '') {
                 $ignored[$index] = true;
-                $nonParagraph[$index] = true;
                 if (($raw === 'blank' && trim($content) === '') || ($raw !== 'blank' && stripos($content, $raw) !== false)) {
                     $raw = '';
                 }
@@ -151,15 +134,11 @@ final class GfmTableFootnotePipes
             $dequoted = preg_replace('/^(?: {0,3}>[ \t]?)+/', '', $line) ?? $line;
             if (preg_match('/^( {4,}|\t)/', $dequoted) === 1) {
                 $ignored[$index] = true;
-                if ($fence !== '') {
-                    $nonParagraph[$index] = true;
-                }
 
                 continue;
             }
             if (preg_match('/^(`{3,}|~{3,})/', $content, $match) === 1) {
                 $ignored[$index] = true;
-                $nonParagraph[$index] = true;
                 if ($fence === '') {
                     $fence = $match[1];
                     $fenceQuoteDepth = $quoteDepth;
@@ -172,14 +151,12 @@ final class GfmTableFootnotePipes
             }
             if ($fence !== '') {
                 $ignored[$index] = true;
-                $nonParagraph[$index] = true;
 
                 continue;
             }
             $raw = self::rawBlockEnd($content);
             if ($raw !== '') {
                 $ignored[$index] = true;
-                $nonParagraph[$index] = true;
                 if ($raw !== 'blank' && stripos($content, $raw) !== false) {
                     $raw = '';
                 }
@@ -191,7 +168,7 @@ final class GfmTableFootnotePipes
             }
         }
 
-        return [$definitions, $ignored, $nonParagraph];
+        return [$definitions, $ignored];
     }
 
     private static function quoteDepth(string $line): int
