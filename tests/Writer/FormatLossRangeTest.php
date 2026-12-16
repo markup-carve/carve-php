@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use PHPUnit\Framework\TestCase;
 
@@ -38,5 +39,14 @@ final class FormatLossRangeTest extends TestCase
         self::assertCount(2, $result->diagnostics);
         self::assertEquals(new ByteRange(0, 6), $result->diagnostics[0]->range);
         self::assertEquals(new ByteRange(5, 6), $result->diagnostics[1]->range);
+    }
+
+    public function testSharedExtensionTreeKeepsOffsetsByOccurrence(): void
+    {
+        $prefix = str_repeat("abcdefghij\n", 12);
+        $options = Opts::of(['extensions' => ['carve.wiki']]);
+        $result = Carve::formatWithDiagnostics($prefix . "z\r", $options);
+        self::assertSame(['field-unspellable'], $result->codes());
+        self::assertEquals(new ByteRange(strlen($prefix), strlen($prefix) + 2), $result->diagnostics[0]->range);
     }
 }

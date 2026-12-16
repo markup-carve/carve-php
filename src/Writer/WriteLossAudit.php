@@ -206,11 +206,16 @@ trait WriteLossAudit
             $parsed->diagnostics,
             fn (Diagnostic $entry): bool => $entry->code->value !== 'include-no-resolver',
         ));
-        // An extension parse already has text positions. Keep it so locating a loss never replays a claim.
-        $positioned = isset($options['extensions']) ? $parsed->tree : null;
-        // A document of repeated lines writes from one copy of each equal subtree, which bounds its memory.
+        // Sharing removes positions. An extension parse cannot be repeated without replaying its claims.
         $shared = new SharedDocument();
-        $tree = $shared->pays($source) ? $shared->document($parsed->tree) : $parsed->tree;
+        $tree = $parsed->tree;
+        $ranges = new FormatLossRanges($this->nodeRead);
+        if ($shared->pays($source)) {
+            if (isset($options['extensions'])) {
+                $ranges->remember($tree);
+            }
+            $tree = $shared->document($tree);
+        }
         $parseDiagnostics = EntryOrder::sort($tree, $parseDiagnostics);
         $writeLayout = $layout ?? $parsed->layout;
         $tickPaths = str_contains($source, '\\`') ? $this->wrappedHeadingLinkTickPaths($tree) : [];
@@ -228,15 +233,11 @@ trait WriteLossAudit
             $written = $this->writeWithDiagnostics($tree, $writeLayout, $options);
             $written = $this->withWrappedLinkTicks($written, $source, $tree, $writeLayout, $options, $tickPaths);
 
-            $losses = $written->diagnostics;
-            if ($losses !== []) {
-                // The fast parse omits text positions. Only a source loss needs the positioned tree.
-                $ranges = new FormatLossRanges(
-                    $this->nodeRead,
-                    fn (): Document => $positioned ?? $this->compare->readWithLayout($source, $options)->tree,
-                );
-                $losses = array_map($ranges->locate(...), $losses);
+            unset($writeLayout, $shared);
+            if (!isset($options['extensions'])) {
+                unset($tree);
             }
+            $losses = $ranges->locate($written->diagnostics, $tree ?? null, fn (): Document => $this->compare->positioned($source));
 
             return new WriteResult($written->source, [...$parseDiagnostics, ...$losses]);
         } finally {
