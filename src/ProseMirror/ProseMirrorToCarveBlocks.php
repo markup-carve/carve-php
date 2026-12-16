@@ -279,6 +279,9 @@ trait ProseMirrorToCarveBlocks
         $host = $this->mapping['nodes'][Kit::str($pm['type'] ?? null)] ?? null;
         $node = $host !== null ? $this->saveMapped($pm, $host, 'block', $pointer) : $this->blockOf($pm, $pointer);
 
+        if ($host === null && ($node['type'] ?? null) === 'include') {
+            $this->documentBlocks->place($node, $pointer);
+        }
         if ($node !== null && !array_key_exists('$pointer', $node)) {
             $node['$pointer'] = $pointer;
         }
@@ -343,7 +346,6 @@ trait ProseMirrorToCarveBlocks
         $type = Kit::str($pm['type'] ?? null);
         $content = self::content($pm);
         if ($entry->as === null) {
-            $held = $this->documentBlocks->count();
             [$node, $call] = $this->mappedCallbackNode($pm, $entry, $position, $pointer);
 
             if (($this->helperCalls[$node] ?? null) !== $call) {
@@ -351,11 +353,12 @@ trait ProseMirrorToCarveBlocks
             }
             $encoded = $this->json->node($node);
             $this->restoreCallbackPointers($node, $encoded);
-            if ($position === 'block' && $node instanceof BlockContent && $this->documentBlocks->count() === $held) {
+            $encoded = Kit::map($encoded);
+            if ($position === 'block' && $node instanceof BlockContent && !$this->documentBlocks->place($encoded, $pointer)) {
                 $this->mappedBlocks[$pointer] = $node;
             }
 
-            return Kit::map($encoded);
+            return $encoded;
         }
         $want = $position === 'block' ? Placement::Block : Placement::Inline;
         if ($entry->as !== $want) {
@@ -412,7 +415,7 @@ trait ProseMirrorToCarveBlocks
             $node = $toTree($pm, [
                 'position' => $position,
                 'blocks' => fn (array $content): array => $this->typedBlocks($content, $pointer, $definitions),
-                'inlines' => fn (array $content): array => $this->typedInlines($content, $pointer),
+                'inlines' => fn (array $content): array => $this->typedInlines($content, $pointer, $definitions),
             ]);
         } finally {
             $definitions->release();
@@ -540,7 +543,8 @@ trait ProseMirrorToCarveBlocks
             $node['$whole'] = true;
         } else {
             $kind = $this->cellLine === $pointer ? 'cell_paragraph' : $type;
-            $children = InlineEdits::tidy($children, $kind, $inline, $this->caption);
+            $spaces = $inline || ($this->cellLine === $pointer && $this->dataTable);
+            $children = InlineEdits::tidy($children, $kind, $spaces, $this->caption);
         }
         $node['children'] = $children;
 

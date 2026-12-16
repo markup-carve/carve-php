@@ -12,7 +12,6 @@ use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\OptionsConverter;
@@ -48,6 +47,8 @@ final class ProseMirrorToCarve
     private EditorIdentity $identity;
 
     private bool $cell = false;
+
+    private bool $dataTable = false;
 
     private ?string $cellLine = null;
 
@@ -445,9 +446,7 @@ final class ProseMirrorToCarve
             if (isset($this->helperCalls[$node])) {
                 $node = clone $node;
             }
-            if (array_key_exists('$origin', $child)) {
-                $definitions->defer($node);
-            }
+            $definitions->remember($node);
             $this->helperCalls[$node] = $this->activeMappingCall;
             $this->json->remember($node, $child);
             $out[] = $node;
@@ -483,12 +482,13 @@ final class ProseMirrorToCarve
     /**
      * @param array<array-key, mixed> $content
      * @param string $pointer
+     * @param \MarkupCarve\Carve\Ast\DeferredDefinitions $definitions
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    private function typedInlines(array $content, string $pointer): array
+    private function typedInlines(array $content, string $pointer, DeferredDefinitions $definitions): array
     {
         $out = [];
         foreach ($this->inlines(Kit::nodes($content), $pointer) as $child) {
@@ -499,6 +499,7 @@ final class ProseMirrorToCarve
             if (isset($this->helperCalls[$node])) {
                 $node = clone $node;
             }
+            $definitions->remember($node);
             $this->helperCalls[$node] = $this->activeMappingCall;
             $this->json->remember($node, $child);
             $out[] = $node;
@@ -528,7 +529,7 @@ final class ProseMirrorToCarve
             if ($value instanceof Node && is_array($encoded[$field] ?? null)) {
                 $this->restoreCallbackPointers($value, $encoded[$field]);
             } elseif (is_array($value) && is_array($encoded[$field] ?? null)) {
-                $this->restoreCallbackItems($value, $encoded[$field], $field === 'children' && !$node instanceof IncludeNode);
+                $this->restoreCallbackItems($value, $encoded[$field]);
             } elseif (is_object($value) && is_array($encoded[$field] ?? null)) {
                 $this->restoreCallbackValueObject($value, $encoded[$field]);
             }
@@ -543,26 +544,17 @@ final class ProseMirrorToCarve
      *
      * @param array<array-key, array|bool|float|int|string|null|object> $nodes
      * @param array<array-key, array|bool|float|int|string|null|object> $encoded
-     * @param bool $nested
      */
-    private function restoreCallbackItems(array $nodes, array &$encoded, bool $nested = false): void
+    private function restoreCallbackItems(array $nodes, array &$encoded): void
     {
-        $removed = false;
         foreach ($nodes as $key => $node) {
             if ($node instanceof Node && is_array($encoded[$key] ?? null)) {
                 $this->restoreCallbackPointers($node, $encoded[$key]);
-                if ($nested && isset($this->helperCalls[$node]) && $this->documentBlocks->nested(Kit::map($encoded[$key]), null)) {
-                    unset($encoded[$key]);
-                    $removed = true;
-                }
             } elseif (is_array($node) && is_array($encoded[$key] ?? null)) {
                 $this->restoreCallbackItems($node, $encoded[$key]);
             } elseif (is_object($node) && is_array($encoded[$key] ?? null)) {
                 $this->restoreCallbackValueObject($node, $encoded[$key]);
             }
-        }
-        if ($removed) {
-            $encoded = array_values($encoded);
         }
     }
 
@@ -627,6 +619,7 @@ final class ProseMirrorToCarve
         $this->identity = new EditorIdentity(Kit::carveOf($doc));
         $this->documentBlocks = new DocumentBlocks();
         $this->cell = $this->caption = false;
+        $this->dataTable = false;
         $this->cellLine = null;
         foreach (self::content($doc) as $at => $pm) {
             $run = $this->blockRun($pm, '/content/' . $at);

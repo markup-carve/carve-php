@@ -6,14 +6,20 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\EditorTreeMap;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableFoot;
 use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\SourceFormat;
 
 /**
  * Tables of readonly nodes as ProseMirror tables: rectangular, with the sections, comments and span marks they cannot
@@ -24,11 +30,28 @@ use MarkupCarve\Carve\Ast\Node\TableRow;
 final class ProseMirrorTables
 {
     /**
+     * @var array<int, true>
+     */
+    private array $dataTables = [];
+
+    /**
      * @param \MarkupCarve\Carve\ProseMirror\TreeJson $json
      * @param \Closure(\MarkupCarve\Carve\Ast\Node\TableCell): array<array<string, mixed>> $cellContent
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      */
-    public function __construct(private TreeJson $json, private Closure $cellContent)
+    public function __construct(private TreeJson $json, private Closure $cellContent, Document $tree, ?Layout $layout)
     {
+        $map = null;
+        foreach ($layout->nodes ?? [] as $entry) {
+            if ($entry->sourceFormat === SourceFormat::Csv || $entry->sourceFormat === SourceFormat::Tsv) {
+                $map ??= EditorTreeMap::of($tree);
+                $table = $map->at($entry->path);
+                if ($table instanceof Table) {
+                    $this->dataTables[spl_object_id($table)] = true;
+                }
+            }
+        }
     }
 
     /**
@@ -69,6 +92,9 @@ final class ProseMirrorTables
         }
         $carve = $this->json->fields($node, ['caption']);
         $carve['$sections'] = $sections;
+        if ($this->isDataTable($node) && self::allowsData($this->json->clean($node))) {
+            $carve['$data'] = true;
+        }
         if ($marks) {
             $carve['$rowCount'] = count($rows);
             $carve['$rowSections'] = array_map(static fn (array $row): mixed => Kit::carveOf($row)['$section'], $rows);
@@ -78,6 +104,44 @@ final class ProseMirrorTables
         }
 
         return ['type' => 'table', 'attrs' => ['carve' => $carve], 'content' => $rows];
+    }
+
+    /**
+     * @param array<string, mixed> $table
+     */
+    private static function allowsData(array $table): bool
+    {
+        return DelimitedCells::allowed($table, Kit::nodes($table['children'] ?? null));
+    }
+
+    private function isDataTable(Table $node): bool
+    {
+        if (isset($this->dataTables[spl_object_id($node)])) {
+            return true;
+        }
+        foreach ($this->rowsOf($node) as $row) {
+            foreach ($row->children as $cell) {
+                if ($cell instanceof TableCell && self::hasEdgeSpace($cell)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static function hasEdgeSpace(TableCell $cell): bool
+    {
+        $first = $last = null;
+        foreach ($cell->children as $child) {
+            if ($child instanceof CellParagraph && $child->children !== []) {
+                $first ??= $child->children[0];
+                $last = $child->children[array_key_last($child->children)];
+            }
+        }
+
+        return ($first instanceof Text && preg_match('/^[ \t]/', $first->value))
+            || ($last instanceof Text && preg_match('/[ \t]$/', $last->value));
     }
 
     /**

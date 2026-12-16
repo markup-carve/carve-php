@@ -7,14 +7,17 @@ namespace MarkupCarve\Carve\Test\ProseMirror;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\Line;
 use MarkupCarve\Carve\Ast\Node\LineBlock;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
@@ -22,6 +25,7 @@ use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Span;
 use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\ProseMirror\Kit;
 use MarkupCarve\Carve\ProseMirror\MappingEntry;
@@ -236,6 +240,156 @@ final class EditorEditsTest extends TestCase
         (new ProseMirrorToCarve())->toTree($doc);
     }
 
+    public function testNestedHelperDefinitionStaysInTheNearestInclude(): void
+    {
+        $entry = MappingEntry::custom(toTree: static fn (array $pm, array $h): IncludeNode => new IncludeNode(
+            'outer.crv',
+            file: 'outer.crv',
+            children: [new IncludeNode('inner.crv', file: 'inner.crv', children: [new Div($h['blocks']($pm['content']))])],
+        ));
+        $bridge = new ProseMirrorToCarve(['nodes' => ['file' => $entry]]);
+        $doc = (new ProseMirrorRenderer())->renderSource("[x][key]\n\n[key]: /url\n");
+        $doc['content'] = [['type' => 'file', 'content' => $doc['content']]];
+        self::assertSame("{{ outer.crv }}\n", $bridge->convert($doc));
+        $saved = $bridge->toTreeWithOrigins($doc);
+        $outer = $saved->tree->children[0];
+        self::assertInstanceOf(IncludeNode::class, $outer);
+        self::assertNotNull($outer->children);
+        self::assertCount(1, $outer->children);
+        $inner = $outer->children[0];
+        self::assertInstanceOf(IncludeNode::class, $inner);
+        self::assertNotNull($inner->children);
+        $link = new Link([new Text('x')], '/url', key: 'key', namespace: 'link', refForm: RefForm::Full);
+        self::assertEquals(new Div([new Paragraph([$link])]), $inner->children[0]);
+        self::assertEquals(new LinkReferenceDefinition('/url', 'key', 'link'), $inner->children[1]);
+        self::assertSame('/content/0/content/1', $saved->pointers['/children/0/children/0/children/1']);
+        self::assertSame([null], $saved->origins);
+    }
+
+    public function testMappedFootnoteWithHelperChildrenMovesOutOfQuote(): void
+    {
+        $entry = MappingEntry::custom(toTree: static fn (array $pm, array $h): Footnote => new Footnote(
+            $h['blocks']($pm['content']),
+            'fn',
+            'footnote',
+            id: 'note',
+        ));
+        $bridge = new ProseMirrorToCarve(['nodes' => ['note' => $entry]]);
+        $doc = (new ProseMirrorRenderer())->renderSource("body\n");
+        $note = ['type' => 'note', 'content' => $doc['content']];
+        $doc['content'] = [['type' => 'blockquote', 'content' => [$note]]];
+        $saved = $bridge->toTreeWithOrigins($doc);
+        self::assertEquals([new Footnote([new Paragraph([new Text('body')])], 'fn', 'footnote', id: 'note')], $saved->tree->children);
+        self::assertSame([null], $saved->origins);
+        self::assertSame('/content/0/content/0', $saved->pointers['/children/0']);
+        self::assertSame('/content/0/content/0/content/0', $saved->pointers['/children/0/children/0']);
+    }
+
+    public function testRemovingHelperDefinitionExposesLineCommentAfterList(): void
+    {
+        $entry = MappingEntry::custom(toTree: static fn (array $pm, array $h): Div => new Div($h['blocks']($pm['content'])));
+        $bridge = new ProseMirrorToCarve(['nodes' => ['wrap' => $entry]]);
+        $doc = (new ProseMirrorRenderer())->renderSource("- item\n\n[key]: /url\n\n%% keep\n");
+        $doc['content'] = [['type' => 'wrap', 'content' => $doc['content']]];
+        self::assertStringContainsString("%%%\nkeep\n%%%", $bridge->convert($doc));
+        $saved = $bridge->toTreeWithOrigins($doc);
+        $div = $saved->tree->children[0];
+        self::assertInstanceOf(Div::class, $div);
+        self::assertEquals(new Comment(CommentForm::Block, 'keep'), $div->children[1]);
+        self::assertSame('/content/0/content/2', $saved->pointers['/children/0/children/1']);
+        self::assertSame('/content/0/content/1', $saved->pointers['/children/1']);
+        self::assertSame([null, 1], $saved->origins);
+    }
+
+    public function testCallbackCanWrapAHelperFootnoteBeforeReturning(): void
+    {
+        $entry = MappingEntry::custom(toTree: static fn (array $pm, array $h): Div => new Div([
+            new Paragraph([new Text('host')]),
+            new Footnote($h['blocks']($pm['content']), 'fn', 'footnote', id: 'note'),
+        ], id: 'box'));
+        $bridge = new ProseMirrorToCarve(['nodes' => ['wrap' => $entry]]);
+        $doc = (new ProseMirrorRenderer())->renderSource("body\n");
+        $doc['content'] = [['type' => 'wrap', 'attrs' => ['carve' => ['$index' => 3]], 'content' => $doc['content']]];
+        $saved = $bridge->toTreeWithOrigins($doc);
+        self::assertEquals([
+            new Div([new Paragraph([new Text('host')])], id: 'box'),
+            new Footnote([new Paragraph([new Text('body')])], 'fn', 'footnote', id: 'note'),
+        ], $saved->tree->children);
+        self::assertSame([3, null], $saved->origins);
+        self::assertSame('/content/0', $saved->pointers['/children/1']);
+        self::assertSame('/content/0/content/0', $saved->pointers['/children/1/children/0']);
+    }
+
+    public function testIncludeDropsFootnoteEmptiedByPlacement(): void
+    {
+        $entry = MappingEntry::custom(toTree: static fn (array $pm, array $h): IncludeNode => new IncludeNode(
+            'file.crv',
+            file: 'file.crv',
+            children: [new Footnote($h['blocks']($pm['content']), 'fn', 'footnote')],
+        ));
+        $bridge = new ProseMirrorToCarve(['nodes' => ['file' => $entry]]);
+        $doc = (new ProseMirrorRenderer())->renderSource("[key]: /url\n");
+        $doc['content'] = [['type' => 'file', 'content' => $doc['content']]];
+        $definition = new LinkReferenceDefinition('/url', 'key', 'link');
+        self::assertEquals([
+            new IncludeNode('file.crv', file: 'file.crv', children: [$definition]),
+        ], $bridge->toTree($doc)->children);
+    }
+
+    public function testPlacementKeepsHostCommentAndDefinition(): void
+    {
+        $comment = new Comment(CommentForm::Line, 'host');
+        $note = new Footnote([new Paragraph([new Text('host')])], 'fn', 'footnote');
+        $entry = MappingEntry::custom(toTree: static fn (array $pm, array $h): IncludeNode => new IncludeNode(
+            'file.crv',
+            file: 'file.crv',
+            children: [new Div([...$h['blocks']($pm['content']), $comment]), $note],
+        ));
+        $bridge = new ProseMirrorToCarve(['nodes' => ['file' => $entry]]);
+        $doc = (new ProseMirrorRenderer())->renderSource("- item\n\n[key]: /url\n");
+        $doc['content'] = [['type' => 'file', 'content' => $doc['content']]];
+        $file = $bridge->toTree($doc)->children[0];
+        self::assertInstanceOf(IncludeNode::class, $file);
+        self::assertNotNull($file->children);
+        $div = $file->children[0];
+        self::assertInstanceOf(Div::class, $div);
+        self::assertEquals($comment, $div->children[1]);
+        self::assertEquals(new LinkReferenceDefinition('/url', 'key', 'link'), $file->children[1]);
+        self::assertEquals($note, $file->children[2]);
+    }
+
+    public function testDefinitionWithoutHelperChildrenStaysWhereTheHostPutIt(): void
+    {
+        $entry = MappingEntry::custom(toTree: static fn (): Footnote => new Footnote(
+            [new Paragraph([new Text('host')])],
+            'fn',
+            'footnote',
+        ));
+        $bridge = new ProseMirrorToCarve(['nodes' => ['note' => $entry]]);
+        $quote = ['type' => 'blockquote', 'content' => [['type' => 'note']]];
+        $saved = $bridge->savedTree(['type' => 'doc', 'content' => [$quote]]);
+        $blocks = Kit::nodes($saved['tree']['children']);
+        self::assertSame(['block_quote'], array_column($blocks, 'type'));
+        self::assertSame(['footnote'], array_column(Kit::nodes($blocks[0]['children']), 'type'));
+    }
+
+    public function testExpandedEditorBlockKeepsNestedDefinitionLocal(): void
+    {
+        $paragraph = ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'body']]];
+        $definition = ['type' => 'link_reference_definition', 'href' => '/url', 'key' => 'key', 'namespace' => 'link'];
+        $file = [
+            'type' => 'include',
+            'file' => 'file.crv',
+            'path' => 'file.crv',
+            'children' => [['type' => 'block_quote', 'children' => [$paragraph, $definition]]],
+        ];
+        $doc = ['type' => 'doc', 'content' => [['type' => 'carveBlock', 'attrs' => ['carve' => $file]]]];
+        $saved = (new ProseMirrorToCarve())->savedTree($doc);
+        $file['children'] = [['type' => 'block_quote', 'children' => [$paragraph]], $definition];
+        self::assertSame([$file], $saved['tree']['children']);
+        self::assertSame('/content/0', $saved['pointers']['/children/0/children/1']);
+    }
+
     public function testHelperDefinitionsMoveOnlyFromReturnedNestedContent(): void
     {
         $entry = MappingEntry::custom(toTree: static function (array $pm, array $h): Div {
@@ -372,6 +526,67 @@ final class EditorEditsTest extends TestCase
         $text = ['type' => 'text', 'text' => 'x', 'marks' => [$mark, ['type' => 'link', 'attrs' => $link]]];
         $doc['content'][0]['content'] = [$text];
         self::assertStringContainsString('[x](/url)', $bridge->convert($doc));
+    }
+
+    public function testTypedCellSpacesFollowTheTableFence(): void
+    {
+        $renderer = new ProseMirrorRenderer();
+        $bridge = new ProseMirrorToCarve();
+        foreach (["{table}\n```csv\na,b\n```\n", "{table}\n```tsv\na\tb\n```\n", "| a | b |\n"] as $source) {
+            $doc = $renderer->renderSource($source);
+            $data = $source[0] !== '|';
+            self::assertSame($data, Kit::carveOf($doc['content'][0])['$data'] ?? false);
+            $doc['content'][0]['content'][0]['content'][0]['content'][0]['content'][0]['text'] = ' edited ';
+            $table = $bridge->savedTree($doc)['tree']['children'][0];
+            $cell = $table['children'][0]['children'][0]['children'][0];
+            self::assertSame($data ? ' edited ' : 'edited', $cell['children'][0]['children'][0]['value']);
+        }
+    }
+
+    public function testBoldHeaderMakesEditedCsvCellsTrimSpaces(): void
+    {
+        $doc = (new ProseMirrorRenderer())->renderSource("{table}\n```csv\na,b,c\n1,2, 3 \n```\n");
+        $rows = &$doc['content'][0]['content'];
+        $rows[0]['content'][0]['content'][0]['content'][0]['marks'] = [['type' => 'bold']];
+        $rows[1]['content'][1]['content'][0]['content'][0]['text'] = ' 2 ';
+        $table = (new ProseMirrorToCarve())->savedTree($doc)['tree']['children'][0];
+        $cells = $table['children'][1]['children'][0]['children'];
+        self::assertSame('2', $cells[1]['children'][0]['children'][0]['value']);
+        self::assertSame(' 3 ', $cells[2]['children'][0]['children'][0]['value']);
+    }
+
+    public function testQuotedCsvFenceDoesNotMakeAPipeTableData(): void
+    {
+        $source = "{title=\"Use ```csv here\"}\n| a | b |\n";
+        $renderer = new ProseMirrorRenderer();
+        foreach ([$renderer->renderSource($source), $renderer->render(Carve::parse($source))] as $doc) {
+            self::assertArrayNotHasKey('$data', Kit::carveOf($doc['content'][0]));
+        }
+    }
+
+    public function testCellEdgesIdentifyDataTablesWithoutSource(): void
+    {
+        foreach (["\ta", 'a '] as $value) {
+            $tree = Carve::parse("{table}\n```csv\nx,\"$value\"\n```\n");
+            $doc = (new ProseMirrorRenderer())->render($tree->withChildren($tree->children));
+            self::assertTrue(Kit::carveOf($doc['content'][0])['$data']);
+        }
+    }
+
+    public function testNestedPipeTableMakesOuterDataCellsTrimSpaces(): void
+    {
+        $renderer = new ProseMirrorRenderer();
+        $doc = $renderer->renderSource("{table}\n```csv\na,b\n```\n");
+        $nested = $renderer->renderSource("| x |\n");
+        $nested['content'][0]['content'][0]['content'][0]['content'][0]['content'][0]['text'] = ' inner ';
+        $cells = &$doc['content'][0]['content'][0]['content'];
+        $cells[0]['content'] = $nested['content'];
+        $cells[1]['content'][0]['content'][0]['text'] = ' outer ';
+        $table = (new ProseMirrorToCarve())->savedTree($doc)['tree']['children'][0];
+        $saved = $table['children'][0]['children'][0]['children'];
+        $inner = $saved[0]['children'][0]['children'][0]['children'][0]['children'][0];
+        self::assertSame('inner', $inner['children'][0]['children'][0]['value']);
+        self::assertSame('outer', $saved[1]['children'][0]['children'][0]['value']);
     }
 
     public function testPlainMultilineDataCellsStayEditable(): void

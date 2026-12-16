@@ -30,6 +30,7 @@ use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Html\UrlPolicy;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Node as EngineNode;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Option\UrlPolicy as TypedUrlPolicy;
@@ -88,7 +89,6 @@ final class ProseMirrorRenderer
         $this->mapping = Kit::mapping($mapping);
         $this->json = new TreeJson();
         $this->kinds = new NodeKinds();
-        $this->tables = new ProseMirrorTables($this->json, $this->cellContent(...));
     }
 
     /**
@@ -108,7 +108,24 @@ final class ProseMirrorRenderer
      */
     public function render(Document $tree): array
     {
+        $source = TypedSources::origin($tree)?->source;
+        $layout = $source !== null && self::mayHaveDataTables($source) ? Carve::parseWithLayout($source)->layout : null;
+
+        return $this->renderDocument($tree, $layout);
+    }
+
+    private static function mayHaveDataTables(string $source): bool
+    {
+        return preg_match('/`{3,}[ \t]*[ct]sv\b/', $source) === 1;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function renderDocument(Document $tree, ?Layout $layout): array
+    {
         $tree = $this->resolved($tree);
+        $this->tables = new ProseMirrorTables($this->json, $this->cellContent(...), $tree, $layout);
         $this->references = new EditorReferences();
         foreach ($tree->children as $child) {
             $this->references->define($child->type()->value, get_object_vars($child)['key'] ?? null);
@@ -160,7 +177,13 @@ final class ProseMirrorRenderer
      */
     public function renderSource(string $source, ?TypedOptions $options = null): array
     {
-        return $this->render(Carve::parse($source, $options));
+        if (self::mayHaveDataTables($source)) {
+            $result = Carve::parseWithLayout($source, $options);
+
+            return $this->renderDocument($result->tree, $result->layout);
+        }
+
+        return $this->renderDocument(Carve::parse($source, $options), null);
     }
 
     /**

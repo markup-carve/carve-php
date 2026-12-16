@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\ProseMirror;
+
+/**
+ * C2-W-066 on the editor's saved arrays, before conversion to typed nodes.
+ *
+ * @internal
+ */
+final class DelimitedCells
+{
+    /**
+     * @param array<string, mixed> $table
+     * @param array<array<string, mixed>> $groups
+     * @param bool $dataTable
+     *
+     * @return array<array<string, mixed>>
+     */
+    public static function tidy(array $table, array $groups, bool $dataTable): array
+    {
+        if (!$dataTable || self::allowed($table, $groups)) {
+            return $groups;
+        }
+
+        foreach ($groups as $g => $group) {
+            $rows = Kit::nodes($group['children'] ?? null);
+            foreach ($rows as $r => $row) {
+                if (($row['type'] ?? null) === 'table_row') {
+                    $row['children'] = array_map(self::trimCell(...), Kit::nodes($row['children'] ?? null));
+                    $rows[$r] = $row;
+                }
+            }
+            if ($rows !== []) {
+                $groups[$g]['children'] = $rows;
+            }
+        }
+
+        return $groups;
+    }
+
+    /**
+     * @param array<string, mixed> $table
+     * @param array<array<string, mixed>> $groups
+     */
+    public static function allowed(array $table, array $groups): bool
+    {
+        return !self::countsConflict(Kit::declaredAttrs($table), $groups) && self::isDelimited($groups);
+    }
+
+    /**
+     * A count key the parse left in the attributes cannot stand beside a count the data form has to write.
+     *
+     * @param array<string, mixed> $attrs
+     * @param array<array<string, mixed>> $groups
+     */
+    private static function countsConflict(array $attrs, array $groups): bool
+    {
+        if (!isset($attrs['header-rows']) && !isset($attrs['body-header-rows'])) {
+            return false;
+        }
+        $heads = 0;
+        $leads = false;
+        foreach ($groups as $group) {
+            $rows = array_values(array_filter(
+                Kit::nodes($group['children'] ?? null),
+                static fn (array $row): bool => ($row['type'] ?? null) === 'table_row',
+            ));
+            if ($group['type'] === 'table_head') {
+                $heads += count($rows);
+            } elseif ($group['type'] === 'table_body' && $rows !== []) {
+                $headers = array_column(Kit::nodes($rows[0]['children'] ?? null), 'header');
+                $leads = $leads || !in_array(false, $headers, true);
+            }
+        }
+
+        return (isset($attrs['header-rows']) && $heads !== 1) || (isset($attrs['body-header-rows']) && $leads);
+    }
+
+    /**
+     * @param array<array<string, mixed>> $groups
+     */
+    private static function isDelimited(array $groups): bool
+    {
+        foreach ($groups as $group) {
+            if (isset($group['attrs'])) {
+                return false;
+            }
+            $leading = $group['type'] !== 'table_foot';
+            foreach (Kit::nodes($group['children'] ?? null) as $row) {
+                if (($row['type'] ?? null) !== 'table_row') {
+                    continue;
+                }
+                $cells = Kit::nodes($row['children'] ?? null);
+                $leading = $leading && !array_filter($cells, static fn (array $cell): bool => ($cell['header'] ?? null) !== true);
+                if (isset($row['attrs']) || (!$leading && $group['type'] === 'table_head')) {
+                    return false;
+                }
+                foreach ($cells as $cell) {
+                    if (($cell['header'] ?? null) !== $leading || !self::plain($cell)) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param array<string, mixed> $cell
+     */
+    private static function plain(array $cell): bool
+    {
+        if (isset($cell['attrs']) || isset($cell['align']) || isset($cell['valign']) || isset($cell['span'])) {
+            return false;
+        }
+        if (($cell['colspan'] ?? 1) !== 1 || ($cell['rowspan'] ?? 1) !== 1) {
+            return false;
+        }
+        $lines = Kit::nodes($cell['children'] ?? null);
+        $inlines = Kit::nodes($lines[0]['children'] ?? null);
+
+        return count($lines) < 2 && ($lines[0]['type'] ?? 'cell_paragraph') === 'cell_paragraph'
+            && count($inlines) < 2 && ($inlines[0]['type'] ?? 'text') === 'text' && !isset($inlines[0]['attrs']);
+    }
+
+    /**
+     * An edit made the table one that only pipes can spell, so loaded spaces go too.
+     *
+     * @param array<string, mixed> $cell
+     *
+     * @return array<string, mixed>
+     */
+    private static function trimCell(array $cell): array
+    {
+        $lines = Kit::nodes($cell['children'] ?? null);
+        $line = $lines[0] ?? [];
+        if (count($lines) === 1 && ($line['type'] ?? null) === 'cell_paragraph') {
+            $line['children'] = InlineEdits::tidy(Kit::nodes($line['children'] ?? null), 'cell_paragraph');
+            $cell['children'] = [$line];
+        }
+
+        return $cell;
+    }
+}
