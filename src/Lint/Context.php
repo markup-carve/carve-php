@@ -159,7 +159,7 @@ final class Context
             $this->dataNodeTypes = $this->dataPlan->nodeTypes;
             $this->attributeRules = DataRules::attributesActive($this);
         }
-        $start = 0;
+        $start = str_starts_with($source, "\u{FEFF}") ? 3 : 0;
         $number = 1;
         while (($feed = strpos($source, "\n", $start)) !== false) {
             $end = $feed > $start && $source[$feed - 1] === "\r" ? $feed - 1 : $feed;
