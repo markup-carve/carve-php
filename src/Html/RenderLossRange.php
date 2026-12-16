@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Inline\InlineContext;
+use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\LinkTail;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Snippet\Placement;
@@ -18,11 +20,17 @@ use MarkupCarve\Carve\Snippet\Placement;
 final class RenderLossRange
 {
     /**
+     * @var array<string, array{0: int, 1: int}> One direct destination per authored span in this render.
+     */
+    private array $destinations = [];
+
+    /**
      * The render losses of `$log`, each noted at its node; a loss on a node the snippet expansion placed is noted at the
      * authored node it stands for (C2-A-173).
      */
     public function findings(RenderLog $log, ?string $source): Findings
     {
+        $this->destinations = [];
         $losses = new Findings();
         $placement = new Placement();
         foreach ($log->entries as $entry) {
@@ -88,7 +96,23 @@ final class RenderLossRange
      */
     public function destinationRange(string $source, string $url, int $start, int $end, ?int $labelEnd, ?string $alt): array
     {
-        $base = $labelEnd !== null && $labelEnd >= $start && $labelEnd < $end ? $labelEnd : $start;
+        $key = $start . ':' . $end;
+        if (isset($this->destinations[$key])) {
+            return $this->destinations[$key];
+        }
+
+        return $this->destinations[$key] = $this->directRange($source, $url, $start, $end, $labelEnd, $alt);
+    }
+
+    /**
+     * @return array{0: int, 1: int}
+     */
+    private function directRange(string $source, string $url, int $start, int $end, ?int $labelEnd, ?string $alt): array
+    {
+        if (($source[$start] ?? '') === '<') {
+            return $this->literalRange($source, $url, $start, $end);
+        }
+        $base = $this->labelEnd($source, $start, $end, $labelEnd);
         $raw = substr($source, $base, $end - $base);
         if (str_contains($raw, '](')) {
             $span = (new LinkTail($raw, strlen($raw)))->destinationSpan($url, substr_count($alt ?? '', ']'));
@@ -98,6 +122,20 @@ final class RenderLossRange
         }
 
         return $this->literalRange($source, $url, $start, $end);
+    }
+
+    private function labelEnd(string $source, int $start, int $end, ?int $labelEnd): int
+    {
+        if ($labelEnd !== null && $labelEnd > $start && $labelEnd < $end) {
+            return $labelEnd;
+        }
+        if (($source[$start] ?? '') !== '[' || ($source[$start + 1] ?? '') === ']') {
+            return $start;
+        }
+        $nodes = InlineRunner::parse($source, [$start, $end], new InlineContext());
+        $children = $nodes[0]->children ?? [];
+
+        return $children === [] ? $start : $children[array_key_last($children)]->end;
     }
 
     /**

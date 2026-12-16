@@ -80,13 +80,14 @@ final class TypedRenderLosses
             }
         }
         $out = [];
+        $ranges = new RenderLossRange();
         foreach ($losses as $loss) {
             $node = $loss->at;
             $path = $node === null ? '' : ($paths[$node] ?? null);
             if ($path !== null && $loss->field !== null) {
                 $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $loss->field);
             }
-            [$start, $end] = $this->range($source, $loss);
+            [$start, $end] = $this->range($source, $loss, $ranges);
             $file = $loss->file ?? $this->position($node)?->file;
             $out[] = new Diagnostic(
                 new RecordCode(
@@ -109,7 +110,7 @@ final class TypedRenderLosses
      *
      * @return array{0: int, 1: int}
      */
-    private function range(?string $source, RenderLoss $loss): array
+    private function range(?string $source, RenderLoss $loss, RenderLossRange $ranges): array
     {
         $pos = $this->position($loss->at);
         if ($pos === null) {
@@ -124,7 +125,7 @@ final class TypedRenderLosses
 
         return match (DiagnosticCode::tryFrom($loss->code)) {
             DiagnosticCode::CarrierAttributeDropped => $this->carrierRange($source, $loss->slots['key'] ?? null, $start, $end),
-            DiagnosticCode::DestinationDenied => $this->destinationRange($source, $loss->at, $start, $end),
+            DiagnosticCode::DestinationDenied => $this->destinationRange($source, $loss->at, $start, $end, $ranges),
             default => [$start, $end],
         };
     }
@@ -148,13 +149,12 @@ final class TypedRenderLosses
     /**
      * @return array{0: int, 1: int}
      */
-    private function destinationRange(string $source, ?Node $node, int $start, int $end): array
+    private function destinationRange(string $source, ?Node $node, int $start, int $end, RenderLossRange $ranges): array
     {
         $url = $this->destinationOf($node);
         if ($url === null) {
             return [$start, $end];
         }
-        $ranges = new RenderLossRange();
         if ((!$node instanceof Link && !$node instanceof Image) || $node->refForm !== null) {
             return $ranges->literalRange($source, $url, $start, $end);
         }
