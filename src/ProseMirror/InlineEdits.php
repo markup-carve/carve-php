@@ -38,12 +38,12 @@ final class InlineEdits
      */
     public static function tidy(array $nodes, string $type, bool $spaces = false, bool $caption = false): array
     {
-        $nodes = self::separate($nodes, true);
+        if (!$spaces && $type === 'cell_paragraph') {
+            self::trimEnd($nodes);
+        }
+        $nodes = self::separate($nodes);
         if (!$spaces && $type !== 'line') {
             $nodes = self::edges($nodes);
-            if ($type === 'cell_paragraph') {
-                self::trimEnd($nodes);
-            }
         }
         if ($type === 'paragraph' && !$caption && isset($nodes[0]) && EditorComments::line($nodes[0]) && !isset($nodes[0]['$host'])) {
             EditorComments::brace($nodes[0]);
@@ -54,13 +54,16 @@ final class InlineEdits
 
     /**
      * @param array<int, array<string, mixed>> $nodes
-     * @param bool $close
      *
      * @return array<int, array<string, mixed>>
      */
-    public static function separate(array $nodes, bool $close = false): array
+    public static function separate(array $nodes): array
     {
-        $nodes = self::siblings($nodes, $close, '');
+        $last = count($nodes) - 1;
+        if ($last > 0 && EditorComments::line($nodes[$last - 1]) && self::blank($nodes[$last])) {
+            array_pop($nodes);
+        }
+        $nodes = self::siblings($nodes, '');
         $previous = null;
         self::abbreviations($nodes, $previous);
         EditorQuotes::turn($nodes);
@@ -70,12 +73,11 @@ final class InlineEdits
 
     /**
      * @param array<int, array<string, mixed>> $nodes
-     * @param bool $close
      * @param string $parent
      *
      * @return array<int, array<string, mixed>>
      */
-    private static function siblings(array $nodes, bool $close, string $parent): array
+    private static function siblings(array $nodes, string $parent): array
     {
         $out = [];
         foreach ($nodes as $at => $node) {
@@ -85,10 +87,10 @@ final class InlineEdits
                 continue;
             }
             if (is_array($node['children'] ?? null)) {
-                $node['children'] = self::siblings(Kit::nodes($node['children']), $close, Kit::str($node['type'] ?? null));
+                $node['children'] = self::siblings(Kit::nodes($node['children']), Kit::str($node['type'] ?? null));
             }
             $next = $nodes[$at + 1] ?? null;
-            if ($close && EditorComments::line($node) && ($next === null ? $parent !== '' : ($next['type'] ?? null) !== 'soft_break')) {
+            if (EditorComments::line($node) && ($next === null ? $parent !== '' : ($next['type'] ?? null) !== 'soft_break')) {
                 EditorComments::brace($node);
             }
             self::append($out, $node);
@@ -148,6 +150,15 @@ final class InlineEdits
     public static function plain(array $node): bool
     {
         return count($node) === (isset($node['$pointer']) ? 3 : 2) && is_string($node['value'] ?? null);
+    }
+
+    /**
+     * @param array<string, mixed> $node
+     */
+    private static function blank(array $node): bool
+    {
+        return ($node['type'] ?? null) === 'text' && !isset($node['$host']) && self::plain($node)
+            && trim(Kit::str($node['value'] ?? null), " \t") === '';
     }
 
     private static function endsWord(string $word): bool

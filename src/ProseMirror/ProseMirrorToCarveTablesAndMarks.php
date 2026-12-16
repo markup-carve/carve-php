@@ -647,7 +647,7 @@ trait ProseMirrorToCarveTablesAndMarks
             );
         }
 
-        return array_merge($this->json->node($node), ['children' => [], '$host' => true]);
+        return array_merge($this->json->node($node), ['children' => [], '$wrapper' => true]);
     }
 
     /**
@@ -769,7 +769,7 @@ trait ProseMirrorToCarveTablesAndMarks
             }
         }
 
-        return ['type' => 'text', 'value' => Kit::str($pm['text'] ?? null)] + $metadata;
+        return ['type' => 'text', 'value' => Kit::str($pm['text'] ?? null)] + $this->identity->text($metadata);
     }
 
     /**

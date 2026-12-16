@@ -61,8 +61,11 @@ spans when they can share one pair of backticks. A paragraph containing only an 
 its role in the saved tree. When an edit splits a node, only the first fragment keeps its ID.
 
 On load, `$empty` and `$loose` distinguish existing empty blocks and unusual content from new edits. This lets
-the bridge preserve trees that have no exact Carve spelling. A moved definition keeps its editor pointer and
-its original top-level index, if it had one. A separator comment inserted during save has no editor pointer.
+the bridge preserve trees that have no exact Carve spelling. `$placed` keeps a line comment after a list in
+place. Adding a second line turns it into a block comment. Plain multiline CSV and TSV cells stay editable.
+
+A moved definition keeps its editor pointer and its original top-level index, if it had one. A separator
+comment inserted during save has no editor pointer.
 
 ```php
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;

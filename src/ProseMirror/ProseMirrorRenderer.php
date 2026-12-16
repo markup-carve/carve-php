@@ -216,7 +216,7 @@ final class ProseMirrorRenderer
             $pm = $this->block($child);
             $comment = ($pm['type'] ?? null) === 'carveComment';
             if ($comment && EditorComments::followsList(['type' => 'comment'] + Kit::carveOf($pm), $before)) {
-                $pm['attrs'] = ['carve' => Kit::carveOf($pm) + ['$loose' => true]];
+                $pm['attrs'] = ['carve' => Kit::carveOf($pm) + ['$placed' => true]];
             }
             $before = $child->type()->value;
             $out[] = $pm;

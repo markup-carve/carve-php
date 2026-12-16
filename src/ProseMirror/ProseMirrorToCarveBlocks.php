@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\ProseMirror;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\CarveOptionError;
 
@@ -152,11 +153,11 @@ trait ProseMirrorToCarveBlocks
      * @param array<array<string, mixed>> $content
      * @param string $base
      * @param int $offset
-     * @param bool $keep
+     * @param bool $helper
      *
      * @return array<array<string, mixed>>
      */
-    private function blocks(array $content, string $base, int $offset = 0, bool $keep = false): array
+    private function blocks(array $content, string $base, int $offset = 0, bool $helper = false): array
     {
         $out = [];
         foreach (array_values($content) as $index => $pm) {
@@ -166,10 +167,8 @@ trait ProseMirrorToCarveBlocks
                     $out[] = $node;
                 }
             }
-            if ($keep) {
-                foreach ($this->documentBlocks->keep($held) as $node) {
-                    $out[] = $node;
-                }
+            if ($helper) {
+                $this->documentBlocks->place($held, count($out));
             }
         }
 
@@ -192,12 +191,12 @@ trait ProseMirrorToCarveBlocks
         }
         $held = $this->documentBlocks->count();
         $node = $this->block($pm, $pointer);
-        if ($node === null || $host) {
-            return $node === null ? [] : [$node];
+        if ($node === null) {
+            return [];
         }
         $carve = Kit::carveOf($pm);
         $loose = ($carve['$loose'] ?? false) === true;
-        if ($type === 'carveDefinitionList' && !$loose) {
+        if (!$host && $type === 'carveDefinitionList' && !$loose) {
             $entries = new DefinitionEntries($node);
             foreach (self::content($pm) as $at => $child) {
                 $entries->add(Kit::str($child['type'] ?? null), $this->blocks([$child], $pointer, $at)[0] ?? null);
@@ -209,7 +208,7 @@ trait ProseMirrorToCarveBlocks
             if ($this->documentBlocks->count() > $held && !isset($node['title']) && !isset($node['caption'])) {
                 return [];
             }
-            if (!$keepEmpty && !$loose && ($carve['$empty'] ?? false) !== true && self::needsContent($type)) {
+            if (!$host && !$keepEmpty && !$loose && ($carve['$empty'] ?? false) !== true && self::needsContent($type)) {
                 return [];
             }
         }
@@ -344,6 +343,7 @@ trait ProseMirrorToCarveBlocks
         $type = Kit::str($pm['type'] ?? null);
         $content = self::content($pm);
         if ($entry->as === null) {
+            $held = $this->documentBlocks->count();
             [$node, $call] = $this->mappedCallbackNode($pm, $entry, $position, $pointer);
 
             if (($this->helperCalls[$node] ?? null) !== $call) {
@@ -351,11 +351,16 @@ trait ProseMirrorToCarveBlocks
             }
             $encoded = $this->json->node($node);
             $this->restoreCallbackPointers($node, $encoded);
+            if ($node instanceof IncludeNode && $this->documentBlocks->count() > $held) {
+                $encoded['children'] = $this->documentBlocks->keep($held, Kit::nodes($encoded['children'] ?? null));
+                unset($encoded['$host']);
+                $encoded['$wrapper'] = true;
+            }
             if ($position === 'block' && $node instanceof BlockContent) {
                 $this->mappedBlocks[$pointer] = $node;
             }
 
-            return ['$host' => true] + Kit::map($encoded);
+            return Kit::map($encoded);
         }
         $want = $position === 'block' ? Placement::Block : Placement::Inline;
         if ($entry->as !== $want) {
@@ -581,8 +586,8 @@ trait ProseMirrorToCarveBlocks
             $title = $this->inlines(self::content($content[0]), $pointer . '/content/0');
             $title = EditorLines::spaced($title);
             if ((Kit::carveOf($content[0])['$loose'] ?? false) !== true) {
-                $title = InlineEdits::separate($title);
                 InlineEdits::trimEnd($title);
+                $title = InlineEdits::separate($title);
             }
             if ($title !== []) {
                 $node['title'] = $title;

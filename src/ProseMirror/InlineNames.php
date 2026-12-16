@@ -76,6 +76,24 @@ final class InlineNames
     }
 
     /**
+     * @param string $part
+     * @param array<int, array<string, mixed>> $nodes
+     * @param int $at
+     * @param string $closer
+     */
+    private static function bare(string $part, array $nodes, int $at, string $closer): bool
+    {
+        if ($closer === '' || !preg_match('/^[.-]+$/D', $part) || str_contains($part, '--') || str_contains($part, '..')) {
+            return false;
+        }
+        while (isset($nodes[$at]) && preg_match('/^[.-]+$/D', EditorQuotes::source($nodes[$at]))) {
+            $at++;
+        }
+
+        return !isset($nodes[$at]);
+    }
+
+    /**
      * @param string $name
      * @param array<int, array<string, mixed>> $nodes
      * @param int $at
@@ -86,7 +104,7 @@ final class InlineNames
         $next = $nodes[$at + 1] ?? null;
         $tail = EditorQuotes::source($next ?? []);
         $typed = $next !== null && ($next['type'] ?? null) !== 'smart_punctuation';
-        if ($typed && ($closer === '' || !preg_match('/^[.-]+$/D', $tail))) {
+        if ($typed && !self::bare($tail, $nodes, $at + 2, $closer)) {
             return preg_match('/^[\p{L}\p{N}\p{M}]/u', $tail) === 1;
         }
         $part = $tail;

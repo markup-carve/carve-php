@@ -17,7 +17,7 @@ final class DocumentBlocks
     ];
 
     /**
-     * @var array<array{array<string, mixed>, int|null}>
+     * @var array<array{array<string, mixed>, int|null, int}>
      */
     private array $pending = [];
 
@@ -50,25 +50,44 @@ final class DocumentBlocks
         if (isset($node['$host']) || !in_array($node['type'] ?? null, self::DEFINITIONS, true)) {
             return false;
         }
-        $this->pending[] = [$node, is_int($index) ? $index : null];
+        $this->pending[] = [$node, is_int($index) ? $index : null, 0];
 
         return true;
     }
 
+    public function place(int $from, int $at): void
+    {
+        $end = count($this->pending);
+        for ($i = $from; $i < $end; $i++) {
+            $this->pending[$i][2] = $at;
+        }
+    }
+
     /**
+     * Only an expanded include can hold document definitions among its typed children.
+     *
      * @param int $from
+     * @param array<int, array<string, mixed>> $children
      *
      * @return array<int, array<string, mixed>>
      */
-    public function keep(int $from): array
+    public function keep(int $from, array $children): array
     {
         $out = [];
-        for ($i = count($this->pending) - 1; $i >= $from; $i--) {
-            $out[] = $this->pending[$i][0];
+        $at = 0;
+        $end = count($this->pending);
+        for ($i = $from; $i < $end; $i++) {
+            [$definition, , $before] = $this->pending[$i];
+            while ($at < $before && isset($children[$at])) {
+                $out[] = $children[$at++];
+            }
+            $out[] = $definition;
+        }
+        while ($end-- > $from) {
             array_pop($this->pending);
         }
 
-        return array_reverse($out);
+        return array_merge($out, array_slice($children, $at));
     }
 
     /**

@@ -74,6 +74,9 @@ final class EditorComments
             $node['form'] = 'block';
         } elseif (self::line($node)) {
             $value = rtrim($value, " \t");
+            if (($carve['$placed'] ?? false) === true) {
+                $node['$whole'] = true;
+            }
         }
         $node['value'] = $value;
 

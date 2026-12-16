@@ -151,6 +151,8 @@ final class ProseMirrorToCarve
      */
     private WeakMap $helperCalls;
 
+    private int $restoredHelpers = 0;
+
     private int $activeMappingCall = 0;
 
     private int $nextMappingCall = 0;
@@ -422,7 +424,7 @@ final class ProseMirrorToCarve
     private function typedBlocks(array $content, string $pointer): array
     {
         $out = [];
-        foreach ($this->blocks(Kit::nodes($content), $pointer, keep: true) as $child) {
+        foreach ($this->blocks(Kit::nodes($content), $pointer, helper: true) as $child) {
             $path = $child['$pointer'] ?? null;
             if (is_string($path) && isset($this->mappedBlocks[$path])) {
                 $node = $this->mappedBlocks[$path];
@@ -510,10 +512,12 @@ final class ProseMirrorToCarve
     private function restoreCallbackPointers(Node $node, array &$encoded): void
     {
         if (isset($this->helperCalls[$node])) {
+            $this->restoredHelpers++;
             $encoded = $this->json->node($node);
 
             return;
         }
+        $before = $this->restoredHelpers;
         foreach (get_object_vars($node) as $field => $value) {
             if ($value instanceof Node && is_array($encoded[$field] ?? null)) {
                 $this->restoreCallbackPointers($value, $encoded[$field]);
@@ -523,6 +527,8 @@ final class ProseMirrorToCarve
                 $this->restoreCallbackValueObject($value, $encoded[$field]);
             }
         }
+        // A callback owns the wrapper, but helper descendants still belong to the editor.
+        $encoded[$before === $this->restoredHelpers ? '$host' : '$wrapper'] = true;
     }
 
     /**
@@ -603,6 +609,7 @@ final class ProseMirrorToCarve
             throw new CarveOptionError('doc', 'expected a ProseMirror doc node');
         }
         $this->mappedBlocks = [];
+        $this->identity = new EditorIdentity(Kit::carveOf($doc));
         $this->documentBlocks = new DocumentBlocks();
         $this->cell = $this->caption = false;
         $this->cellLine = null;
@@ -612,17 +619,13 @@ final class ProseMirrorToCarve
         }
         [$children, $origins] = $this->documentBlocks->finish();
         unset($this->documentBlocks);
-        $tree = ['type' => 'document', 'astVersion' => AstVersion::CURRENT];
-        foreach (Kit::treeFields(Kit::carveOf($doc)) as $key => $value) {
-            $tree[$key] = $value;
-        }
+        $tree = ['type' => 'document', 'astVersion' => AstVersion::CURRENT] + Kit::treeFields(Kit::carveOf($doc));
         $tree['children'] = $children;
         unset($children);
         (new EditorReferences())->detach($tree);
         $tree['$pointer'] = '';
         $this->pointers = new PointerLog();
         $this->mappedBlocks = [];
-        $this->identity = new EditorIdentity();
         $this->strip($tree, '');
         unset($this->identity);
         $this->ignored = [];
@@ -641,10 +644,10 @@ final class ProseMirrorToCarve
     private function strip(array &$node, string $path, bool $host = false): void
     {
         $host = $host || isset($node['$host']);
-        if (!$host) {
+        if (!$host && !isset($node['$wrapper'])) {
             $this->identity->restore($node);
         }
-        unset($node['$whole'], $node['$host'], $node['$feed'], $node['$defined']);
+        unset($node['$wrapper'], $node['$whole'], $node['$host'], $node['$feed'], $node['$defined']);
         if (array_key_exists('$pointer', $node)) {
             $this->pointers->add($path, Kit::str($node['$pointer']));
             unset($node['$pointer']);
