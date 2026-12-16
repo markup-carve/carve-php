@@ -93,7 +93,9 @@ final class FirstLine
         }
         // C2-W-088: protecting a definition here could hide block openers on later lines.
         // Leave the entire paragraph to the bare group comparison.
-        if ($line[0] === '[') {
+        if ($context !== null && $line[0] === '[') {
+            $context->undecided = true;
+
             return $text;
         }
         // C2-B-236: a node that goes on past the first line leaves no children to test it with, and a backslash on the
