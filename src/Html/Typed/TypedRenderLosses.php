@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Diagnostics\TypedNodePaths;
 use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\Html\DeniedRanges;
 use MarkupCarve\Carve\Html\RenderLoss;
 use MarkupCarve\Carve\Html\RenderLossRange;
 
@@ -79,6 +80,7 @@ final class TypedRenderLosses
                 $paths[$node] = $path;
             }
         }
+        $denied = new DeniedRanges($authored ?? $doc);
         $out = [];
         $ranges = new RenderLossRange();
         foreach ($losses as $loss) {
@@ -87,7 +89,7 @@ final class TypedRenderLosses
             if ($path !== null && $loss->field !== null) {
                 $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $loss->field);
             }
-            [$start, $end] = $this->range($source, $loss, $ranges);
+            [$start, $end] = $this->range($source, $loss, $ranges, $denied);
             $file = $loss->file ?? $this->position($node)?->file;
             $out[] = new Diagnostic(
                 new RecordCode(
@@ -110,7 +112,7 @@ final class TypedRenderLosses
      *
      * @return array{0: int, 1: int}
      */
-    private function range(?string $source, RenderLoss $loss, RenderLossRange $ranges): array
+    private function range(?string $source, RenderLoss $loss, RenderLossRange $ranges, DeniedRanges $denied): array
     {
         $pos = $this->position($loss->at);
         if ($pos === null) {
@@ -121,6 +123,17 @@ final class TypedRenderLosses
         // C2-N-063: a node of an included file is ranged in that file, by its own position, not by a search of the source.
         if ($source === null || $pos->file !== null) {
             return [$start, $end];
+        }
+
+        if ($loss->code === 'destination-denied') {
+            $key = $loss->at instanceof Link || $loss->at instanceof Image ? $loss->at->key : null;
+            $range = $denied->locate($source, $key, $loss->slots, $start, $end);
+            if ($range !== null) {
+                return [$range->startOffset, $range->endOffset];
+            }
+            if (isset($loss->slots['attribute'])) {
+                return [$start, $end];
+            }
         }
 
         return match (DiagnosticCode::tryFrom($loss->code)) {

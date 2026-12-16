@@ -352,7 +352,7 @@ trait ParseOperations
         [$html, $log] = HtmlRenderer::renderWithLog($doc, $opts, $source, $facts, true, $shiftAbove, true);
         $entries = $parseEntries ? $findings->finish($findingsRoot) : [];
         array_push($entries, ...$transformEntries);
-        foreach ((new RenderLossRange())->findings($log, $source)->finish($doc) as $i => $loss) {
+        foreach ((new RenderLossRange())->findings($log, $source, $doc)->finish($doc) as $i => $loss) {
             $entry = $log->entries[$i];
             $severity = $opts->strictLosses ? Severity::Error : Severity::from($entry['severity']);
             $path = $entry['code'] === HeadingShift::CODE ? $shiftPath : $loss->path;
