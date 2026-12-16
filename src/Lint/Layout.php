@@ -337,6 +337,14 @@ final class Layout
         return $feed === false ? 0 : $feed + 1;
     }
 
+    /**
+     * The opening line without its line ending (C2-B-010) or trailing horizontal padding.
+     */
+    public function openerText(int $start): string
+    {
+        return rtrim(substr($this->s, $start, $this->lineEnd($start) - $start), " \t");
+    }
+
     private function lineEnd(int $pos): int
     {
         $feed = strpos($this->s, "\n", $pos);

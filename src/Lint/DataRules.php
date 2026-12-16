@@ -1570,12 +1570,7 @@ final class DataRules
 
                 return;
             case 'opener_text':
-                $end = strpos($source, "\n", $record->opener_start);
-                $record->opener_text = rtrim(substr(
-                    $source,
-                    $record->opener_start,
-                    ($end === false ? strlen($source) : $end) - $record->opener_start,
-                ), " \t");
+                $record->opener_text = $layout->openerText($record->opener_start);
 
                 return;
             case 'after_quote_mark':
