@@ -50,4 +50,15 @@ final class EditorNormalizationTest extends TestCase
         $tree = (new ProseMirrorToCarve())->toTree(['type' => 'doc', 'content' => [$comment]]);
         self::assertEquals([new Comment(CommentForm::Block, "foo\nbar")], $tree->children);
     }
+
+    #[TestWith([CommentForm::Braced])]
+    #[TestWith([CommentForm::Line])]
+    public function testAddingALineProducesAWritableBlockComment(CommentForm $form): void
+    {
+        $doc = (new ProseMirrorRenderer())->render(new Document([new Comment($form, 'foo')]));
+        $doc['content'][0]['content'][0]['text'] = "foo\nbar";
+        $bridge = new ProseMirrorToCarve();
+        self::assertEquals([new Comment(CommentForm::Block, "foo\nbar")], $bridge->toTree($doc)->children);
+        self::assertSame("%%%\nfoo\nbar\n%%%\n", $bridge->convert($doc));
+    }
 }

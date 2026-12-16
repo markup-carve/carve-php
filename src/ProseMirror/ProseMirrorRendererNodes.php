@@ -316,7 +316,11 @@ trait ProseMirrorRendererNodes
         if (!$node instanceof Comment && $node->value !== '' && !str_ends_with($node->value, "\n")) {
             $carve['$newline'] = false;
         }
-        if (($carve['form'] ?? null) === 'line' && preg_match('/[ \t]$|\n/', $node->value)) {
+        $form = $carve['form'] ?? null;
+        if (
+            ($form === 'line' && preg_match('/[ \t]$|\n/', $node->value))
+            || ($form === 'braced' && str_contains($node->value, "\n"))
+        ) {
             $carve['$loose'] = true;
         }
         $pm = ['type' => $name, 'attrs' => ['carve' => Kit::carveAttr($carve)]];
