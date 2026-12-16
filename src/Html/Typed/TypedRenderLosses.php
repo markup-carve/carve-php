@@ -20,6 +20,7 @@ use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Diagnostics\TypedNodePaths;
 use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\Html\DeniedRanges;
 use MarkupCarve\Carve\Html\RenderLoss;
 use MarkupCarve\Carve\Html\RenderLossRange;
 
@@ -79,6 +80,7 @@ final class TypedRenderLosses
                 $paths[$node] = $path;
             }
         }
+        $denied = new DeniedRanges($authored ?? $doc);
         $out = [];
         $ranges = new RenderLossRange();
         foreach ($losses as $loss) {
@@ -87,7 +89,7 @@ final class TypedRenderLosses
             if ($path !== null && $loss->field !== null) {
                 $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $loss->field);
             }
-            [$start, $end] = $this->range($source, $loss, $ranges);
+            [$start, $end] = $this->range($source, $loss, $ranges, $denied);
             $file = $loss->file ?? $this->position($node)?->file;
             $out[] = new Diagnostic(
                 new RecordCode(
@@ -110,7 +112,7 @@ final class TypedRenderLosses
      *
      * @return array{0: int, 1: int}
      */
-    private function range(?string $source, RenderLoss $loss, RenderLossRange $ranges): array
+    private function range(?string $source, RenderLoss $loss, RenderLossRange $ranges, DeniedRanges $denied): array
     {
         $pos = $this->position($loss->at);
         if ($pos === null) {
@@ -123,17 +125,14 @@ final class TypedRenderLosses
             return [$start, $end];
         }
 
-        if (isset($loss->slots['attribute'])) {
-            return $this->attributeRange($source, $loss, $start, $end);
-        }
-        if (isset($loss->slots['definitionStart'])) {
-            $from = (int)$loss->slots['definitionStart'];
-            $text = substr($source, $from, (int)$loss->slots['definitionEnd'] - $from);
-            $colon = strpos($text, ']:');
-            $url = (string)$loss->slots['url'];
-            $at = $colon === false ? false : strpos($text, $url, $colon + 2);
-            if ($at !== false) {
-                return [$from + $at, $from + $at + strlen($url)];
+        if ($loss->code === 'destination-denied') {
+            $key = $loss->at instanceof Link || $loss->at instanceof Image ? $loss->at->key : null;
+            $range = $denied->locate($source, $key, $loss->slots, $start, $end);
+            if ($range !== null) {
+                return [$range->startOffset, $range->endOffset];
+            }
+            if (isset($loss->slots['attribute'])) {
+                return [$start, $end];
             }
         }
 
@@ -142,25 +141,6 @@ final class TypedRenderLosses
             DiagnosticCode::DestinationDenied => $this->destinationRange($source, $loss->at, $start, $end, $ranges),
             default => [$start, $end],
         };
-    }
-
-    /**
-     * @return array{0: int, 1: int}
-     */
-    private function attributeRange(string $source, RenderLoss $loss, int $start, int $end): array
-    {
-        $text = substr($source, $start, $end - $start);
-        $name = preg_quote((string)$loss->slots['attribute'], '/');
-        $value = (string)$loss->slots['value'];
-        $offset = (int)$loss->slots['offset'];
-        if (preg_match('/[{ \t]' . $name . '=["\x27]?/i', $text, $match, PREG_OFFSET_CAPTURE)) {
-            $at = $match[0][1] + strlen($match[0][0]);
-            if (substr($text, $at, strlen($value)) === $value) {
-                return [$start + $at + $offset, $start + $at + (int)$loss->slots['end']];
-            }
-        }
-
-        return [$start, $end];
     }
 
     /**

@@ -28,14 +28,15 @@ final class RenderLossRange
      * The render losses of `$log`, each noted at its node; a loss on a node the snippet expansion placed is noted at the
      * authored node it stands for (C2-A-173).
      */
-    public function findings(RenderLog $log, ?string $source): Findings
+    public function findings(RenderLog $log, ?string $source, Node $doc): Findings
     {
         $this->destinations = [];
+        $ranges = new DeniedRanges($doc);
         $losses = new Findings();
         $placement = new Placement();
         foreach ($log->entries as $entry) {
             $node = $entry['node'] === null ? null : $placement->standIn($entry['node']);
-            [$start, $end] = $this->of($source, $entry, $node);
+            [$start, $end] = $this->of($source, $entry, $node, $ranges);
             $losses->add($entry['code'], $node, $entry['file'] ?? $node?->file, $start, $end, $entry['message']);
         }
 
@@ -46,10 +47,11 @@ final class RenderLossRange
      * @param string|null $source
      * @param array{code: string, slots: array<string, string|int>} $entry
      * @param \MarkupCarve\Carve\Node|null $node The node the loss is located at.
+     * @param \MarkupCarve\Carve\Html\DeniedRanges $ranges
      *
      * @return array{int, int}
      */
-    private function of(?string $source, array $entry, ?Node $node): array
+    private function of(?string $source, array $entry, ?Node $node, DeniedRanges $ranges): array
     {
         // C2-N-063: a node of an included file is ranged in that file, by its own position, not by a search of the source.
         if ($source === null || $node === null || $node->start < 0 || $node->file !== null) {
@@ -66,6 +68,15 @@ final class RenderLossRange
                 $end = $close === false ? $at + strlen($key) : $close;
             }
         } elseif ($entry['code'] === 'destination-denied') {
+            $key = $node->f['key'] ?? null;
+            $range = $ranges->locate($source, is_string($key) ? $key : null, $entry['slots'], $start, $end);
+            if ($range !== null) {
+                return [$range->startOffset, $range->endOffset];
+            }
+            if (isset($entry['slots']['attribute'])) {
+                return [$start, $end];
+            }
+
             return $this->nodeDestination($source, $node, $start, $end);
         }
 
