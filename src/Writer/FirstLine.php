@@ -92,11 +92,9 @@ final class FirstLine
             return $text;
         }
         // C2-W-088: protecting a definition here could hide block openers on later lines.
-        // Leave the entire paragraph to the bare group comparison.
+        // Ask for group verification, retaining local protection for a conservative recovery.
         if ($context !== null && $line[0] === '[') {
             $context->undecided = true;
-
-            return $text;
         }
         // C2-B-236: a node that goes on past the first line leaves no children to test it with, and a backslash on the
         // brace of a definition marker keeps every child.

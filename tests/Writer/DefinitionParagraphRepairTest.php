@@ -34,4 +34,13 @@ final class DefinitionParagraphRepairTest extends TestCase
         $imported = Carve::importDocument($html, null, new PhpImport(ImportFormat::Html));
         self::assertSame(Carve::render("  [^1]: a\\\ntext\n"), Carve::render($imported->source));
     }
+
+    public function testLossRecoveryPreservesTheDefinitionColon(): void
+    {
+        $html = '<p><a role="doc-noteref" href="#fn-1">1</a>: a<br>text</p><p><code>a</code><code>b</code></p>';
+        $imported = Carve::importDocument($html, null, new PhpImport(ImportFormat::Html));
+        self::assertStringStartsWith("[^1]\\: a\\\ntext\n", $imported->source);
+        self::assertSame(['structure-unspellable'], $imported->codes());
+        self::assertSame('/children/1/children/1', $imported->diagnostics[0]->path);
+    }
 }
