@@ -87,10 +87,12 @@ final class NodeRulesA
             return;
         }
         if ($node instanceof CodeBlock && !isset($c->options['payload'])) {
-            $range = $c->codeBodyRange($path, $range[0], $range[1]);
+            $range = $c->codeBodyRange($range[0], $range[1]);
             if ($range === null) {
                 return;
             }
+        } elseif (($node instanceof Code || $node instanceof Math) && ($c->source[$range[1] - 1] ?? '') === '}') {
+            $range[1] = $c->inlineCodeEnd($range[0], $range[1]);
         }
         $text = substr($c->source, $range[0], $range[1] - $range[0]);
         // Match the source bytes of U+202A to U+202E and U+2066 to U+2069 even around malformed UTF-8.
@@ -98,12 +100,7 @@ final class NodeRulesA
         if (preg_match_all($controls, $text, $matches, PREG_OFFSET_CAPTURE) < 1) {
             return;
         }
-        $found = $matches[0];
-        // Inline attributes follow the entire value and can contain additional controls.
-        if (!$node instanceof CodeBlock && str_ends_with($text, '}')) {
-            $found = array_slice($found, 0, preg_match_all($controls, $node->value) ?: 0);
-        }
-        foreach ($found as [$char, $at]) {
+        foreach ($matches[0] as [$char, $at]) {
             $code = strtoupper(str_pad(dechex(mb_ord($char, 'UTF-8') ?: 0), 4, '0', STR_PAD_LEFT));
             $c->report('bidi-control-in-source', $range[0] + $at, $range[0] + $at + strlen($char), $path, ['code' => $code]);
         }

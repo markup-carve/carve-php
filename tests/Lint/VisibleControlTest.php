@@ -76,6 +76,18 @@ final class VisibleControlTest extends TestCase
         $this->assertSame([[12, 15]], $this->ranges($source));
     }
 
+    public function testAttributedQuoteWithInterveningComment(): void
+    {
+        $source = "{#a}\n%% comment\n> ```\n> x\n> ```\n> %% \u{2066}\n> ^ cap\n";
+        $this->assertSame([], $this->ranges($source));
+    }
+
+    public function testInlineCloserIgnoresShorterRunsAndTicksInAttributes(): void
+    {
+        $source = "``x`a\u{2067}``{title='a`\u{2066}'}\n";
+        $this->assertSame([[5, 8]], $this->ranges($source));
+    }
+
     /**
      * @return list<array{int, int}>
      */

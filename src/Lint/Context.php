@@ -329,7 +329,7 @@ final class Context
      *
      * @return array{int, int}|null
      */
-    public function codeBodyRange(string $path, int $start, int $end): ?array
+    public function codeBodyRange(int $start, int $end): ?array
     {
         $span = substr($this->source, $start, $end - $start);
         if (!preg_match('/^[> \t]*(`{3,})[^\n]*\n/m', $span, $match, PREG_OFFSET_CAPTURE)) {
@@ -337,18 +337,43 @@ final class Context
         }
         $from = $start + $match[0][1] + strlen($match[0][0]);
         $width = strlen($match[1][0]);
-        $depth = $this->layout->quoteDepth($path);
-        for ($i = $this->lineOf($from) - 1; isset($this->lines[$i]); $i++) {
+        $first = $this->lineOf($from) - 1;
+        $opener = $this->lineStarts[$first - 1];
+        $depth = substr_count($this->source, '>', $opener, $start + $match[1][1] - $opener);
+        for ($i = $first; isset($this->lines[$i]); $i++) {
             $line = $this->lines[$i];
             if ($line->start >= $end) {
                 break;
             }
-            $bare = trim($line->text, " \t>");
+            $bare = rtrim(ltrim($line->text, " \t>"), " \t");
             if (strlen($bare) >= $width && strspn($bare, '`') === strlen($bare) && substr_count($line->text, '>') === $depth) {
                 return [$from, $line->start];
             }
         }
 
         return [$from, $end];
+    }
+
+    /**
+     * C2-I-017: only an equal backtick run closes inline code or math. Attributes can follow it.
+     */
+    public function inlineCodeEnd(int $start, int $end): int
+    {
+        $span = substr($this->source, $start, $end - $start);
+        $open = strpos($span, '`');
+        if ($open === false) {
+            return $end;
+        }
+        $width = strspn($span, '`', $open);
+        $at = $open + $width;
+        while (($at = strpos($span, '`', $at)) !== false) {
+            $length = strspn($span, '`', $at);
+            if ($length === $width) {
+                return $start + $at;
+            }
+            $at += $length;
+        }
+
+        return $end;
     }
 }
