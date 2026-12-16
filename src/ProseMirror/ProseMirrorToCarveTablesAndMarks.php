@@ -769,7 +769,7 @@ trait ProseMirrorToCarveTablesAndMarks
             }
         }
 
-        return ['type' => 'text', 'value' => Kit::str($pm['text'] ?? null)] + $this->identity->text($metadata);
+        return ['type' => 'text', 'value' => Kit::str($pm['text'] ?? null)] + $metadata;
     }
 
     /**

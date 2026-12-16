@@ -197,6 +197,7 @@ final class EditorLines
      */
     private static function removeId(array &$node): void
     {
+        unset($node['id']);
         $attrs = Kit::map($node['attrs'] ?? null);
         if (!isset($attrs['id'])) {
             return;

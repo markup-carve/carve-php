@@ -42,15 +42,17 @@ trait InlineRules5
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
-     * @param mixed $before
      *
      * @return string
      */
-    private function text(Node $node, Context $c, int $next, mixed $before): string
+    private function text(array $nodes, int $at, Context $c, int $next): string
     {
+        $node = $nodes[$at];
+        $before = $nodes[$at - 1] ?? null;
         $value = $this->read->value($node);
         if ($c->lineStart) {
             $this->reportLeadingValueLoss($value, $c, $next);
@@ -66,7 +68,7 @@ trait InlineRules5
             $value = rtrim($value, " \t");
         }
         $prefix = ($before !== null || $c->last === 0x5D) && !isset($c->markTexts[$c->textPath])
-            ? $this->textPrefixAfter($value, $c, $before) : '';
+            ? $this->textPrefixAfter($value, $c, $nodes, $at) : '';
 
         if ($c->writerState?->repairTrace !== null) {
             self::traceGluedTick($prefix, $value, $before, $c);
@@ -97,8 +99,15 @@ trait InlineRules5
         return $prefix . $written;
     }
 
-    private function textPrefixAfter(string &$value, Context $c, mixed $before): string
+    /**
+     * @param string $value
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     */
+    private function textPrefixAfter(string &$value, Context $c, array $nodes, int $at): string
     {
+        $before = $nodes[$at - 1] ?? null;
         $prefix = '';
         // C2-W-125 case six: a name character behind a mention or a tag would lengthen its name. Stage B group writes
         // leave an underscore bare so the ordered repair can choose the escape from its read-back. Hyphen and dot
@@ -107,7 +116,7 @@ trait InlineRules5
             $before instanceof Node && $this->read->isAny($before, self::KINDS_MENTION_TAG) && $value !== ''
             && ($value[0] !== '_' || !$this->w->text->group->active())
             && str_contains('_-.', $value[0])
-                && self::lengthens($this->read->string($before, $before instanceof Tag ? 'name' : 'target') ?? '', $value)
+            && self::lengthens($this->read->string($before, $before instanceof Tag ? 'name' : 'target') ?? '', $nodes, $at)
         ) {
             $prefix = '\\' . $value[0];
             $value = substr($value, 1);
@@ -196,13 +205,20 @@ trait InlineRules5
      * runs of letters, digits, `_` and `-` joined by single dots, and a trailing dot or hyphen is text.
      *
      * @param string $name
-     * @param string $value
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
      *
      * @return bool
      */
-    private static function lengthens(string $name, string $value): bool
+    private static function lengthens(string $name, array $nodes, int $at): bool
     {
-        $whole = $name . $value;
+        $whole = $name;
+        while (($text = $nodes[$at++] ?? null) instanceof ReadonlyText) {
+            $whole .= $text->value;
+            if ($text->attrs !== null || $text->lang !== null) {
+                break;
+            }
+        }
         $run = strspn($whole, 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.');
         if ($run < strlen($whole) && Text::endsNoName(Chars::at($whole, $run))) {
             return true;

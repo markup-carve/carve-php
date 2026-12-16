@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
+use MarkupCarve\Carve\Ast\AstVersion;
+
 /**
  * @internal
  */
@@ -33,26 +35,30 @@ final class EditorIdentity
         }
     }
 
-    /**
-     * @param array<string, mixed> $metadata
-     *
-     * @return array<string, mixed>
-     */
-    public function text(array $metadata): array
+    public function version(mixed $declared): mixed
     {
-        if ($this->textIds === null || !isset($metadata['data'])) {
-            return $metadata;
+        if ($this->textIds !== null && !AstVersion::isCurrent(Kit::str($declared))) {
+            return AstVersion::CURRENT;
         }
-        $data = Kit::map($metadata['data']);
-        $id = Kit::map($data['carve.identity'] ?? null)['id'] ?? null;
-        if (is_string($id)) {
+
+        return $declared;
+    }
+
+    /**
+     * @param array<string, mixed> $node
+     * @param string $id
+     */
+    private function restoreLegacy(array &$node, string $id): void
+    {
+        if ($this->textIds !== null && ($node['type'] ?? null) === 'text') {
             if (isset($this->textIds[$id])) {
-                self::removeLegacy($metadata, $data);
+                return;
             }
             $this->textIds[$id] = true;
         }
-
-        return $metadata;
+        if (!is_string($node['id'] ?? null)) {
+            $node['id'] = $id;
+        }
     }
 
     /**
@@ -76,8 +82,8 @@ final class EditorIdentity
             $data = Kit::map($node['data']);
             if (array_key_exists('carve.identity', $data)) {
                 $legacy = Kit::map($data['carve.identity'])['id'] ?? null;
-                if (is_string($legacy) && !is_string($node['id'] ?? null)) {
-                    $node['id'] = $legacy;
+                if (is_string($legacy)) {
+                    $this->restoreLegacy($node, $legacy);
                 }
                 self::removeLegacy($node, $data);
             }

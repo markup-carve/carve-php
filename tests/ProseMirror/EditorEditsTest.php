@@ -5,17 +5,24 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
+use MarkupCarve\Carve\Ast\Node\Line;
+use MarkupCarve\Carve\Ast\Node\LineBlock;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Span;
+use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\ProseMirror\Kit;
 use MarkupCarve\Carve\ProseMirror\MappingEntry;
 use MarkupCarve\Carve\ProseMirror\Placement;
@@ -135,6 +142,193 @@ final class EditorEditsTest extends TestCase
             $types = array_column(Kit::nodes($underline['children']), 'type');
             self::assertSame($separate ? ['tag', 'comment', 'text'] : ['tag', 'text'], $types, $tail);
         }
+    }
+
+    public function testUnderlinedNameBeforeSplitTextEscapesTheDot(): void
+    {
+        $bridge = new ProseMirrorToCarve();
+        foreach (['#tag', '@tag'] as $source) {
+            $doc = (new ProseMirrorRenderer())->renderSource($source);
+            $paragraph = Kit::nodes($doc['content'])[0];
+            $name = Kit::nodes($paragraph['content'])[0];
+            $marks = [['type' => 'underline']];
+            $data = ['type' => 'carveTextData', 'attrs' => ['carve' => ['id' => 'word']]];
+            $paragraph['content'] = [
+                $name + ['marks' => $marks],
+                ['type' => 'text', 'text' => '.', 'marks' => $marks],
+                ['type' => 'text', 'text' => 'word', 'marks' => [...$marks, $data]],
+            ];
+            $doc['content'] = [$paragraph];
+            self::assertSame('{_' . $source . "\\.word_}\n", $bridge->convert($doc));
+        }
+    }
+
+    public function testSplitCustomMarkKeepsOnlyTheFirstWrapperId(): void
+    {
+        $entry = MappingEntry::custom(toTree: static fn (): Span => new Span([], id: 'one'));
+        $bridge = new ProseMirrorToCarve(['marks' => ['custom' => $entry]]);
+        $text = ['type' => 'text', 'text' => "a\nb", 'marks' => [['type' => 'custom']]];
+        $line = ['type' => 'carveLine', 'content' => [$text]];
+        $doc = ['type' => 'doc', 'content' => [['type' => 'carveLineBlock', 'content' => [$line]]]];
+        $expected = new LineBlock([
+            new Line([new Span([new Text('a')], id: 'one')]),
+            new Line([new Span([new Text('b')])]),
+        ]);
+        self::assertEquals([$expected], $bridge->toTree($doc)->children);
+    }
+
+    public function testPassThroughBlockCanReturnADefinition(): void
+    {
+        $entry = MappingEntry::custom(toTree: static fn (array $pm, array $h): Node => $h['blocks']($pm['content'])[0]);
+        $bridge = new ProseMirrorToCarve(['nodes' => ['host' => $entry]]);
+        $doc = (new ProseMirrorRenderer())->renderSource("[key]: /url\n");
+        $doc['content'] = [['type' => 'host', 'content' => $doc['content']]];
+        $saved = $bridge->toTreeWithOrigins($doc);
+        self::assertEquals([new LinkReferenceDefinition('/url', 'key', 'link')], $saved->tree->children);
+        self::assertSame('/content/0/content/0', $saved->pointers['/children/0']);
+    }
+
+    public function testIncludeKeepsHelperOrderAfterHostParagraph(): void
+    {
+        $host = new Paragraph([new Text('host')]);
+        $entry = MappingEntry::custom(toTree: static fn (array $pm, array $h): IncludeNode => new IncludeNode(
+            'file.crv',
+            file: 'file.crv',
+            children: [$host, ...$h['blocks']($pm['content'])],
+        ));
+        $bridge = new ProseMirrorToCarve(['nodes' => ['file' => $entry]]);
+        $doc = (new ProseMirrorRenderer())->renderSource("editor\n\n[key]: /url\n");
+        $doc['content'] = [['type' => 'file', 'content' => $doc['content']]];
+        $saved = $bridge->toTreeWithOrigins($doc);
+        $include = $saved->tree->children[0];
+        self::assertInstanceOf(IncludeNode::class, $include);
+        $definition = new LinkReferenceDefinition('/url', 'key', 'link');
+        self::assertEquals([$host, new Paragraph([new Text('editor')]), $definition], $include->children);
+        self::assertSame('/content/0/content/1', $saved->pointers['/children/0/children/2']);
+    }
+
+    public function testTrimmedTextLeavesTheLegacyIdForTheFirstSurvivor(): void
+    {
+        $legacy = ['astVersion' => '2.0', 'extensions' => [['name' => 'carve.identity', 'version' => '1']]];
+        $data = ['data' => ['carve.identity' => ['id' => 'one']]];
+        $mark = ['type' => 'carveTextData', 'attrs' => ['carve' => $data]];
+        $content = [
+            ['type' => 'text', 'text' => ' ', 'marks' => [$mark]],
+            ['type' => 'text', 'text' => 'word', 'marks' => [['type' => 'bold'], $mark]],
+        ];
+        $paragraph = ['type' => 'paragraph', 'content' => $content];
+        $doc = ['type' => 'doc', 'attrs' => ['carve' => $legacy], 'content' => [$paragraph]];
+        $expected = new Paragraph([new Strong([new Text('word', id: 'one')])]);
+        self::assertEquals([$expected], (new ProseMirrorToCarve())->toTree($doc)->children);
+    }
+
+    public function testSaveKeepsSupportedMinorVersion(): void
+    {
+        $tree = new Document([new Paragraph([new Text('x')])], astVersion: '3.1');
+        $doc = (new ProseMirrorRenderer())->render($tree);
+        self::assertSame('3.1', (new ProseMirrorToCarve())->toTree($doc)->astVersion);
+    }
+
+    public function testSaveRejectsUnsupportedMajorVersion(): void
+    {
+        $doc = ['type' => 'doc', 'attrs' => ['carve' => ['astVersion' => '4.0']]];
+        $this->expectException(CarveTreeError::class);
+        (new ProseMirrorToCarve())->toTree($doc);
+    }
+
+    public function testHelperDefinitionsMoveOnlyFromReturnedNestedContent(): void
+    {
+        $entry = MappingEntry::custom(toTree: static function (array $pm, array $h): Div {
+            [$first, $text, $last] = $h['blocks']($pm['content']);
+            self::assertInstanceOf(LinkReferenceDefinition::class, $first);
+            self::assertInstanceOf(LinkReferenceDefinition::class, $last);
+
+            return new Div([new Div([$last, $text])]);
+        });
+        $bridge = new ProseMirrorToCarve(['nodes' => ['wrap' => $entry]]);
+        $doc = (new ProseMirrorRenderer())->renderSource("[first]: /a\n\neditor\n\n[last]: /b\n");
+        $doc['content'] = [['type' => 'wrap', 'content' => $doc['content']]];
+        $saved = $bridge->toTreeWithOrigins($doc);
+        $wrapper = new Div([new Div([new Paragraph([new Text('editor')])])]);
+        self::assertEquals([$wrapper, new LinkReferenceDefinition('/b', 'last', 'link')], $saved->tree->children);
+        self::assertSame([null, 2], $saved->origins);
+        self::assertSame('/content/0/content/2', $saved->pointers['/children/1']);
+        self::assertSame('/content/0/content/1', $saved->pointers['/children/0/children/0/children/0']);
+    }
+
+    public function testDefinitionPlacementIsDeferredOnlyForHelperObjectsDuringTheCallback(): void
+    {
+        $kept = null;
+        $entry = MappingEntry::custom(toTree: static function (array $pm, array $h) use (&$kept): Div {
+            $kept = $h['blocks']($pm['content'])[0];
+            self::assertInstanceOf(LinkReferenceDefinition::class, $kept);
+            try {
+                new Div([clone $kept]);
+                self::fail('Div accepted a copy of the helper definition.');
+            } catch (CarveNodeError $error) {
+                self::assertSame('children', $error->field);
+            }
+
+            return new Div([$kept]);
+        });
+        $doc = (new ProseMirrorRenderer())->renderSource("[key]: /url\n");
+        $doc['content'] = [['type' => 'wrap', 'content' => $doc['content']]];
+        (new ProseMirrorToCarve(['nodes' => ['wrap' => $entry]]))->toTree($doc);
+        self::assertInstanceOf(LinkReferenceDefinition::class, $kept);
+        $this->expectException(CarveNodeError::class);
+        new Div([$kept]);
+    }
+
+    public function testTitleDropsBlankLastLinesButKeepsThemOnAnUntouchedTree(): void
+    {
+        $body = new Paragraph([new Text('body')]);
+        $div = new Div([$body], title: [new Text('title '), new SoftBreak(), new Text(" \t"), new SoftBreak()]);
+        $doc = (new ProseMirrorRenderer())->render(new Document([$div]));
+        $block = Kit::nodes($doc['content'])[0];
+        [$title, $paragraph] = Kit::nodes($block['content']);
+        self::assertTrue(Kit::carveOf($title)['$loose']);
+        $bridge = new ProseMirrorToCarve();
+        self::assertEquals([$div], $bridge->toTree($doc)->children);
+
+        unset($title['attrs']);
+        $block['content'] = [$title, $paragraph];
+        $doc['content'] = [$block];
+        self::assertEquals([new Div([$body], title: [new Text('title')])], $bridge->toTree($doc)->children);
+    }
+
+    public function testLineCommentInsideAMarkTrimsOnlyTheTextBeforeIt(): void
+    {
+        $marks = [['type' => 'bold']];
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'note'];
+        $content = [
+            ['type' => 'text', 'text' => 'a ', 'marks' => $marks],
+            ['type' => 'text', 'text' => " \t", 'marks' => $marks],
+            ['type' => 'carveInline', 'attrs' => ['carve' => $comment], 'marks' => $marks],
+            ['type' => 'carveSoftBreak', 'marks' => $marks],
+            ['type' => 'text', 'text' => 'b ', 'marks' => $marks],
+            ['type' => 'carveInline', 'attrs' => ['carve' => $comment], 'marks' => $marks],
+        ];
+        $doc = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => $content]]];
+        $strong = new Strong([
+            new Text('a'), new Comment(CommentForm::Line, 'note'), new SoftBreak(),
+            new Text('b '), new Comment(CommentForm::Braced, 'note'),
+        ]);
+        self::assertEquals([new Paragraph([$strong])], (new ProseMirrorToCarve())->toTree($doc)->children);
+    }
+
+    public function testLineCommentPreservesAnIdentifiedBlankAndHostText(): void
+    {
+        $entry = MappingEntry::custom(toTree: static fn (): Text => new Text('host '));
+        $bridge = new ProseMirrorToCarve(['nodes' => ['host' => $entry]]);
+        $comment = ['type' => 'carveInline', 'attrs' => ['carve' => ['type' => 'comment', 'form' => 'line', 'value' => 'c']]];
+        $space = ['type' => 'text', 'text' => ' ', 'marks' => [['type' => 'carveTextData', 'attrs' => ['carve' => ['id' => 's']]]]];
+        $content = [['type' => 'host'], $comment, ['type' => 'carveSoftBreak'], ['type' => 'text', 'text' => 'a'], $space, $comment];
+        $doc = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => $content]]];
+        $expected = new Paragraph([
+            new Text('host '), new Comment(CommentForm::Line, 'c'), new SoftBreak(),
+            new Text('a'), new Text(' ', id: 's'), new Comment(CommentForm::Braced, 'c'),
+        ]);
+        self::assertEquals([$expected], $bridge->toTree($doc)->children);
     }
 
     public function testQuotesRecognizeOnlyCarveWhitespace(): void

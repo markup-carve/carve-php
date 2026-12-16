@@ -7,10 +7,12 @@ namespace MarkupCarve\Carve\ProseMirror;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\DeferredDefinitions;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Generated\OptionsConverter;
@@ -416,12 +418,13 @@ final class ProseMirrorToCarve
     /**
      * @param array<array-key, mixed> $content
      * @param string $pointer
+     * @param \MarkupCarve\Carve\Ast\DeferredDefinitions $definitions
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return list<\MarkupCarve\Carve\Ast\BlockContent>
      */
-    private function typedBlocks(array $content, string $pointer): array
+    private function typedBlocks(array $content, string $pointer, DeferredDefinitions $definitions): array
     {
         $out = [];
         foreach ($this->blocks(Kit::nodes($content), $pointer, helper: true) as $child) {
@@ -441,6 +444,9 @@ final class ProseMirrorToCarve
             }
             if (isset($this->helperCalls[$node])) {
                 $node = clone $node;
+            }
+            if (array_key_exists('$origin', $child)) {
+                $definitions->defer($node);
             }
             $this->helperCalls[$node] = $this->activeMappingCall;
             $this->json->remember($node, $child);
@@ -522,7 +528,7 @@ final class ProseMirrorToCarve
             if ($value instanceof Node && is_array($encoded[$field] ?? null)) {
                 $this->restoreCallbackPointers($value, $encoded[$field]);
             } elseif (is_array($value) && is_array($encoded[$field] ?? null)) {
-                $this->restoreCallbackItems($value, $encoded[$field]);
+                $this->restoreCallbackItems($value, $encoded[$field], $field === 'children' && !$node instanceof IncludeNode);
             } elseif (is_object($value) && is_array($encoded[$field] ?? null)) {
                 $this->restoreCallbackValueObject($value, $encoded[$field]);
             }
@@ -537,17 +543,26 @@ final class ProseMirrorToCarve
      *
      * @param array<array-key, array|bool|float|int|string|null|object> $nodes
      * @param array<array-key, array|bool|float|int|string|null|object> $encoded
+     * @param bool $nested
      */
-    private function restoreCallbackItems(array $nodes, array &$encoded): void
+    private function restoreCallbackItems(array $nodes, array &$encoded, bool $nested = false): void
     {
+        $removed = false;
         foreach ($nodes as $key => $node) {
             if ($node instanceof Node && is_array($encoded[$key] ?? null)) {
                 $this->restoreCallbackPointers($node, $encoded[$key]);
+                if ($nested && isset($this->helperCalls[$node]) && $this->documentBlocks->nested(Kit::map($encoded[$key]), null)) {
+                    unset($encoded[$key]);
+                    $removed = true;
+                }
             } elseif (is_array($node) && is_array($encoded[$key] ?? null)) {
                 $this->restoreCallbackItems($node, $encoded[$key]);
             } elseif (is_object($node) && is_array($encoded[$key] ?? null)) {
                 $this->restoreCallbackValueObject($node, $encoded[$key]);
             }
+        }
+        if ($removed) {
+            $encoded = array_values($encoded);
         }
     }
 
@@ -619,7 +634,9 @@ final class ProseMirrorToCarve
         }
         [$children, $origins] = $this->documentBlocks->finish();
         unset($this->documentBlocks);
-        $tree = ['type' => 'document', 'astVersion' => AstVersion::CURRENT] + Kit::treeFields(Kit::carveOf($doc));
+        $fields = Kit::treeFields(Kit::carveOf($doc));
+        $version = $this->identity->version($fields['astVersion'] ?? AstVersion::CURRENT);
+        $tree = ['type' => 'document', 'astVersion' => $version] + $fields;
         $tree['children'] = $children;
         unset($children);
         (new EditorReferences())->detach($tree);
@@ -647,7 +664,7 @@ final class ProseMirrorToCarve
         if (!$host && !isset($node['$wrapper'])) {
             $this->identity->restore($node);
         }
-        unset($node['$wrapper'], $node['$whole'], $node['$host'], $node['$feed'], $node['$defined']);
+        unset($node['$origin'], $node['$wrapper'], $node['$whole'], $node['$host'], $node['$feed'], $node['$defined']);
         if (array_key_exists('$pointer', $node)) {
             $this->pointers->add($path, Kit::str($node['$pointer']));
             unset($node['$pointer']);

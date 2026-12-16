@@ -296,16 +296,18 @@ trait InlineRules4
     }
 
     /**
-     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
      * @param string $path
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
-     * @param mixed $before
      *
      * @return string
      */
-    private function node(Node $node, string $path, Context $c, int $next, mixed $before): string
+    private function node(array $nodes, int $at, string $path, Context $c, int $next): string
     {
+        $node = $nodes[$at];
+        $before = $nodes[$at - 1] ?? null;
         $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
             if ($this->read->has($node, 'dir') || $this->read->has($node, 'metadata')) {
@@ -314,7 +316,7 @@ trait InlineRules4
             $points = $c->inCell ? ($this->w->wrapPoints[$path] ?? null) : null;
             $c->here = $points === null ? $c->flatAt[$path] ?? -1 : -1;
             $c->textPath = $path;
-            $out = $points === null ? $this->text($node, $c, $next, $before) : $this->wrapped($node, $points, $c, $next);
+            $out = $points === null ? $this->text($nodes, $at, $c, $next) : $this->wrapped($node, $points, $c, $next);
             $c->here = -1;
             if ($points === null) {
                 $c->runLog[] = new RunEntry($path, $out, $this->textPrefix, $c->escapedAt, $this->textValue, $c->escapeKinds);

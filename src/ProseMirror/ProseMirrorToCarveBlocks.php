@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\DeferredDefinitions;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\CarveOptionError;
 
@@ -168,7 +168,7 @@ trait ProseMirrorToCarveBlocks
                 }
             }
             if ($helper) {
-                $this->documentBlocks->place($held, count($out));
+                $this->documentBlocks->appendDefinitions($held, $out);
             }
         }
 
@@ -351,12 +351,7 @@ trait ProseMirrorToCarveBlocks
             }
             $encoded = $this->json->node($node);
             $this->restoreCallbackPointers($node, $encoded);
-            if ($node instanceof IncludeNode && $this->documentBlocks->count() > $held) {
-                $encoded['children'] = $this->documentBlocks->keep($held, Kit::nodes($encoded['children'] ?? null));
-                unset($encoded['$host']);
-                $encoded['$wrapper'] = true;
-            }
-            if ($position === 'block' && $node instanceof BlockContent) {
+            if ($position === 'block' && $node instanceof BlockContent && $this->documentBlocks->count() === $held) {
                 $this->mappedBlocks[$pointer] = $node;
             }
 
@@ -409,16 +404,18 @@ trait ProseMirrorToCarveBlocks
                 $type,
             ));
         }
+        $definitions = new DeferredDefinitions();
         $previous = $this->activeMappingCall;
         $call = ++$this->nextMappingCall;
         $this->activeMappingCall = $call;
         try {
             $node = $toTree($pm, [
                 'position' => $position,
-                'blocks' => fn (array $content): array => $this->typedBlocks($content, $pointer),
+                'blocks' => fn (array $content): array => $this->typedBlocks($content, $pointer, $definitions),
                 'inlines' => fn (array $content): array => $this->typedInlines($content, $pointer),
             ]);
         } finally {
+            $definitions->release();
             $this->activeMappingCall = $previous;
         }
         if (!$node instanceof Node || ($position === 'block' ? !$node instanceof BlockContent : !$node instanceof InlineContent)) {
@@ -586,8 +583,7 @@ trait ProseMirrorToCarveBlocks
             $title = $this->inlines(self::content($content[0]), $pointer . '/content/0');
             $title = EditorLines::spaced($title);
             if ((Kit::carveOf($content[0])['$loose'] ?? false) !== true) {
-                InlineEdits::trimEnd($title);
-                $title = InlineEdits::separate($title);
+                $title = InlineEdits::title($title);
             }
             if ($title !== []) {
                 $node['title'] = $title;

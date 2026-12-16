@@ -17,7 +17,7 @@ final class DocumentBlocks
     ];
 
     /**
-     * @var array<array{array<string, mixed>, int|null, int}>
+     * @var array<array{array<string, mixed>, int|null}>
      */
     private array $pending = [];
 
@@ -47,47 +47,30 @@ final class DocumentBlocks
      */
     public function nested(array $node, mixed $index): bool
     {
-        if (isset($node['$host']) || !in_array($node['type'] ?? null, self::DEFINITIONS, true)) {
+        if (isset($node['$host']) || isset($node['$wrapper']) || !in_array($node['type'] ?? null, self::DEFINITIONS, true)) {
             return false;
         }
-        $this->pending[] = [$node, is_int($index) ? $index : null, 0];
+        $index = $node['$origin'] ?? $index;
+        $this->pending[] = [$node, is_int($index) ? $index : null];
 
         return true;
     }
 
-    public function place(int $from, int $at): void
-    {
-        $end = count($this->pending);
-        for ($i = $from; $i < $end; $i++) {
-            $this->pending[$i][2] = $at;
-        }
-    }
-
     /**
-     * Only an expanded include can hold document definitions among its typed children.
-     *
      * @param int $from
      * @param array<int, array<string, mixed>> $children
-     *
-     * @return array<int, array<string, mixed>>
      */
-    public function keep(int $from, array $children): array
+    public function appendDefinitions(int $from, array &$children): void
     {
-        $out = [];
-        $at = 0;
         $end = count($this->pending);
         for ($i = $from; $i < $end; $i++) {
-            [$definition, , $before] = $this->pending[$i];
-            while ($at < $before && isset($children[$at])) {
-                $out[] = $children[$at++];
-            }
-            $out[] = $definition;
+            [$definition, $origin] = $this->pending[$i];
+            $definition['$origin'] = $origin;
+            $children[] = $definition;
         }
         while ($end-- > $from) {
             array_pop($this->pending);
         }
-
-        return array_merge($out, array_slice($children, $at));
     }
 
     /**
@@ -98,7 +81,8 @@ final class DocumentBlocks
     {
         foreach ($run as $node) {
             $this->children[] = $node;
-            $this->origins[] = is_int($index) ? $index : null;
+            $origin = $node['$origin'] ?? $index;
+            $this->origins[] = is_int($origin) ? $origin : null;
         }
         foreach ($this->pending as [$node, $origin]) {
             if (

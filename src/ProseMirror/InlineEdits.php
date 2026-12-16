@@ -41,10 +41,11 @@ final class InlineEdits
         if (!$spaces && $type === 'cell_paragraph') {
             self::trimEnd($nodes);
         }
-        $nodes = self::separate($nodes);
+        // Before the comments: a space that goes anyway is no reason to brace one.
         if (!$spaces && $type !== 'line') {
             $nodes = self::edges($nodes);
         }
+        $nodes = self::separate($nodes);
         if ($type === 'paragraph' && !$caption && isset($nodes[0]) && EditorComments::line($nodes[0]) && !isset($nodes[0]['$host'])) {
             EditorComments::brace($nodes[0]);
         }
@@ -57,7 +58,19 @@ final class InlineEdits
      *
      * @return array<int, array<string, mixed>>
      */
-    public static function separate(array $nodes): array
+    public static function title(array $nodes): array
+    {
+        self::trimEnd($nodes);
+
+        return self::separate($nodes);
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $nodes
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function separate(array $nodes): array
     {
         $last = count($nodes) - 1;
         if ($last > 0 && EditorComments::line($nodes[$last - 1]) && self::blank($nodes[$last])) {
@@ -90,8 +103,12 @@ final class InlineEdits
                 $node['children'] = self::siblings(Kit::nodes($node['children']), Kit::str($node['type'] ?? null));
             }
             $next = $nodes[$at + 1] ?? null;
-            if (EditorComments::line($node) && ($next === null ? $parent !== '' : ($next['type'] ?? null) !== 'soft_break')) {
-                EditorComments::brace($node);
+            if (EditorComments::line($node)) {
+                if ($next === null ? $parent !== '' : ($next['type'] ?? null) !== 'soft_break') {
+                    EditorComments::brace($node);
+                } else {
+                    self::beforeComment($out, $node);
+                }
             }
             self::append($out, $node);
         }
@@ -229,15 +246,45 @@ final class InlineEdits
 
     /**
      * @param array<int, array<string, mixed>> $nodes
+     * @param array<string, mixed> $comment
      */
-    public static function trimEnd(array &$nodes): void
+    private static function beforeComment(array &$nodes, array &$comment): void
     {
         $at = count($nodes) - 1;
+        while ($at >= 0 && self::blank($nodes[$at])) {
+            array_pop($nodes);
+            $at--;
+        }
         if (($nodes[$at]['type'] ?? null) !== 'text' || isset($nodes[$at]['$host'])) {
             return;
         }
-        $nodes[$at]['value'] = rtrim(Kit::str($nodes[$at]['value'] ?? null), " \t");
-        if ($nodes[$at]['value'] === '') {
+        $value = rtrim(Kit::str($nodes[$at]['value'] ?? null), " \t");
+        if ($value === '') {
+            EditorComments::brace($comment);
+        } else {
+            $nodes[$at]['value'] = $value;
+        }
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $nodes
+     */
+    private static function trimEnd(array &$nodes): void
+    {
+        while ($nodes !== []) {
+            $at = count($nodes) - 1;
+            if (isset($nodes[$at]['$host'])) {
+                return;
+            }
+            $type = $nodes[$at]['type'] ?? null;
+            if ($type === 'text') {
+                $nodes[$at]['value'] = rtrim(Kit::str($nodes[$at]['value'] ?? null), " \t");
+                if ($nodes[$at]['value'] !== '') {
+                    return;
+                }
+            } elseif ($type !== 'soft_break') {
+                return;
+            }
             array_pop($nodes);
         }
     }
@@ -271,12 +318,6 @@ final class InlineEdits
                 $node['value'] = ltrim(Kit::str($node['value'] ?? null), " \t");
                 if ($node['value'] === '') {
                     continue;
-                }
-            }
-            if (EditorComments::line($node) && $before === 'text' && !isset($out[$at]['$host'])) {
-                $value = rtrim(Kit::str($out[$at]['value'] ?? null), " \t");
-                if ($value !== '') {
-                    $out[$at]['value'] = $value;
                 }
             }
             $out[] = $node;

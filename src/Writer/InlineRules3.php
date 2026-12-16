@@ -128,7 +128,7 @@ trait InlineRules3
             $c->runLog = $log;
             unset($log);
         }
-        $part = $this->node($node, $path . '/' . $at, $c, $after, $nodes[$at - 1] ?? null);
+        $part = $this->node($nodes, $at, $path . '/' . $at, $c, $after);
         $this->loseLengtheningText($node, $type, $path, $at, $following);
         if ($redo !== null && str_starts_with($part, '{')) {
             $out = $this->replayBeforeBrace($nodes, $path, $at, $out, $redo);
@@ -163,7 +163,7 @@ trait InlineRules3
         if (!$prior instanceof Node) {
             return $out;
         }
-        $again = $this->node($prior, $path . '/' . ($at - 1), $text, 0x7B, $nodes[$at - 2] ?? null);
+        $again = $this->node($nodes, $at - 1, $path . '/' . ($at - 1), $text, 0x7B);
 
         return substr_replace($out, $again, $from, $length);
     }

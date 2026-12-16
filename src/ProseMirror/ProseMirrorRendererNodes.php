@@ -286,8 +286,7 @@ trait ProseMirrorRendererNodes
             $inlines = $this->inlines($title);
             $saved = array_map($this->json->clean(...), $title);
             $heading = ['type' => 'carveTitle'];
-            $last = $saved[count($saved) - 1]['value'] ?? 'x';
-            if (preg_match('/[ \t]$|^$/D', Kit::str($last)) || InlineEdits::separate($saved) !== $saved) {
+            if (InlineEdits::title($saved) !== $saved) {
                 $heading['attrs'] = ['carve' => ['$loose' => true]];
             }
             array_unshift($content, $heading + ($inlines !== [] ? ['content' => $inlines] : []));
