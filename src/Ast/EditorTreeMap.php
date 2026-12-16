@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Ast;
 
+use Closure;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
 use MarkupCarve\Carve\Json\TreeEncoder;
@@ -32,7 +33,9 @@ final readonly class EditorTreeMap
     public static function of(Node $root): self
     {
         $nodes = [];
-        self::visit($root, '', $nodes);
+        self::visit($root, function (Node $node, string $path) use (&$nodes): void {
+            $nodes[$path] = $node;
+        });
 
         return new self($nodes);
     }
@@ -80,14 +83,14 @@ final readonly class EditorTreeMap
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, string): void $accept
      * @param string $path
-     * @param array<string, \MarkupCarve\Carve\Ast\Node> $nodes
      */
-    private static function visit(Node $node, string $path, array &$nodes): void
+    public static function visit(Node $node, Closure $accept, string $path = ''): void
     {
-        $nodes[$path] = $node;
+        $accept($node, $path);
         foreach (NodeSlotOrder::BY_KIND[$node->type()->value] as $slot) {
-            self::follow($node, explode('.', $slot), $path, $nodes);
+            self::follow($node, explode('.', $slot), $path, $accept);
         }
     }
 
@@ -95,43 +98,43 @@ final readonly class EditorTreeMap
      * @param object|array<array-key, DecodedValue> $value
      * @param list<string> $parts
      * @param string $path
-     * @param array<string, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, string): void $accept
      */
-    private static function follow(object|array $value, array $parts, string $path, array &$nodes): void
+    private static function follow(object|array $value, array $parts, string $path, Closure $accept): void
     {
         if ($parts === []) {
-            self::nodes($value, $path, $nodes);
+            self::nodes($value, $path, $accept);
 
             return;
         }
         $part = array_shift($parts);
         if ($part === '*') {
             foreach (self::members($value) as $key => $member) {
-                self::follow($member, $parts, $path . '/' . self::escape((string)$key), $nodes);
+                self::follow($member, $parts, $path . '/' . self::escape((string)$key), $accept);
             }
 
             return;
         }
         $next = is_array($value) ? ($value[$part] ?? null) : (property_exists($value, $part) ? $value->{$part} : null);
         if (is_object($next) || is_array($next)) {
-            self::follow($next, $parts, $path . '/' . self::escape($part), $nodes);
+            self::follow($next, $parts, $path . '/' . self::escape($part), $accept);
         }
     }
 
     /**
      * @param object|array<array-key, DecodedValue> $value
      * @param string $path
-     * @param array<string, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node, string): void $accept
      */
-    private static function nodes(object|array $value, string $path, array &$nodes): void
+    private static function nodes(object|array $value, string $path, Closure $accept): void
     {
         if ($value instanceof Node) {
-            self::visit($value, $path, $nodes);
+            self::visit($value, $accept, $path);
 
             return;
         }
         foreach (self::members($value) as $key => $member) {
-            self::nodes($member, $path . '/' . self::escape((string)$key), $nodes);
+            self::nodes($member, $path . '/' . self::escape((string)$key), $accept);
         }
     }
 
