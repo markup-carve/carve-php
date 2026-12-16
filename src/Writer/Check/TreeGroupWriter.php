@@ -391,6 +391,10 @@ final class TreeGroupWriter implements GroupWriter
     {
         // C2-W-005: a group write starts on its own first line; the passes decide the blank line (`blankFirst`).
         $options = [...$this->options, '__group' => true];
+        // Child zero in a temporary group is not necessarily child zero in the document (C2-W-052).
+        if ($group[0]->path !== '/children/0') {
+            $options['__laterGroup'] = true;
+        }
         if ($forms !== []) {
             $options['__checkForms'] = $forms;
         }
