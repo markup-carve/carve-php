@@ -46,7 +46,9 @@ trait BlocksRules3
     {
         $lines = explode("\n", rtrim($text, "\n"));
         $line = ltrim(array_shift($lines), " \t");
-        $n = strlen($line);
+        // C2-B-010: the writer supplies LF, so one final CR becomes part of the line ending.
+        $endsInCr = str_ends_with($line, "\r");
+        $n = strlen($line) - (int)$endsInCr;
         if ($n === 0) {
             return null;
         }
@@ -64,8 +66,9 @@ trait BlocksRules3
         $read = $this->w->read;
         // A break, or text of only spaces and tabs, is no child of a one-line paragraph on read-back.
         $children = [];
-        foreach ($read->childList($node) as $child) {
-            if (!$this->vanishes($child)) {
+        $inlines = $read->childList($node);
+        foreach ($inlines as $index => $child) {
+            if (!$this->vanishes($child, $endsInCr && $index === array_key_last($inlines))) {
                 $children[] = $child;
             }
         }
@@ -82,13 +85,18 @@ trait BlocksRules3
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node $child
+     * @param bool $endsInCr
      *
      * @return bool
      */
-    private function vanishes(AstNode $child): bool
+    private function vanishes(AstNode $child, bool $endsInCr): bool
     {
-        return $child instanceof SoftBreak || $child instanceof HardBreak
-            || ($child instanceof ReadonlyText && trim($child->value, " \t") === '');
+        if (!$child instanceof ReadonlyText) {
+            return $child instanceof SoftBreak || $child instanceof HardBreak;
+        }
+        $value = $endsInCr && str_ends_with($child->value, "\r") ? substr($child->value, 0, -1) : $child->value;
+
+        return trim($value, " \t") === '';
     }
 
     /**
