@@ -7,10 +7,12 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Ast\EditorTreeMap;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
-use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Inline\Chars;
 
 /**
  * C2-W-138: on source, a writer loss also names the span of its node in the original parse.
@@ -25,6 +27,18 @@ final class FormatLossRanges
      * @var array<string, \MarkupCarve\Carve\Diagnostics\ByteRange|null>
      */
     private array $wanted = [];
+
+    /**
+     * @var array<string, \MarkupCarve\Carve\Diagnostics\ByteRange>
+     */
+    private array $definitions = [];
+
+    /**
+     * @var array<string, string>
+     */
+    private array $references = [];
+
+    private bool $lookupDefinitions = false;
 
     public function __construct(private readonly NodeRead $read, private readonly string $source)
     {
@@ -52,10 +66,13 @@ final class FormatLossRanges
     public function locate(array $losses, ?Node $tree, Closure $positioned): array
     {
         foreach ($losses as $entry) {
-            if ($entry->range !== null || $entry->path === null) {
+            if ($entry->path === null || ($entry->range !== null && $entry->code->value !== 'field-unspellable')) {
                 continue;
             }
             $path = $entry->path;
+            if (str_ends_with($path, '/href') || str_ends_with($path, '/src')) {
+                $this->lookupDefinitions = true;
+            }
             while (!array_key_exists($path, $this->wanted)) {
                 $this->wanted[$path] = null;
                 if ($path === '') {
@@ -69,16 +86,19 @@ final class FormatLossRanges
         }
         $tree ??= $positioned();
         $at = 0;
-        EditorTreeMap::visit($tree, function (Node $node, string $path) use (&$at): void {
-            if (array_key_exists($path, $this->wanted)) {
+        $fields = new FormatLossFields($this->source);
+        EditorTreeMap::visit($tree, function (Node $node, string $path) use (&$at, $fields): void {
+            if (($this->lookupDefinitions && $node instanceof LinkReferenceDefinition) || array_key_exists($path, $this->wanted)) {
                 $range = $this->range($node, $at);
-                $this->wanted[$path] = $range;
-                if ($range !== null && $node instanceof LinkReferenceDefinition && array_key_exists($path . '/href', $this->wanted)) {
-                    $this->wanted[$path . '/href'] = $this->destination($range);
+                if ($range !== null) {
+                    $this->record($node, $path, $range, $fields);
                 }
             }
             $at += 8;
         });
+        foreach ($this->references as $path => $key) {
+            $this->wanted[$path] = $this->definitions[$key] ?? null;
+        }
 
         return array_map($this->located(...), $losses);
     }
@@ -96,33 +116,38 @@ final class FormatLossRanges
         return $pair['start'] > $pair['end'] ? null : new ByteRange($pair['start'], $pair['end']);
     }
 
-    /**
-     * The definition may start with attribute lines. Follow the label and the raw token as LineShapes::linkDef()
-     * does, since decoding escapes can shorten the destination and a label can itself contain a closing bracket.
-     */
-    private function destination(ByteRange $range): ?ByteRange
+    private function record(Node $node, string $path, ByteRange $range, FormatLossFields $fields): void
     {
-        $at = $range->startOffset;
-        $end = $range->endOffset;
-        while ($at < $end && $this->source[$at] !== '[') {
-            $at += strcspn($this->source, "\n", $at, $end - $at) + 1;
+        if ($node instanceof LinkReferenceDefinition) {
+            $destination = $fields->destination($range);
+            $this->definitions[Chars::fold($node->key)] ??= $destination ?? $range;
+            if (array_key_exists($path . '/href', $this->wanted)) {
+                $this->wanted[$path . '/href'] = $destination;
+            }
         }
-        $close = LineShapes::labelEnd($this->source, $at + 1, $end);
-        if ($close < 0 || $close + 2 >= $end) {
-            return null;
+        if (!array_key_exists($path, $this->wanted)) {
+            return;
         }
-        $start = $close + 2;
-        $start += strspn($this->source, ' ', $start, $end - $start);
-
-        return new ByteRange($start, $start + strcspn($this->source, " \t\n", $start, $end - $start));
+        $this->wanted[$path] = $range;
+        if (($node instanceof Link || $node instanceof Image) && $node->key !== null) {
+            $this->references[$path . ($node instanceof Link ? '/href' : '/src')] = Chars::fold($node->key);
+        }
+        foreach (['/value', '/expansion'] as $field) {
+            if (array_key_exists($path . $field, $this->wanted)) {
+                $this->wanted[$path . $field] = $fields->content($node, $range);
+            }
+        }
     }
 
     private function located(Diagnostic $entry): Diagnostic
     {
-        if ($entry->range !== null || $entry->path === null) {
+        if ($entry->path === null || ($entry->range !== null && $entry->code->value !== 'field-unspellable')) {
             return $entry;
         }
         $path = $entry->path;
+        if ($entry->range !== null && !isset($this->wanted[$path])) {
+            return $entry;
+        }
         // A loss may name the node itself or a field below it. Keep the full field path on the entry.
         while (!isset($this->wanted[$path])) {
             $slash = strrpos($path, '/');

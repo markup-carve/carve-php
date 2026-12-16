@@ -59,4 +59,33 @@ final class FormatLossRangeTest extends TestCase
             self::assertEquals(new ByteRange(strlen($prefix), strlen($prefix . $destination)), $result->diagnostics[0]->range);
         }
     }
+
+    public function testLossSpansOmitTheFieldMarkers(): void
+    {
+        $cases = [
+            "*[ABC]: abcd\r" => "abcd\r",
+            "text %% hi\r" => "hi\r",
+            "{.x}\n```php\nx\r" => "x\r",
+            "```=html\nhello\r" => "hello\r",
+            "> ```\r\n> x\r\n> y\r" => "x\r\n> y\r",
+            "%%%\nhello\r" => "hello\r",
+        ];
+        foreach ($cases as $source => $value) {
+            $result = Carve::formatWithDiagnostics($source);
+            $last = $result->diagnostics[count($result->diagnostics) - 1];
+            self::assertSame('field-unspellable', $last->code->value);
+            self::assertEquals(new ByteRange(strlen($source) - strlen($value), strlen($source)), $last->range);
+        }
+    }
+
+    public function testResolvedLossUsesTheWinningDefinitionInEitherOrder(): void
+    {
+        foreach (["[hi][k]\n\n[k]: u\r" => 14, "[k]: u\r \n\n[hi][k]" => 5] as $source => $start) {
+            $result = Carve::formatWithDiagnostics($source);
+            self::assertCount(2, $result->diagnostics);
+            foreach ($result->diagnostics as $entry) {
+                self::assertEquals(new ByteRange($start, $start + 2), $entry->range);
+            }
+        }
+    }
 }
