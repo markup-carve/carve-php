@@ -48,7 +48,21 @@ changes, and bump the commit.
 ## Editor documents
 
 Content the editor makes carries no `carve` attribute and gets the Carve defaults: a new list is tight with `-` or `.`
-markers, a new table row lands in the section of the row before it, an empty trailing paragraph is dropped.
+markers, and a new table row lands in the section of the row before it.
+
+Saving drops paragraphs, headings, footnotes, list items, captions and definition entries that an edit left empty.
+If you delete a definition term, its descriptions become ordinary blocks. A quote or list around a footnote or
+reference definition moves the definition just after the enclosing block. Opening frontmatter returns to the
+start of the document. Links and images keep their destinations if you delete their definitions, and abbreviations
+become plain text.
+
+The bridge trims indentation at line starts, closes line comments before following text and joins adjacent code
+spans when they can share one pair of backticks. A paragraph containing only an image or display formula gets
+its role in the saved tree. When an edit splits a node, only the first fragment keeps its ID.
+
+On load, `$empty` and `$loose` distinguish existing empty blocks and unusual content from new edits. This lets
+the bridge preserve trees that have no exact Carve spelling. A moved definition keeps its editor pointer and
+its original top-level index, if it had one. A separator comment inserted during save has no editor pointer.
 
 ```php
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;

@@ -19,6 +19,52 @@ use stdClass;
 final class Kit
 {
     /**
+     * @var array<string, array<string>>
+     */
+    private const OWNERS = [
+        'astVersion' => ['document'],
+        'srcByteLength' => ['document'],
+        'extensions' => ['document'],
+        'stages' => ['document'],
+        'resources' => ['document'],
+        'generatedId' => ['heading'],
+        'role' => ['paragraph'],
+        'level' => ['heading', 'section'],
+        'marker' => ['list'],
+        'spacing' => ['list'],
+        'task' => ['list_item'],
+        'kind' => ['admonition', 'directive'],
+        'tocTarget' => ['directive'],
+        'title' => ['admonition', 'directive', 'div', 'code_block'],
+        'groupLabel' => ['admonition', 'directive', 'div', 'code_block'],
+        'syntax' => ['code_block'],
+        'format' => ['frontmatter', 'raw_block'],
+        'form' => ['comment'],
+        'key' => ['footnote', 'citation_definition', 'link_reference_definition', 'abbreviation_def'],
+        'namespace' => ['footnote', 'citation_definition', 'link_reference_definition', 'abbreviation_def'],
+        'name' => ['block_extension', 'leaf_extension', 'snippet_definition'],
+        'version' => ['block_extension'],
+        'fallback' => ['block_extension'],
+        'props' => ['block_extension'],
+        'slots' => ['block_extension'],
+        'payload' => ['block_extension'],
+        'resourceIds' => ['block_extension'],
+        'source' => ['block_extension'],
+        'caption' => ['block_quote', 'code_block', 'figure_group', 'include', 'paragraph', 'table'],
+        'short' => ['caption'],
+        'columns' => ['table'],
+        'rowHeadColumns' => ['table_body'],
+        'header' => ['table_cell'],
+        'span' => ['table_cell'],
+        'colspan' => ['table_cell'],
+        'rowspan' => ['table_cell'],
+        'align' => ['table_cell'],
+        'valign' => ['table_cell'],
+        'scope' => ['table_cell'],
+        'headerIds' => ['table_cell'],
+    ];
+
+    /**
      * Inline containers that become marks: tree type => [mark name, the fields the mark owns].
      *
      * @var array<string, array{0: string, 1: array<string>}>
@@ -332,13 +378,16 @@ final class Kit
      *
      * @return array<string, mixed>
      */
-    public static function treeFields(mixed $carve): array
+    public static function treeFields(mixed $carve, ?string $type = null): array
     {
         $out = [];
         if (!is_array($carve)) {
             return $out;
         }
         foreach ($carve as $key => $value) {
+            if ($type !== null && isset(self::OWNERS[$key]) && !in_array($type, self::OWNERS[$key], true)) {
+                continue;
+            }
             if (!str_starts_with((string)$key, '$')) {
                 $out[$key] = $value;
             }

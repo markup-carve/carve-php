@@ -38,11 +38,12 @@ final class ProseMirrorTables
      */
     public function table(Table $node): ?array
     {
+        [$marks, $bare] = $this->spanKinds($node);
         $sections = [];
         $rows = [];
         foreach ($node->children as $index => $section) {
             $sections[] = $section instanceof TableHead || $section instanceof TableBody || $section instanceof TableFoot
-                ? $this->tableSection($section, $section->children, $index, $rows)
+                ? $this->tableSection($section, $section->children, $index, $rows, $marks)
                 : ['$node' => $this->json->clean($section)];
         }
         if ($rows === [] || in_array([], array_column($rows, 'content'), true)) {
@@ -68,7 +69,11 @@ final class ProseMirrorTables
         }
         $carve = $this->json->fields($node, ['caption']);
         $carve['$sections'] = $sections;
-        if ($this->bareSpans($node)) {
+        if ($marks) {
+            $carve['$rowCount'] = count($rows);
+            $carve['$rowSections'] = array_map(static fn (array $row): mixed => Kit::carveOf($row)['$section'], $rows);
+        }
+        if ($bare) {
             $carve['$bareSpans'] = true;
         }
 
@@ -76,9 +81,9 @@ final class ProseMirrorTables
     }
 
     /**
-     * Whether the table has counts and no mark cells: an imported span (C2-A-093), which saves back without marks.
+     * @return array{bool, bool}
      */
-    private function bareSpans(Table $node): bool
+    private function spanKinds(Table $node): array
     {
         $counted = false;
         foreach ($this->rowsOf($node) as $row) {
@@ -87,13 +92,13 @@ final class ProseMirrorTables
                     continue;
                 }
                 if ($cell->span !== null) {
-                    return false;
+                    return [true, false];
                 }
                 $counted = $counted || ($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1;
             }
         }
 
-        return $counted;
+        return [false, $counted];
     }
 
     /**
@@ -122,11 +127,17 @@ final class ProseMirrorTables
      * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $sectionRows
      * @param int $index
      * @param array<array<string, mixed>> $rows
+     * @param bool $marks
      *
      * @return array<string, mixed>
      */
-    private function tableSection(Node|BlockContent|InlineContent $section, array $sectionRows, int $index, array &$rows): array
-    {
+    private function tableSection(
+        Node|BlockContent|InlineContent $section,
+        array $sectionRows,
+        int $index,
+        array &$rows,
+        bool $marks,
+    ): array {
         $entry = ['type' => $section->type()->value] + $this->json->fields($section);
         $before = [];
         $hasRow = false;
@@ -139,6 +150,9 @@ final class ProseMirrorTables
             $hasRow = true;
             $carve = $this->json->fields($row);
             $carve['$section'] = $index;
+            if ($marks) {
+                $carve += self::spanFields($row, count($rows));
+            }
             if ($before !== []) {
                 $carve['$before'] = $before;
             }
@@ -149,6 +163,13 @@ final class ProseMirrorTables
                 static fn (Node|BlockContent|InlineContent $cell): bool => $cell instanceof TableCell && $cell->span === null,
             ));
             $content = array_map($this->cell(...), $cells);
+            if ($marks) {
+                foreach ($content as $at => $cell) {
+                    $attrs = Kit::map($cell['attrs']);
+                    $attrs['carve'] = Kit::carveOf($cell) + ['$cellIndex' => $at];
+                    $content[$at]['attrs'] = $attrs;
+                }
+            }
             $th = array_filter($content, static fn (array $c): bool => $c['type'] !== 'tableHeader') === [];
             if (!$section instanceof TableHead && $content !== [] && $th) {
                 $carve['$th'] = true;
@@ -192,5 +213,28 @@ final class ProseMirrorTables
             'attrs' => $attrs,
             'content' => $content !== [] ? $content : [['type' => 'paragraph']],
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function spanFields(TableRow $row, int $index): array
+    {
+        $pattern = [];
+        $counts = [];
+        $headers = [];
+        foreach ($row->children as $cell) {
+            if (!$cell instanceof TableCell) {
+                continue;
+            }
+            $pattern[] = $cell->span?->value;
+            if ($cell->span === null) {
+                $counts[] = [Kit::spanCount($cell->colspan), Kit::spanCount($cell->rowspan)];
+                $headers[] = $cell->header;
+            }
+        }
+        $shape = count($counts) === count($pattern) ? ['$bareSpans' => true] : ['$spanPattern' => $pattern];
+
+        return ['$rowIndex' => $index] + $shape + ['$spanCounts' => $counts, '$spanHeaders' => $headers];
     }
 }

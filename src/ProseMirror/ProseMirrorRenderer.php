@@ -46,6 +46,10 @@ final class ProseMirrorRenderer
 {
     use ProseMirrorRendererNodes;
 
+    private EditorReferences $references;
+
+    private bool $caption = false;
+
     /**
      * @var array<\MarkupCarve\Carve\Ast\Enum\DocumentStage>
      */
@@ -105,6 +109,10 @@ final class ProseMirrorRenderer
     public function render(Document $tree): array
     {
         $tree = $this->resolved($tree);
+        $this->references = new EditorReferences();
+        foreach ($tree->children as $child) {
+            $this->references->define($child->type()->value, get_object_vars($child)['key'] ?? null);
+        }
         $this->id = 0;
         $this->blanked = [];
         $content = $this->blocks($tree->children);
@@ -202,7 +210,17 @@ final class ProseMirrorRenderer
      */
     private function blocks(array $children): array
     {
-        $out = array_map($this->block(...), $children);
+        $out = [];
+        $before = null;
+        foreach ($children as $child) {
+            $pm = $this->block($child);
+            $comment = ($pm['type'] ?? null) === 'carveComment';
+            if ($comment && EditorComments::followsList(['type' => 'comment'] + Kit::carveOf($pm), $before)) {
+                $pm['attrs'] = ['carve' => Kit::carveOf($pm) + ['$loose' => true]];
+            }
+            $before = $child->type()->value;
+            $out[] = $pm;
+        }
 
         return $out !== [] ? $out : [['type' => 'paragraph']];
     }

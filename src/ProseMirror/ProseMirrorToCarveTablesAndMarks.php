@@ -43,7 +43,7 @@ trait ProseMirrorToCarveTablesAndMarks
                 ),
             ];
         }
-        $lead = $this->leadingHead($sections, $pmRows);
+        $lead = ($carve['$explicitHeader'] ?? false) ? 0 : $this->leadingHead($sections, $pmRows);
         $shift = 0;
         if ($lead > 0) {
             $shift = max($this->find($sections, fn (array $s, int $i): bool => !array_key_exists('$node', $s)), 0);
@@ -58,7 +58,8 @@ trait ProseMirrorToCarveTablesAndMarks
         }
         $placed = $this->place($pmRows, $sections, $lead, $lead > 0 ? $shift : -1, $added, $head);
         $rowsOf = array_fill(0, count($sections), []);
-        $width = $this->spanRows($placed, ($carve['$bareSpans'] ?? null) === true, $rowsOf);
+        $same = TableSpans::sameRows($placed, $carve);
+        $width = $this->spanRows($placed, ($carve['$bareSpans'] ?? null) === true, $rowsOf, $same);
         $node = $this->with(['type' => 'table'], Kit::treeFields($carve));
         $node['children'] = $this->sections($sections, $rowsOf);
         $columns = is_array($node['columns'] ?? null) ? array_slice(array_values($node['columns']), 0, $width) : [];
@@ -125,7 +126,9 @@ trait ProseMirrorToCarveTablesAndMarks
             $current = $this->find($sections, fn (array $s, int $i): bool => !array_key_exists('$node', $s));
         }
         $placed = [];
+        $pastHead = false;
         foreach ($rows as $index => $row) {
+            $previous = $current;
             $from = $row['carve']['$section'] ?? null;
             if (is_int($from)) {
                 $from = $shift >= 0 && $from >= $shift ? $from + 1 : $from;
@@ -138,6 +141,10 @@ trait ProseMirrorToCarveTablesAndMarks
             } elseif (($sections[$current]['type'] ?? null) === 'table_head' && !$this->headerRow($row['cells'])) {
                 $current = $this->bodyAfter($sections, $current);
             }
+            if ($pastHead && $current === $head && $head >= 0) {
+                $current = $previous;
+            }
+            $pastHead = $pastHead || $current !== $head;
             $placed[] = $row + ['section' => $current];
         }
 
@@ -153,24 +160,6 @@ trait ProseMirrorToCarveTablesAndMarks
     }
 
     /**
-     * Steps `$column` past the columns a row span from above covers, with a `^` mark cell for each.
-     *
-     * @param array<int, int> $below
-     * @param int $column
-     * @param array<array<string, mixed>> $cells
-     * @param bool $bare
-     */
-    private function covered(array $below, int &$column, array &$cells, bool $bare): void
-    {
-        while (($below[$column] ?? 0) > 0) {
-            if (!$bare) {
-                $cells[] = ['type' => 'table_cell', 'header' => false, 'span' => 'rowspan', 'children' => []];
-            }
-            $column++;
-        }
-    }
-
-    /**
      * Saves the rows into `$rowsOf`; returns the width of the widest row. A span becomes the cell's counts and the
      * mark cells it covers (C2-B-172 to C2-B-174): a row span stops at the end of its group, and a cell that spans both
      * ways keeps its columns, since a `^` below a cell of more than one column joins nothing.
@@ -182,54 +171,31 @@ trait ProseMirrorToCarveTablesAndMarks
      *     cellPointers: array<string>,
      *     section: int,
      * }> $placed
-     * @param bool $bare
+     * @param bool $imported
      * @param array<int, array<array<string, mixed>>> $rowsOf
+     * @param bool $same
      */
-    private function spanRows(array $placed, bool $bare, array &$rowsOf): int
+    private function spanRows(array $placed, bool $imported, array &$rowsOf, bool $same): int
     {
-        $below = [];
+        $spans = new TableSpans();
         $width = 0;
-        $count = count($placed);
+        $end = 0;
         foreach ($placed as $index => $row) {
-            if ($index > 0 && $placed[$index - 1]['section'] !== $row['section']) {
-                $below = [];
-            }
-            $left = 0;
-            while ($index + $left < $count && $placed[$index + $left]['section'] === $row['section']) {
-                $left++;
+            $same = $same && TableSpans::sameCells($row['cells'], $row['carve']);
+            $spans->start($index, $imported || $same, $this->headerRow($row['cells']), $index === $end);
+            if ($index === $end) {
+                $end = TableSpans::groupEnd($placed, $index);
             }
             $cells = [];
-            $column = 0;
             foreach ($row['cells'] as $at => $pmCell) {
-                $this->covered($below, $column, $cells, $bare);
                 $cell = $this->cell($pmCell, $row['cellPointers'][$at]);
-                $attrs = Kit::map($pmCell['attrs'] ?? null);
-                $colspan = Kit::spanCount($attrs['colspan'] ?? null);
-                $rowspan = min(Kit::spanCount($attrs['rowspan'] ?? null), $left);
-                if ($colspan > 1 && $rowspan > 1 && !$bare) {
-                    $rowspan = 1;
-                }
-                if ($colspan > 1) {
-                    $cell['colspan'] = $colspan;
-                }
-                if ($rowspan > 1) {
-                    $cell['rowspan'] = $rowspan;
-                }
-                $cells[] = $cell;
-                for ($offset = 1; $offset < $colspan && !$bare; $offset++) {
-                    $cells[] = ['type' => 'table_cell', 'header' => false, 'span' => 'colspan', 'children' => []];
-                }
-                for ($offset = 0; $offset < $colspan && $rowspan > 1; $offset++) {
-                    $below[$column + $offset] = $rowspan;
-                }
-                $column += $colspan;
+                $spans->append($cells, $cell, Kit::map($pmCell['attrs'] ?? null), $end - $index);
             }
-            $this->covered($below, $column, $cells, $bare);
-            $width = max($width, $column);
-            $below = array_map(static fn (int $n): int => max(0, $n - 1), $below);
+            $width = max($width, $spans->covered($cells));
             foreach (Kit::nodes($row['carve']['$before'] ?? null) as $comment) {
                 $rowsOf[$row['section']][] = $comment;
             }
+            $cells = TableSpans::restore($cells, $same ? ($row['carve']['$spanPattern'] ?? null) : null);
             $tableRow = $this->with(['type' => 'table_row'], Kit::treeFields($row['carve']));
             $rowsOf[$row['section']][] = $tableRow + ['children' => $cells, '$pointer' => $row['pointer']];
         }
@@ -312,18 +278,19 @@ trait ProseMirrorToCarveTablesAndMarks
             if ($this->isPlaceholder($child)) {
                 continue;
             }
-            $node = isset($child['$run'])
-                ? $this->tag(['type' => 'paragraph', 'children' => $this->inlines(self::content($child), $pointer, $at)], $pointer)
-                : $this->block($child, $pointer . '/content/' . $at);
-            if ($node === null) {
-                continue;
+            $outer = $this->cell;
+            $line = $this->cellLine;
+            $path = $pointer . '/content/' . $at;
+            $this->cellLine = $single && ($child['type'] ?? null) === 'paragraph' ? $path : null;
+            $this->cell = true;
+            $run = isset($child['$run'])
+                ? [$this->tag(['type' => 'paragraph', 'children' => $this->inlines(self::content($child), $pointer, $at)], $pointer)]
+                : $this->blockRun($child, $path, $this->cellLine !== null);
+            $this->cellLine = $line;
+            $this->cell = $outer;
+            foreach ($run as $node) {
+                $children[] = $this->cellBlock($node, $child, $single);
             }
-            $inline = in_array($child['type'] ?? null, ['paragraph', 'image'], true);
-            if ($inline && !array_key_exists('$type', Kit::carveOf($child)) && $single) {
-                $node['type'] = 'cell_paragraph';
-                unset($node['role']);
-            }
-            $children[] = $node;
         }
         // A cell the editor created empty still needs content; an empty cell reads as one empty cell paragraph.
         if ($children === [] && (Kit::carveOf($pm)['$empty'] ?? null) !== true) {
@@ -334,6 +301,30 @@ trait ProseMirrorToCarveTablesAndMarks
         $node['header'] = ($pm['type'] ?? null) === 'tableHeader';
         $node['children'] = $children;
         $node['$pointer'] = $pointer;
+
+        return $node;
+    }
+
+    /**
+     * @param array<string, mixed> $node
+     * @param array<string, mixed> $child
+     * @param bool $single
+     *
+     * @return array<string, mixed>
+     */
+    private function cellBlock(array $node, array $child, bool $single): array
+    {
+        if (isset($node['$host'])) {
+            return $node;
+        }
+        $inline = in_array($child['type'] ?? null, ['paragraph', 'image'], true);
+        if ($inline && !array_key_exists('$type', Kit::carveOf($child)) && $single) {
+            $node['type'] = 'cell_paragraph';
+            unset($node['role']);
+        }
+        if (($node['type'] ?? null) === 'cell_paragraph') {
+            $node['children'] = EditorLines::spaced(Kit::nodes($node['children'] ?? null));
+        }
 
         return $node;
     }
@@ -423,12 +414,13 @@ trait ProseMirrorToCarveTablesAndMarks
      * @param array<array<string, mixed>> $content
      * @param string $base
      * @param int $offset The index of `$content[0]` in the content of the node at `$base`.
+     * @param bool $block
      *
      * @return array<array<string, mixed>>
      */
-    private function inlines(array $content, string $base, int $offset = 0): array
+    private function inlines(array $content, string $base, int $offset = 0, bool $block = false): array
     {
-        $leaves = $this->leaves($content, $base, $offset);
+        $leaves = $this->leaves($content, $base, $offset, $block);
         $runs = array_fill(0, count($leaves), []);
         for ($index = count($leaves) - 1; $index >= 0; $index--) {
             foreach ($leaves[$index]['keys'] as $key) {
@@ -459,6 +451,9 @@ trait ProseMirrorToCarveTablesAndMarks
             if (!array_key_exists('$pointer', $node)) {
                 $node['$pointer'] = $leaf['pointer'];
             }
+            if (isset($leaf['pm']['$feed'])) {
+                $node['$feed'] = true;
+            }
             $nodes[] = $node;
             $kids[$stack === [] ? -1 : $stack[count($stack) - 1]['id']][] = $id;
         }
@@ -472,6 +467,7 @@ trait ProseMirrorToCarveTablesAndMarks
      * @param array<array<string, mixed>> $content
      * @param string $base
      * @param int $offset
+     * @param bool $block
      *
      * @return array<array{
      *     pm: array<string, mixed>,
@@ -481,10 +477,10 @@ trait ProseMirrorToCarveTablesAndMarks
      *     keys: array<string>,
      * }>
      */
-    private function leaves(array $content, string $base, int $offset): array
+    private function leaves(array $content, string $base, int $offset, bool $block): array
     {
         $leaves = [];
-        foreach (array_values($content) as $at => $pm) {
+        foreach (EditorLines::entries($content, $this->cell, $block) as [$at, $pm]) {
             $pointer = $base . '/content/' . ($at + $offset);
             $type = $pm['type'] ?? null;
             if (is_string($type) && isset(self::NAMED[$type]) && $this->isNameless($pm)) {
@@ -494,7 +490,7 @@ trait ProseMirrorToCarveTablesAndMarks
             $markPointers = [];
             $keys = [];
             foreach (Kit::nodes($pm['marks'] ?? null) as $index => $mark) {
-                if (($mark['type'] ?? null) !== 'code') {
+                if (!in_array($mark['type'] ?? null, ['code', 'carveTextData'], true)) {
                     $marks[] = $mark;
                     $markPointers[] = $pointer . '/marks/' . $index;
                     $keys[] = $this->markKey($mark);
@@ -611,6 +607,9 @@ trait ProseMirrorToCarveTablesAndMarks
                 $node[$key] = $attrs[$key];
             }
         }
+        if ((Kit::carveOf($mark)['$defined'] ?? false) === true) {
+            $node['$defined'] = true;
+        }
         $node['children'] = [];
 
         return $node;
@@ -648,7 +647,7 @@ trait ProseMirrorToCarveTablesAndMarks
             );
         }
 
-        return array_merge($this->json->node($node), ['children' => []]);
+        return array_merge($this->json->node($node), ['children' => [], '$host' => true]);
     }
 
     /**
@@ -673,12 +672,30 @@ trait ProseMirrorToCarveTablesAndMarks
                 + ['display' => ($attrs['display'] ?? null) === true, 'value' => Kit::str($attrs['value'] ?? null)],
             'carveFootnoteRef' => $this->with(['type' => 'footnote_ref'], Kit::treeFields($carve))
                 + ['key' => Kit::str($attrs['key'] ?? null), 'namespace' => 'footnote'],
-            'carveInline' => Kit::map(Kit::clean($carve)),
+            'carveInline' => $this->atom($pm, $carve),
             default => $this->legacyLeaf($pm, $type, $attrs) ?? throw new CarveOptionError(
                 'doc',
                 sprintf('ProseMirrorToCarve: no Carve node for the ProseMirror inline "%s"', $type),
             ),
         };
+    }
+
+    /**
+     * @param array<string, mixed> $pm
+     * @param array<string, mixed> $carve
+     *
+     * @return array<string, mixed>
+     */
+    private function atom(array $pm, array $carve): array
+    {
+        if (
+            ($carve['type'] ?? null) === 'smart_punctuation' && is_string($carve['source'] ?? null)
+            && in_array('code', array_column(Kit::nodes($pm['marks'] ?? null), 'type'), true)
+        ) {
+            return ['type' => 'code', 'value' => $carve['source']];
+        }
+
+        return Kit::map(Kit::clean($carve));
     }
 
     /**
@@ -742,13 +759,17 @@ trait ProseMirrorToCarveTablesAndMarks
      */
     private function text(array $pm): array
     {
+        $metadata = [];
         foreach (Kit::nodes($pm['marks'] ?? null) as $mark) {
+            if (($mark['type'] ?? null) === 'carveTextData') {
+                $metadata = Kit::treeFields(Kit::carveOf($mark));
+            }
             if (($mark['type'] ?? null) === 'code') {
                 return $this->with(['type' => 'code'], Kit::treeFields(Kit::carveOf($mark))) + ['value' => Kit::str($pm['text'] ?? null)];
             }
         }
 
-        return ['type' => 'text', 'value' => Kit::str($pm['text'] ?? null)];
+        return ['type' => 'text', 'value' => Kit::str($pm['text'] ?? null)] + $metadata;
     }
 
     /**
@@ -760,6 +781,9 @@ trait ProseMirrorToCarveTablesAndMarks
     {
         $attrs = Kit::map($pm['attrs'] ?? null);
         $node = $this->with(['type' => 'image'], Kit::treeFields(Kit::carveOf($pm)));
+        if ((Kit::carveOf($pm)['$defined'] ?? false) === true) {
+            $node['$defined'] = true;
+        }
         foreach (['src' => 'src', 'alt' => 'alt', 'title' => 'tooltip'] as $attr => $key) {
             if (is_string($attrs[$attr] ?? null)) {
                 $node[$key] = $attrs[$attr];

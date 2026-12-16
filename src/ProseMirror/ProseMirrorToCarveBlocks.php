@@ -152,23 +152,105 @@ trait ProseMirrorToCarveBlocks
      * @param array<array<string, mixed>> $content
      * @param string $base
      * @param int $offset
+     * @param bool $keep
      *
      * @return array<array<string, mixed>>
      */
-    private function blocks(array $content, string $base, int $offset = 0): array
+    private function blocks(array $content, string $base, int $offset = 0, bool $keep = false): array
     {
         $out = [];
         foreach (array_values($content) as $index => $pm) {
-            if ($this->isPlaceholder($pm)) {
-                continue;
+            $held = $this->documentBlocks->count();
+            foreach ($this->blockRun($pm, $base . '/content/' . ($index + $offset)) as $node) {
+                if (!$this->documentBlocks->nested($node, Kit::carveOf($pm)['$index'] ?? null)) {
+                    $out[] = $node;
+                }
             }
-            $node = $this->block($pm, $base . '/content/' . ($index + $offset));
-            if ($node !== null) {
-                $out[] = $node;
+            if ($keep) {
+                foreach ($this->documentBlocks->keep($held) as $node) {
+                    $out[] = $node;
+                }
             }
         }
 
-        return $out;
+        return EditorComments::free($out);
+    }
+
+    /**
+     * @param array<string, mixed> $pm
+     * @param string $pointer
+     * @param bool $keepEmpty
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function blockRun(array $pm, string $pointer, bool $keepEmpty = false): array
+    {
+        $type = Kit::str($pm['type'] ?? null);
+        $host = isset($this->mapping['nodes'][$type]);
+        if (!$host && !$keepEmpty && $this->leftEmpty($pm)) {
+            return [];
+        }
+        $held = $this->documentBlocks->count();
+        $node = $this->block($pm, $pointer);
+        if ($node === null || $host) {
+            return $node === null ? [] : [$node];
+        }
+        $carve = Kit::carveOf($pm);
+        $loose = ($carve['$loose'] ?? false) === true;
+        if ($type === 'carveDefinitionList' && !$loose) {
+            $entries = new DefinitionEntries($node);
+            foreach (self::content($pm) as $at => $child) {
+                $entries->add(Kit::str($child['type'] ?? null), $this->blocks([$child], $pointer, $at)[0] ?? null);
+            }
+
+            return $entries->finish();
+        }
+        if (($node['children'] ?? null) === []) {
+            if ($this->documentBlocks->count() > $held && !isset($node['title']) && !isset($node['caption'])) {
+                return [];
+            }
+            if (!$keepEmpty && !$loose && ($carve['$empty'] ?? false) !== true && self::needsContent($type)) {
+                return [];
+            }
+        }
+
+        return [$node];
+    }
+
+    private static function needsContent(string $type): bool
+    {
+        return in_array($type, ['paragraph', 'heading', 'carveFootnote', 'carveDefinitionTerm', 'carveDefinitionDescription'], true);
+    }
+
+    /**
+     * @param array<string, mixed> $pm
+     */
+    private function leftEmpty(array $pm): bool
+    {
+        $carve = Kit::carveOf($pm);
+        $type = Kit::str($pm['type'] ?? null);
+        if (($carve['$loose'] ?? false) === true || isset($this->mapping['nodes'][$type])) {
+            return false;
+        }
+        if ($type === 'text') {
+            return trim(Kit::str($pm['text'] ?? null), " \t") === '' && empty($pm['marks']);
+        }
+
+        return self::needsContent($type) && ($carve['$empty'] ?? false) !== true && !$this->hasContent($pm);
+    }
+
+    /**
+     * @param array<string, mixed> $pm
+     */
+    private function hasContent(array $pm): bool
+    {
+        foreach (self::content($pm) as $child) {
+            if (!$this->leftEmpty($child)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -224,12 +306,12 @@ trait ProseMirrorToCarveBlocks
         }
         $code = array_search($type, Kit::CODE_BLOCKS, true);
         if ($code !== false) {
-            return $this->with(['type' => $code], Kit::treeFields(Kit::carveOf($pm))) + ['value' => $this->textOf($pm)];
+            return EditorComments::codeLike($pm, $code, $this->textOf($pm));
         }
 
         return match ($type) {
             'carveCaptioned' => $this->captioned($pm, $pointer),
-            'carveBlock' => Kit::map(Kit::clean(array_diff_key(Kit::carveOf($pm), ['$index' => true]))),
+            'carveBlock' => Kit::map(Kit::clean(array_diff_key(Kit::carveOf($pm), ['$index' => true, '$explicitHeader' => true]))),
             'codeBlock' => $this->codeBlock($pm),
             'horizontalRule' => $this->with(['type' => 'thematic_break'], Kit::treeFields(Kit::carveOf($pm))),
             'bulletList', 'orderedList', 'taskList' => $this->listNode($pm, $pointer),
@@ -273,7 +355,7 @@ trait ProseMirrorToCarveBlocks
                 $this->mappedBlocks[$pointer] = $node;
             }
 
-            return Kit::map($encoded);
+            return ['$host' => true] + Kit::map($encoded);
         }
         $want = $position === 'block' ? Placement::Block : Placement::Inline;
         if ($entry->as !== $want) {
@@ -370,7 +452,12 @@ trait ProseMirrorToCarveBlocks
     {
         $node = $this->with(['type' => $type], Kit::treeFields(Kit::carveOf($pm)));
 
-        return $node + ['children' => $this->blocks(self::content($pm), $pointer)];
+        if ($type === 'definition_list' && (Kit::carveOf($pm)['$loose'] ?? false) !== true) {
+            return $node;
+        }
+        $children = $this->blocks(self::content($pm), $pointer);
+
+        return $node + ['children' => $type === 'line_block' ? EditorLines::split($children) : $children];
     }
 
     /**
@@ -385,7 +472,7 @@ trait ProseMirrorToCarveBlocks
         $node = isset($content[0]) ? $this->block($content[0], $pointer . '/content/0') : null;
         $caption = $content[1] ?? null;
         // An empty caption the editor made (to fill the wrapper) is no caption.
-        $empty = $caption === null || (Kit::carveOf($caption)['$empty'] ?? null) !== true && !$this->filled($caption);
+        $empty = $caption === null || (Kit::carveOf($caption)['$empty'] ?? null) !== true && !$this->hasContent($caption);
         if ($node !== null && $caption !== null && !$empty) {
             $node['caption'] = $this->block($caption, $pointer . '/content/1');
         }
@@ -401,7 +488,7 @@ trait ProseMirrorToCarveBlocks
     private function codeBlock(array $pm): array
     {
         $carve = Kit::carveOf($pm);
-        $node = $this->with(['type' => 'code_block'], Kit::treeFields($carve));
+        $node = $this->with(['type' => 'code_block'], Kit::treeFields($carve, 'code_block'));
         $text = $this->textOf($pm);
         $node['value'] = $text . ((($carve['$newline'] ?? null) === false || str_ends_with($text, "\n")) ? '' : "\n");
         $language = Kit::map($pm['attrs'] ?? null)['language'] ?? null;
@@ -435,72 +522,41 @@ trait ProseMirrorToCarveBlocks
     {
         [$tree, $owned] = $this->textblocks()[Kit::str($pm['type'] ?? null)];
         $carve = Kit::carveOf($pm);
-        $node = $this->with(['type' => $carve['$type'] ?? $tree], Kit::treeFields($carve));
+        $type = Kit::str($carve['$type'] ?? $tree);
+        $node = $this->with(['type' => $type], Kit::treeFields($carve, $type));
         $attrs = Kit::map($pm['attrs'] ?? null);
         foreach ($owned as $key) {
             if (isset($attrs[$key])) {
                 $node[$key] = $attrs[$key];
             }
         }
-        $node['children'] = $this->inlines(self::content($pm), $pointer);
+        $content = self::content($pm);
+        $loose = ($carve['$loose'] ?? null) === true;
+        $inline = ($carve['$inline'] ?? null) === true || self::loadedInline($content);
+        $children = $this->inlines($content, $pointer, block: !$loose);
+        if ($loose) {
+            $node['$whole'] = true;
+        } else {
+            $kind = $this->cellLine === $pointer ? 'cell_paragraph' : $type;
+            $children = InlineEdits::tidy($children, $kind, $inline, $this->caption);
+        }
+        $node['children'] = $children;
 
-        return $node;
+        return $type === 'paragraph' ? ParagraphRole::apply($node, $this->caption || $inline) : $node;
     }
 
     /**
-     * A paragraph that holds one image or one display math, and no other node but blank text, reads as an image or
-     * math paragraph. The editor edits the content, so the role follows it.
-     *
-     * @param array<mixed> $node
-     *
-     * @return array<mixed>
+     * @param array<int, array<string, mixed>> $content
      */
-    private function withRole(array $node): array
+    private static function loadedInline(array $content): bool
     {
-        unset($node['role']);
-        $kept = [];
-        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
-            $type = is_array($child) ? ($child['type'] ?? '') : '';
-            $value = is_array($child) ? ($child['value'] ?? null) : null;
-            $blank = $type === 'text' && is_string($value) && trim($value, " \t") === '';
-            if (!$blank) {
-                $kept[] = $child;
-            }
-        }
-        $only = $this->roleTarget($kept);
-        $type = $only['type'] ?? null;
-        if ($type === 'image' || ($type === 'math' && ($only['display'] ?? false) === true)) {
-            // The role paragraph's source cannot hold the blank text beside its one image or math.
-            $node = ['type' => 'paragraph', 'role' => $type] + $node;
-            $node['children'] = $kept;
-        }
-
-        return $node;
-    }
-
-    /**
-     * A role target may be followed only by transparent comment lines.
-     *
-     * @param array<mixed> $children
-     *
-     * @return array<mixed>
-     */
-    private function roleTarget(array $children): array
-    {
-        $first = is_array($children[0] ?? null) ? $children[0] : [];
-        $break = false;
-        foreach (array_slice($children, 1) as $follower) {
-            $type = is_array($follower) ? ($follower['type'] ?? null) : null;
-            if ($type === 'soft_break' && !$break) {
-                $break = true;
-            } elseif ($type === 'comment' && $break) {
-                $break = false;
-            } else {
-                return [];
+        foreach ($content as $child) {
+            if ((Kit::carveOf($child)['$inline'] ?? null) === true) {
+                return true;
             }
         }
 
-        return $break ? [] : $first;
+        return false;
     }
 
     /**
@@ -523,13 +579,21 @@ trait ProseMirrorToCarveBlocks
         $offset = 0;
         if (($content[0]['type'] ?? null) === 'carveTitle') {
             $title = $this->inlines(self::content($content[0]), $pointer . '/content/0');
+            $title = EditorLines::spaced($title);
+            if ((Kit::carveOf($content[0])['$loose'] ?? false) !== true) {
+                $title = InlineEdits::separate($title);
+                InlineEdits::trimEnd($title);
+            }
             if ($title !== []) {
                 $node['title'] = $title;
             }
             $content = array_slice($content, 1);
             $offset = 1;
         }
+        $outer = $this->caption;
+        $this->caption = $tree === 'caption';
         $node['children'] = $this->blocks($content, $pointer, $offset);
+        $this->caption = $outer;
 
         return $node;
     }
@@ -568,23 +632,19 @@ trait ProseMirrorToCarveBlocks
     private function listNode(array $pm, string $pointer): ?array
     {
         $fields = Kit::treeFields(Kit::carveOf($pm));
-        // An item with nothing in it is what Enter or a toggle leaves behind, unless it was loaded empty.
-        $items = array_filter(
-            self::content($pm),
-            fn (array $item): bool => (Kit::carveOf($item)['$empty'] ?? null) === true || $this->filled($item),
-        );
-        if ($items === []) {
-            return null;
-        }
         $node = $this->with(['type' => 'list', 'spacing' => 'tight'], $fields);
         $node['marker'] = $this->marker($pm, $fields['marker'] ?? null);
         $children = [];
-        foreach ($items as $at => $item) {
-            $children[] = $this->tag($this->listItem($item, $pointer . '/content/' . $at), $pointer . '/content/' . $at);
+        foreach (self::content($pm) as $at => $item) {
+            $path = $pointer . '/content/' . $at;
+            $child = $this->listItem($item, $path);
+            if ($child['children'] !== [] || (Kit::carveOf($item)['$empty'] ?? false) === true) {
+                $children[] = $this->tag($child, $path);
+            }
         }
         $node['children'] = $children;
 
-        return $node;
+        return $children === [] ? null : $node;
     }
 
     /**

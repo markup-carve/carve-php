@@ -9,6 +9,14 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ## [Unreleased]
 
+### Fixes
+
+- `ProseMirrorToCarve` writes the documents ordinary Tiptap edits produce, as the JavaScript kit does. A quote around a footnote, an emptied heading, code over a quoted word or a space at the start of a paragraph used to throw `CarveWriteError`.
+- Text joined behind a line comment stays visible instead of becoming part of the comment.
+- A table cell that spans rows past the header, or rows and columns at once, leaves empty cells below it. The cells beside it used to move one column to the left.
+- Links keep their destination when an edit removes the definition.
+- A document that was loaded and saved without an edit keeps its tree, also where Carve has no exact source for it.
+
 ## [0.2.2] - 2026-12-14
 
 ### Fixes
