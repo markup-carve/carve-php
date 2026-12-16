@@ -46,7 +46,9 @@ trait BlocksRules3
     {
         $lines = explode("\n", rtrim($text, "\n"));
         $line = ltrim(array_shift($lines), " \t");
-        $n = strlen($line);
+        // C2-B-010: the writer supplies LF, so one final CR becomes part of the line ending.
+        $endsInCr = str_ends_with($line, "\r");
+        $n = strlen($line) - (int)$endsInCr;
         if ($n === 0) {
             return null;
         }
@@ -61,11 +63,15 @@ trait BlocksRules3
             LineShapes::isDisplayMath($line, 0, $n) => 'math',
             default => null,
         };
+        if ($role === null) {
+            return null;
+        }
         $read = $this->w->read;
         // A break, or text of only spaces and tabs, is no child of a one-line paragraph on read-back.
         $children = [];
-        foreach ($read->childList($node) as $child) {
-            if (!$this->vanishes($child)) {
+        $inlines = $read->childList($node);
+        foreach ($inlines as $index => $child) {
+            if (!$this->vanishes($child, $endsInCr, $inlines[$index + 1] ?? null)) {
                 $children[] = $child;
             }
         }
@@ -76,19 +82,27 @@ trait BlocksRules3
             }
         }
 
-        return ($only instanceof AstNode) && $role !== null
-            && $read->is($only, NodeType::from($role)) ? $role : null;
+        return $only instanceof AstNode && $read->is($only, NodeType::from($role)) ? $role : null;
     }
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node $child
+     * @param bool $endsInCr
+     * @param \MarkupCarve\Carve\Ast\Node|null $next
      *
      * @return bool
      */
-    private function vanishes(AstNode $child): bool
+    private function vanishes(AstNode $child, bool $endsInCr, ?AstNode $next): bool
     {
-        return $child instanceof SoftBreak || $child instanceof HardBreak
-            || ($child instanceof ReadonlyText && trim($child->value, " \t") === '');
+        if (!$child instanceof ReadonlyText) {
+            return $child instanceof SoftBreak || $child instanceof HardBreak;
+        }
+        $value = rtrim($child->value, " \t");
+        if ($endsInCr && ($next === null || $next instanceof SoftBreak) && str_ends_with($value, "\r")) {
+            $value = substr($value, 0, -1);
+        }
+
+        return trim($value, " \t") === '';
     }
 
     /**

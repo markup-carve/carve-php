@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Caption;
@@ -212,27 +213,35 @@ final class TypedFigures
      */
     public function bareReadsBack(Paragraph|IncludeNode $node, ?BlockContent $next = null): bool
     {
-        if ($node instanceof IncludeNode) {
-            return !($next instanceof Paragraph && $next->caption === null
-                && $next->role === ParagraphRole::Image && $this->blockImage($next));
-        }
         if ($next instanceof Paragraph && $next->caption === null && $next->role === ParagraphRole::Image && $this->blockImage($next)) {
             return false;
         }
-        $image = false;
-        foreach ($node->children as $kid) {
+        if ($node instanceof IncludeNode) {
+            return true;
+        }
+        // Preserve the profile fallback of a degraded block image (C2-H-020, C2-H-165).
+        if ($node->role === ParagraphRole::Image) {
+            return preg_match('/^(?:\s|<img\b[^>]*>|<!--.*?-->)*$/s', $this->inline->inlines($node->children)) !== 1;
+        }
+        $kids = $this->inline->dropCommentLineBreaks($node->children, false, $this->inline->profile);
+        $image = null;
+        foreach ($kids as $kid) {
             if ($kid instanceof Image) {
-                $image = true;
-            } elseif (
-                !$kid instanceof SoftBreak && !$kid instanceof Comment && !($kid instanceof Text && trim($kid->value, " \t\n") === '')
-            ) {
+                if ($this->inline->resolution->destination($kid) === null) {
+                    return true;
+                }
+                $image = $kid;
+            } elseif (!$this->imageRunSpace($kid)) {
                 return true;
             }
         }
-        if (!$image) {
-            return true;
-        }
 
-        return preg_match('/^(?:\s|<img\b[^>]*>|<!--.*?-->)*$/s', $this->inline->inlines($node->children)) !== 1;
+        return $image === null || $this->inline->profile?->allowsInline($image) === false;
+    }
+
+    private function imageRunSpace(InlineContent $kid): bool
+    {
+        return $kid instanceof Comment || ($kid instanceof SoftBreak && trim($this->inline->softBreak) === '')
+            || ($kid instanceof Text && trim($kid->value, " \t\n\f\r") === '');
     }
 }
