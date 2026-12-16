@@ -87,7 +87,7 @@ final class NodeRulesA
             return;
         }
         if ($node instanceof CodeBlock && !isset($c->options['payload'])) {
-            $range = $c->codeBodyRange($range[0], $range[1]);
+            $range = $c->codeBodyRange($node, $range[0], $range[1]);
             if ($range === null) {
                 return;
             }

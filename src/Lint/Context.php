@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -329,29 +330,28 @@ final class Context
      *
      * @return array{int, int}|null
      */
-    public function codeBodyRange(int $start, int $end): ?array
+    public function codeBodyRange(CodeBlock $node, int $start, int $end): ?array
     {
         $span = substr($this->source, $start, $end - $start);
-        if (!preg_match('/^[> \t]*(`{3,})[^\n]*\n/m', $span, $match, PREG_OFFSET_CAPTURE)) {
+        if (!preg_match('/^[> \t]*`{3,}[^\n]*\n/m', $span, $match, PREG_OFFSET_CAPTURE)) {
             return null;
         }
         $from = $start + $match[0][1] + strlen($match[0][0]);
-        $width = strlen($match[1][0]);
-        $first = $this->lineOf($from) - 1;
-        $opener = $this->lineStarts[$first - 1];
-        $depth = substr_count($this->source, '>', $opener, $start + $match[1][1] - $opener);
-        for ($i = $first; isset($this->lines[$i]); $i++) {
+        $caption = $node->caption?->pos;
+        if ($caption === null) {
+            return [$from, $end];
+        }
+
+        // Only comment lines can intervene between the closing fence and its caption (C2-B-146).
+        $before = $this->lineOf(min($end, $caption->startOffset)) - 2;
+        for ($i = $before; $i >= 0 && $this->lines[$i]->start >= $from; $i--) {
             $line = $this->lines[$i];
-            if ($line->start >= $end) {
-                break;
-            }
-            $bare = rtrim(ltrim($line->text, " \t>"), " \t");
-            if (strlen($bare) >= $width && strspn($bare, '`') === strlen($bare) && substr_count($line->text, '>') === $depth) {
+            if (preg_match('/^[> \t]*`{3,}[ \t]*$/D', $line->text)) {
                 return [$from, $line->start];
             }
         }
 
-        return [$from, $end];
+        return [$from, $caption->startOffset];
     }
 
     /**

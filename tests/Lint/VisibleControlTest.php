@@ -88,6 +88,13 @@ final class VisibleControlTest extends TestCase
         $this->assertSame([[5, 8]], $this->ranges($source));
     }
 
+    public function testTaskMarkerIsNotAQuotePrefix(): void
+    {
+        $source = "- [>] ```\n  > ```\n  x\u{2066}more text\n  ```\n";
+        $this->assertSame([[21, 24]], $this->ranges($source));
+        $this->assertSame([], $this->ranges("- [>] ```\n  ```\n  %% \u{2066}\n  ^ cap\n"));
+    }
+
     /**
      * @return list<array{int, int}>
      */
