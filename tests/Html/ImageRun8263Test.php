@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Option\RenderProfile;
+use MarkupCarve\Carve\Option\SoftBreak;
+use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\TestCase;
 
 final class ImageRun8263Test extends TestCase
@@ -32,5 +35,20 @@ final class ImageRun8263Test extends TestCase
             self::assertCount(1, $result->diagnostics);
             self::assertSame('destination-denied', $result->diagnostics[0]->code->value);
         }
+    }
+
+    public function testCommentLinesSuppressBreaksBeforeClassifyingImages(): void
+    {
+        $options = new Options(softBreak: SoftBreak::Br);
+        self::assertStringContainsString('<li><p><img', Carve::render("- ![]()![]()\n  %% foo", $options));
+        self::assertStringNotContainsString('<p>', Carve::render("- ![]()\n  ![]()", $options));
+    }
+
+    public function testProfileFallbackReportsEachInlineImageOnce(): void
+    {
+        $options = new Options(profile: RenderProfile::Minimal);
+        $result = Carve::renderWithDiagnostics("- ![a](u)\r", $options);
+        self::assertCount(1, $result->diagnostics);
+        self::assertSame('profile-construct-degraded', $result->diagnostics[0]->code->value);
     }
 }

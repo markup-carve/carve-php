@@ -219,19 +219,27 @@ final class TypedFigures
         if ($node instanceof IncludeNode) {
             return true;
         }
-        $image = false;
-        foreach ($node->children as $kid) {
+        // Preserve the profile fallback of a degraded block image (C2-H-020, C2-H-165).
+        if ($node->role === ParagraphRole::Image) {
+            return preg_match('/^(?:\s|<img\b[^>]*>|<!--.*?-->)*$/s', $this->inline->inlines($node->children)) !== 1;
+        }
+        $kids = $node->children;
+        if (str_starts_with($this->inline->softBreak, '<')) {
+            $kids = $this->inline->dropCommentLineBreaks($kids, false, $this->inline->profile);
+        }
+        $image = null;
+        foreach ($kids as $kid) {
             if ($kid instanceof Image) {
-                if ($this->inline->profile?->allowsInline($kid) === false || $this->inline->resolution->destination($kid) === null) {
+                if ($this->inline->resolution->destination($kid) === null) {
                     return true;
                 }
-                $image = true;
+                $image = $kid;
             } elseif (!$this->imageRunSpace($kid)) {
                 return true;
             }
         }
 
-        return !$image;
+        return $image === null || $this->inline->profile?->allowsInline($image) === false;
     }
 
     private function imageRunSpace(InlineContent $kid): bool
