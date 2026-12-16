@@ -133,6 +133,33 @@ final class LinkTail
     }
 
     /**
+     * C2-W-138 measures the authored destination before C2-I-013 removes escapes.
+     *
+     * @return array{0: int, 1: int}|null
+     */
+    public function destinationSpan(string $url): ?array
+    {
+        if ($this->match === null) {
+            $this->index();
+        }
+        $from = 0;
+        while (($mark = strpos($this->t, '](', $from)) !== false) {
+            $open = $mark + 1;
+            $from = $open + 1;
+            $end = $this->openAtEnd[$open] ?? $this->match[$open] ?? -1;
+            if ($end < $from || $end - $from > 2 * strlen($url)) {
+                continue;
+            }
+            $value = $this->destination($from, $end);
+            if ($value === $url || str_replace('\\|', '|', $value) === $url) {
+                return [$from, $end];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * C2-I-013: a destination reads only the escaped parenthesis and the escaped backslash.
      *
      * @param int $from

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
+use MarkupCarve\Carve\Inline\LinkTail;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Snippet\Placement;
 
@@ -58,13 +59,28 @@ final class RenderLossRange
             }
         } elseif ($entry['code'] === 'destination-denied') {
             $url = $node->f[$node->kind === NodeType::Image ? 'src' : 'href'] ?? null;
-            $at = is_string($url) ? strpos($source, $url, $start) : false;
-            if ($at !== false && $at < $end) {
-                $start = $at;
-                $end = $at + strlen($url);
+            if (is_string($url)) {
+                return $this->destinationRange($source, $url, $start, $end);
             }
         }
 
         return [$start, $end];
+    }
+
+    /**
+     * @return array{0: int, 1: int}
+     */
+    public function destinationRange(string $source, string $url, int $start, int $end): array
+    {
+        $raw = substr($source, $start, $end - $start);
+        if (str_contains($raw, '](')) {
+            $span = (new LinkTail($raw, strlen($raw)))->destinationSpan($url);
+            if ($span !== null) {
+                return [$start + $span[0], $start + $span[1]];
+            }
+        }
+        $at = strpos($raw, $url);
+
+        return $at === false ? [$start, $end] : [$start + $at, $start + $at + strlen($url)];
     }
 }

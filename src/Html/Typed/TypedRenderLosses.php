@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Diagnostics\TypedNodePaths;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Html\RenderLoss;
+use MarkupCarve\Carve\Html\RenderLossRange;
 
 /**
  * The render-loss entries of a render of readonly nodes (C2-H-132, C2-A-173): each loss with the path, range and
@@ -149,9 +150,7 @@ final class TypedRenderLosses
      */
     private function destinationRange(string $source, ?string $url, int $start, int $end): array
     {
-        $at = $url === null ? false : strpos($source, $url, $start);
-
-        return $at === false || $at >= $end ? [$start, $end] : [$at, $at + strlen((string)$url)];
+        return $url === null ? [$start, $end] : (new RenderLossRange())->destinationRange($source, $url, $start, $end);
     }
 
     private function destinationOf(?Node $node): ?string
