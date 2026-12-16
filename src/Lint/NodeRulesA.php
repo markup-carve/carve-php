@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\Strike;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * The node rules of carve-js `lint/structure.ts`, first half.
@@ -77,7 +78,8 @@ final class NodeRulesA
         if (!($node instanceof Text || $node instanceof Code || $node instanceof CodeBlock || $node instanceof Math)) {
             return;
         }
-        if (str_contains($path, '/title/')) {
+        $title = strpos($path, '/title/');
+        if ($title !== false && ($c->nodeTypes[substr($path, 0, $title)] ?? null) === NodeType::CodeBlock->value) {
             return;
         }
         $range = Support::bounds($node);
@@ -91,7 +93,7 @@ final class NodeRulesA
                 return;
             }
             $range[0] += $feed + 1;
-            $text = substr($text, $feed + 1, strlen($node->value));
+            $text = substr($text, $feed + 1);
         }
         if (preg_match_all('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $text, $matches, PREG_OFFSET_CAPTURE) < 1) {
             return;
