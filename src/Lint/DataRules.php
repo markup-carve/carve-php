@@ -1570,6 +1570,7 @@ final class DataRules
 
                 return;
             case 'opener_text':
+                assert(is_int($record->opener_start));
                 $record->opener_text = $layout->openerText($record->opener_start);
 
                 return;
