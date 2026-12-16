@@ -27,4 +27,11 @@ final class ParagraphRole8261Test extends TestCase
         self::assertSame(['/children/0/children/1/value'], array_column($result->diagnostics, 'path'));
         self::assertSame([], Carve::formatWithDiagnostics("![]()\r\n")->diagnostics);
     }
+
+    public function testCommentLinesKeepTheFirstLineRole(): void
+    {
+        $result = Carve::formatWithDiagnostics("![]()\r \n%% x\n");
+        self::assertSame("![]()\r\n%% x\n", $result->source);
+        self::assertSame(['/children/0', '/children/0/children/1/value'], array_column($result->diagnostics, 'path'));
+    }
 }

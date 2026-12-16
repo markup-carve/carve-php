@@ -63,12 +63,15 @@ trait BlocksRules3
             LineShapes::isDisplayMath($line, 0, $n) => 'math',
             default => null,
         };
+        if ($role === null) {
+            return null;
+        }
         $read = $this->w->read;
         // A break, or text of only spaces and tabs, is no child of a one-line paragraph on read-back.
         $children = [];
         $inlines = $read->childList($node);
         foreach ($inlines as $index => $child) {
-            if (!$this->vanishes($child, $endsInCr && $index === array_key_last($inlines))) {
+            if (!$this->vanishes($child, $endsInCr, $inlines[$index + 1] ?? null)) {
                 $children[] = $child;
             }
         }
@@ -79,22 +82,25 @@ trait BlocksRules3
             }
         }
 
-        return ($only instanceof AstNode) && $role !== null
-            && $read->is($only, NodeType::from($role)) ? $role : null;
+        return $only instanceof AstNode && $read->is($only, NodeType::from($role)) ? $role : null;
     }
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node $child
      * @param bool $endsInCr
+     * @param \MarkupCarve\Carve\Ast\Node|null $next
      *
      * @return bool
      */
-    private function vanishes(AstNode $child, bool $endsInCr): bool
+    private function vanishes(AstNode $child, bool $endsInCr, ?AstNode $next): bool
     {
         if (!$child instanceof ReadonlyText) {
             return $child instanceof SoftBreak || $child instanceof HardBreak;
         }
-        $value = $endsInCr && str_ends_with($child->value, "\r") ? substr($child->value, 0, -1) : $child->value;
+        $value = $child->value;
+        if ($endsInCr && ($next === null || $next instanceof SoftBreak) && str_ends_with($value, "\r")) {
+            $value = substr($value, 0, -1);
+        }
 
         return trim($value, " \t") === '';
     }
