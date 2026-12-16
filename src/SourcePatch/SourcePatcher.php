@@ -66,12 +66,12 @@ final class SourcePatcher
             }
             $patch = $this->patch($snapshot->source, $target, $edits);
             $applied = $this->applier->apply($snapshot->source, $patch);
-            $readback = $this->encoded(Carve::parseWithLayout($applied, $options)->tree);
-            $actual = $this->identity->carried($base, $readback);
+            $readback = Carve::parseWithLayout($applied, $options);
+            $actual = $this->identity->carried($base, $this->encoded($readback->tree));
             if (TreeEquality::equal($actual, $targetTree)) {
                 return $this->ready($patch);
             }
-        } while ($planner->retry($actual));
+        } while ($planner->retry($actual, $readback->layout));
 
         return $this->refused('source edit does not read back as the target tree');
     }

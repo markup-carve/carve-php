@@ -78,6 +78,28 @@ final class SourcePatchTableTest extends TestCase
         $this->assertStringEndsWith("\n\n|m|n|\n| o | |\n|q|r|\n", $applied);
     }
 
+    public function testRetriesKeepHostIdsAcrossASplit(): void
+    {
+        $source = "|a|b|\n|c|d|\n|k|l|\n\n|e|f|\n|g|h|\n|i|j|\n";
+        $desired = str_replace(['d', 'h'], ['', '\\\\'], $source);
+        $applied = $this->patch($source, $desired, true);
+        $this->assertStringStartsWith("|a|b|\n| c | |\n|k|l|\n\n", $applied);
+    }
+
+    public function testKeepVerifiedRowsBetweenSplitBlocks(): void
+    {
+        $source = "|a|b|\n|c|d|\n|k|l|\n\n|e|f|\n|g|h|\n|i|j|\n\n|m|n|\n|o|p|\n|q|r|\n";
+        $desired = str_replace(['d', 'h', 'p'], ['\\\\', '', '\\\\'], $source);
+        $this->assertStringContainsString("\n\n|e|f|\n| g | |\n|i|j|\n\n", $this->patch($source, $desired));
+    }
+
+    public function testLastRowKeepsItsInlineCommentOnce(): void
+    {
+        $source = "|a|b|\n|c|d| %% note\n+ more | words |\n";
+        $desired = str_replace('d|', '*z*|', $source);
+        $this->assertSame("|a|b|\n| c more | *z* words | %% note\n+ |\n", $this->patch($source, $desired));
+    }
+
     public function testContinuedRowKeepsInterveningComments(): void
     {
         foreach (["\n%% note", ' %% note', "\n%% first\n%% second"] as $comment) {
@@ -91,11 +113,7 @@ final class SourcePatchTableTest extends TestCase
     {
         $source = "|a\\!|b|\n|c|d|\n|e|f|\n";
         $desired = str_replace('f', 'z', $source);
-        $parsed = Carve::parseWithLayout($source);
-        $snapshot = new SourceSnapshot($source, $this->identified($parsed->tree), $parsed->layout);
-        $result = Carve::createSourcePatch($snapshot, $this->identified(Carve::parse($desired)));
-        $this->assertNotNull($result->patch);
-        $this->assertSame($desired, Carve::applySourcePatch($source, $result->patch));
+        $this->assertSame($desired, $this->patch($source, $desired, true));
     }
 
     private function identified(Document $tree): Document
@@ -105,11 +123,13 @@ final class SourcePatchTableTest extends TestCase
         return Carve::applyPatch($tree, [new PatchOperation(PatchOp::Add, $path, new PatchValue('"first"'))]);
     }
 
-    private function patch(string $source, string $desired): string
+    private function patch(string $source, string $desired, bool $identified = false): string
     {
         $parsed = Carve::parseWithLayout($source);
-        $snapshot = new SourceSnapshot($source, $parsed->tree, $parsed->layout);
-        $result = Carve::createSourcePatch($snapshot, Carve::parse($desired));
+        $tree = $identified ? $this->identified($parsed->tree) : $parsed->tree;
+        $target = Carve::parse($desired);
+        $snapshot = new SourceSnapshot($source, $tree, $parsed->layout);
+        $result = Carve::createSourcePatch($snapshot, $identified ? $this->identified($target) : $target);
         $this->assertNotNull($result->patch);
 
         return Carve::applySourcePatch($source, $result->patch);

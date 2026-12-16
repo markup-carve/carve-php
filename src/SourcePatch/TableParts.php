@@ -38,6 +38,11 @@ final class TableParts
      */
     private array $comments = [];
 
+    /**
+     * @var array<int, int> Offset of the first enclosed comment relative to its row.
+     */
+    private array $commentOffsets = [];
+
     private readonly NodeWalker $walker;
 
     public function __construct(private readonly Document $tree, private readonly string $bytes = '', ?Layout $layout = null)
@@ -60,6 +65,7 @@ final class TableParts
     {
         $this->parts = [];
         $this->comments = [];
+        $this->commentOffsets = [];
         $block = $this->tree->children[$index] ?? null;
         if ($block instanceof Node) {
             $this->collect($block, $level, false);
@@ -101,6 +107,7 @@ final class TableParts
                 $start--;
             }
         }
+        $this->commentOffsets[$index] ??= $start - $range[0];
         $this->comments[$index] = ($this->comments[$index] ?? '') . substr($this->bytes, $start, $end - $start);
     }
 
@@ -127,6 +134,22 @@ final class TableParts
         $range = $this->range($node);
 
         return $range === null ? null : substr($this->bytes, $range[0], $range[1] - $range[0]);
+    }
+
+    private function withComments(int $at, string $replacement, self $target): string
+    {
+        $original = $this->comments[$at] ?? '';
+        if (!isset($target->comments[$at])) {
+            return $replacement . $original;
+        }
+        // The writer can enclose comments in a final row by adding a continuation after them.
+        $offset = $target->commentOffsets[$at];
+        $length = strlen($target->comments[$at]);
+        if ($original === '' || substr($replacement, $offset, $length) !== $target->comments[$at]) {
+            return $replacement;
+        }
+
+        return substr_replace($replacement, $original, $offset, $length);
     }
 
     /**
@@ -175,7 +198,9 @@ final class TableParts
             if ($range === null || $range[0] < $end || $replacement === null) {
                 return null;
             }
-            $replacement .= $this->comments[$at] ?? '';
+            if ($node instanceof TableRow) {
+                $replacement = $this->withComments($at, $replacement, $target);
+            }
             [$start, $end] = $range;
             $edit = $units->narrow(substr($this->bytes, $start, $end - $start), $replacement, $start);
             if ($edit !== null) {

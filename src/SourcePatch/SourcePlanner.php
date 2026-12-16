@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutErrorReason;
 use MarkupCarve\Carve\Layout\LineEndings;
 use MarkupCarve\Carve\LayoutResult;
@@ -109,48 +110,40 @@ final class SourcePlanner
      * Keep successful edits while expanding only the blocks that failed readback.
      *
      * @param array<array-key, Json> $actual
+     * @param \MarkupCarve\Carve\Layout\Layout $layout
      */
-    public function retry(array $actual): bool
+    public function retry(array $actual, Layout $layout): bool
     {
         if (!$this->next) {
             return false;
         }
         $children = $this->children($actual);
-        if (count($children) === count($this->targetChildren)) {
-            foreach (array_keys($this->next) as $index) {
-                if (TreeEquality::equal($children[$index], $this->targetChildren[$index])) {
+        $starts = [];
+        foreach ($layout->nodes as $entry) {
+            if ($entry->startOffset !== null && preg_match('~^/children/([0-9]+)$~D', $entry->path, $match)) {
+                $starts[$entry->startOffset] = (int)$match[1];
+            }
+        }
+
+        // Splits and joins change child indices. Earlier edits shift each later block's byte offset.
+        $shift = 0;
+        foreach ($this->targetChildren as $index => $target) {
+            $edits = $this->plans[$index];
+            if (isset($this->next[$index])) {
+                $start = $this->ranges['/children/' . $index][0] ?? null;
+                $at = $start === null ? null : $starts[$start + $shift] ?? null;
+                if ($at !== null && isset($children[$at]) && $this->identity->sameWithout($children[$at], $target)) {
                     unset($this->next[$index]);
+                } else {
+                    unset($this->plans[$index]);
                 }
             }
-        } else {
-            $this->retainEnds($children);
-        }
-        foreach (array_keys($this->next) as $index) {
-            unset($this->plans[$index]);
+            foreach ($edits as $edit) {
+                $shift += strlen($edit->replacement) - ($edit->endOffset - $edit->startOffset);
+            }
         }
 
         return $this->next !== [];
-    }
-
-    /**
-     * A tentative edit can split or join blocks. Match from both ends until the indices become ambiguous.
-     *
-     * @param array<int, array<array-key, Json>> $children
-     */
-    private function retainEnds(array $children): void
-    {
-        $first = 0;
-        $actual = count($children) - 1;
-        $target = count($this->targetChildren) - 1;
-        while ($first <= min($actual, $target) && TreeEquality::equal($children[$first], $this->targetChildren[$first])) {
-            unset($this->next[$first]);
-            $first++;
-        }
-        while ($actual >= $first && $target >= $first && TreeEquality::equal($children[$actual], $this->targetChildren[$target])) {
-            unset($this->next[$target]);
-            $actual--;
-            $target--;
-        }
     }
 
     /**
