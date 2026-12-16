@@ -21,6 +21,12 @@ final class VisibleControlTest extends TestCase
         $this->assertSame([[21, 24], [29, 32]], $this->ranges($source));
     }
 
+    public function testOnlyBodyAndVisibleCaptionTextAreReported(): void
+    {
+        $source = "{#id}\n```js \"a\u{2066}\"\nx\u{2067}\n```\n%% y\u{2068}\n^ cap\u{2069}\n";
+        $this->assertSame([[20, 23], [41, 44]], $this->ranges($source));
+    }
+
     /**
      * @return list<array{int, int}>
      */

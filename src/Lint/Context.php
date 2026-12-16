@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -321,5 +322,28 @@ final class Context
         }
 
         return $this->rawRefsBySpan[$start . ':' . $end] ?? null;
+    }
+
+    /**
+     * The block span includes attributes and captions. The parser appends one newline per code line,
+     * even if the last line has no terminator. Count those lines to retain source prefixes and CRLF.
+     *
+     * @return array{int, int}|null
+     */
+    public function codeBodyRange(CodeBlock $node, int $start, int $end): ?array
+    {
+        $lines = substr_count($node->value, "\n");
+        if ($lines === 0) {
+            return null;
+        }
+        $span = substr($this->source, $start, $end - $start);
+        if (!preg_match('/^[> \t]*```/m', $span, $match, PREG_OFFSET_CAPTURE)) {
+            return null;
+        }
+        $first = $this->lineOf($start + $match[0][1]);
+        $from = $this->lineStarts[$first] ?? $end;
+        $to = $this->lineStarts[$first + $lines] ?? $end;
+
+        return [$from, min($to, $end)];
     }
 }

@@ -86,15 +86,13 @@ final class NodeRulesA
         if ($range === null) {
             return;
         }
-        $text = substr($c->source, $range[0], $range[1] - $range[0]);
         if ($node instanceof CodeBlock && !isset($c->options['payload'])) {
-            $feed = strpos($text, "\n");
-            if ($feed === false) {
+            $range = $c->codeBodyRange($node, $range[0], $range[1]);
+            if ($range === null) {
                 return;
             }
-            $range[0] += $feed + 1;
-            $text = substr($text, $feed + 1);
         }
+        $text = substr($c->source, $range[0], $range[1] - $range[0]);
         if (preg_match_all('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $text, $matches, PREG_OFFSET_CAPTURE) < 1) {
             return;
         }
