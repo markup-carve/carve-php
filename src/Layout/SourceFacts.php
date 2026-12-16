@@ -61,7 +61,7 @@ final class SourceFacts
         NodeType::Heading->value => '/\G[\#=]+/',
         NodeType::DefinitionTerm->value => '/\G::/',
         NodeType::DefinitionDescription->value => '/\G:/',
-        NodeType::ListItem->value => '/\G(?:[-*+]|[0-9A-Za-z]+[.)])/',
+        NodeType::ListItem->value => '/\G(?:[-*+.]|[0-9A-Za-z]+[.)])/',
         NodeType::Footnote->value => self::DEFINITION_MARKER,
         NodeType::LinkReferenceDefinition->value => self::DEFINITION_MARKER,
         NodeType::AbbreviationDef->value => '/\G\*\[[^\]\n]+\]:/',
