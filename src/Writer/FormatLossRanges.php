@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 use Closure;
 use MarkupCarve\Carve\Ast\EditorTreeMap;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
@@ -24,7 +26,7 @@ final class FormatLossRanges
      */
     private array $wanted = [];
 
-    public function __construct(private readonly NodeRead $read)
+    public function __construct(private readonly NodeRead $read, private readonly string $source)
     {
     }
 
@@ -69,7 +71,11 @@ final class FormatLossRanges
         $at = 0;
         EditorTreeMap::visit($tree, function (Node $node, string $path) use (&$at): void {
             if (array_key_exists($path, $this->wanted)) {
-                $this->wanted[$path] = $this->range($node, $at);
+                $range = $this->range($node, $at);
+                $this->wanted[$path] = $range;
+                if ($range !== null && $node instanceof LinkReferenceDefinition && array_key_exists($path . '/href', $this->wanted)) {
+                    $this->wanted[$path . '/href'] = $this->destination($range);
+                }
             }
             $at += 8;
         });
@@ -88,6 +94,27 @@ final class FormatLossRanges
         assert(is_array($pair) && is_int($pair['start']) && is_int($pair['end']));
 
         return $pair['start'] > $pair['end'] ? null : new ByteRange($pair['start'], $pair['end']);
+    }
+
+    /**
+     * The definition may start with attribute lines. Follow the label and the raw token as LineShapes::linkDef()
+     * does, since decoding escapes can shorten the destination and a label can itself contain a closing bracket.
+     */
+    private function destination(ByteRange $range): ?ByteRange
+    {
+        $at = $range->startOffset;
+        $end = $range->endOffset;
+        while ($at < $end && $this->source[$at] !== '[') {
+            $at += strcspn($this->source, "\n", $at, $end - $at) + 1;
+        }
+        $close = LineShapes::labelEnd($this->source, $at + 1, $end);
+        if ($close < 0 || $close + 2 >= $end) {
+            return null;
+        }
+        $start = $close + 2;
+        $start += strspn($this->source, ' ', $start, $end - $start);
+
+        return new ByteRange($start, $start + strcspn($this->source, " \t\n", $start, $end - $start));
     }
 
     private function located(Diagnostic $entry): Diagnostic

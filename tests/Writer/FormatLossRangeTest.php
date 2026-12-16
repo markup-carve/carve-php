@@ -49,4 +49,14 @@ final class FormatLossRangeTest extends TestCase
         self::assertSame(['field-unspellable'], $result->codes());
         self::assertEquals(new ByteRange(strlen($prefix), strlen($prefix) + 2), $result->diagnostics[0]->range);
     }
+
+    public function testDefinitionLossCoversOnlyTheAuthoredDestination(): void
+    {
+        foreach (['[k]: ' => "u\r", "{.x}\n[a\\]b]:   " => "猫\\)b\r"] as $prefix => $destination) {
+            $result = Carve::formatWithDiagnostics($prefix . $destination);
+            self::assertSame(['field-unspellable'], $result->codes());
+            self::assertSame('/children/0/href', $result->diagnostics[0]->path);
+            self::assertEquals(new ByteRange(strlen($prefix), strlen($prefix . $destination)), $result->diagnostics[0]->range);
+        }
+    }
 }

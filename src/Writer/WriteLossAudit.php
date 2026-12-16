@@ -209,7 +209,7 @@ trait WriteLossAudit
         // Sharing removes positions. An extension parse cannot be repeated without replaying its claims.
         $shared = new SharedDocument();
         $tree = $parsed->tree;
-        $ranges = new FormatLossRanges($this->nodeRead);
+        $ranges = new FormatLossRanges($this->nodeRead, $source);
         if ($shared->pays($source)) {
             if (isset($options['extensions'])) {
                 $ranges->remember($tree);
