@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\SourcePatch;
 
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Layout\LayoutErrorReason;
+use MarkupCarve\Carve\Layout\LineEndings;
+use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Writer\CarveWriteError;
 use MarkupCarve\Carve\Writer\Writer;
@@ -36,12 +39,26 @@ final class SourcePlanner
      */
     private readonly array $targetChildren;
 
+    private readonly TableParts $sourceParts;
+
+    private readonly TableParts $targetParts;
+
+    /**
+     * @var array<int, list<\MarkupCarve\Carve\SourcePatch\SourceEdit>>
+     */
+    private array $plans = [];
+
+    /**
+     * @var array<int, \MarkupCarve\Carve\SourcePatch\SourceIsland> The next larger range to try for each table edit.
+     */
+    private array $next = [];
+
     /**
      * @param string $bytes
      * @param array<array-key, Json> $base The encoded snapshot tree.
      * @param array<array-key, Json> $target The encoded target tree.
      * @param \MarkupCarve\Carve\Ast\Node\Document $targetTree The target tree `$target` encodes.
-     * @param array<string, Json> $layout
+     * @param \MarkupCarve\Carve\LayoutResult $parsed
      * @param \MarkupCarve\Carve\Options $options `extensions` for the writer.
      * @param \MarkupCarve\Carve\SourcePatch\TreeIdentity $identity
      * @param \MarkupCarve\Carve\SourcePatch\Utf8Units $units
@@ -52,20 +69,19 @@ final class SourcePlanner
         private readonly array $base,
         private readonly array $target,
         private readonly Document $targetTree,
-        private readonly array $layout,
+        private readonly LayoutResult $parsed,
         private readonly Options $options,
         private readonly TreeIdentity $identity,
         private readonly Utf8Units $units,
         private readonly NodeSlots $slots = new NodeSlots(),
     ) {
-        foreach (is_array($layout['nodes'] ?? null) ? $layout['nodes'] : [] as $entry) {
-            if (
-                is_array($entry) && is_string($entry['path'] ?? null)
-                && is_int($entry['startOffset'] ?? null) && is_int($entry['endOffset'] ?? null)
-            ) {
-                $this->ranges[$entry['path']] = [$entry['startOffset'], $entry['endOffset']];
+        foreach ($parsed->layout->nodes as $entry) {
+            if ($entry->startOffset !== null && $entry->endOffset !== null) {
+                $this->ranges[$entry->path] = [$entry->startOffset, $entry->endOffset];
             }
         }
+        $this->sourceParts = new TableParts($parsed->tree, $bytes, $parsed->layout);
+        $this->targetParts = new TableParts($targetTree);
         $this->baseChildren = $this->children($base);
         $this->targetChildren = $this->children($target);
     }
@@ -80,16 +96,87 @@ final class SourcePlanner
         }
         $edits = [];
         foreach (array_keys($this->targetChildren) as $index) {
-            if ($this->same($index, $index)) {
-                continue;
-            }
-            $edit = $this->blockEdit($index);
-            if ($edit !== null) {
+            $this->plans[$index] ??= $this->plan($index);
+            foreach ($this->plans[$index] as $edit) {
                 $edits[] = $edit;
             }
         }
 
         return $edits;
+    }
+
+    /**
+     * Keep successful edits while expanding only the blocks that failed readback.
+     *
+     * @param array<array-key, Json> $actual
+     */
+    public function retry(array $actual): bool
+    {
+        if (!$this->next) {
+            return false;
+        }
+        $children = $this->children($actual);
+        $aligned = count($children) === count($this->targetChildren);
+        foreach (array_keys($this->next) as $index) {
+            if ($aligned && TreeEquality::equal($children[$index], $this->targetChildren[$index])) {
+                unset($this->next[$index]);
+            } else {
+                unset($this->plans[$index]);
+            }
+        }
+
+        return $this->next !== [];
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\SourcePatch\SourceEdit>
+     */
+    private function plan(int $index): array
+    {
+        $level = $this->next[$index] ?? SourceIsland::Text;
+        if ($level === SourceIsland::Text && $this->same($index, $index)) {
+            return [];
+        }
+        if ($level === SourceIsland::Text) {
+            $edits = $this->tableEdits($index, SourceIsland::Text);
+            if ($edits !== null) {
+                $this->next[$index] = SourceIsland::Row;
+
+                return $edits;
+            }
+        }
+        if ($level !== SourceIsland::Block) {
+            $edits = $this->tableEdits($index, SourceIsland::Row);
+            if ($edits !== null) {
+                $this->next[$index] = SourceIsland::Block;
+
+                return $edits;
+            }
+        }
+        unset($this->next[$index]);
+        $edit = $this->blockEdit($index);
+
+        return $edit === null ? [] : [$edit];
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\SourcePatch\SourceEdit>|null
+     */
+    private function tableEdits(int $index, SourceIsland $level): ?array
+    {
+        $before = $this->sourceParts->parts($index, $level);
+        if ($before === []) {
+            return null;
+        }
+        $target = $this->targetParts;
+        if ($level === SourceIsland::Row) {
+            $written = $this->writtenBlock($index);
+            $parsed = Carve::parseWithLayout($written, $this->options);
+            $target = new TableParts($parsed->tree, $written, $parsed->layout);
+            $index = 0;
+        }
+
+        return $this->sourceParts->edits($before, $target, $target->parts($index, $level), $this->units);
     }
 
     /**
@@ -161,7 +248,7 @@ final class SourcePlanner
     {
         $written = $this->written($index);
 
-        return ($this->layout['lineEndings'] ?? null) === 'crlf' ? str_replace("\n", "\r\n", $written) : $written;
+        return $this->parsed->layout->lineEndings === LineEndings::Crlf ? str_replace("\n", "\r\n", $written) : $written;
     }
 
     /**
@@ -227,7 +314,7 @@ final class SourcePlanner
     {
         $length = strlen($this->bytes);
         $offset = $gap < $before ? $this->range($gap)[0] : $length;
-        $separator = ($this->layout['lineEndings'] ?? null) === 'crlf' ? "\r\n" : "\n";
+        $separator = $this->parsed->layout->lineEndings === LineEndings::Crlf ? "\r\n" : "\n";
         $block = $this->writtenBlock($gap);
         $needsBreak = $length > 0 && $this->bytes[$length - 1] !== "\n";
         $replacement = match (true) {

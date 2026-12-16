@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\SourcePatch;
+
+use MarkupCarve\Carve\Ast\EditorTreeMap;
+use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\NodeWalker;
+use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\ReadonlyInput;
+
+/**
+ * Text and row ranges inside a block, including tables nested in containers (C2-T-067).
+ *
+ * @internal
+ */
+final class TableParts
+{
+    /**
+     * @var array<int, array{int, int}> Continued rows without a contiguous node position, by object ID.
+     */
+    private array $continued = [];
+
+    private readonly NodeWalker $walker;
+
+    public function __construct(private readonly Document $tree, private readonly string $bytes = '', ?Layout $layout = null)
+    {
+        $this->walker = new NodeWalker($tree);
+        $map = null;
+        foreach ($layout->nodes ?? [] as $entry) {
+            if (!$entry->continuationLines || $entry->startOffset === null || $entry->endOffset === null) {
+                continue;
+            }
+            $map ??= EditorTreeMap::of($tree);
+            $row = $map->at($entry->path);
+            if ($row instanceof TableRow) {
+                $this->continued[spl_object_id($row)] = [$entry->startOffset, $entry->endOffset];
+            }
+        }
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Text>
+     */
+    public function parts(int $index, SourceIsland $level): array
+    {
+        $block = $this->tree->children[$index] ?? null;
+        $parts = [];
+        if ($block instanceof Node) {
+            $this->collect($block, $level, false, $parts);
+        }
+
+        return $parts;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\SourcePatch\SourceIsland $level
+     * @param bool $inRow
+     * @param list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Text> $parts
+     */
+    private function collect(Node $node, SourceIsland $level, bool $inRow, array &$parts): void
+    {
+        if (($level === SourceIsland::Row && $node instanceof TableRow) || ($inRow && $node instanceof Text)) {
+            $parts[] = $node;
+
+            return;
+        }
+        foreach ($this->walker->children($node) as $child) {
+            $this->collect($child, $level, $inRow || $node instanceof TableRow, $parts);
+        }
+    }
+
+    /**
+     * @return array{int, int}|null
+     */
+    private function range(TableRow|Text $node): ?array
+    {
+        if ($node->segments) {
+            return null;
+        }
+        if ($node->pos !== null) {
+            return [$node->pos->startOffset, $node->pos->endOffset];
+        }
+
+        return $this->continued[spl_object_id($node)] ?? null;
+    }
+
+    private function replacement(TableRow|Text $node): ?string
+    {
+        if ($node instanceof Text) {
+            return $node->value;
+        }
+        $range = $this->range($node);
+
+        return $range === null ? null : substr($this->bytes, $range[0], $range[1] - $range[0]);
+    }
+
+    /**
+     * A span mark in another row can change the computed size of an untouched cell.
+     */
+    private function authoredRow(TableRow $row): TableRow
+    {
+        $cells = [];
+        foreach ($row->children as $cell) {
+            if ($cell instanceof TableCell && ($cell->rowspan !== null || $cell->colspan !== null)) {
+                $cell = $cell->withRowspan(null)->withColspan(null);
+            }
+            $cells[] = $cell;
+        }
+
+        return $row->withChildren($cells);
+    }
+
+    private function same(TableRow|Text $before, TableRow|Text $after): bool
+    {
+        if ($before instanceof Text || $after instanceof Text) {
+            return $before instanceof Text && $after instanceof Text && $before->value === $after->value;
+        }
+        $reader = new ReadonlyInput(positions: false, nodeIds: false);
+
+        return TreeEquality::equal($reader->subtree($this->authoredRow($before)), $reader->subtree($this->authoredRow($after)));
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Text> $before
+     * @param self $target
+     * @param list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Text> $after
+     * @param \MarkupCarve\Carve\SourcePatch\Utf8Units $units
+     *
+     * @return list<\MarkupCarve\Carve\SourcePatch\SourceEdit>|null
+     */
+    public function edits(array $before, self $target, array $after, Utf8Units $units): ?array
+    {
+        if (count($before) !== count($after)) {
+            return null;
+        }
+        $edits = [];
+        $end = 0;
+        foreach ($before as $at => $node) {
+            $next = $after[$at];
+            if ($this->same($node, $next)) {
+                continue;
+            }
+            $range = $this->range($node);
+            $replacement = $target->replacement($next);
+            if ($range === null || $range[0] < $end || $replacement === null) {
+                return null;
+            }
+            [$start, $end] = $range;
+            $edit = $units->narrow(substr($this->bytes, $start, $end - $start), $replacement, $start);
+            if ($edit !== null) {
+                $edits[] = $edit;
+            }
+        }
+
+        return $edits ?: null;
+    }
+}

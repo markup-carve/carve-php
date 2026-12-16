@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Layout\CarveLayoutError;
 use MarkupCarve\Carve\Layout\LayoutErrorReason;
 use MarkupCarve\Carve\Layout\SidecarReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
+use MarkupCarve\Carve\LayoutResult;
 use MarkupCarve\Carve\Merge\JsonValue;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Writer\CarveWriteError;
@@ -46,31 +47,33 @@ final class SourcePatcher
      */
     public function create(SourceSnapshot $snapshot, Document $target, Options $options): SourcePatchResult
     {
-        $this->checkSnapshot($snapshot, $options);
+        $parsed = $this->checkSnapshot($snapshot, $options);
         Carve::validateTree($target, $options);
         $base = $this->encoded($snapshot->tree);
         $targetTree = $this->encoded($target);
         if (TreeEquality::equal($base, $targetTree)) {
             return $this->ready($this->patch($snapshot->source, $target, []));
         }
-        try {
-            $layout = $snapshot->layout->jsonSerialize();
-            $planner = new SourcePlanner($snapshot->source, $base, $targetTree, $target, $layout, $options, $this->identity, $this->units);
-            $edits = $planner->edits();
-        } catch (CarveWriteError $e) {
-            return $this->unresolved($e->diagnostics);
-        }
-        if ($edits === null) {
-            return $this->refused('the changed blocks have no safe source islands');
-        }
-        $patch = $this->patch($snapshot->source, $target, $edits);
-        $applied = $this->applier->apply($snapshot->source, $patch);
-        $readback = $this->encoded(Carve::parseWithLayout($applied, $options)->tree);
-        if (!TreeEquality::equal($this->identity->carried($base, $readback), $targetTree)) {
-            return $this->refused('source edit does not read back as the target tree');
-        }
+        $planner = new SourcePlanner($snapshot->source, $base, $targetTree, $target, $parsed, $options, $this->identity, $this->units);
+        do {
+            try {
+                $edits = $planner->edits();
+            } catch (CarveWriteError $e) {
+                return $this->unresolved($e->diagnostics);
+            }
+            if ($edits === null) {
+                return $this->refused('the changed blocks have no safe source islands');
+            }
+            $patch = $this->patch($snapshot->source, $target, $edits);
+            $applied = $this->applier->apply($snapshot->source, $patch);
+            $readback = $this->encoded(Carve::parseWithLayout($applied, $options)->tree);
+            $actual = $this->identity->carried($base, $readback);
+            if (TreeEquality::equal($actual, $targetTree)) {
+                return $this->ready($patch);
+            }
+        } while ($planner->retry($actual));
 
-        return $this->ready($patch);
+        return $this->refused('source edit does not read back as the target tree');
     }
 
     /**
@@ -125,7 +128,7 @@ final class SourcePatcher
      *
      * @throws \MarkupCarve\Carve\Layout\CarveLayoutError
      */
-    private function checkSnapshot(SourceSnapshot $snapshot, Options $options): void
+    private function checkSnapshot(SourceSnapshot $snapshot, Options $options): LayoutResult
     {
         Carve::validateTree($snapshot->tree, $options);
         $tree = $this->encoded($snapshot->tree);
@@ -140,6 +143,8 @@ final class SourcePatcher
         if (!$sameTree || $parsed->layout->jsonSerialize() !== $layout) {
             throw new CarveLayoutError('', LayoutErrorReason::TreeMismatch, 'does not describe the snapshot tree and source');
         }
+
+        return $parsed;
     }
 
     /**
