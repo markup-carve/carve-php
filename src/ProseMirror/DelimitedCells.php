@@ -90,13 +90,13 @@ final class DelimitedCells
     private static function isDelimited(array $groups): bool
     {
         foreach ($groups as $group) {
-            if (isset($group['attrs'])) {
+            if (isset($group['attrs']) || $group['type'] === 'comment') {
                 return false;
             }
             $leading = $group['type'] !== 'table_foot';
             foreach (Kit::nodes($group['children'] ?? null) as $row) {
                 if (($row['type'] ?? null) !== 'table_row') {
-                    continue;
+                    return false;
                 }
                 $cells = Kit::nodes($row['children'] ?? null);
                 $leading = $leading && !array_filter($cells, static fn (array $cell): bool => ($cell['header'] ?? null) !== true);

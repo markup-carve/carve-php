@@ -313,7 +313,7 @@ trait ProseMirrorToCarveBlocks
 
         return match ($type) {
             'carveCaptioned' => $this->captioned($pm, $pointer),
-            'carveBlock' => Kit::map(Kit::clean(array_diff_key(Kit::carveOf($pm), ['$index' => true, '$explicitHeader' => true]))),
+            'carveBlock' => $this->blockAtom(Kit::carveOf($pm)),
             'codeBlock' => $this->codeBlock($pm),
             'horizontalRule' => $this->with(['type' => 'thematic_break'], Kit::treeFields(Kit::carveOf($pm))),
             'bulletList', 'orderedList', 'taskList' => $this->listNode($pm, $pointer),
@@ -723,5 +723,17 @@ trait ProseMirrorToCarveBlocks
         }
 
         return $owned;
+    }
+
+    /**
+     * @param array<string, mixed> $carve
+     *
+     * @return array<string, mixed>
+     */
+    private function blockAtom(array $carve): array
+    {
+        $node = Kit::map(Kit::clean(array_diff_key($carve, ['$index' => true, '$explicitHeader' => true, '$tables' => true])));
+
+        return Kit::map(TableFormats::mark($node, $carve['$tables'] ?? null));
     }
 }

@@ -164,9 +164,13 @@ trait ProseMirrorRendererNodes
      */
     private function blockAtom(Node|BlockContent|InlineContent $node, array $omit = []): array
     {
-        $carve = array_diff_key($this->json->clean($node), array_flip($omit));
+        $carve = $this->references->held(array_diff_key($this->json->clean($node), array_flip($omit)));
+        $tables = $this->tables->formatsIn($node);
+        if ($tables !== []) {
+            $carve['$tables'] = $tables;
+        }
 
-        return ['type' => 'carveBlock', 'attrs' => ['carve' => $this->references->held($carve)]];
+        return ['type' => 'carveBlock', 'attrs' => ['carve' => $carve]];
     }
 
     /**

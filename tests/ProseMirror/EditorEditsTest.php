@@ -321,6 +321,25 @@ final class EditorEditsTest extends TestCase
         }
     }
 
+    public function testEmptyDataTableKeepsItsFormat(): void
+    {
+        $source = "> Text\n>\n> {table}\n> ```tsv\n> ```\n";
+        $doc = (new ProseMirrorRenderer())->renderSource($source);
+        $doc['content'][0]['content'][0]['content'][0]['text'] = 'Text!';
+        self::assertSame(str_replace('Text', 'Text!', $source), (new ProseMirrorToCarve())->convert($doc));
+    }
+
+    public function testTableCommentLeavesOtherDataTablesInTheirFormat(): void
+    {
+        $tsv = "{table}\n```tsv\nA\tB\na\tb\n```\n";
+        $doc = (new ProseMirrorRenderer())->renderSource($tsv . "\n{table}\n```csv\nC,D\nc,d\ne,f\n```\n");
+        $comment = ['type' => 'comment', 'form' => 'line', 'value' => 'note'];
+        $doc['content'][1]['content'][2]['attrs']['carve']['$before'] = [$comment];
+        $source = (new ProseMirrorToCarve())->convert($doc);
+        self::assertStringStartsWith($tsv . "\n|= C |= D |\n", $source);
+        self::assertStringContainsString('note', $source);
+    }
+
     public function testFalseDataMarkerIsAPipeTable(): void
     {
         $doc = (new ProseMirrorRenderer())->renderSource("| a | b |\n");

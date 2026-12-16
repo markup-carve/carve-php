@@ -55,6 +55,16 @@ final class ProseMirrorTables
     }
 
     /**
+     * The formats of the CSV and TSV tables an opaque editor block holds, by path.
+     *
+     * @return array<array{string, string}>
+     */
+    public function formatsIn(object $node): array
+    {
+        return $this->dataTables === [] ? [] : TableFormats::inside($node, $this->dataTables);
+    }
+
+    /**
      * The ProseMirror table, or null for a table it cannot hold, which loads as an atom.
      *
      * @return array<string, mixed>|null
