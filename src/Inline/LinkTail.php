@@ -137,12 +137,21 @@ final class LinkTail
      *
      * @return array{0: int, 1: int}|null
      */
-    public function destinationSpan(string $url): ?array
+    public function destinationSpan(string $url, int $altBrackets): ?array
     {
         if ($this->match === null) {
             $this->index();
         }
-        $mark = strpos($this->t, '](');
+        // C2-I-074 preserves every closing bracket when it decodes image alt text.
+        $at = 0;
+        for ($i = 0; $i < $altBrackets; $i++) {
+            $close = strpos($this->t, ']', $at);
+            if ($close === false) {
+                return null;
+            }
+            $at = $close + 1;
+        }
+        $mark = strpos($this->t, '](', $at);
         if ($mark === false) {
             return null;
         }

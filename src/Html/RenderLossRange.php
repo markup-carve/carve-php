@@ -63,7 +63,9 @@ final class RenderLossRange
                 $children = $node->children ?? [];
                 $labelEnd = $children === [] ? null : $children[array_key_last($children)]->end;
 
-                return $this->destinationRange($source, $url, $start, $end, $labelEnd);
+                $alt = $node->f['alt'] ?? null;
+
+                return $this->destinationRange($source, $url, $start, $end, $labelEnd, is_string($alt) ? $alt : null);
             }
         }
 
@@ -73,12 +75,12 @@ final class RenderLossRange
     /**
      * @return array{0: int, 1: int}
      */
-    public function destinationRange(string $source, string $url, int $start, int $end, ?int $labelEnd): array
+    public function destinationRange(string $source, string $url, int $start, int $end, ?int $labelEnd, ?string $alt): array
     {
         $base = $labelEnd !== null && $labelEnd >= $start && $labelEnd < $end ? $labelEnd : $start;
         $raw = substr($source, $base, $end - $base);
         if (str_contains($raw, '](')) {
-            $span = (new LinkTail($raw, strlen($raw)))->destinationSpan($url);
+            $span = (new LinkTail($raw, strlen($raw)))->destinationSpan($url, substr_count($alt ?? '', ']'));
             if ($span !== null) {
                 return [$base + $span[0], $base + $span[1]];
             }

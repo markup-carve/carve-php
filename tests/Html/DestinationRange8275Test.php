@@ -44,6 +44,15 @@ final class DestinationRange8275Test extends TestCase
         }
     }
 
+    public function testEscapedClosingBracketInImageAlt(): void
+    {
+        $input = '![a\](file:a\(b\))](file:a(b))';
+        foreach ([Carve::renderWithDiagnostics($input), Engine::renderWithDiagnostics($input)] as $result) {
+            self::assertSame(20, $result->diagnostics[0]->range?->startOffset);
+            self::assertSame(29, $result->diagnostics[0]->range->endOffset);
+        }
+    }
+
     public function testApparentTailsInsideALongLabel(): void
     {
         $label = '[`' . str_repeat('](file:', 2000) . '`]';
