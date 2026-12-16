@@ -43,4 +43,11 @@ final class EditorNormalizationTest extends TestCase
         $doc = (new ProseMirrorRenderer())->render($tree);
         self::assertEquals($tree->children, (new ProseMirrorToCarve())->toTree($doc)->children);
     }
+
+    public function testNewMultilineCommentDefaultsToBlock(): void
+    {
+        $comment = ['type' => 'carveComment', 'content' => [['type' => 'text', 'text' => "foo\nbar"]]];
+        $tree = (new ProseMirrorToCarve())->toTree(['type' => 'doc', 'content' => [$comment]]);
+        self::assertEquals([new Comment(CommentForm::Block, "foo\nbar")], $tree->children);
+    }
 }
