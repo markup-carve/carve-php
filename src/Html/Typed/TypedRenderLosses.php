@@ -151,13 +151,19 @@ final class TypedRenderLosses
     private function destinationRange(string $source, ?Node $node, int $start, int $end): array
     {
         $url = $this->destinationOf($node);
+        if ($url === null) {
+            return [$start, $end];
+        }
+        $ranges = new RenderLossRange();
+        if ((!$node instanceof Link && !$node instanceof Image) || $node->refForm !== null) {
+            return $ranges->literalRange($source, $url, $start, $end);
+        }
         $children = $node instanceof Link ? $node->children : [];
         $last = $children === [] ? null : $children[array_key_last($children)];
         $labelEnd = $last instanceof Node ? $this->position($last)?->endOffset : null;
-
         $alt = $node instanceof Image ? $node->alt : null;
 
-        return $url === null ? [$start, $end] : (new RenderLossRange())->destinationRange($source, $url, $start, $end, $labelEnd, $alt);
+        return $ranges->destinationRange($source, $url, $start, $end, $labelEnd, $alt);
     }
 
     private function destinationOf(?Node $node): ?string

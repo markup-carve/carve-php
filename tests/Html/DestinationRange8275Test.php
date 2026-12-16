@@ -53,6 +53,15 @@ final class DestinationRange8275Test extends TestCase
         }
     }
 
+    public function testAutolinkWithAnApparentTailInItsTitle(): void
+    {
+        $input = '<file:x>{title="](file:x)"}';
+        foreach ([Carve::renderWithDiagnostics($input), Engine::renderWithDiagnostics($input)] as $result) {
+            self::assertSame(1, $result->diagnostics[0]->range?->startOffset);
+            self::assertSame(7, $result->diagnostics[0]->range->endOffset);
+        }
+    }
+
     public function testApparentTailsInsideALongLabel(): void
     {
         $label = '[`' . str_repeat('](file:', 2000) . '`]';

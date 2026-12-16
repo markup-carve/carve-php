@@ -58,18 +58,29 @@ final class RenderLossRange
                 $end = $close === false ? $at + strlen($key) : $close;
             }
         } elseif ($entry['code'] === 'destination-denied') {
-            $url = $node->f[$node->kind === NodeType::Image ? 'src' : 'href'] ?? null;
-            if (is_string($url)) {
-                $children = $node->children ?? [];
-                $labelEnd = $children === [] ? null : $children[array_key_last($children)]->end;
-
-                $alt = $node->f['alt'] ?? null;
-
-                return $this->destinationRange($source, $url, $start, $end, $labelEnd, is_string($alt) ? $alt : null);
-            }
+            return $this->nodeDestination($source, $node, $start, $end);
         }
 
         return [$start, $end];
+    }
+
+    /**
+     * @return array{0: int, 1: int}
+     */
+    private function nodeDestination(string $source, Node $node, int $start, int $end): array
+    {
+        $url = $node->f[$node->kind === NodeType::Image ? 'src' : 'href'] ?? null;
+        if (!is_string($url)) {
+            return [$start, $end];
+        }
+        if (!in_array($node->kind, [NodeType::Image, NodeType::Link], true) || isset($node->f['refForm'])) {
+            return $this->literalRange($source, $url, $start, $end);
+        }
+        $children = $node->children ?? [];
+        $labelEnd = $children === [] ? null : $children[array_key_last($children)]->end;
+        $alt = $node->f['alt'] ?? null;
+
+        return $this->destinationRange($source, $url, $start, $end, $labelEnd, is_string($alt) ? $alt : null);
     }
 
     /**
@@ -85,6 +96,15 @@ final class RenderLossRange
                 return [$base + $span[0], $base + $span[1]];
             }
         }
+
+        return $this->literalRange($source, $url, $start, $end);
+    }
+
+    /**
+     * @return array{0: int, 1: int}
+     */
+    public function literalRange(string $source, string $url, int $start, int $end): array
+    {
         $at = strpos($source, $url, $start);
 
         return $at === false || $at >= $end ? [$start, $end] : [$at, $at + strlen($url)];
