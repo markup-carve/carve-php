@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\SourcePatch;
 
 use MarkupCarve\Carve\Ast\EditorTreeMap;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableRow;
@@ -27,6 +28,16 @@ final class TableParts
      */
     private array $continued = [];
 
+    /**
+     * @var list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Text>
+     */
+    private array $parts = [];
+
+    /**
+     * @var array<int, string> Sibling comments inside each continued row's layout range.
+     */
+    private array $comments = [];
+
     private readonly NodeWalker $walker;
 
     public function __construct(private readonly Document $tree, private readonly string $bytes = '', ?Layout $layout = null)
@@ -45,36 +56,52 @@ final class TableParts
         }
     }
 
-    /**
-     * @return list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Text>
-     */
-    public function parts(int $index, SourceIsland $level): array
+    public function select(int $index, SourceIsland $level): bool
     {
+        $this->parts = [];
+        $this->comments = [];
         $block = $this->tree->children[$index] ?? null;
-        $parts = [];
         if ($block instanceof Node) {
-            $this->collect($block, $level, false, $parts);
+            $this->collect($block, $level, false);
         }
 
-        return $parts;
+        return $this->parts !== [];
     }
 
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node $node
-     * @param \MarkupCarve\Carve\SourcePatch\SourceIsland $level
-     * @param bool $inRow
-     * @param list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Text> $parts
-     */
-    private function collect(Node $node, SourceIsland $level, bool $inRow, array &$parts): void
+    private function collect(Node $node, SourceIsland $level, bool $inRow): void
     {
         if (($level === SourceIsland::Row && $node instanceof TableRow) || ($inRow && $node instanceof Text)) {
-            $parts[] = $node;
+            $this->parts[] = $node;
 
             return;
         }
-        foreach ($this->walker->children($node) as $child) {
-            $this->collect($child, $level, $inRow || $node instanceof TableRow, $parts);
+        if ($level === SourceIsland::Row && $node instanceof Comment && $node->pos !== null) {
+            $this->keepComment($node->pos->startOffset, $node->pos->endOffset);
         }
+        foreach ($this->walker->children($node) as $child) {
+            $this->collect($child, $level, $inRow || $node instanceof TableRow);
+        }
+    }
+
+    private function keepComment(int $start, int $end): void
+    {
+        $index = count($this->parts) - 1;
+        $row = $this->parts[$index] ?? null;
+        $range = $row === null ? null : $this->continued[spl_object_id($row)] ?? null;
+        if ($range === null || $start < $range[0] || $end > $range[1]) {
+            return;
+        }
+        // Keep the original separator and quote prefix when the comment has its own line.
+        while ($start > $range[0] && str_contains(" \t>", $this->bytes[$start - 1])) {
+            $start--;
+        }
+        if ($start > $range[0] && $this->bytes[$start - 1] === "\n") {
+            $start--;
+            if ($start > $range[0] && $this->bytes[$start - 1] === "\r") {
+                $start--;
+            }
+        }
+        $this->comments[$index] = ($this->comments[$index] ?? '') . substr($this->bytes, $start, $end - $start);
     }
 
     /**
@@ -129,22 +156,17 @@ final class TableParts
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Text> $before
-     * @param self $target
-     * @param list<\MarkupCarve\Carve\Ast\Node\TableRow|\MarkupCarve\Carve\Ast\Node\Text> $after
-     * @param \MarkupCarve\Carve\SourcePatch\Utf8Units $units
-     *
      * @return list<\MarkupCarve\Carve\SourcePatch\SourceEdit>|null
      */
-    public function edits(array $before, self $target, array $after, Utf8Units $units): ?array
+    public function edits(self $target, Utf8Units $units): ?array
     {
-        if (count($before) !== count($after)) {
+        if (count($this->parts) !== count($target->parts)) {
             return null;
         }
         $edits = [];
         $end = 0;
-        foreach ($before as $at => $node) {
-            $next = $after[$at];
+        foreach ($this->parts as $at => $node) {
+            $next = $target->parts[$at];
             if ($this->same($node, $next)) {
                 continue;
             }
@@ -153,6 +175,7 @@ final class TableParts
             if ($range === null || $range[0] < $end || $replacement === null) {
                 return null;
             }
+            $replacement .= $this->comments[$at] ?? '';
             [$start, $end] = $range;
             $edit = $units->narrow(substr($this->bytes, $start, $end - $start), $replacement, $start);
             if ($edit !== null) {

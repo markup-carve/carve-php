@@ -6,10 +6,12 @@ namespace MarkupCarve\Carve\Test\Merge;
 
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Json\PatchOp;
+use MarkupCarve\Carve\Json\PatchOperation;
+use MarkupCarve\Carve\Json\PatchValue;
 use MarkupCarve\Carve\SourcePatch\SourceEdit;
 use MarkupCarve\Carve\SourcePatch\SourceSnapshot;
 use PHPUnit\Framework\TestCase;
-use stdClass;
 
 final class SourcePatchTableTest extends TestCase
 {
@@ -67,6 +69,24 @@ final class SourcePatchTableTest extends TestCase
         $this->assertStringStartsWith("|a|b|\n|c|z|\n", $this->patch($source, $desired));
     }
 
+    public function testSplitBlockKeepsVerifiedRowsOnBothSides(): void
+    {
+        $source = "|a|b|\n|c|d|\n|k|l|\n\n|e|f|\n|g|h|\n|i|j|\n\n|m|n|\n|o|p|\n|q|r|\n";
+        $desired = str_replace(['d', 'h', 'p'], ['', '\\\\', ''], $source);
+        $applied = $this->patch($source, $desired);
+        $this->assertStringStartsWith("|a|b|\n| c | |\n|k|l|\n\n", $applied);
+        $this->assertStringEndsWith("\n\n|m|n|\n| o | |\n|q|r|\n", $applied);
+    }
+
+    public function testContinuedRowKeepsInterveningComments(): void
+    {
+        foreach (["\n%% note", ' %% note', "\n%% first\n%% second"] as $comment) {
+            $source = "|a|b|\n|c|d|" . $comment . "\n+ more | words |\n|e|f|\n";
+            $desired = str_replace('d|', '*z*|', $source);
+            $this->assertSame("|a|b|\n| c more | *z* words |" . $comment . "\n|e|f|\n", $this->patch($source, $desired));
+        }
+    }
+
     public function testHostIdsDoNotRewriteEscapedText(): void
     {
         $source = "|a\\!|b|\n|c|d|\n|e|f|\n";
@@ -80,11 +100,9 @@ final class SourcePatchTableTest extends TestCase
 
     private function identified(Document $tree): Document
     {
-        $json = json_decode(Carve::encodeTree($tree));
-        $this->assertInstanceOf(stdClass::class, $json);
-        $json->children[0]->children[0]->children[0]->children[0]->children[0]->children[0]->id = 'first';
+        $path = '/children/0/children/0/children/0/children/0/children/0/children/0/id';
 
-        return Carve::decodeTree((string)json_encode($json));
+        return Carve::applyPatch($tree, [new PatchOperation(PatchOp::Add, $path, new PatchValue('"first"'))]);
     }
 
     private function patch(string $source, string $desired): string

@@ -116,16 +116,41 @@ final class SourcePlanner
             return false;
         }
         $children = $this->children($actual);
-        $aligned = count($children) === count($this->targetChildren);
-        foreach (array_keys($this->next) as $index) {
-            if ($aligned && TreeEquality::equal($children[$index], $this->targetChildren[$index])) {
-                unset($this->next[$index]);
-            } else {
-                unset($this->plans[$index]);
+        if (count($children) === count($this->targetChildren)) {
+            foreach (array_keys($this->next) as $index) {
+                if (TreeEquality::equal($children[$index], $this->targetChildren[$index])) {
+                    unset($this->next[$index]);
+                }
             }
+        } else {
+            $this->retainEnds($children);
+        }
+        foreach (array_keys($this->next) as $index) {
+            unset($this->plans[$index]);
         }
 
         return $this->next !== [];
+    }
+
+    /**
+     * A tentative edit can split or join blocks. Match from both ends until the indices become ambiguous.
+     *
+     * @param array<int, array<array-key, Json>> $children
+     */
+    private function retainEnds(array $children): void
+    {
+        $first = 0;
+        $actual = count($children) - 1;
+        $target = count($this->targetChildren) - 1;
+        while ($first <= min($actual, $target) && TreeEquality::equal($children[$first], $this->targetChildren[$first])) {
+            unset($this->next[$first]);
+            $first++;
+        }
+        while ($actual >= $first && $target >= $first && TreeEquality::equal($children[$actual], $this->targetChildren[$target])) {
+            unset($this->next[$target]);
+            $actual--;
+            $target--;
+        }
     }
 
     /**
@@ -164,8 +189,7 @@ final class SourcePlanner
      */
     private function tableEdits(int $index, SourceIsland $level): ?array
     {
-        $before = $this->sourceParts->parts($index, $level);
-        if ($before === []) {
+        if (!$this->sourceParts->select($index, $level)) {
             return null;
         }
         $target = $this->targetParts;
@@ -176,7 +200,9 @@ final class SourcePlanner
             $index = 0;
         }
 
-        return $this->sourceParts->edits($before, $target, $target->parts($index, $level), $this->units);
+        $target->select($index, $level);
+
+        return $this->sourceParts->edits($target, $this->units);
     }
 
     /**
