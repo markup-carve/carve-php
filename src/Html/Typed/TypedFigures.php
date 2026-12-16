@@ -224,7 +224,7 @@ final class TypedFigures
             if ($kid instanceof Image) {
                 $image = true;
             } elseif (
-                !$kid instanceof SoftBreak && !$kid instanceof Comment && !($kid instanceof Text && trim($kid->value, " \t\n") === '')
+                !$kid instanceof SoftBreak && !$kid instanceof Comment && !($kid instanceof Text && trim($kid->value, " \t\n\f\r") === '')
             ) {
                 return true;
             }

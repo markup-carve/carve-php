@@ -74,7 +74,7 @@ trait ImageParagraphHtml
                 $image = true;
             } elseif (
                 $kid->type !== 'soft_break' && $kid->type !== 'comment'
-                && !($kid->type === 'text' && trim($kid->value(), " \t\n") === '')
+                && !($kid->type === 'text' && trim($kid->value(), " \t\n\f\r") === '')
             ) {
                 return true;
             }
