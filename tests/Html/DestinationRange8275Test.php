@@ -32,4 +32,22 @@ final class DestinationRange8275Test extends TestCase
             }
         }
     }
+
+    public function testTheEnclosingLinkHasItsOwnRange(): void
+    {
+        $input = '[![a](file:a\(b\))](file:a(b))';
+        foreach ([Carve::renderWithDiagnostics($input), Engine::renderWithDiagnostics($input)] as $result) {
+            self::assertSame(20, $result->diagnostics[0]->range?->startOffset);
+            self::assertSame(29, $result->diagnostics[0]->range->endOffset);
+            self::assertSame(6, $result->diagnostics[1]->range?->startOffset);
+            self::assertSame(17, $result->diagnostics[1]->range->endOffset);
+        }
+    }
+
+    public function testApparentTailsInsideALongLabel(): void
+    {
+        $label = '[`' . str_repeat('](file:', 2000) . '`]';
+        $result = Carve::renderWithDiagnostics($label . '(file:x)');
+        self::assertSame(strlen($label) + 1, $result->diagnostics[0]->range?->startOffset);
+    }
 }

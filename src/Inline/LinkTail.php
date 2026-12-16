@@ -142,21 +142,19 @@ final class LinkTail
         if ($this->match === null) {
             $this->index();
         }
-        $from = 0;
-        while (($mark = strpos($this->t, '](', $from)) !== false) {
-            $open = $mark + 1;
-            $from = $open + 1;
-            $end = $this->openAtEnd[$open] ?? $this->match[$open] ?? -1;
-            if ($end < $from || $end - $from > 2 * strlen($url)) {
-                continue;
-            }
-            $value = $this->destination($from, $end);
-            if ($value === $url || str_replace('\\|', '|', $value) === $url) {
-                return [$from, $end];
-            }
+        $mark = strpos($this->t, '](');
+        if ($mark === false) {
+            return null;
         }
+        $open = $mark + 1;
+        $from = $open + 1;
+        $end = $this->openAtEnd[$open] ?? $this->match[$open] ?? -1;
+        if ($end < $from) {
+            return null;
+        }
+        $value = $this->destination($from, $end);
 
-        return null;
+        return $value === $url || str_replace('\\|', '|', $value) === $url ? [$from, $end] : null;
     }
 
     /**

@@ -124,7 +124,7 @@ final class TypedRenderLosses
 
         return match (DiagnosticCode::tryFrom($loss->code)) {
             DiagnosticCode::CarrierAttributeDropped => $this->carrierRange($source, $loss->slots['key'] ?? null, $start, $end),
-            DiagnosticCode::DestinationDenied => $this->destinationRange($source, $this->destinationOf($loss->at), $start, $end),
+            DiagnosticCode::DestinationDenied => $this->destinationRange($source, $loss->at, $start, $end),
             default => [$start, $end],
         };
     }
@@ -148,9 +148,14 @@ final class TypedRenderLosses
     /**
      * @return array{0: int, 1: int}
      */
-    private function destinationRange(string $source, ?string $url, int $start, int $end): array
+    private function destinationRange(string $source, ?Node $node, int $start, int $end): array
     {
-        return $url === null ? [$start, $end] : (new RenderLossRange())->destinationRange($source, $url, $start, $end);
+        $url = $this->destinationOf($node);
+        $children = $node instanceof Link ? $node->children : [];
+        $last = $children === [] ? null : $children[array_key_last($children)];
+        $labelEnd = $last instanceof Node ? $this->position($last)?->endOffset : null;
+
+        return $url === null ? [$start, $end] : (new RenderLossRange())->destinationRange($source, $url, $start, $end, $labelEnd);
     }
 
     private function destinationOf(?Node $node): ?string

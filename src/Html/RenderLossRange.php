@@ -60,7 +60,10 @@ final class RenderLossRange
         } elseif ($entry['code'] === 'destination-denied') {
             $url = $node->f[$node->kind === NodeType::Image ? 'src' : 'href'] ?? null;
             if (is_string($url)) {
-                return $this->destinationRange($source, $url, $start, $end);
+                $children = $node->children ?? [];
+                $labelEnd = $children === [] ? null : $children[array_key_last($children)]->end;
+
+                return $this->destinationRange($source, $url, $start, $end, $labelEnd);
             }
         }
 
@@ -70,17 +73,18 @@ final class RenderLossRange
     /**
      * @return array{0: int, 1: int}
      */
-    public function destinationRange(string $source, string $url, int $start, int $end): array
+    public function destinationRange(string $source, string $url, int $start, int $end, ?int $labelEnd): array
     {
-        $raw = substr($source, $start, $end - $start);
+        $base = $labelEnd !== null && $labelEnd >= $start && $labelEnd < $end ? $labelEnd : $start;
+        $raw = substr($source, $base, $end - $base);
         if (str_contains($raw, '](')) {
             $span = (new LinkTail($raw, strlen($raw)))->destinationSpan($url);
             if ($span !== null) {
-                return [$start + $span[0], $start + $span[1]];
+                return [$base + $span[0], $base + $span[1]];
             }
         }
-        $at = strpos($raw, $url);
+        $at = strpos($source, $url, $start);
 
-        return $at === false ? [$start, $end] : [$start + $at, $start + $at + strlen($url)];
+        return $at === false || $at >= $end ? [$start, $end] : [$at, $at + strlen($url)];
     }
 }
