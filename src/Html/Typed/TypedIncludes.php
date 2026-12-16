@@ -71,7 +71,7 @@ final class TypedIncludes
         $spelled = new TypedIncludeText();
         $log = $this->r->log();
         if ($log->tracking) {
-            $log->loss('include-unresolved', 'warning', ['path' => $spelled->shownPath($node)], $node->pos?->file);
+            $log->loss('include-unresolved', 'warning', ['path' => $spelled->shownPath($node)], $node->pos?->file, at: $node);
         }
         $text = Escape::text($spelled->text($node));
 
