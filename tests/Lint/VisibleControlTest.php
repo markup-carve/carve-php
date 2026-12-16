@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
@@ -47,16 +49,29 @@ final class VisibleControlTest extends TestCase
             '1',
             ['title'],
             matcher: new Matcher(BlockExtensionForm::Div, 'card'),
-            transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
-                [],
-                'example.card',
-                $claim->typedNode()->children,
-                '1',
-                slots: new NodeSlots(['title' => $claim->typedNode()->children]),
-            ),
+            transform: function (Claim $claim): BlockExtension {
+                $div = $claim->typedNode();
+                $this->assertInstanceOf(Div::class, $div);
+                $code = $div->children[0];
+                $this->assertInstanceOf(CodeBlock::class, $code);
+
+                return new BlockExtension(
+                    [],
+                    'example.card',
+                    $div->children,
+                    '1',
+                    slots: new NodeSlots(['title' => [$code]]),
+                );
+            },
         );
         $source = "::: card\n```js \"x\u{2066}\"\ny\u{2067}\n```\n:::\n";
         $this->assertSame([[23, 26]], $this->ranges($source, new Options(extensions: [$extension])));
+    }
+
+    public function testInlineAttributesInVisibleTitlesAreExcluded(): void
+    {
+        $source = "::: note \"`x\u{2067}`{title='a\u{2066}'}\"\nbody\n:::\n";
+        $this->assertSame([[12, 15]], $this->ranges($source));
     }
 
     /**

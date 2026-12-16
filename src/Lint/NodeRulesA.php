@@ -92,13 +92,19 @@ final class NodeRulesA
                 return;
             }
         }
-        $text = substr($c->source, $range[0], $range[1] - $range[0]);
-        // Match U+202A–U+202E and U+2066–U+2069 as bytes so malformed UTF-8 elsewhere cannot hide a control.
-        $controls = '/\xE2(?:\x80[\xAA-\xAE]|\x81[\xA6-\xA9])/';
-        if (preg_match_all($controls, $text, $matches, PREG_OFFSET_CAPTURE) < 1) {
+        // Trailing attributes belong to the source span but not the value. Locate its controls in order
+        // in the original bytes so container prefixes, CRLF and malformed UTF-8 count toward the offsets.
+        if (preg_match_all('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $node->value, $matches) < 1) {
             return;
         }
-        foreach ($matches[0] as [$char, $at]) {
+        $text = substr($c->source, $range[0], $range[1] - $range[0]);
+        $from = 0;
+        foreach ($matches[0] as $char) {
+            $at = strpos($text, $char, $from);
+            if ($at === false) {
+                break;
+            }
+            $from = $at + strlen($char);
             $code = strtoupper(str_pad(dechex(mb_ord($char, 'UTF-8') ?: 0), 4, '0', STR_PAD_LEFT));
             $c->report('bidi-control-in-source', $range[0] + $at, $range[0] + $at + strlen($char), $path, ['code' => $code]);
         }
