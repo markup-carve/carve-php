@@ -97,7 +97,7 @@ trait BlocksRules3
         if (!$child instanceof ReadonlyText) {
             return $child instanceof SoftBreak || $child instanceof HardBreak;
         }
-        $value = $child->value;
+        $value = rtrim($child->value, " \t");
         if ($endsInCr && ($next === null || $next instanceof SoftBreak) && str_ends_with($value, "\r")) {
             $value = substr($value, 0, -1);
         }
