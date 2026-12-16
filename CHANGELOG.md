@@ -16,6 +16,7 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 - A space typed at the edge of a table cell no longer turns the table into a CSV data table. A table written as CSV or TSV keeps it, and stays CSV or TSV after an edit.
 - A table cell that spans rows past the header, or rows and columns at once, leaves empty cells below it. The cells beside it used to move one column to the left.
 - Links keep their destination when an edit removes the definition.
+- The writer escapes punctuation behind a tag or mention also when the text after it is split into several nodes, so the name does not grow.
 - A document that was loaded and saved without an edit keeps its tree, also where Carve has no exact source for it.
 
 ## [0.2.2] - 2026-12-14
