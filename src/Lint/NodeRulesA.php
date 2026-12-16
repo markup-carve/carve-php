@@ -87,24 +87,23 @@ final class NodeRulesA
             return;
         }
         if ($node instanceof CodeBlock && !isset($c->options['payload'])) {
-            $range = $c->codeBodyRange($node, $range[0], $range[1]);
+            $range = $c->codeBodyRange($path, $range[0], $range[1]);
             if ($range === null) {
                 return;
             }
         }
-        // Trailing attributes belong to the source span but not the value. Locate its controls in order
-        // in the original bytes so container prefixes, CRLF and malformed UTF-8 count toward the offsets.
-        if (preg_match_all('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $node->value, $matches) < 1) {
+        $text = substr($c->source, $range[0], $range[1] - $range[0]);
+        // Match the source bytes of U+202A to U+202E and U+2066 to U+2069 even around malformed UTF-8.
+        $controls = '/\xE2(?:\x80[\xAA-\xAE]|\x81[\xA6-\xA9])/';
+        if (preg_match_all($controls, $text, $matches, PREG_OFFSET_CAPTURE) < 1) {
             return;
         }
-        $text = substr($c->source, $range[0], $range[1] - $range[0]);
-        $from = 0;
-        foreach ($matches[0] as $char) {
-            $at = strpos($text, $char, $from);
-            if ($at === false) {
-                break;
-            }
-            $from = $at + strlen($char);
+        $found = $matches[0];
+        // Inline attributes follow the entire value and can contain additional controls.
+        if (!$node instanceof CodeBlock && str_ends_with($text, '}')) {
+            $found = array_slice($found, 0, preg_match_all($controls, $node->value) ?: 0);
+        }
+        foreach ($found as [$char, $at]) {
             $code = strtoupper(str_pad(dechex(mb_ord($char, 'UTF-8') ?: 0), 4, '0', STR_PAD_LEFT));
             $c->report('bidi-control-in-source', $range[0] + $at, $range[0] + $at + strlen($char), $path, ['code' => $code]);
         }

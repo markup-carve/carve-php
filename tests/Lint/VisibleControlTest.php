@@ -55,17 +55,19 @@ final class VisibleControlTest extends TestCase
                 $code = $div->children[0];
                 $this->assertInstanceOf(CodeBlock::class, $code);
 
+                $code = $code->withValue("\u{2068}" . ltrim($code->value));
+
                 return new BlockExtension(
                     [],
                     'example.card',
-                    $div->children,
+                    [$code],
                     '1',
                     slots: new NodeSlots(['title' => [$code]]),
                 );
             },
         );
-        $source = "::: card\n```js \"x\u{2066}\"\ny\u{2067}\n```\n:::\n";
-        $this->assertSame([[23, 26]], $this->ranges($source, new Options(extensions: [$extension])));
+        $source = "::: card\n```js \"x\u{2066}\"\n\ny\u{2067}\n```\n:::\n";
+        $this->assertSame([[24, 27]], $this->ranges($source, new Options(extensions: [$extension])));
     }
 
     public function testInlineAttributesInVisibleTitlesAreExcluded(): void
