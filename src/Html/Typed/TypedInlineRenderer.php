@@ -476,7 +476,12 @@ final class TypedInlineRenderer
             return $url;
         }
         if ($this->log->tracking) {
-            $this->log->loss('destination-denied', 'error', variant: $node instanceof Image ? 1 : 0, field: $field, at: $node);
+            $definition = ($node instanceof Link || $node instanceof Image) && $node->key !== null
+                ? $this->linkDefs[$node->key] ?? null : null;
+            $pos = $definition?->pos;
+            $slots = $pos !== null && $pos->file === null
+                ? ['definitionStart' => $pos->startOffset, 'definitionEnd' => $pos->endOffset, 'url' => $url] : [];
+            $this->log->loss('destination-denied', 'error', $slots, variant: $node instanceof Image ? 1 : 0, field: $field, at: $node);
         }
 
         return '';

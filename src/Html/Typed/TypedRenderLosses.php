@@ -123,6 +123,17 @@ final class TypedRenderLosses
             return [$start, $end];
         }
 
+        if (isset($loss->slots['definitionStart'])) {
+            $from = (int)$loss->slots['definitionStart'];
+            $text = substr($source, $from, (int)$loss->slots['definitionEnd'] - $from);
+            $colon = strpos($text, ']:');
+            $url = (string)$loss->slots['url'];
+            $at = $colon === false ? false : strpos($text, $url, $colon + 2);
+            if ($at !== false) {
+                return [$from + $at, $from + $at + strlen($url)];
+            }
+        }
+
         return match (DiagnosticCode::tryFrom($loss->code)) {
             DiagnosticCode::CarrierAttributeDropped => $this->carrierRange($source, $loss->slots['key'] ?? null, $start, $end),
             DiagnosticCode::DestinationDenied => $this->destinationRange($source, $loss->at, $start, $end, $ranges),
