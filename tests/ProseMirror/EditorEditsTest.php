@@ -287,6 +287,48 @@ final class EditorEditsTest extends TestCase
         self::assertEquals(new LinkReferenceDefinition('/url', 'key', 'link'), $saved->children[1]);
     }
 
+    public function testDefinitionInChildrenAndFallbackMovesOnce(): void
+    {
+        $entry = MappingEntry::custom(toTree: static function (array $pm, array $h): BlockExtension {
+            $box = new Div($h['blocks']($pm['content']));
+
+            return new BlockExtension([$box], 'acme.box', [$box], '1');
+        });
+        $bridge = new ProseMirrorToCarve(['nodes' => ['box' => $entry]]);
+        $doc = (new ProseMirrorRenderer())->renderSource("[x][key]\n\n[key]: /url\n");
+        $doc['attrs']['carve']['extensions'] = [['name' => 'acme.box', 'version' => '1', 'required' => false, 'slots' => []]];
+        $doc['content'] = [['type' => 'box', 'content' => $doc['content']]];
+        $saved = $bridge->toTree($doc);
+        self::assertCount(2, $saved->children);
+        self::assertEquals(new LinkReferenceDefinition('/url', 'key', 'link'), $saved->children[1]);
+    }
+
+    public function testEditedDataTableKeepsItsFormat(): void
+    {
+        $bridge = new ProseMirrorToCarve();
+        foreach (
+            [
+                "{table}\n```tsv\nA\tB\na\tb\n```\n" => "{table}\n```tsv\nA\tB\na x\tb\n```\n",
+                "{table}\n```csv\nA,B\na,b\n```\n" => "{table}\n```csv\nA,B\na x,b\n```\n",
+                "|= A |= B |\n| a | b |\n" => "|= A |= B |\n| a x | b |\n",
+            ] as $source => $expected
+        ) {
+            $doc = (new ProseMirrorRenderer())->renderSource($source);
+            $doc['content'][0]['content'][1]['content'][0]['content'][0]['content'][0]['text'] = 'a x';
+            self::assertSame($expected, $bridge->convert($doc));
+            $doc['content'] = [['type' => 'blockquote', 'content' => $doc['content']]];
+            self::assertSame('> ' . str_replace("\n", "\n> ", rtrim($expected)) . "\n", $bridge->convert($doc));
+        }
+    }
+
+    public function testFalseDataMarkerIsAPipeTable(): void
+    {
+        $doc = (new ProseMirrorRenderer())->renderSource("| a | b |\n");
+        $doc['content'][0]['attrs']['carve']['$data'] = false;
+        $doc['content'][0]['content'][0]['content'][0]['content'][0]['content'][0]['text'] = ' a ';
+        self::assertSame("| a | b |\n", (new ProseMirrorToCarve())->convert($doc));
+    }
+
     public function testMappedFootnoteWithHelperChildrenMovesOutOfQuote(): void
     {
         $entry = MappingEntry::custom(toTree: static fn (array $pm, array $h): Footnote => new Footnote(

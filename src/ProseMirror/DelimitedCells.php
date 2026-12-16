@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
+use MarkupCarve\Carve\Layout\SourceFormat;
+
 /**
  * C2-W-066 on the editor's saved arrays, before conversion to typed nodes.
  *
@@ -14,14 +16,17 @@ final class DelimitedCells
     /**
      * @param array<string, mixed> $table
      * @param array<array<string, mixed>> $groups
-     * @param bool $dataTable
+     * @param \MarkupCarve\Carve\Layout\SourceFormat|null $format
      *
-     * @return array<array<string, mixed>>
+     * @return array<string, mixed> The children of the table, with `$format` where they can be written as data.
      */
-    public static function tidy(array $table, array $groups, bool $dataTable): array
+    public static function tidy(array $table, array $groups, ?SourceFormat $format): array
     {
-        if (!$dataTable || self::allowed($table, $groups)) {
-            return $groups;
+        if ($format === null) {
+            return ['children' => $groups];
+        }
+        if (self::allowed($table, $groups)) {
+            return ['children' => $groups, '$format' => $format->value];
         }
 
         foreach ($groups as $g => $group) {
@@ -37,7 +42,7 @@ final class DelimitedCells
             }
         }
 
-        return $groups;
+        return ['children' => $groups];
     }
 
     /**

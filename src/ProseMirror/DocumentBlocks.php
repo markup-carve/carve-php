@@ -67,13 +67,9 @@ final class DocumentBlocks
         }
         $include = ($node['type'] ?? null) === 'include' && is_array($node['children'] ?? null);
         $scope = $include ? new self() : $this;
+        $from = count($scope->pending);
         $changed = $scope->placeChildren($node, $pointer, $include);
-        foreach (Kit::nodes($node['fallback'] ?? null) as $at => $block) {
-            if ($scope->place($block, $pointer)) {
-                $node['fallback'] = array_replace(Kit::nodes($node['fallback'] ?? null), [$at => $block]);
-                $changed = true;
-            }
-        }
+        $changed = $scope->placeFallback($node, $pointer, $from) || $changed;
         if (is_array($node['caption'] ?? null)) {
             $caption = Kit::map($node['caption']);
             if ($scope->place($caption, $pointer)) {
@@ -87,6 +83,40 @@ final class DocumentBlocks
         }
 
         return $changed;
+    }
+
+    /**
+     * A fallback can repeat the children, so a definition that already moved out of them moves only once.
+     *
+     * @param array<string, mixed> $node
+     * @param string $pointer
+     * @param int $from The first definition that came from the children of this node.
+     */
+    private function placeFallback(array &$node, string $pointer, int $from): bool
+    {
+        $blocks = Kit::nodes($node['fallback'] ?? null);
+        $own = count($this->pending);
+        $changed = false;
+        foreach ($blocks as $at => $block) {
+            if ($this->place($block, $pointer)) {
+                $blocks[$at] = $block;
+                $changed = true;
+            }
+        }
+        if (!$changed) {
+            return false;
+        }
+        $node['fallback'] = $blocks;
+        $moved = array_slice($this->pending, $from, $own - $from);
+        $seen = array_fill_keys(array_map(serialize(...), $moved), true);
+        $added = array_splice($this->pending, $own);
+        foreach ($added as $definition) {
+            if (!isset($seen[serialize($definition)])) {
+                $this->pending[] = $definition;
+            }
+        }
+
+        return true;
     }
 
     /**

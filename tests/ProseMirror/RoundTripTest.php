@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutNode;
+use MarkupCarve\Carve\Layout\SourceFormat;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use MarkupCarve\Carve\Writer\CarveWriteError;
+use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -90,7 +95,7 @@ final class RoundTripTest extends TestCase
                 continue;
             }
             try {
-                $direct = Carve::write($tree);
+                $direct = self::write($source, $tree);
             } catch (CarveWriteError) {
                 continue;
             }
@@ -102,5 +107,24 @@ final class RoundTripTest extends TestCase
         $this->assertGreaterThanOrEqual($minimum, count($sources));
         $this->assertGreaterThanOrEqual($minimumTypes, count($types));
         $this->assertSame([], $failures);
+    }
+
+    /**
+     * The writer's source with CSV and TSV tables in their format, which the editor document carries.
+     */
+    private static function write(string $source, Document $tree): string
+    {
+        $nodes = [];
+        foreach (Carve::parseWithLayout($source)->layout->nodes as $entry) {
+            if ($entry->sourceFormat === SourceFormat::Csv || $entry->sourceFormat === SourceFormat::Tsv) {
+                $nodes[] = new LayoutNode($entry->path, sourceFormat: $entry->sourceFormat);
+            }
+        }
+        if ($nodes === []) {
+            return Carve::write($tree);
+        }
+        $written = Writer::writeWithDiagnostics($tree, new Layout($nodes));
+
+        return Writer::refusing($written->diagnostics) === [] ? $written->source : Carve::write($tree);
     }
 }

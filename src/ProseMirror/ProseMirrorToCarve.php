@@ -145,6 +145,8 @@ final class ProseMirrorToCarve
 
     private PointerLog $pointers;
 
+    private TableFormats $formats;
+
     private NamedAtoms $named;
 
     private TreeJson $json;
@@ -326,6 +328,8 @@ final class ProseMirrorToCarve
      */
     private function unholdable(array $tree, ?TypedOptions $options): WriteResult
     {
+        // Taking nodes out moves the tables to other paths.
+        $this->formats = new TableFormats();
         $nodes = new UnholdableNodes();
         $document = $this->readonly($nodes->strip($tree));
         if ($document === null) {
@@ -346,6 +350,14 @@ final class ProseMirrorToCarve
     private function generatedWrite(Document $document, ?TypedOptions $options, bool $readback): WriteResult
     {
         $format = (new OptionsConverter($options))->toFormatArray();
+
+        $layout = $this->formats->layout();
+        if ($layout !== null) {
+            $written = Writer::writeWithDiagnostics($document, $layout, $format);
+            if (Writer::refusing($written->diagnostics) === []) {
+                return $written;
+            }
+        }
 
         return Writer::writeWithDiagnostics($document, null, $format, $readback);
     }
@@ -635,6 +647,7 @@ final class ProseMirrorToCarve
         (new EditorReferences())->detach($tree);
         $tree['$pointer'] = '';
         $this->pointers = new PointerLog();
+        $this->formats = new TableFormats();
         $this->mappedBlocks = [];
         $this->strip($tree, '');
         unset($this->identity);
@@ -661,6 +674,10 @@ final class ProseMirrorToCarve
         if (array_key_exists('$pointer', $node)) {
             $this->pointers->add($path, Kit::str($node['$pointer']));
             unset($node['$pointer']);
+        }
+        if (isset($node['$format'])) {
+            $this->formats->add($path, $node['$format']);
+            unset($node['$format']);
         }
         foreach ($node as $key => &$value) {
             if (is_array($value) && !isset(TreeDepth::OPAQUE_FIELDS[$key]) && !in_array($key, ['attrs', 'pos'], true)) {
