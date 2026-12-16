@@ -14,8 +14,13 @@ final class DeferredDefinitions
     /**
      * @var array<string>
      */
-    private const DEFINITIONS = [
-        'footnote', 'link_reference_definition', 'abbreviation_def', 'snippet_definition', 'citation_definition', 'frontmatter',
+    public const TYPES = [
+        NodeType::Footnote->value,
+        NodeType::LinkReferenceDefinition->value,
+        NodeType::AbbreviationDef->value,
+        NodeType::SnippetDefinition->value,
+        NodeType::CitationDefinition->value,
+        NodeType::Frontmatter->value,
     ];
 
     /**
@@ -27,11 +32,6 @@ final class DeferredDefinitions
      * @var list<\MarkupCarve\Carve\Ast\Node>
      */
     private array $nodes = [];
-
-    public static function isDefinition(mixed $type): bool
-    {
-        return in_array($type, self::DEFINITIONS, true);
-    }
 
     public function remember(Node $node): void
     {
@@ -45,7 +45,7 @@ final class DeferredDefinitions
         if ($field !== 'children' || $expected !== BlockContent::class || !$node instanceof Node || self::$pending === null) {
             return false;
         }
-        if (!self::isDefinition($node->type()->value)) {
+        if (!in_array($node->type()->value, self::TYPES, true)) {
             return false;
         }
         // A callback can build the definition itself around a helper child.

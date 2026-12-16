@@ -4,18 +4,22 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
+ * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
+ *
  * @internal
  */
 final class DefinitionEntries
 {
     /**
-     * @var array<int, array<string, mixed>>
+     * @var array<int, EditorNode>
      */
     private array $out = [];
 
     /**
-     * @var array<int, array<string, mixed>>
+     * @var array<int, EditorNode>
      */
     private array $list = [];
 
@@ -42,7 +46,7 @@ final class DefinitionEntries
     {
         if ($type === 'carveDefinitionTerm' && $this->after !== $type) {
             $this->named = false;
-            if ($this->last === 'definition_term') {
+            if ($this->last === NodeType::DefinitionTerm->value) {
                 $this->close();
             }
         }
@@ -55,7 +59,7 @@ final class DefinitionEntries
             return;
         }
         $kind = Kit::str($entry['type'] ?? null);
-        if ($kind === 'definition_description' && !$this->named) {
+        if ($kind === NodeType::DefinitionDescription->value && !$this->named) {
             $this->close();
             foreach (Kit::nodes($entry['children'] ?? null) as $child) {
                 $this->out[] = $child;
@@ -63,15 +67,15 @@ final class DefinitionEntries
 
             return;
         }
-        if ($kind !== 'comment') {
+        if ($kind !== NodeType::Comment->value) {
             $this->last = $kind;
         }
-        $this->named = $this->named || $kind === 'definition_term';
+        $this->named = $this->named || $kind === NodeType::DefinitionTerm->value;
         $this->list[] = $entry;
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return array<int, EditorNode>
      */
     public function finish(): array
     {
@@ -84,11 +88,11 @@ final class DefinitionEntries
     {
         $first = 0;
         $end = count($this->list);
-        while (($this->list[$first]['type'] ?? null) === 'comment') {
+        while (($this->list[$first]['type'] ?? null) === NodeType::Comment->value) {
             $this->out[] = $this->list[$first++];
         }
         if ($first < $end) {
-            while ($this->edited && ($this->list[$end - 1]['type'] ?? null) === 'comment') {
+            while ($this->edited && ($this->list[$end - 1]['type'] ?? null) === NodeType::Comment->value) {
                 $end--;
             }
             $this->out[] = $this->wrapper + ['children' => array_slice($this->list, $first, $end - $first)];

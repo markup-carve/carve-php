@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
  * @internal
  */
@@ -14,14 +16,19 @@ final class EditorReferences
      */
     private array $keys = [];
 
-    public function __construct(private ?self $outer = null)
+    public function __construct(private InlineEdits $edits, private ParagraphRole $roles, private ?self $outer = null)
     {
     }
 
     public function define(string $type, mixed $key): void
     {
-        if ($type === 'link_reference_definition' || $type === 'abbreviation_def') {
-            $this->keys[($type === 'abbreviation_def' ? 'abbr:' : 'link:') . Kit::str($key)] = true;
+        $prefix = match ($type) {
+            NodeType::LinkReferenceDefinition->value => 'link:',
+            NodeType::AbbreviationDef->value => 'abbr:',
+            default => null,
+        };
+        if ($prefix !== null) {
+            $this->keys[$prefix . Kit::str($key)] = true;
         }
     }
 
@@ -33,11 +40,11 @@ final class EditorReferences
     /**
      * @param array<array-key, mixed> $node
      */
-    private static function name(array $node): ?string
+    private function name(array $node): ?string
     {
         $namespace = match ($node['type'] ?? null) {
-            'link', 'image' => 'link',
-            'abbreviation' => 'abbr',
+            NodeType::Link->value, NodeType::Image->value => 'link',
+            NodeType::Abbreviation->value => 'abbr',
             default => null,
         };
         if ($namespace === null || !isset($node['key']) || ($node['namespace'] ?? $namespace) !== $namespace) {
@@ -54,7 +61,7 @@ final class EditorReferences
      */
     public function mark(array $fields): array
     {
-        $name = self::name(['type' => 'link'] + $fields);
+        $name = $this->name(['type' => 'link'] + $fields);
         if ($name !== null && $this->resolves($name)) {
             $fields['$defined'] = true;
         }
@@ -76,7 +83,7 @@ final class EditorReferences
             $node['$defined'] = array_keys($positions);
         }
 
-        return $node;
+        return Kit::map($node);
     }
 
     /**
@@ -107,13 +114,13 @@ final class EditorReferences
             $positions = array_fill_keys(array_filter($held, 'is_int'), true);
             $at = 0;
         }
-        $name = self::name($node);
+        $name = $this->name($node);
         $image = false;
         if ($name !== null) {
             if ($load && $this->resolves($name)) {
                 $positions[$at] = true;
             } elseif (!$load && ($held === true || isset($positions[$at])) && !$this->resolves($name)) {
-                $image = self::detachOne($node);
+                $image = $this->detachOne($node);
             }
             $at++;
         }
@@ -131,8 +138,8 @@ final class EditorReferences
      */
     private function scope(array $node): self
     {
-        $inner = ($node['type'] ?? null) === 'include' ? new self($this) : $this;
-        if ($inner !== $this || ($node['type'] ?? null) === 'document') {
+        $inner = ($node['type'] ?? null) === NodeType::IncludeNode->value ? new self($this->edits, $this->roles, $this) : $this;
+        if ($inner !== $this || ($node['type'] ?? null) === NodeType::Document->value) {
             foreach (Kit::nodes($node['children'] ?? null) as $child) {
                 $inner->define(Kit::str($child['type'] ?? null), $child['key'] ?? null);
             }
@@ -151,13 +158,14 @@ final class EditorReferences
     private function descend(array &$node, array &$positions, int &$at, bool $load, bool $caption): void
     {
         $changed = false;
+        $inCaption = ($node['type'] ?? null) === NodeType::Caption->value;
         foreach (['children', 'title'] as $field) {
             if (!is_array($node[$field] ?? null)) {
                 continue;
             }
             foreach ($node[$field] as &$child) {
                 if (is_array($child)) {
-                    $changed = $this->visit($child, $positions, $at, $load, ($node['type'] ?? null) === 'caption') || $changed;
+                    $changed = $this->visit($child, $positions, $at, $load, $inCaption) || $changed;
                 }
             }
             unset($child);
@@ -165,22 +173,22 @@ final class EditorReferences
         if (is_array($node['caption'] ?? null)) {
             $this->visit($node['caption'], $positions, $at, $load);
         }
-        if ($changed && ($node['type'] ?? null) === 'paragraph') {
-            $node = ParagraphRole::apply(Kit::map($node), $caption);
+        if ($changed && ($node['type'] ?? null) === NodeType::Paragraph->value) {
+            $node = $this->roles->apply(Kit::map($node), $caption);
         }
     }
 
     /**
      * @param array<array-key, mixed> $node
      */
-    private static function detachOne(array &$node): bool
+    private function detachOne(array &$node): bool
     {
-        if (($node['type'] ?? null) === 'abbreviation') {
-            InlineEdits::asText($node);
+        if (($node['type'] ?? null) === NodeType::Abbreviation->value) {
+            $this->edits->asText($node);
         } elseif (isset($node['href']) || isset($node['src'])) {
             unset($node['key'], $node['namespace'], $node['refForm']);
 
-            return ($node['type'] ?? null) === 'image';
+            return ($node['type'] ?? null) === NodeType::Image->value;
         }
 
         return false;

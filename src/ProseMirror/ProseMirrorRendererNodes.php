@@ -42,6 +42,10 @@ use stdClass;
 /**
  * A cohesive part of the ProseMirror renderer.
  *
+ * @phpstan-import-type EditorAttributes from \MarkupCarve\Carve\ProseMirror\Kit
+ * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
+ * @phpstan-import-type EditorNodes from \MarkupCarve\Carve\ProseMirror\Kit
+ *
  * @internal
  */
 trait ProseMirrorRendererNodes
@@ -52,7 +56,7 @@ trait ProseMirrorRendererNodes
      * @param array<string, mixed> $pm
      * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
      * @param string $position
-     * @param array<array<string, mixed>> $marks
+     * @param array<int, EditorNode> $marks
      *
      * @return array<string, mixed>
      */
@@ -131,7 +135,7 @@ trait ProseMirrorRendererNodes
     /**
      * A block with its caption: the tree keeps the caption as a field of the block.
      *
-     * @return array<string, mixed>
+     * @return array{type: 'carveCaptioned', content: array{EditorNode, EditorNode}}
      */
     private function captioned(Node|BlockContent|InlineContent $node, Caption $caption): array
     {
@@ -160,7 +164,7 @@ trait ProseMirrorRendererNodes
      * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
      * @param array<string> $omit
      *
-     * @return array<string, mixed>
+     * @return array{type: 'carveBlock', attrs: array{carve: EditorNode}}
      */
     private function blockAtom(Node|BlockContent|InlineContent $node, array $omit = []): array
     {
@@ -175,7 +179,7 @@ trait ProseMirrorRendererNodes
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
-     * @param array<array<string, mixed>> $marks
+     * @param array<int, EditorNode> $marks
      *
      * @return array<string, mixed>
      */
@@ -188,7 +192,7 @@ trait ProseMirrorRendererNodes
 
     /**
      * @param array<string, mixed> $pm
-     * @param array<array<string, mixed>> $marks
+     * @param array<int, EditorNode> $marks
      *
      * @return array<string, mixed>
      */
@@ -218,10 +222,10 @@ trait ProseMirrorRendererNodes
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
-     * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $children
-     * @param array<string, mixed> $extra
+     * @param array<int, \MarkupCarve\Carve\Ast\InlineContent> $children
+     * @param array{'$type'?: 'cell_paragraph'} $extra
      *
-     * @return array<string, mixed>
+     * @return array{type: string, attrs: EditorAttributes, content?: EditorNodes}
      */
     private function textblock(Node|BlockContent|InlineContent $node, array $children, array $extra = []): array
     {
@@ -235,10 +239,10 @@ trait ProseMirrorRendererNodes
         // A loaded empty paragraph is content; only one the editor made is a placeholder.
         $type = $node->type()->value;
         $saved = array_map($this->json->clean(...), $children);
-        if ($children === [] && ($carve === [] || in_array($name, ['paragraph', 'heading', 'carveDefinitionTerm'], true))) {
+        if ($children === [] && ($carve === [] || isset(Kit::NEEDS_CONTENT[$name]))) {
             $carve['$empty'] = true;
         }
-        if (InlineEdits::loose($saved, $type, $this->caption)) {
+        if ($this->edits->loose($saved, $type, $this->caption)) {
             $carve['$loose'] = true;
         }
         $attrs = ['carve' => Kit::carveAttr($carve)];
@@ -248,8 +252,8 @@ trait ProseMirrorRendererNodes
             }
         }
         $content = $this->inlines($children, $node instanceof CellParagraph);
-        if ($node instanceof Paragraph && $node->role === null && isset(ParagraphRole::apply(['children' => $saved], false)['role'])) {
-            self::markInline($content, $attrs);
+        if ($node instanceof Paragraph && $node->role === null && isset($this->roles->apply(['children' => $saved], false)['role'])) {
+            $this->markInline($content, $attrs);
         }
         $pm = ['type' => $name, 'attrs' => $attrs];
         if ($content !== []) {
@@ -264,7 +268,7 @@ trait ProseMirrorRendererNodes
      * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $children
      * @param array<string> $omit
      *
-     * @return array<string, mixed>
+     * @return array{type: string, attrs: EditorAttributes, content?: EditorNodes}
      */
     private function containerNode(Node|BlockContent|InlineContent $node, array $children, array $omit = []): array
     {
@@ -282,7 +286,7 @@ trait ProseMirrorRendererNodes
                 $attrs[$key] = $all[$key];
             }
         }
-        if ($children === [] && in_array($name, ['carveFootnote', 'carveDefinitionDescription'], true)) {
+        if ($children === [] && isset(Kit::NEEDS_CONTENT[$name])) {
             $attrs['carve'] = $carve + ['$empty' => true];
         }
         $content = $this->blocks($children);
@@ -290,7 +294,7 @@ trait ProseMirrorRendererNodes
             $inlines = $this->inlines($title);
             $saved = array_map($this->json->clean(...), $title);
             $heading = ['type' => 'carveTitle'];
-            if (InlineEdits::title($saved) !== $saved) {
+            if ($this->edits->title($saved) !== $saved) {
                 $heading['attrs'] = ['carve' => ['$loose' => true]];
             }
             array_unshift($content, $heading + ($inlines !== [] ? ['content' => $inlines] : []));
@@ -300,7 +304,7 @@ trait ProseMirrorRendererNodes
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{type: string, attrs: EditorAttributes, content?: EditorNodes}
      */
     private function codeLike(Comment|RawBlock|Frontmatter $node): array
     {
@@ -324,7 +328,7 @@ trait ProseMirrorRendererNodes
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{type: 'codeBlock', attrs: EditorAttributes, content?: EditorNodes}
      */
     private function codeBlock(CodeBlock $node): array
     {
@@ -344,7 +348,7 @@ trait ProseMirrorRendererNodes
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{type: string, attrs: EditorAttributes, content?: EditorNodes}
      */
     private function listNode(ListNode $node): array
     {
@@ -371,7 +375,7 @@ trait ProseMirrorRendererNodes
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{type: 'taskItem'|'listItem', attrs: EditorAttributes, content: EditorNodes}
      */
     private function listItem(ListItem $item, bool $tasks): array
     {
@@ -395,7 +399,7 @@ trait ProseMirrorRendererNodes
     /**
      * Definition lists and line blocks: their children are their own node types and comments.
      *
-     * @return array<string, mixed>
+     * @return array{type: string, attrs: EditorAttributes, content?: EditorNodes}
      */
     private function ownTypedChildren(DefinitionList|LineBlock $node, string $name): array
     {
@@ -418,7 +422,7 @@ trait ProseMirrorRendererNodes
     /**
      * The ProseMirror content of a table cell: its cell paragraphs as paragraphs, other blocks as blocks.
      *
-     * @return array<array<string, mixed>>
+     * @return array<int, EditorNode>
      */
     private function cellContent(TableCell $cell): array
     {
@@ -436,7 +440,7 @@ trait ProseMirrorRendererNodes
      * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $children
      * @param bool $cell
      *
-     * @return array<array<string, mixed>>
+     * @return array<int, EditorNode>
      */
     private function inlines(array $children, bool $cell = false): array
     {
@@ -448,9 +452,9 @@ trait ProseMirrorRendererNodes
 
     /**
      * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $children
-     * @param array<array<string, mixed>> $marks
+     * @param array<int, EditorNode> $marks
      * @param array<string, true> $open
-     * @param array<array<string, mixed>> $out
+     * @param array<int, EditorNode> $out
      * @param bool $cell
      */
     private function pushInlines(array $children, array $marks, array $open, array &$out, bool $cell = false): void
@@ -499,7 +503,7 @@ trait ProseMirrorRendererNodes
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
-     * @param array<array<string, mixed>> $marks
+     * @param array<int, EditorNode> $marks
      * @param bool $cell
      *
      * @return array<string, mixed>
@@ -539,7 +543,7 @@ trait ProseMirrorRendererNodes
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Code $node
-     * @param array<array<string, mixed>> $marks
+     * @param array<int, EditorNode> $marks
      *
      * @return array<string, mixed>
      */
@@ -556,7 +560,7 @@ trait ProseMirrorRendererNodes
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{type: 'image', attrs: EditorAttributes}
      */
     private function image(Image $node): array
     {
@@ -576,7 +580,7 @@ trait ProseMirrorRendererNodes
 
     /**
      * @param \MarkupCarve\Carve\Ast\Node\Text $node
-     * @param array<array<string, mixed>> $marks
+     * @param array<int, EditorNode> $marks
      * @param bool $cell
      *
      * @return array<string, mixed>
@@ -595,10 +599,10 @@ trait ProseMirrorRendererNodes
     }
 
     /**
-     * @param array<int, array<string, mixed>> $content
+     * @param array<int, EditorNode> $content
      * @param array<string, mixed> $attrs
      */
-    private static function markInline(array &$content, array &$attrs): void
+    private function markInline(array &$content, array &$attrs): void
     {
         foreach ($content as &$child) {
             if (in_array($child['type'] ?? null, ['image', 'carveMath'], true) && isset($child['attrs'])) {

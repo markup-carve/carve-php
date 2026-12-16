@@ -42,10 +42,19 @@ use MarkupCarve\Carve\Options as TypedOptions;
  * `ProseMirrorToCarve::toTree()` of the result gives the same tree for any document: a node the editor content
  * model cannot hold becomes an atom that carries it whole. A link or image destination the URL policy denies is
  * null in the attribute the editor renders and kept in `carve`, so the editor never resolves it (carve#6009).
+ *
+ * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
+ * @phpstan-import-type EditorNodes from \MarkupCarve\Carve\ProseMirror\Kit
  */
 final class ProseMirrorRenderer
 {
     use ProseMirrorRendererNodes;
+
+    private EditorComments $comments;
+
+    private InlineEdits $edits;
+
+    private ParagraphRole $roles;
 
     private EditorReferences $references;
 
@@ -88,6 +97,9 @@ final class ProseMirrorRenderer
         $this->options = Options::from($urlPolicy === null ? [] : ['urlPolicy' => (new OptionArrays())->urlPolicy($urlPolicy)]);
         $this->mapping = Kit::mapping($mapping);
         $this->json = new TreeJson();
+        $this->comments = new EditorComments();
+        $this->edits = new InlineEdits(new EditorLines(), $this->comments);
+        $this->roles = new ParagraphRole($this->edits);
         $this->kinds = new NodeKinds();
     }
 
@@ -109,24 +121,24 @@ final class ProseMirrorRenderer
     public function render(Document $tree): array
     {
         $source = TypedSources::origin($tree)?->source;
-        $layout = $source !== null && self::mayHaveDataTables($source) ? Carve::parseWithLayout($source)->layout : null;
+        $layout = $source !== null && $this->mayHaveDataTables($source) ? Carve::parseWithLayout($source)->layout : null;
 
         return $this->renderDocument($tree, $layout);
     }
 
-    private static function mayHaveDataTables(string $source): bool
+    private function mayHaveDataTables(string $source): bool
     {
         return preg_match('/`{3,}[ \t]*[ct]sv\b/', $source) === 1;
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{type: 'doc', attrs: array{carve: EditorNode|null}, content: EditorNodes}
      */
     private function renderDocument(Document $tree, ?Layout $layout): array
     {
         $tree = $this->resolved($tree);
-        $this->tables = new ProseMirrorTables($this->json, $this->cellContent(...), $tree, $layout);
-        $this->references = new EditorReferences();
+        $this->tables = new ProseMirrorTables($this->json, $this->cellContent(...), $tree, $layout, $this->edits);
+        $this->references = new EditorReferences($this->edits, $this->roles);
         foreach ($tree->children as $child) {
             $this->references->define($child->type()->value, get_object_vars($child)['key'] ?? null);
         }
@@ -177,7 +189,7 @@ final class ProseMirrorRenderer
      */
     public function renderSource(string $source, ?TypedOptions $options = null): array
     {
-        if (self::mayHaveDataTables($source)) {
+        if ($this->mayHaveDataTables($source)) {
             $result = Carve::parseWithLayout($source, $options);
 
             return $this->renderDocument($result->tree, $result->layout);
@@ -229,7 +241,7 @@ final class ProseMirrorRenderer
      *
      * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $children
      *
-     * @return array<array<string, mixed>>
+     * @return array<int, EditorNode>
      */
     private function blocks(array $children): array
     {
@@ -238,7 +250,7 @@ final class ProseMirrorRenderer
         foreach ($children as $child) {
             $pm = $this->block($child);
             $comment = ($pm['type'] ?? null) === 'carveComment';
-            if ($comment && EditorComments::followsList(['type' => 'comment'] + Kit::carveOf($pm), $before)) {
+            if ($comment && $this->comments->followsList(['type' => 'comment'] + Kit::carveOf($pm), $before)) {
                 $pm['attrs'] = ['carve' => Kit::carveOf($pm) + ['$placed' => true]];
             }
             $before = $child->type()->value;
@@ -290,7 +302,7 @@ final class ProseMirrorRenderer
      *
      * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $node
      * @param string $position `block` or `inline`
-     * @param array<array<string, mixed>> $marks
+     * @param array<int, EditorNode> $marks
      * @param bool $uncaptioned Whether the caption is loaded beside the node, so a callback sees the node without it.
      *
      * @return array<string, mixed>|null

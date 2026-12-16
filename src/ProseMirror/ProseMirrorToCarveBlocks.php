@@ -8,12 +8,14 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\DeferredDefinitions;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\JsonValue;
 use MarkupCarve\Carve\CarveOptionError;
 
 /**
  * A cohesive part of the ProseMirror to Carve converter.
  *
+ * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
  * @phpstan-import-type CallbackTree from \MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve
  *
  * @internal
@@ -124,13 +126,25 @@ trait ProseMirrorToCarveBlocks
     }
 
     /**
-     * @param array<string, mixed> $pm
+     * @param array<array-key, mixed> $pm
      *
-     * @return array<array<string, mixed>>
+     * @return array<int, EditorNode>
      */
-    private static function content(array $pm): array
+    private function content(array $pm): array
     {
         return Kit::nodes($pm['content'] ?? null);
+    }
+
+    /**
+     * @phpstan-param EditorNode $pm
+     *
+     * @param array<string, array|bool|float|int|string|null|object> $pm
+     */
+    private function originIndex(array $pm): ?int
+    {
+        $index = Kit::carveOf($pm)['$index'] ?? null;
+
+        return is_int($index) ? $index : null;
     }
 
     /**
@@ -140,7 +154,7 @@ trait ProseMirrorToCarveBlocks
      */
     private function isPlaceholder(array $pm): bool
     {
-        if (($pm['type'] ?? null) !== 'paragraph' || self::content($pm) !== []) {
+        if (($pm['type'] ?? null) !== 'paragraph' || $this->content($pm) !== []) {
             return false;
         }
 
@@ -150,12 +164,12 @@ trait ProseMirrorToCarveBlocks
     /**
      * `$content` is the content of the node at `$base`, from index `$offset` on.
      *
-     * @param array<array<string, mixed>> $content
+     * @param array<int, EditorNode> $content
      * @param string $base
      * @param int $offset
      * @param bool $helper
      *
-     * @return array<array<string, mixed>>
+     * @return array<int, EditorNode>
      */
     private function blocks(array $content, string $base, int $offset = 0, bool $helper = false): array
     {
@@ -163,7 +177,7 @@ trait ProseMirrorToCarveBlocks
         foreach (array_values($content) as $index => $pm) {
             $held = $this->documentBlocks->count();
             foreach ($this->blockRun($pm, $base . '/content/' . ($index + $offset)) as $node) {
-                if (!$this->documentBlocks->nested($node, Kit::carveOf($pm)['$index'] ?? null)) {
+                if (!$this->documentBlocks->nested($node, $this->originIndex($pm))) {
                     $out[] = $node;
                 }
             }
@@ -172,7 +186,7 @@ trait ProseMirrorToCarveBlocks
             }
         }
 
-        return EditorComments::free($out);
+        return $this->comments->free($out);
     }
 
     /**
@@ -180,7 +194,7 @@ trait ProseMirrorToCarveBlocks
      * @param string $pointer
      * @param bool $keepEmpty
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, EditorNode>
      */
     private function blockRun(array $pm, string $pointer, bool $keepEmpty = false): array
     {
@@ -198,7 +212,7 @@ trait ProseMirrorToCarveBlocks
         $loose = ($carve['$loose'] ?? false) === true;
         if (!$host && $type === 'carveDefinitionList' && !$loose) {
             $entries = new DefinitionEntries($node);
-            foreach (self::content($pm) as $at => $child) {
+            foreach ($this->content($pm) as $at => $child) {
                 $entries->add(Kit::str($child['type'] ?? null), $this->blocks([$child], $pointer, $at)[0] ?? null);
             }
 
@@ -208,17 +222,12 @@ trait ProseMirrorToCarveBlocks
             if ($this->documentBlocks->count() > $held && !isset($node['title']) && !isset($node['caption'])) {
                 return [];
             }
-            if (!$host && !$keepEmpty && !$loose && ($carve['$empty'] ?? false) !== true && self::needsContent($type)) {
+            if (!$host && !$keepEmpty && !$loose && ($carve['$empty'] ?? false) !== true && isset(Kit::NEEDS_CONTENT[$type])) {
                 return [];
             }
         }
 
         return [$node];
-    }
-
-    private static function needsContent(string $type): bool
-    {
-        return in_array($type, ['paragraph', 'heading', 'carveFootnote', 'carveDefinitionTerm', 'carveDefinitionDescription'], true);
     }
 
     /**
@@ -235,7 +244,7 @@ trait ProseMirrorToCarveBlocks
             return trim(Kit::str($pm['text'] ?? null), " \t") === '' && empty($pm['marks']);
         }
 
-        return self::needsContent($type) && ($carve['$empty'] ?? false) !== true && !$this->hasContent($pm);
+        return isset(Kit::NEEDS_CONTENT[$type]) && ($carve['$empty'] ?? false) !== true && !$this->hasContent($pm);
     }
 
     /**
@@ -243,7 +252,7 @@ trait ProseMirrorToCarveBlocks
      */
     private function hasContent(array $pm): bool
     {
-        foreach (self::content($pm) as $child) {
+        foreach ($this->content($pm) as $child) {
             if (!$this->leftEmpty($child)) {
                 return true;
             }
@@ -308,7 +317,7 @@ trait ProseMirrorToCarveBlocks
         }
         $code = array_search($type, Kit::CODE_BLOCKS, true);
         if ($code !== false) {
-            return EditorComments::codeLike($pm, $code, $this->textOf($pm));
+            return $this->comments->codeLike($pm, $code, $this->textOf($pm));
         }
 
         return match ($type) {
@@ -344,7 +353,7 @@ trait ProseMirrorToCarveBlocks
     private function saveMapped(array $pm, MappingEntry $entry, string $position, string $pointer): array
     {
         $type = Kit::str($pm['type'] ?? null);
-        $content = self::content($pm);
+        $content = $this->content($pm);
         if ($entry->as === null) {
             [$node, $call] = $this->mappedCallbackNode($pm, $entry, $position, $pointer);
 
@@ -457,12 +466,12 @@ trait ProseMirrorToCarveBlocks
     {
         $node = $this->with(['type' => $type], Kit::treeFields(Kit::carveOf($pm)));
 
-        if ($type === 'definition_list' && (Kit::carveOf($pm)['$loose'] ?? false) !== true) {
+        if ($type === NodeType::DefinitionList->value && (Kit::carveOf($pm)['$loose'] ?? false) !== true) {
             return $node;
         }
-        $children = $this->blocks(self::content($pm), $pointer);
+        $children = $this->blocks($this->content($pm), $pointer);
 
-        return $node + ['children' => $type === 'line_block' ? EditorLines::split($children) : $children];
+        return $node + ['children' => $type === NodeType::LineBlock->value ? $this->lines->split($children) : $children];
     }
 
     /**
@@ -473,7 +482,7 @@ trait ProseMirrorToCarveBlocks
      */
     private function captioned(array $pm, string $pointer): ?array
     {
-        $content = self::content($pm);
+        $content = $this->content($pm);
         $node = isset($content[0]) ? $this->block($content[0], $pointer . '/content/0') : null;
         $caption = $content[1] ?? null;
         // An empty caption the editor made (to fill the wrapper) is no caption.
@@ -510,7 +519,7 @@ trait ProseMirrorToCarveBlocks
     private function textOf(array $pm): string
     {
         $text = '';
-        foreach (self::content($pm) as $child) {
+        foreach ($this->content($pm) as $child) {
             $text .= Kit::str($child['text'] ?? null);
         }
 
@@ -535,26 +544,26 @@ trait ProseMirrorToCarveBlocks
                 $node[$key] = $attrs[$key];
             }
         }
-        $content = self::content($pm);
+        $content = $this->content($pm);
         $loose = ($carve['$loose'] ?? null) === true;
-        $inline = ($carve['$inline'] ?? null) === true || self::loadedInline($content);
+        $inline = ($carve['$inline'] ?? null) === true || $this->loadedInline($content);
         $children = $this->inlines($content, $pointer, block: !$loose);
         if ($loose) {
             $node['$whole'] = true;
         } else {
             $kind = $this->cellLine === $pointer ? 'cell_paragraph' : $type;
             $spaces = $inline || ($this->cellLine === $pointer && $this->dataTable);
-            $children = InlineEdits::tidy($children, $kind, $spaces, $this->caption);
+            $children = $this->edits->tidy($children, $kind, $spaces, $this->caption);
         }
         $node['children'] = $children;
 
-        return $type === 'paragraph' ? ParagraphRole::apply($node, $this->caption || $inline) : $node;
+        return $type === NodeType::Paragraph->value ? $this->roles->apply($node, $this->caption || $inline) : $node;
     }
 
     /**
-     * @param array<int, array<string, mixed>> $content
+     * @param array<int, EditorNode> $content
      */
-    private static function loadedInline(array $content): bool
+    private function loadedInline(array $content): bool
     {
         foreach ($content as $child) {
             if ((Kit::carveOf($child)['$inline'] ?? null) === true) {
@@ -581,13 +590,13 @@ trait ProseMirrorToCarveBlocks
                 $node[$key] = $attrs[$key];
             }
         }
-        $content = self::content($pm);
+        $content = $this->content($pm);
         $offset = 0;
         if (($content[0]['type'] ?? null) === 'carveTitle') {
-            $title = $this->inlines(self::content($content[0]), $pointer . '/content/0');
-            $title = EditorLines::spaced($title);
+            $title = $this->inlines($this->content($content[0]), $pointer . '/content/0');
+            $title = $this->lines->spaced($title);
             if ((Kit::carveOf($content[0])['$loose'] ?? false) !== true) {
-                $title = InlineEdits::title($title);
+                $title = $this->edits->title($title);
             }
             if ($title !== []) {
                 $node['title'] = $title;
@@ -604,7 +613,7 @@ trait ProseMirrorToCarveBlocks
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{kind: 'ordered', style: '1', delimiter: '.'}|array{kind: 'bullet', char: '-'}
      */
     private function defaultMarker(string $type): array
     {
@@ -625,7 +634,7 @@ trait ProseMirrorToCarveBlocks
      */
     private function filled(array $pm): bool
     {
-        return array_filter(self::content($pm), fn (array $c): bool => !$this->isPlaceholder($c)) !== [];
+        return array_filter($this->content($pm), fn (array $c): bool => !$this->isPlaceholder($c)) !== [];
     }
 
     /**
@@ -638,9 +647,9 @@ trait ProseMirrorToCarveBlocks
     {
         $fields = Kit::treeFields(Kit::carveOf($pm));
         $node = $this->with(['type' => 'list', 'spacing' => 'tight'], $fields);
-        $node['marker'] = $this->marker($pm, $fields['marker'] ?? null);
+        $node['marker'] = $this->marker($pm, Kit::map($fields['marker'] ?? null));
         $children = [];
-        foreach (self::content($pm) as $at => $item) {
+        foreach ($this->content($pm) as $at => $item) {
             $path = $pointer . '/content/' . $at;
             $child = $this->listItem($item, $path);
             if ($child['children'] !== [] || (Kit::carveOf($item)['$empty'] ?? false) === true) {
@@ -654,11 +663,11 @@ trait ProseMirrorToCarveBlocks
 
     /**
      * @param array<string, mixed> $pm
-     * @param mixed $marker
+     * @param array<string, mixed> $marker
      *
      * @return array<string, mixed>
      */
-    private function marker(array $pm, mixed $marker): array
+    private function marker(array $pm, array $marker): array
     {
         $type = Kit::str($pm['type'] ?? null);
         $wanted = match ($type) {
@@ -666,7 +675,6 @@ trait ProseMirrorToCarveBlocks
             'bulletList' => 'bullet',
             default => null,
         };
-        $marker = Kit::map($marker);
         if ($marker === [] || ($wanted !== null && ($marker['kind'] ?? null) !== $wanted)) {
             $marker = $this->defaultMarker($type);
         }
@@ -694,7 +702,7 @@ trait ProseMirrorToCarveBlocks
                 $child['task'] = ['mark' => $checked ? 'x' : ' '];
             }
         }
-        $child['children'] = $this->blocks(self::content($item), $pointer);
+        $child['children'] = $this->blocks($this->content($item), $pointer);
 
         return $child;
     }
@@ -734,6 +742,6 @@ trait ProseMirrorToCarveBlocks
     {
         $node = Kit::map(Kit::clean(array_diff_key($carve, ['$index' => true, '$explicitHeader' => true, '$tables' => true])));
 
-        return Kit::map(TableFormats::mark($node, $carve['$tables'] ?? null));
+        return Kit::map($this->formats->mark($node, $carve['$tables'] ?? null));
     }
 }

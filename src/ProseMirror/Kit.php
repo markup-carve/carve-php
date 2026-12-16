@@ -14,6 +14,10 @@ use stdClass;
  * keys of `carve` are the kit's own bookkeeping; no tree field starts with `$`. An empty JSON object is a `stdClass`,
  * so it is written back as `{}`.
  *
+ * @phpstan-type EditorAttributes array<string, mixed>
+ * @phpstan-type EditorNode array<string, mixed>
+ * @phpstan-type EditorNodes array<int, EditorNode>
+ *
  * @internal
  */
 final class Kit
@@ -138,6 +142,17 @@ final class Kit
     /**
      * @var array<string, true>
      */
+    public const NEEDS_CONTENT = [
+        'paragraph' => true,
+        'heading' => true,
+        'carveFootnote' => true,
+        'carveDefinitionTerm' => true,
+        'carveDefinitionDescription' => true,
+    ];
+
+    /**
+     * @var array<string, true>
+     */
     private const DROPPED = ['type' => true, 'pos' => true, 'segments' => true, 'srcByteLength' => true];
 
     /**
@@ -171,7 +186,7 @@ final class Kit
      * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
      * @param array<string, mixed> $attrs
      *
-     * @return array<string, mixed>
+     * @return array{classes: array{string}, keyValues?: list<array{string, string}>}
      */
     public static function mappedAttrs(MappingEntry $entry, array $attrs): array
     {
@@ -388,8 +403,9 @@ final class Kit
             if ($type !== null && isset(self::OWNERS[$key]) && !in_array($type, self::OWNERS[$key], true)) {
                 continue;
             }
-            if (!str_starts_with((string)$key, '$')) {
-                $out[$key] = $value;
+            $name = (string)$key;
+            if (!str_starts_with($name, '$')) {
+                $out[$name] = $value;
             }
         }
 
@@ -397,7 +413,7 @@ final class Kit
     }
 
     /**
-     * @param array<string, mixed> $pm
+     * @param array<array-key, mixed> $pm
      *
      * @return array<string, mixed>
      */
@@ -436,7 +452,7 @@ final class Kit
     /**
      * The objects of a decoded JSON array, or `[]`.
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, EditorNode>
      */
     public static function nodes(mixed $value): array
     {

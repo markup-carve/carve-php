@@ -5,19 +5,23 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\Ast\DeferredDefinitions;
+use MarkupCarve\Carve\Ast\NodeType;
 
 /**
+ * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
+ * @phpstan-import-type EditorNodes from \MarkupCarve\Carve\ProseMirror\Kit
+ *
  * @internal
  */
 final class DocumentBlocks
 {
     /**
-     * @var array<array{array<string, mixed>, int|null}>
+     * @var array<array{EditorNode, int|null}>
      */
     private array $pending = [];
 
     /**
-     * @var array<int, array<string, mixed>>
+     * @var array<int, EditorNode>
      */
     private array $children = [];
 
@@ -27,9 +31,13 @@ final class DocumentBlocks
     private array $origins = [];
 
     /**
-     * @var array{array<string, mixed>, int|null}|null
+     * @var array{EditorNode, int|null}|null
      */
     private ?array $leading = null;
+
+    public function __construct(private EditorComments $comments)
+    {
+    }
 
     public function count(): int
     {
@@ -38,12 +46,12 @@ final class DocumentBlocks
 
     /**
      * @param array<string, mixed> $node
-     * @param mixed $index
+     * @param int|null $index
      * @param string|null $pointer
      */
-    public function nested(array $node, mixed $index, ?string $pointer = null): bool
+    public function nested(array $node, ?int $index, ?string $pointer = null): bool
     {
-        if (isset($node['$host']) || !DeferredDefinitions::isDefinition($node['type'] ?? null)) {
+        if (isset($node['$host']) || !in_array($node['type'] ?? null, DeferredDefinitions::TYPES, true)) {
             return false;
         }
         if ($pointer !== null) {
@@ -65,8 +73,8 @@ final class DocumentBlocks
         if (isset($node['$host']) || isset($node['$pointer'])) {
             return false;
         }
-        $include = ($node['type'] ?? null) === 'include' && is_array($node['children'] ?? null);
-        $scope = $include ? new self() : $this;
+        $include = ($node['type'] ?? null) === NodeType::IncludeNode->value && is_array($node['children'] ?? null);
+        $scope = $include ? new self($this->comments) : $this;
         $from = count($scope->pending);
         $changed = $scope->placeChildren($node, $pointer, $include);
         $changed = $scope->placeFallback($node, $pointer, $from) || $changed;
@@ -132,7 +140,7 @@ final class DocumentBlocks
         foreach (Kit::nodes($node['children'] ?? null) as $child) {
             $moved = $this->place($child, $pointer);
             $changed = $changed || $moved;
-            $empty = $moved && ($child['type'] ?? null) === 'footnote' && ($child['children'] ?? null) === [];
+            $empty = $moved && ($child['type'] ?? null) === NodeType::Footnote->value && ($child['children'] ?? null) === [];
             if ($include) {
                 $this->add($empty ? [] : [$child], null);
             } elseif ($empty || $this->nested($child, null, $pointer)) {
@@ -142,7 +150,7 @@ final class DocumentBlocks
             }
         }
         if (!$include && ($changed || $removed)) {
-            $node['children'] = $removed ? EditorComments::free($children) : $children;
+            $node['children'] = $removed ? $this->comments->free($children) : $children;
         }
 
         return $changed || $removed;
@@ -150,7 +158,7 @@ final class DocumentBlocks
 
     /**
      * @param int $from
-     * @param array<int, array<string, mixed>> $children
+     * @param array<int, EditorNode> $children
      */
     public function appendDefinitions(int $from, array &$children): void
     {
@@ -166,10 +174,10 @@ final class DocumentBlocks
     }
 
     /**
-     * @param array<int, array<string, mixed>> $run
-     * @param mixed $index
+     * @param array<int, EditorNode> $run
+     * @param int|null $index
      */
-    public function add(array $run, mixed $index): void
+    public function add(array $run, ?int $index): void
     {
         foreach ($run as $node) {
             $this->children[] = $node;
@@ -178,7 +186,8 @@ final class DocumentBlocks
         }
         foreach ($this->pending as [$node, $origin]) {
             if (
-                ($node['type'] ?? null) === 'frontmatter' && !$this->leading && ($this->children[0]['type'] ?? null) !== 'frontmatter'
+                ($node['type'] ?? null) === NodeType::Frontmatter->value && !$this->leading
+                && ($this->children[0]['type'] ?? null) !== NodeType::Frontmatter->value
                 && ($origin ?? 0) <= 0
             ) {
                 $this->leading = [$node, $origin];
@@ -192,7 +201,7 @@ final class DocumentBlocks
     }
 
     /**
-     * @return array{array<int, array<string, mixed>>, array<int|null>}
+     * @return array{EditorNodes, array<int|null>}
      */
     public function finish(): array
     {
@@ -203,6 +212,6 @@ final class DocumentBlocks
         $children = $this->children;
         $this->children = [];
 
-        return [EditorComments::free($children), $this->origins];
+        return [$this->comments->free($children), $this->origins];
     }
 }

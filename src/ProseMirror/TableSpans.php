@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 /**
+ * @phpstan-import-type EditorAttributes from \MarkupCarve\Carve\ProseMirror\Kit
+ * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
+ *
  * @internal
  */
 final class TableSpans
@@ -39,7 +42,7 @@ final class TableSpans
     }
 
     /**
-     * @param array<array<string, mixed>> $cells
+     * @param array<int, EditorNode> $cells
      */
     public function covered(array &$cells): int
     {
@@ -57,7 +60,7 @@ final class TableSpans
     }
 
     /**
-     * @param array<array<string, mixed>> $cells
+     * @param array<int, EditorNode> $cells
      * @param array<string, mixed> $cell
      * @param array<string, mixed> $attrs
      * @param int $left
@@ -93,7 +96,7 @@ final class TableSpans
      * @param array<array{section: int}> $rows
      * @param int $index
      */
-    public static function groupEnd(array $rows, int $index): int
+    public function groupEnd(array $rows, int $index): int
     {
         $section = $rows[$index]['section'];
         while (($rows[$index]['section'] ?? null) === $section) {
@@ -104,10 +107,10 @@ final class TableSpans
     }
 
     /**
-     * @param array<array{carve: array<string, mixed>}> $rows
+     * @param array<array{carve: EditorAttributes}> $rows
      * @param array<string, mixed> $table
      */
-    public static function sameRows(array $rows, array $table): bool
+    public function sameRows(array $rows, array $table): bool
     {
         $sections = $table['$rowSections'] ?? null;
         if (count($rows) !== ($table['$rowCount'] ?? null) || !is_array($sections)) {
@@ -124,10 +127,10 @@ final class TableSpans
     }
 
     /**
-     * @param array<array<string, mixed>> $cells
+     * @param array<int, EditorNode> $cells
      * @param array<string, mixed> $row
      */
-    public static function sameCells(array $cells, array $row): bool
+    public function sameCells(array $cells, array $row): bool
     {
         $counts = $row['$spanCounts'] ?? null;
         $headers = $row['$spanHeaders'] ?? null;
@@ -152,12 +155,12 @@ final class TableSpans
     }
 
     /**
-     * @param array<array<string, mixed>> $cells
+     * @param array<int, EditorNode> $cells
      * @param mixed $pattern
      *
-     * @return array<array<string, mixed>>
+     * @return array<int, EditorNode>
      */
-    public static function restore(array $cells, mixed $pattern): array
+    public function restore(array $cells, mixed $pattern): array
     {
         if (!is_array($pattern)) {
             return $cells;

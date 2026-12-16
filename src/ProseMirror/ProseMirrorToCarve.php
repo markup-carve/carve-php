@@ -42,6 +42,16 @@ final class ProseMirrorToCarve
     use ProseMirrorToCarveBlocks;
     use ProseMirrorToCarveTablesAndMarks;
 
+    private EditorComments $comments;
+
+    private InlineEdits $edits;
+
+    private ParagraphRole $roles;
+
+    private EditorLines $lines;
+
+    private DelimitedCells $delimited;
+
     private DocumentBlocks $documentBlocks;
 
     private EditorIdentity $identity;
@@ -177,6 +187,11 @@ final class ProseMirrorToCarve
         $this->mapping = Kit::mapping($mapping);
         $this->named = new NamedAtoms();
         $this->json = new TreeJson();
+        $this->comments = new EditorComments();
+        $this->lines = new EditorLines();
+        $this->edits = new InlineEdits($this->lines, $this->comments);
+        $this->roles = new ParagraphRole($this->edits);
+        $this->delimited = new DelimitedCells($this->edits);
         $this->helperCalls = new WeakMap();
         $this->pointers = new PointerLog();
     }
@@ -627,40 +642,41 @@ final class ProseMirrorToCarve
         if (!is_array($doc) || ($doc['type'] ?? null) !== 'doc') {
             throw new CarveOptionError('doc', 'expected a ProseMirror doc node');
         }
+        $carve = Kit::carveOf($doc);
         $this->mappedBlocks = [];
-        $this->identity = new EditorIdentity(Kit::carveOf($doc));
-        $this->documentBlocks = new DocumentBlocks();
+        $this->formats = new TableFormats();
+        $this->identity = new EditorIdentity($carve);
+        $this->documentBlocks = new DocumentBlocks($this->comments);
         $this->cell = $this->caption = false;
         $this->dataTable = false;
         $this->cellLine = null;
-        foreach (self::content($doc) as $at => $pm) {
+        foreach ($this->content($doc) as $at => $pm) {
             $run = $this->blockRun($pm, '/content/' . $at);
-            $this->documentBlocks->add($run, Kit::carveOf($pm)['$index'] ?? null);
+            $this->documentBlocks->add($run, $this->originIndex($pm));
         }
         [$children, $origins] = $this->documentBlocks->finish();
         unset($this->documentBlocks);
-        $fields = Kit::treeFields(Kit::carveOf($doc));
+        $fields = Kit::treeFields($carve);
         $version = $this->identity->version($fields['astVersion'] ?? AstVersion::CURRENT);
         $tree = ['type' => 'document', 'astVersion' => $version] + $fields;
         $tree['children'] = $children;
         unset($children);
-        (new EditorReferences())->detach($tree);
+        (new EditorReferences($this->edits, $this->roles))->detach($tree);
         $tree['$pointer'] = '';
         $this->pointers = new PointerLog();
-        $this->formats = new TableFormats();
         $this->mappedBlocks = [];
         $this->strip($tree, '');
         unset($this->identity);
         $this->ignored = [];
         $this->collectIgnored(Kit::map($doc), '');
 
-        return ['tree' => $tree, 'origins' => $origins];
+        return ['tree' => Kit::map($tree), 'origins' => $origins];
     }
 
     /**
      * Moves each node's `$pointer` into `$this->pointers` under its tree path.
      *
-     * @param array<string, mixed> $node Updated in place, so the tree is never held twice.
+     * @param array<array-key, mixed> $node Updated in place, so the tree is never held twice.
      * @param string $path
      * @param bool $host
      */

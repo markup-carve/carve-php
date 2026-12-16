@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
-use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\Table;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
 use MarkupCarve\Carve\Layout\SourceFormat;
@@ -25,38 +24,13 @@ final class TableFormats
     /**
      * The format an editor table's `$data` names.
      */
-    public static function of(mixed $data): ?SourceFormat
+    public function of(mixed $data): ?SourceFormat
     {
         return match ($data) {
             SourceFormat::Csv->value => SourceFormat::Csv,
             SourceFormat::Tsv->value => SourceFormat::Tsv,
             default => null,
         };
-    }
-
-    /**
-     * The path and format of each table of `$formats` below `$value`.
-     *
-     * @param mixed $value
-     * @param array<int, string> $formats By object id.
-     * @param string $path
-     *
-     * @return array<array{string, string}>
-     */
-    public static function inside(mixed $value, array $formats, string $path = ''): array
-    {
-        $found = [];
-        if ($value instanceof Table && isset($formats[spl_object_id($value)])) {
-            $found[] = [$path, $formats[spl_object_id($value)]];
-        }
-        if ($value instanceof Node) {
-            $value = get_object_vars($value);
-        }
-        foreach (is_array($value) ? $value : [] as $key => $item) {
-            array_push($found, ...self::inside($item, $formats, $path . '/' . $key));
-        }
-
-        return $found;
     }
 
     /**
@@ -67,7 +41,7 @@ final class TableFormats
      *
      * @return array<array-key, mixed>
      */
-    public static function mark(array $node, mixed $tables): array
+    public function mark(array $node, mixed $tables): array
     {
         foreach (is_array($tables) ? $tables : [] as $entry) {
             if (!is_array($entry) || !is_string($entry[0] ?? null)) {
@@ -80,8 +54,8 @@ final class TableFormats
                 }
                 $at = &$at[$key];
             }
-            $format = self::of($entry[1] ?? null);
-            if ($format !== null && ($at['type'] ?? null) === 'table') {
+            $format = $this->of($entry[1] ?? null);
+            if ($format !== null && ($at['type'] ?? null) === NodeType::Table->value) {
                 $at['$format'] = $format->value;
             }
             unset($at);
@@ -92,7 +66,7 @@ final class TableFormats
 
     public function add(string $path, mixed $format): void
     {
-        $format = self::of($format);
+        $format = $this->of($format);
         if ($format !== null) {
             $this->nodes[] = new LayoutNode($path, sourceFormat: $format);
         }

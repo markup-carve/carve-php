@@ -25,10 +25,16 @@ use MarkupCarve\Carve\Layout\SourceFormat;
  * Tables of readonly nodes as ProseMirror tables: rectangular, with the sections, comments and span marks they cannot
  * hold kept in `carve`.
  *
+ * @phpstan-import-type EditorAttributes from \MarkupCarve\Carve\ProseMirror\Kit
+ * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
+ * @phpstan-import-type EditorNodes from \MarkupCarve\Carve\ProseMirror\Kit
+ *
  * @internal
  */
 final class ProseMirrorTables
 {
+    private DelimitedCells $delimited;
+
     /**
      * @var array<int, string>
      */
@@ -36,12 +42,14 @@ final class ProseMirrorTables
 
     /**
      * @param \MarkupCarve\Carve\ProseMirror\TreeJson $json
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node\TableCell): array<array<string, mixed>> $cellContent
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\TableCell): array<int, EditorNode> $cellContent
      * @param \MarkupCarve\Carve\Ast\Node\Document $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param \MarkupCarve\Carve\ProseMirror\InlineEdits $edits
      */
-    public function __construct(private TreeJson $json, private Closure $cellContent, Document $tree, ?Layout $layout)
+    public function __construct(private TreeJson $json, private Closure $cellContent, Document $tree, ?Layout $layout, InlineEdits $edits)
     {
+        $this->delimited = new DelimitedCells($edits);
         $map = null;
         foreach ($layout->nodes ?? [] as $entry) {
             if ($entry->sourceFormat === SourceFormat::Csv || $entry->sourceFormat === SourceFormat::Tsv) {
@@ -61,13 +69,37 @@ final class ProseMirrorTables
      */
     public function formatsIn(object $node): array
     {
-        return $this->dataTables === [] ? [] : TableFormats::inside($node, $this->dataTables);
+        return $this->dataTables === [] ? [] : $this->inside($node);
+    }
+
+    /**
+     * The path and format of each table below `$value`.
+     *
+     * @param mixed $value
+     * @param string $path
+     *
+     * @return array<array{string, string}>
+     */
+    private function inside(mixed $value, string $path = ''): array
+    {
+        $found = [];
+        if ($value instanceof Table && isset($this->dataTables[spl_object_id($value)])) {
+            $found[] = [$path, $this->dataTables[spl_object_id($value)]];
+        }
+        if ($value instanceof Node) {
+            $value = get_object_vars($value);
+        }
+        foreach (is_array($value) ? $value : [] as $key => $item) {
+            array_push($found, ...$this->inside($item, $path . '/' . $key));
+        }
+
+        return $found;
     }
 
     /**
      * The ProseMirror table, or null for a table it cannot hold, which loads as an atom.
      *
-     * @return array<string, mixed>|null
+     * @return array{type: 'table', attrs: EditorAttributes, content: EditorNodes}|null
      */
     public function table(Table $node): ?array
     {
@@ -83,14 +115,7 @@ final class ProseMirrorTables
             return null;
         }
         // ProseMirror tables are rectangular: short rows get marked padding cells, which the way back drops while empty.
-        $widths = Kit::gridWidths(array_map(
-            static fn (array $row): array => array_map(static function (array $cell): array {
-                $attrs = Kit::map($cell['attrs'] ?? null);
-
-                return [Kit::spanCount($attrs['colspan'] ?? null), Kit::spanCount($attrs['rowspan'] ?? null)];
-            }, Kit::nodes($row['content'])),
-            $rows,
-        ));
+        $widths = Kit::gridWidths($this->rowSpans($rows));
         $width = $widths === [] ? 0 : max($widths);
         $pad = ['type' => 'tableCell', 'attrs' => ['carve' => ['$pad' => true]], 'content' => [['type' => 'paragraph']]];
         foreach ($rows as $i => $row) {
@@ -102,12 +127,15 @@ final class ProseMirrorTables
         }
         $carve = $this->json->fields($node, ['caption']);
         $carve['$sections'] = $sections;
-        if ($this->isDataTable($node) && self::allowsData($this->json->clean($node))) {
+        if ($this->isDataTable($node) && $this->allowsData($this->json->clean($node))) {
             $carve['$data'] = $this->dataTables[spl_object_id($node)] ?? SourceFormat::Csv->value;
         }
         if ($marks) {
             $carve['$rowCount'] = count($rows);
-            $carve['$rowSections'] = array_map(static fn (array $row): mixed => Kit::carveOf($row)['$section'], $rows);
+            $carve['$rowSections'] = [];
+            foreach ($rows as $row) {
+                $carve['$rowSections'][] = Kit::carveOf($row)['$section'];
+            }
         }
         if ($bare) {
             $carve['$bareSpans'] = true;
@@ -117,11 +145,31 @@ final class ProseMirrorTables
     }
 
     /**
+     * @param array<int, EditorNode> $rows
+     *
+     * @return list<list<array{int, int}>>
+     */
+    private function rowSpans(array $rows): array
+    {
+        $spans = [];
+        foreach ($rows as $row) {
+            $cells = [];
+            foreach (Kit::nodes($row['content']) as $cell) {
+                $attrs = Kit::map($cell['attrs'] ?? null);
+                $cells[] = [Kit::spanCount($attrs['colspan'] ?? null), Kit::spanCount($attrs['rowspan'] ?? null)];
+            }
+            $spans[] = $cells;
+        }
+
+        return $spans;
+    }
+
+    /**
      * @param array<string, mixed> $table
      */
-    private static function allowsData(array $table): bool
+    private function allowsData(array $table): bool
     {
-        return DelimitedCells::allowed($table, Kit::nodes($table['children'] ?? null));
+        return $this->delimited->allowed($table, Kit::nodes($table['children'] ?? null));
     }
 
     private function isDataTable(Table $node): bool
@@ -131,7 +179,7 @@ final class ProseMirrorTables
         }
         foreach ($this->rowsOf($node) as $row) {
             foreach ($row->children as $cell) {
-                if ($cell instanceof TableCell && self::needsDataTable($cell)) {
+                if ($cell instanceof TableCell && $this->needsDataTable($cell)) {
                     return true;
                 }
             }
@@ -140,7 +188,7 @@ final class ProseMirrorTables
         return false;
     }
 
-    private static function needsDataTable(TableCell $cell): bool
+    private function needsDataTable(TableCell $cell): bool
     {
         $first = $last = null;
         foreach ($cell->children as $child) {
@@ -200,7 +248,7 @@ final class ProseMirrorTables
      * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $section
      * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $sectionRows
      * @param int $index
-     * @param array<array<string, mixed>> $rows
+     * @param array<int, EditorNode> $rows
      * @param bool $marks
      *
      * @return array<string, mixed>
@@ -225,7 +273,7 @@ final class ProseMirrorTables
             $carve = $this->json->fields($row);
             $carve['$section'] = $index;
             if ($marks) {
-                $carve += self::spanFields($row, count($rows));
+                $carve += $this->spanFields($row, count($rows));
             }
             if ($before !== []) {
                 $carve['$before'] = $before;
@@ -265,7 +313,7 @@ final class ProseMirrorTables
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{type: 'tableHeader'|'tableCell', attrs: EditorAttributes, content: EditorNodes}
      */
     private function cell(TableCell $cell): array
     {
@@ -290,9 +338,12 @@ final class ProseMirrorTables
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{
+     *     '$rowIndex': int, '$bareSpans'?: true, '$spanPattern'?: list<string|null>,
+     *     '$spanCounts': list<array{int, int}>, '$spanHeaders': list<bool>
+     * }
      */
-    private static function spanFields(TableRow $row, int $index): array
+    private function spanFields(TableRow $row, int $index): array
     {
         $pattern = [];
         $counts = [];

@@ -8,364 +8,17 @@ use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\CarveOptionError;
 
 /**
- * A cohesive part of the ProseMirror to Carve converter.
+ * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
+ * @phpstan-import-type EditorNodes from \MarkupCarve\Carve\ProseMirror\Kit
+ * @phpstan-type InlineLeaf array{
+ *     pm: EditorNode, pointer: string, marks: EditorNodes, markPointers: array<int, string>, keys: array<int, string>
+ * }
  *
  * @internal
  */
 trait ProseMirrorToCarveTablesAndMarks
 {
-    /**
-     * @param array<string, mixed> $pm
-     * @param string $pointer
-     *
-     * @return array<string, mixed>
-     */
-    private function table(array $pm, string $pointer): array
-    {
-        $carve = Kit::carveOf($pm);
-        $sections = Kit::nodes($carve['$sections'] ?? null);
-        if ($sections === []) {
-            $sections = [['type' => 'table_body']];
-        }
-        $pmRows = [];
-        foreach (self::content($pm) as $at => $row) {
-            $kept = array_filter(
-                self::content($row),
-                fn (array $cell): bool => (Kit::carveOf($cell)['$pad'] ?? null) !== true || $this->filled($cell),
-            );
-            $pmRows[] = [
-                'carve' => Kit::carveOf($row),
-                'cells' => array_values($kept),
-                'pointer' => $pointer . '/content/' . $at,
-                'cellPointers' => array_map(
-                    static fn (int $index): string => $pointer . '/content/' . $at . '/content/' . $index,
-                    array_keys($kept),
-                ),
-            ];
-        }
-        $lead = ($carve['$explicitHeader'] ?? false) ? 0 : $this->leadingHead($sections, $pmRows);
-        $shift = 0;
-        if ($lead > 0) {
-            $shift = max($this->find($sections, fn (array $s, int $i): bool => !array_key_exists('$node', $s)), 0);
-            array_splice($sections, $shift, 0, [['type' => 'table_head']]);
-        }
-        // A body row added after a head that has no body behind it needs one; loaded rows keep their sections.
-        $head = $this->find($sections, fn (array $s, int $i): bool => ($s['type'] ?? null) === 'table_head');
-        $added = -1;
-        if ($head >= 0 && $this->bodyAfter($sections, $head) < 0) {
-            array_splice($sections, $head + 1, 0, [['type' => 'table_body']]);
-            $added = $head + 1;
-        }
-        $placed = $this->place($pmRows, $sections, $lead, $lead > 0 ? $shift : -1, $added, $head);
-        $rowsOf = array_fill(0, count($sections), []);
-        $same = TableSpans::sameRows($placed, $carve);
-        $dataTable = $this->dataTable;
-        $format = TableFormats::of($carve['$data'] ?? null);
-        $this->dataTable = $format !== null;
-        $width = $this->spanRows($placed, ($carve['$bareSpans'] ?? null) === true, $rowsOf, $same);
-        $node = $this->with(['type' => 'table'], Kit::treeFields($carve));
-        $node = array_replace($node, DelimitedCells::tidy($node, $this->sections($sections, $rowsOf), $format));
-        $this->dataTable = $dataTable;
-        $columns = is_array($node['columns'] ?? null) ? array_slice(array_values($node['columns']), 0, $width) : [];
-        $node['columns'] = array_pad($columns, $width, ['type' => 'table_column']);
-
-        return $node;
-    }
-
-    /**
-     * C2-B-178: in a table without a head, the number of leading rows of header cells, which are the head. A row loaded
-     * so from a body stays there.
-     *
-     * @param array<array<string, mixed>> $sections
-     * @param array<array{
-     *     carve: array<string, mixed>,
-     *     cells: array<array<string, mixed>>,
-     *     pointer: string,
-     *     cellPointers: array<string>,
-     * }> $rows
-     */
-    private function leadingHead(array $sections, array $rows): int
-    {
-        if ($this->find($sections, fn (array $s, int $i): bool => ($s['type'] ?? null) === 'table_head') >= 0) {
-            return 0;
-        }
-        $lead = 0;
-        foreach ($rows as $row) {
-            if (($row['carve']['$th'] ?? null) === true || !$this->headerRow($row['cells'])) {
-                break;
-            }
-            $lead++;
-        }
-
-        return $lead;
-    }
-
-    /**
-     * The rows with the section each goes to: a loaded row its own, a new row that of the row before it.
-     *
-     * @param array<array{
-     *     carve: array<string, mixed>,
-     *     cells: array<array<string, mixed>>,
-     *     pointer: string,
-     *     cellPointers: array<string>,
-     * }> $rows
-     * @param array<array<string, mixed>> $sections
-     * @param int $lead The rows that go to the head at `$head`.
-     * @param int $shift Where that head was inserted, or -1.
-     * @param int $added Where a body was inserted, or -1.
-     * @param int $head
-     *
-     * @return array<array{
-     *     carve: array<string, mixed>,
-     *     cells: array<array<string, mixed>>,
-     *     pointer: string,
-     *     cellPointers: array<string>,
-     *     section: int,
-     * }>
-     */
-    private function place(array $rows, array $sections, int $lead, int $shift, int $added, int $head): array
-    {
-        $current = $this->find($sections, fn (array $s, int $i): bool => ($s['type'] ?? null) === 'table_body');
-        if ($current < 0) {
-            $current = $this->find($sections, fn (array $s, int $i): bool => !array_key_exists('$node', $s));
-        }
-        $placed = [];
-        $pastHead = false;
-        foreach ($rows as $index => $row) {
-            $previous = $current;
-            $from = $row['carve']['$section'] ?? null;
-            if (is_int($from)) {
-                $from = $shift >= 0 && $from >= $shift ? $from + 1 : $from;
-                $from = $added >= 0 && $from >= $added ? $from + 1 : $from;
-            }
-            if ($index < $lead) {
-                $current = $head;
-            } elseif (is_int($from) && isset($sections[$from])) {
-                $current = $from;
-            } elseif (($sections[$current]['type'] ?? null) === 'table_head' && !$this->headerRow($row['cells'])) {
-                $current = $this->bodyAfter($sections, $current);
-            }
-            if ($pastHead && $current === $head && $head >= 0) {
-                $current = $previous;
-            }
-            $pastHead = $pastHead || $current !== $head;
-            $placed[] = $row + ['section' => $current];
-        }
-
-        return $placed;
-    }
-
-    /**
-     * @param array<array<string, mixed>> $cells
-     */
-    private function headerRow(array $cells): bool
-    {
-        return $cells !== [] && array_filter($cells, static fn (array $c): bool => ($c['type'] ?? null) !== 'tableHeader') === [];
-    }
-
-    /**
-     * Saves the rows into `$rowsOf`; returns the width of the widest row. A span becomes the cell's counts and the
-     * mark cells it covers (C2-B-172 to C2-B-174): a row span stops at the end of its group, and a cell that spans both
-     * ways keeps its columns, since a `^` below a cell of more than one column joins nothing.
-     *
-     * @param array<array{
-     *     carve: array<string, mixed>,
-     *     cells: array<array<string, mixed>>,
-     *     pointer: string,
-     *     cellPointers: array<string>,
-     *     section: int,
-     * }> $placed
-     * @param bool $imported
-     * @param array<int, array<array<string, mixed>>> $rowsOf
-     * @param bool $same
-     */
-    private function spanRows(array $placed, bool $imported, array &$rowsOf, bool $same): int
-    {
-        $spans = new TableSpans();
-        $width = 0;
-        $end = 0;
-        foreach ($placed as $index => $row) {
-            $same = $same && TableSpans::sameCells($row['cells'], $row['carve']);
-            $spans->start($index, $imported || $same, $this->headerRow($row['cells']), $index === $end);
-            if ($index === $end) {
-                $end = TableSpans::groupEnd($placed, $index);
-            }
-            $cells = [];
-            foreach ($row['cells'] as $at => $pmCell) {
-                $cell = $this->cell($pmCell, $row['cellPointers'][$at]);
-                $spans->append($cells, $cell, Kit::map($pmCell['attrs'] ?? null), $end - $index);
-            }
-            $width = max($width, $spans->covered($cells));
-            foreach (Kit::nodes($row['carve']['$before'] ?? null) as $comment) {
-                $rowsOf[$row['section']][] = $comment;
-            }
-            $cells = TableSpans::restore($cells, $same ? ($row['carve']['$spanPattern'] ?? null) : null);
-            $tableRow = $this->with(['type' => 'table_row'], Kit::treeFields($row['carve']));
-            $rowsOf[$row['section']][] = $tableRow + ['children' => $cells, '$pointer' => $row['pointer']];
-        }
-
-        return $width;
-    }
-
-    /**
-     * @param array<array<string, mixed>> $sections
-     * @param array<int, array<array<string, mixed>>> $rowsOf
-     *
-     * @return array<array<string, mixed>>
-     */
-    private function sections(array $sections, array $rowsOf): array
-    {
-        $children = [];
-        foreach ($sections as $index => $section) {
-            if (array_key_exists('$node', $section)) {
-                $children[] = Kit::map($section['$node']);
-
-                continue;
-            }
-            $rows = $rowsOf[$index];
-            $hasRow = array_filter($rows, static fn (array $r): bool => ($r['type'] ?? null) === 'table_row') !== [];
-            if (!$hasRow && ($section['$empty'] ?? null) !== true) {
-                continue;
-            }
-            foreach (Kit::nodes($section['$after'] ?? null) as $comment) {
-                $rows[] = $comment;
-            }
-            $sectionNode = Kit::treeFields($section);
-            $sectionNode['type'] = $section['type'] ?? 'table_body';
-            $sectionNode['children'] = $rows;
-            $children[] = $sectionNode;
-        }
-
-        return $children;
-    }
-
-    /**
-     * The index of the first body section after `$index`, or -1.
-     *
-     * @param array<array<string, mixed>> $sections
-     * @param int $index
-     */
-    private function bodyAfter(array $sections, int $index): int
-    {
-        return $this->find($sections, fn (array $s, int $i): bool => $i > $index && ($s['type'] ?? null) === 'table_body');
-    }
-
-    /**
-     * The index of the first entry `$test` accepts, or -1.
-     *
-     * @param array<array<string, mixed>> $list
-     * @param callable(array<string, mixed>, int): bool $test
-     */
-    private function find(array $list, callable $test): int
-    {
-        foreach ($list as $index => $entry) {
-            if ($test($entry, $index)) {
-                return $index;
-            }
-        }
-
-        return -1;
-    }
-
-    /**
-     * @param array<string, mixed> $pm
-     * @param string $pointer
-     *
-     * @return array<string, mixed>
-     */
-    private function cell(array $pm, string $pointer): array
-    {
-        $content = $this->cellContent(self::content($pm));
-        $single = count(array_filter($content, fn (array $c): bool => !$this->isPlaceholder($c))) === 1;
-        $children = [];
-        foreach ($content as $at => $child) {
-            if ($this->isPlaceholder($child)) {
-                continue;
-            }
-            $outer = $this->cell;
-            $line = $this->cellLine;
-            $path = $pointer . '/content/' . $at;
-            $this->cellLine = $single && ($child['type'] ?? null) === 'paragraph' ? $path : null;
-            $this->cell = true;
-            $run = isset($child['$run'])
-                ? [$this->tag(['type' => 'paragraph', 'children' => $this->inlines(self::content($child), $pointer, $at)], $pointer)]
-                : $this->blockRun($child, $path, $this->cellLine !== null);
-            $this->cellLine = $line;
-            $this->cell = $outer;
-            foreach ($run as $node) {
-                $children[] = $this->cellBlock($node, $child, $single);
-            }
-        }
-        // A cell the editor created empty still needs content; an empty cell reads as one empty cell paragraph.
-        if ($children === [] && (Kit::carveOf($pm)['$empty'] ?? null) !== true) {
-            $children[] = ['type' => 'cell_paragraph', 'children' => []];
-        }
-        $fields = array_diff_key(Kit::treeFields(Kit::carveOf($pm)), ['colspan' => true, 'rowspan' => true]);
-        $node = $this->with(['type' => 'table_cell'], $fields);
-        $node['header'] = ($pm['type'] ?? null) === 'tableHeader';
-        $node['children'] = $children;
-        $node['$pointer'] = $pointer;
-
-        return $node;
-    }
-
-    /**
-     * @param array<string, mixed> $node
-     * @param array<string, mixed> $child
-     * @param bool $single
-     *
-     * @return array<string, mixed>
-     */
-    private function cellBlock(array $node, array $child, bool $single): array
-    {
-        if (isset($node['$host'])) {
-            return $node;
-        }
-        $inline = in_array($child['type'] ?? null, ['paragraph', 'image'], true);
-        if ($inline && !array_key_exists('$type', Kit::carveOf($child)) && $single) {
-            $node['type'] = 'cell_paragraph';
-            unset($node['role']);
-        }
-        if (($node['type'] ?? null) === 'cell_paragraph') {
-            $node['children'] = EditorLines::spaced(Kit::nodes($node['children'] ?? null));
-        }
-
-        return $node;
-    }
-
-    /**
-     * The cell's children by content index. A run of inline nodes the 0.1 editor kept directly in a cell is one
-     * paragraph marked `$run`, at the index of its first node.
-     *
-     * @param array<array<string, mixed>> $content
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    private function cellContent(array $content): array
-    {
-        $out = [];
-        $first = null;
-        $run = [];
-        foreach ($content as $at => $child) {
-            $type = $child['type'] ?? null;
-            if (is_string($type) && isset(self::INLINE_LEAVES[$type])) {
-                $first ??= $at;
-                $run[] = $child;
-
-                continue;
-            }
-            if ($first !== null) {
-                $out[$first] = ['type' => 'paragraph', '$run' => true, 'content' => $run];
-                [$first, $run] = [null, []];
-            }
-            $out[$at] = $child;
-        }
-        if ($first !== null) {
-            $out[$first] = ['type' => 'paragraph', '$run' => true, 'content' => $run];
-        }
-
-        return $out;
-    }
+    use ProseMirrorToCarveTables;
 
     /**
      * A loaded node and its editor-owned attributes identify a mark instance.
@@ -415,12 +68,12 @@ trait ProseMirrorToCarveTablesAndMarks
     /**
      * Rebuilds the nested inline containers from the marks of each leaf: a longer run opens outside a shorter one.
      *
-     * @param array<array<string, mixed>> $content
+     * @param array<int, EditorNode> $content
      * @param string $base
      * @param int $offset The index of `$content[0]` in the content of the node at `$base`.
      * @param bool $block
      *
-     * @return array<array<string, mixed>>
+     * @return array<int, EditorNode>
      */
     private function inlines(array $content, string $base, int $offset = 0, bool $block = false): array
     {
@@ -468,23 +121,17 @@ trait ProseMirrorToCarveTablesAndMarks
     /**
      * Each inline node with its pointer and the marks that wrap it.
      *
-     * @param array<array<string, mixed>> $content
+     * @param array<int, EditorNode> $content
      * @param string $base
      * @param int $offset
      * @param bool $block
      *
-     * @return array<array{
-     *     pm: array<string, mixed>,
-     *     pointer: string,
-     *     marks: array<array<string, mixed>>,
-     *     markPointers: array<string>,
-     *     keys: array<string>,
-     * }>
+     * @return array<InlineLeaf>
      */
     private function leaves(array $content, string $base, int $offset, bool $block): array
     {
         $leaves = [];
-        foreach (EditorLines::entries($content, $this->cell, $block) as [$at, $pm]) {
+        foreach ($this->lines->entries($content, $this->cell, $block) as [$at, $pm]) {
             $pointer = $base . '/content/' . ($at + $offset);
             $type = $pm['type'] ?? null;
             if (is_string($type) && isset(self::NAMED[$type]) && $this->isNameless($pm)) {
@@ -509,18 +156,14 @@ trait ProseMirrorToCarveTablesAndMarks
     /**
      * The marks of `$leaf` not open yet, in the order they open: the longest run first, then the loaded depth.
      *
-     * @param array{
-     *     pm: array<string, mixed>,
-     *     pointer: string,
-     *     marks: array<array<string, mixed>>,
-     *     markPointers: array<string>,
-     *     keys: array<string>,
-     * } $leaf
+     * @phpstan-param InlineLeaf $leaf
+     *
+     * @param array<string, array|string> $leaf
      * @param array<string> $opened
      * @param array<string, int> $run
      * @param int $openCount
      *
-     * @return array<array{mark: array<string, mixed>, order: int, key: string}>
+     * @return array<array{mark: EditorNode, order: int, key: string}>
      */
     private function fresh(array $leaf, array $opened, array $run, int $openCount): array
     {
@@ -564,11 +207,11 @@ trait ProseMirrorToCarveTablesAndMarks
     }
 
     /**
-     * @param array<int, array<string, mixed>> $nodes
+     * @param array<int, EditorNode> $nodes
      * @param array<int, array<int>> $kids
      * @param int $parent
      *
-     * @return array<array<string, mixed>>
+     * @return array<int, EditorNode>
      */
     private function assemble(array $nodes, array $kids, int $parent): array
     {
@@ -753,7 +396,7 @@ trait ProseMirrorToCarveTablesAndMarks
      */
     private function legacyText(array $pm, array $attrs): string
     {
-        return self::content($pm) !== [] ? $this->textOf($pm) : Kit::str($attrs['content'] ?? null);
+        return $this->content($pm) !== [] ? $this->textOf($pm) : Kit::str($attrs['content'] ?? null);
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * @internal
@@ -45,12 +46,12 @@ final class EditorIdentity
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param array<array-key, mixed> $node
      * @param string $id
      */
     private function restoreLegacy(array &$node, string $id): void
     {
-        if ($this->textIds !== null && ($node['type'] ?? null) === 'text') {
+        if ($this->textIds !== null && ($node['type'] ?? null) === NodeType::Text->value) {
             if (isset($this->textIds[$id])) {
                 return;
             }
@@ -62,10 +63,10 @@ final class EditorIdentity
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param array<array-key, mixed> $node
      * @param array<string, mixed> $data
      */
-    private static function removeLegacy(array &$node, array $data): void
+    private function removeLegacy(array &$node, array $data): void
     {
         unset($data['carve.identity'], $node['data']);
         if ($data !== []) {
@@ -74,7 +75,7 @@ final class EditorIdentity
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @param array<array-key, mixed> $node
      */
     public function restore(array &$node): void
     {
@@ -85,10 +86,10 @@ final class EditorIdentity
                 if (is_string($legacy)) {
                     $this->restoreLegacy($node, $legacy);
                 }
-                self::removeLegacy($node, $data);
+                $this->removeLegacy($node, $data);
             }
         }
-        if (($node['type'] ?? null) === 'document' && is_array($node['extensions'] ?? null)) {
+        if (($node['type'] ?? null) === NodeType::Document->value && is_array($node['extensions'] ?? null)) {
             $extensions = array_filter(
                 $node['extensions'],
                 static fn (mixed $e): bool => (Kit::map($e)['name'] ?? null) !== 'carve.identity',

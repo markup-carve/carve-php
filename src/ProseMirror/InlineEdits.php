@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
+ * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
+ *
  * @internal
  */
 final class InlineEdits
@@ -14,83 +18,96 @@ final class InlineEdits
      */
     public const SEPARATOR = ['type' => 'comment', 'form' => 'braced', 'value' => ''];
 
-    /**
-     * @param array<int, array<string, mixed>> $nodes
-     * @param string $type
-     * @param bool $caption
-     */
-    public static function loose(array $nodes, string $type, bool $caption): bool
-    {
-        if ($type === 'line' && count(EditorLines::split([['type' => 'line', 'children' => $nodes]])) > 1) {
-            return true;
-        }
+    private EditorQuotes $quotes;
 
-        return self::tidy($nodes, $type, false, $caption) !== $nodes;
+    private InlineNames $names;
+
+    public function __construct(private EditorLines $lines, private EditorComments $comments)
+    {
+        $this->quotes = new EditorQuotes();
+        $this->names = new InlineNames($this->quotes);
     }
 
     /**
-     * @param array<int, array<string, mixed>> $nodes
+     * @param array<int, EditorNode> $nodes
+     * @param string $type
+     * @param bool $caption
+     */
+    public function loose(array $nodes, string $type, bool $caption): bool
+    {
+        if ($type === NodeType::Line->value && count($this->lines->split([['type' => 'line', 'children' => $nodes]])) > 1) {
+            return true;
+        }
+
+        return $this->tidy($nodes, $type, false, $caption) !== $nodes;
+    }
+
+    /**
+     * @param array<int, EditorNode> $nodes
      * @param string $type
      * @param bool $spaces
      * @param bool $caption
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, EditorNode>
      */
-    public static function tidy(array $nodes, string $type, bool $spaces = false, bool $caption = false): array
+    public function tidy(array $nodes, string $type, bool $spaces = false, bool $caption = false): array
     {
-        if (!$spaces && $type === 'cell_paragraph') {
-            self::trimEnd($nodes);
+        if (!$spaces && $type === NodeType::CellParagraph->value) {
+            $this->trimEnd($nodes);
         }
         // Before the comments: a space that goes anyway is no reason to brace one.
-        if (!$spaces && $type !== 'line') {
-            $nodes = self::edges($nodes);
+        if (!$spaces && $type !== NodeType::Line->value) {
+            $nodes = $this->edges($nodes);
         }
-        $nodes = self::separate($nodes);
-        if ($type === 'paragraph' && !$caption && isset($nodes[0]) && EditorComments::line($nodes[0]) && !isset($nodes[0]['$host'])) {
-            EditorComments::brace($nodes[0]);
+        $nodes = $this->separate($nodes);
+        if (
+            $type === NodeType::Paragraph->value && !$caption && isset($nodes[0])
+            && $this->comments->line($nodes[0]) && !isset($nodes[0]['$host'])
+        ) {
+            $this->comments->brace($nodes[0]);
         }
 
         return $nodes;
     }
 
     /**
-     * @param array<int, array<string, mixed>> $nodes
+     * @param array<int, EditorNode> $nodes
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, EditorNode>
      */
-    public static function title(array $nodes): array
+    public function title(array $nodes): array
     {
-        self::trimEnd($nodes);
+        $this->trimEnd($nodes);
 
-        return self::separate($nodes);
+        return $this->separate($nodes);
     }
 
     /**
-     * @param array<int, array<string, mixed>> $nodes
+     * @param array<int, EditorNode> $nodes
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, EditorNode>
      */
-    private static function separate(array $nodes): array
+    private function separate(array $nodes): array
     {
         $last = count($nodes) - 1;
-        if ($last > 0 && EditorComments::line($nodes[$last - 1]) && self::blank($nodes[$last])) {
+        if ($last > 0 && $this->comments->line($nodes[$last - 1]) && $this->blank($nodes[$last])) {
             array_pop($nodes);
         }
-        $nodes = self::siblings($nodes, '');
+        $nodes = $this->siblings($nodes, '');
         $previous = null;
-        self::abbreviations($nodes, $previous);
-        EditorQuotes::turn($nodes);
+        $this->abbreviations($nodes, $previous);
+        $this->quotes->turn($nodes);
 
         return $nodes;
     }
 
     /**
-     * @param array<int, array<string, mixed>> $nodes
+     * @param array<int, EditorNode> $nodes
      * @param string $parent
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, EditorNode>
      */
-    private static function siblings(array $nodes, string $parent): array
+    private function siblings(array $nodes, string $parent): array
     {
         $out = [];
         foreach ($nodes as $at => $node) {
@@ -100,27 +117,29 @@ final class InlineEdits
                 continue;
             }
             if (is_array($node['children'] ?? null)) {
-                $node['children'] = self::siblings(Kit::nodes($node['children']), Kit::str($node['type'] ?? null));
+                $node['children'] = $this->siblings(Kit::nodes($node['children']), Kit::str($node['type'] ?? null));
             }
             $next = $nodes[$at + 1] ?? null;
-            if (EditorComments::line($node)) {
-                if ($next === null ? $parent !== '' : ($next['type'] ?? null) !== 'soft_break') {
-                    EditorComments::brace($node);
+            if ($this->comments->line($node)) {
+                if ($next === null ? $parent !== '' : ($next['type'] ?? null) !== NodeType::SoftBreak->value) {
+                    $this->comments->brace($node);
                 } else {
-                    self::beforeComment($out, $node);
+                    $this->beforeComment($out, $node);
                 }
             }
-            self::append($out, $node);
+            $this->append($out, $node);
         }
 
-        return InlineNames::separate($out, $parent === 'underline' ? '_' : '');
+        return $this->names->separate($out, $parent === NodeType::Underline->value ? '_' : '');
     }
 
     /**
-     * @param array<int, array<string, mixed>> $out
-     * @param array<string, mixed> $node
+     * @phpstan-param EditorNode $node
+     *
+     * @param array<int, EditorNode> $out
+     * @param array<string, array|bool|float|int|string|null|object> $node
      */
-    private static function append(array &$out, array $node): void
+    private function append(array &$out, array $node): void
     {
         $at = count($out) - 1;
         $before = $out[$at]['type'] ?? null;
@@ -130,12 +149,12 @@ final class InlineEdits
 
             return;
         }
-        $literal = $before === 'math' || $before === 'literal_inline';
-        if ($type === 'raw_inline' && ($literal || $before === 'code')) {
+        $literal = $before === NodeType::Math->value || $before === NodeType::LiteralInline->value;
+        if ($type === NodeType::RawInline->value && ($literal || $before === NodeType::Code->value)) {
             $out[] = self::SEPARATOR;
         }
-        if ($type === 'code' && $before === 'code') {
-            if (!self::plain($out[$at]) && !self::plain($node)) {
+        if ($type === NodeType::Code->value && $before === NodeType::Code->value) {
+            if (!$this->plain($out[$at]) && !$this->plain($node)) {
                 $out[] = self::SEPARATOR;
                 $out[] = $node;
 
@@ -148,7 +167,7 @@ final class InlineEdits
 
             return;
         }
-        if ($type === 'code' && $literal) {
+        if ($type === NodeType::Code->value && $literal) {
             $value = Kit::str($node['value'] ?? null);
             $spaces = strspn($value, ' ');
             if ($spaces > 0 && $spaces < strlen($value)) {
@@ -162,34 +181,40 @@ final class InlineEdits
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @phpstan-param EditorNode $node
+     *
+     * @param array<string, array|bool|float|int|string|null|object> $node
      */
-    public static function plain(array $node): bool
+    public function plain(array $node): bool
     {
         return count($node) === (isset($node['$pointer']) ? 3 : 2) && is_string($node['value'] ?? null);
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @phpstan-param EditorNode $node
+     *
+     * @param array<string, array|bool|float|int|string|null|object> $node
      */
-    private static function blank(array $node): bool
+    private function blank(array $node): bool
     {
-        return ($node['type'] ?? null) === 'text' && !isset($node['$host']) && self::plain($node)
+        return ($node['type'] ?? null) === NodeType::Text->value && !isset($node['$host']) && $this->plain($node)
             && trim(Kit::str($node['value'] ?? null), " \t") === '';
     }
 
-    private static function endsWord(string $word): bool
+    private function endsWord(string $word): bool
     {
         return preg_match('/[\p{L}\p{N}]$/uD', $word) === 1;
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @phpstan-param EditorNode $node
+     *
+     * @param array<string, array|bool|float|int|string|null|object> $node
      */
-    private static function continues(array $node): bool
+    private function continues(array $node): bool
     {
         return match ($node['type'] ?? null) {
-            'text', 'abbreviation' => preg_match('/^[\p{L}\p{N}]/u', EditorQuotes::source($node)) === 1,
+            NodeType::Text->value, NodeType::Abbreviation->value => preg_match('/^[\p{L}\p{N}]/u', $this->quotes->source($node)) === 1,
             default => false,
         };
     }
@@ -197,44 +222,47 @@ final class InlineEdits
     /**
      * @param array<array-key, mixed> $node
      */
-    public static function asText(array &$node): void
+    public function asText(array &$node): void
     {
         $node['type'] = 'text';
         $node['value'] = $node['key'] ?? '';
         unset($node['key'], $node['namespace'], $node['expansion']);
     }
 
-    private static function mark(string $type): bool
+    private function mark(string $type): bool
     {
-        return $type !== 'inline_footnote' && isset(Kit::MARKS[$type]);
+        return $type !== NodeType::InlineFootnote->value && isset(Kit::MARKS[$type]);
     }
 
     /**
-     * @param array<int, array<string, mixed>> $nodes
+     * @param array<int, EditorNode> $nodes
      * @param array{node: array<array-key, mixed>}|null $previous
      */
-    private static function abbreviations(array &$nodes, ?array &$previous): void
+    private function abbreviations(array &$nodes, ?array &$previous): void
     {
         foreach ($nodes as &$node) {
             $type = Kit::str($node['type'] ?? null);
             if (isset($node['$host'])) {
                 $previous = null;
-            } elseif ($type === 'text' || $type === 'abbreviation') {
-                if (($previous['node']['type'] ?? null) === 'abbreviation' && self::continues($node)) {
-                    self::asText($previous['node']);
+            } elseif ($type === NodeType::Text->value || $type === NodeType::Abbreviation->value) {
+                if (($previous['node']['type'] ?? null) === NodeType::Abbreviation->value && $this->continues($node)) {
+                    $this->asText($previous['node']);
                 }
-                if ($type === 'abbreviation' && self::endsWord(EditorQuotes::source(Kit::map($previous['node'] ?? null)))) {
-                    self::asText($node);
+                if (
+                    $type === NodeType::Abbreviation->value
+                    && $this->endsWord($this->quotes->source(Kit::map($previous['node'] ?? null)))
+                ) {
+                    $this->asText($node);
                 }
                 $previous = ['node' => &$node];
-            } elseif ($type !== 'comment') {
-                $mark = self::mark($type) && is_array($node['children'] ?? null);
+            } elseif ($type !== NodeType::Comment->value) {
+                $mark = $this->mark($type) && is_array($node['children'] ?? null);
                 if (!$mark) {
                     $previous = null;
                 }
                 if (is_array($node['children'] ?? null)) {
                     $children = Kit::nodes($node['children']);
-                    self::abbreviations($children, $previous);
+                    $this->abbreviations($children, $previous);
                     $node['children'] = $children;
                 }
                 if (!$mark) {
@@ -245,31 +273,33 @@ final class InlineEdits
     }
 
     /**
-     * @param array<int, array<string, mixed>> $nodes
-     * @param array<string, mixed> $comment
+     * @phpstan-param EditorNode $comment
+     *
+     * @param array<int, EditorNode> $nodes
+     * @param array<string, array|bool|float|int|string|null|object> $comment
      */
-    private static function beforeComment(array &$nodes, array &$comment): void
+    private function beforeComment(array &$nodes, array &$comment): void
     {
         $at = count($nodes) - 1;
-        while ($at >= 0 && self::blank($nodes[$at])) {
+        while ($at >= 0 && $this->blank($nodes[$at])) {
             array_pop($nodes);
             $at--;
         }
-        if (($nodes[$at]['type'] ?? null) !== 'text' || isset($nodes[$at]['$host'])) {
+        if (($nodes[$at]['type'] ?? null) !== NodeType::Text->value || isset($nodes[$at]['$host'])) {
             return;
         }
         $value = rtrim(Kit::str($nodes[$at]['value'] ?? null), " \t");
         if ($value === '') {
-            EditorComments::brace($comment);
+            $this->comments->brace($comment);
         } else {
             $nodes[$at]['value'] = $value;
         }
     }
 
     /**
-     * @param array<int, array<string, mixed>> $nodes
+     * @param array<int, EditorNode> $nodes
      */
-    private static function trimEnd(array &$nodes): void
+    private function trimEnd(array &$nodes): void
     {
         while ($nodes !== []) {
             $at = count($nodes) - 1;
@@ -277,12 +307,12 @@ final class InlineEdits
                 return;
             }
             $type = $nodes[$at]['type'] ?? null;
-            if ($type === 'text') {
+            if ($type === NodeType::Text->value) {
                 $nodes[$at]['value'] = rtrim(Kit::str($nodes[$at]['value'] ?? null), " \t");
                 if ($nodes[$at]['value'] !== '') {
                     return;
                 }
-            } elseif ($type !== 'soft_break') {
+            } elseif ($type !== NodeType::SoftBreak->value) {
                 return;
             }
             array_pop($nodes);
@@ -290,31 +320,31 @@ final class InlineEdits
     }
 
     /**
-     * @param array<int, array<string, mixed>> $nodes
+     * @param array<int, EditorNode> $nodes
      * @param bool $nested
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, EditorNode>
      */
-    private static function edges(array $nodes, bool $nested = false): array
+    private function edges(array $nodes, bool $nested = false): array
     {
         $out = [];
         foreach ($nodes as $node) {
             $at = count($out) - 1;
             $before = $out[$at]['type'] ?? null;
-            $starts = in_array($before, ['soft_break', 'hard_break'], true) || (!$nested && $at < 0);
+            $starts = in_array($before, [NodeType::SoftBreak->value, NodeType::HardBreak->value], true) || (!$nested && $at < 0);
             $type = Kit::str($node['type'] ?? null);
             if (isset($node['$host'])) {
                 $out[] = $node;
 
                 continue;
             }
-            if ($starts && $type === 'soft_break') {
+            if ($starts && $type === NodeType::SoftBreak->value) {
                 continue;
             }
-            if (self::mark($type) && is_array($node['children'] ?? null)) {
-                $node['children'] = self::edges(Kit::nodes($node['children']), true);
+            if ($this->mark($type) && is_array($node['children'] ?? null)) {
+                $node['children'] = $this->edges(Kit::nodes($node['children']), true);
             }
-            if ($starts && $type === 'text') {
+            if ($starts && $type === NodeType::Text->value) {
                 $node['value'] = ltrim(Kit::str($node['value'] ?? null), " \t");
                 if ($node['value'] === '') {
                     continue;
@@ -323,19 +353,19 @@ final class InlineEdits
             $out[] = $node;
         }
         if (!$nested) {
-            self::trimBreaks($out);
+            $this->trimBreaks($out);
         }
 
         return $out;
     }
 
     /**
-     * @param array<int, array<string, mixed>> $nodes
+     * @param array<int, EditorNode> $nodes
      */
-    private static function trimBreaks(array &$nodes): void
+    private function trimBreaks(array &$nodes): void
     {
         $at = count($nodes) - 1;
-        while (($nodes[$at]['type'] ?? null) === 'soft_break' && !isset($nodes[$at]['$host'])) {
+        while (($nodes[$at]['type'] ?? null) === NodeType::SoftBreak->value && !isset($nodes[$at]['$host'])) {
             array_pop($nodes);
             $at--;
         }

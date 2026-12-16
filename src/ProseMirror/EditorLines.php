@@ -4,24 +4,28 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
+use MarkupCarve\Carve\Ast\NodeType;
+
 /**
+ * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
+ *
  * @internal
  */
 final class EditorLines
 {
     /**
-     * @param array<int, array<string, mixed>> $content
+     * @param array<int, EditorNode> $content
      * @param bool $cell
      * @param bool $block
      *
-     * @return array<int, array{int, array<string, mixed>}>
+     * @return array<int, array{int, EditorNode}>
      */
-    public static function entries(array $content, bool $cell, bool $block): array
+    public function entries(array $content, bool $cell, bool $block): array
     {
         $entries = [];
         foreach ($content as $at => $pm) {
             $text = Kit::str($pm['text'] ?? null);
-            if (($pm['type'] ?? null) !== 'text' || !str_contains($text, "\n") || self::literal($pm, $cell)) {
+            if (($pm['type'] ?? null) !== 'text' || !str_contains($text, "\n") || $this->literal($pm, $cell)) {
                 $entries[] = [$at, $pm];
 
                 continue;
@@ -37,14 +41,16 @@ final class EditorLines
             }
         }
 
-        return self::trim($entries, $block);
+        return $this->trim($entries, $block);
     }
 
     /**
-     * @param array<string, mixed> $pm
+     * @phpstan-param EditorNode $pm
+     *
+     * @param array<string, array|bool|float|int|string|null|object> $pm
      * @param bool $cell
      */
-    private static function literal(array $pm, bool $cell): bool
+    private function literal(array $pm, bool $cell): bool
     {
         $marks = Kit::nodes($pm['marks'] ?? null);
 
@@ -52,12 +58,12 @@ final class EditorLines
     }
 
     /**
-     * @param array<int, array{int, array<string, mixed>}> $entries
+     * @param array<int, array{int, EditorNode}> $entries
      * @param bool $block
      *
-     * @return array<int, array{int, array<string, mixed>}>
+     * @return array<int, array{int, EditorNode}>
      */
-    private static function trim(array $entries, bool $block): array
+    private function trim(array $entries, bool $block): array
     {
         $end = count($entries);
         while ($end > 0 && isset($entries[$end - 1][1]['$feed'])) {
@@ -72,14 +78,14 @@ final class EditorLines
                 continue;
             }
             $last = $pm['type'] ?? '';
-            if ($block && $out === [] && self::bare($pm)) {
+            if ($block && $out === [] && $this->bare($pm)) {
                 continue;
             }
             $out[] = $entry;
         }
         while ($out !== []) {
             $pm = $out[count($out) - 1][1];
-            if (!$block || !self::bare($pm)) {
+            if (!$block || !$this->bare($pm)) {
                 break;
             }
             array_pop($out);
@@ -89,25 +95,27 @@ final class EditorLines
     }
 
     /**
-     * @param array<string, mixed> $pm
+     * @phpstan-param EditorNode $pm
+     *
+     * @param array<string, array|bool|float|int|string|null|object> $pm
      */
-    private static function bare(array $pm): bool
+    private function bare(array $pm): bool
     {
         return ($pm['type'] ?? null) === 'carveSoftBreak' && empty($pm['marks']);
     }
 
     /**
-     * @param array<int, array<string, mixed>> $nodes
+     * @param array<int, EditorNode> $nodes
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, EditorNode>
      */
-    public static function spaced(array $nodes): array
+    public function spaced(array $nodes): array
     {
         foreach ($nodes as &$node) {
             if (isset($node['$feed'])) {
                 $node = ['type' => 'text', 'value' => ' '] + array_intersect_key($node, ['$pointer' => true]);
             } elseif (!isset($node['$host']) && is_array($node['children'] ?? null)) {
-                $node['children'] = self::spaced(Kit::nodes($node['children']));
+                $node['children'] = $this->spaced(Kit::nodes($node['children']));
             }
         }
 
@@ -115,29 +123,29 @@ final class EditorLines
     }
 
     /**
-     * @param array<int, array<string, mixed>> $lines
+     * @param array<int, EditorNode> $lines
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, EditorNode>
      */
-    public static function split(array $lines): array
+    public function split(array $lines): array
     {
         $out = [];
         foreach ($lines as $line) {
-            if (($line['type'] ?? null) !== 'line' || isset($line['$host'])) {
+            if (($line['type'] ?? null) !== NodeType::Line->value || isset($line['$host'])) {
                 $out[] = $line;
 
                 continue;
             }
             $nodes = Kit::nodes($line['children'] ?? null);
             $current = [];
-            foreach (self::pieces($nodes, !isset($line['$whole']), true) as [$break, $node]) {
+            foreach ($this->pieces($nodes, !isset($line['$whole']), true) as [$break, $node]) {
                 if (!$break) {
                     $current[] = $node;
 
                     continue;
                 }
                 $last = $current[count($current) - 1] ?? [];
-                if (($node['type'] ?? null) === 'hard_break' && preg_match('/[ \t]$/D', Kit::str($last['value'] ?? null))) {
+                if (($node['type'] ?? null) === NodeType::HardBreak->value && preg_match('/[ \t]$/D', Kit::str($last['value'] ?? null))) {
                     $current[] = $node;
                 }
                 $line['children'] = $current;
@@ -153,25 +161,25 @@ final class EditorLines
     }
 
     /**
-     * @param array<int, array<string, mixed>> $nodes
+     * @param array<int, EditorNode> $nodes
      * @param bool $hard
      * @param bool $root
      *
-     * @return iterable<array{bool, array<string, mixed>}>
+     * @return iterable<array{bool, EditorNode}>
      */
-    private static function pieces(array $nodes, bool $hard, bool $root): iterable
+    private function pieces(array $nodes, bool $hard, bool $root): iterable
     {
         foreach ($nodes as $at => $node) {
             $type = $node['type'] ?? null;
-            $break = $hard && $type === 'hard_break' && (!$root || $at < count($nodes) - 1);
-            if ($type === 'inline_footnote' || isset($node['$host']) || empty($node['children'])) {
+            $break = $hard && $type === NodeType::HardBreak->value && (!$root || $at < count($nodes) - 1);
+            if ($type === NodeType::InlineFootnote->value || isset($node['$host']) || empty($node['children'])) {
                 yield [!isset($node['$host']) && ($break || isset($node['$feed'])), $node];
 
                 continue;
             }
             $children = Kit::nodes($node['children']);
             $node['children'] = [];
-            foreach (self::pieces($children, $hard, false) as [$split, $child]) {
+            foreach ($this->pieces($children, $hard, false) as [$split, $child]) {
                 if (!$split) {
                     $node['children'][] = $child;
 
@@ -180,7 +188,7 @@ final class EditorLines
                 if ($node['children'] !== []) {
                     yield [false, $node];
 
-                    self::removeId($node);
+                    $this->removeId($node);
                     $node['children'] = [];
                 }
 
@@ -193,9 +201,11 @@ final class EditorLines
     }
 
     /**
-     * @param array<string, mixed> $node
+     * @phpstan-param EditorNode $node
+     *
+     * @param array<string, array|bool|float|int|string|null|object> $node
      */
-    private static function removeId(array &$node): void
+    private function removeId(array &$node): void
     {
         unset($node['id']);
         $attrs = Kit::map($node['attrs'] ?? null);
