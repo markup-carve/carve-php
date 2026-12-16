@@ -78,7 +78,7 @@ final class NodeRulesA
         if (!($node instanceof Text || $node instanceof Code || $node instanceof CodeBlock || $node instanceof Math)) {
             return;
         }
-        $title = strpos($path, '/title/');
+        $title = strrpos($path, '/title/');
         if ($title !== false && ($c->nodeTypes[substr($path, 0, $title)] ?? null) === NodeType::CodeBlock->value) {
             return;
         }

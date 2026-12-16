@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Ast\Enum\BlockExtensionForm;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\TestCase;
 
 final class VisibleControlTest extends TestCase
@@ -33,13 +40,32 @@ final class VisibleControlTest extends TestCase
         $this->assertSame([[9, 12], [21, 24]], $this->ranges($source));
     }
 
+    public function testCodeTitleInsideAnExtensionTitleSlot(): void
+    {
+        $extension = new ExtensionDefinition(
+            'example.card',
+            '1',
+            ['title'],
+            matcher: new Matcher(BlockExtensionForm::Div, 'card'),
+            transform: static fn (Claim $claim): BlockExtension => new BlockExtension(
+                [],
+                'example.card',
+                $claim->typedNode()->children,
+                '1',
+                slots: new NodeSlots(['title' => $claim->typedNode()->children]),
+            ),
+        );
+        $source = "::: card\n```js \"x\u{2066}\"\ny\u{2067}\n```\n:::\n";
+        $this->assertSame([[23, 26]], $this->ranges($source, new Options(extensions: [$extension])));
+    }
+
     /**
      * @return list<array{int, int}>
      */
-    private function ranges(string $source): array
+    private function ranges(string $source, ?Options $options = null): array
     {
         $ranges = [];
-        foreach (Carve::lint($source) as $finding) {
+        foreach (Carve::lint($source, $options) as $finding) {
             if ($finding->code->value === 'bidi-control-in-source') {
                 $this->assertNotNull($finding->range);
                 $ranges[] = [$finding->range->startOffset, $finding->range->endOffset];
