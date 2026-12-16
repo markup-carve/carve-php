@@ -6,57 +6,116 @@ namespace MarkupCarve\Carve\ProseMirror;
 
 use Closure;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\EditorTreeMap;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\CellParagraph;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableBody;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableFoot;
 use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\SourceFormat;
 
 /**
  * Tables of readonly nodes as ProseMirror tables: rectangular, with the sections, comments and span marks they cannot
  * hold kept in `carve`.
  *
+ * @phpstan-import-type EditorAttributes from \MarkupCarve\Carve\ProseMirror\Kit
+ * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
+ * @phpstan-import-type EditorNodes from \MarkupCarve\Carve\ProseMirror\Kit
+ *
  * @internal
  */
 final class ProseMirrorTables
 {
+    private DelimitedCells $delimited;
+
+    /**
+     * @var array<int, string>
+     */
+    private array $dataTables = [];
+
     /**
      * @param \MarkupCarve\Carve\ProseMirror\TreeJson $json
-     * @param \Closure(\MarkupCarve\Carve\Ast\Node\TableCell): array<array<string, mixed>> $cellContent
+     * @param \Closure(\MarkupCarve\Carve\Ast\Node\TableCell): array<int, EditorNode> $cellContent
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param \MarkupCarve\Carve\ProseMirror\InlineEdits $edits
      */
-    public function __construct(private TreeJson $json, private Closure $cellContent)
+    public function __construct(private TreeJson $json, private Closure $cellContent, Document $tree, ?Layout $layout, InlineEdits $edits)
     {
+        $this->delimited = new DelimitedCells($edits);
+        $map = null;
+        foreach ($layout->nodes ?? [] as $entry) {
+            if ($entry->sourceFormat === SourceFormat::Csv || $entry->sourceFormat === SourceFormat::Tsv) {
+                $map ??= EditorTreeMap::of($tree);
+                $table = $map->at($entry->path);
+                if ($table instanceof Table) {
+                    $this->dataTables[spl_object_id($table)] = $entry->sourceFormat->value;
+                }
+            }
+        }
+    }
+
+    /**
+     * The formats of the CSV and TSV tables an opaque editor block holds, by path.
+     *
+     * @return array<array{string, string}>
+     */
+    public function formatsIn(object $node): array
+    {
+        return $this->dataTables === [] ? [] : $this->inside($node);
+    }
+
+    /**
+     * The path and format of each table below `$value`.
+     *
+     * @param mixed $value
+     * @param string $path
+     *
+     * @return array<array{string, string}>
+     */
+    private function inside(mixed $value, string $path = ''): array
+    {
+        $found = [];
+        if ($value instanceof Table && isset($this->dataTables[spl_object_id($value)])) {
+            $found[] = [$path, $this->dataTables[spl_object_id($value)]];
+        }
+        if ($value instanceof Node) {
+            $value = get_object_vars($value);
+        }
+        foreach (is_array($value) ? $value : [] as $key => $item) {
+            array_push($found, ...$this->inside($item, $path . '/' . $key));
+        }
+
+        return $found;
     }
 
     /**
      * The ProseMirror table, or null for a table it cannot hold, which loads as an atom.
      *
-     * @return array<string, mixed>|null
+     * @return array{type: 'table', attrs: EditorAttributes, content: EditorNodes}|null
      */
     public function table(Table $node): ?array
     {
+        [$marks, $bare] = $this->spanKinds($node);
         $sections = [];
         $rows = [];
         foreach ($node->children as $index => $section) {
             $sections[] = $section instanceof TableHead || $section instanceof TableBody || $section instanceof TableFoot
-                ? $this->tableSection($section, $section->children, $index, $rows)
+                ? $this->tableSection($section, $section->children, $index, $rows, $marks)
                 : ['$node' => $this->json->clean($section)];
         }
         if ($rows === [] || in_array([], array_column($rows, 'content'), true)) {
             return null;
         }
         // ProseMirror tables are rectangular: short rows get marked padding cells, which the way back drops while empty.
-        $widths = Kit::gridWidths(array_map(
-            static fn (array $row): array => array_map(static function (array $cell): array {
-                $attrs = Kit::map($cell['attrs'] ?? null);
-
-                return [Kit::spanCount($attrs['colspan'] ?? null), Kit::spanCount($attrs['rowspan'] ?? null)];
-            }, Kit::nodes($row['content'])),
-            $rows,
-        ));
+        $widths = Kit::gridWidths($this->rowSpans($rows));
         $width = $widths === [] ? 0 : max($widths);
         $pad = ['type' => 'tableCell', 'attrs' => ['carve' => ['$pad' => true]], 'content' => [['type' => 'paragraph']]];
         foreach ($rows as $i => $row) {
@@ -68,7 +127,17 @@ final class ProseMirrorTables
         }
         $carve = $this->json->fields($node, ['caption']);
         $carve['$sections'] = $sections;
-        if ($this->bareSpans($node)) {
+        if ($this->isDataTable($node) && $this->allowsData($this->json->clean($node))) {
+            $carve['$data'] = $this->dataTables[spl_object_id($node)] ?? SourceFormat::Csv->value;
+        }
+        if ($marks) {
+            $carve['$rowCount'] = count($rows);
+            $carve['$rowSections'] = [];
+            foreach ($rows as $row) {
+                $carve['$rowSections'][] = Kit::carveOf($row)['$section'];
+            }
+        }
+        if ($bare) {
             $carve['$bareSpans'] = true;
         }
 
@@ -76,9 +145,67 @@ final class ProseMirrorTables
     }
 
     /**
-     * Whether the table has counts and no mark cells: an imported span (C2-A-093), which saves back without marks.
+     * @param array<int, EditorNode> $rows
+     *
+     * @return list<list<array{int, int}>>
      */
-    private function bareSpans(Table $node): bool
+    private function rowSpans(array $rows): array
+    {
+        $spans = [];
+        foreach ($rows as $row) {
+            $cells = [];
+            foreach (Kit::nodes($row['content']) as $cell) {
+                $attrs = Kit::map($cell['attrs'] ?? null);
+                $cells[] = [Kit::spanCount($attrs['colspan'] ?? null), Kit::spanCount($attrs['rowspan'] ?? null)];
+            }
+            $spans[] = $cells;
+        }
+
+        return $spans;
+    }
+
+    /**
+     * @param array<string, mixed> $table
+     */
+    private function allowsData(array $table): bool
+    {
+        return $this->delimited->allowed($table, Kit::nodes($table['children'] ?? null));
+    }
+
+    private function isDataTable(Table $node): bool
+    {
+        if (isset($this->dataTables[spl_object_id($node)])) {
+            return true;
+        }
+        foreach ($this->rowsOf($node) as $row) {
+            foreach ($row->children as $cell) {
+                if ($cell instanceof TableCell && $this->needsDataTable($cell)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private function needsDataTable(TableCell $cell): bool
+    {
+        $first = $last = null;
+        foreach ($cell->children as $child) {
+            if ($child instanceof CellParagraph && $child->children !== []) {
+                $first ??= $child->children[0];
+                $last = $child->children[array_key_last($child->children)];
+            }
+        }
+
+        return ($first instanceof Text && preg_match('/^[ \t]|\n/', $first->value))
+            || ($last instanceof Text && preg_match('/[ \t]$/', $last->value));
+    }
+
+    /**
+     * @return array{bool, bool}
+     */
+    private function spanKinds(Table $node): array
     {
         $counted = false;
         foreach ($this->rowsOf($node) as $row) {
@@ -87,13 +214,13 @@ final class ProseMirrorTables
                     continue;
                 }
                 if ($cell->span !== null) {
-                    return false;
+                    return [true, false];
                 }
                 $counted = $counted || ($cell->colspan ?? 1) > 1 || ($cell->rowspan ?? 1) > 1;
             }
         }
 
-        return $counted;
+        return [false, $counted];
     }
 
     /**
@@ -121,12 +248,18 @@ final class ProseMirrorTables
      * @param \MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent $section
      * @param array<\MarkupCarve\Carve\Ast\Node|\MarkupCarve\Carve\Ast\BlockContent|\MarkupCarve\Carve\Ast\InlineContent> $sectionRows
      * @param int $index
-     * @param array<array<string, mixed>> $rows
+     * @param array<int, EditorNode> $rows
+     * @param bool $marks
      *
      * @return array<string, mixed>
      */
-    private function tableSection(Node|BlockContent|InlineContent $section, array $sectionRows, int $index, array &$rows): array
-    {
+    private function tableSection(
+        Node|BlockContent|InlineContent $section,
+        array $sectionRows,
+        int $index,
+        array &$rows,
+        bool $marks,
+    ): array {
         $entry = ['type' => $section->type()->value] + $this->json->fields($section);
         $before = [];
         $hasRow = false;
@@ -139,6 +272,9 @@ final class ProseMirrorTables
             $hasRow = true;
             $carve = $this->json->fields($row);
             $carve['$section'] = $index;
+            if ($marks) {
+                $carve += $this->spanFields($row, count($rows));
+            }
             if ($before !== []) {
                 $carve['$before'] = $before;
             }
@@ -149,6 +285,13 @@ final class ProseMirrorTables
                 static fn (Node|BlockContent|InlineContent $cell): bool => $cell instanceof TableCell && $cell->span === null,
             ));
             $content = array_map($this->cell(...), $cells);
+            if ($marks) {
+                foreach ($content as $at => $cell) {
+                    $attrs = Kit::map($cell['attrs']);
+                    $attrs['carve'] = Kit::carveOf($cell) + ['$cellIndex' => $at];
+                    $content[$at]['attrs'] = $attrs;
+                }
+            }
             $th = array_filter($content, static fn (array $c): bool => $c['type'] !== 'tableHeader') === [];
             if (!$section instanceof TableHead && $content !== [] && $th) {
                 $carve['$th'] = true;
@@ -170,7 +313,7 @@ final class ProseMirrorTables
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{type: 'tableHeader'|'tableCell', attrs: EditorAttributes, content: EditorNodes}
      */
     private function cell(TableCell $cell): array
     {
@@ -192,5 +335,31 @@ final class ProseMirrorTables
             'attrs' => $attrs,
             'content' => $content !== [] ? $content : [['type' => 'paragraph']],
         ];
+    }
+
+    /**
+     * @return array{
+     *     '$rowIndex': int, '$bareSpans'?: true, '$spanPattern'?: list<string|null>,
+     *     '$spanCounts': list<array{int, int}>, '$spanHeaders': list<bool>
+     * }
+     */
+    private function spanFields(TableRow $row, int $index): array
+    {
+        $pattern = [];
+        $counts = [];
+        $headers = [];
+        foreach ($row->children as $cell) {
+            if (!$cell instanceof TableCell) {
+                continue;
+            }
+            $pattern[] = $cell->span?->value;
+            if ($cell->span === null) {
+                $counts[] = [Kit::spanCount($cell->colspan), Kit::spanCount($cell->rowspan)];
+                $headers[] = $cell->header;
+            }
+        }
+        $shape = count($counts) === count($pattern) ? ['$bareSpans' => true] : ['$spanPattern' => $pattern];
+
+        return ['$rowIndex' => $index] + $shape + ['$spanCounts' => $counts, '$spanHeaders' => $headers];
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Ast\Value;
 
 use MarkupCarve\Carve\Ast\CarveNodeError;
+use MarkupCarve\Carve\Ast\DeferredDefinitions;
 use MarkupCarve\Carve\Ast\Enum\SnippetMode;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
@@ -80,7 +81,7 @@ final class ListValidator
                 throw new CarveNodeError($owner, $field, 'Invalid list element');
             }
             $identity = $item instanceof Node ? $item->type() : $item;
-            if ($allowed !== [] && !in_array($identity, $allowed, true)) {
+            if ($allowed !== [] && !in_array($identity, $allowed, true) && !DeferredDefinitions::allows($field, $expected, $item)) {
                 throw new CarveNodeError($owner, $field, 'Invalid list value');
             }
             if ($item instanceof SnippetUse && $item->mode === $forbiddenSnippetMode) {

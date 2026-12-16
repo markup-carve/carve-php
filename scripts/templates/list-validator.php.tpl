@@ -48,7 +48,7 @@ final class ListValidator
                 throw new \MarkupCarve\Carve\Ast\CarveNodeError($owner, $field, 'Invalid list element');
             }
             $identity = $item instanceof \MarkupCarve\Carve\Ast\Node ? $item->type() : $item;
-            if ($allowed !== [] && !in_array($identity, $allowed, true)) {
+            if ($allowed !== [] && !in_array($identity, $allowed, true) && !\MarkupCarve\Carve\Ast\DeferredDefinitions::allows($field, $expected, $item)) {
                 throw new \MarkupCarve\Carve\Ast\CarveNodeError($owner, $field, 'Invalid list value');
             }
             if ($item instanceof \MarkupCarve\Carve\Ast\Node\SnippetUse && $item->mode === $forbiddenSnippetMode) {

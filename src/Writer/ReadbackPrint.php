@@ -61,7 +61,7 @@ final class ReadbackPrint
      *
      * @var array<class-string, array<int, array<int, array{string, array<string, string>, array<string, true>}>>>
      */
-    private static array $orders = [];
+    private array $orders = [];
 
     /**
      * @var array<string, array{int, int}>
@@ -208,7 +208,7 @@ final class ReadbackPrint
         // Generated nodes hold public properties only; the order names the ones equality keeps, so no other is read.
         $hasKey = isset($node->key);
 
-        return self::$orders[$node::class][(int)$hasKey][(int)$spanMarks]
+        return $this->orders[$node::class][(int)$hasKey][(int)$spanMarks]
             ??= $this->fieldOrder($node->type()->value, array_keys(get_object_vars($node)), $hasKey, $spanMarks);
     }
 

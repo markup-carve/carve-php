@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\ProseMirror;
 use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\DeferredDefinitions;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node;
@@ -40,6 +41,28 @@ final class ProseMirrorToCarve
 {
     use ProseMirrorToCarveBlocks;
     use ProseMirrorToCarveTablesAndMarks;
+
+    private EditorComments $comments;
+
+    private InlineEdits $edits;
+
+    private ParagraphRole $roles;
+
+    private EditorLines $lines;
+
+    private DelimitedCells $delimited;
+
+    private DocumentBlocks $documentBlocks;
+
+    private EditorIdentity $identity;
+
+    private bool $cell = false;
+
+    private bool $dataTable = false;
+
+    private ?string $cellLine = null;
+
+    private bool $caption = false;
 
     /**
      * @var array<string, array{0: string, 1: array<string>}>|null
@@ -132,6 +155,8 @@ final class ProseMirrorToCarve
 
     private PointerLog $pointers;
 
+    private TableFormats $formats;
+
     private NamedAtoms $named;
 
     private TreeJson $json;
@@ -140,6 +165,8 @@ final class ProseMirrorToCarve
      * @var \WeakMap<\MarkupCarve\Carve\Ast\Node, int>
      */
     private WeakMap $helperCalls;
+
+    private int $restoredHelpers = 0;
 
     private int $activeMappingCall = 0;
 
@@ -160,6 +187,11 @@ final class ProseMirrorToCarve
         $this->mapping = Kit::mapping($mapping);
         $this->named = new NamedAtoms();
         $this->json = new TreeJson();
+        $this->comments = new EditorComments();
+        $this->lines = new EditorLines();
+        $this->edits = new InlineEdits($this->lines, $this->comments);
+        $this->roles = new ParagraphRole($this->edits);
+        $this->delimited = new DelimitedCells($this->edits);
         $this->helperCalls = new WeakMap();
         $this->pointers = new PointerLog();
     }
@@ -258,7 +290,6 @@ final class ProseMirrorToCarve
     public function convert(array|string $doc, ?TypedOptions $options = null): string
     {
         $tree = $this->saved($doc)['tree'];
-        $this->withRoles($tree);
         $document = $this->readonly($tree);
         if ($document !== null) {
             $readback = $this->needsSuppliedReadback(json_encode($tree, JSON_PARTIAL_OUTPUT_ON_ERROR));
@@ -291,7 +322,6 @@ final class ProseMirrorToCarve
     public function convertWithDiagnostics(array|string $doc, ?TypedOptions $options = null): WriteResult
     {
         $tree = $this->saved($doc)['tree'];
-        $this->withRoles($tree);
         $document = $this->readonly($tree);
         if ($document === null) {
             return $this->unholdable($tree, $options);
@@ -313,6 +343,8 @@ final class ProseMirrorToCarve
      */
     private function unholdable(array $tree, ?TypedOptions $options): WriteResult
     {
+        // Taking nodes out moves the tables to other paths.
+        $this->formats = new TableFormats();
         $nodes = new UnholdableNodes();
         $document = $this->readonly($nodes->strip($tree));
         if ($document === null) {
@@ -333,6 +365,14 @@ final class ProseMirrorToCarve
     private function generatedWrite(Document $document, ?TypedOptions $options, bool $readback): WriteResult
     {
         $format = (new OptionsConverter($options))->toFormatArray();
+
+        $layout = $this->formats->layout();
+        if ($layout !== null) {
+            $written = Writer::writeWithDiagnostics($document, $layout, $format);
+            if (Writer::refusing($written->diagnostics) === []) {
+                return $written;
+            }
+        }
 
         return Writer::writeWithDiagnostics($document, null, $format, $readback);
     }
@@ -367,40 +407,6 @@ final class ProseMirrorToCarve
         }
 
         return $document instanceof Document ? $document : null;
-    }
-
-    /**
-     * The tree with the role on every paragraph that its content gives on read-back (C2-B-157, C2-B-158). The saved
-     * tree leaves `role` as the editor kit does; the source must not lose it.
-     *
-     * @param array<string, mixed> $tree The document, updated in place so it is never held twice.
-     */
-    private function withRoles(array &$tree): void
-    {
-        foreach ($tree as &$value) {
-            if (is_array($value)) {
-                $this->rolesBelow($value);
-            }
-        }
-        unset($value);
-    }
-
-    /**
-     * @phpstan-param CallbackTree $node
-     *
-     * @param array<array-key, array|bool|float|int|string|null|object> $node
-     */
-    private function rolesBelow(array &$node): void
-    {
-        foreach ($node as &$value) {
-            if (is_array($value)) {
-                $this->rolesBelow($value);
-            }
-        }
-        unset($value);
-        if (($node['type'] ?? null) === 'paragraph') {
-            $node = $this->withRole($node);
-        }
     }
 
     /**
@@ -440,15 +446,16 @@ final class ProseMirrorToCarve
     /**
      * @param array<array-key, mixed> $content
      * @param string $pointer
+     * @param \MarkupCarve\Carve\Ast\DeferredDefinitions $definitions
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return list<\MarkupCarve\Carve\Ast\BlockContent>
      */
-    private function typedBlocks(array $content, string $pointer): array
+    private function typedBlocks(array $content, string $pointer, DeferredDefinitions $definitions): array
     {
         $out = [];
-        foreach ($this->blocks(Kit::nodes($content), $pointer) as $child) {
+        foreach ($this->blocks(Kit::nodes($content), $pointer, helper: true) as $child) {
             $path = $child['$pointer'] ?? null;
             if (is_string($path) && isset($this->mappedBlocks[$path])) {
                 $node = $this->mappedBlocks[$path];
@@ -466,6 +473,7 @@ final class ProseMirrorToCarve
             if (isset($this->helperCalls[$node])) {
                 $node = clone $node;
             }
+            $definitions->remember($node);
             $this->helperCalls[$node] = $this->activeMappingCall;
             $this->json->remember($node, $child);
             $out[] = $node;
@@ -501,12 +509,13 @@ final class ProseMirrorToCarve
     /**
      * @param array<array-key, mixed> $content
      * @param string $pointer
+     * @param \MarkupCarve\Carve\Ast\DeferredDefinitions $definitions
      *
      * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return list<\MarkupCarve\Carve\Ast\InlineContent>
      */
-    private function typedInlines(array $content, string $pointer): array
+    private function typedInlines(array $content, string $pointer, DeferredDefinitions $definitions): array
     {
         $out = [];
         foreach ($this->inlines(Kit::nodes($content), $pointer) as $child) {
@@ -517,6 +526,7 @@ final class ProseMirrorToCarve
             if (isset($this->helperCalls[$node])) {
                 $node = clone $node;
             }
+            $definitions->remember($node);
             $this->helperCalls[$node] = $this->activeMappingCall;
             $this->json->remember($node, $child);
             $out[] = $node;
@@ -536,10 +546,12 @@ final class ProseMirrorToCarve
     private function restoreCallbackPointers(Node $node, array &$encoded): void
     {
         if (isset($this->helperCalls[$node])) {
+            $this->restoredHelpers++;
             $encoded = $this->json->node($node);
 
             return;
         }
+        $before = $this->restoredHelpers;
         foreach (get_object_vars($node) as $field => $value) {
             if ($value instanceof Node && is_array($encoded[$field] ?? null)) {
                 $this->restoreCallbackPointers($value, $encoded[$field]);
@@ -549,6 +561,8 @@ final class ProseMirrorToCarve
                 $this->restoreCallbackValueObject($value, $encoded[$field]);
             }
         }
+        // A callback owns the wrapper, but helper descendants still belong to the editor.
+        $encoded[$before === $this->restoredHelpers ? '$host' : '$wrapper'] = true;
     }
 
     /**
@@ -628,56 +642,62 @@ final class ProseMirrorToCarve
         if (!is_array($doc) || ($doc['type'] ?? null) !== 'doc') {
             throw new CarveOptionError('doc', 'expected a ProseMirror doc node');
         }
+        $carve = Kit::carveOf($doc);
         $this->mappedBlocks = [];
-        $children = [];
-        $origins = [];
-        foreach (self::content($doc) as $at => $pm) {
-            if ($this->isPlaceholder($pm)) {
-                continue;
-            }
-            $node = $this->block($pm, '/content/' . $at);
-            if ($node === null) {
-                continue;
-            }
-            $children[] = $node;
-            $index = Kit::carveOf($pm)['$index'] ?? null;
-            $origins[] = is_int($index) ? $index : null;
+        $this->formats = new TableFormats();
+        $this->identity = new EditorIdentity($carve);
+        $this->documentBlocks = new DocumentBlocks($this->comments);
+        $this->cell = $this->caption = false;
+        $this->dataTable = false;
+        $this->cellLine = null;
+        foreach ($this->content($doc) as $at => $pm) {
+            $run = $this->blockRun($pm, '/content/' . $at);
+            $this->documentBlocks->add($run, $this->originIndex($pm));
         }
-        $tree = ['type' => 'document', 'astVersion' => AstVersion::CURRENT];
-        foreach (Kit::treeFields(Kit::carveOf($doc)) as $key => $value) {
-            $tree[$key] = $value;
-        }
+        [$children, $origins] = $this->documentBlocks->finish();
+        unset($this->documentBlocks);
+        $fields = Kit::treeFields($carve);
+        $version = $this->identity->version($fields['astVersion'] ?? AstVersion::CURRENT);
+        $tree = ['type' => 'document', 'astVersion' => $version] + $fields;
         $tree['children'] = $children;
         unset($children);
+        (new EditorReferences($this->edits, $this->roles))->detach($tree);
         $tree['$pointer'] = '';
         $this->pointers = new PointerLog();
         $this->mappedBlocks = [];
         $this->strip($tree, '');
+        unset($this->identity);
         $this->ignored = [];
         $this->collectIgnored(Kit::map($doc), '');
 
-        return ['tree' => $tree, 'origins' => $origins];
+        return ['tree' => Kit::map($tree), 'origins' => $origins];
     }
 
     /**
      * Moves each node's `$pointer` into `$this->pointers` under its tree path.
      *
-     * @param array<string, mixed> $node Updated in place, so the tree is never held twice.
+     * @param array<array-key, mixed> $node Updated in place, so the tree is never held twice.
      * @param string $path
+     * @param bool $host
      */
-    private function strip(array &$node, string $path): void
+    private function strip(array &$node, string $path, bool $host = false): void
     {
-        // The role can remove blank children, so update it before assigning child paths.
-        if (($node['type'] ?? null) === 'paragraph' && array_key_exists('role', $node)) {
-            $node = Kit::map($this->withRole($node));
+        $host = $host || isset($node['$host']);
+        if (!$host && !isset($node['$wrapper'])) {
+            $this->identity->restore($node);
         }
+        unset($node['$origin'], $node['$wrapper'], $node['$whole'], $node['$host'], $node['$feed'], $node['$defined']);
         if (array_key_exists('$pointer', $node)) {
             $this->pointers->add($path, Kit::str($node['$pointer']));
             unset($node['$pointer']);
         }
+        if (isset($node['$format'])) {
+            $this->formats->add($path, $node['$format']);
+            unset($node['$format']);
+        }
         foreach ($node as $key => &$value) {
             if (is_array($value) && !isset(TreeDepth::OPAQUE_FIELDS[$key]) && !in_array($key, ['attrs', 'pos'], true)) {
-                $this->stripValue($value, $path . '/' . $key);
+                $this->stripValue($value, $path . '/' . $key, $host);
             }
         }
         unset($value);
@@ -690,17 +710,18 @@ final class ProseMirrorToCarve
      *
      * @param array<array-key, array|bool|float|int|string|null|object> $value
      * @param string $path
+     * @param bool $host
      */
-    private function stripValue(array &$value, string $path): void
+    private function stripValue(array &$value, string $path, bool $host): void
     {
         if (is_string($value['type'] ?? null)) {
-            $this->strip($value, $path);
+            $this->strip($value, $path, $host);
 
             return;
         }
         foreach ($value as $key => &$child) {
             if (is_array($child)) {
-                $this->stripValue($child, $path . '/' . $key);
+                $this->stripValue($child, $path . '/' . $key, $host);
             }
         }
         unset($child);

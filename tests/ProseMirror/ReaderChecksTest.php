@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
 use JsonException;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use PHPUnit\Framework\TestCase;
 
 final class ReaderChecksTest extends TestCase
 {
-    public function testTheSecondDuplicateIdIsRefusedAcrossEditorBlocks(): void
+    public function testOnlyTheFirstFragmentKeepsAnIdAcrossEditorBlocks(): void
     {
         $paragraph = [
             'type' => 'paragraph',
@@ -20,13 +21,11 @@ final class ReaderChecksTest extends TestCase
         ];
         $doc = ['type' => 'doc', 'content' => [$paragraph, $paragraph]];
 
-        try {
-            (new ProseMirrorToCarve())->toTree($doc);
-            self::fail('Duplicate IDs were accepted');
-        } catch (CarveTreeError $error) {
-            self::assertSame('/children/1/id', $error->path);
-            self::assertSame('identity-duplicate at /children/1/id', $error->getMessage());
-        }
+        $tree = (new ProseMirrorToCarve())->toTree($doc);
+        self::assertInstanceOf(Paragraph::class, $tree->children[0]);
+        self::assertInstanceOf(Paragraph::class, $tree->children[1]);
+        self::assertSame('same', $tree->children[0]->id);
+        self::assertNull($tree->children[1]->id);
     }
 
     public function testTheBridgeRefusesAnUnsafeJsonNumber(): void

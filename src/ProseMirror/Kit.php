@@ -14,10 +14,60 @@ use stdClass;
  * keys of `carve` are the kit's own bookkeeping; no tree field starts with `$`. An empty JSON object is a `stdClass`,
  * so it is written back as `{}`.
  *
+ * @phpstan-type EditorAttributes array<string, mixed>
+ * @phpstan-type EditorNode array<string, mixed>
+ * @phpstan-type EditorNodes array<int, EditorNode>
+ *
  * @internal
  */
 final class Kit
 {
+    /**
+     * @var array<string, array<string>>
+     */
+    private const OWNERS = [
+        'astVersion' => ['document'],
+        'srcByteLength' => ['document'],
+        'extensions' => ['document'],
+        'stages' => ['document'],
+        'resources' => ['document'],
+        'generatedId' => ['heading'],
+        'role' => ['paragraph'],
+        'level' => ['heading', 'section'],
+        'marker' => ['list'],
+        'spacing' => ['list'],
+        'task' => ['list_item'],
+        'kind' => ['admonition', 'directive'],
+        'tocTarget' => ['directive'],
+        'title' => ['admonition', 'directive', 'div', 'code_block'],
+        'groupLabel' => ['admonition', 'directive', 'div', 'code_block'],
+        'syntax' => ['code_block'],
+        'format' => ['frontmatter', 'raw_block'],
+        'form' => ['comment'],
+        'key' => ['footnote', 'citation_definition', 'link_reference_definition', 'abbreviation_def'],
+        'namespace' => ['footnote', 'citation_definition', 'link_reference_definition', 'abbreviation_def'],
+        'name' => ['block_extension', 'leaf_extension', 'snippet_definition'],
+        'version' => ['block_extension'],
+        'fallback' => ['block_extension'],
+        'props' => ['block_extension'],
+        'slots' => ['block_extension'],
+        'payload' => ['block_extension'],
+        'resourceIds' => ['block_extension'],
+        'source' => ['block_extension'],
+        'caption' => ['block_quote', 'code_block', 'figure_group', 'include', 'paragraph', 'table'],
+        'short' => ['caption'],
+        'columns' => ['table'],
+        'rowHeadColumns' => ['table_body'],
+        'header' => ['table_cell'],
+        'span' => ['table_cell'],
+        'colspan' => ['table_cell'],
+        'rowspan' => ['table_cell'],
+        'align' => ['table_cell'],
+        'valign' => ['table_cell'],
+        'scope' => ['table_cell'],
+        'headerIds' => ['table_cell'],
+    ];
+
     /**
      * Inline containers that become marks: tree type => [mark name, the fields the mark owns].
      *
@@ -92,6 +142,17 @@ final class Kit
     /**
      * @var array<string, true>
      */
+    public const NEEDS_CONTENT = [
+        'paragraph' => true,
+        'heading' => true,
+        'carveFootnote' => true,
+        'carveDefinitionTerm' => true,
+        'carveDefinitionDescription' => true,
+    ];
+
+    /**
+     * @var array<string, true>
+     */
     private const DROPPED = ['type' => true, 'pos' => true, 'segments' => true, 'srcByteLength' => true];
 
     /**
@@ -125,7 +186,7 @@ final class Kit
      * @param \MarkupCarve\Carve\ProseMirror\MappingEntry $entry
      * @param array<string, mixed> $attrs
      *
-     * @return array<string, mixed>
+     * @return array{classes: array{string}, keyValues?: list<array{string, string}>}
      */
     public static function mappedAttrs(MappingEntry $entry, array $attrs): array
     {
@@ -332,15 +393,19 @@ final class Kit
      *
      * @return array<string, mixed>
      */
-    public static function treeFields(mixed $carve): array
+    public static function treeFields(mixed $carve, ?string $type = null): array
     {
         $out = [];
         if (!is_array($carve)) {
             return $out;
         }
         foreach ($carve as $key => $value) {
-            if (!str_starts_with((string)$key, '$')) {
-                $out[$key] = $value;
+            if ($type !== null && isset(self::OWNERS[$key]) && !in_array($type, self::OWNERS[$key], true)) {
+                continue;
+            }
+            $name = (string)$key;
+            if (!str_starts_with($name, '$')) {
+                $out[$name] = $value;
             }
         }
 
@@ -348,7 +413,7 @@ final class Kit
     }
 
     /**
-     * @param array<string, mixed> $pm
+     * @param array<array-key, mixed> $pm
      *
      * @return array<string, mixed>
      */
@@ -387,7 +452,7 @@ final class Kit
     /**
      * The objects of a decoded JSON array, or `[]`.
      *
-     * @return array<int, array<string, mixed>>
+     * @return array<int, EditorNode>
      */
     public static function nodes(mixed $value): array
     {

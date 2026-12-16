@@ -1296,36 +1296,6 @@ parameters:
 			count: 1
 			path: ../../src/Lint/Linter.php
 
-		-
-			message: '#^Method MarkupCarve\\Carve\\ProseMirror\\Kit\:\:treeFields\(\) should return array\<string, mixed\> but returns array\<mixed\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/ProseMirror/Kit.php
-
-		-
-			message: '#^Method MarkupCarve\\Carve\\ProseMirror\\ProseMirrorToCarve\:\:cellContent\(\) should return array\<int, array\<string, mixed\>\> but returns array\<array\<string, mixed\>\>\.$#'
-			identifier: return.type
-			count: 1
-			path: ../../src/ProseMirror/ProseMirrorToCarve.php
-
-		-
-			message: '#^Parameter \#1 \$node of method MarkupCarve\\Carve\\ProseMirror\\ProseMirrorToCarve\:\:strip\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/ProseMirror/ProseMirrorToCarve.php
-
-		-
-			message: '#^Parameter \#1 \$pm of static method MarkupCarve\\Carve\\ProseMirror\\Kit\:\:carveOf\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/ProseMirror/ProseMirrorToCarve.php
-
-
-		-
-			message: '#^Parameter \#1 \$pm of static method MarkupCarve\\Carve\\ProseMirror\\ProseMirrorToCarve\:\:content\(\) expects array\<string, mixed\>, array\<mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: ../../src/ProseMirror/ProseMirrorToCarve.php
 
 		-
 			message: '#^Method MarkupCarve\\Carve\\Resolve\\Slug\:\:ascii\(\) should return string but returns mixed\.$#'
