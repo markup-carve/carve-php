@@ -45,7 +45,7 @@ final class InlineNames
                 if (preg_match('/[\p{L}\p{N}]$/uD', $last) && $source !== null && !isset($node['attrs'])) {
                     $node['type'] = 'text';
                     $node['value'] = $source;
-                    unset($node['name'], $node['kind'], $node['target']);
+                    unset($node['name'], $node['kind'], $node['target'], $node['label']);
                 } else {
                     $separator = $type !== NodeType::Symbol->value && $this->runsOn($this->word($node), $nodes, $at, $closer);
                 }
