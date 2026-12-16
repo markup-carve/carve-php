@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\ByteRange;
+use MarkupCarve\Carve\Writer\CarveWriteError;
+use PHPUnit\Framework\TestCase;
+
+final class FormatLossRangeTest extends TestCase
+{
+    public function testFormattingReportsTheOriginalTextRange(): void
+    {
+        $result = Carve::formatWithDiagnostics("a\r");
+        self::assertSame("a\r\n", $result->source);
+        self::assertSame(['field-unspellable'], $result->codes());
+        self::assertSame('/children/0/children/0/value', $result->diagnostics[0]->path);
+        self::assertEquals(new ByteRange(0, 2), $result->diagnostics[0]->range);
+        $written = Carve::writeWithDiagnostics(Carve::parse("a\r"));
+        self::assertNull($written->diagnostics[0]->range);
+    }
+
+    public function testFormattingExceptionLocatesTheTextAfterAnInline(): void
+    {
+        try {
+            Carve::format("> *é* 猫\r");
+            self::fail('Expected the loss of the final carriage return.');
+        } catch (CarveWriteError $error) {
+            self::assertEquals(new ByteRange(6, 11), $error->diagnostics[0]->range);
+        }
+    }
+
+    public function testPromotionAndTextLossHaveSeparateRanges(): void
+    {
+        $result = Carve::formatWithDiagnostics("![]()\r");
+        self::assertCount(2, $result->diagnostics);
+        self::assertEquals(new ByteRange(0, 6), $result->diagnostics[0]->range);
+        self::assertEquals(new ByteRange(5, 6), $result->diagnostics[1]->range);
+    }
+}

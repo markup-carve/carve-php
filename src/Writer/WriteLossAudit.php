@@ -206,6 +206,8 @@ trait WriteLossAudit
             $parsed->diagnostics,
             fn (Diagnostic $entry): bool => $entry->code->value !== 'include-no-resolver',
         ));
+        // An extension parse already has text positions. Keep it so locating a loss never replays a claim.
+        $positioned = isset($options['extensions']) ? $parsed->tree : null;
         // A document of repeated lines writes from one copy of each equal subtree, which bounds its memory.
         $shared = new SharedDocument();
         $tree = $shared->pays($source) ? $shared->document($parsed->tree) : $parsed->tree;
@@ -226,7 +228,17 @@ trait WriteLossAudit
             $written = $this->writeWithDiagnostics($tree, $writeLayout, $options);
             $written = $this->withWrappedLinkTicks($written, $source, $tree, $writeLayout, $options, $tickPaths);
 
-            return new WriteResult($written->source, [...$parseDiagnostics, ...$written->diagnostics]);
+            $losses = $written->diagnostics;
+            if ($losses !== []) {
+                // The fast parse omits text positions. Only a source loss needs the positioned tree.
+                $ranges = new FormatLossRanges(
+                    $this->nodeRead,
+                    fn (): Document => $positioned ?? $this->compare->readWithLayout($source, $options)->tree,
+                );
+                $losses = array_map($ranges->locate(...), $losses);
+            }
+
+            return new WriteResult($written->source, [...$parseDiagnostics, ...$losses]);
         } finally {
             $this->parsedSource = null;
             $this->sourceForWrite = null;
