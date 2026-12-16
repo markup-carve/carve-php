@@ -74,7 +74,7 @@ final class EditorComments
             }
         } elseif (($carve['$loose'] ?? false) === true) {
             $node['$whole'] = true;
-        } elseif (str_contains($value, "\n")) {
+        } elseif ($this->line($node) && str_contains($value, "\n")) {
             $node['form'] = 'block';
         } elseif ($this->line($node)) {
             $value = rtrim($value, " \t");

@@ -38,7 +38,7 @@ final class EditorIdentity
 
     public function version(mixed $declared): mixed
     {
-        if ($this->textIds !== null && !AstVersion::isCurrent(Kit::str($declared))) {
+        if ($this->textIds !== null && is_string($declared) && preg_match('/^2\.(0|[1-9][0-9]*)$/D', $declared) === 1) {
             return AstVersion::CURRENT;
         }
 
