@@ -51,4 +51,11 @@ final class ImageRun8263Test extends TestCase
         self::assertCount(1, $result->diagnostics);
         self::assertSame('profile-construct-degraded', $result->diagnostics[0]->code->value);
     }
+
+    public function testCommentLinesAlsoSuppressHardBreaks(): void
+    {
+        $source = "- ![](a)\f![](b)\\\n  %% foo";
+        self::assertStringContainsString('<li><p><img', Carve::render($source));
+        self::assertSame(Carve::render($source), Carve::render($source, new Options(softBreak: SoftBreak::Br)));
+    }
 }

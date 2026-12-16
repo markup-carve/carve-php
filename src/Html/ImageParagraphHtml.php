@@ -75,7 +75,7 @@ trait ImageParagraphHtml
         if (($node->f['role'] ?? null) === ParagraphRole::Image->value) {
             return preg_match('/^(?:\s|<img\b[^>]*>|<!--.*?-->)*$/s', $this->inline->inlines($kids, 1)) !== 1;
         }
-        if ($this->o->softBreak === SoftBreak::Br) {
+        if ($this->state->comments) {
             $kids = InlineRenderer::dropCommentLineBreaks($kids, false, $this->profile);
         }
         $image = false;

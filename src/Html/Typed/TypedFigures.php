@@ -223,10 +223,7 @@ final class TypedFigures
         if ($node->role === ParagraphRole::Image) {
             return preg_match('/^(?:\s|<img\b[^>]*>|<!--.*?-->)*$/s', $this->inline->inlines($node->children)) !== 1;
         }
-        $kids = $node->children;
-        if (str_starts_with($this->inline->softBreak, '<')) {
-            $kids = $this->inline->dropCommentLineBreaks($kids, false, $this->inline->profile);
-        }
+        $kids = $this->inline->dropCommentLineBreaks($node->children, false, $this->inline->profile);
         $image = null;
         foreach ($kids as $kid) {
             if ($kid instanceof Image) {
