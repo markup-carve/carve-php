@@ -123,6 +123,9 @@ final class TypedRenderLosses
             return [$start, $end];
         }
 
+        if (isset($loss->slots['attribute'])) {
+            return $this->attributeRange($source, $loss, $start, $end);
+        }
         if (isset($loss->slots['definitionStart'])) {
             $from = (int)$loss->slots['definitionStart'];
             $text = substr($source, $from, (int)$loss->slots['definitionEnd'] - $from);
@@ -139,6 +142,25 @@ final class TypedRenderLosses
             DiagnosticCode::DestinationDenied => $this->destinationRange($source, $loss->at, $start, $end, $ranges),
             default => [$start, $end],
         };
+    }
+
+    /**
+     * @return array{0: int, 1: int}
+     */
+    private function attributeRange(string $source, RenderLoss $loss, int $start, int $end): array
+    {
+        $text = substr($source, $start, $end - $start);
+        $name = preg_quote((string)$loss->slots['attribute'], '/');
+        $value = (string)$loss->slots['value'];
+        $offset = (int)$loss->slots['offset'];
+        if (preg_match('/[{ \t]' . $name . '=["\x27]?/i', $text, $match, PREG_OFFSET_CAPTURE)) {
+            $at = $match[0][1] + strlen($match[0][0]);
+            if (substr($text, $at, strlen($value)) === $value) {
+                return [$start + $at + $offset, $start + $at + (int)$loss->slots['end']];
+            }
+        }
+
+        return [$start, $end];
     }
 
     /**

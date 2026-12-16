@@ -453,10 +453,16 @@ final class AttrWriter
      */
     public function filterValue(string $lower, string $value): string
     {
-        $verdict = $this->policy->verdict($lower, $value, $this->o);
-        if ($verdict === AttrValuePolicy::DENIED) {
+        $denied = null;
+        $verdict = $this->policy->verdict($lower, $value, $this->o, $denied);
+        if ($denied !== null) {
             // C2-H-161 applies the policy of C2-H-160, which reports the failed destination.
-            $this->log->loss('destination-denied', 'error');
+            $this->log->loss('destination-denied', 'error', [
+                'attribute' => $lower,
+                'value' => $value,
+                'offset' => $denied->startOffset,
+                'end' => $denied->endOffset,
+            ]);
         }
 
         return $verdict === AttrValuePolicy::KEPT ? $value : '';
