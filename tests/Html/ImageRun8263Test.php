@@ -24,4 +24,13 @@ final class ImageRun8263Test extends TestCase
         }
         self::assertStringNotContainsString('<p>', Carve::render('- ![]()x![]()'));
     }
+
+    public function testCheckingTheRunDoesNotReportTheImageTwice(): void
+    {
+        foreach (["\r", "\f"] as $space) {
+            $result = Carve::renderWithDiagnostics("- ![](data:,foo){$space}");
+            self::assertCount(1, $result->diagnostics);
+            self::assertSame('destination-denied', $result->diagnostics[0]->code->value);
+        }
+    }
 }

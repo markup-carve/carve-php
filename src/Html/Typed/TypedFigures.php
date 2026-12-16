@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
+use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Caption;
@@ -212,27 +213,30 @@ final class TypedFigures
      */
     public function bareReadsBack(Paragraph|IncludeNode $node, ?BlockContent $next = null): bool
     {
-        if ($node instanceof IncludeNode) {
-            return !($next instanceof Paragraph && $next->caption === null
-                && $next->role === ParagraphRole::Image && $this->blockImage($next));
-        }
         if ($next instanceof Paragraph && $next->caption === null && $next->role === ParagraphRole::Image && $this->blockImage($next)) {
             return false;
+        }
+        if ($node instanceof IncludeNode) {
+            return true;
         }
         $image = false;
         foreach ($node->children as $kid) {
             if ($kid instanceof Image) {
+                if ($this->inline->profile?->allowsInline($kid) === false || $this->inline->resolution->destination($kid) === null) {
+                    return true;
+                }
                 $image = true;
-            } elseif (
-                !$kid instanceof SoftBreak && !$kid instanceof Comment && !($kid instanceof Text && trim($kid->value, " \t\n\f\r") === '')
-            ) {
+            } elseif (!$this->imageRunSpace($kid)) {
                 return true;
             }
         }
-        if (!$image) {
-            return true;
-        }
 
-        return preg_match('/^(?:\s|<img\b[^>]*>|<!--.*?-->)*$/s', $this->inline->inlines($node->children)) !== 1;
+        return !$image;
+    }
+
+    private function imageRunSpace(InlineContent $kid): bool
+    {
+        return $kid instanceof Comment || ($kid instanceof SoftBreak && trim($this->inline->softBreak) === '')
+            || ($kid instanceof Text && trim($kid->value, " \t\n\f\r") === '');
     }
 }

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
+use MarkupCarve\Carve\Option\SoftBreak;
 use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 
@@ -70,20 +72,27 @@ trait ImageParagraphHtml
         $kids = $node->children ?? [];
         $image = false;
         foreach ($kids as $kid) {
-            if ($kid->type === 'image') {
+            if ($kid->kind === NodeType::Image) {
+                if ($this->profile?->allowsType(NodeType::Image->value) === false || (isset($kid->f['key']) && !isset($kid->f['src']))) {
+                    return true;
+                }
                 $image = true;
-            } elseif (
-                $kid->type !== 'soft_break' && $kid->type !== 'comment'
-                && !($kid->type === 'text' && trim($kid->value(), " \t\n\f\r") === '')
-            ) {
+            } elseif (!$this->imageRunSpace($kid)) {
                 return true;
             }
         }
-        if (!$image) {
-            return true;
-        }
 
-        return preg_match('/^(?:\s|<img\b[^>]*>|<!--.*?-->)*$/s', $this->inline->inlines($kids, 1)) !== 1;
+        return !$image;
+    }
+
+    private function imageRunSpace(Node $kid): bool
+    {
+        return match ($kid->kind) {
+            NodeType::Comment => true,
+            NodeType::SoftBreak => $this->o->softBreak !== SoftBreak::Br,
+            NodeType::Text => trim($kid->value(), " \t\n\f\r") === '',
+            default => false,
+        };
     }
 
     /**
