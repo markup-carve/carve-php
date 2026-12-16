@@ -60,7 +60,7 @@ trait ProseMirrorToCarveTablesAndMarks
         $rowsOf = array_fill(0, count($sections), []);
         $same = TableSpans::sameRows($placed, $carve);
         $dataTable = $this->dataTable;
-        $this->dataTable = ($carve['$data'] ?? null) === true;
+        $this->dataTable = isset($carve['$data']);
         $width = $this->spanRows($placed, ($carve['$bareSpans'] ?? null) === true, $rowsOf, $same);
         $node = $this->with(['type' => 'table'], Kit::treeFields($carve));
         $node['children'] = DelimitedCells::tidy($node, $this->sections($sections, $rowsOf), $this->dataTable);

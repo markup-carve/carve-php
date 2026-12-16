@@ -64,7 +64,7 @@ On load, `$empty` and `$loose` distinguish existing empty blocks and unusual con
 the bridge preserve trees that have no exact Carve spelling. `$placed` keeps a line comment after a list in
 place. Adding a second line turns it into a block comment. In CSV and TSV tables, `$data` preserves spaces and tabs
 at cell edges while the table can still be saved as CSV or TSV. If an edit such as making a header bold rules out
-both formats, the bridge trims single-line cells as it does in pipe tables. Lines kept whole retain their spaces.
+both formats, the bridge trims single-line cells as it does in pipe tables.
 Plain multiline CSV and TSV cells stay editable.
 
 A moved definition keeps its editor pointer and its original top-level index, if it had one. A separator

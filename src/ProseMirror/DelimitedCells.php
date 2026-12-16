@@ -57,7 +57,8 @@ final class DelimitedCells
      */
     private static function countsConflict(array $attrs, array $groups): bool
     {
-        if (!isset($attrs['header-rows']) && !isset($attrs['body-header-rows'])) {
+        $body = isset($attrs['body-rows']) || isset($attrs['body-header-rows']) || isset($attrs['body-header-cols']);
+        if (!isset($attrs['header-rows']) && !$body) {
             return false;
         }
         $heads = 0;
@@ -75,7 +76,7 @@ final class DelimitedCells
             }
         }
 
-        return (isset($attrs['header-rows']) && $heads !== 1) || (isset($attrs['body-header-rows']) && $leads);
+        return (isset($attrs['header-rows']) && $heads !== 1) || ($body && $leads);
     }
 
     /**

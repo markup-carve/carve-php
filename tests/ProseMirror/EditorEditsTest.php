@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\CarveNodeError;
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Div;
@@ -264,6 +265,26 @@ final class EditorEditsTest extends TestCase
         self::assertEquals(new LinkReferenceDefinition('/url', 'key', 'link'), $inner->children[1]);
         self::assertSame('/content/0/content/1', $saved->pointers['/children/0/children/0/children/1']);
         self::assertSame([null], $saved->origins);
+    }
+
+    public function testHelperDefinitionMovesOutOfAnExtensionFallback(): void
+    {
+        $entry = MappingEntry::custom(toTree: static fn (array $pm, array $h): BlockExtension => new BlockExtension(
+            [],
+            'acme.box',
+            [new Div($h['blocks']($pm['content']))],
+            '1',
+        ));
+        $bridge = new ProseMirrorToCarve(['nodes' => ['box' => $entry]]);
+        $doc = (new ProseMirrorRenderer())->renderSource("[x][key]\n\n[key]: /url\n");
+        $doc['attrs']['carve']['extensions'] = [['name' => 'acme.box', 'version' => '1', 'required' => false, 'slots' => []]];
+        $doc['content'] = [['type' => 'box', 'content' => $doc['content']]];
+        $saved = $bridge->toTree($doc);
+        $box = $saved->children[0];
+        self::assertInstanceOf(BlockExtension::class, $box);
+        self::assertInstanceOf(Div::class, $box->fallback[0]);
+        self::assertCount(1, $box->fallback[0]->children);
+        self::assertEquals(new LinkReferenceDefinition('/url', 'key', 'link'), $saved->children[1]);
     }
 
     public function testMappedFootnoteWithHelperChildrenMovesOutOfQuote(): void
@@ -535,7 +556,7 @@ final class EditorEditsTest extends TestCase
         foreach (["{table}\n```csv\na,b\n```\n", "{table}\n```tsv\na\tb\n```\n", "| a | b |\n"] as $source) {
             $doc = $renderer->renderSource($source);
             $data = $source[0] !== '|';
-            self::assertSame($data, Kit::carveOf($doc['content'][0])['$data'] ?? false);
+            self::assertSame($data, isset(Kit::carveOf($doc['content'][0])['$data']));
             $doc['content'][0]['content'][0]['content'][0]['content'][0]['content'][0]['text'] = ' edited ';
             $table = $bridge->savedTree($doc)['tree']['children'][0];
             $cell = $table['children'][0]['children'][0]['children'][0];
@@ -552,7 +573,7 @@ final class EditorEditsTest extends TestCase
         $table = (new ProseMirrorToCarve())->savedTree($doc)['tree']['children'][0];
         $cells = $table['children'][1]['children'][0]['children'];
         self::assertSame('2', $cells[1]['children'][0]['children'][0]['value']);
-        self::assertSame(' 3 ', $cells[2]['children'][0]['children'][0]['value']);
+        self::assertSame('3', $cells[2]['children'][0]['children'][0]['value']);
     }
 
     public function testQuotedCsvFenceDoesNotMakeAPipeTableData(): void
@@ -566,10 +587,10 @@ final class EditorEditsTest extends TestCase
 
     public function testCellEdgesIdentifyDataTablesWithoutSource(): void
     {
-        foreach (["\ta", 'a '] as $value) {
+        foreach (["\ta", 'a ', "a\nb"] as $value) {
             $tree = Carve::parse("{table}\n```csv\nx,\"$value\"\n```\n");
             $doc = (new ProseMirrorRenderer())->render($tree->withChildren($tree->children));
-            self::assertTrue(Kit::carveOf($doc['content'][0])['$data']);
+            self::assertSame('csv', Kit::carveOf($doc['content'][0])['$data']);
         }
     }
 

@@ -204,7 +204,7 @@ trait ProseMirrorToCarveBlocks
 
             return $entries->finish();
         }
-        if (($node['children'] ?? null) === []) {
+        if (($node['children'] ?? null) === [] && ($node['fallback'] ?? []) === []) {
             if ($this->documentBlocks->count() > $held && !isset($node['title']) && !isset($node['caption'])) {
                 return [];
             }

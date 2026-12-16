@@ -68,6 +68,12 @@ final class DocumentBlocks
         $include = ($node['type'] ?? null) === 'include' && is_array($node['children'] ?? null);
         $scope = $include ? new self() : $this;
         $changed = $scope->placeChildren($node, $pointer, $include);
+        foreach (Kit::nodes($node['fallback'] ?? null) as $at => $block) {
+            if ($scope->place($block, $pointer)) {
+                $node['fallback'] = array_replace(Kit::nodes($node['fallback'] ?? null), [$at => $block]);
+                $changed = true;
+            }
+        }
         if (is_array($node['caption'] ?? null)) {
             $caption = Kit::map($node['caption']);
             if ($scope->place($caption, $pointer)) {

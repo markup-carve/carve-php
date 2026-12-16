@@ -30,7 +30,7 @@ use MarkupCarve\Carve\Layout\SourceFormat;
 final class ProseMirrorTables
 {
     /**
-     * @var array<int, true>
+     * @var array<int, string>
      */
     private array $dataTables = [];
 
@@ -48,7 +48,7 @@ final class ProseMirrorTables
                 $map ??= EditorTreeMap::of($tree);
                 $table = $map->at($entry->path);
                 if ($table instanceof Table) {
-                    $this->dataTables[spl_object_id($table)] = true;
+                    $this->dataTables[spl_object_id($table)] = $entry->sourceFormat->value;
                 }
             }
         }
@@ -93,7 +93,7 @@ final class ProseMirrorTables
         $carve = $this->json->fields($node, ['caption']);
         $carve['$sections'] = $sections;
         if ($this->isDataTable($node) && self::allowsData($this->json->clean($node))) {
-            $carve['$data'] = true;
+            $carve['$data'] = $this->dataTables[spl_object_id($node)] ?? SourceFormat::Csv->value;
         }
         if ($marks) {
             $carve['$rowCount'] = count($rows);
@@ -121,7 +121,7 @@ final class ProseMirrorTables
         }
         foreach ($this->rowsOf($node) as $row) {
             foreach ($row->children as $cell) {
-                if ($cell instanceof TableCell && self::hasEdgeSpace($cell)) {
+                if ($cell instanceof TableCell && self::needsDataTable($cell)) {
                     return true;
                 }
             }
@@ -130,7 +130,7 @@ final class ProseMirrorTables
         return false;
     }
 
-    private static function hasEdgeSpace(TableCell $cell): bool
+    private static function needsDataTable(TableCell $cell): bool
     {
         $first = $last = null;
         foreach ($cell->children as $child) {
@@ -140,7 +140,7 @@ final class ProseMirrorTables
             }
         }
 
-        return ($first instanceof Text && preg_match('/^[ \t]/', $first->value))
+        return ($first instanceof Text && preg_match('/^[ \t]|\n/', $first->value))
             || ($last instanceof Text && preg_match('/[ \t]$/', $last->value));
     }
 
