@@ -93,7 +93,9 @@ final class NodeRulesA
             }
         }
         $text = substr($c->source, $range[0], $range[1] - $range[0]);
-        if (preg_match_all('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $text, $matches, PREG_OFFSET_CAPTURE) < 1) {
+        // Match U+202A–U+202E and U+2066–U+2069 as bytes so malformed UTF-8 elsewhere cannot hide a control.
+        $controls = '/\xE2(?:\x80[\xAA-\xAE]|\x81[\xA6-\xA9])/';
+        if (preg_match_all($controls, $text, $matches, PREG_OFFSET_CAPTURE) < 1) {
             return;
         }
         foreach ($matches[0] as [$char, $at]) {

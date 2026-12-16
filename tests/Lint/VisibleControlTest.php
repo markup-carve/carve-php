@@ -27,6 +27,12 @@ final class VisibleControlTest extends TestCase
         $this->assertSame([[20, 23], [41, 44]], $this->ranges($source));
     }
 
+    public function testMalformedBytesDoNotHideControlsOrShiftOffsets(): void
+    {
+        $source = "> ```\n> x\u{2066}\n> y\n> z\xFF\u{202E}\n> ```\n";
+        $this->assertSame([[9, 12], [21, 24]], $this->ranges($source));
+    }
+
     /**
      * @return list<array{int, int}>
      */
