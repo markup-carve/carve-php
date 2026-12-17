@@ -21,6 +21,24 @@ trait ProseMirrorToCarveTablesAndMarks
     use ProseMirrorToCarveTables;
 
     /**
+     * The attributes of a mark, with the address of a link as the save writes it.
+     *
+     * @param array<string, mixed> $mark
+     * @param string $type
+     *
+     * @return array<string, mixed>
+     */
+    private function identityAttrs(array $mark, string $type): array
+    {
+        $attrs = Kit::map($mark['attrs'] ?? null);
+        if ($type === 'link' && !isset($this->mapping['marks'][$type]) && is_string($attrs['href'] ?? null)) {
+            $attrs['href'] = Kit::destination($attrs['href'], Kit::carveOf($mark));
+        }
+
+        return $attrs;
+    }
+
+    /**
      * A loaded node and its editor-owned attributes identify a mark instance.
      *
      * @param array<string, mixed> $mark
@@ -29,7 +47,7 @@ trait ProseMirrorToCarveTablesAndMarks
     {
         $id = Kit::carveOf($mark)['$id'] ?? null;
         $type = Kit::str($mark['type'] ?? null);
-        $attrs = Kit::map($mark['attrs'] ?? null);
+        $attrs = $this->identityAttrs($mark, $type);
         if ($id !== null) {
             unset($attrs['carve']);
             $host = $this->mapping['marks'][$type] ?? null;

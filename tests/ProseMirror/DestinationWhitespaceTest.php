@@ -54,13 +54,35 @@ final class DestinationWhitespaceTest extends TestCase
         }
     }
 
+    public function testTwoSpellingsOfOneAddressAreOneLink(): void
+    {
+        $text = static fn (string $text, string $href): array => [
+
+            'type' => 'text',
+            'text' => $text,
+            'marks' => [
+                ['type' => 'link', 'attrs' => ['href' => $href, 'carve' => ['$id' => 1, '$depth' => 0]]],
+            ],
+        ];
+
+        $this->assertSaves("[ab](my%20page)\n", $text('a', 'my%20page'), $text('b', 'my page'));
+    }
+
+    public function testAReferenceWithoutItsDefinitionHasAnAddressOfItsOwn(): void
+    {
+        $carve = ['key' => 'r', 'namespace' => 'link', 'refForm' => 'full', '$id' => 1, '$depth' => 0, '$defined' => true];
+        $mark = ['type' => 'link', 'attrs' => ['href' => '/new path', 'carve' => $carve]];
+
+        $this->assertSaves("[t](/new%20path)\n", ['type' => 'text', 'text' => 't', 'marks' => [$mark]]);
+    }
+
     /**
      * @param string $expected
      * @param array<string, mixed> $inline
      */
-    private function assertSaves(string $expected, array $inline): void
+    private function assertSaves(string $expected, array ...$inline): void
     {
-        $doc = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [$inline]]]];
+        $doc = ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => $inline]]];
         $result = (new ProseMirrorToCarve())->convertWithDiagnostics($doc);
 
         $this->assertSame($expected, (new ProseMirrorToCarve())->convert($doc));

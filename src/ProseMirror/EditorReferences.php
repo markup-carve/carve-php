@@ -244,6 +244,11 @@ final class EditorReferences
             $this->edits->asText($node);
         } elseif (isset($node['href']) || isset($node['src'])) {
             unset($node['key'], $node['namespace'], $node['refForm']);
+            foreach (['href', 'src'] as $field) {
+                if (is_string($node[$field] ?? null)) {
+                    $node[$field] = Kit::destination($node[$field], $node);
+                }
+            }
 
             return ($node['type'] ?? null) === NodeType::Image->value;
         }

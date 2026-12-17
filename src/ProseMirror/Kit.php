@@ -402,7 +402,7 @@ final class Kit
      * resolved to, as a heading id can hold a space.
      *
      * @param string $url
-     * @param array<string, mixed> $node The link or image that holds it.
+     * @param array<array-key, mixed> $node The link or image that holds it.
      */
     public static function destination(string $url, array $node): string
     {

@@ -41,7 +41,8 @@ use MarkupCarve\Carve\Options as TypedOptions;
  *
  * `ProseMirrorToCarve::toTree()` of the result gives the same tree for any document: a node the editor content
  * model cannot hold becomes an atom that carries it whole. A link or image destination the URL policy denies is
- * null in the attribute the editor renders and kept in `carve`, so the editor never resolves it (carve#6009).
+ * null in the attribute the editor renders and kept in `carve`, so the editor never resolves it (carve#6009). One value
+ * changes: a supplied destination with whitespace, which no Carve source holds (C2-I-067), comes back percent-encoded.
  *
  * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
  * @phpstan-import-type EditorNodes from \MarkupCarve\Carve\ProseMirror\Kit
