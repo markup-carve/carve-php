@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use BackedEnum;
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -342,5 +343,38 @@ final class NodeRead
     public function stringOf(mixed $value): ?string
     {
         return is_string($value) ? $value : ($value instanceof BackedEnum ? (string)$value->value : null);
+    }
+
+    /**
+     * @return list<\MarkupCarve\Carve\Ast\Node>
+     */
+    public function leafChildren(Node $leaf): array
+    {
+        $children = array_values($this->childList($leaf));
+        $end = $this->leafEnd($children);
+
+        return $end === count($children) ? $children : array_slice($children, 0, $end);
+    }
+
+    /**
+     * C2-W-151: a blank run after a final break vanishes before spelling and comparison.
+     * A run of only empty nodes still needs its C2-W-117 loss diagnostic.
+     *
+     * @param list<\MarkupCarve\Carve\Ast\Node> $children
+     */
+    public function leafEnd(array $children): int
+    {
+        $end = count($children);
+        $blank = false;
+        while ($end > 0) {
+            $last = $children[$end - 1];
+            if (!$last instanceof Text || trim($last->value, " \t") !== '' || $this->hasAny($last, LineEndBlanks::KEEPING_FIELDS)) {
+                break;
+            }
+            $blank = $blank || $last->value !== '';
+            $end--;
+        }
+
+        return $blank && ($children[$end - 1] ?? null) instanceof HardBreak ? $end : count($children);
     }
 }

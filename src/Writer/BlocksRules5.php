@@ -498,7 +498,7 @@ trait BlocksRules5
 
                     continue;
                 }
-                $inlines = $read->childList($line);
+                $inlines = $read->leafChildren($line);
                 $lazy = $this->takeLazyComments($inlines, $path . '/children/' . $at . '/children/');
                 // C2-W-151: text of only spaces and tabs at the end of the line is dropped, so a hard break before it ends the line.
                 $blanks = [];

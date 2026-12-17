@@ -65,8 +65,20 @@ trait TextFormatRules5
         return $this->read->string($node, 'form') === 'line';
     }
 
+    /**
+     * Test the text before adding the break marker. A literal backslash is content.
+     */
+    public static function isBreakOnlyCaptionCaret(string $value, bool $inCaption, bool $beforeHardBreak): bool
+    {
+        return $inCaption && $beforeHardBreak && preg_match('/^\^ [ \t]*$/D', $value) === 1;
+    }
+
     protected static function canOpenBlockAtLineStart(string $value, Context $c): bool
     {
+        if (self::isBreakOnlyCaptionCaret($value, $c->inCaption, $c->beforeHardBreak)) {
+            return false;
+        }
+
         // A line block has no paragraph block openers. Only a comment fence can
         // still claim its following lines inside the block, and a caret line takes its backslash (C2-W-146).
         return $c->lineStart && (!$c->inLineBlock || str_starts_with($value, '%%%') || $value[0] === '^');

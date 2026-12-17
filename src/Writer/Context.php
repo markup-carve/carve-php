@@ -374,6 +374,8 @@ final class Context
      */
     public bool $caretLine = false;
 
+    public bool $inCaption = false;
+
     /**
      * C2-W-146: the offsets of the text being written that take a backslash because a pair rule of lint reports them.
      *

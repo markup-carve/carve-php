@@ -117,7 +117,7 @@ trait BlocksRules3
     private function textLeaf(AstNode $node, string $path, string $prefix, string $mark, string $indent): ?string
     {
         $read = $this->w->read;
-        $children = $read->childList($node);
+        $children = $read->leafChildren($node);
         $type = Kinds::name($node);
         // C2-W-151: content of only spaces and tabs that end its line is dropped, which leaves the leaf empty.
         $emptyText = $read->isPlainEmptyParagraph($node);
@@ -516,7 +516,7 @@ trait BlocksRules3
             return $text;
         }
         // C2-I-102: in a hard-break block a line ending alone is no break at the end of the content.
-        $spelled = str_ends_with($text, "\\\n") && (strlen($text) === 2 || $text[strlen($text) - 3] === "\n");
+        $spelled = str_ends_with($text, "\\\n") && (strlen($text) === 2 || str_contains("\n \t", $text[strlen($text) - 3]));
 
         return $c->bareBreaks && !$spelled ? substr($text, 0, -1) . '\\' : substr($text, 0, -1);
     }
@@ -582,9 +582,10 @@ trait BlocksRules3
             $this->w->lose($path, 'caption', 'short');
         }
         $block = $children[0] ?? null;
-        $inlines = $block instanceof AstNode ? $read->childList($block) : [];
+        $inlines = $block instanceof AstNode ? $read->leafChildren($block) : [];
         $c = $this->context($inlines, false);
         $outer = $this->w->takeSmartRun();
+        $c->inCaption = true;
         $outerTexts = $this->w->text->captionTexts;
         $this->w->text->captionTexts = $this->captionTexts($inlines, $path . '/children/0/children');
         try {
