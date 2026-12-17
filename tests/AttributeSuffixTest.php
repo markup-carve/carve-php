@@ -67,4 +67,10 @@ final class AttributeSuffixTest extends TestCase
         $text = 'p {a=x' . str_repeat('{0=', 1100000) . 'x';
         self::assertSame('<p>' . $text . '</p>', Carve::render($text));
     }
+
+    public function testManyShortValuesCanStillFormOneBlock(): void
+    {
+        $text = '[x]{' . str_repeat('a={ ', 10000) . '}';
+        self::assertSame('<p><span a="{">x</span></p>', Carve::render($text));
+    }
 }

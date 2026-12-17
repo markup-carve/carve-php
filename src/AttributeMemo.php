@@ -13,17 +13,17 @@ namespace MarkupCarve\Carve;
 final class AttributeMemo
 {
     /**
-     * Pairs of start and end offsets of bare values that contain a brace.
-     *
-     * @var list<int>
+     * One byte per position, including pending values. Only completed failures can reject a probe.
      */
-    private array $pending = [];
-
-    private string $failed = '';
+    private string $marks = '';
 
     private int $limit = -1;
 
     private int $origin = 0;
+
+    private ?int $first = null;
+
+    private int $end = 0;
 
     public function failure(int $start, int $limit): ?int
     {
@@ -31,7 +31,7 @@ final class AttributeMemo
             return null;
         }
 
-        return match ($this->failed[$start - $this->origin] ?? '') {
+        return match ($this->marks[$start - $this->origin] ?? '') {
             'F' => AttributeParser::FAILED,
             'R' => AttributeParser::RAN_OUT,
             default => null,
@@ -42,41 +42,39 @@ final class AttributeMemo
      * Include the start itself. After a brace followed by a space the next assignment
      * is already a part of the outer block and a later probe reads it at the same offset.
      */
-    public function unquoted(string $value, int $start): void
+    public function unquoted(string $value, int $start, int $limit): void
     {
-        if (str_contains($value, '{')) {
-            $this->pending[] = $start;
-            $this->pending[] = $start + strlen($value);
-        }
-    }
-
-    public function finish(int $result, int $limit): void
-    {
-        if ($this->pending === []) {
+        if (!str_contains($value, '{')) {
             return;
         }
-        if ($result < 0) {
-            $this->recordFailure($result, $limit);
+        if ($limit !== $this->limit || $start < $this->origin) {
+            $this->limit = $limit;
+            $this->origin = $start;
+            $this->marks = str_repeat(' ', $limit - $start);
         }
-        $this->pending = [];
+        $from = $start - $this->origin;
+        $this->first ??= $from;
+        $this->end = $from + strlen($value);
+        for ($at = $from; $at < $this->end; $at++) {
+            $this->marks[$at] = '?';
+        }
     }
 
-    /**
-     * One byte per position, even for a value full of braces and equals signs.
-     */
-    private function recordFailure(int $result, int $limit): void
+    public function finish(int $result): void
     {
-        if ($limit !== $this->limit || $this->pending[0] < $this->origin) {
-            $this->limit = $limit;
-            $this->origin = $this->pending[0];
-            $this->failed = str_repeat(' ', $limit - $this->origin);
+        if ($this->first === null) {
+            return;
         }
-        $mark = $result === AttributeParser::RAN_OUT ? 'R' : 'F';
-        for ($i = 0, $count = count($this->pending); $i < $count; $i += 2) {
-            $end = $this->pending[$i + 1] - $this->origin;
-            for ($at = $this->pending[$i] - $this->origin; $at < $end; $at++) {
-                $this->failed[$at] = $mark;
+        $mark = match ($result) {
+            AttributeParser::FAILED => 'F',
+            AttributeParser::RAN_OUT => 'R',
+            default => ' ',
+        };
+        for ($at = $this->first; $at < $this->end; $at++) {
+            if ($this->marks[$at] === '?') {
+                $this->marks[$at] = $mark;
             }
         }
+        $this->first = null;
     }
 }
