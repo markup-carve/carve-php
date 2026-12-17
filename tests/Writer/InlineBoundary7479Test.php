@@ -45,6 +45,8 @@ final class InlineBoundary7479Test extends TestCase
         $this->assertCanonical('*{% t %}*');
         $this->assertCanonical('- /{% a %}{% b %}/');
         $this->assertCanonical('word{*{% t %}*}');
+        $this->assertCanonical('x{% t %}{/{% t %}/}');
+        $this->assertCanonical('{*{% t %}*}{% t %}x');
     }
 
     private function assertCanonical(string $line): void
