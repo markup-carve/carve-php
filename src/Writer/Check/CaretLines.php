@@ -43,6 +43,7 @@ final class CaretLines
                 $this->inCaption = true;
 
                 break;
+            case NodeType::Line:
             case NodeType::Paragraph:
                 $this->scan($node->children(), !$this->inCaption);
 
@@ -50,10 +51,6 @@ final class CaretLines
             case NodeType::Heading:
             case NodeType::DefinitionTerm:
                 $this->scan($node->children(), false);
-
-                break;
-            case NodeType::Line:
-                $this->check($node->children(), 0);
 
                 break;
         }

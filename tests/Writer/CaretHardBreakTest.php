@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Test\Writer;
 use MarkupCarve\Carve\Ast\Node\Div;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Line;
+use MarkupCarve\Carve\Ast\Node\LineBlock;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
@@ -70,5 +72,13 @@ final class CaretHardBreakTest extends TestCase
             self::assertSame("::: \\\n" . $body . "\n:::\n", $source);
             self::assertSame($source, Carve::format($source));
         }
+    }
+
+    public function testLineBlockSkipsLeadingEmptyText(): void
+    {
+        $line = new Line([new Text(''), new Text('^ '), new HardBreak()]);
+        $source = Carve::write(new Document([new LineBlock([$line])]));
+        self::assertSame("::: |\n\\^ \\\n:::\n", $source);
+        self::assertSame($source, Carve::format($source));
     }
 }
