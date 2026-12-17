@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableBody;
+use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableFoot;
 use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
@@ -17,9 +18,7 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Tables;
-use MarkupCarve\Carve\Resolve\TypedTableGrid;
 use stdClass;
-use WeakMap;
 
 /**
  * The attribute records of the lint model (C2-W-148): each part of an attribute block that a node took, with the facts
@@ -471,18 +470,19 @@ final class DataAttributes
     {
         $horizontal = [];
         $vertical = [];
-        $seen = new WeakMap();
-        foreach ((new TypedTableGrid())->expand($table) as $row) {
-            if (!$row->group instanceof TableHead) {
+        // A parsed span mark occupies its own slot. Never expand sparse body rows into a rectangular grid.
+        foreach ($table->children as $group) {
+            if (!$group instanceof TableHead) {
                 continue;
             }
-            foreach ($row->cells as $at => $cell) {
-                if ($cell === null || isset($seen[$cell]) || $cell->span !== null) {
-                    continue;
+            foreach ($group->children as $row) {
+                foreach (Support::kids($row) as $at => $cell) {
+                    if (!$cell instanceof TableCell || $cell->span !== null) {
+                        continue;
+                    }
+                    $horizontal[$at] = $cell->align ?? $horizontal[$at] ?? null;
+                    $vertical[$at] = $cell->valign ?? $vertical[$at] ?? null;
                 }
-                $seen[$cell] = true;
-                $horizontal[$at] = $cell->align ?? $horizontal[$at] ?? null;
-                $vertical[$at] = $cell->valign ?? $vertical[$at] ?? null;
             }
         }
         $align = [];

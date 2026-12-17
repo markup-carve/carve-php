@@ -34,12 +34,14 @@ final class TemplateGroup
                 $i++;
             } elseif (substr($text, $i, 2) === '{{') {
                 $this->opens[] = count($this->slots);
+                $this->slots[] = ['run' => $run, 'at' => $i, 'bare' => false, 'glued' => false];
                 $this->slots[] = ['run' => $run, 'at' => ++$i, 'bare' => false, 'glued' => false];
             } elseif (substr($text, $i, 2) === '}}') {
                 $this->close();
                 $i++;
             } elseif ($text[$i] === '{') {
-                $end = AttributeParser::read($text, $i, $length, new Attrs(), false);
+                $slot = preg_match('/\G\{[a-zA-Z_][a-zA-Z0-9_-]*\}/', $text, $match, 0, $i) === 1;
+                $end = $slot ? $i + strlen($match[0]) : AttributeParser::read($text, $i, $length, new Attrs(), false);
                 if ($end <= $i) {
                     continue;
                 }
@@ -47,8 +49,7 @@ final class TemplateGroup
                 if ($glued && $this->slots !== []) {
                     $this->slots[count($this->slots) - 1]['glued'] = true;
                 }
-                $bare = $run->leaf === 'paragraph'
-                    && preg_match('/^\{[a-zA-Z_][a-zA-Z0-9_-]*\}$/D', substr($text, $i, $end - $i)) === 1;
+                $bare = $slot && $run->leaf === 'paragraph';
                 $this->slots[] = ['run' => $run, 'at' => $i, 'bare' => $bare, 'glued' => $glued];
                 $last = $end;
                 $i = $end - 1;
@@ -60,7 +61,8 @@ final class TemplateGroup
     {
         $from = array_pop($this->opens);
         if ($from !== null) {
-            foreach (array_splice($this->slots, $from) as $slot) {
+            while (isset($this->slots[$from])) {
+                $slot = array_pop($this->slots);
                 $slot['run']->template_text[$slot['at']] = ' ';
             }
         }

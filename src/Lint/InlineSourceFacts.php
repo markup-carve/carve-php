@@ -29,7 +29,7 @@ final class InlineSourceFacts
             if (isset(self::OPAQUE[$child->type()->value])) {
                 continue;
             }
-            if ($child instanceof Text && str_contains($child->value, '/')) {
+            if ($child instanceof Text && preg_match('~(?<!\{)/(?!\})~', $child->value) === 1) {
                 return true;
             }
             $pos = Support::pos($child);

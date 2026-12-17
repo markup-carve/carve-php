@@ -34,7 +34,7 @@ final class TextRunEmitter
             $text = substr($source, $run->start, $run->end - $run->start);
             if (str_contains($text, '{') || ($templates && str_contains($text, '}}'))) {
                 $path = $run->path;
-                while ($run->leaf === 'paragraph' && $path !== '' && ($this->context->nodeTypes[$path] ?? '') !== 'paragraph') {
+                while ($path !== '' && ($this->context->nodeTypes[$path] ?? '') !== $run->leaf) {
                     $path = Support::parent($path) ?? '';
                 }
                 $group = $groups[$path ?: $run->path] ??= new TemplateGroup();
