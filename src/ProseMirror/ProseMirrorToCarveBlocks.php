@@ -346,7 +346,7 @@ trait ProseMirrorToCarveBlocks
      * @param array<string, scalar|EditorNode|null> $pm
      * @param string $pointer
      *
-     * @return EditorNode
+     * @return array{type: 'paragraph', role?: 'image', children: list<EditorNode>}
      */
     private function blockImage(array $pm, string $pointer): array
     {
@@ -581,9 +581,15 @@ trait ProseMirrorToCarveBlocks
         $content = $this->content($pm);
         $loose = ($carve['$loose'] ?? null) === true;
         $inline = ($carve['$inline'] ?? null) === true || $this->loadedInline($content);
-        $this->captionedLine = $this->figureLine === $pointer;
-        $children = $this->inlines($content, $pointer, block: !$loose);
-        $this->captionedLine = false;
+        $outer = $this->captionedLine;
+        $original = Kit::str($carve['$originalMedia'] ?? null);
+        $this->captionedLine = $this->figureLine === $pointer
+            && ($original === '' || $original !== (Kit::map($content[0]['attrs'] ?? null)['alt'] ?? null));
+        try {
+            $children = $this->inlines($content, $pointer, block: !$loose);
+        } finally {
+            $this->captionedLine = $outer;
+        }
         if ($loose) {
             $node['$whole'] = true;
         } else {
@@ -595,7 +601,11 @@ trait ProseMirrorToCarveBlocks
 
         $anyForm = $this->figureLine === $pointer || (($carve['$anyForm'] ?? null) === true && isset($node['role']));
 
-        return $type === NodeType::Paragraph->value ? $this->roles->apply($node, $this->caption || $inline, $anyForm) : $node;
+        if ($type !== NodeType::Paragraph->value) {
+            return $node;
+        }
+
+        return $this->roles->apply($node, $this->caption || $inline, $anyForm, $this->figureLine === $pointer, $original);
     }
 
     /**

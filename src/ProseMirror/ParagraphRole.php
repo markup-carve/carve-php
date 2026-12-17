@@ -24,10 +24,12 @@ final class ParagraphRole
      * @param array<string, mixed> $node
      * @param bool $inline
      * @param bool $anyForm Comments that are no lines too: beside a loaded role, or above a caption, which needs the role.
+     * @param bool $captioned
+     * @param string $original
      *
      * @return array<string, mixed>
      */
-    public function apply(array $node, bool $inline, bool $anyForm = false): array
+    public function apply(array $node, bool $inline, bool $anyForm = false, bool $captioned = false, string $original = ''): array
     {
         $loaded = $node['role'] ?? null;
         unset($node['role']);
@@ -46,7 +48,7 @@ final class ParagraphRole
         if ($type !== NodeType::Image->value && !($type === NodeType::Math->value && ($only['display'] ?? false) === true)) {
             return $node;
         }
-        if (!$this->commentLines(array_slice($kept, 1), $anyForm) || !$this->singleLine($only)) {
+        if (!$this->commentLines(array_slice($kept, 1), $anyForm)) {
             return $node;
         }
         if ($loaded !== $type && ($inline || ($only['refForm'] ?? null) === 'shortcut')) {
@@ -54,7 +56,27 @@ final class ParagraphRole
         }
         $node['children'] = $kept;
 
+        if (!$this->singleLine($only) && !$this->retainWrapped($only, $captioned, $original)) {
+            return $node;
+        }
+
         return $node + ['role' => $type];
+    }
+
+    /**
+     * @phpstan-param EditorNode $atom
+     *
+     * @param array<string, scalar|EditorNode|null> $atom
+     * @param bool $captioned
+     * @param string $original
+     */
+    private function retainWrapped(array $atom, bool $captioned, string $original): bool
+    {
+        if (($atom['type'] ?? null) === NodeType::Math->value) {
+            return $captioned || $original === ($atom['value'] ?? null);
+        }
+
+        return $original === ($atom['alt'] ?? null);
     }
 
     /**

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\ProseMirror;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\CarveOptionError;
+use MarkupCarve\Carve\Inline\Content;
 
 /**
  * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
@@ -456,8 +457,9 @@ trait ProseMirrorToCarveTablesAndMarks
             }
         }
         $alt = $node['alt'] ?? null;
-        if (is_string($alt) && str_contains($alt, "\n")) {
-            $node['alt'] = $this->altLines($alt, $captioned || $this->cell);
+        $single = $captioned || $this->cell;
+        if (is_string($alt) && str_contains($alt, "\n") && ($single || (Kit::carveOf($pm)['$originalAlt'] ?? null) !== $alt)) {
+            $node['alt'] = $this->altLines($alt, $single);
         }
         // An editor image with no alt text is what `![](src)` parses to; the schema wants `alt` unless decorative.
         if (!isset($node['alt']) && ($node['decorative'] ?? null) !== true) {
@@ -475,7 +477,7 @@ trait ProseMirrorToCarveTablesAndMarks
             if ($index > 0) {
                 $line = ltrim($line, " \t");
             }
-            $lines[$index] = $index === $last ? $line : rtrim($line, " \t");
+            $lines[$index] = $index === $last ? $line : Content::trimEnd($line);
             if (!$singleLine && $index > 0 && $index < $last && $lines[$index] === '') {
                 unset($lines[$index]);
             }
