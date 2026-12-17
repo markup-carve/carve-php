@@ -9,18 +9,6 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ## [Unreleased]
 
-### Fixes
-
-- `ProseMirrorToCarve` saves a link or image whose address holds a space, a tab or a line feed. The whitespace is removed at the edges and percent-encoded elsewhere, as the HTML import does. `convert()` used to throw `CarveWriteError`, and `convertWithDiagnostics()` wrote the link as plain text.
-
-### Added
-
-- HTML round trips now preserve frontmatter blocks, including their formats, attributes and values.
-
-### Fixes
-
-- Lint reports `comment-shaped-emphasis` only when both ends of the same span look like a comment.
-
 ## [0.2.3] - 2026-12-17
 
 carve-php 0.2.3 saves edited Tiptap documents reliably and reads the editor JSON of the coming Tiptap kit.
@@ -45,6 +33,19 @@ carve-php 0.2.3 saves edited Tiptap documents reliably and reads the editor JSON
 - GFM import keeps an indented line that looks like a definition as text. Djot import respects quoted attributes in inline content and keeps the lazy text of a task after a nested quote (#7474, #7475, #7518).
 - Lint reports bidirectional controls in visible titles and quoted code, checks the indentation of bare `.` markers, and reads opener lines with CRLF correctly. Its columns skip a byte-order mark (#7487, #7492, #7499, #7501).
 - Loss reports from rendering, formatting and includes point at the exact place in the source, and a degraded image counts once (#7485, #7494, #7498, #7499, #7503, #7512).
+- Editor saves encode whitespace in link and image addresses, retain destinations after heading deletion and handle Windows line endings (#7523, #7524, #7526).
+- Standalone images keep multiline alt text, even when a line resembles a table or thematic break (#7527, #7538).
+- The writer preserves literal carets before hard breaks, avoids extra escapes around adjacent emphasis and keeps empty quoted table records (#7521, #7522).
+- Lint flags comment-shaped emphasis only when literal stars appear at both ends of the same span (#7525, #7528).
+- HTML keeps ordinary attributes alongside lowercase semantic span keys (#7537).
+- Writer diagnostics identify the missing inline element even after intact text and no longer report surviving code as lost (#7534, #7540).
+
+### Improvements
+
+- HTML round trips preserve frontmatter formats, attributes and values (#7519).
+- Div and code fence openers accept attributes and merge them with preceding attributes (#7529).
+- Style checks are opt-in, and six lint checks now use context to reduce false positives (#7530).
+- Parsing and linting avoid repeated scans of malformed attributes. Blocks with many attribute keys parse in linear time (#7531, #7535).
 
 ## [0.2.2] - 2026-12-14
 
