@@ -88,6 +88,19 @@ final class AttributeSuffixTest extends TestCase
         self::assertNull($memo->failure(4, 400001));
     }
 
+    public function testSparseFailuresDoNotAllocateTheGap(): void
+    {
+        $memo = new AttributeMemo();
+        $source = '{a={0 ! ' . str_repeat('x', 4000000) . ' {b={0 !';
+        $end = strlen($source);
+        $before = memory_get_usage();
+        foreach ([0, $end - 7] as $at) {
+            self::assertSame(AttributeParser::FAILED, AttributeParser::read($source, $at, $end, new Attrs(), true, $memo));
+            self::assertSame(AttributeParser::FAILED, $memo->failure($at + 3, $end));
+        }
+        self::assertLessThan(65536, memory_get_usage() - $before);
+    }
+
     public function testDeniedAttributeAfterRejectedProbesInALabel(): void
     {
         $text = '[`' . str_repeat('{ a=x', 4000) . ' b!`](u){ping=ftp:x}';
