@@ -75,7 +75,7 @@ final class AttributeParser
             }
             $parts++;
         }
-        $memo?->finish($result);
+        $memo?->finish($result, $limit);
         if ($result > 0) {
             $into->merge($staged);
         }
@@ -204,7 +204,7 @@ final class AttributeParser
             return self::FAILED;
         }
         $value = substr($s, $i, $n);
-        $memo?->unquoted($value, $i, $limit);
+        $memo?->unquoted($value, $i);
 
         return $i + $n;
     }

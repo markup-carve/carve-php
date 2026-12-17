@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Lint;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\AttributeMemo;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 
@@ -242,14 +243,15 @@ final class InlineSourceFacts
         $last = $children !== [] ? end($children) : null;
         $from = $last !== null ? (Support::bounds($last)[1] ?? $bounds[0]) : $bounds[0];
         $allowEmpty = $node->type() === NodeType::Span || $node->type() === NodeType::InlineExtension;
+        $memo = new AttributeMemo();
         $first = strpos($source, '{', $from);
         for ($at = $first; $at !== false && $at < $limit; $at = strpos($source, '{', $at + 1)) {
-            $end = AttributeParser::read($source, $at, $limit, new Attrs(), $allowEmpty);
+            $end = AttributeParser::read($source, $at, $limit, new Attrs(), $allowEmpty, $memo);
             if ($end < 0) {
                 continue;
             }
             while (($source[$end] ?? '') === '{') {
-                $next = AttributeParser::read($source, $end, $limit, new Attrs(), $allowEmpty);
+                $next = AttributeParser::read($source, $end, $limit, new Attrs(), $allowEmpty, $memo);
                 if ($next < 0) {
                     break;
                 }

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\AttributeMemo;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -110,9 +111,10 @@ final class DeniedRanges
     {
         $text = substr($source, $start, $end - $start);
         $range = null;
+        $memo = new AttributeMemo();
         $open = strpos($text, '{');
         while ($open !== false) {
-            $after = AttributeParser::read($text, $open, strlen($text), new Attrs());
+            $after = AttributeParser::read($text, $open, strlen($text), new Attrs(), true, $memo);
             if ($after < 0) {
                 $open = strpos($text, '{', $open + 1);
 

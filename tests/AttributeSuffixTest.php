@@ -8,6 +8,8 @@ use MarkupCarve\Carve\AttributeMemo;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Option\UrlPolicy;
+use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\TestCase;
 
 final class AttributeSuffixTest extends TestCase
@@ -72,5 +74,14 @@ final class AttributeSuffixTest extends TestCase
     {
         $text = '[x]{' . str_repeat('a={ ', 10000) . '}';
         self::assertSame('<p><span a="{">x</span></p>', Carve::render($text));
+    }
+
+    public function testDeniedAttributeAfterRejectedProbesInALabel(): void
+    {
+        $text = '[`' . str_repeat('{ a=x', 4000) . ' b!`](u){ping=ftp:x}';
+        $options = new Options(urlPolicy: new UrlPolicy(allow: ['https']));
+        $finding = Carve::renderWithDiagnostics($text, $options)->diagnostics[0];
+        self::assertSame('destination-denied', $finding->code->value);
+        self::assertSame(strrpos($text, 'ftp:x'), $finding->range?->startOffset);
     }
 }
