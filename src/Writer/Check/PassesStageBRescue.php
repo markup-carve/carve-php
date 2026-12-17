@@ -82,7 +82,11 @@ trait PassesStageBRescue
         ) {
             return;
         }
-        $fallbackRepairs = [];
+        // Structural losses get ordinary recovery. Only a lost kind needs
+        // the additional dash escapes before that recovery can run.
+        $losses = $verified->losses ?: $bareLosses;
+        $fallbackRepairs = in_array('kind', array_column($losses, 1), true)
+            ? $this->dashRepairs(self::groupNodes($group)) : [];
         foreach ($fallback->escapes as $escape) {
             if (!Check::has($fallback->constructs, $escape)) {
                 $fallbackRepairs[] = $escape;
@@ -585,13 +589,7 @@ trait PassesStageBRescue
             $this->w->roundState()->setForm($node);
         }
 
-        if ($escapes !== [] || $forms !== []) {
-            return true;
-        }
-        $remaining = $this->dashRepairs(self::groupNodes($group));
-        $this->w->roundState()->addEscapes($remaining);
-
-        return $remaining !== [];
+        return $escapes !== [] || $forms !== [];
     }
 
     /**
