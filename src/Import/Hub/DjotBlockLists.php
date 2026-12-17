@@ -454,7 +454,7 @@ trait DjotBlockLists
             }
             if (
                 $item === null && (!$this->listStaysOpen($lines, $read, $i)
-                || ($active && $sublist->leavesNoParagraph() && !$this->listTip->continuesParagraphAfterCode()))
+                || ($active && $sublist->leavesNoParagraph() && !$this->listTip->continuesParagraphAfterCode($text)))
             ) {
                 return $i;
             }

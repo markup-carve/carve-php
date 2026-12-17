@@ -49,4 +49,20 @@ final class DjotLazyFence7517Test extends TestCase
 
         $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
+
+    public function testReferenceAfterInlineFenceStaysOutside(): void
+    {
+        $input = "- - ~~~\n  code\n  ~~~\n[l]:url\n\n[x][l]\n";
+        $expected = "- - ```\n    ```\n\n  code\n  ~~~\n\n[x](url)\n";
+
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
+
+    public function testMultilineCommentBeforeTheNextFence(): void
+    {
+        $input = "- - ~~~\n  {% comment\n    %}\n  ~~~\nlazy\n";
+        $expected = "- - ```\n    ```\n\n  ```\n  ```\n\nlazy\n";
+
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
 }
