@@ -35,6 +35,7 @@ final class AuthoredFieldRangeTest extends TestCase
             "$`a\r\r\nx`" => [2, 7],
             "`a\r\r\nx`{=html}" => [1, 6],
             "---\nx\r\r\n---" => [4, 6],
+            "{% \nx\r\r\ny %}" => [2, 9],
             "{% abc\r\r\n %}" => [3, 9],
             "`a\r  \nb`" => [1, 7],
         ];

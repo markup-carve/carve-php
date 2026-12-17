@@ -156,7 +156,9 @@ final readonly class FormatLossFields
             if ($end === false) {
                 return null;
             }
-            $start = ($raw[2] ?? '') === ' ' ? 3 : 2;
+            // The block parser trims trailing blanks before the inline parser removes padding.
+            $firstEnd = LineShapes::trimEnd($raw, 2, $this->lineEnd($raw, 2));
+            $start = $firstEnd > 2 && $raw[2] === ' ' ? 3 : 2;
             $end -= (int)($raw[$end - 1] === ' ');
         } else {
             $prefix = strspn($raw, '!$');
