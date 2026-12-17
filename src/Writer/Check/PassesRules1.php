@@ -548,11 +548,49 @@ trait PassesRules1
             foreach ($children as $at => $child) {
                 $candidate = $readChildren[$at] ?? null;
                 if ($candidate === null || !Compare::writerEqual($this->w, $child, $candidate)) {
-                    return [$child, $candidate];
+                    $missing = $this->absorbedInline($children, $readChildren, $at);
+
+                    return $missing === null ? [$child, $candidate] : [$missing, null];
                 }
             }
         }
 
         return null;
+    }
+
+    /**
+     * C2-W-124: a missing inline may extend an otherwise intact run of text.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $children
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $parsed
+     * @param int $at
+     */
+    private function absorbedInline(array $children, array $parsed, int $at): ?Node
+    {
+        $read = $parsed[$at] ?? null;
+        if ($read?->kind !== NodeType::Text || $children[$at]->kind !== NodeType::Text) {
+            return null;
+        }
+        $prefix = '';
+        $fields = $read->toArray();
+        for ($i = $at; isset($children[$i]) && $children[$i]->kind === NodeType::Text; $i++) {
+            $text = $children[$i];
+            $fields['value'] = $text->value;
+            if (!Compare::writerEqual($this->w, $text, new Node($read->type, $read->path, $fields))) {
+                return null;
+            }
+            $prefix .= $text->value;
+        }
+        $value = $read->value ?? '';
+        if ($prefix === '' || $value === $prefix || !str_starts_with($value, $prefix)) {
+            return null;
+        }
+        $next = $children[$i] ?? null;
+        $following = $parsed[$at + 1] ?? null;
+        if ($next !== null && $following !== null && Compare::writerEqual($this->w, $next, $following)) {
+            return null;
+        }
+
+        return $next;
     }
 }
