@@ -35,39 +35,55 @@ final class AttributeParser
      * @param int $limit Exclusive end of the line.
      * @param \MarkupCarve\Carve\Attrs $into
      * @param bool $allowEmpty False fails a block that holds no part (C2-I-040).
+     * @param \MarkupCarve\Carve\AttributeMemo|null $memo
      *
      * @return int
      */
-    public static function read(string $s, int $pos, int $limit, Attrs $into, bool $allowEmpty = true): int
-    {
+    public static function read(
+        string $s,
+        int $pos,
+        int $limit,
+        Attrs $into,
+        bool $allowEmpty = true,
+        ?AttributeMemo $memo = null,
+    ): int {
         $i = $pos + 1;
         $parts = 0;
         $staged = new Attrs();
         while (true) {
             $i += strspn($s, ' ', $i, max(0, $limit - $i));
             if ($i >= $limit) {
-                return self::RAN_OUT;
+                $result = self::RAN_OUT;
+
+                break;
             }
-            $c = $s[$i];
-            if ($c === '}') {
+            if ($s[$i] === '}') {
+                $result = $parts === 0 && !$allowEmpty ? self::FAILED : $i + 1;
+
                 break;
             }
             if ($parts > 0 && $s[$i - 1] !== ' ') {
-                return self::FAILED;
+                $result = self::FAILED;
+
+                break;
             }
-            $next = self::part($s, $i, $limit, $staged);
-            if ($next < 0) {
-                return $next;
+            $i = self::part($s, $i, $limit, $staged, $memo);
+            if ($i < 0) {
+                $result = $i;
+
+                break;
             }
-            $i = $next;
             $parts++;
         }
-        if ($parts === 0 && !$allowEmpty) {
-            return self::FAILED;
+        if ($memo !== null && $memo->needsReplay($result, $limit)) {
+            // Discard each part immediately. Collecting replayed keys would repeat duplicate checks.
+            $memo->replay($s, fn (int $at): int => self::part($s, $at, $limit, new Attrs(), $memo));
         }
-        $into->merge($staged);
+        if ($result > 0) {
+            $into->merge($staged);
+        }
 
-        return $i + 1;
+        return $result;
     }
 
     /**
@@ -75,10 +91,11 @@ final class AttributeParser
      * @param int $i
      * @param int $limit
      * @param \MarkupCarve\Carve\Attrs $a
+     * @param \MarkupCarve\Carve\AttributeMemo|null $memo
      *
      * @return int
      */
-    private static function part(string $s, int $i, int $limit, Attrs $a): int
+    private static function part(string $s, int $i, int $limit, Attrs $a, ?AttributeMemo $memo): int
     {
         $c = $s[$i];
         if ($c === '#' || $c === '.') {
@@ -107,7 +124,7 @@ final class AttributeParser
         $j = $i + $n;
         if ($j < $limit && $s[$j] === '=') {
             $value = '';
-            $j = self::value($s, $j + 1, $limit, $value);
+            $j = self::value($s, $j + 1, $limit, $value, $memo);
             if ($j < 0) {
                 return $j;
             }
@@ -168,10 +185,11 @@ final class AttributeParser
      * @param int $i
      * @param int $limit
      * @param string $value
+     * @param \MarkupCarve\Carve\AttributeMemo|null $memo
      *
      * @return int
      */
-    private static function value(string $s, int $i, int $limit, string &$value): int
+    private static function value(string $s, int $i, int $limit, string &$value, ?AttributeMemo $memo): int
     {
         if ($i >= $limit) {
             return self::RAN_OUT;
@@ -180,11 +198,16 @@ final class AttributeParser
         if ($q === '"' || $q === "'") {
             return self::quoted($s, $i, $limit, $value);
         }
+        $failure = $memo?->failure($i, $limit);
+        if ($failure !== null) {
+            return $failure;
+        }
         $n = strcspn($s, Tables::ATTR_UNQUOTED_VALUE_EXCLUDED, $i, $limit - $i);
         if ($n === 0) {
             return self::FAILED;
         }
         $value = substr($s, $i, $n);
+        $memo?->unquoted($value, $i);
 
         return $i + $n;
     }
@@ -266,15 +289,22 @@ final class AttributeParser
      * @param int $limit
      * @param \MarkupCarve\Carve\Attrs $into
      * @param bool $allowEmpty C2-I-040: `{}` counts in the run behind a bracket pair.
+     * @param \MarkupCarve\Carve\AttributeMemo|null $memo
      *
      * @return int
      */
-    public static function readRun(string $s, int $pos, int $limit, Attrs $into, bool $allowEmpty = false): int
-    {
+    public static function readRun(
+        string $s,
+        int $pos,
+        int $limit,
+        Attrs $into,
+        bool $allowEmpty = false,
+        ?AttributeMemo $memo = null,
+    ): int {
         $end = self::FAILED;
         while ($pos < $limit && $s[$pos] === '{') {
             $probe = new Attrs();
-            $next = self::read($s, $pos, $limit, $probe, $allowEmpty);
+            $next = self::read($s, $pos, $limit, $probe, $allowEmpty, $memo);
             if ($next < 0) {
                 return $end === self::FAILED ? $next : $end;
             }
