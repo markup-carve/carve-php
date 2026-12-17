@@ -265,25 +265,23 @@ trait PassesRules1
     private static function caretLineEscapes(array $group): array
     {
         $found = [];
-        $stack = [];
-        foreach ($group as $node) {
-            $stack[] = [$node, false];
-        }
-        while (($entry = array_pop($stack)) !== null) {
-            [$node, $inCaption] = $entry;
+        $stack = $group;
+        while (($node = array_pop($stack)) !== null) {
+            // Lint excludes the whole attached caption, including continuation lines.
+            if ($node->kind === NodeType::Caption) {
+                continue;
+            }
             // A term's first line starts behind its marker; its later lines read like paragraph text (C2-B-069).
-            // A caption line starts behind its `^` marker.
             if ($node->kind === NodeType::Paragraph) {
-                self::scanCaretLines($node->children(), !$inCaption, $found);
+                self::scanCaretLines($node->children(), true, $found);
             } elseif ($node->kind === NodeType::DefinitionTerm) {
                 self::scanCaretLines($node->children(), false, $found);
             } elseif ($node->kind === NodeType::Line) {
                 self::testCaretLine($node->children(), 0, $found);
             }
-            $below = $inCaption || $node->kind === NodeType::Caption;
             foreach ($node->slotLists() as $children) {
                 foreach ($children as $child) {
-                    $stack[] = [$child, $below];
+                    $stack[] = $child;
                 }
             }
         }

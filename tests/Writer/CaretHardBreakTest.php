@@ -17,4 +17,10 @@ final class CaretHardBreakTest extends TestCase
             self::assertSame($expected, Carve::format($expected));
         }
     }
+
+    public function testAttachedCaptionContinuationKeepsItsCaret(): void
+    {
+        $source = "![x](u)\n^ abc\n  ^ \\\n";
+        self::assertSame($source, Carve::format($source));
+    }
 }

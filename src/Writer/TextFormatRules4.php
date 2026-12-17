@@ -538,7 +538,7 @@ trait TextFormatRules4
      */
     protected function caretLineMark(string $line, Context $c): ?int
     {
-        if ($line[0] !== '^') {
+        if ($c->inCaption || $line[0] !== '^') {
             return null;
         }
         if (($line[1] ?? '') === ' ' && trim(substr($line, 2), " \t") !== '' && !$this->onlyLineCommentBehind($c)) {

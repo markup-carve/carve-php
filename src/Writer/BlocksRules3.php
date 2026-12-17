@@ -585,6 +585,7 @@ trait BlocksRules3
         $inlines = $block instanceof AstNode ? $read->childList($block) : [];
         $c = $this->context($inlines, false);
         $outer = $this->w->takeSmartRun();
+        $c->inCaption = true;
         $outerTexts = $this->w->text->captionTexts;
         $this->w->text->captionTexts = $this->captionTexts($inlines, $path . '/children/0/children');
         try {
