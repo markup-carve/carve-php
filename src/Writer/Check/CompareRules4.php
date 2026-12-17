@@ -448,6 +448,11 @@ trait CompareRules4
         if ($this->dashWidth($as, $j, $width + 1) !== $width + 1 || !$this->escapeAt($tail, 0)) {
             return false;
         }
+        // A literal between two runs can regroup the following dashes too.
+        // Leave the comparison in place when the run continues on either side.
+        if ($tail->value === '-' && ($this->isDashNode($es[$i + 1] ?? null) || $this->isDashNode($as[$j] ?? null))) {
+            return false;
+        }
         // A blank already separates the next word. Let the usual comparison
         // choose the span form at that boundary.
         if ($j - $at->j < $i - $at->i && self::isBlank(($tail->value ?? '')[1] ?? '')) {

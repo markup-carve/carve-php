@@ -17,4 +17,16 @@ final class DashTailTest extends TestCase
             self::assertSame($source, Carve::write(Carve::parse($source)));
         }
     }
+
+    public function testPairedSpansAroundRegroupedDashes(): void
+    {
+        foreach (['/', '*'] as $mark) {
+            $span = $mark . 'x -----\-' . $mark;
+            $adjacent = $mark . 'x ----\-------...' . $mark . " q\n";
+            foreach ([$span . " q\n" => '{' . $span . "} q\n", $adjacent => $adjacent] as $source => $expected) {
+                self::assertSame($expected, Carve::format($source));
+                self::assertSame($expected, Carve::write(Carve::parse($source)));
+            }
+        }
+    }
 }
