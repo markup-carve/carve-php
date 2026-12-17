@@ -128,7 +128,9 @@ final class DjotListTip
         // Attributes and definitions can occupy the same position without starting paragraph text.
         if (
             $previous?->kind === DjotOpenBlock::CODE
-            && !DjotAttributeOpener::opens($text) && !($this->opensBlock)($text)
+            && !($this->opensBlock)($text)
+            && preg_match(DjotBlockParser::REFERENCE_DEFINITION, $text) !== 1
+            && !DjotAttributeOpener::opens($text) && !DjotAttributeOpener::closes([$text])
         ) {
             $this->paragraphAfterCode = $paragraph;
         }
