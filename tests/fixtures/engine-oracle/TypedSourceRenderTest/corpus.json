@@ -4381,7 +4381,7 @@
     ],
     "CC-1393": [
         "49700efc62dba3843fafc51adee33ff7e783e56417cb25d340a7b5ea717f376d",
-        "fdb2b984a3cc921ab9591e00ef3353cd36dcabbabe0d1de4c79ed68906d89b06"
+        "921542bee7e9249caeb8cd417ec1484c2ca55898e86892cbbccdc80675e212b2"
     ],
     "CC-1394": [
         "10f89e447a517e18d00f147514c96fb8511f302cce60a7b9fd6373061f2d252b",
@@ -25893,11 +25893,11 @@
     ],
     "html-64 defaults": [
         "f69523bd7de57edf2af7d90e48e5dbe462f178e700d5ebeb2056b9fff1ec3a4a",
-        "46df138a9909f10f472c6bef16431f04f285b8abbdff9310137a968905a529c7"
+        "743e2f4e443035c47f3fb1e044705bd0dd124943c1cbe069889eb1193366e76a"
     ],
     "html-64 source lines": [
         "c057f2f241ceeeb7c5c64cd6138e3cf8d65c8f6646725b8633db375d13cccd8a",
-        "158b10466e2deae1bd9d9f0b66600d19c3dbe99a5fc743391ccc2253d113dd1a"
+        "589d323a3b534280657dd5ed9be0016ab2e97a0a8dfb161ece5da3beedfc7d31"
     ],
     "html-64 comment": [
         "f69523bd7de57edf2af7d90e48e5dbe462f178e700d5ebeb2056b9fff1ec3a4a",
@@ -25905,7 +25905,7 @@
     ],
     "html-64 article": [
         "f69523bd7de57edf2af7d90e48e5dbe462f178e700d5ebeb2056b9fff1ec3a4a",
-        "46df138a9909f10f472c6bef16431f04f285b8abbdff9310137a968905a529c7"
+        "743e2f4e443035c47f3fb1e044705bd0dd124943c1cbe069889eb1193366e76a"
     ],
     "html-64 minimal": [
         "f69523bd7de57edf2af7d90e48e5dbe462f178e700d5ebeb2056b9fff1ec3a4a",
@@ -25913,19 +25913,19 @@
     ],
     "html-64 strict": [
         "ef330cedee7f3ddd8f69685f073d76d9acc1b384e02680b4beb361f3a9568f90",
-        "4e76c231483bb6a95e3d29c5fa5926eaaaccb5bcc9d24593802d268dda472d85"
+        "911a6b8f4941a7ecb108cc76dfae99ff0b16d29c2678b5f2b6539fdd691a2f2c"
     ],
     "html-64 roundtrip": [
         "18b94659dc4b303a069348d9237cc4039aa4677bc111d8c1ff4f4c93b67df28b",
-        "1eef8a35c443d24e934bf142df24468dffdc751afa0595b64395dde8d6229105"
+        "d97f5ec058e91aad4595793f6c8674f2e4acc0be2daac3f98ba2b786ad4cb48c"
     ],
     "html-64 shift": [
         "f69523bd7de57edf2af7d90e48e5dbe462f178e700d5ebeb2056b9fff1ec3a4a",
-        "46df138a9909f10f472c6bef16431f04f285b8abbdff9310137a968905a529c7"
+        "743e2f4e443035c47f3fb1e044705bd0dd124943c1cbe069889eb1193366e76a"
     ],
     "html-64 xhtml": [
         "f69523bd7de57edf2af7d90e48e5dbe462f178e700d5ebeb2056b9fff1ec3a4a",
-        "46df138a9909f10f472c6bef16431f04f285b8abbdff9310137a968905a529c7"
+        "743e2f4e443035c47f3fb1e044705bd0dd124943c1cbe069889eb1193366e76a"
     ],
     "html-70 defaults": [
         "45b343c67595b6d7941ec6d6f9c6fa6b0425be4043a1b527c4a033fe66deb58a",
