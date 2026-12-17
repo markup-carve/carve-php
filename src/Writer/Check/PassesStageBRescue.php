@@ -53,7 +53,8 @@ trait PassesStageBRescue
     ): void {
         $w = $this->w;
         $preferKinds = false;
-        $capRuns = $this->depthCapRuns(self::groupNodes($group), $group, $preferKinds);
+        $nodes = self::groupNodes($group);
+        $capRuns = $this->depthCapRuns($nodes, $group, $preferKinds);
         $verified->kinds()->dropTextBraceRepairs($group);
         $verifiedKinds = $verified->kinds()->constructKinds($group);
         $bulk = $this->save();
@@ -82,7 +83,7 @@ trait PassesStageBRescue
         ) {
             return;
         }
-        $fallbackRepairs = [];
+        $fallbackRepairs = $this->dashRepairs($nodes);
         foreach ($fallback->escapes as $escape) {
             if (!Check::has($fallback->constructs, $escape)) {
                 $fallbackRepairs[] = $escape;
@@ -93,12 +94,39 @@ trait PassesStageBRescue
             $bulk,
             [...$choices->reported, ...array_values($verified->constructs), ...array_values($fallback->constructs)],
             [$choices->kinds, $verifiedKinds, $fallbackKinds],
-            [...$verifiedRepairs, ...$fallbackRepairs, ...$fallback->dashRepairs],
+            [...$verifiedRepairs, ...$fallbackRepairs],
             $this->uniqueNodes([...$verified->forms, ...$fallback->forms]),
         );
         if (!$this->kindRescueNowOrLater($group, $first, $rescue)) {
             $this->reportStageBLosses($group, $bareLosses, $verified, $lossStart);
         }
+    }
+
+    /**
+     * C2-W-125 case four. A regrouped run can hide later literal hyphens
+     * from the comparison. Recover all of them together on a failed group.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    private function dashRepairs(array $nodes): array
+    {
+        $repairs = [];
+        foreach ($nodes as $node) {
+            foreach ($node->slotLists() as $children) {
+                $dash = false;
+                foreach ($children as $child) {
+                    if ($dash && $child->kind === NodeType::Text && str_starts_with($child->value ?? '', '-')) {
+                        $repairs[] = new Escape($child, 0);
+                    }
+                    $dash = $child->kind === NodeType::SmartPunctuation && $child->field('attrs') === null
+                        && in_array($child->string('source'), ['--', '---'], true);
+                }
+            }
+        }
+
+        return $repairs;
     }
 
     /**
