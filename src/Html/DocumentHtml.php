@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Html;
 
 use Generator;
 use MarkupCarve\Carve\Ast\AstVersion;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Json\TypedTree;
@@ -35,17 +36,8 @@ trait DocumentHtml
         $assembly = new DocumentAssembly();
         $sections = $this->o->sections;
         foreach ($this->documentBlocks($this->doc->children ?? []) as $child) {
-            if ($this->snippetRun($child, $assembly, $assembly->depth())) {
+            if ($this->templateRun($child, $assembly, $assembly->depth())) {
                 continue;
-            }
-            if ($child->type === 'abbreviation_def') {
-                $this->collectAbbreviation($child, $assembly, $assembly->depth());
-
-                continue;
-            }
-            if ($assembly->abbreviations !== []) {
-                $this->appendAbbreviations($assembly, $assembly->abbreviations, $assembly->depth());
-                $assembly->abbreviations = [];
             }
             if ($sections && $child->type === 'heading' && ($this->profile === null || $this->profile->allowsBlock($child, 0))) {
                 $this->openHeadingSection($child, $assembly);
@@ -181,8 +173,8 @@ trait DocumentHtml
     }
 
     /**
-     * C2-H-216: under `roundtrip` a run of snippet definitions is one template; every other node ends the run.
-     * Returns true for a definition the run took.
+     * C2-H-178, C2-H-216 and C2-H-226. Flush runs before writing a different kind of template.
+     * Returns true when the template handler consumes the block.
      *
      * @param \MarkupCarve\Carve\Node $child
      * @param \MarkupCarve\Carve\Html\DocumentAssembly $assembly
@@ -190,10 +182,10 @@ trait DocumentHtml
      *
      * @return bool
      */
-    private function snippetRun(Node $child, DocumentAssembly $assembly, int $depth): bool
+    private function templateRun(Node $child, DocumentAssembly $assembly, int $depth): bool
     {
         if (!$this->o->roundtrip) {
-            return false;
+            return $child->type === NodeType::AbbreviationDef->value;
         }
         if ($child->type === 'snippet_definition') {
             if ($assembly->abbreviations !== []) {
@@ -207,6 +199,22 @@ trait DocumentHtml
         if ($assembly->snippets !== []) {
             $assembly->out[] = $this->snippetTemplate($assembly->snippets, $depth);
             $assembly->snippets = [];
+        }
+        if ($child->type === 'abbreviation_def') {
+            $this->collectAbbreviation($child, $assembly, $depth);
+
+            return true;
+        }
+        if ($assembly->abbreviations !== []) {
+            $this->appendAbbreviations($assembly, $assembly->abbreviations, $depth);
+            $assembly->abbreviations = [];
+        }
+        if ($child->type === NodeType::Frontmatter->value && $child->file === null) {
+            $template = new FrontmatterTemplate($this->log, $this->o->xhtml);
+            $first = $child === ($this->doc->children[0] ?? null);
+            $assembly->out[] = $this->state->pad($depth) . $template->render($child, $first);
+
+            return true;
         }
 
         return false;

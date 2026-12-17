@@ -6,17 +6,19 @@ namespace MarkupCarve\Carve\Html\Typed;
 
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Html\AbbreviationSource;
 use MarkupCarve\Carve\Html\Escape;
+use MarkupCarve\Carve\Html\FrontmatterTemplate;
 use MarkupCarve\Carve\Html\RenderLog;
 
 /**
  * C2-H-178 to C2-H-181: under `roundtrip` each maximal run of the document's own abbreviation definitions is one
- * template carrying their canonical source. A definition of an included file ends a run and writes nothing.
+ * template. C2-H-226 gives each frontmatter block its own template. Included metadata ends a run and writes nothing.
  *
  * @internal
  */
-final class TypedAbbreviationTemplates
+final class TypedMetadataTemplates
 {
     /**
      * @var array<\MarkupCarve\Carve\Ast\Node\AbbreviationDef>
@@ -24,7 +26,7 @@ final class TypedAbbreviationTemplates
     private array $run = [];
 
     /**
-     * @param array<int, true> $own The definitions among the document's own blocks, by object id.
+     * @param array<int, int> $own Document positions of abbreviation and frontmatter blocks by object id.
      * @param \MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer $r
      * @param \MarkupCarve\Carve\Html\Typed\TypedInlineRenderer $inline
      * @param \MarkupCarve\Carve\Html\RenderLog $log
@@ -44,7 +46,7 @@ final class TypedAbbreviationTemplates
      * @param int $depth
      * @param array<string> $out
      *
-     * @return bool Whether the block is a definition, which writes nothing else.
+     * @return bool Whether the template handler consumed the block.
      */
     public function take(BlockContent $child, int $depth, array &$out): bool
     {
@@ -54,6 +56,13 @@ final class TypedAbbreviationTemplates
             return true;
         }
         $this->flush($depth, $out);
+
+        if ($child instanceof Frontmatter && isset($this->own[spl_object_id($child)])) {
+            $template = new FrontmatterTemplate($this->log, $this->r->o->xhtml);
+            $out[] = $this->r->pad($depth) . $template->render($child, $this->own[spl_object_id($child)] === 0);
+
+            return true;
+        }
 
         return $child instanceof AbbreviationDef;
     }

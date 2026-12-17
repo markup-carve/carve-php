@@ -37,7 +37,7 @@ final class Attrs
 
     public static function isCarrier(string $name): bool
     {
-        return isset(ImportTables::CARRIERS[$name]);
+        return isset(ImportTables::CARRIERS[$name]) || $name === 'data-carve-frontmatter';
     }
 
     /**
@@ -190,6 +190,9 @@ final class Attrs
         }
         $isField = $name === 'dir' || ($name === 'lang' && self::isLanguageTag($value));
         if (in_array($name, $omit, true) || $isField || self::isCarrier($name)) {
+            if ($name === 'data-carve-frontmatter' && !$node->isElement('template')) {
+                $context->ignoredCarrier($node, $name, 'the element is no template');
+            }
             if ($name === 'data-carve-source-level' && !in_array($name, $omit, true)) {
                 $context->ignoredCarrier($node, $name, 'the element is no heading');
             }

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\Directive;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
@@ -37,7 +38,7 @@ final class TypedDocumentWriter
     public function write(Document $doc): string
     {
         [$definitions, $placing] = $this->facts($doc);
-        $templates = $this->abbreviationTemplates($doc);
+        $templates = $this->metadataTemplates($doc);
         $snippets = $this->snippetTemplates($doc);
         $out = [];
         $open = [];
@@ -130,21 +131,21 @@ final class TypedDocumentWriter
     }
 
     /**
-     * C2-H-178: under `roundtrip` the templates of the abbreviation definitions among the document's blocks.
+     * C2-H-178 and C2-H-226. Only the document's own blocks contribute metadata.
      */
-    private function abbreviationTemplates(Document $doc): ?TypedAbbreviationTemplates
+    private function metadataTemplates(Document $doc): ?TypedMetadataTemplates
     {
         if (!$this->r->o->roundtrip) {
             return null;
         }
         $own = [];
-        foreach ($doc->children as $child) {
-            if ($child instanceof AbbreviationDef) {
-                $own[spl_object_id($child)] = true;
+        foreach ($doc->children as $index => $child) {
+            if ($child instanceof AbbreviationDef || $child instanceof Frontmatter) {
+                $own[spl_object_id($child)] = $index;
             }
         }
 
-        return $own === [] ? null : new TypedAbbreviationTemplates($own, $this->r, $this->inline, $this->log);
+        return $own === [] ? null : new TypedMetadataTemplates($own, $this->r, $this->inline, $this->log);
     }
 
     /**

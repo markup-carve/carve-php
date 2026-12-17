@@ -47,18 +47,18 @@ final class TypedSnippetTemplates
      * @param \MarkupCarve\Carve\Ast\BlockContent $child
      * @param int $depth
      * @param array<string> $out
-     * @param \MarkupCarve\Carve\Html\Typed\TypedAbbreviationTemplates|null $abbreviations
+     * @param \MarkupCarve\Carve\Html\Typed\TypedMetadataTemplates|null $metadata
      *
      * @return bool Whether the block is a definition, which writes nothing else.
      */
-    public function take(BlockContent $child, int $depth, array &$out, ?TypedAbbreviationTemplates $abbreviations): bool
+    public function take(BlockContent $child, int $depth, array &$out, ?TypedMetadataTemplates $metadata): bool
     {
         if (!$child instanceof SnippetDefinition) {
             $this->flush($depth, $out);
 
             return false;
         }
-        $abbreviations?->flush($depth, $out);
+        $metadata?->flush($depth, $out);
         $this->run[] = $child;
         $this->included = $this->included || !isset($this->own[spl_object_id($child)]);
 
