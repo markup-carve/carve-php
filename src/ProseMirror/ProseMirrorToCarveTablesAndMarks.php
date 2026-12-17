@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\CarveOptionError;
 
 /**
@@ -21,15 +22,35 @@ trait ProseMirrorToCarveTablesAndMarks
     use ProseMirrorToCarveTables;
 
     /**
+     * @return array<string>
+     */
+    private function ownedMarkAttributes(string $type): array
+    {
+        $this->marks ??= Kit::inverse(Kit::MARKS);
+
+        return $this->marks[$type][1] ?? [];
+    }
+
+    private function isBuiltInLink(string $type): bool
+    {
+        return $type === NodeType::Link->value && !isset($this->mapping['marks'][$type]);
+    }
+
+    /**
      * A loaded node and its editor-owned attributes identify a mark instance.
      *
      * @param array<string, mixed> $mark
      */
     private function markKey(array $mark): string
     {
-        $id = Kit::carveOf($mark)['$id'] ?? null;
+        $carve = Kit::carveOf($mark);
+        $id = $carve['$id'] ?? null;
         $type = Kit::str($mark['type'] ?? null);
         $attrs = Kit::map($mark['attrs'] ?? null);
+        $href = $attrs['href'] ?? $carve['href'] ?? null;
+        if ($this->isBuiltInLink($type) && is_string($href)) {
+            $attrs['href'] = $this->edits->destination($href, isset($carve['key']) && !isset($carve['$defined']));
+        }
         if ($id !== null) {
             unset($attrs['carve']);
             $host = $this->mapping['marks'][$type] ?? null;
@@ -40,22 +61,19 @@ trait ProseMirrorToCarveTablesAndMarks
                     foreach ($host->ignoredAttributes as $ignored) {
                         unset($attrs[$ignored]);
                     }
-                    $callbackCarve = Kit::treeFields(Kit::carveOf($mark));
+                    $callbackCarve = Kit::treeFields($carve);
                     if ($callbackCarve !== []) {
                         $attrs['carve'] = $callbackCarve;
                     }
                 }
             } else {
-                $this->marks ??= Kit::inverse(Kit::MARKS);
-                $owned = $this->marks[$type][1] ?? [];
-                $attrs = array_intersect_key($attrs, array_flip($owned));
-            }
-            if ($host === null) {
-                foreach ($attrs as $name => $value) {
-                    if ($value === null) {
-                        unset($attrs[$name]);
+                $identity = [];
+                foreach ($this->ownedMarkAttributes($type) as $name) {
+                    if (isset($attrs[$name])) {
+                        $identity[$name] = $attrs[$name];
                     }
                 }
+                $attrs = $identity;
             }
             ksort($attrs);
 

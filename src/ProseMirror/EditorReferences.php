@@ -123,12 +123,19 @@ final class EditorReferences
             $at = 0;
         }
         $name = $this->name($node);
+        $defined = $held === true || isset($positions[$at]);
+        if (!$load) {
+            $field = $this->destinationField(Kit::str($node['type'] ?? null));
+            if ($field !== null && is_string($node[$field] ?? null)) {
+                $node[$field] = $this->edits->destination($node[$field], $name !== null && !$defined);
+            }
+        }
         $image = false;
         if ($name !== null) {
             if ($load && $this->resolves($name)) {
                 $positions[$at] = true;
             } elseif (!$load && !$this->resolves($name)) {
-                $image = $this->missing($node, $held === true || isset($positions[$at]));
+                $image = $this->missing($node, $defined);
             }
             $at++;
         }
@@ -139,6 +146,15 @@ final class EditorReferences
         }
 
         return $image;
+    }
+
+    private function destinationField(string $type): ?string
+    {
+        return match ($type) {
+            NodeType::Link->value, NodeType::LinkReferenceDefinition->value => 'href',
+            NodeType::Image->value => 'src',
+            default => null,
+        };
     }
 
     /**

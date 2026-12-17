@@ -275,6 +275,12 @@ assert($bridge->ignoredAttributes()[0]->value->json === '"center"');
 
 The `Document` of `toTree()` goes to `Carve::render()` and to the Markdown, plain text and ANSI exporters as it is.
 
+## Whitespace in destinations
+
+A Carve destination holds no whitespace. A save removes spaces, tabs and line feeds at the edges of a link's `href` and an
+image's `src` and percent-encodes them elsewhere, so a link to `my page.html` saves as `[text](my%20page.html)`. `toTree()`
+gives the encoded destination too.
+
 ## Destinations the editor would resolve
 
 The editor renders a link mark's `href` and an image's `src` into the page. A destination the URL policy denies
