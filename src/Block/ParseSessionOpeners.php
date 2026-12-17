@@ -113,8 +113,7 @@ trait ParseSessionOpeners
         $f->raw = $info->raw;
         $f->title = $info->title;
         $f->label = $info->label;
-        $this->openerFinding($f, $info);
-        $this->take($f);
+        $this->takeOpener($f, $info);
         if ($f->attrs !== null && ($syntax === 'csv' || $syntax === 'tsv') && $f->attrs->exact('table') !== null) {
             $f->delimited = $syntax === 'csv' ? ',' : "\t";
         }
@@ -152,8 +151,7 @@ trait ParseSessionOpeners
         $f->openCol = $c - $this->base;
         $f->end = $this->le;
         $this->divKind($f, $info);
-        $this->openerFinding($f, $info);
-        $this->take($f);
+        $this->takeOpener($f, $info);
         if ($kind === Frame::LINE_BLOCK) {
             $this->startLeaf($f);
 
@@ -165,21 +163,26 @@ trait ParseSessionOpeners
     }
 
     /**
-     * C2-B-105: a brace block behind a fence language or an admonition name, or glued to any name, is an attribute block the
-     * opener does not take; C2-B-122, C2-B-225: any other further words.
+     * C2-B-255: opener attributes merge after the lines above. Only a raw format has the C2-B-105 fallback.
      *
      * @param \MarkupCarve\Carve\Block\Frame $f
      * @param \MarkupCarve\Carve\Block\Opener $info
      *
      * @return void
      */
-    private function openerFinding(Frame $f, Opener $info): void
+    private function takeOpener(Frame $f, Opener $info): void
     {
+        $this->take($f);
+        if ($info->attributes !== null) {
+            $f->attrs ??= new Attrs();
+            $f->attrs->merge($info->attributes);
+        }
         $at = $info->extra;
         if ($at < 0) {
             return;
         }
-        $brace = $this->source[$at] === '{' && AttributeParser::read($this->source, $at, $this->le, new Attrs()) > $at;
+        $brace = $info->raw !== null && $this->source[$at] === '{'
+            && AttributeParser::read($this->source, $at, $this->le, new Attrs()) > $at;
         $f->findings[] = [
             $brace && $at === $info->wordEnd
             ? 'fence-opener-fallback' : 'fence-title-syntax', $at,

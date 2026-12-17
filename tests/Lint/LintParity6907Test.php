@@ -80,9 +80,7 @@ final class LintParity6907Test extends TestCase
             // C2-B-117: a title holds one pair of quotes; a half-quoted title gets them both.
             'open quote' => ["```js \"t\nx\n```", 3, 'Write ``` js "t".'],
             'close quote' => ["```js t\"\nx\n```", 3, 'Write ``` js "t".'],
-            // The catalog's message 4: a spaced brace block, a glued character that opens no attribute block, a title
-            // after a label.
-            'brace block after a space' => ["```js {.a}\nx\n```", 4, $further . '``` js"'],
+            // The catalog's message 4 covers invalid braces and titles after labels.
             'glued brace' => ["```js{x\nx\n```", 4, $further . '``` js"'],
             'title after the label' => ["``` js [l] \"t\"\nx\n```", 4, $further . '``` js [l]"'],
             // C2-B-122: a raw fence takes no title; the opener is suggested with one space behind the run.
@@ -90,6 +88,11 @@ final class LintParity6907Test extends TestCase
             'raw format, tab' => ["```=html\tfoo bar\nx\n```", 4, $further . '``` =html"'],
             'words behind a valid title' => ["``` js \"t\" [l] x\nx\n```", 1, 'These words follow a valid title'],
         ];
+    }
+
+    public function testSpacedFenceAttributesHaveNoTitleWarning(): void
+    {
+        self::assertSame([], Carve::lint("```js {.a}\nx\n```"));
     }
 
     /**

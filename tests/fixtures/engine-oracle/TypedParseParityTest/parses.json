@@ -35,20 +35,8 @@
         ]
     },
     "b3a4d923a7287ef86181e5917ab664f65de169a7": {
-        "tree": "5b80847aab09ef842fd7d5555b884c3d9ac45a10",
-        "diagnostics": [
-            {
-                "code": "fence-opener-fallback",
-                "severity": "error",
-                "channel": "parse",
-                "message": "A div carries no inline attributes, so \"{k=v}\" after its name is not attached. The block opens without them. Put \"{k=v}\" on its own line directly above \"::: word\".",
-                "path": "/children/0",
-                "range": {
-                    "startOffset": 8,
-                    "endOffset": 13
-                }
-            }
-        ]
+        "tree": "45625e5a275ee9d72959e762245efff24c775287",
+        "diagnostics": []
     },
     "655f478bb6ccfc304cd8122383bb92ba93d23c8e": {
         "tree": "bf3c552b2a939a5eeaab7f0b22b820790ed8e6f2",
@@ -135,20 +123,8 @@
         "diagnostics": []
     },
     "eed4272c97da10ec937943439b827bdc5d176d1b": {
-        "tree": "d5a670db54bef46834cd612c0aac3a50c16c275c",
-        "diagnostics": [
-            {
-                "code": "fence-title-syntax",
-                "severity": "warning",
-                "channel": "parse",
-                "message": "These further words are not read as a title, label or attributes. The block opens without them. Use \"::: figure\" for the same block with only valid opener parts; put attributes on their own line above it.",
-                "path": "/children/0",
-                "range": {
-                    "startOffset": 11,
-                    "endOffset": 15
-                }
-            }
-        ]
+        "tree": "74e2b187cbfdf79d6778ab3be1895359ed47d863",
+        "diagnostics": []
     },
     "51912d6709ee31757473361f446a972216f08446": {
         "tree": "4d51d3b917666c25341a9572185b779371ee0b95",
@@ -2893,20 +2869,8 @@
         "diagnostics": []
     },
     "8631d2833189141027aa7cfb343262e845e18814": {
-        "tree": "19c0a7cc4c19dee2dc7f5f2901eafd21846cfdb9",
-        "diagnostics": [
-            {
-                "code": "fence-opener-fallback",
-                "severity": "error",
-                "channel": "parse",
-                "message": "A code or raw fence carries no inline attributes, so \"{.c}\" after its language or format is not attached. The block opens without them. Put \"{.c}\" on its own line directly above \"```js\".",
-                "path": "/children/0",
-                "range": {
-                    "startOffset": 5,
-                    "endOffset": 9
-                }
-            }
-        ]
+        "tree": "ff18b85a2e770f4b95b43330c1afc72afdff9d59",
+        "diagnostics": []
     },
     "7867d50469ca604a59a854de7eabef9afa6b3471": {
         "tree": "9cf42bffd6807b0a76cc0b80b89c00d987155ef3",
@@ -2919,7 +2883,7 @@
                 "code": "fence-title-syntax",
                 "severity": "warning",
                 "channel": "parse",
-                "message": "Text after \"js\" must be a quoted title or a [label]; it is not read as a title. Write ``` js \"b\".",
+                "message": "Text after \"js\" must be a quoted title, a [label] or attributes that end the line; it is not read as a title. Write ``` js \"b\".",
                 "path": "/children/0",
                 "range": {
                     "startOffset": 6,
@@ -6655,36 +6619,12 @@
         "diagnostics": []
     },
     "52aa79889f1143b96d0c6fe3ddbf1148ca27f866": {
-        "tree": "e45e047015d3e3f5859681e4a2abcac4ccd08301",
-        "diagnostics": [
-            {
-                "code": "fence-opener-fallback",
-                "severity": "error",
-                "channel": "parse",
-                "message": "A div carries no inline attributes, so \"{.x}\" after its name is not attached. The block opens without them. Put \"{.x}\" on its own line directly above \"::: note\".",
-                "path": "/children/0",
-                "range": {
-                    "startOffset": 8,
-                    "endOffset": 12
-                }
-            }
-        ]
+        "tree": "f2b1e44d20d1131d313713b408160b9fc34fe956",
+        "diagnostics": []
     },
     "81b1dce787aa4b0bc9dc61fb82e0dee5f82acb99": {
-        "tree": "a9454c7ce5c47d4cc39d0f749d1e55ee8e336894",
-        "diagnostics": [
-            {
-                "code": "fence-title-syntax",
-                "severity": "warning",
-                "channel": "parse",
-                "message": "These further words are not read as a title, label or attributes. The block opens without them. Use \"``` js\" for the same block with only valid opener parts; put attributes on their own line above it.",
-                "path": "/children/0",
-                "range": {
-                    "startOffset": 6,
-                    "endOffset": 10
-                }
-            }
-        ]
+        "tree": "a2c153106ee7ee3c26f22763cdfc66b7e105f25a",
+        "diagnostics": []
     },
     "991f06c869cc19d8a66f846bc49c0ab265d9daaf": {
         "tree": "ae8aea1de5f41bd1b856ec1e2c975e2ca53490c7",
@@ -6918,20 +6858,8 @@
         "diagnostics": []
     },
     "bc6e7d8c7b1f87e3edad719b184440072d240d95": {
-        "tree": "fe458b00c89c9d22c86e976f8f3c65c887037bbc",
-        "diagnostics": [
-            {
-                "code": "fence-opener-fallback",
-                "severity": "error",
-                "channel": "parse",
-                "message": "A div carries no inline attributes, so \"{.x}\" after its name is not attached. The block opens without them. Put \"{.x}\" on its own line directly above \"::: foo\".",
-                "path": "/children/0",
-                "range": {
-                    "startOffset": 7,
-                    "endOffset": 11
-                }
-            }
-        ]
+        "tree": "e75fdd9dc8fd5a1d0bac8fdde1a1d2193ab84091",
+        "diagnostics": []
     },
     "723118a7d0055c6349e540ac43d0257ae803a9d1": {
         "tree": "73427722d7c416e68dd79700626a7b32a2afe035",
@@ -7028,7 +6956,7 @@
                 "code": "fence-opener-fallback",
                 "severity": "error",
                 "channel": "parse",
-                "message": "A code or raw fence carries no inline attributes, so \"{.x}\" after its language or format is not attached. The block opens without them. Put \"{.x}\" on its own line directly above \"```=html\".",
+                "message": "A raw fence opener takes no attributes, so \"{.x}\" after its format is not attached. The block opens without them. Put \"{.x}\" on its own line directly above \"```=html\".",
                 "path": "/children/0",
                 "range": {
                     "startOffset": 8,
@@ -7124,7 +7052,7 @@
                 "code": "fence-opener-fallback",
                 "severity": "error",
                 "channel": "parse",
-                "message": "A code or raw fence carries no inline attributes, so \"{.x}\" after its language or format is not attached. The block opens without them. Put \"{.x}\" on its own line directly above \"```=html\".",
+                "message": "A raw fence opener takes no attributes, so \"{.x}\" after its format is not attached. The block opens without them. Put \"{.x}\" on its own line directly above \"```=html\".",
                 "path": "/children/0",
                 "range": {
                     "startOffset": 8,
@@ -12313,20 +12241,8 @@
         "diagnostics": []
     },
     "6e15a60bfce5deb7bf57d73642c808f31b5c8d94": {
-        "tree": "5d0b7aff85fff894e55270cea48890e5bc543215",
-        "diagnostics": [
-            {
-                "code": "fence-title-syntax",
-                "severity": "warning",
-                "channel": "parse",
-                "message": "These further words are not read as a title, label or attributes. The block opens without them. Use \"``` js\" for the same block with only valid opener parts; put attributes on their own line above it.",
-                "path": "/children/0",
-                "range": {
-                    "startOffset": 6,
-                    "endOffset": 10
-                }
-            }
-        ]
+        "tree": "c0bdeae04d3918fa454c0f4a9376b0538db0ab88",
+        "diagnostics": []
     },
     "3094d6344f4b014a130a60f783d63ee984d6a4eb": {
         "tree": "40833b344e5ea407fc7b69062d1badd06795c99b",
@@ -12455,7 +12371,7 @@
                 "code": "fence-title-syntax",
                 "severity": "warning",
                 "channel": "parse",
-                "message": "Text after \"js\" must be a quoted title or a [label]; it is not read as a title. Write ``` js \"title\".",
+                "message": "Text after \"js\" must be a quoted title, a [label] or attributes that end the line; it is not read as a title. Write ``` js \"title\".",
                 "path": "/children/0",
                 "range": {
                     "startOffset": 6,
@@ -12465,7 +12381,7 @@
         ]
     },
     "f6ae0b9dfe2e718a1f70493bce5c6724fdb04895": {
-        "tree": "0337ae0b3d16dbe1db2c91be25bb44f92e800267",
+        "tree": "2ed2e2df32d9c7247cea365fcfe48642b7e3fa4b",
         "diagnostics": [
             {
                 "code": "fence-title-syntax",
@@ -12498,17 +12414,6 @@
                 "range": {
                     "startOffset": 46,
                     "endOffset": 47
-                }
-            },
-            {
-                "code": "fence-opener-fallback",
-                "severity": "error",
-                "channel": "parse",
-                "message": "A div carries no inline attributes, so \"{.x}\" after its name is not attached. The block opens without them. Put \"{.x}\" on its own line directly above \"::: note\".",
-                "path": "/children/3",
-                "range": {
-                    "startOffset": 70,
-                    "endOffset": 74
                 }
             }
         ]

@@ -53,6 +53,16 @@ final class LineShapes
      */
     private static function further(string $s, int $k, int $end, Opener $info, string $blanks = ' '): Opener
     {
+        if ($k < $end && $info->raw === null && $info->sigil === '') {
+            $at = $k + strspn($s, ' ', $k, $end - $k);
+            $attrs = new Attrs();
+            if ($at < $end && $s[$at] === '{' && AttributeParser::readRun($s, $at, $end, $attrs) === $end) {
+                $info->attributesStart = $at;
+                $info->attributes = $attrs;
+
+                return $info;
+            }
+        }
         if ($k < $end) {
             $info->extra = $k + strspn($s, $blanks, $k, $end - $k);
         }

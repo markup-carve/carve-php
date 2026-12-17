@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Block\LineShapes;
 
 /**
  * The few facts of the source layout (`source-layout.md`) that lint reads, measured from the source on demand: the marker
@@ -342,7 +343,16 @@ final class Layout
      */
     public function openerText(int $start): string
     {
-        return rtrim(substr($this->s, $start, $this->lineEnd($start) - $start), " \t");
+        $end = $this->lineEnd($start);
+        // Div placement rules match the same metadata as with an attribute line above.
+        if (($this->s[$start] ?? '') === ':') {
+            $info = LineShapes::div($this->s, $start, $end);
+            if ($info !== null && $info->attributesStart >= 0) {
+                $end = $info->attributesStart;
+            }
+        }
+
+        return rtrim(substr($this->s, $start, $end - $start), " \t");
     }
 
     private function lineEnd(int $pos): int
