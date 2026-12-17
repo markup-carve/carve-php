@@ -35,4 +35,11 @@ final class CaretHardBreakTest extends TestCase
             }
         }
     }
+
+    public function testHeadingContinuationInHardBreakDiv(): void
+    {
+        $expected = "::: \\\n= a\n  \\^ \\\n:::\n";
+        self::assertSame($expected, Carve::format("::: \\\n= a\n  ^ \\\n:::\n"));
+        self::assertSame($expected, Carve::format($expected));
+    }
 }

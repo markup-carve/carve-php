@@ -271,10 +271,10 @@ trait PassesRules1
             if ($node->kind === NodeType::Caption) {
                 continue;
             }
-            // A term's first line starts behind its marker; its later lines read like paragraph text (C2-B-069).
+            // Headings and terms start behind a marker. Only their continuation lines are eligible.
             if ($node->kind === NodeType::Paragraph) {
                 self::scanCaretLines($node->children(), true, $found);
-            } elseif ($node->kind === NodeType::DefinitionTerm) {
+            } elseif ($node->kind === NodeType::DefinitionTerm || $node->kind === NodeType::Heading) {
                 self::scanCaretLines($node->children(), false, $found);
             } elseif ($node->kind === NodeType::Line) {
                 self::testCaretLine($node->children(), 0, $found);
