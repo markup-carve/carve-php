@@ -42,7 +42,10 @@ trait InlineRules6
             return true;
         }
         $visible = $this->visibleChildPastComments($children, $leading);
-        if ($visible === null || $this->read->isAny($visible, self::KINDS_SOFT_BREAK_HARD_BREAK_AND_2)) {
+        if ($visible === null) {
+            return true;
+        }
+        if ($this->read->isAny($visible, self::KINDS_SOFT_BREAK_HARD_BREAK_AND_2)) {
             return false;
         }
         if (!$visible instanceof ReadonlyText) {
