@@ -34,6 +34,13 @@ final class Check
     public array $escapes = [];
 
     /**
+     * Literal hyphens between runs, for the kind rescue if the authored source cannot be reused.
+     *
+     * @var list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    public array $dashRepairs = [];
+
+    /**
      * @var list<\MarkupCarve\Carve\Writer\Check\Escape> Escapes of an earlier round that did not help and are taken back (C2-W-088).
      */
     public array $retracted = [];

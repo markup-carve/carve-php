@@ -15,4 +15,13 @@ final class DashGroupRepairTest extends TestCase
         self::assertSame($source, Carve::write(Carve::parse($source)));
         self::assertSame($source, Carve::format($source));
     }
+
+    public function testStructuralRecoveryStillSeesLaterPunctuation(): void
+    {
+        $arrow = 'x --------------\---- -\--->' . "\n";
+        self::assertSame($arrow, Carve::write(Carve::parse($arrow)));
+        $input = 'x --------\---- !--------\- !----\->' . "\n";
+        $expected = 'x --------\---- \!--------\- \!----\->' . "\n";
+        self::assertSame($expected, Carve::write(Carve::parse($input)));
+    }
 }
