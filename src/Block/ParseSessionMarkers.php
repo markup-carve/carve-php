@@ -47,6 +47,12 @@ trait ParseSessionMarkers
         return LineShapes::footnoteDef($s, $j, $this->le) !== null || LineShapes::linkDef($s, $j, $this->le) !== null;
     }
 
+    private function canAppendItem(Frame $candidate, Marker $marker): bool
+    {
+        return $candidate->kind === Frame::LIST && $this->blank < Tables::LIST_END_BLANK_LINES
+            && $candidate->marker !== null && Markers::matches($candidate->marker, $marker);
+    }
+
     /**
      * C2-B-015, C2-B-020 to C2-B-022, C2-B-056.
      *
@@ -59,10 +65,11 @@ trait ParseSessionMarkers
     private function listInterrupts(Marker $marker, int $owner, int $c): bool
     {
         $candidate = $this->stack[$owner + 1] ?? null;
-        // C2-B-190, C2-B-228 (carve#6610): the test runs before the containers that do not own the line close, so every
-        // open block counts. An item joins an open list; any other marker opens a list and its item.
-        if ($this->depth + ($candidate !== null && $candidate->kind === Frame::LIST ? 1 : 2) > Tables::BLOCK_DEPTH) {
-            return false;
+        // C2-B-190, C2-B-228: before containers close, only a sibling fits in the last slot.
+        if ($this->depth + 2 > Tables::BLOCK_DEPTH) {
+            if ($this->depth >= Tables::BLOCK_DEPTH || $candidate === null || !$this->canAppendItem($candidate, $marker)) {
+                return false;
+            }
         }
         $kind = $this->stack[$owner]->kind;
         $inItem = $kind === Frame::ITEM || $kind === Frame::DESC || $kind === Frame::FOOTNOTE;
@@ -257,10 +264,7 @@ trait ParseSessionMarkers
     private function openMarker(int $owner, Marker $m, int $j, int $c): void
     {
         $candidate = $this->stack[$owner + 1] ?? null;
-        if (
-            $candidate !== null && $candidate->kind === Frame::LIST && $this->blank < Tables::LIST_END_BLANK_LINES
-            && $candidate->marker !== null && Markers::matches($candidate->marker, $m)
-        ) {
+        if ($candidate !== null && $this->canAppendItem($candidate, $m)) {
             $this->closeTo($owner + 1);
             if ($this->depth + 1 > Tables::BLOCK_DEPTH) {
                 $this->closeTo($owner);
