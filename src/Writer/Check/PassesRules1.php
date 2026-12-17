@@ -336,9 +336,10 @@ trait PassesRules1
         }
         $value = $node->value ?? '';
         $line = preg_match('/^\^ [ \t]*[^ \t]/', $value) === 1;
-        // The rule reads a line without its line comment, so a comment alone behind the caret is no content.
+        // A hard break writes a backslash on this line. Lint strips line comments before testing it.
         $next = $nodes[$at + 1] ?? null;
-        $behind = $next !== null && !$next->isBreak() && !($next->kind === NodeType::Comment && $next->field('form') === 'line');
+        $behind = $next !== null && $next->kind !== NodeType::SoftBreak
+            && !($next->kind === NodeType::Comment && $next->field('form') === 'line');
         if ($line || (preg_match('/^\^ [ \t]*$/', $value) === 1 && $behind)) {
             $found[spl_object_id($node)] = $node;
         }
