@@ -38,7 +38,7 @@ final class LintIncludePathsTest extends TestCase
 
     public function testPerColumnFindingsThatShareARangeAreAllKept(): void
     {
-        $found = $this->lint("{{ t.crv }}\n", ['t.crv' => "{aligns=left,right}\n|={<} a |={>} b |\n"], 'table-column-overlap');
+        $found = $this->lint("{{ t.crv }}\n", ['t.crv' => "{aligns=right,left}\n|={<} a |={>} b |\n"], 'table-column-overlap');
 
         self::assertCount(2, $found);
         self::assertStringStartsWith('Column 1 ', $found[0]->message);

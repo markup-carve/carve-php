@@ -42,7 +42,8 @@ final class DataRuleNodeFieldsTest extends TestCase
         putenv('CARVE_LINT_RULES=data');
         try {
             $found = [];
-            foreach (Carve::lint($source, Opts::of(['rules' => ['emphasis-as-heading' => 'on']])) as $finding) {
+            $style = Opts::of(['rules' => ['emphasis-as-heading' => 'on', 'figure-group-single-panel' => 'on']]);
+            foreach (Carve::lint($source, $style) as $finding) {
                 if ($finding->code->value === $code) {
                     $found[] = [$finding->range?->startOffset, $finding->range?->endOffset, $finding->path];
                 }

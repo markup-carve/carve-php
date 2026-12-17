@@ -437,7 +437,7 @@ i) y',
     public function testRule(string $source, string $rule, array $expected): void
     {
         $actual = [];
-        foreach (Carve::lint($source, Opts::of(['upgrade' => true])) as $diagnostic) {
+        foreach (Carve::lint($source, Opts::of(['rules' => ['list-item-block-overindented' => 'on'], 'upgrade' => true])) as $diagnostic) {
             if ($diagnostic->code->value === $rule) {
                 $actual[] = [$diagnostic->code->value, $diagnostic->range?->startOffset, $diagnostic->range?->endOffset];
             }

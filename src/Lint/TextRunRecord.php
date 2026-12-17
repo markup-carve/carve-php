@@ -13,11 +13,13 @@ use stdClass;
  */
 final class TextRunRecord extends stdClass
 {
+    public string $template_text = '';
+
     public ?string $text = null;
 
     public function __construct(
         public mixed $type,
-        public mixed $path,
+        public string $path,
         public mixed $parent,
         public mixed $leaf,
         public int $start,

@@ -730,6 +730,14 @@ final class NodeRulesATest extends TestCase
     private static function findings(string $source, array $options, string $code): array
     {
         $out = [];
+        if (
+            in_array($code, [
+                'heading-marker-mixed', 'figure-group-single-panel', 'table-column-arity',
+                'fence-closer-indented', 'list-item-block-overindented',
+            ], true)
+        ) {
+            $options['rules'] = [$code => 'on'];
+        }
         foreach (Carve::lint($source, Opts::of($options)) as $diagnostic) {
             if ($diagnostic->code->value === $code) {
                 $out[] = [

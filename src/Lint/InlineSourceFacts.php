@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
@@ -18,6 +19,50 @@ final class InlineSourceFacts
 {
     public function __construct(private Context $context)
     {
+    }
+
+    public function globSlash(Node $node): bool
+    {
+        $pending = Support::kids($node);
+        while ($pending !== []) {
+            $child = array_pop($pending);
+            if (isset(self::OPAQUE[$child->type()->value])) {
+                continue;
+            }
+            if ($child instanceof Text && $this->visibleSlash($child)) {
+                return true;
+            }
+            $pos = Support::pos($child);
+            if (
+                $child->type() === NodeType::Emphasis && $pos !== null
+                && ($this->context->source[$pos->startOffset] ?? '') === '/'
+            ) {
+                return true;
+            }
+            foreach (Support::kids($child) as $nested) {
+                $pending[] = $nested;
+            }
+        }
+
+        return false;
+    }
+
+    private function visibleSlash(Text $node): bool
+    {
+        $bounds = Support::bounds($node);
+        if ($bounds === null) {
+            return false;
+        }
+        $text = substr($this->context->source, $bounds[0], $bounds[1] - $bounds[0]);
+        for ($i = 0, $end = strlen($text); $i < $end; $i++) {
+            if ($text[$i] === '\\' || ($text[$i] === '{' && ($text[$i + 1] ?? '') === '/')) {
+                $i++;
+            } elseif ($text[$i] === '/' && ($text[$i + 1] ?? '') !== '}') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function hasInvalidBlock(): bool

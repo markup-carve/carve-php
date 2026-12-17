@@ -49,7 +49,7 @@ final class ClaimedDivReferencesTest extends TestCase
     {
         $found = array_map(
             static fn (Diagnostic $d): string => $d->code->value . '@' . ($d->range->startOffset ?? -1),
-            Carve::lint($source, Opts::of(['extensions' => ['carve.details']])),
+            Carve::lint($source, Opts::of(['rules' => ['plus-attach' => 'on'], 'extensions' => ['carve.details']])),
         );
 
         $this->assertSame($expected, $found);

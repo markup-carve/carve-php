@@ -32,6 +32,7 @@ use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableCell;
@@ -574,12 +575,7 @@ final class DataModel
      */
     private function emitTextRuns(array $runs): void
     {
-        foreach ($runs as $run) {
-            if (($this->mightUseInline)('text_run', null, $run->start, $run->end)) {
-                $run->text = substr($this->context->source, $run->start, $run->end - $run->start);
-                ($this->onInline)($run);
-            }
-        }
+        (new TextRunEmitter($this->context))->emit($runs, $this->mightUseInline, $this->onInline);
     }
 
     /**
@@ -726,7 +722,7 @@ final class DataModel
                         $this->textRunNeedles !== ''
                         && strcspn(
                             $c->source,
-                            $this->textRunNeedles,
+                            $this->textRunNeedles . '}',
                             $candidate->start,
                             $candidate->end - $candidate->start,
                         )
@@ -773,6 +769,9 @@ final class DataModel
                     $item->end,
                     substr($c->source, $item->start, $item->end - $item->start),
                 );
+                if ($item->node instanceof Strong && str_contains($inline->text, '/')) {
+                    $inline->glob_slash = (new InlineSourceFacts($c))->globSlash($item->node);
+                }
                 $inline->has_attrs = self::field($item->node, 'attrs') !== null;
                 if (isset($c->dataNodeTypes[$type]) || isset($c->dataNodeTypes['*'])) {
                     // The rules that read `node` build it from `nodeSource` on first read (DataRules::field).

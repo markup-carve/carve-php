@@ -56,9 +56,10 @@ final class Next2OwnerAndVoidRulesTest extends TestCase
     public function testDivInsideListItemKeepsOverindentedOpenerWithItem(): void
     {
         $source = "1. ::::\n    >\n";
+        $style = Opts::of(['rules' => ['block-opener-overindented' => 'on', 'list-item-block-overindented' => 'on']]);
         $actual = array_values(array_map(
             static fn ($diagnostic): array => [$diagnostic->code->value, $diagnostic->range?->startOffset, $diagnostic->range?->endOffset],
-            array_filter(Carve::lint($source), static fn ($diagnostic): bool => in_array(
+            array_filter(Carve::lint($source, $style), static fn ($diagnostic): bool => in_array(
                 $diagnostic->code->value,
                 ['list-item-block-overindented', 'block-opener-overindented'],
                 true,
@@ -75,6 +76,8 @@ final class Next2OwnerAndVoidRulesTest extends TestCase
      */
     private static function codes(string $source, array $options = []): array
     {
-        return array_map(static fn ($diagnostic): string => $diagnostic->code->value, Carve::lint($source, Opts::of($options)));
+        $style = Opts::of($options + ['rules' => ['block-opener-overindented' => 'on', 'list-item-block-overindented' => 'on']]);
+
+        return array_map(static fn ($diagnostic): string => $diagnostic->code->value, Carve::lint($source, $style));
     }
 }

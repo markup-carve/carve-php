@@ -139,8 +139,8 @@ return function (): array {
         }
         return true;
     };
-    $functions['f47f84805dad6fe6'] = function (stdClass $record) : mixed {
-        return $this->field('text', $record);
+    $functions['bfb97bbde2f11fc7'] = function (stdClass $record) : mixed {
+        return $record->template_text ?? null;
     };
     $functions['72a957ab7c08f85d'] = function (stdClass $record) : mixed {
         $a = $this->field('text', $record);

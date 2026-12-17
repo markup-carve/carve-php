@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -85,6 +86,8 @@ final class OverindentedOpenerOwnerTest extends TestCase
      */
     private function warnings(string $source): array
     {
-        return array_values(array_filter(Carve::lint($source), fn ($d): bool => $d->code->value === self::RULE));
+        $style = Opts::of(['rules' => ['block-opener-overindented' => 'on']]);
+
+        return array_values(array_filter(Carve::lint($source, $style), fn ($d): bool => $d->code->value === self::RULE));
     }
 }

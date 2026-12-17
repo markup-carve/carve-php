@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -50,7 +51,8 @@ final class TableCellPrefixAndFenceLineTest extends TestCase
     {
         $messages = [];
         // CC-2041: past the footnote's content column the closer is still reported (carve#6585 A2).
-        foreach (Carve::lint("x[^1]\n\n[^1]: ```\n  code\n        ```\n\nafter\n") as $finding) {
+        $style = Opts::of(['rules' => ['fence-closer-indented' => 'on']]);
+        foreach (Carve::lint("x[^1]\n\n[^1]: ```\n  code\n        ```\n\nafter\n", $style) as $finding) {
             if ($finding->code->value === 'fence-closer-indented') {
                 $messages[] = $finding->message;
             }

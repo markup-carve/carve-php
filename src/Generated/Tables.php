@@ -338,7 +338,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => '7492bdc63f1e959ec31ba8cafc4e8be6797c6199',
+        'commit' => 'c04658984db66f0c4cf8bca7b9355b1251ccfb3f',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -2595,7 +2595,7 @@ final class Tables
         ],
         'block-opener-overindented' => [
             'severity' => 'warning',
-            'default' => 'on',
+            'default' => 'off',
             'status' => 'kept',
         ],
         'block-opener-without-blank-line' => [
@@ -2865,7 +2865,7 @@ final class Tables
         ],
         'fence-closer-indented' => [
             'severity' => 'hint',
-            'default' => 'on',
+            'default' => 'off',
             'status' => 'new',
         ],
         'figure-group-empty' => [
@@ -2890,7 +2890,7 @@ final class Tables
         ],
         'figure-group-single-panel' => [
             'severity' => 'warning',
-            'default' => 'on',
+            'default' => 'off',
             'status' => 'kept',
         ],
         'footnote-labels-differ-only-in-whitespace' => [
@@ -2935,7 +2935,7 @@ final class Tables
         ],
         'heading-marker-mixed' => [
             'severity' => 'hint',
-            'default' => 'on',
+            'default' => 'off',
             'status' => 'new',
         ],
         'heading-trailing-attribute' => [
@@ -2980,7 +2980,7 @@ final class Tables
         ],
         'list-item-block-overindented' => [
             'severity' => 'warning',
-            'default' => 'on',
+            'default' => 'off',
             'status' => 'kept',
         ],
         'list-item-body-below-content-column' => [
@@ -3040,7 +3040,7 @@ final class Tables
         ],
         'plus-attach' => [
             'severity' => 'hint',
-            'default' => 'on',
+            'default' => 'off',
             'status' => 'new',
         ],
         'plus-refused' => [
@@ -3055,7 +3055,7 @@ final class Tables
         ],
         'references-placement-in-container' => [
             'severity' => 'warning',
-            'default' => 'on',
+            'default' => 'off',
             'status' => 'void',
         ],
         'region-marker-renders-as-text' => [
@@ -3090,7 +3090,7 @@ final class Tables
         ],
         'slash-emphasis-across-lines' => [
             'severity' => 'hint',
-            'default' => 'on',
+            'default' => 'off',
             'status' => 'new',
         ],
         'snippet-definition-id' => [
@@ -3110,7 +3110,7 @@ final class Tables
         ],
         'table-column-arity' => [
             'severity' => 'warning',
-            'default' => 'on',
+            'default' => 'off',
             'status' => 'kept',
         ],
         'table-column-overlap' => [

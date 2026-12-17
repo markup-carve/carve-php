@@ -34,14 +34,14 @@ final class PlusAttachTest extends TestCase
     #[DataProvider('openBodies')]
     public function testPlusAfterAnOpenBodyTakesEffect(string $input, string $plusFree): void
     {
-        $this->assertSame($plusFree, Fixer::fix($input, []));
+        $this->assertSame($plusFree, Fixer::fix($input, ['rules' => ['plus-attach' => 'on']]));
         $this->assertSame(Carve::render($plusFree), Carve::render($input));
     }
 
     public function testPlusInsideAnOpenLineBlockIsALazyLine(): void
     {
         $input = "- ::: |\n  a\n+\nb\n";
-        $this->assertSame($input, Fixer::fix($input, []));
+        $this->assertSame($input, Fixer::fix($input, ['rules' => ['plus-attach' => 'on']]));
         $this->assertStringContainsString("a<br>\n+<br>\nb", Carve::render($input));
     }
 
@@ -52,7 +52,7 @@ final class PlusAttachTest extends TestCase
     public function testProducedMarkerPlusBeforeAQuotedRegionLineIsEscaped(): void
     {
         $input = "> - +\n+\ntail\n";
-        $fixed = Fixer::fix($input, []);
+        $fixed = Fixer::fix($input, ['rules' => ['plus-attach' => 'on']]);
         $this->assertSame("> - \\+\n>   tail\n", $fixed);
         $this->assertSame(Carve::render($input), Carve::render($fixed));
     }
@@ -60,7 +60,7 @@ final class PlusAttachTest extends TestCase
     public function testProducedPlusBehindABareDotMarkerIsEscaped(): void
     {
         $input = ". +\n+\n- sibling\n";
-        $fixed = Fixer::fix($input, []);
+        $fixed = Fixer::fix($input, ['rules' => ['plus-attach' => 'on']]);
         $this->assertSame(". \\+\n- sibling\n", $fixed);
         $this->assertSame(Carve::render($input), Carve::render($fixed));
     }

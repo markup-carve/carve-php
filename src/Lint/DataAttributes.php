@@ -462,50 +462,40 @@ final class DataAttributes
     }
 
     /**
-     * C2-B-213: the columns where `aligns` or `valigns` and a mark of the first head row set the same axis.
+     * Compare the last head mark on each axis at the grid column where the cell starts.
      *
      * @return array{0: string, 1: string}
      */
     private static function overlaps(Table $table): array
     {
-        $first = self::firstHeadRow($table);
+        $horizontal = [];
+        $vertical = [];
+        // A parsed span mark occupies its own slot. Never expand sparse body rows into a rectangular grid.
+        foreach ($table->children as $group) {
+            if (!$group instanceof TableHead) {
+                continue;
+            }
+            foreach ($group->children as $row) {
+                foreach (Support::kids($row) as $at => $cell) {
+                    if (!$cell instanceof TableCell || $cell->span !== null) {
+                        continue;
+                    }
+                    $horizontal[$at] = $cell->align ?? $horizontal[$at] ?? null;
+                    $vertical[$at] = $cell->valign ?? $vertical[$at] ?? null;
+                }
+            }
+        }
         $align = [];
         $valign = [];
-        if ($first !== null) {
-            foreach ($table->columns as $at => $column) {
-                $cell = $first->children[$at] ?? null;
-                if (!$cell instanceof TableCell) {
-                    continue;
-                }
-                if ($column->align !== null && $cell->align !== null) {
-                    $align[] = $at + 1;
-                } elseif ($column->valign !== null && $cell->valign !== null) {
-                    $valign[] = $at + 1;
-                }
+        foreach ($table->columns as $at => $column) {
+            if ($column->align !== null && isset($horizontal[$at]) && $horizontal[$at] !== $column->align) {
+                $align[] = $at + 1;
+            } elseif ($column->valign !== null && isset($vertical[$at]) && $vertical[$at] !== $column->valign) {
+                $valign[] = $at + 1;
             }
         }
 
         return [implode(' ', $align), implode(' ', $valign)];
-    }
-
-    /**
-     * The first row of the first head group of a table.
-     */
-    private static function firstHeadRow(Table $table): ?TableRow
-    {
-        foreach ($table->children as $group) {
-            if ($group instanceof TableHead) {
-                foreach ($group->children as $row) {
-                    if ($row instanceof TableRow) {
-                        return $row;
-                    }
-                }
-
-                return null;
-            }
-        }
-
-        return null;
     }
 
     /**

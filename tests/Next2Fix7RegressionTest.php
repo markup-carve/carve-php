@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Import\HtmlImporter;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
 final class Next2Fix7RegressionTest extends TestCase
@@ -29,7 +30,7 @@ final class Next2Fix7RegressionTest extends TestCase
     {
         $source = "- a\n\n    {.c}\n  b\n";
         $matches = array_values(array_filter(
-            Carve::lint($source),
+            Carve::lint($source, Opts::of(['rules' => ['list-item-block-overindented' => 'on']])),
             static fn ($d): bool => $d->code->value === 'list-item-block-overindented',
         ));
         self::assertCount(1, $matches);

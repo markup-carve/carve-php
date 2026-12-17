@@ -30,7 +30,7 @@ final class TypedSourceRenderTest extends TestCase
                 continue;
             }
             try {
-                [$options, $host] = Opts::render(Corpus::caseOptions($case));
+                [$options, $host] = Opts::render(Corpus::caseOptions($case, recordedRender: true));
             } catch (Throwable) {
                 continue;
             }

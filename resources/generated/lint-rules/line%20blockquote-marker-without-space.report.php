@@ -10,10 +10,29 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['0c0e98f4a4bebdc5'] = function (stdClass $record) : mixed {
-        $a = $record->leaf ?? null;
-        $b = 'text_leaves';
-        return in_array($a, self::set($b), true);
+    $functions['8b7fec96f77ab569'] = function (stdClass $record) : bool {
+        static $pattern = null;
+        $a = $this->field('text', $record);
+        if (!is_string($a)) {
+            return false;
+        }
+        $pattern ??= self::pattern('^>[0-9]', '');
+        if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
+            return false;
+        }
+        $this->saveGroups($parts, $this->textBase(array (
+  'f' => 'text',
+), $record));
+        return true;
+    };
+    $functions['d7facb36dd2a86c1'] = function (stdClass $record) : mixed {
+        if (self::truthy(in_array($record->leaf ?? null, self::set('text_leaves'), true)) === false) {
+            return false;
+        }
+        if (self::truthy((!self::truthy($this->generatedRuleCache['line blockquote-marker-without-space']['8b7fec96f77ab569']($record)))) === false) {
+            return false;
+        }
+        return true;
     };
     $functions['c0272f3f7e6e1328'] = function (stdClass $record) : mixed {
         return $record->start ?? null;

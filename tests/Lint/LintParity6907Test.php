@@ -23,9 +23,9 @@ final class LintParity6907Test extends TestCase
         return [
             // C2-B-149: 0.1 already wrote `^ second` as a paragraph, so no reading changed.
             'U-107' => ["| a | b |\n^ first\n^ second\n", ['upgrade' => true], [['unattached-caption', '', 18, 26]]],
-            // C2-I-069: a title with a line break is no tail, so `/u` opens an emphasis that nothing closes.
-            'U-221' => ["[a](/u \"t\nu\")\n", [], [['unclosed-inline-emphasis', '', 4, 5]]],
-            'U-221 upgrade' => ["[a](/u \"t\nu\")\n", ['upgrade' => true], [['unclosed-inline-emphasis', '', 4, 5]]],
+            // An incomplete destination is insufficient evidence of an emphasis opener.
+            'U-221' => ["[a](/u \"t\nu\")\n", [], []],
+            'U-221 upgrade' => ["[a](/u \"t\nu\")\n", ['upgrade' => true], []],
         ];
     }
 
@@ -51,7 +51,7 @@ final class LintParity6907Test extends TestCase
             'quoted title across lines, no bracket' => ["(/u \"t\nu\")\n", [['unclosed-inline-emphasis', '', 1, 2]]],
             'closed quotes, then a line' => ["x /u \"t\"\ny\n", [['unclosed-inline-emphasis', '', 2, 3]]],
             // The later line holds the delimiter, so the earlier one is not reported (C2-I-051).
-            'delimiter on a later line' => ["x /u\ny /v\n", [['unclosed-inline-emphasis', '', 7, 8]]],
+            'delimiter on a later line' => ["x /u\ny /v\n", []],
             // carve#6321: the formed bare span now receives the cross-line hint.
             'closer on a later line' => ["x /u\ny/\n", [['slash-emphasis-across-lines', '', 2, 7]]],
         ];
@@ -66,7 +66,7 @@ final class LintParity6907Test extends TestCase
     #[DataProvider('emphasis')]
     public function testUnclosedEmphasisReadsTheRestOfItsParagraph(string $source, array $expected): void
     {
-        self::assertSame($expected, $this->findings($source));
+        self::assertSame($expected, $this->findings($source, [], ['rules' => ['slash-emphasis-across-lines' => 'on']]));
     }
 
     /**

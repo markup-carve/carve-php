@@ -47,8 +47,8 @@ final class TypedHtmlRendererTest extends TestCase
                 continue;
             }
             try {
-                [$options, $host] = Opts::render(Corpus::caseOptions($case));
-                $doc = Carve::parse($case['input'], Opts::of(Corpus::parseOptions(Corpus::caseOptions($case))));
+                [$options, $host] = Opts::render(Corpus::caseOptions($case, recordedRender: true));
+                $doc = Carve::parse($case['input'], Opts::of(Corpus::parseOptions(Corpus::caseOptions($case, recordedRender: true))));
                 $engineOptions = self::engineOptions($options);
             } catch (Throwable) {
                 continue;
@@ -87,8 +87,8 @@ final class TypedHtmlRendererTest extends TestCase
                 continue;
             }
             try {
-                [$options, $host] = Opts::render(Corpus::caseOptions($case));
-                $doc = Carve::parse($case['input'], Opts::of(Corpus::parseOptions(Corpus::caseOptions($case))));
+                [$options, $host] = Opts::render(Corpus::caseOptions($case, recordedRender: true));
+                $doc = Carve::parse($case['input'], Opts::of(Corpus::parseOptions(Corpus::caseOptions($case, recordedRender: true))));
             } catch (Throwable) {
                 continue;
             }

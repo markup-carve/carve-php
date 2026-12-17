@@ -35,7 +35,7 @@ final class DataRuleCapturesTest extends TestCase
         putenv('CARVE_LINT_RULES=data');
         try {
             $ranges = [];
-            foreach (Carve::lint($source, Opts::of(['upgrade' => true])) as $finding) {
+            foreach (Carve::lint($source, Opts::of(['rules' => ['fence-closer-indented' => 'on'], 'upgrade' => true])) as $finding) {
                 if ($finding->code->value === $code) {
                     $ranges[] = [$finding->range?->startOffset, $finding->range?->endOffset];
                 }
