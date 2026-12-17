@@ -358,9 +358,10 @@ trait CompareRules4
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Node $a
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $after
      * @param int $i
      */
-    private function readsNeighbor(Node $e, array $es, int $i, Node $a): bool
+    private function readsNeighbor(Node $e, array $es, int $i, Node $a, ?Node $after): bool
     {
         $next = self::textAt($es, $i + 1);
         if (
@@ -383,6 +384,10 @@ trait CompareRules4
             || ($e->field('kind') === $a->field('kind') && $e->field('source') === $a->field('source'))
         ) {
             return false;
+        }
+
+        if ($this->isDashNode($e) && $this->isDashNode($a)) {
+            $this->repairDashRun($es, $i, $after);
         }
 
         return $this->c->smart()->escapeSmartSideAfterConstruct($es, $i, $next);
@@ -425,49 +430,34 @@ trait CompareRules4
     }
 
     /**
-     * C2-W-125 case four. A text hyphen can regroup the entire run, so the first
-     * changed dash need not be the one beside the text.
+     * C2-W-125 case four. When the parse has fewer dashes, the last parsed
+     * dash can include a text hyphen several nodes ahead. Record the escape
+     * and let the usual comparison decide the surrounding span's form.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
-     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
-     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
+     * @param int $i
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $after
      */
-    private function repairDashRun(array $es, array $as, Cursor $at, Node $owner): bool
+    private function repairDashRun(array $es, int $i, ?Node $after): void
     {
-        $expected = $es[$at->i];
-        $parsed = $as[$at->j];
-        if (
-            !$this->isDashNode($expected) || !$this->isDashNode($parsed)
-            || $expected->string('source') === $parsed->string('source')
-            || !$this->isDashNode($es[$at->i + 1] ?? null) || $this->isDashNode($as[$at->j + 1] ?? null)
-        ) {
-            return false;
+        if (!$this->isDashNode($es[$i + 1] ?? null) || $this->isDashNode($after)) {
+            return;
         }
-        $end = $at->i;
-        while ($this->isDashNode($es[$end] ?? null)) {
-            if ($es[$end]->field('attrs') !== null) {
-                return false;
+        // The next smart node will itself be compared with the last dash.
+        // Its ordinary neighbor repair already sees the text in that case.
+        if ($after?->kind === NodeType::SmartPunctuation && self::textAt($es, $i + 2) !== null) {
+            return;
+        }
+        while ($this->isDashNode($es[$i] ?? null)) {
+            if ($es[$i]->field('attrs') !== null) {
+                return;
             }
-            $end++;
+            $i++;
         }
-        $tail = self::textAt($es, $end);
-        if ($tail === null || strspn($tail->value ?? '', '-') !== 1 || !$this->escapeAt($tail, 0)) {
-            return false;
+        $tail = self::textAt($es, $i);
+        if ($tail !== null && strspn($tail->value ?? '', '-') === 1) {
+            $this->escapeAt($tail, 0);
         }
-        if ($at->j + 1 === count($as) && self::isPaired($owner) && $this->hasOtherForm($owner)) {
-            $this->changeForm($owner);
-        }
-
-        // The last parsed dash includes the first character of the text.
-        self::resumeAt($at, $end, $at->j + 1);
-        if ($tail->value === '-') {
-            $at->i++;
-        } else {
-            $at->vi = 1;
-        }
-
-        return true;
     }
 
     private function isDashNode(?Node $node): bool
@@ -512,10 +502,7 @@ trait CompareRules4
 
             return true;
         }
-        if ($e->kind === NodeType::SmartPunctuation && $this->repairDashRun($es, $as, $at, $owner)) {
-            return true;
-        }
-        if ($this->readsNeighbor($e, $es, $at->i, $a)) {
+        if ($this->readsNeighbor($e, $es, $at->i, $a, $as[$at->j + 1] ?? null)) {
             return false;
         }
         $this->repairCommentCloser($es, $at->i, $e, $a);
