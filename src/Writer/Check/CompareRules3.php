@@ -161,6 +161,8 @@ trait CompareRules3
         $mark = self::CLOSING_MARKS[$owner->type] ?? null;
         if (self::isPaired($owner) && $this->hasOtherForm($owner)) {
             $this->changeForm($owner);
+            // The leftover content is not a sibling. Resume at the next aligned node (C2-W-088).
+            $this->c->cut = true;
         } elseif ($mark !== null && $this->escapeCloser($es, $i, $vi, $mark)) {
             $this->c->cut = true;
             if (self::isPaired($owner)) {
