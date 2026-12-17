@@ -301,7 +301,7 @@ trait BlockHtml
      */
     private function unexpandedInclude(Node $node, int $depth, bool $bare): string
     {
-        $this->log->loss('include-unresolved', 'warning', ['path' => self::includePathOf($node)], $node->file);
+        $this->log->loss('include-unresolved', 'warning', ['path' => self::includePathOf($node)], $node->file, node: $node);
         $text = Escape::text(self::includeText($node));
         if ($bare) {
             return $this->state->pad($depth) . $text;
