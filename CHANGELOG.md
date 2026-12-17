@@ -9,17 +9,30 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-17
+
+carve-php 0.2.3 saves edited Tiptap documents reliably and reads the editor JSON of the coming Tiptap kit.
+
 ### Fixes
 
-- `ProseMirrorToCarve` writes the documents ordinary Tiptap edits produce, as the JavaScript kit does. A quote around a footnote, an emptied heading, code over a quoted word or a space at the start of a paragraph used to throw `CarveWriteError`.
-- `ProseMirrorToCarve` reads the text of comments, raw blocks and frontmatter from the node's `value` attribute as well, and a figure's image line as `carveMedia`. A coming version of the Tiptap kit saves them that way; without this the text was dropped and the figure refused.
-- A new comment without a `form` saves as a line comment instead of throwing `CarveWriteError`.
-- Text joined behind a line comment stays visible instead of becoming part of the comment.
-- A space typed at the edge of a table cell no longer turns the table into a CSV data table. A table written as CSV or TSV keeps it, and stays CSV or TSV after an edit.
-- A table cell that spans rows past the header, or rows and columns at once, leaves empty cells below it. The cells beside it used to move one column to the left.
-- Links keep their destination when an edit removes the definition.
-- The writer escapes punctuation behind a tag or mention also when the text after it is split into several nodes, so the name does not grow.
-- A document that was loaded and saved without an edit keeps its tree, also where Carve has no exact source for it.
+- `ProseMirrorToCarve` writes the documents ordinary Tiptap edits produce, as the JavaScript kit does. A quote around a footnote, an emptied heading, code over a quoted word or a space at the start of a paragraph used to throw `CarveWriteError` (#7480, #7481).
+- `ProseMirrorToCarve` reads the text of comments, raw blocks and frontmatter from the node's `value` attribute as well, and a figure's image line as `carveMedia`. A coming version of the Tiptap kit saves them that way; without this the text was dropped and the figure refused (#7516).
+- A new comment without a `form` saves as a line comment instead of throwing `CarveWriteError` (#7480).
+- Text joined behind a line comment stays visible instead of becoming part of the comment (#7480).
+- A space typed at the edge of a table cell no longer turns the table into a CSV data table. A table written as CSV or TSV keeps it, and stays CSV or TSV after an edit (#7480).
+- A table cell that spans rows past the header, or rows and columns at once, leaves empty cells below it. The cells beside it used to move one column to the left (#7480).
+- Links keep their destination when an edit removes the definition (#7480).
+- The writer escapes punctuation behind a tag or mention also when the text after it is split into several nodes, so the name does not grow (#7480).
+- A document that was loaded and saved without an edit keeps its tree, also where Carve has no exact source for it (#7480).
+- An edit in one cell of a pipe table leaves the spelling of the other rows alone in a source patch (#7477).
+- The writer keeps more text in its shortest spelling and reads it back unchanged: underline before a tag or mention, literal hyphens between dashes, spans that hold only a comment, and a definition-like start of a paragraph (#7497, #7504, #7511, #7513, #7514).
+- A `---yaml` block later in a document keeps its type, a caption that ends in a hard break is followed by one blank line, and empty lines of a CSV or TSV table in a container have no trailing spaces (#7486, #7493, #7502).
+- HTML output applies the URL policy consistently to bytes outside printable ASCII and to lists of URLs (#7510).
+- Images in a tight list item keep their paragraph when a lone carriage return follows (#7482).
+- A list item at the nesting limit is read by its marker, so a different bullet no longer counts as a sibling (#7515).
+- GFM import keeps an indented line that looks like a definition as text. Djot import respects quoted attributes in inline content and keeps the lazy text of a task after a nested quote (#7474, #7475, #7518).
+- Lint reports bidirectional controls in visible titles and quoted code, checks the indentation of bare `.` markers, and reads opener lines with CRLF correctly. Its columns skip a byte-order mark (#7487, #7492, #7499, #7501).
+- Loss reports from rendering, formatting and includes point at the exact place in the source, and a degraded image counts once (#7485, #7494, #7498, #7499, #7503, #7512).
 
 ## [0.2.2] - 2026-12-14
 
