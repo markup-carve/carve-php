@@ -52,4 +52,19 @@ final class AttributeSuffixTest extends TestCase
         self::assertSame(11, AttributeParser::read($text, 0, 11, $attrs, true, $memo));
         self::assertSame(11, AttributeParser::read($text, 4, 11, $attrs, true, $memo));
     }
+
+    public function testSpacedOpenersReuseDirectlyParsedValues(): void
+    {
+        $text = str_repeat('{ a=x', 4096) . '{b=y bare!';
+        $memo = new AttributeMemo();
+        self::assertSame(AttributeParser::FAILED, AttributeParser::read($text, 0, strlen($text), new Attrs(), true, $memo));
+        self::assertSame(AttributeParser::FAILED, $memo->failure(9, strlen($text)));
+        self::assertSame('<p>' . $text . '</p>', Carve::render($text));
+    }
+
+    public function testDenseNonKeysFitInOneValueSpan(): void
+    {
+        $text = 'p {a=x' . str_repeat('{0=', 1100000) . 'x';
+        self::assertSame('<p>' . $text . '</p>', Carve::render($text));
+    }
 }

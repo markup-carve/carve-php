@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve;
 
 /**
- * Failure offsets for one scan of one source. A nested bare assignment inside an unquoted value
+ * Failure spans for one scan of one source. A nested bare assignment inside an unquoted value
  * reaches the same delimiter (C2-I-032), then reads the same remaining parts as the outer block.
  *
  * @internal
@@ -13,50 +13,70 @@ namespace MarkupCarve\Carve;
 final class AttributeMemo
 {
     /**
+     * Pairs of start and end offsets of bare values that contain a brace.
+     *
      * @var list<int>
      */
     private array $pending = [];
 
-    /**
-     * @var array<int, int>
-     */
-    private array $failed = [];
+    private string $failed = '';
 
     private int $limit = -1;
 
+    private int $origin = 0;
+
     public function failure(int $start, int $limit): ?int
     {
-        return $this->limit === $limit ? $this->failed[$start] ?? null : null;
+        if ($this->limit !== $limit || $start < $this->origin) {
+            return null;
+        }
+
+        return match ($this->failed[$start - $this->origin] ?? '') {
+            'F' => AttributeParser::FAILED,
+            'R' => AttributeParser::RAN_OUT,
+            default => null,
+        };
     }
 
     /**
-     * Only the first equals sign after an opening brace can introduce a nested value.
-     * An empty value has its own failure, independent of the following parts.
+     * Include the start itself. After a brace followed by a space the next assignment
+     * is already a part of the outer block and a later probe reads it at the same offset.
      */
     public function unquoted(string $value, int $start): void
     {
-        $at = 0;
-        while (($brace = strpos($value, '{', $at)) !== false) {
-            $equals = strpos($value, '=', $brace + 1);
-            if ($equals === false || $equals + 1 >= strlen($value)) {
-                break;
-            }
-            $at = $equals + 1;
-            $this->pending[] = $start + $at;
+        if (str_contains($value, '{')) {
+            $this->pending[] = $start;
+            $this->pending[] = $start + strlen($value);
         }
     }
 
     public function finish(int $result, int $limit): void
     {
-        if ($result < 0 && $this->pending !== []) {
-            if ($limit !== $this->limit) {
-                $this->limit = $limit;
-                $this->failed = [];
-            }
-            foreach ($this->pending as $start) {
-                $this->failed[$start] = $result;
-            }
+        if ($this->pending === []) {
+            return;
+        }
+        if ($result < 0) {
+            $this->recordFailure($result, $limit);
         }
         $this->pending = [];
+    }
+
+    /**
+     * One byte per position, even for a value full of braces and equals signs.
+     */
+    private function recordFailure(int $result, int $limit): void
+    {
+        if ($limit !== $this->limit || $this->pending[0] < $this->origin) {
+            $this->limit = $limit;
+            $this->origin = $this->pending[0];
+            $this->failed = str_repeat(' ', $limit - $this->origin);
+        }
+        $mark = $result === AttributeParser::RAN_OUT ? 'R' : 'F';
+        for ($i = 0, $count = count($this->pending); $i < $count; $i += 2) {
+            $end = $this->pending[$i + 1] - $this->origin;
+            for ($at = $this->pending[$i] - $this->origin; $at < $end; $at++) {
+                $this->failed[$at] = $mark;
+            }
+        }
     }
 }
