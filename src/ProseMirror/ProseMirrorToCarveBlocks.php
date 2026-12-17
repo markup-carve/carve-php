@@ -161,7 +161,7 @@ trait ProseMirrorToCarveBlocks
             return false;
         }
 
-        return array_diff(array_keys(Kit::carveOf($pm)), ['$index']) === [];
+        return array_diff(array_keys(Kit::carveOf($pm)), ['$index', '$literalCr']) === [];
     }
 
     /**
@@ -757,7 +757,8 @@ trait ProseMirrorToCarveBlocks
      */
     private function blockAtom(array $carve): array
     {
-        $node = Kit::map(Kit::clean(array_diff_key($carve, ['$index' => true, '$explicitHeader' => true, '$tables' => true])));
+        $private = ['$index' => true, '$literalCr' => true, '$explicitHeader' => true, '$tables' => true];
+        $node = Kit::map(Kit::clean(array_diff_key($carve, $private)));
 
         return Kit::map($this->formats->mark($node, $carve['$tables'] ?? null));
     }
