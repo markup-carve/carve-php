@@ -45,9 +45,9 @@ final class DestinationWhitespaceTest extends TestCase
         $this->assertSaves('![x](' . $saved . ")\n", ['type' => 'image', 'attrs' => ['src' => $given, 'alt' => 'x']]);
     }
 
-    public function testAParsedDestinationWithALoneCrIsSavedAsLoaded(): void
+    public function testAParsedAddressIsSavedAsLoaded(): void
     {
-        foreach (["[t](/a\rb)\n", "[t][r]\n\n[r]: /a\rb\n"] as $source) {
+        foreach (["[t](/a\rb)\n", "[t][r]\n\n[r]: /a\rb\n", "{id=\"a b\"}\n= Head\n\n[Head][] and [t][Head]\n"] as $source) {
             $doc = (new ProseMirrorRenderer())->render(Carve::parse($source));
 
             $this->assertSame($source, (new ProseMirrorToCarve())->convert($doc));

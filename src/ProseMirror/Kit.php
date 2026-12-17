@@ -398,11 +398,15 @@ final class Kit
 
     /**
      * C2-I-067: a destination holds no whitespace, so it is spelled as an import spells it (C2-M-050). A lone CR is no
-     * line ending (C2-B-010): a parsed destination can hold one and keeps it.
+     * line ending (C2-B-010): a parsed destination can hold one and keeps it. A reference keeps the address it
+     * resolved to, as a heading id can hold a space.
+     *
+     * @param string $url
+     * @param array<string, mixed> $node The link or image that holds it.
      */
-    public static function destination(string $url): string
+    public static function destination(string $url, array $node): string
     {
-        return strpbrk($url, " \t\n") === false ? $url : Destinations::spelled($url);
+        return isset($node['key']) || strpbrk($url, " \t\n") === false ? $url : Destinations::spelled($url);
     }
 
     /**
