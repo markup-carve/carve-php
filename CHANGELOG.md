@@ -9,6 +9,10 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ## [Unreleased]
 
+### Fixes
+
+- `ProseMirrorToCarve` saves a link or image whose address holds a space, a tab or a line feed. The whitespace is removed at the edges and percent-encoded elsewhere, as the HTML import does. `convert()` used to throw `CarveWriteError`, and `convertWithDiagnostics()` wrote the link as plain text.
+
 ### Added
 
 - HTML round trips now preserve frontmatter blocks, including their formats, attributes and values.

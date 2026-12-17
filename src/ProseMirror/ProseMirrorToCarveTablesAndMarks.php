@@ -251,7 +251,7 @@ trait ProseMirrorToCarveTablesAndMarks
         $attrs = Kit::map($mark['attrs'] ?? null);
         foreach ($owned as $key) {
             if (isset($attrs[$key])) {
-                $node[$key] = $attrs[$key];
+                $node[$key] = $key === 'href' && is_string($attrs[$key]) ? Kit::destination($attrs[$key]) : $attrs[$key];
             }
         }
         if ((Kit::carveOf($mark)['$defined'] ?? false) === true) {
@@ -433,7 +433,7 @@ trait ProseMirrorToCarveTablesAndMarks
         }
         foreach (['src' => 'src', 'alt' => 'alt', 'title' => 'tooltip'] as $attr => $key) {
             if (is_string($attrs[$attr] ?? null)) {
-                $node[$key] = $attrs[$attr];
+                $node[$key] = $key === 'src' ? Kit::destination($attrs[$attr]) : $attrs[$attr];
             }
         }
         // An editor image with no alt text is what `![](src)` parses to; the schema wants `alt` unless decorative.
