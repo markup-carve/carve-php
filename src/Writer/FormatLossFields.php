@@ -10,7 +10,11 @@ use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Frontmatter;
+use MarkupCarve\Carve\Ast\Node\LiteralInline;
+use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
+use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 
@@ -43,66 +47,146 @@ final readonly class FormatLossFields
         $start = $close + 2;
         $start += strspn($this->source, ' ', $start, $end - $start);
 
-        return new ByteRange($start, $start + strcspn($this->source, " \t\n", $start, $end - $start));
+        $stop = $start + strcspn($this->source, " \t\n", $start, $end - $start);
+        if ($stop < $end && $this->source[$stop] === "\n" && $stop > $start && $this->source[$stop - 1] === "\r") {
+            $stop--;
+        }
+
+        return new ByteRange($start, $stop);
     }
 
     public function content(Node $node, ByteRange $range): ?ByteRange
     {
-        if ($node instanceof CodeBlock || $node instanceof RawBlock) {
-            // The parser supplies the final LF even when source ends inside the fence.
-            return $this->body($range, str_ends_with($node->value, "\n") ? substr($node->value, 0, -1) : $node->value);
-        }
-        if ($node instanceof Comment && $node->form === CommentForm::Block) {
-            return $this->body($range, $node->value);
-        }
-        $value = match (true) {
-            $node instanceof AbbreviationDef => $node->expansion,
-            $node instanceof Comment, $node instanceof Code => $node->value,
-            default => '',
-        };
-        if ($value === '') {
-            return null;
-        }
-        $start = $range->startOffset;
-        $at = strrpos(substr($this->source, $start, $range->endOffset - $start), $value);
+        $base = $range->startOffset;
+        $raw = substr($this->source, $base, $range->endOffset - $base);
+        if ($node instanceof AbbreviationDef) {
+            if (!preg_match('/(?:^|\n)[ \t>]*\*\[[a-zA-Z0-9]+\]: /', $raw, $match, PREG_OFFSET_CAPTURE)) {
+                return null;
+            }
+            $start = $match[0][1] + strlen($match[0][0]);
 
-        return $at === false ? null : new ByteRange($start + $at, $start + $at + strlen($value));
+            return new ByteRange($base + $start, $base + LineShapes::trimEnd($raw, $start, strlen($raw)));
+        }
+        if ($node instanceof CodeBlock || $node instanceof RawBlock || $node instanceof Frontmatter) {
+            $value = str_ends_with($node->value, "\n") ? substr($node->value, 0, -1) : $node->value;
+
+            return $this->body($raw, $base, $value);
+        }
+        if ($node instanceof Comment) {
+            return match ($node->form) {
+                CommentForm::Block => $this->body($raw, $base, $node->value),
+                CommentForm::Line => $this->lineComment($raw, $base, $node->value),
+                CommentForm::Braced => $this->inline($raw, $base, $node->value),
+            };
+        }
+        if ($node instanceof Code || $node instanceof LiteralInline || $node instanceof Math || $node instanceof RawInline) {
+            return $this->inline($raw, $base, $node->value);
+        }
+
+        return null;
+    }
+
+    private function lineComment(string $raw, int $base, string $value): ?ByteRange
+    {
+        $end = LineShapes::trimEnd($raw, 0, strlen($raw));
+        $start = $this->suffixStart(substr($raw, 0, $end), $value);
+
+        return $start === null ? null : new ByteRange($base + $start, $base + $end);
     }
 
     /**
-     * The first and last content lines bound the body. Physical lines can include quote and list prefixes,
-     * and a CRLF occupies two bytes where the parsed value has a single LF.
+     * Locate the first content line by its suffix after container prefixes.
+     * Each parsed LF advances one physical line, even when the last line is empty.
      */
-    private function body(ByteRange $range, string $value): ?ByteRange
+    private function body(string $raw, int $base, string $value): ?ByteRange
     {
-        if ($value === '') {
+        if ($value === '' || !preg_match('/(?:^|\n)[ >\t]*(`{3,}|%{3,}|---)[ \t]*/', $raw, $match, PREG_OFFSET_CAPTURE)) {
             return null;
         }
-        $lines = explode("\n", $value);
-        $authored = substr($this->source, $range->startOffset, $range->endOffset - $range->startOffset);
-        $end = strrpos($authored, $lines[count($lines) - 1]);
-        if ($end === false) {
+        $from = $match[0][1] + strlen($match[0][0]);
+        if ($match[1][0][0] !== '%' || $from >= $this->lineEnd($raw, $from)) {
+            $lf = strpos($raw, "\n", $from);
+            if ($lf === false) {
+                return null;
+            }
+            $from = $lf + 1;
+        }
+        $end = $this->lineEnd($raw, $from);
+        $first = substr($value, 0, strcspn($value, "\n"));
+        $offset = $this->suffixStart(substr($raw, $from, $end - $from), $first);
+        if ($offset === null) {
             return null;
         }
-        $end += strlen($lines[count($lines) - 1]);
-        $before = substr($authored, 0, $end);
-        $physical = explode("\n", $before);
-        $first = count($physical) - count($lines);
-        if ($first < 1) {
-            return null;
-        }
-        $line = $physical[$first];
-        if (count($lines) > 1 && str_ends_with($line, "\r")) {
-            $line = substr($line, 0, -1);
-        }
-        if (!str_ends_with($line, $lines[0])) {
-            return null;
-        }
-        $offset = $range->startOffset + strlen($line) - strlen($lines[0]);
-        for ($i = 0; $i < $first; $i++) {
-            $offset += strlen($physical[$i]) + 1;
+        $start = $base + $from + $offset;
+        for ($lines = substr_count($value, "\n"); $lines > 0; $lines--) {
+            $lf = strpos($raw, "\n", $end);
+            if ($lf === false) {
+                return null;
+            }
+            $end = $this->lineEnd($raw, $lf + 1);
         }
 
-        return new ByteRange($offset, $range->startOffset + $end);
+        return new ByteRange($start, $base + $end);
+    }
+
+    private function lineEnd(string $raw, int $start): int
+    {
+        $lf = strpos($raw, "\n", $start);
+        if ($lf === false) {
+            return strlen($raw);
+        }
+
+        return $lf > $start && $raw[$lf - 1] === "\r" ? $lf - 1 : $lf;
+    }
+
+    /**
+     * NUL occupies one source byte and three bytes in the decoded value.
+     */
+    private function suffixStart(string $line, string $value): ?int
+    {
+        $decoded = str_replace("\0", "\u{FFFD}", $line);
+
+        return str_ends_with($decoded, $value) ? strlen($decoded) - strlen($value) : null;
+    }
+
+    private function inline(string $raw, int $base, string $value): ?ByteRange
+    {
+        if (str_starts_with($raw, '{%')) {
+            $end = strpos($raw, '%}', 2);
+            if ($end === false) {
+                return null;
+            }
+            $start = ($raw[2] ?? '') === ' ' ? 3 : 2;
+            $end -= (int)($raw[$end - 1] === ' ');
+        } else {
+            $prefix = strspn($raw, '!$');
+            $width = strspn($raw, '`', $prefix);
+            $start = $prefix + $width;
+            $end = $this->closingTicks($raw, $start, $width);
+            if ($end === null) {
+                return null;
+            }
+            if (str_starts_with($value, '`') && ($raw[$start] ?? '') === ' ') {
+                $start++;
+            }
+            if (str_ends_with($value, '`') && $raw[$end - 1] === ' ') {
+                $end--;
+            }
+        }
+
+        return $end < $start ? null : new ByteRange($base + $start, $base + $end);
+    }
+
+    private function closingTicks(string $raw, int $from, int $width): ?int
+    {
+        while (($at = strpos($raw, '`', $from)) !== false) {
+            $length = strspn($raw, '`', $at);
+            if ($length === $width) {
+                return $at;
+            }
+            $from = $at + $length;
+        }
+
+        return null;
     }
 }
