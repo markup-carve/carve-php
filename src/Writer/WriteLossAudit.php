@@ -311,9 +311,6 @@ trait WriteLossAudit
         if ($multilineCode || (str_contains($written->source, '`') && str_contains($written->source, "\n"))) {
             $written = $this->reconcileMultilineCode($written, $tree, $read);
             $structure = in_array('structure-unspellable', $written->codes(), true);
-            if ($written->diagnostics === []) {
-                return $written;
-            }
         }
         // The loss paths, true for a lost node, and every loss path with its ancestors.
         $lost = [];
@@ -693,17 +690,19 @@ trait WriteLossAudit
         ) {
             $tail++;
         }
+        $shift = 0;
         for ($i = $head; $i < $n - $tail; $i++) {
-            $readChild = $i < $m - $tail ? $read[$i] ?? null : null;
-            $this->unreadBlocks(
-                $children[$i],
-                $readChild instanceof Node ? $readChild : null,
-                (string)$paths[$i],
-                $lost,
-                $below,
-                $w,
-                $detectExtra,
-            );
+            $readChild = $read[$i + $shift] ?? null;
+            // Skip trailing fragments of a split before matching the next intact block.
+            while (
+                $shift < $m - $n && !isset($below[$paths[$i]]) && $readChild instanceof Node
+                && !$this->readEqual($children[$i], $readChild)
+            ) {
+                $shift++;
+                $readChild = $read[$i + $shift] ?? null;
+            }
+            $other = $i + $shift < $m - $tail && $readChild instanceof Node ? $readChild : null;
+            $this->unreadBlocks($children[$i], $other, (string)$paths[$i], $lost, $below, $w, $detectExtra);
         }
     }
 

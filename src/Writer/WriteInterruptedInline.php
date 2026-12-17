@@ -8,6 +8,7 @@ use Generator;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 
@@ -98,71 +99,102 @@ trait WriteInterruptedInline
             return [];
         }
         $original = $this->codeOccurrences($before, $parent);
-        $actual = $this->codeOccurrences($after, $parent);
+        $actual = array_values($this->codeOccurrences($after, $parent));
         if (count($original) !== count($actual)) {
             return [];
         }
         $survived = [];
-        foreach ($original as $ordinal => [$code, $path, $paragraph, $index, $block]) {
-            [$other, , $fragment, $slot, $position] = $actual[$ordinal];
-            if ($code->value !== $other->value || $position < $block || !str_contains($code->value, "\n")) {
-                continue;
+        $ordinal = 0;
+        foreach ($original as $path => $code) {
+            $other = $actual[$ordinal++];
+            if ($code->value === $other->value && str_contains($code->value, "\n")) {
+                $survived[$path] = true;
             }
-            $survived[$path] = true;
-            $lost = $this->interruptedIndex($paragraph, $index, $fragment, $slot);
-            if ($lost !== null) {
-                $inline = $paragraph->children[$lost];
-                $state->lose($parent . '/children/' . $block . '/children/' . $lost, $inline->type()->value, null);
-            }
+        }
+        if ($survived !== []) {
+            $this->compareFragments($before, $after, $parent, $state);
         }
 
         return $survived;
     }
 
-    private function interruptedIndex(Paragraph $paragraph, int $index, Paragraph $fragment, int $slot): ?int
+    /**
+     * Text can coalesce with an orphaned opener. Walk the other inlines across fragments, including
+     * surviving siblings between the code and the interruption and later losses in the same paragraph.
+     */
+    private function compareFragments(Node $before, Node $after, string $parent, State $state): void
     {
-        $root = $paragraph->children[$index];
-        $read = $fragment->children[$slot];
-        if (!$root instanceof Code && $read instanceof Code) {
-            return $index;
-        }
-        if ($root->type() !== $read->type()) {
-            return null;
-        }
-        $index++;
-        $slot++;
-        while (($paragraph->children[$index] ?? null) instanceof Text) {
-            $original = $paragraph->children[$index];
-            $index++;
-            $text = $fragment->children[$slot] ?? null;
-            if ($text instanceof Text && $text->value === $original->value) {
-                $slot++;
+        $actual = $this->fragmentInlines($after, $parent);
+        foreach ($this->fragmentInlines($before, $parent) as $path => $inline) {
+            $read = $actual->valid() ? $actual->current() : null;
+            if ($read !== null && $this->sameInline($inline, $read)) {
+                $actual->next();
+
+                continue;
+            }
+            if (!$this->hasInlineBreak($inline)) {
+                continue;
+            }
+            $state->lose($path, $inline->type()->value, null);
+            // The contents of a missing wrapper may now be direct children of the paragraph.
+            foreach ($this->nodeRead->childList($inline) as $child) {
+                $outside = $actual->valid() ? $actual->current() : null;
+                if ($outside !== null && $this->sameInline($child, $outside)) {
+                    $actual->next();
+                }
             }
         }
-        $next = $paragraph->children[$index] ?? null;
-        $actual = $fragment->children[$slot] ?? null;
-        if ($next === null || !$actual instanceof Text) {
-            return null;
+    }
+
+    private function sameInline(Node $expected, Node $actual): bool
+    {
+        return $expected->type() === $actual->type()
+            && $this->nodeRead->string($expected, 'alt') === $this->nodeRead->string($actual, 'alt')
+            && $this->nodeRead->string($expected, 'value') === $this->nodeRead->string($actual, 'value');
+    }
+
+    private function hasInlineBreak(Node $node): bool
+    {
+        foreach (['alt', 'value'] as $field) {
+            if (str_contains((string)$this->nodeRead->string($node, $field), "\n")) {
+                return true;
+            }
+        }
+        foreach ($this->nodeRead->childList($node) as $child) {
+            if ($this->hasInlineBreak($child)) {
+                return true;
+            }
         }
 
-        return $index;
+        return false;
     }
 
     /**
-     * @return list<array{\MarkupCarve\Carve\Ast\Node\Code, string, \MarkupCarve\Carve\Ast\Node\Paragraph, int, int}>
+     * @return \Generator<string, \MarkupCarve\Carve\Ast\Node>
      */
-    private function codeOccurrences(Node $parent, string $path): array
+    private function fragmentInlines(Node $parent, string $path): Generator
     {
-        $result = [];
         foreach ($this->nodeRead->childList($parent) as $block => $paragraph) {
             if (!$paragraph instanceof Paragraph) {
                 continue;
             }
             foreach ($this->nodeRead->childList($paragraph) as $index => $inline) {
-                $at = $path . '/children/' . $block . '/children/' . $index;
-                foreach ($this->paragraphCodes($inline, $at) as $pointer => $code) {
-                    $result[] = [$code, $pointer, $paragraph, $index, $block];
+                if (!$inline instanceof Text && !$inline instanceof SoftBreak) {
+                    yield $path . '/children/' . $block . '/children/' . $index => $inline;
                 }
+            }
+        }
+    }
+
+    /**
+     * @return array<string, \MarkupCarve\Carve\Ast\Node\Code>
+     */
+    private function codeOccurrences(Node $parent, string $path): array
+    {
+        $result = [];
+        foreach ($this->fragmentInlines($parent, $path) as $at => $inline) {
+            foreach ($this->paragraphCodes($inline, $at) as $pointer => $code) {
+                $result[$pointer] = $code;
             }
         }
 
