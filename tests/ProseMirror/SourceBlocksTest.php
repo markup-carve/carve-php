@@ -4,7 +4,17 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
+use MarkupCarve\Carve\Ast\Node\Caption;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -121,6 +131,19 @@ final class SourceBlocksTest extends TestCase
             ],
         ];
         self::assertSame("![a](a.png)\n{% c %}\n", self::convert([$paragraph]));
+    }
+
+    public function testALoadedFigureKeepsABracedCommentBehindItsImage(): void
+    {
+        $tree = new Document([
+            new Paragraph(
+                [new Image('a.png', 'a'), new SoftBreak(), new Comment(CommentForm::Braced, 'c')],
+                role: ParagraphRole::Image,
+                caption: new Caption([new Paragraph([new Text('C')])]),
+            ),
+        ]);
+        $loaded = (new ProseMirrorRenderer())->render($tree);
+        self::assertEquals($tree->children, (new ProseMirrorToCarve())->toTree($loaded)->children);
     }
 
     public function testAFigureHoldsItsMediumInAMediaNodeOrAParagraph(): void

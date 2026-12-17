@@ -40,7 +40,8 @@ final class ParagraphRole
         if ($type !== NodeType::Image->value && !($type === NodeType::Math->value && ($only['display'] ?? false) === true)) {
             return $node;
         }
-        if (!$this->commentLines(array_slice($kept, 1)) || ($loaded !== $type && ($inline || !$this->singleLine($only)))) {
+        $held = $loaded === $type;
+        if (!$this->commentLines(array_slice($kept, 1), $held) || (!$held && ($inline || !$this->singleLine($only)))) {
             return $node;
         }
         $node['children'] = $kept;
@@ -49,17 +50,18 @@ final class ParagraphRole
     }
 
     /**
-     * Whether `$nodes` are only comment lines, each behind a soft break.
+     * Whether `$nodes` are only comment lines, each behind a soft break. A loaded role stays beside a comment of any form.
      *
      * @param array<array<string, mixed>> $nodes
+     * @param bool $loaded
      */
-    private function commentLines(array $nodes): bool
+    private function commentLines(array $nodes, bool $loaded): bool
     {
         foreach (array_chunk($nodes, 2) as $pair) {
             $comment = $pair[1] ?? [];
             if (
                 ($pair[0]['type'] ?? null) !== NodeType::SoftBreak->value
-                || ($comment['type'] ?? null) !== NodeType::Comment->value || ($comment['form'] ?? null) !== 'line'
+                || ($comment['type'] ?? null) !== NodeType::Comment->value || (!$loaded && ($comment['form'] ?? null) !== 'line')
             ) {
                 return false;
             }
