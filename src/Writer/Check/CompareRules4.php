@@ -358,10 +358,9 @@ trait CompareRules4
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Node $a
-     * @param \MarkupCarve\Carve\Writer\Check\Node|null $after
      * @param int $i
      */
-    private function readsNeighbor(Node $e, array $es, int $i, Node $a, ?Node $after): bool
+    private function readsNeighbor(Node $e, array $es, int $i, Node $a): bool
     {
         $next = self::textAt($es, $i + 1);
         if (
@@ -384,10 +383,6 @@ trait CompareRules4
             || ($e->field('kind') === $a->field('kind') && $e->field('source') === $a->field('source'))
         ) {
             return false;
-        }
-
-        if ($this->isDashNode($e) && $this->isDashNode($a)) {
-            $this->markDashTail($es, $i, $after);
         }
 
         return $this->c->smart()->escapeSmartSideAfterConstruct($es, $i, $next);
@@ -430,37 +425,6 @@ trait CompareRules4
     }
 
     /**
-     * C2-W-125 case four. When the parse has fewer dashes, the last parsed
-     * dash can include a text hyphen several nodes ahead. Record the escape
-     * and let the usual comparison decide the surrounding span's form.
-     *
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
-     * @param int $i
-     * @param \MarkupCarve\Carve\Writer\Check\Node|null $after
-     */
-    private function markDashTail(array $es, int $i, ?Node $after): void
-    {
-        if (!$this->isDashNode($es[$i + 1] ?? null) || $this->isDashNode($after)) {
-            return;
-        }
-        // The next smart node will itself be compared with the last dash.
-        // Its ordinary neighbor repair already sees the text in that case.
-        if ($after?->kind === NodeType::SmartPunctuation && self::textAt($es, $i + 2) !== null) {
-            return;
-        }
-        while ($this->isDashNode($es[$i] ?? null)) {
-            if ($es[$i]->field('attrs') !== null) {
-                return;
-            }
-            $i++;
-        }
-        $tail = self::textAt($es, $i);
-        if ($tail !== null && strspn($tail->value ?? '', '-') === 1) {
-            $this->escapeAt($tail, 0);
-        }
-    }
-
-    /**
      * C2-W-125 case four. Compare bytes across the run because a literal
      * hyphen can change both the width and the number of parsed dashes.
      *
@@ -477,26 +441,27 @@ trait CompareRules4
         $i = $at->i;
         $width = $this->dashWidth($es, $i);
         $tail = self::textAt($es, $i);
-        if ($tail === null) {
-            return false;
-        }
-        // A hyphen between dash runs can regroup both sides. Leave those
-        // runs to the neighbor comparison, which keeps the current cursor.
-        if ($this->cannotAlignTail($tail, $es[$i + 1] ?? null)) {
+        if ($tail === null || !str_starts_with($tail->value ?? '', '-')) {
             return false;
         }
         $j = $at->j;
-        if ($this->dashWidth($as, $j, $width + 1) !== $width + 1 || $this->isDashNode($as[$j] ?? null)) {
+        if ($this->dashWidth($as, $j, $width + 1) !== $width + 1 || $this->isDashNode($as[$j] ?? null) || !$this->escapeAt($tail, 0)) {
             return false;
         }
-        if ($j - $at->j < $i - $at->i && self::isBlank(($tail->value ?? '')[1] ?? '')) {
+        // Multiple missing dashes before a blank leave the enclosing span to the ordinary comparison.
+        if (
+            ($i - $at->i) - ($j - $at->j) > 1 && self::isBlank(($tail->value ?? '')[1] ?? '')
+            && self::textAt($es, $at->i - 1)?->value !== '-'
+        ) {
             return false;
         }
-        if (!$this->escapeAt($tail, 0)) {
-            return false;
-        }
-        if (!isset($as[$j])) {
-            $this->finishDashSpan($owner, $i - $at->i, $j - $at->j);
+        // An exhausted parse can also require the enclosing span's braced form.
+        $count = $i - $at->i;
+        if (
+            $count > 1 && $j - $at->j <= $count && !isset($as[$j])
+            && self::isPaired($owner) && $this->hasOtherForm($owner)
+        ) {
+            $this->changeForm($owner);
         }
         $at->j = $j;
         $at->i = $i;
@@ -522,18 +487,6 @@ trait CompareRules4
         }
 
         return $width;
-    }
-
-    private function finishDashSpan(Node $owner, int $expected, int $parsed): void
-    {
-        if ($expected > 1 && $parsed <= $expected && self::isPaired($owner) && $this->hasOtherForm($owner)) {
-            $this->changeForm($owner);
-        }
-    }
-
-    private function cannotAlignTail(Node $tail, ?Node $next): bool
-    {
-        return strspn($tail->value ?? '', '-') !== 1 || ($tail->value === '-' && $this->isDashNode($next));
     }
 
     private function isDashNode(?Node $node): bool
@@ -581,7 +534,7 @@ trait CompareRules4
         if ($this->isDashNode($e) && $this->repairDashRun($es, $as, $at, $owner)) {
             return true;
         }
-        if ($this->readsNeighbor($e, $es, $at->i, $a, $as[$at->j + 1] ?? null)) {
+        if ($this->readsNeighbor($e, $es, $at->i, $a)) {
             return false;
         }
         $this->repairCommentCloser($es, $at->i, $e, $a);
