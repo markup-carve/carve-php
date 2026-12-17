@@ -34,7 +34,7 @@ final class TypedRenderLossesTest extends TestCase
                 continue;
             }
             try {
-                $map = Corpus::caseOptions($case);
+                $map = Corpus::caseOptions($case, recordedRender: true);
                 [$options, $host] = Opts::render($map);
                 $doc = Carve::parse($case['input'], Opts::of(Corpus::parseOptions($map)));
             } catch (Throwable) {

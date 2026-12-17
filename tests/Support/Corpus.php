@@ -71,12 +71,29 @@ final class Corpus
 
     /**
      * @param array<string, mixed> $case
+     * @param bool $recordedRender
      *
      * @return array<string, mixed>
      */
-    public static function caseOptions(array $case): array
+    public static function caseOptions(array $case, bool $recordedRender = false): array
     {
         $options = $case['options'];
+        // Replay the original render options. These lint-only selections postdate the recorded HTML.
+        if ($recordedRender && isset($options['rules'])) {
+            foreach (
+                [
+                    'fence-closer-indented', 'figure-group-single-panel', 'heading-marker-mixed', 'table-column-arity',
+                    'block-opener-overindented', 'list-item-block-overindented', 'slash-emphasis-across-lines', 'plus-attach',
+                ] as $rule
+            ) {
+                if (($options['rules'][$rule] ?? null) === 'on') {
+                    unset($options['rules'][$rule]);
+                }
+            }
+            if ($options['rules'] === []) {
+                unset($options['rules']);
+            }
+        }
         if (isset($case['files'])) {
             $files = $case['files'];
             $includes = $options['includes'] ?? [];
