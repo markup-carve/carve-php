@@ -7,7 +7,9 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
+use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -47,9 +49,34 @@ trait InlineRules8
         if ($collapsed && $key !== null) {
             $spelled = $this->collapsedAlt($spelled, $alt, $key);
         }
-        $spelled = $c->inCell ? self::cellPipes($spelled) : $spelled;
+        $spelled = $c->inCell ? self::cellPipes($spelled) : $this->protectAltLines($spelled);
 
         return '![' . $spelled . ']' . $this->target($node, $this->read->str($node, 'src'), $c, $path);
+    }
+
+    /**
+     * C2-W-097: only interior lines stand alone between the image brackets.
+     * A table cell joins lines and escapes its own pipes instead.
+     */
+    private function protectAltLines(string $alt): string
+    {
+        if (!str_contains($alt, "\n")) {
+            return $alt;
+        }
+        $lines = explode("\n", $alt);
+        $last = count($lines) - 1;
+        for ($i = 1; $i < $last; $i++) {
+            $line = $lines[$i];
+            $end = strlen($line);
+            if (
+                LineShapes::isThematic($line, 0, $end)
+                || (str_starts_with($line, '|') && TableBuilder::split($line, 0, $end) !== null)
+            ) {
+                $lines[$i] = '\\' . $line;
+            }
+        }
+
+        return implode("\n", $lines);
     }
 
     /**
