@@ -17,47 +17,13 @@ use MarkupCarve\Carve\CarveOptionError;
 final class EditorEndings
 {
     /**
-     * @var array<string, true>|null
-     */
-    private ?array $literal;
-
-    /**
-     * @var array<string, true>
-     */
-    private array $found = [];
-
-    /**
      * @param array<string, \MarkupCarve\Carve\ProseMirror\MappingEntry> $hosts
      * @param array<string, \MarkupCarve\Carve\ProseMirror\MappingEntry> $marks
-     * @param array<string>|null $preserved
      */
     public function __construct(
         private readonly array $hosts,
         private readonly array $marks = [],
-        ?array $preserved = null,
     ) {
-        $this->literal = $preserved === null ? null : array_fill_keys($preserved, true);
-    }
-
-    /**
-     * @return array<string>
-     */
-    public function originals(): array
-    {
-        return array_map(strval(...), array_keys($this->found));
-    }
-
-    private function ending(string $value): string
-    {
-        if (isset($this->literal[$value])) {
-            return $value;
-        }
-
-        if ($this->literal === null && str_contains($value, "\r\n")) {
-            $this->found[$value] = true;
-        }
-
-        return str_replace("\r\n", "\n", $value);
     }
 
     /**
@@ -68,20 +34,21 @@ final class EditorEndings
     public function normalize(array $content): array
     {
         foreach ($content as $at => $node) {
+            if ((Kit::carveOf($node)['$literalCr'] ?? null) === true) {
+                continue;
+            }
             $text = $node['text'] ?? null;
             if (is_string($text) && str_contains($text, "\r")) {
                 $next = $content[$at + 1] ?? [];
                 if ($this->splitPair($node, $next)) {
                     $text = substr($text, 0, -1);
                 }
-                $node['text'] = $this->ending($text);
+                $node['text'] = str_replace("\r\n", "\n", $text);
                 if ($text === '') {
                     $this->validateMarks(Kit::nodes($node['marks'] ?? null));
                 }
             }
-            if (!isset($this->hosts[Kit::str($node['type'] ?? null)])) {
-                $node = $this->attributes($node);
-            }
+            $node = $this->attributes($node);
             if (is_array($node['content'] ?? null)) {
                 $children = Kit::nodes($node['content']);
                 $normalized = $this->normalize($children);
@@ -108,10 +75,13 @@ final class EditorEndings
      */
     private function attributes(array $node): array
     {
+        if (isset($this->hosts[Kit::str($node['type'] ?? null)])) {
+            return $node;
+        }
         $attrs = Kit::map($node['attrs'] ?? null);
         foreach ($attrs as $name => $value) {
             if (is_string($value) && $name !== 'src' && $name !== 'href' && str_contains($value, "\r\n")) {
-                $attrs[$name] = $this->ending($value);
+                $attrs[$name] = str_replace("\r\n", "\n", $value);
                 $node['attrs'] = $attrs;
             }
         }

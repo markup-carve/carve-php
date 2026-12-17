@@ -51,7 +51,7 @@ final class EditorEndingsTest extends TestCase
     {
         foreach (["```\na\r\r\nb\n```\n", "`a\r\r\nb`\n"] as $source) {
             $doc = (new ProseMirrorRenderer())->renderSource($source);
-            $this->assertTrue($doc['attrs']['carve']['$literalCr']);
+            $this->assertTrue($doc['content'][0]['attrs']['carve']['$literalCr']);
             $bridge = new ProseMirrorToCarve();
             $this->assertStringContainsString('a\r\nb', json_encode($bridge->savedTree($doc)['tree'], JSON_THROW_ON_ERROR));
         }

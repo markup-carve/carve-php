@@ -657,17 +657,9 @@ final class ProseMirrorToCarve
         $this->dataTable = false;
         $this->cellLine = null;
         $this->figureLine = null;
-        $values = $carve['$literalCrValues'] ?? null;
-        $legacy = ($carve['$literalCr'] ?? null) === true && !is_array($values);
-        $endings = new EditorEndings(
-            $this->mapping['nodes'],
-            $this->mapping['marks'],
-            is_array($values) ? array_filter($values, is_string(...)) : [],
-        );
+        $endings = new EditorEndings($this->mapping['nodes'], $this->mapping['marks']);
         foreach ($this->content($doc) as $at => $pm) {
-            if (!$legacy) {
-                $pm = $endings->normalize([$pm])[0];
-            }
+            $pm = $endings->normalize([$pm])[0];
             $run = $this->blockRun($pm, '/content/' . $at);
             $this->documentBlocks->add($run, $this->originIndex($pm));
         }
