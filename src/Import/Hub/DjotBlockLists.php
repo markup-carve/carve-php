@@ -452,7 +452,7 @@ trait DjotBlockLists
             if ($item !== null ? !$this->listParser->itemMatchesList($marker, $item) : $blank || ($this->opensBlock)($text)) {
                 return $column > $low && $column <= $first ? $i : null;
             }
-            if ($item === null && !$this->listStaysOpen($lines, $read, $i)) {
+            if ($item === null && (($active && $sublist->leavesNoParagraph()) || !$this->listStaysOpen($lines, $read, $i))) {
                 return $i;
             }
             if ($item === null && $this->listTip->lazyAfterEndedFence()) {
