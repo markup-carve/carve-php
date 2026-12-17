@@ -59,7 +59,7 @@ final class TypedDelimitedRecords
                 $fields = [];
             }
         }
-        if ($field !== '' || $fields !== []) {
+        if ($this->recordStart < $this->length) {
             $fields[] = $field;
             $rows[] = $fields;
             $this->trailingEmptyLine = false;
