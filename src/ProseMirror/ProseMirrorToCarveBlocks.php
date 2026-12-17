@@ -568,7 +568,7 @@ trait ProseMirrorToCarveBlocks
         }
         $node['children'] = $children;
 
-        return $type === NodeType::Paragraph->value ? $this->roles->apply($node, $this->caption || $inline) : $node;
+        return $type === NodeType::Paragraph->value ? $this->roles->apply($node, $this->caption || $inline, $loose) : $node;
     }
 
     /**

@@ -242,7 +242,7 @@ trait ProseMirrorRendererNodes
         if ($children === [] && ($carve === [] || isset(Kit::NEEDS_CONTENT[$name]))) {
             $carve['$empty'] = true;
         }
-        if ($this->edits->loose($saved, $type, $this->caption)) {
+        if ($this->edits->loose($saved, $type, $this->caption) || ($node instanceof Paragraph && $this->roles->loose($node))) {
             $carve['$loose'] = true;
         }
         $attrs = ['carve' => Kit::carveAttr($carve)];

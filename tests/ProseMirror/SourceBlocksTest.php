@@ -131,6 +131,8 @@ final class SourceBlocksTest extends TestCase
             ],
         ];
         self::assertSame("![a](a.png)\n{% c %}\n", self::convert([$paragraph]));
+        $loaded = $paragraph + ['attrs' => ['carve' => ['role' => 'image']]];
+        self::assertSame("![a](a.png)\n{% c %}\n", self::convert([$loaded]));
     }
 
     public function testALoadedFigureKeepsABracedCommentBehindItsImage(): void
@@ -144,6 +146,14 @@ final class SourceBlocksTest extends TestCase
         ]);
         $loaded = (new ProseMirrorRenderer())->render($tree);
         self::assertEquals($tree->children, (new ProseMirrorToCarve())->toTree($loaded)->children);
+
+        $plain = new Document([
+            new Paragraph(
+                [new Text(' '), new Image('a.png', 'a'), new SoftBreak(), new Comment(CommentForm::Braced, 'c')],
+            ),
+        ]);
+        $loaded = (new ProseMirrorRenderer())->render($plain);
+        self::assertEquals($plain->children, (new ProseMirrorToCarve())->toTree($loaded)->children);
     }
 
     public function testAFigureHoldsItsMediumInAMediaNodeOrAParagraph(): void
