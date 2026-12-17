@@ -383,7 +383,7 @@ trait TableBuilderBodies
                 $fields = [];
             }
         }
-        if ($field !== '' || $fields !== []) {
+        if ($recordStart < $n) {
             $fields[] = $field;
             $records[] = $fields;
             $emptyLine = false;
