@@ -99,11 +99,37 @@ trait RespellStageB
                 && preg_match('/^-+$/', $node->string('source') ?? '') === 1
                 && str_starts_with(Compare::textAt($es, $i + 1)->value ?? '', '-') && $this->escapeAfter($es, $i),
             'closer_or_bracket_in_node' => $this->rowCloserOrBracket($es, $i),
-            'text_lengthens_node' => isset(self::LENGTHENABLE[$node->type]) && $this->escapeAfter($es, $i),
+            'text_lengthens_node' => $this->escapeNameBeforeCloser($node)
+                || (isset(self::LENGTHENABLE[$node->type]) && $this->escapeAfter($es, $i)),
             'smart_quote_before_sigil' => $this->rowSmartQuoteBeforeSigil($es, $i),
             'early_footnote_closer' => $this->escapeTextNote($es, $i) || $this->escapeNoteCaret($node),
             default => $this->escapeAttributeKey($es, $i),
         };
+    }
+
+    /**
+     * C2-I-092, C2-W-125 case six. The name can absorb the underline closer,
+     * so the bare parse loses the span before we can compare its children.
+     */
+    private function escapeNameBeforeCloser(Node $node): bool
+    {
+        if ($node->kind !== NodeType::Underline) {
+            return false;
+        }
+        $children = $node->children();
+        $last = count($children) - 1;
+        $name = $children[$last - 1] ?? null;
+        $tail = Compare::textAt($children, $last);
+        if (
+            $name === null || !in_array($name->kind, [NodeType::Tag, NodeType::Mention], true)
+            || $name->field('attrs') !== null || $tail === null || $tail->field('attrs') !== null
+        ) {
+            return false;
+        }
+        $value = $tail->value ?? '';
+
+        return $value !== '' && strspn($value, '.-') === strlen($value) && !str_contains($value, '..')
+            && $this->c->compare()->escapeAt($tail, strlen($value) - 1);
     }
 
     /**

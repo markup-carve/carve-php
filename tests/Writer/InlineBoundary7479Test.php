@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+final class InlineBoundary7479Test extends TestCase
+{
+    public function testUnderlineCloserStaysOutsideTheName(): void
+    {
+        foreach (['#t', '@team', '#a.b', '@a-b'] as $name) {
+            foreach (['\\-', '\\.', '.\\-', '-\\-', '-\\.'] as $tail) {
+                $this->assertCanonical('{_' . $name . $tail . '_}');
+            }
+        }
+    }
+
+    public function testLiteralHyphenAfterRegroupedDashes(): void
+    {
+        $this->assertCanonical('{/#tag --------\\-/} q');
+        $this->assertCanonical('> {*x -----------\\-*} q');
+        $this->assertCanonical('x --------------\\-');
+    }
+
+    public function testOnlyCommentsBetweenDelimiters(): void
+    {
+        $this->assertCanonical('/{% tail %}/');
+        $this->assertCanonical('*{% t %}*');
+        $this->assertCanonical('- /{% a %}{% b %}/');
+        $this->assertCanonical('word{*{% t %}*}');
+    }
+
+    private function assertCanonical(string $line): void
+    {
+        $source = $line . "\n";
+        self::assertSame($source, Carve::write(Carve::parse($source)));
+        self::assertSame($source, Carve::format($source));
+    }
+}

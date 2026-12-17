@@ -425,6 +425,49 @@ trait CompareRules4
     }
 
     /**
+     * C2-W-125 case four. A text hyphen can regroup the entire run, so the first
+     * changed dash need not be the one beside the text.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
+     */
+    private function repairDashRun(array $es, array $as, Cursor $at, Node $owner): bool
+    {
+        $expected = $es[$at->i];
+        $parsed = $as[$at->j];
+        if (
+            !$this->isDashNode($expected) || !$this->isDashNode($parsed)
+            || $expected->string('source') === $parsed->string('source')
+            || !$this->isDashNode($es[$at->i + 1] ?? null) || $this->isDashNode($as[$at->j + 1] ?? null)
+        ) {
+            return false;
+        }
+        $end = $at->i;
+        while ($this->isDashNode($es[$end] ?? null)) {
+            if ($es[$end]->field('attrs') !== null) {
+                return false;
+            }
+            $end++;
+        }
+        $tail = self::textAt($es, $end);
+        if ($tail === null || !str_starts_with($tail->value ?? '', '-') || !$this->escapeAt($tail, 0)) {
+            return false;
+        }
+        if ($at->j + 1 === count($as) && self::isPaired($owner) && $this->hasOtherForm($owner)) {
+            $this->changeForm($owner);
+        }
+
+        return true;
+    }
+
+    private function isDashNode(?Node $node): bool
+    {
+        return $node?->kind === NodeType::SmartPunctuation && in_array($node->string('source'), ['--', '---'], true);
+    }
+
+    /**
      * Compares an expected node that is no text with the parse. Returns false where the lists cannot be compared further.
      *
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
@@ -460,6 +503,9 @@ trait CompareRules4
             $at->j++;
 
             return true;
+        }
+        if ($e->kind === NodeType::SmartPunctuation && $this->repairDashRun($es, $as, $at, $owner)) {
+            return false;
         }
         if ($this->readsNeighbor($e, $es, $at->i, $a)) {
             return false;
