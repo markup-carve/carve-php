@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\ProseMirror;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
+ * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
+ *
  * @internal
  */
 final class ParagraphRole
@@ -52,7 +54,7 @@ final class ParagraphRole
     /**
      * Whether `$nodes` are only comment lines, each behind a soft break. A loaded role stays beside a comment of any form.
      *
-     * @param array<array<string, mixed>> $nodes
+     * @param array<int, EditorNode> $nodes
      * @param bool $loaded
      */
     private function commentLines(array $nodes, bool $loaded): bool
