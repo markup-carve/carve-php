@@ -20,7 +20,9 @@ use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Diagnostics\TypedNodePaths;
 use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\Html\DeniedRanges;
 use MarkupCarve\Carve\Html\RenderLoss;
+use MarkupCarve\Carve\Html\RenderLossRange;
 
 /**
  * The render-loss entries of a render of readonly nodes (C2-H-132, C2-A-173): each loss with the path, range and
@@ -78,14 +80,16 @@ final class TypedRenderLosses
                 $paths[$node] = $path;
             }
         }
+        $denied = new DeniedRanges($authored ?? $doc);
         $out = [];
+        $ranges = new RenderLossRange();
         foreach ($losses as $loss) {
             $node = $loss->at;
             $path = $node === null ? '' : ($paths[$node] ?? null);
             if ($path !== null && $loss->field !== null) {
                 $path .= '/' . str_replace(['~', '/'], ['~0', '~1'], $loss->field);
             }
-            [$start, $end] = $this->range($source, $loss);
+            [$start, $end] = $this->range($source, $loss, $ranges, $denied);
             $file = $loss->file ?? $this->position($node)?->file;
             $out[] = new Diagnostic(
                 new RecordCode(
@@ -108,7 +112,7 @@ final class TypedRenderLosses
      *
      * @return array{0: int, 1: int}
      */
-    private function range(?string $source, RenderLoss $loss): array
+    private function range(?string $source, RenderLoss $loss, RenderLossRange $ranges, DeniedRanges $denied): array
     {
         $pos = $this->position($loss->at);
         if ($pos === null) {
@@ -121,9 +125,20 @@ final class TypedRenderLosses
             return [$start, $end];
         }
 
+        if ($loss->code === 'destination-denied') {
+            $key = $loss->at instanceof Link || $loss->at instanceof Image ? $loss->at->key : null;
+            $range = $denied->locate($source, $key, $loss->slots, $start, $end);
+            if ($range !== null) {
+                return [$range->startOffset, $range->endOffset];
+            }
+            if (isset($loss->slots['attribute'])) {
+                return [$start, $end];
+            }
+        }
+
         return match (DiagnosticCode::tryFrom($loss->code)) {
             DiagnosticCode::CarrierAttributeDropped => $this->carrierRange($source, $loss->slots['key'] ?? null, $start, $end),
-            DiagnosticCode::DestinationDenied => $this->destinationRange($source, $this->destinationOf($loss->at), $start, $end),
+            DiagnosticCode::DestinationDenied => $this->destinationRange($source, $loss->at, $start, $end, $ranges),
             default => [$start, $end],
         };
     }
@@ -147,11 +162,21 @@ final class TypedRenderLosses
     /**
      * @return array{0: int, 1: int}
      */
-    private function destinationRange(string $source, ?string $url, int $start, int $end): array
+    private function destinationRange(string $source, ?Node $node, int $start, int $end, RenderLossRange $ranges): array
     {
-        $at = $url === null ? false : strpos($source, $url, $start);
+        $url = $this->destinationOf($node);
+        if ($url === null) {
+            return [$start, $end];
+        }
+        if ((!$node instanceof Link && !$node instanceof Image) || $node->refForm !== null) {
+            return $ranges->literalRange($source, $url, $start, $end);
+        }
+        $children = $node instanceof Link ? $node->children : [];
+        $last = $children === [] ? null : $children[array_key_last($children)];
+        $labelEnd = $last instanceof Node ? $this->position($last)?->endOffset : null;
+        $alt = $node instanceof Image ? $node->alt : null;
 
-        return $at === false || $at >= $end ? [$start, $end] : [$at, $at + strlen((string)$url)];
+        return $ranges->destinationRange($source, $url, $start, $end, $labelEnd, $alt);
     }
 
     private function destinationOf(?Node $node): ?string

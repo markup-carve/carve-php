@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\Strike;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * The node rules of carve-js `lint/structure.ts`, first half.
@@ -77,23 +78,26 @@ final class NodeRulesA
         if (!($node instanceof Text || $node instanceof Code || $node instanceof CodeBlock || $node instanceof Math)) {
             return;
         }
-        if (str_contains($path, '/title/')) {
+        $title = strrpos($path, '/title/');
+        if ($title !== false && ($c->nodeTypes[substr($path, 0, $title)] ?? null) === NodeType::CodeBlock->value) {
             return;
         }
         $range = Support::bounds($node);
         if ($range === null) {
             return;
         }
-        $text = substr($c->source, $range[0], $range[1] - $range[0]);
         if ($node instanceof CodeBlock && !isset($c->options['payload'])) {
-            $feed = strpos($text, "\n");
-            if ($feed === false) {
+            $range = $c->codeBodyRange($node, $range[0], $range[1]);
+            if ($range === null) {
                 return;
             }
-            $range[0] += $feed + 1;
-            $text = substr($text, $feed + 1, strlen($node->value));
+        } elseif (($node instanceof Code || $node instanceof Math) && ($c->source[$range[1] - 1] ?? '') === '}') {
+            $range[1] = $c->inlineCodeEnd($range[0], $range[1]);
         }
-        if (preg_match_all('/[\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $text, $matches, PREG_OFFSET_CAPTURE) < 1) {
+        $text = substr($c->source, $range[0], $range[1] - $range[0]);
+        // Match the source bytes of U+202A to U+202E and U+2066 to U+2069 even around malformed UTF-8.
+        $controls = '/\xE2(?:\x80[\xAA-\xAE]|\x81[\xA6-\xA9])/';
+        if (preg_match_all($controls, $text, $matches, PREG_OFFSET_CAPTURE) < 1) {
             return;
         }
         foreach ($matches[0] as [$char, $at]) {

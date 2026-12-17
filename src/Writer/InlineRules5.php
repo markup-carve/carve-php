@@ -479,17 +479,22 @@ trait InlineRules5
     private function paired(Node $node, NodeType $type, string $path, Context $c, int $next): string
     {
         $mark = (string)self::bareMark($type->value);
-        // The attached attribute block immediately follows this closer; the next sibling follows the block.
-        if ($this->read->has($node, 'attrs') && BraceBlock::of($node) !== '') {
-            $next = 0x7B;
-        }
         $children = $this->read->childList($node);
         if ($children === []) {
             $this->w->lose($path, $type->value, null);
 
             return '';
         }
+        // C2-I-026 also hides comments outside the pair when testing its delimiters.
         $prev = $c->last;
+        if ($this->isBracedComment($children[0]) && $this->visibleChildPastComments($children, true) === null) {
+            $prev = $this->visibleLast;
+            $next = $this->visibleNext;
+        }
+        // The attached attribute block immediately follows this closer; the next sibling follows the block.
+        if ($this->read->has($node, 'attrs') && BraceBlock::of($node) !== '') {
+            $next = 0x7B;
+        }
         $c->last = ord($mark);
         $c->lineStart = false;
         $open = $c->open;

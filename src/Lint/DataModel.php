@@ -1341,8 +1341,7 @@ final class DataModel
             'opener_start' => $opener,
         ];
         if (in_array($type, ['div', 'directive', 'admonition', 'figure_group', 'line_block'], true)) {
-            $endLine = strpos($c->source, "\n", $opener);
-            $openerText = self::trimEnd(substr($c->source, $opener, ($endLine === false ? strlen($c->source) : $endLine) - $opener));
+            $openerText = $c->layout->openerText($opener);
             $lastLine = $this->lines[($span === null ? $item->endLine : $c->lineOf(max($start, $end - 1))) - 1] ?? $line;
             $bounds['opener_text'] = $openerText;
             $bounds['line'] = $line;

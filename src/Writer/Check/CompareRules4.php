@@ -358,9 +358,10 @@ trait CompareRules4
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Node $a
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $after
      * @param int $i
      */
-    private function readsNeighbor(Node $e, array $es, int $i, Node $a): bool
+    private function readsNeighbor(Node $e, array $es, int $i, Node $a, ?Node $after): bool
     {
         $next = self::textAt($es, $i + 1);
         if (
@@ -383,6 +384,10 @@ trait CompareRules4
             || ($e->field('kind') === $a->field('kind') && $e->field('source') === $a->field('source'))
         ) {
             return false;
+        }
+
+        if ($this->isDashNode($e) && $this->isDashNode($a)) {
+            $this->repairDashRun($es, $i, $after);
         }
 
         return $this->c->smart()->escapeSmartSideAfterConstruct($es, $i, $next);
@@ -425,6 +430,42 @@ trait CompareRules4
     }
 
     /**
+     * C2-W-125 case four. When the parse has fewer dashes, the last parsed
+     * dash can include a text hyphen several nodes ahead. Record the escape
+     * and let the usual comparison decide the surrounding span's form.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param int $i
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $after
+     */
+    private function repairDashRun(array $es, int $i, ?Node $after): void
+    {
+        if (!$this->isDashNode($es[$i + 1] ?? null) || $this->isDashNode($after)) {
+            return;
+        }
+        // The next smart node will itself be compared with the last dash.
+        // Its ordinary neighbor repair already sees the text in that case.
+        if ($after?->kind === NodeType::SmartPunctuation && self::textAt($es, $i + 2) !== null) {
+            return;
+        }
+        while ($this->isDashNode($es[$i] ?? null)) {
+            if ($es[$i]->field('attrs') !== null) {
+                return;
+            }
+            $i++;
+        }
+        $tail = self::textAt($es, $i);
+        if ($tail !== null && strspn($tail->value ?? '', '-') === 1) {
+            $this->escapeAt($tail, 0);
+        }
+    }
+
+    private function isDashNode(?Node $node): bool
+    {
+        return $node?->kind === NodeType::SmartPunctuation && in_array($node->string('source'), ['--', '---'], true);
+    }
+
+    /**
      * Compares an expected node that is no text with the parse. Returns false where the lists cannot be compared further.
      *
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
@@ -461,7 +502,7 @@ trait CompareRules4
 
             return true;
         }
-        if ($this->readsNeighbor($e, $es, $at->i, $a)) {
+        if ($this->readsNeighbor($e, $es, $at->i, $a, $as[$at->j + 1] ?? null)) {
             return false;
         }
         $this->repairCommentCloser($es, $at->i, $e, $a);

@@ -273,6 +273,7 @@ final class State
      * @param bool $normalize
      * @param \MarkupCarve\Carve\Writer\CompareSession|null $compare
      * @param \MarkupCarve\Carve\Writer\TextWriteContext|null $text
+     * @param bool $laterGroup Whether the first child follows an earlier document group.
      */
     public function __construct(
         public array $facts,
@@ -280,6 +281,7 @@ final class State
         public bool $normalize,
         ?TextWriteContext $text = null,
         ?CompareSession $compare = null,
+        public readonly bool $laterGroup = false,
     ) {
         $this->text = $text ?? new TextWriteContext();
         $this->compare = $compare ?? new CompareSession($this->text);
