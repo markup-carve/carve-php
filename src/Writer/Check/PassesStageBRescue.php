@@ -93,7 +93,7 @@ trait PassesStageBRescue
             $bulk,
             [...$choices->reported, ...array_values($verified->constructs), ...array_values($fallback->constructs)],
             [$choices->kinds, $verifiedKinds, $fallbackKinds],
-            [...$verifiedRepairs, ...$fallbackRepairs],
+            [...$verifiedRepairs, ...$fallbackRepairs, ...$fallback->dashRepairs],
             $this->uniqueNodes([...$verified->forms, ...$fallback->forms]),
         );
         if (!$this->kindRescueNowOrLater($group, $first, $rescue)) {

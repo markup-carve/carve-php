@@ -358,9 +358,10 @@ trait CompareRules4
      * @param \MarkupCarve\Carve\Writer\Check\Node $e
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param \MarkupCarve\Carve\Writer\Check\Node $a
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $after
      * @param int $i
      */
-    private function readsNeighbor(Node $e, array $es, int $i, Node $a): bool
+    private function readsNeighbor(Node $e, array $es, int $i, Node $a, ?Node $after): bool
     {
         $next = self::textAt($es, $i + 1);
         if (
@@ -383,6 +384,10 @@ trait CompareRules4
             || ($e->field('kind') === $a->field('kind') && $e->field('source') === $a->field('source'))
         ) {
             return false;
+        }
+
+        if ($this->isDashNode($e) && $this->isDashNode($a)) {
+            $this->markDashTail($es, $i, $after);
         }
 
         return $this->c->smart()->escapeSmartSideAfterConstruct($es, $i, $next);
@@ -425,6 +430,37 @@ trait CompareRules4
     }
 
     /**
+     * C2-W-125 case four. When the parse has fewer dashes, the last parsed
+     * dash can include a text hyphen several nodes ahead. Record the escape
+     * and let the usual comparison decide the surrounding span's form.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param int $i
+     * @param \MarkupCarve\Carve\Writer\Check\Node|null $after
+     */
+    private function markDashTail(array $es, int $i, ?Node $after): void
+    {
+        if (!$this->isDashNode($es[$i + 1] ?? null) || $this->isDashNode($after)) {
+            return;
+        }
+        // The next smart node will itself be compared with the last dash.
+        // Its ordinary neighbor repair already sees the text in that case.
+        if ($after?->kind === NodeType::SmartPunctuation && self::textAt($es, $i + 2) !== null) {
+            return;
+        }
+        while ($this->isDashNode($es[$i] ?? null)) {
+            if ($es[$i]->field('attrs') !== null) {
+                return;
+            }
+            $i++;
+        }
+        $tail = self::textAt($es, $i);
+        if ($tail?->value === '-' && $this->isDashNode($es[$i + 1] ?? null)) {
+            $this->c->dashRepairs[] = new Escape($tail, 0);
+        }
+    }
+
+    /**
      * C2-W-125 case four. Compare bytes across the run because a literal
      * hyphen can change both the width and the number of parsed dashes.
      *
@@ -450,7 +486,7 @@ trait CompareRules4
         }
         // Multiple missing dashes before a blank leave the enclosing span to the ordinary comparison.
         if (
-            ($i - $at->i) - ($j - $at->j) > 1 && self::isBlank(($tail->value ?? '')[1] ?? '')
+            ($i - $at->i) - ($j - $at->j) > 1 && $tail->value === '- '
             && self::textAt($es, $at->i - 1)?->value !== '-'
         ) {
             return false;
@@ -534,7 +570,7 @@ trait CompareRules4
         if ($this->isDashNode($e) && $this->repairDashRun($es, $as, $at, $owner)) {
             return true;
         }
-        if ($this->readsNeighbor($e, $es, $at->i, $a)) {
+        if ($this->readsNeighbor($e, $es, $at->i, $a, $as[$at->j + 1] ?? null)) {
             return false;
         }
         $this->repairCommentCloser($es, $at->i, $e, $a);
