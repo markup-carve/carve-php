@@ -29,4 +29,17 @@ final class DashTailTest extends TestCase
             }
         }
     }
+
+    public function testNeighborRepairDoesNotEscapeUnrelatedPunctuation(): void
+    {
+        foreach (['x!--\---', 'x.--\----!', 'x ---\----\-!', '/x --\--------\-/ q'] as $line) {
+            $source = $line . "\n";
+            self::assertSame($source, Carve::format($source));
+            self::assertSame($source, Carve::write(Carve::parse($source)));
+        }
+        $source = "/x --------\\- --------\\-/ q\n";
+        $expected = "{/x --------\\- --------\\-/} q\n";
+        self::assertSame($expected, Carve::format($source));
+        self::assertSame($expected, Carve::write(Carve::parse($source)));
+    }
 }
