@@ -509,6 +509,10 @@ trait BlocksRules3
     private function endContent(string $text, array $children, Context $c): string
     {
         $last = end($children);
+        // C2-W-151: trailing blank text does not follow the break in the written content.
+        while ($last instanceof ReadonlyText && trim($last->value, " \t") === '') {
+            $last = prev($children);
+        }
         if (
             !$last instanceof AstNode || !$last instanceof HardBreak
             || !str_ends_with($text, "\n")
@@ -516,7 +520,7 @@ trait BlocksRules3
             return $text;
         }
         // C2-I-102: in a hard-break block a line ending alone is no break at the end of the content.
-        $spelled = str_ends_with($text, "\\\n") && (strlen($text) === 2 || $text[strlen($text) - 3] === "\n");
+        $spelled = str_ends_with($text, "\\\n") && (strlen($text) === 2 || str_contains("\n \t", $text[strlen($text) - 3]));
 
         return $c->bareBreaks && !$spelled ? substr($text, 0, -1) . '\\' : substr($text, 0, -1);
     }

@@ -17,6 +17,31 @@ use MarkupCarve\Carve\Ast\NodeType;
 trait InlineRules3
 {
     /**
+     * C2-A-161: a supplied text run can split the caret from the blanks before a hard break.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     */
+    private function splitCaretTail(array $nodes, int $at, Context $c): ?string
+    {
+        if (!$c->lineStart || $c->inCaption || !($nodes[$at + 1] ?? null) instanceof ReadonlyText) {
+            return null;
+        }
+        $value = $this->read->value($nodes[$at]);
+        if (!str_starts_with($value, '^')) {
+            return null;
+        }
+        $tail = '';
+        while (($next = $nodes[++$at] ?? null) instanceof ReadonlyText) {
+            $tail .= $next->value;
+        }
+
+        return Kinds::of($next) === NodeType::HardBreak && preg_match('/^\^ [ \t]*$/D', $value . $tail) === 1
+            ? $tail . '\\' : null;
+    }
+
+    /**
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE = [
@@ -109,7 +134,7 @@ trait InlineRules3
         // writes nothing, so nothing glues to it.
         $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
-            $c->lineTail = $this->followingLineTail($following);
+            $c->lineTail = $this->followingLineTail($following) ?? $this->splitCaretTail($nodes, $at, $c);
         }
         if (
             isset(self::PAIRED[$type->value ?? '']) && $followingType === $type && ($following instanceof Node)

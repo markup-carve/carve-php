@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Writer\Text;
 
 /**
  * @internal
@@ -265,90 +264,7 @@ trait PassesRules1
      */
     private static function caretLineEscapes(array $group): array
     {
-        $found = [];
-        $stack = [];
-        foreach ($group as $node) {
-            $stack[] = [$node, false];
-        }
-        while (($entry = array_pop($stack)) !== null) {
-            [$node, $inCaption] = $entry;
-            // A term's first line starts behind its marker; its later lines read like paragraph text (C2-B-069).
-            // A caption line starts behind its `^` marker.
-            if ($node->kind === NodeType::Paragraph) {
-                self::scanCaretLines($node->children(), !$inCaption, $found, $inCaption);
-            } elseif ($node->kind === NodeType::DefinitionTerm || $node->kind === NodeType::Heading) {
-                self::scanCaretLines($node->children(), false, $found);
-            } elseif ($node->kind === NodeType::Line) {
-                self::testCaretLine($node->children(), 0, $found);
-            }
-            $below = $inCaption || $node->kind === NodeType::Caption;
-            foreach ($node->slotLists() as $children) {
-                foreach ($children as $child) {
-                    $stack[] = [$child, $below];
-                }
-            }
-        }
-
-        return array_values($found);
-    }
-
-    /**
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
-     * @param bool $lineStart
-     * @param array<int, \MarkupCarve\Carve\Writer\Check\Node> $found
-     * @param bool $inCaption
-     */
-    private static function scanCaretLines(array $nodes, bool $lineStart, array &$found, bool $inCaption = false): void
-    {
-        $start = $lineStart;
-        foreach ($nodes as $at => $node) {
-            if ($node->kind === NodeType::SoftBreak || $node->kind === NodeType::HardBreak) {
-                $start = true;
-
-                continue;
-            }
-            if ($node->kind === NodeType::Text) {
-                if ($start) {
-                    self::testCaretLine($nodes, $at, $found, $inCaption);
-                }
-                if (($node->value ?? '') !== '') {
-                    $start = false;
-                }
-
-                continue;
-            }
-            // Any other node writes a mark or a body first; a break inside it starts a line of the same paragraph.
-            if ($node->hasSlot('children')) {
-                self::scanCaretLines($node->children(), false, $found, $inCaption);
-            }
-            $start = false;
-        }
-    }
-
-    /**
-     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
-     * @param int $at
-     * @param array<int, \MarkupCarve\Carve\Writer\Check\Node> $found
-     * @param bool $inCaption
-     */
-    private static function testCaretLine(array $nodes, int $at, array &$found, bool $inCaption = false): void
-    {
-        $node = $nodes[$at] ?? null;
-        if ($node === null || $node->kind !== NodeType::Text) {
-            return;
-        }
-        $value = $node->value ?? '';
-        $next = $nodes[$at + 1] ?? null;
-        if (Text::isBreakOnlyCaptionCaret($value, $inCaption, $next?->kind === NodeType::HardBreak)) {
-            return;
-        }
-        $line = preg_match('/^\^ [ \t]*[^ \t]/', $value) === 1;
-        // The rule reads a line without its line comment, so a comment alone behind the caret is no content.
-        $behind = $next !== null && $next->kind !== NodeType::SoftBreak
-            && !($next->kind === NodeType::Comment && $next->field('form') === 'line');
-        if ($line || (preg_match('/^\^ [ \t]*$/', $value) === 1 && $behind)) {
-            $found[spl_object_id($node)] = $node;
-        }
+        return (new CaretLines())->collect($group);
     }
 
     /**
