@@ -47,6 +47,23 @@ final class AttributeParser
         bool $allowEmpty = true,
         ?AttributeMemo $memo = null,
     ): int {
+        $result = self::scan($s, $pos, $limit, $into, $allowEmpty, $memo);
+        if ($memo !== null && $memo->needsReplay($result, $limit)) {
+            self::scan($s, $pos, $limit, $into, $allowEmpty, $memo);
+            $memo->endReplay();
+        }
+
+        return $result;
+    }
+
+    private static function scan(
+        string $s,
+        int $pos,
+        int $limit,
+        Attrs $into,
+        bool $allowEmpty,
+        ?AttributeMemo $memo,
+    ): int {
         $i = $pos + 1;
         $parts = 0;
         $staged = new Attrs();
@@ -75,7 +92,6 @@ final class AttributeParser
             }
             $parts++;
         }
-        $memo?->finish($result, $limit);
         if ($result > 0) {
             $into->merge($staged);
         }

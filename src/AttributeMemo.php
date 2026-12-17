@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
-use LogicException;
-
 /**
  * Failure spans for one scan of one source. A nested bare assignment inside an unquoted value
  * reaches the same delimiter (C2-I-032), then reads the same remaining parts as the outer block.
@@ -20,10 +18,13 @@ final class AttributeMemo
 
     private int $origin = 0;
 
-    /**
-     * Packed offset and length pairs keep dense blocks bounded without copying large values.
-     */
-    private string $pending = '';
+    private int $first = -1;
+
+    private int $length = 0;
+
+    private bool $multiple = false;
+
+    private string $replayMark = '';
 
     public function failure(int $start, int $limit): ?int
     {
@@ -44,40 +45,63 @@ final class AttributeMemo
      */
     public function unquoted(string $value, int $start): void
     {
-        if (str_contains($value, '{')) {
-            $this->pending .= pack(PHP_INT_SIZE === 8 ? 'q2' : 'i2', $start, strlen($value));
+        if (!str_contains($value, '{')) {
+            return;
+        }
+        if ($this->replayMark !== '') {
+            $this->record($start, strlen($value), $this->replayMark);
+        } elseif ($this->first < 0) {
+            $this->first = $start;
+            $this->length = strlen($value);
+        } else {
+            $this->multiple = true;
         }
     }
 
-    public function finish(int $result, int $limit): void
+    /**
+     * A successful block needs no marks. For one span we already know both ends.
+     * For several spans, replay the failed scan once to write them directly, keeping
+     * temporary storage constant even for millions of short, valid assignments.
+     */
+    public function needsReplay(int $result, int $limit): bool
     {
-        if ($this->pending === '') {
-            return;
+        if ($this->first < 0) {
+            return false;
         }
-        if ($result < 0) {
-            $mark = $result === AttributeParser::RAN_OUT ? 'R' : 'F';
-            for ($i = 0, $n = strlen($this->pending); $i < $n; $i += 2 * PHP_INT_SIZE) {
-                $span = unpack(PHP_INT_SIZE === 8 ? 'qstart/qlength' : 'istart/ilength', $this->pending, $i);
-                if ($span === false) {
-                    throw new LogicException('Invalid attribute span');
-                }
-                $this->record($span['start'], $span['length'], $limit, $mark);
-            }
+        $first = $this->first;
+        $multiple = $this->multiple;
+        $this->first = -1;
+        $this->multiple = false;
+        if ($result >= 0) {
+            return false;
         }
-        $this->pending = '';
+        if ($limit !== $this->limit || $first < $this->origin) {
+            $this->limit = $limit;
+            $this->origin = $first;
+            $this->marks = '';
+        }
+        $mark = $result === AttributeParser::RAN_OUT ? 'R' : 'F';
+        if ($multiple) {
+            $this->replayMark = $mark;
+
+            return true;
+        }
+        $this->record($first, $this->length, $mark);
+
+        return false;
+    }
+
+    public function endReplay(): void
+    {
+        $this->replayMark = '';
     }
 
     /**
      * Append only through the last failed value. A probe inside quoted text can fill a gap
      * between two earlier failures, so update that part of the string in place.
      */
-    private function record(int $start, int $length, int $limit, string $mark): void
+    private function record(int $start, int $length, string $mark): void
     {
-        if ($limit !== $this->limit || $start < $this->origin) {
-            $this->limit = $limit;
-            $this->origin = $start;
-            $this->marks = '';
-        }
         $from = $start - $this->origin;
         $end = $from + $length;
         $size = strlen($this->marks);

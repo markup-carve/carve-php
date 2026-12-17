@@ -76,6 +76,18 @@ final class AttributeSuffixTest extends TestCase
         self::assertSame('<p><span a="{">x</span></p>', Carve::render($text));
     }
 
+    public function testPendingSpansUseConstantSpace(): void
+    {
+        $memo = new AttributeMemo();
+        $before = memory_get_usage();
+        for ($i = 0; $i < 100000; $i++) {
+            $memo->unquoted('{', 4 * $i);
+        }
+        self::assertLessThan(65536, memory_get_usage() - $before);
+        self::assertFalse($memo->needsReplay(400001, 400001));
+        self::assertNull($memo->failure(4, 400001));
+    }
+
     public function testDeniedAttributeAfterRejectedProbesInALabel(): void
     {
         $text = '[`' . str_repeat('{ a=x', 4000) . ' b!`](u){ping=ftp:x}';
