@@ -61,4 +61,25 @@ final class AttributeKeyTest extends TestCase
         self::assertSame([['D', '8']], $copy->pairs);
         self::assertSame([['C', '6']], $attrs->pairs);
     }
+
+    public function testReplacingOrReorderingPairsBetweenWritesStartsANewIndex(): void
+    {
+        $attrs = new Attrs();
+        $attrs->setKey('a', '1');
+        $attrs->pairs = [['b', '2']];
+        $attrs->setKey('a', '3');
+        self::assertSame([['b', '2'], ['a', '3']], $attrs->pairs);
+        $attrs->pairs = array_reverse($attrs->pairs);
+        $attrs->setKey('B', '4');
+        self::assertSame([['a', '3'], ['b', '4']], $attrs->pairs);
+    }
+
+    public function testGluedBlocksUseActualPositionsAfterSparsePairs(): void
+    {
+        $attrs = new Attrs();
+        $attrs->pairs = [1 => ['a', '1']];
+        $text = '{b=2}{B=3}';
+        self::assertSame(strlen($text), AttributeParser::readRun($text, 0, strlen($text), $attrs));
+        self::assertSame([1 => ['a', '1'], 2 => ['b', '3']], $attrs->pairs);
+    }
 }

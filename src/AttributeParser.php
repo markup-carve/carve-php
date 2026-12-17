@@ -50,6 +50,7 @@ final class AttributeParser
         $i = $pos + 1;
         $parts = 0;
         $staged = new Attrs();
+        $index = new AttributeKeyIndex();
         while (true) {
             $i += strspn($s, ' ', $i, max(0, $limit - $i));
             if ($i >= $limit) {
@@ -67,7 +68,7 @@ final class AttributeParser
 
                 break;
             }
-            $i = self::part($s, $i, $limit, $staged, $memo);
+            $i = self::part($s, $i, $limit, $staged, $memo, $index);
             if ($i < 0) {
                 $result = $i;
 
@@ -92,11 +93,18 @@ final class AttributeParser
      * @param int $limit
      * @param \MarkupCarve\Carve\Attrs $a
      * @param \MarkupCarve\Carve\AttributeMemo|null $memo
+     * @param \MarkupCarve\Carve\AttributeKeyIndex|null $index
      *
      * @return int
      */
-    private static function part(string $s, int $i, int $limit, Attrs $a, ?AttributeMemo $memo): int
-    {
+    private static function part(
+        string $s,
+        int $i,
+        int $limit,
+        Attrs $a,
+        ?AttributeMemo $memo,
+        ?AttributeKeyIndex $index = null,
+    ): int {
         $c = $s[$i];
         if ($c === '#' || $c === '.') {
             $n = strspn($s, Tables::ATTR_NAME_CHARS, $i + 1, $limit - $i - 1);
@@ -128,7 +136,7 @@ final class AttributeParser
             if ($j < 0) {
                 return $j;
             }
-            self::key($a, $key, $value);
+            self::key($a, $key, $value, $index);
             if (strtolower($key) === 'id') {
                 $a->idRange = [$i, $j];
             }
@@ -139,7 +147,7 @@ final class AttributeParser
         if ($c === '_') {
             return $j >= $limit ? self::RAN_OUT : self::FAILED;
         }
-        self::key($a, $key, '');
+        self::key($a, $key, '', $index);
 
         return $j;
     }
@@ -259,10 +267,11 @@ final class AttributeParser
      * @param \MarkupCarve\Carve\Attrs $a
      * @param string $key
      * @param string $value
+     * @param \MarkupCarve\Carve\AttributeKeyIndex|null $index
      *
      * @return void
      */
-    private static function key(Attrs $a, string $key, string $value): void
+    private static function key(Attrs $a, string $key, string $value, ?AttributeKeyIndex $index): void
     {
         $lower = strtolower($key);
         if ($lower === 'id') {
@@ -278,7 +287,7 @@ final class AttributeParser
 
             return;
         }
-        $a->setKey($key, $value);
+        $a->setKey($key, $value, $index);
     }
 
     /**
@@ -302,13 +311,14 @@ final class AttributeParser
         ?AttributeMemo $memo = null,
     ): int {
         $end = self::FAILED;
+        $index = new AttributeKeyIndex();
         while ($pos < $limit && $s[$pos] === '{') {
             $probe = new Attrs();
             $next = self::read($s, $pos, $limit, $probe, $allowEmpty, $memo);
             if ($next < 0) {
                 return $end === self::FAILED ? $next : $end;
             }
-            $into->merge($probe);
+            $into->merge($probe, $index);
             $end = $next;
             $pos = $next;
         }

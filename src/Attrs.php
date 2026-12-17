@@ -18,11 +18,6 @@ use function in_array;
  */
 final class Attrs
 {
-    /**
-     * @var list<string>
-     */
-    private const SEMANTIC_KEYS = ['abbr', 'time', 'kbd'];
-
     public ?string $id = null;
 
     /**
@@ -42,13 +37,6 @@ final class Attrs
      */
     public array $pairs = [];
 
-    /**
-     * Positions during key insertion. Decoders can supply pairs directly and renderers rewrite cloned lists.
-     *
-     * @var array<string, int>
-     */
-    private array $keyPositions = [];
-
     public ?string $lang = null;
 
     /**
@@ -57,11 +45,6 @@ final class Attrs
      * @var array<string, string>
      */
     private array $semanticLast = [];
-
-    public function __clone(): void
-    {
-        $this->keyPositions = [];
-    }
 
     /**
      * @return bool
@@ -76,10 +59,11 @@ final class Attrs
      * compare without ASCII case and keep the first spelling and place.
      *
      * @param \MarkupCarve\Carve\Attrs $other
+     * @param \MarkupCarve\Carve\AttributeKeyIndex|null $index
      *
      * @return void
      */
-    public function merge(Attrs $other): void
+    public function merge(Attrs $other, ?AttributeKeyIndex $index = null): void
     {
         if ($other->id !== null) {
             $this->id = $other->id;
@@ -92,7 +76,8 @@ final class Attrs
             $this->lang = $other->lang;
         }
         foreach ($other->pairs as [$key, $value]) {
-            $this->setKey($key, $value);
+            $index ??= new AttributeKeyIndex();
+            $this->setKey($key, $value, $index);
         }
         $this->semanticLast = $other->semanticLast + $this->semanticLast;
     }
@@ -100,38 +85,21 @@ final class Attrs
     /**
      * @param string $key
      * @param string $value
+     * @param \MarkupCarve\Carve\AttributeKeyIndex|null $index
      *
      * @return void
      */
-    public function setKey(string $key, string $value): void
+    public function setKey(string $key, string $value, ?AttributeKeyIndex $index = null): void
     {
-        $lower = strtolower($key);
-        if (in_array($lower, self::SEMANTIC_KEYS, true)) {
-            $this->semanticLast[$lower] = $value;
-        }
-        if (count($this->keyPositions) !== count($this->pairs)) {
-            $this->keyPositions = [];
-            foreach ($this->pairs as $i => [$name]) {
-                $this->keyPositions[$this->positionKey($name)] ??= $i;
+        $slot = strtolower($key);
+        if (in_array($slot, AttributeKeyIndex::SEMANTIC_KEYS, true)) {
+            $this->semanticLast[$slot] = $value;
+            // C2-A-035: reserve uppercase slots for the exact lowercase semantic keys.
+            if ($key === $slot) {
+                $slot = strtoupper($key);
             }
         }
-        $slot = $this->positionKey($key);
-        if (isset($this->keyPositions[$slot])) {
-            $this->pairs[$this->keyPositions[$slot]][1] = $value;
-
-            return;
-        }
-        $this->keyPositions[$slot] = count($this->pairs);
-        $this->pairs[] = [$key, $value];
-    }
-
-    /**
-     * C2-A-035: reserve uppercase index entries for the exact lowercase semantic keys.
-     * All ordinary spellings, including ABBR, Time and Kbd, use lowercase entries.
-     */
-    private function positionKey(string $key): string
-    {
-        return in_array($key, self::SEMANTIC_KEYS, true) ? strtoupper($key) : strtolower($key);
+        ($index ?? new AttributeKeyIndex())->put($this, $slot, $key, $value);
     }
 
     /**
@@ -182,7 +150,6 @@ final class Attrs
             if ($k === $key) {
                 unset($this->pairs[$i]);
                 $this->pairs = array_values($this->pairs);
-                $this->keyPositions = [];
 
                 return;
             }
@@ -201,7 +168,6 @@ final class Attrs
             if (strtolower($k) === $lower) {
                 unset($this->pairs[$i]);
                 $this->pairs = array_values($this->pairs);
-                $this->keyPositions = [];
 
                 return;
             }
@@ -285,7 +251,6 @@ final class Attrs
         $this->id = $this->id === null ? null : Utf8::repairIfNeeded($this->id);
         $this->lang = $this->lang === null ? null : Utf8::repairIfNeeded($this->lang);
         $this->classes = array_map(Utf8::repairIfNeeded(...), $this->classes);
-        $this->keyPositions = [];
         foreach ($this->pairs as $index => [$key, $value]) {
             $this->pairs[$index] = [Utf8::repairIfNeeded($key), Utf8::repairIfNeeded($value)];
         }
@@ -315,6 +280,5 @@ final class Attrs
             }
         }
         $this->pairs = $pairs;
-        $this->keyPositions = [];
     }
 }
