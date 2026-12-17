@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\AttributeParser;
+use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Tables;
 use stdClass;
 
@@ -150,6 +151,8 @@ final class DataAttributes
                 $from = self::quotedStart($line, $marks);
             }
             if (($this->source[$from] ?? '') !== '{') {
+                $this->openerParts($from, $line->end);
+
                 return $from;
             }
             $end = $line->end;
@@ -621,5 +624,23 @@ final class DataAttributes
         $value = (int)$digits;
 
         return $sum > PHP_INT_MAX - $value ? PHP_INT_MAX : $sum + $value;
+    }
+
+    /**
+     * @param int $from
+     * @param int $end
+     *
+     * @return void
+     */
+    private function openerParts(int $from, int $end): void
+    {
+        $info = match ($this->source[$from] ?? '') {
+            ':' => LineShapes::div($this->source, $from, $end),
+            '`' => LineShapes::codeFence($this->source, $from, $end),
+            default => null,
+        };
+        if ($info !== null && $info->attributesStart >= 0) {
+            $this->run($info->attributesStart, $end, false);
+        }
     }
 }

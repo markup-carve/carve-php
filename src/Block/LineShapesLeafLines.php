@@ -64,7 +64,9 @@ trait LineShapesLeafLines
         }
         if ($k < $end && ($s[$k] === ' ' || $s[$k] === "\t")) {
             // C2-B-122: a second space or a tab behind the run leaves no language, and the rest is further words.
-            return self::further($s, $k, $end, $info);
+            $info->extra = $k + strspn($s, ' ', $k, $end - $k);
+
+            return $info;
         }
         if ($k < $end && $s[$k] === '=') {
             // C2-B-225: the raw format ends at the first character outside its name set.

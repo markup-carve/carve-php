@@ -50,14 +50,14 @@ final class ParseFindingsTest extends TestCase
             'C2-B-225 raw format' => ["```=html~\nx\n```", [['fence-title-syntax', '/children/0', 8, 9]]],
             'C2-B-225 div name' => ["::: glossary>\nx\n:::", [['fence-title-syntax', '/children/0', 12, 13]]],
             'C2-B-117 title' => ["``` js \"T\"\nx\n```", []],
-            'C2-B-105 glued' => ["```js{.x}\nx\n```", [['fence-opener-fallback', '/children/0', 5, 9]]],
-            'C2-B-122 language' => ["```js {.x}\nx\n```", [['fence-title-syntax', '/children/0', 6, 10]]],
-            'C2-B-122 admonition' => ["::: note {.x}\nx\n:::", [['fence-title-syntax', '/children/0', 9, 13]]],
+            'C2-B-254 glued' => ["```js{.x}\nx\n```", []],
+            'C2-B-254 language' => ["```js {.x}\nx\n```", []],
+            'C2-B-254 admonition' => ["::: note {.x}\nx\n:::", []],
             'C2-B-122 further words to line end' => [
                 "::: note {.c} more\nx\n:::", [['fence-title-syntax', '/children/0', 9, 18]],
             ],
-            'C2-B-105 glued div name' => ["::: foo{.x}\nx\n:::", [['fence-opener-fallback', '/children/0', 7, 11]]],
-            'C2-B-122 spaced after a class name' => ["::: foo {.x}\nx\n:::", [['fence-title-syntax', '/children/0', 8, 12]]],
+            'C2-B-254 glued div name' => ["::: foo{.x}\nx\n:::", []],
+            'C2-B-254 spaced after a class name' => ["::: foo {.x}\nx\n:::", []],
             'C2-B-181 unclosed quote' => ["{table}\n```csv\na,\"b\nc\n```", [['delimited-table-malformed', '/children/0', 17, 18]]],
             'C2-B-181 doubled quote at the end' => [
                 "{table}\n```csv\na,\"b\"\"\n```", [
@@ -146,12 +146,13 @@ final class ParseFindingsTest extends TestCase
                 . 'Add a bare fence of 3 colons to close it.',
             ],
             'fence-title-syntax' => [
-                "```js T\nx\n```", 'Text after "js" must be a quoted title or a [label]; it is not read as a title. '
+                "```js T\nx\n```", 'Text after "js" must be a quoted title, a [label] or attributes that end the line; '
+                . 'it is not read as a title. '
                 . 'Write ``` js "T".',
             ],
             'fence-opener-fallback' => [
-                "::: note {.c}\nx\n:::", 'These further words are not read as a title, label or attributes. The block opens without them. '
-                . 'Use "::: note" for the same block with only valid opener parts; put attributes on their own line above it.',
+                "```=html{.c}\nx\n```", 'A raw fence opener takes no attributes, so "{.c}" after its format is not attached. '
+                . 'The block opens without them. Put "{.c}" on its own line directly above "```=html".',
             ],
             'fence-title-syntax div spaces' => [
                 ":::  \"T\nx\n:::",

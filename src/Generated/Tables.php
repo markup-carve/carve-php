@@ -338,7 +338,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => '5d6f6d7e45b3346438e3cb5c29417bcd25878edc',
+        'commit' => '7492bdc63f1e959ec31ba8cafc4e8be6797c6199',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */
@@ -1691,12 +1691,8 @@ final class Tables
         ],
         'fence-opener-fallback' => [
             [
-                'when' => 'a valid attribute block is glued to the language of a code fence or the format of a raw fence',
-                'text' => 'A code or raw fence carries no inline attributes, so "${attributes}" after its language or format is not attached. The block opens without them. Put "${attributes}" on its own line directly above "${opener}".',
-            ],
-            [
-                'when' => 'a valid attribute block is glued to an admonition name or any other div name',
-                'text' => 'A div carries no inline attributes, so "${attributes}" after its name is not attached. The block opens without them. Put "${attributes}" on its own line directly above "${opener}".',
+                'when' => 'a valid attribute block is glued to the format of a raw fence',
+                'text' => 'A raw fence opener takes no attributes, so "${attributes}" after its format is not attached. The block opens without them. Put "${attributes}" on its own line directly above "${opener}".',
             ],
         ],
         'fence-title-syntax' => [
@@ -1714,10 +1710,10 @@ final class Tables
             ],
             [
                 'when' => 'a code fence type is followed by unquoted title text',
-                'text' => 'Text after "${type}" must be a quoted title or a [label]; it is not read as a title. Write ${fence} ${type} "${title}"${label}.',
+                'text' => 'Text after "${type}" must be a quoted title, a [label] or attributes that end the line; it is not read as a title. Write ${fence} ${type} "${title}"${label}.',
             ],
             [
-                'when' => 'further words after a raw format, div name (including a tab before later words) or sigil, a title after a label, a spaced brace block, or a character glued to a type that is no valid attribute block',
+                'when' => 'further words after a raw format, div name (including a tab before later words) or sigil, a title after a label, a spaced brace block, an attribute block that does not end the opener, or a character glued to a type that is no valid attribute block',
                 'text' => 'These further words are not read as a title, label or attributes. The block opens without them. Use "${correctedOpener}" for the same block with only valid opener parts; put attributes on their own line above it.',
             ],
             [
@@ -2267,8 +2263,8 @@ final class Tables
             'error',
             'parse',
             [
-                'when' => 'a valid attribute block is glued to the language of a code fence or the format of a raw fence',
-                'text' => 'A code or raw fence carries no inline attributes, so "${attributes}" after its language or format is not attached. The block opens without them. Put "${attributes}" on its own line directly above "${opener}".',
+                'when' => 'a valid attribute block is glued to the format of a raw fence',
+                'text' => 'A raw fence opener takes no attributes, so "${attributes}" after its format is not attached. The block opens without them. Put "${attributes}" on its own line directly above "${opener}".',
             ],
         ],
         'fence-title-syntax' => [

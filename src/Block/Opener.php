@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
+use MarkupCarve\Carve\Attrs;
+
 /**
  * The fields of a code fence or div opener line (C2-B-108, C2-B-119).
  *
@@ -11,6 +13,10 @@ namespace MarkupCarve\Carve\Block;
  */
 final class Opener
 {
+    public ?Attrs $attributes = null;
+
+    public int $attributesStart = -1;
+
     public bool $bare = false;
 
     public ?string $raw = null;
