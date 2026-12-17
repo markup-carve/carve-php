@@ -47,8 +47,9 @@ trait ProseMirrorToCarveTablesAndMarks
         $id = $carve['$id'] ?? null;
         $type = Kit::str($mark['type'] ?? null);
         $attrs = Kit::map($mark['attrs'] ?? null);
-        if ($this->isBuiltInLink($type) && is_string($attrs['href'] ?? null)) {
-            $attrs['href'] = $this->edits->destination($attrs['href'], isset($carve['key']) && !isset($carve['$defined']));
+        $href = $attrs['href'] ?? $carve['href'] ?? null;
+        if ($this->isBuiltInLink($type) && is_string($href)) {
+            $attrs['href'] = $this->edits->destination($href, isset($carve['key']) && !isset($carve['$defined']));
         }
         if ($id !== null) {
             unset($attrs['carve']);
@@ -274,9 +275,6 @@ trait ProseMirrorToCarveTablesAndMarks
         if ((Kit::carveOf($mark)['$defined'] ?? false) === true) {
             $node['$defined'] = true;
         }
-        if (is_string($node['href'] ?? null)) {
-            $node['href'] = $this->edits->destination($node['href'], isset($node['key']) && !isset($node['$defined']));
-        }
         $node['children'] = [];
 
         return $node;
@@ -455,9 +453,6 @@ trait ProseMirrorToCarveTablesAndMarks
             if (is_string($attrs[$attr] ?? null)) {
                 $node[$key] = $attrs[$attr];
             }
-        }
-        if (is_string($node['src'] ?? null)) {
-            $node['src'] = $this->edits->destination($node['src'], isset($node['key']) && !isset($node['$defined']));
         }
         // An editor image with no alt text is what `![](src)` parses to; the schema wants `alt` unless decorative.
         if (!isset($node['alt']) && ($node['decorative'] ?? null) !== true) {
