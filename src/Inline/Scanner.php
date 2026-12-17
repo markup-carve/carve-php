@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Inline;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\AttributeMemo;
 use MarkupCarve\Carve\Generated\Tables;
 use function strlen;
 
@@ -250,6 +251,8 @@ final class Scanner
 
     private ?LinkTail $tails = null;
 
+    private ?AttributeMemo $attributeMemo = null;
+
     /**
      * Whether a token that the finisher's attach step reads (an attribute block, a caption mark) was emitted.
      */
@@ -481,6 +484,11 @@ final class Scanner
         $this->hardBreaks = ($mode & self::HARD_BREAKS) !== 0;
         $this->caption = ($mode & self::CAPTION) !== 0;
         $this->cell = ($mode & self::CELL) !== 0;
+    }
+
+    private function attributeMemo(): AttributeMemo
+    {
+        return $this->attributeMemo ??= new AttributeMemo();
     }
 
     /**

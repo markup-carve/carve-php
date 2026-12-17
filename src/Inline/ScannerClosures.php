@@ -64,7 +64,7 @@ trait ScannerClosures
             if ($kind === self::F_EXTENSION) {
                 while (($this->t[$end] ?? '') === '{') {
                     $attrs = new Attrs();
-                    $after = AttributeParser::read($this->t, $end, $this->lineEnd($end), $attrs);
+                    $after = AttributeParser::read($this->t, $end, $this->lineEnd($end), $attrs, true, $this->attributeMemo());
                     if ($after <= $end || strspn($this->t, ' ', $end + 1, $after - $end - 2) !== $after - $end - 2) {
                         break;
                     }
@@ -159,7 +159,7 @@ trait ScannerClosures
         }
         if ($next === '{') {
             $attrs = new Attrs();
-            $end = AttributeParser::readRun($t, $i + 1, $this->lineEnd($i + 1), $attrs, true);
+            $end = AttributeParser::readRun($t, $i + 1, $this->lineEnd($i + 1), $attrs, true, $this->attributeMemo());
             if ($end > 0) {
                 $this->sourceIdRange($attrs);
 

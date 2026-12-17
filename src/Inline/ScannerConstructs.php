@@ -103,7 +103,7 @@ trait ScannerConstructs
         // An attribute block starts with a space, `}` or the first character of a part (C2-I-028).
         if (strspn($t, self::ATTR_STARTS, $i + 1, 1) === 1) {
             $attrs = new Attrs();
-            $end = AttributeParser::read($t, $i, $this->lineEnd($i), $attrs);
+            $end = AttributeParser::read($t, $i, $this->lineEnd($i), $attrs, true, $this->attributeMemo());
             if ($end > 0) {
                 $this->sourceIdRange($attrs);
                 $this->attaches = true;

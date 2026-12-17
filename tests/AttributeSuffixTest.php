@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test;
+
+use MarkupCarve\Carve\AttributeMemo;
+use MarkupCarve\Carve\AttributeParser;
+use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+final class AttributeSuffixTest extends TestCase
+{
+    public function testIncompleteAssignmentsRemainLiteral(): void
+    {
+        foreach ([2, 4096] as $n) {
+            $input = str_repeat('{a=x', $n) . str_repeat(' b', $n) . '!';
+            self::assertSame('<p>' . $input . '</p>', Carve::render($input));
+        }
+        self::assertSame('<p><span a="x{b=y" c="">x</span></p>', Carve::render('[x]{a=x{b=y c}'));
+        self::assertSame('<p>{a=x{b=y c! <span a="z">x</span></p>', Carve::render('{a=x{b=y c! [x]{a=z}'));
+    }
+
+    public function testLintChecksTheSameCandidatesInsideStrongText(): void
+    {
+        $text = '*p ' . str_repeat('{a=x', 1024) . str_repeat(' b', 1024) . '! end*';
+        self::assertSame([], Carve::lint($text));
+    }
+
+    public function testFailureAppliesToNestedBareValuesOnly(): void
+    {
+        $text = '{a=x{b=y k="a{c=z}" d=v{e=w bare!';
+        $end = strlen($text);
+        $memo = new AttributeMemo();
+        $attrs = new Attrs();
+        self::assertSame(AttributeParser::FAILED, AttributeParser::read($text, 0, $end, $attrs, true, $memo));
+        self::assertTrue($attrs->isEmpty());
+        self::assertSame(AttributeParser::FAILED, $memo->failure(7, $end));
+        self::assertSame(AttributeParser::FAILED, $memo->failure((int)strpos($text, 'w'), $end));
+        self::assertNull($memo->failure((int)strpos($text, 'z'), $end));
+        self::assertSame(18, AttributeParser::read($text, 13, $end, $attrs, true, $memo));
+    }
+
+    public function testRunOutAndSuccessRespectTheReadLimit(): void
+    {
+        $text = '{a=x{b=y c}';
+        $memo = new AttributeMemo();
+        $attrs = new Attrs();
+        self::assertSame(AttributeParser::RAN_OUT, AttributeParser::readRun($text, 0, 10, $attrs, true, $memo));
+        self::assertSame(AttributeParser::RAN_OUT, AttributeParser::read($text, 4, 10, $attrs, true, $memo));
+        self::assertSame(11, AttributeParser::read($text, 0, 11, $attrs, true, $memo));
+        self::assertSame(11, AttributeParser::read($text, 4, 11, $attrs, true, $memo));
+    }
+}

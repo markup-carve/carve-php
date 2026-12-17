@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\AttributeMemo;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
@@ -336,12 +337,13 @@ final class NodeRulesB
      */
     private static function textOpeners(string $path, array $range, int $scope, array &$scan, string $source): void
     {
+        $memo = new AttributeMemo();
         for ($at = $range[0]; $at + 1 < $range[1]; $at++) {
             if ($source[$at] !== '{' || self::escaped($source, $at)) {
                 continue;
             }
             // C2-I-043: a valid attribute block at a brace comes before a braced opener.
-            $block = self::attributeBlockEnd($source, $at, $range[1]);
+            $block = self::attributeBlockEnd($source, $at, $range[1], $memo);
             if ($block >= 0) {
                 $at = $block - 1;
 
@@ -369,11 +371,12 @@ final class NodeRulesB
     private static function textContent(array $range, int $scope, array &$scan, string $source): void
     {
         [$from, $end] = $range;
+        $memo = new AttributeMemo();
         for ($at = $from; $at < $end; $at++) {
             if ($source[$at] !== '{' || self::escaped($source, $at)) {
                 continue;
             }
-            $after = self::attributeBlockEnd($source, $at, $end);
+            $after = self::attributeBlockEnd($source, $at, $end, $memo);
             if ($after < 0) {
                 continue;
             }
@@ -394,12 +397,13 @@ final class NodeRulesB
      * @param string $source
      * @param int $at
      * @param int $end
+     * @param \MarkupCarve\Carve\AttributeMemo $memo
      *
      * @return int
      */
-    private static function attributeBlockEnd(string $source, int $at, int $end): int
+    private static function attributeBlockEnd(string $source, int $at, int $end, AttributeMemo $memo): int
     {
-        $after = AttributeParser::read($source, $at, $end, new Attrs(), false);
+        $after = AttributeParser::read($source, $at, $end, new Attrs(), false, $memo);
 
         return $after > 0 ? $after : -1;
     }
