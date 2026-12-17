@@ -95,6 +95,9 @@ final class ProseMirrorToCarve
         'link' => ['href'],
         'carveAdmonition' => ['kind'],
         'carveMath' => ['value', 'display'],
+        'carveComment' => ['value'],
+        'carveRawBlock' => ['value'],
+        'carveFrontmatter' => ['value'],
         'carveFootnoteRef' => ['key'],
         'mention' => ['mentionSuggestionChar'],
         'carveMention' => ['mentionSuggestionChar'],
@@ -254,6 +257,7 @@ final class ProseMirrorToCarve
         }
 
         $out += [
+            Kit::MEDIA => 'paragraph',
             'codeBlock' => 'code_block',
             'horizontalRule' => 'thematic_break',
             'bulletList' => 'list',

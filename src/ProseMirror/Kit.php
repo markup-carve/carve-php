@@ -122,6 +122,13 @@ final class Kit
     ];
 
     /**
+     * The paragraph of a figure that holds its image or display formula.
+     *
+     * @var string
+     */
+    public const MEDIA = 'carveMedia';
+
+    /**
      * Blocks whose `value` is their editable text.
      *
      * @var array<string, string>

@@ -317,7 +317,7 @@ trait ProseMirrorToCarveBlocks
         }
         $code = array_search($type, Kit::CODE_BLOCKS, true);
         if ($code !== false) {
-            return $this->comments->codeLike($pm, $code, $this->textOf($pm));
+            return $this->comments->codeLike($pm, $code, $this->sourceOf($pm));
         }
 
         return match ($type) {
@@ -442,7 +442,7 @@ trait ProseMirrorToCarveBlocks
      */
     private function textblocks(): array
     {
-        return $this->textblocks ??= Kit::inverse(Kit::TEXTBLOCKS);
+        return $this->textblocks ??= Kit::inverse(Kit::TEXTBLOCKS) + [Kit::MEDIA => ['paragraph', []]];
     }
 
     /**
@@ -511,6 +511,19 @@ trait ProseMirrorToCarveBlocks
         }
 
         return $node;
+    }
+
+    /**
+     * The text of a comment, raw block or frontmatter: its `value` attribute, or its content in JSON that keeps the
+     * text editable in place.
+     *
+     * @param array<string, mixed> $pm
+     */
+    private function sourceOf(array $pm): string
+    {
+        $value = Kit::map($pm['attrs'] ?? null)['value'] ?? null;
+
+        return is_string($value) ? $value : $this->textOf($pm);
     }
 
     /**

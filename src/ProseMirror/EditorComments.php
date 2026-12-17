@@ -76,10 +76,13 @@ final class EditorComments
             $node['$whole'] = true;
         } elseif (str_contains($value, "\n")) {
             $node['form'] = 'block';
-        } elseif ($this->line($node)) {
-            $value = rtrim($value, " \t");
-            if (($carve['$placed'] ?? false) === true) {
-                $node['$whole'] = true;
+        } else {
+            $node += ['form' => 'line'];
+            if ($this->line($node)) {
+                $value = rtrim($value, " \t");
+                if (($carve['$placed'] ?? false) === true) {
+                    $node['$whole'] = true;
+                }
             }
         }
         $node['value'] = $value;

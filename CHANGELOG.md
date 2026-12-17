@@ -12,6 +12,8 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 ### Fixes
 
 - `ProseMirrorToCarve` writes the documents ordinary Tiptap edits produce, as the JavaScript kit does. A quote around a footnote, an emptied heading, code over a quoted word or a space at the start of a paragraph used to throw `CarveWriteError`.
+- `ProseMirrorToCarve` reads the text of comments, raw blocks and frontmatter from the node's `value` attribute as well, and a figure's image line as `carveMedia`. A coming version of the Tiptap kit saves them that way; without this the text was dropped and the figure refused.
+- A new comment without a `form` saves as a line comment instead of throwing `CarveWriteError`.
 - Text joined behind a line comment stays visible instead of becoming part of the comment.
 - A space typed at the edge of a table cell no longer turns the table into a CSV data table. A table written as CSV or TSV keeps it, and stays CSV or TSV after an edit.
 - A table cell that spans rows past the header, or rows and columns at once, leaves empty cells below it. The cells beside it used to move one column to the left.
