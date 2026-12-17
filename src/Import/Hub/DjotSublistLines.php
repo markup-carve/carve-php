@@ -177,9 +177,8 @@ final class DjotSublistLines
         $this->sublist = $inner;
         $this->sublistOpen = true;
         $this->paragraph = $this->opensParagraph($content);
-        $this->lazy = $this->paragraph;
-        // Track the source marker column, including task boxes and padding, before moving lines for the library.
-        $this->edge = strlen($line) - strlen($content);
+        $this->lazy = $inner['content'] !== '';
+        $this->edge = $indent + ($item['type'] === ListBlock::TYPE_ORDERED ? strlen(ltrim($line, " \t")) - strlen($content) : 2);
         $this->column = $indent + ($item['type'] === ListBlock::TYPE_ORDERED ? strlen(ltrim($line, " \t")) - strlen($content) : 2);
 
         return true;

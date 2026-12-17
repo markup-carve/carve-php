@@ -17,4 +17,20 @@ final class DjotLazyFence7517Test extends TestCase
 
         $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
+
+    public function testReplacementListKeepsItsOwnParagraph(): void
+    {
+        $input = "- [ ] - a\n   1. text\n      ~~~\nlazy\n";
+        $expected = "- [ ] - a\n\n  . text\n    ~~~\n    lazy\n";
+
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
+
+    public function testAttributeBlockDoesNotStartAParagraph(): void
+    {
+        $input = "- - ~~~\n  {.red\n    }\n  ~~~\nlazy\n";
+        $expected = "- - ```\n    ```\n\n  {.red}\n  ```\n  ```\n\nlazy\n";
+
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
 }

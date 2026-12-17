@@ -59,6 +59,8 @@ final class DjotListTip
      */
     private bool $endedFence = false;
 
+    private ?DjotOpenBlock $paragraphAfterCode = null;
+
     public function __construct(private DjotListParser $lists, private FencedBlockParser $fences)
     {
     }
@@ -66,6 +68,7 @@ final class DjotListTip
     public function reset(): void
     {
         $this->open = [];
+        $this->paragraphAfterCode = null;
         $this->endedFence = false;
     }
 
@@ -90,6 +93,7 @@ final class DjotListTip
         if ($last !== null && $last->kind === DjotOpenBlock::CODE) {
             return $this->listOpen();
         }
+        $previous = end($this->open) ?: null;
         $started = !$blank && ($last === null || in_array($last->kind, self::HOLDERS, true)) && $this->openStarts($line);
         $tip = end($this->open);
         $lazy = !$blank && !$started && $this->matched < count($this->open) - 1
@@ -102,10 +106,31 @@ final class DjotListTip
         $kind = $tip === false ? DjotOpenBlock::ITEM : $tip->kind;
         $text = ltrim(substr($line, $this->at), " \t");
         if ($text !== '' && $kind !== DjotOpenBlock::LIST && in_array($kind, self::HOLDERS, true)) {
-            $this->open[] = new DjotOpenBlock(DjotOpenBlock::PARAGRAPH);
+            $this->openParagraph($text, $started ? null : $previous);
         }
 
         return $this->listOpen();
+    }
+
+    private function openParagraph(string $text, ?DjotOpenBlock $previous): void
+    {
+        $paragraph = new DjotOpenBlock(DjotOpenBlock::PARAGRAPH);
+        $this->open[] = $paragraph;
+        // Attributes and definitions can occupy the same position without starting paragraph text.
+        if (
+            $previous?->kind === DjotOpenBlock::CODE
+            && !DjotAttributeOpener::opens($text) && preg_match('/\A\[[^]]+\]:/', $text) !== 1
+        ) {
+            $this->paragraphAfterCode = $paragraph;
+        }
+    }
+
+    /**
+     * A paragraph opened as the code container ended owns later fence-looking lines as inline text.
+     */
+    public function continuesParagraphAfterCode(): bool
+    {
+        return $this->lazy && end($this->open) === $this->paragraphAfterCode;
     }
 
     /**
