@@ -48,6 +48,7 @@ final class WriteSession
     use WriteGroupReadback;
     use WriteCandidateAndSourceRules;
     use WriteLossAudit;
+    use WriteInterruptedInline;
     use WriteTextFieldShape;
     use WriteWrappedLinkTicks;
     use WriteStructuralRecovery;

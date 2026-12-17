@@ -295,33 +295,37 @@ trait WriteLossAudit
      */
     private function withUnreadLosses(WriteResult $written, Node $tree, ?Layout $layout, array $options): WriteResult
     {
-        // The loss paths, true for a lost node, and every loss path with its ancestors.
-        $lost = [];
-        $below = [];
         $structure = false;
         $multilineCode = false;
         foreach ($written->diagnostics as $entry) {
             if ($entry->code->value === 'writer-refused') {
                 return $written;
             }
-            $at = (string)$entry->path;
             $structure = $structure || $entry->code->value === 'structure-unspellable';
-            if ($entry->code->value === 'field-unspellable' && str_ends_with($at, '/value')) {
-                $node = $this->nodeAt($tree, substr($at, 0, -6));
-                $value = $this->nodeRead->string($node, 'value');
-                $multilineCode = $multilineCode || ($this->nodeRead->is($node, NodeType::Code) && is_string($value)
-                    && str_contains($value, "\n"));
+            $multilineCode = $multilineCode || $this->multilineWarning($tree, $entry);
+        }
+        if ((!$structure && !$multilineCode) || !$this->comparableShape($tree)) {
+            return $written;
+        }
+        $read = $this->compare->withForms($this->compare->unpositioned($written->source, $options));
+        if ($multilineCode || (str_contains($written->source, '`') && str_contains($written->source, "\n"))) {
+            $written = $this->reconcileMultilineCode($written, $tree, $read);
+            $structure = in_array('structure-unspellable', $written->codes(), true);
+            if ($written->diagnostics === []) {
+                return $written;
             }
+        }
+        // The loss paths, true for a lost node, and every loss path with its ancestors.
+        $lost = [];
+        $below = [];
+        foreach ($written->diagnostics as $entry) {
+            $at = (string)$entry->path;
             $lost[$at] = ($lost[$at] ?? false) || $entry->code->value === 'structure-unspellable';
             for (; $at !== '' && !isset($below[$at]); $at = substr($at, 0, (int)strrpos($at, '/'))) {
                 $below[$at] = true;
             }
             $below[''] = true;
         }
-        if ((!$structure && !$multilineCode) || !$this->comparableShape($tree)) {
-            return $written;
-        }
-        $read = $this->compare->withForms($this->compare->unpositioned($written->source, $options));
         $w = new State($this->facts(null), false, false, $this->text, $this->compare);
         $expected = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options));
         $this->unreadBlocks($expected, $read, '', $lost, $below, $w, !$structure);
