@@ -50,9 +50,10 @@ final class Lpfix4ParityTest extends TestCase
     #[DataProvider('cases')]
     public function testLintParity(string $source, string $rule, array $expected): void
     {
+        $style = Opts::of(['rules' => ['list-item-block-overindented' => 'on'], 'upgrade' => true]);
         $actual = array_values(array_map(
             static fn ($d): array => [$d->code->value, $d->range?->startOffset, $d->range?->endOffset],
-            array_filter(Carve::lint($source, Opts::of(['upgrade' => true])), static fn ($d): bool => $d->code->value === $rule),
+            array_filter(Carve::lint($source, $style), static fn ($d): bool => $d->code->value === $rule),
         ));
         self::assertSame($expected, $actual);
     }

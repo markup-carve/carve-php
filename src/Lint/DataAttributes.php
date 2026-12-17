@@ -9,7 +9,6 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableBody;
-use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableFoot;
 use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
@@ -18,7 +17,9 @@ use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Resolve\TypedTableGrid;
 use stdClass;
+use WeakMap;
 
 /**
  * The attribute records of the lint model (C2-W-148): each part of an attribute block that a node took, with the facts
@@ -462,50 +463,39 @@ final class DataAttributes
     }
 
     /**
-     * C2-B-213: the columns where `aligns` or `valigns` and a mark of the first head row set the same axis.
+     * Compare the last head mark on each axis at the grid column where the cell starts.
      *
      * @return array{0: string, 1: string}
      */
     private static function overlaps(Table $table): array
     {
-        $first = self::firstHeadRow($table);
-        $align = [];
-        $valign = [];
-        if ($first !== null) {
-            foreach ($table->columns as $at => $column) {
-                $cell = $first->children[$at] ?? null;
-                if (!$cell instanceof TableCell) {
+        $horizontal = [];
+        $vertical = [];
+        $seen = new WeakMap();
+        foreach ((new TypedTableGrid())->expand($table) as $row) {
+            if (!$row->group instanceof TableHead) {
+                continue;
+            }
+            foreach ($row->cells as $at => $cell) {
+                if ($cell === null || isset($seen[$cell]) || $cell->span !== null) {
                     continue;
                 }
-                if ($column->align !== null && $cell->align !== null) {
-                    $align[] = $at + 1;
-                } elseif ($column->valign !== null && $cell->valign !== null) {
-                    $valign[] = $at + 1;
-                }
+                $seen[$cell] = true;
+                $horizontal[$at] = $cell->align ?? $horizontal[$at] ?? null;
+                $vertical[$at] = $cell->valign ?? $vertical[$at] ?? null;
+            }
+        }
+        $align = [];
+        $valign = [];
+        foreach ($table->columns as $at => $column) {
+            if ($column->align !== null && isset($horizontal[$at]) && $horizontal[$at] !== $column->align) {
+                $align[] = $at + 1;
+            } elseif ($column->valign !== null && isset($vertical[$at]) && $vertical[$at] !== $column->valign) {
+                $valign[] = $at + 1;
             }
         }
 
         return [implode(' ', $align), implode(' ', $valign)];
-    }
-
-    /**
-     * The first row of the first head group of a table.
-     */
-    private static function firstHeadRow(Table $table): ?TableRow
-    {
-        foreach ($table->children as $group) {
-            if ($group instanceof TableHead) {
-                foreach ($group->children as $row) {
-                    if ($row instanceof TableRow) {
-                        return $row;
-                    }
-                }
-
-                return null;
-            }
-        }
-
-        return null;
     }
 
     /**

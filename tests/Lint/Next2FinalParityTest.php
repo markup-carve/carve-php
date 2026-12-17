@@ -40,7 +40,7 @@ final class Next2FinalParityTest extends TestCase
     {
         self::assertSame($expected, array_map(static fn ($d): string => $d->code->value, Carve::lint(
             $source,
-            Opts::of(['upgrade' => true]),
+            Opts::of(['rules' => ['block-opener-overindented' => 'on'], 'upgrade' => true]),
         )));
     }
 }

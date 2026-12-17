@@ -13,6 +13,8 @@ use stdClass;
  */
 final class InlineRecord extends stdClass
 {
+    public bool $glob_slash = false;
+
     public bool $has_attrs = false;
 
     public mixed $node = null;

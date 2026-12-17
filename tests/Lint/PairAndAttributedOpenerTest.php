@@ -57,7 +57,7 @@ final class PairAndAttributedOpenerTest extends TestCase
             putenv($mode === 'data' ? 'CARVE_LINT_RULES=data' : 'CARVE_LINT_RULES');
             try {
                 $findings = array_values(array_filter(
-                    Carve::lint($source, Opts::of($options)),
+                    Carve::lint($source, Opts::of($options + ['rules' => ['block-opener-overindented' => 'on']])),
                     static fn ($finding): bool => $finding->code->value === $rule,
                 ));
                 self::assertSame($reported, $findings !== [], $mode . ': ' . $family . ': ' . $source);

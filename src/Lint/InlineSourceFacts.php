@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
@@ -18,6 +19,32 @@ final class InlineSourceFacts
 {
     public function __construct(private Context $context)
     {
+    }
+
+    public function globSlash(Node $node): bool
+    {
+        $pending = Support::kids($node);
+        while ($pending !== []) {
+            $child = array_pop($pending);
+            if (isset(self::OPAQUE[$child->type()->value])) {
+                continue;
+            }
+            if ($child instanceof Text && str_contains($child->value, '/')) {
+                return true;
+            }
+            $pos = Support::pos($child);
+            if (
+                $child->type() === NodeType::Emphasis && $pos !== null
+                && ($this->context->source[$pos->startOffset] ?? '') === '/'
+            ) {
+                return true;
+            }
+            foreach (Support::kids($child) as $nested) {
+                $pending[] = $nested;
+            }
+        }
+
+        return false;
     }
 
     public function hasInvalidBlock(): bool

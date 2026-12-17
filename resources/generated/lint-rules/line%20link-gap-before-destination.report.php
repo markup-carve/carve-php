@@ -13,13 +13,13 @@ return function (): array {
     $functions['f47f84805dad6fe6'] = function (stdClass $record) : mixed {
         return $this->field('text', $record);
     };
-    $functions['26b55cfa82069780'] = function (stdClass $record) : bool {
+    $functions['c7fc8287c03a221e'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['dest'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['dest'][1] ?? null) - self::integer($record->start ?? null)), true);
         if (!is_string($a)) {
             return false;
         }
-        $pattern ??= self::pattern('[^)\\s]', '');
+        $pattern ??= self::pattern('^(?:\\s*(?:[A-Za-z][A-Za-z0-9+.\\-]*:|#)|[^/]*/)', '');
         if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
             return false;
         }
@@ -63,11 +63,11 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['e11f5bc06b7711f8'] = function (stdClass $record) : mixed {
+    $functions['31c9d8e2bb2eeeca'] = function (stdClass $record) : mixed {
         if (self::truthy(self::compareValue('ge', $this->groups['link'][0] ?? null, 0)) === false) {
             return false;
         }
-        if (self::truthy($this->generatedRuleCache['line link-gap-before-destination']['26b55cfa82069780']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['line link-gap-before-destination']['c7fc8287c03a221e']($record)) === false) {
             return false;
         }
         return true;

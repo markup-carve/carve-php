@@ -1349,7 +1349,7 @@ final class DataRules
         if ($field === 'opener_text') {
             return $record->opener_start ?? 0;
         }
-        if ($field === 'text' || $field === 'attribute_scan_text') {
+        if ($field === 'text' || $field === 'template_text' || $field === 'attribute_scan_text') {
             return $record->start ?? 0;
         }
         if (isset($expr['text_from'])) {

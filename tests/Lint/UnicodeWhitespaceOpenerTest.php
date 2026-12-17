@@ -44,7 +44,7 @@ final class UnicodeWhitespaceOpenerTest extends TestCase
     #[DataProvider('spaces')]
     public function testUnclosedEmphasisAfterUnicodeWhitespace(string $space, int $offset): void
     {
-        $source = "\\[a]: {$space}/u\n\n[a][]";
+        $source = "\\[a]: {$space}/u more\n\n[a][]";
         $findings = array_values(array_filter(
             Carve::lint($source),
             static fn ($finding): bool => $finding->code->value === 'unclosed-inline-emphasis',
