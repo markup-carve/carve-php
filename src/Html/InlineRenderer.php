@@ -640,16 +640,9 @@ final class InlineRenderer
         if ($attrs !== null) {
             $rest = clone $attrs;
             foreach ($this->o->semanticKeys as [$key, $target]) {
-                $value = null;
-                foreach ($rest->pairs as [$name, $candidate]) {
-                    if ($name === $key) {
-                        $value = $candidate;
-
-                        break;
-                    }
-                }
+                $value = $rest->exact($key);
                 if ($value !== null) {
-                    $rest->remove($key);
+                    $rest->removeExact($key);
                     $layers[] = [$key, $target, $value];
                 }
             }

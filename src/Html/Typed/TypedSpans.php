@@ -76,7 +76,7 @@ final class TypedSpans
             foreach ($this->o->semanticKeys as [$key, $target]) {
                 $value = $rest->exact($key);
                 if ($value !== null) {
-                    $rest->remove($key);
+                    $rest->removeExact($key);
                     $layers[] = [$key, $target, $value];
                 }
             }
