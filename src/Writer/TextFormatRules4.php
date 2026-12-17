@@ -538,13 +538,14 @@ trait TextFormatRules4
      */
     protected function caretLineMark(string $line, Context $c): ?int
     {
-        if ($c->inCaption || $line[0] !== '^') {
+        if ($line[0] !== '^') {
             return null;
         }
-        if (
-            ($line[1] ?? '') === ' ' && ($c->beforeHardBreak || trim(substr($line, 2), " \t") !== '')
-            && !$this->onlyLineCommentBehind($c)
-        ) {
+        $content = trim(substr($line, 2), " \t");
+        if ($c->inCaption && $c->beforeHardBreak && ($content === '' || $content === '\\')) {
+            return null;
+        }
+        if (($line[1] ?? '') === ' ' && ($c->beforeHardBreak || $content !== '') && !$this->onlyLineCommentBehind($c)) {
             $c->caretLine = true;
 
             return 0;

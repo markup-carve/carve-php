@@ -265,23 +265,25 @@ trait PassesRules1
     private static function caretLineEscapes(array $group): array
     {
         $found = [];
-        $stack = $group;
-        while (($node = array_pop($stack)) !== null) {
-            // Lint excludes the whole attached caption, including continuation lines.
-            if ($node->kind === NodeType::Caption) {
-                continue;
-            }
-            // Headings and terms start behind a marker. Only their continuation lines are eligible.
+        $stack = [];
+        foreach ($group as $node) {
+            $stack[] = [$node, false];
+        }
+        while (($entry = array_pop($stack)) !== null) {
+            [$node, $inCaption] = $entry;
+            // A term's first line starts behind its marker; its later lines read like paragraph text (C2-B-069).
+            // A caption line starts behind its `^` marker.
             if ($node->kind === NodeType::Paragraph) {
-                self::scanCaretLines($node->children(), true, $found);
+                self::scanCaretLines($node->children(), !$inCaption, $found, $inCaption);
             } elseif ($node->kind === NodeType::DefinitionTerm || $node->kind === NodeType::Heading) {
                 self::scanCaretLines($node->children(), false, $found);
             } elseif ($node->kind === NodeType::Line) {
                 self::testCaretLine($node->children(), 0, $found);
             }
+            $below = $inCaption || $node->kind === NodeType::Caption;
             foreach ($node->slotLists() as $children) {
                 foreach ($children as $child) {
-                    $stack[] = $child;
+                    $stack[] = [$child, $below];
                 }
             }
         }
@@ -293,8 +295,9 @@ trait PassesRules1
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param bool $lineStart
      * @param array<int, \MarkupCarve\Carve\Writer\Check\Node> $found
+     * @param bool $inCaption
      */
-    private static function scanCaretLines(array $nodes, bool $lineStart, array &$found): void
+    private static function scanCaretLines(array $nodes, bool $lineStart, array &$found, bool $inCaption = false): void
     {
         $start = $lineStart;
         foreach ($nodes as $at => $node) {
@@ -305,7 +308,7 @@ trait PassesRules1
             }
             if ($node->kind === NodeType::Text) {
                 if ($start) {
-                    self::testCaretLine($nodes, $at, $found);
+                    self::testCaretLine($nodes, $at, $found, $inCaption);
                 }
                 if (($node->value ?? '') !== '') {
                     $start = false;
@@ -315,7 +318,7 @@ trait PassesRules1
             }
             // Any other node writes a mark or a body first; a break inside it starts a line of the same paragraph.
             if ($node->hasSlot('children')) {
-                self::scanCaretLines($node->children(), false, $found);
+                self::scanCaretLines($node->children(), false, $found, $inCaption);
             }
             $start = false;
         }
@@ -325,8 +328,9 @@ trait PassesRules1
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      * @param int $at
      * @param array<int, \MarkupCarve\Carve\Writer\Check\Node> $found
+     * @param bool $inCaption
      */
-    private static function testCaretLine(array $nodes, int $at, array &$found): void
+    private static function testCaretLine(array $nodes, int $at, array &$found, bool $inCaption = false): void
     {
         $node = $nodes[$at] ?? null;
         if ($node === null || $node->kind !== NodeType::Text) {
@@ -334,9 +338,10 @@ trait PassesRules1
         }
         $value = $node->value ?? '';
         $line = preg_match('/^\^ [ \t]*[^ \t]/', $value) === 1;
-        // A hard break writes a backslash on this line. Lint strips line comments before testing it.
+        // The rule reads a line without its line comment, so a comment alone behind the caret is no content.
         $next = $nodes[$at + 1] ?? null;
         $behind = $next !== null && $next->kind !== NodeType::SoftBreak
+            && !($inCaption && $next->kind === NodeType::HardBreak)
             && !($next->kind === NodeType::Comment && $next->field('form') === 'line');
         if ($line || (preg_match('/^\^ [ \t]*$/', $value) === 1 && $behind)) {
             $found[spl_object_id($node)] = $node;
