@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
-use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
@@ -71,10 +70,6 @@ trait ImageParagraphHtml
             return false;
         }
         $kids = $node->children ?? [];
-        // Preserve the profile fallback of a degraded block image (C2-H-020, C2-H-165).
-        if (($node->f['role'] ?? null) === ParagraphRole::Image->value) {
-            return preg_match('/^(?:\s|<img\b[^>]*>|<!--.*?-->)*$/s', $this->inline->inlines($kids, 1)) !== 1;
-        }
         if ($this->state->comments) {
             $kids = InlineRenderer::dropCommentLineBreaks($kids, false, $this->profile);
         }
