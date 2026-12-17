@@ -346,11 +346,11 @@ final class NodeRead
     }
 
     /**
-     * @return array<int, \MarkupCarve\Carve\Ast\Node>
+     * @return list<\MarkupCarve\Carve\Ast\Node>
      */
     public function leafChildren(Node $leaf): array
     {
-        $children = $this->childList($leaf);
+        $children = array_values($this->childList($leaf));
         $end = $this->leafEnd($children);
 
         return $end === count($children) ? $children : array_slice($children, 0, $end);
@@ -360,7 +360,7 @@ final class NodeRead
      * C2-W-151: a blank run after a final break vanishes before spelling and comparison.
      * A run of only empty nodes still needs its C2-W-117 loss diagnostic.
      *
-     * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param list<\MarkupCarve\Carve\Ast\Node> $children
      */
     public function leafEnd(array $children): int
     {

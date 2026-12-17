@@ -298,8 +298,8 @@ trait InlineRules5
 
         return match ($type) {
             NodeType::SoftBreak => "\n",
-            // C2-W-080: a bare newline would trim text blanks. endContent supplies a terminal backslash.
-            NodeType::HardBreak => $c->bareBreaks && !$c->lineStart && ($next === -1 || !in_array($c->last, [9, 32], true)) ? "\n" : "\\\n",
+            // C2-W-080: a bare newline would trim text blanks.
+            NodeType::HardBreak => $c->bareBreaks && !$c->lineStart && !in_array($c->last, [9, 32], true) ? "\n" : "\\\n",
             NodeType::FootnoteRef => $this->footnoteRef($this->read->str($node, 'key'), $path, $c),
             NodeType::Symbol => $this->sigil(NodeType::Symbol, $path, $next, ':' . ($this->read->str($node, 'name')) . ':'),
             NodeType::Tag => $this->sigil(NodeType::Tag, $path, $next, '#' . ($this->read->str($node, 'name'))),

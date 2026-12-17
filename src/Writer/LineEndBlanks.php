@@ -297,7 +297,7 @@ final class LineEndBlanks
     {
         $next = null;
         $dropped = [];
-        $end = $atLineEnd ? $this->read->leafEnd($nodes) : count($nodes);
+        $end = $atLineEnd ? $this->read->leafEnd(array_values($nodes)) : count($nodes);
         for ($i = count($nodes) - 1; $i >= $end; $i--) {
             unset($nodes[$i]);
             $dropped[] = $i;
