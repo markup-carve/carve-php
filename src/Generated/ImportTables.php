@@ -167,6 +167,7 @@ final class ImportTables
         'data-carve-div' => true,
         'data-carve-explicit-id' => true,
         'data-carve-footnote-label' => true,
+        'data-carve-frontmatter' => true,
         'data-carve-generated-id' => true,
         'data-carve-inline-footnote' => true,
         'data-carve-label' => true,

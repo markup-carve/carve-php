@@ -24,7 +24,7 @@ return function (): array {
 
         return $found;
     };
-    $functions['33eac19a1e238ccb'] = function (stdClass $record) : mixed {
+    $functions['33eac19a1e238ccb'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {

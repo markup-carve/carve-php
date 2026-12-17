@@ -51,7 +51,7 @@ return function (): array {
   ),
 ), $record);
     };
-    $functions['3de443dc5cc39dfe'] = function (stdClass $record) : mixed {
+    $functions['3de443dc5cc39dfe'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), 0, (self::integer($this->groups['o'][0] ?? null) - self::integer($record->start ?? null)), true);
         if (!is_string($a)) {

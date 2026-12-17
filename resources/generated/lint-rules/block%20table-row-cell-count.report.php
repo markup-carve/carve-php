@@ -341,7 +341,7 @@ return function (): array {
     $functions['13af0cbd5130fa68'] = function (stdClass $record) : mixed {
         return $record->end ?? null;
     };
-    $functions['a9ed8f8b04ff1d46'] = function (stdClass $record) : mixed {
+    $functions['a9ed8f8b04ff1d46'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->simpleRelatedField($record, 'last_line', 'body');
         if (!is_string($a)) {

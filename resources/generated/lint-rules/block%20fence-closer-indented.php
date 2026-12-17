@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['7d62a78bf45efd1d'] = function (stdClass $record) : mixed {
+    $functions['7d62a78bf45efd1d'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('last_line.text', $record);
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['8f8e07674528b317'] = function (stdClass $record) : mixed {
+    $functions['8f8e07674528b317'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->simpleRelatedField($record, 'last_line', 'body');
         if (!is_string($a)) {
@@ -40,7 +40,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['c70fb7607ec35642'] = function (stdClass $record) : mixed {
+    $functions['c70fb7607ec35642'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = self::sliceValue($this->field('line.text', $record), 0, $this->variable('at', $record), true);
         if (!is_string($a)) {
@@ -112,7 +112,7 @@ return function (): array {
         }
         return true;
     };
-    $functions['e0966921a1b2f93c'] = function (stdClass $record) : mixed {
+    $functions['e0966921a1b2f93c'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('line.text', $record);
         if (!is_string($a)) {

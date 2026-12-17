@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['e56c63fa9e8d01f0'] = function (stdClass $record) : mixed {
+    $functions['e56c63fa9e8d01f0'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->simpleRelatedField($record, 'prev', 'raw_body');
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['4e99bd0d7e675bae'] = function (stdClass $record) : mixed {
+    $functions['4e99bd0d7e675bae'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = self::sliceValue($this->field('prev.text', $record), 0, (self::integer($this->simpleRelatedField($record, 'prev', 'body_start')) - self::integer($this->simpleRelatedField($record, 'prev', 'start'))), true);
         if (!is_string($a)) {
@@ -61,7 +61,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['eef6c5427b369451'] = function (stdClass $record) : mixed {
+    $functions['eef6c5427b369451'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {

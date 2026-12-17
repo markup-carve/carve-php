@@ -58,7 +58,7 @@ return function (): array {
   ),
 ), $record, 'attribute_line');
     };
-    $functions['c36883c67e1dbac1'] = function (stdClass $record) : mixed {
+    $functions['c36883c67e1dbac1'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['block'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['block'][1] ?? null) - self::integer($record->start ?? null)), true);
         if (!is_string($a)) {
@@ -376,7 +376,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['ac0c04801cd5a30c'] = function (stdClass $record) : mixed {
+    $functions['ac0c04801cd5a30c'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = (self::truthy(self::compareValue('ge', $this->generatedRuleCache['line inline-attribute-as-text']['cb315f3340abb8a0']($record), $record->start ?? null)) ? self::sliceValue($this->field('text', $record), (self::integer($this->generatedRuleCache['line inline-attribute-as-text']['cb315f3340abb8a0']($record)) - self::integer($record->start ?? null)), (self::integer($this->groups['block'][0] ?? null) - self::integer($record->start ?? null)), true) : self::sliceValue($this->field('text', $record), 0, (self::integer($this->groups['block'][0] ?? null) - self::integer($record->start ?? null)), true));
         if (!is_string($a)) {
@@ -750,7 +750,7 @@ return function (): array {
         }
         return true;
     };
-    $functions['300ba00da7b6df89'] = function (stdClass $record) : mixed {
+    $functions['300ba00da7b6df89'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = self::sliceValue($record->attribute_scan_text ?? null, (self::integer($this->groups['block'][0] ?? null) - self::integer($record->start ?? null)), null, false);
         if (!is_string($a)) {
@@ -785,7 +785,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['a6eeea384d86417f'] = function (stdClass $record) : mixed {
+    $functions['a6eeea384d86417f'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = self::sliceValue($record->raw_body ?? null, (self::integer($this->groups['block'][0] ?? null) - self::integer($record->body_start ?? null)), null, false);
         if (!is_string($a)) {

@@ -33,7 +33,7 @@ return function (): array {
         $sum += self::integer(self::lengthValue($record->raw_body ?? null));
         return $sum;
     };
-    $functions['b0107a7a64852248'] = function (stdClass $record) : mixed {
+    $functions['b0107a7a64852248'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->raw_body ?? null;
         if (!is_string($a)) {

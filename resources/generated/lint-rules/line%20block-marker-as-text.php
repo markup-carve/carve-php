@@ -27,7 +27,7 @@ return function (): array {
         $start = $record->line->start ?? $record->start ?? 0;
         return rtrim(substr($line, $from - $start), " \t");
     };
-    $functions['86b355144ac99590'] = function (stdClass $record) : mixed {
+    $functions['86b355144ac99590'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {

@@ -15,7 +15,7 @@ return function (): array {
         $b = '`';
         return is_string($a) && str_starts_with($a, $b);
     };
-    $functions['4481470099584c65'] = function (stdClass $record) : mixed {
+    $functions['4481470099584c65'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('node.value', $record);
         if (!is_string($a)) {
@@ -30,7 +30,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['13c3d1a26e54be26'] = function (stdClass $record) : mixed {
+    $functions['13c3d1a26e54be26'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('node.value', $record);
         if (!is_string($a)) {
@@ -59,7 +59,7 @@ return function (): array {
         $b = ' ';
         return is_string($a) && str_starts_with($a, $b);
     };
-    $functions['0746e3c7de98a8ec'] = function (stdClass $record) : mixed {
+    $functions['0746e3c7de98a8ec'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('node.value', $record);
         if (!is_string($a)) {

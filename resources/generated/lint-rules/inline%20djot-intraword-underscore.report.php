@@ -24,7 +24,7 @@ return function (): array {
         $sum += self::integer(1);
         return $sum;
     };
-    $functions['4b1a7b896499bfb8'] = function (stdClass $record) : mixed {
+    $functions['4b1a7b896499bfb8'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['pair'][1] ?? null) - self::integer($record->start ?? null)), $this->generatedRuleCache['inline djot-intraword-underscore']['16521d962bbcf3f3']($record), true);
         if (!is_string($a)) {

@@ -21,7 +21,7 @@ return function (): array {
         $sum += self::integer(1);
         return $sum;
     };
-    $functions['a2d8e2a897a6d708'] = function (stdClass $record) : mixed {
+    $functions['a2d8e2a897a6d708'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {

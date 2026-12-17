@@ -29,7 +29,7 @@ return function (): array {
 
         return false;
     };
-    $functions['0fc1f0e30a638047'] = function (stdClass $record) : mixed {
+    $functions['0fc1f0e30a638047'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->simpleRelatedField($record, 'item', 'value');
         if (!is_string($a)) {

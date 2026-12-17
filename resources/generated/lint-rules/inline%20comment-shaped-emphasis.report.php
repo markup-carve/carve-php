@@ -16,13 +16,13 @@ return function (): array {
     $functions['13af0cbd5130fa68'] = function (stdClass $record) : mixed {
         return $record->end ?? null;
     };
-    $functions['c058c1ff52984f66'] = function (stdClass $record) : mixed {
+    $functions['36a558f792d0ff97'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
             return false;
         }
-        $pattern ??= self::pattern('^/\\*|\\*/$', '');
+        $pattern ??= self::pattern('^/\\*', '');
         if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
             return false;
         }
@@ -31,22 +31,40 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['562cb5ac03112400'] = function (stdClass $record) : mixed {
+    $functions['78145499db167071'] = function (stdClass $record) : bool {
+        static $pattern = null;
+        $a = $this->field('text', $record);
+        if (!is_string($a)) {
+            return false;
+        }
+        $pattern ??= self::pattern('\\*/$', '');
+        if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
+            return false;
+        }
+        $this->saveGroups($parts, $this->textBase(array (
+  'f' => 'text',
+), $record));
+        return true;
+    };
+    $functions['9b3364fa2e13afd3'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->type ?? null) === ('emphasis'))) === false) {
             return false;
         }
-        if (self::truthy($this->generatedRuleCache['inline comment-shaped-emphasis']['c058c1ff52984f66']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['inline comment-shaped-emphasis']['36a558f792d0ff97']($record)) === false) {
+            return false;
+        }
+        if (self::truthy($this->generatedRuleCache['inline comment-shaped-emphasis']['78145499db167071']($record)) === false) {
             return false;
         }
         return true;
     };
-    $functions['549ef98db4862677'] = function (stdClass $record) : mixed {
+    $functions['e2ac7fdf593c7128'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
             return false;
         }
-        $pattern ??= self::pattern('^\\*/|/\\*$', '');
+        $pattern ??= self::pattern('^\\*/', '');
         if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
             return false;
         }
@@ -55,11 +73,29 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['de300edcba32bf6a'] = function (stdClass $record) : mixed {
+    $functions['ec69b804bb87e956'] = function (stdClass $record) : bool {
+        static $pattern = null;
+        $a = $this->field('text', $record);
+        if (!is_string($a)) {
+            return false;
+        }
+        $pattern ??= self::pattern('/\\*$', '');
+        if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
+            return false;
+        }
+        $this->saveGroups($parts, $this->textBase(array (
+  'f' => 'text',
+), $record));
+        return true;
+    };
+    $functions['92e05aa4b222a142'] = function (stdClass $record) : mixed {
         if (self::truthy((($record->type ?? null) === ('strong'))) === false) {
             return false;
         }
-        if (self::truthy($this->generatedRuleCache['inline comment-shaped-emphasis']['549ef98db4862677']($record)) === false) {
+        if (self::truthy($this->generatedRuleCache['inline comment-shaped-emphasis']['e2ac7fdf593c7128']($record)) === false) {
+            return false;
+        }
+        if (self::truthy($this->generatedRuleCache['inline comment-shaped-emphasis']['ec69b804bb87e956']($record)) === false) {
             return false;
         }
         return true;

@@ -26,7 +26,7 @@ return function (): array {
 
         return false;
     };
-    $functions['0990a37267a08005'] = function (stdClass $record) : mixed {
+    $functions['0990a37267a08005'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {

@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['537219b390a9d45d'] = function (stdClass $record) : mixed {
+    $functions['537219b390a9d45d'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -31,7 +31,7 @@ return function (): array {
         $start = $record->line->start ?? $record->start ?? 0;
         return rtrim(substr($line, $from - $start), " \t");
     };
-    $functions['710e683098b621eb'] = function (stdClass $record) : mixed {
+    $functions['710e683098b621eb'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->generatedRuleCache['line deprecated-spaced-thematic-break']['ddc9644fc7ccf614']($record);
         if (!is_string($a)) {
@@ -49,7 +49,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['bfa53db1c7953885'] = function (stdClass $record) : mixed {
+    $functions['bfa53db1c7953885'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->generatedRuleCache['line deprecated-spaced-thematic-break']['ddc9644fc7ccf614']($record);
         if (!is_string($a)) {
@@ -67,7 +67,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['4b5dce86930e1e8c'] = function (stdClass $record) : mixed {
+    $functions['4b5dce86930e1e8c'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->generatedRuleCache['line deprecated-spaced-thematic-break']['ddc9644fc7ccf614']($record);
         if (!is_string($a)) {
@@ -85,7 +85,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['3acbb5691a51614c'] = function (stdClass $record) : mixed {
+    $functions['3acbb5691a51614c'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->generatedRuleCache['line deprecated-spaced-thematic-break']['ddc9644fc7ccf614']($record);
         if (!is_string($a)) {

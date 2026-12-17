@@ -35,7 +35,9 @@ final class WriterClauseCasesTest extends TestCase
     /**
      * @var array<string>
      */
-    private const DIAGNOSTIC_FIELDS = ['code', 'severity', 'channel', 'path', 'file'];
+    private const DIAGNOSTIC_FIELDS = [
+        'code', 'severity', 'channel', 'path', 'file', 'line', 'column', 'endLine', 'endColumn',
+    ];
 
     /**
      * @return array<string, array{0: array<string, mixed>}>
@@ -128,7 +130,7 @@ final class WriterClauseCasesTest extends TestCase
             $out[] = 'carve: expected ' . json_encode($expected['carve']) . ', got ' . json_encode($result->source);
         }
 
-        return [...$out, ...self::diagnosticMismatches($expected, $result->diagnostics)];
+        return [...$out, ...self::diagnosticMismatches($expected, $result->diagnostics, $case['input'] ?? '')];
     }
 
     /**
@@ -165,10 +167,11 @@ final class WriterClauseCasesTest extends TestCase
     /**
      * @param array<string, mixed> $expected
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $actual
+     * @param string $source
      *
      * @return array<string>
      */
-    private static function diagnosticMismatches(array $expected, array $actual): array
+    private static function diagnosticMismatches(array $expected, array $actual, string $source = ''): array
     {
         $out = [];
         $listed = $expected['diagnostics'] ?? [];
@@ -183,14 +186,14 @@ final class WriterClauseCasesTest extends TestCase
                 continue;
             }
             if ($ordered) {
-                if (!isset($actual[$index]) || !self::entryMatches($entry, $actual[$index])) {
+                if (!isset($actual[$index]) || !self::entryMatches($entry, $actual[$index], $source)) {
                     $out[] = 'diagnostic ' . $index . ': expected ' . json_encode($entry) . ', got '
                         . json_encode(isset($actual[$index]) ? self::summary($actual[$index]) : null);
                 }
 
                 continue;
             }
-            $found = self::firstUnused($entry, $actual, $used);
+            $found = self::firstUnused($entry, $actual, $used, $source);
             if ($found === null) {
                 $out[] = 'missing diagnostic ' . json_encode($entry);
 
@@ -216,13 +219,14 @@ final class WriterClauseCasesTest extends TestCase
      * @param array<string, mixed> $entry
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $actual
      * @param array<int, bool> $used
+     * @param string $source
      *
      * @return int|null
      */
-    private static function firstUnused(array $entry, array $actual, array $used): ?int
+    private static function firstUnused(array $entry, array $actual, array $used, string $source): ?int
     {
         foreach ($actual as $at => $diagnostic) {
-            if (!isset($used[$at]) && self::entryMatches($entry, $diagnostic)) {
+            if (!isset($used[$at]) && self::entryMatches($entry, $diagnostic, $source)) {
                 return $at;
             }
         }
@@ -233,13 +237,20 @@ final class WriterClauseCasesTest extends TestCase
     /**
      * @param array<string, mixed> $entry
      * @param \MarkupCarve\Carve\Diagnostics\Diagnostic $diagnostic
+     * @param string $source
      *
      * @return bool
      */
-    private static function entryMatches(array $entry, Diagnostic $diagnostic): bool
+    private static function entryMatches(array $entry, Diagnostic $diagnostic, string $source): bool
     {
         foreach ($entry as $field => $value) {
-            $actual = $diagnostic->{$field};
+            $range = $diagnostic->range;
+            $actual = match ($field) {
+                'line', 'column' => $range === null ? null : Carve::positionOf($source, $range->startOffset)->{$field},
+                'endLine' => $range === null ? null : Carve::positionOf($source, $range->endOffset)->line,
+                'endColumn' => $range === null ? null : Carve::positionOf($source, $range->endOffset)->column,
+                default => $diagnostic->{$field},
+            };
             if (($actual instanceof BackedEnum || $actual instanceof RecordCode ? $actual->value : $actual) !== $value) {
                 return false;
             }

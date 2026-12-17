@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['e67b55a80f0a4c77'] = function (stdClass $record) : mixed {
+    $functions['e67b55a80f0a4c77'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -31,7 +31,7 @@ return function (): array {
     $functions['0ee54e43e5575f7e'] = function (stdClass $record) : mixed {
         return $this->groups['mark'][1] ?? null;
     };
-    $functions['81e5602387e73247'] = function (stdClass $record) : mixed {
+    $functions['81e5602387e73247'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->raw_body ?? null;
         if (!is_string($a)) {
@@ -46,7 +46,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['778b7a5639b59445'] = function (stdClass $record) : mixed {
+    $functions['778b7a5639b59445'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -67,7 +67,7 @@ return function (): array {
         }
         return true;
     };
-    $functions['e2561c52dfded1a4'] = function (stdClass $record) : mixed {
+    $functions['e2561c52dfded1a4'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -82,7 +82,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['130dbc4a78e9577b'] = function (stdClass $record) : mixed {
+    $functions['130dbc4a78e9577b'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -185,7 +185,7 @@ return function (): array {
     $functions['1bb43a8acc2c8790'] = function (stdClass $record) : mixed {
         return $record->body_end ?? null;
     };
-    $functions['ba7c11b9317337ba'] = function (stdClass $record) : mixed {
+    $functions['ba7c11b9317337ba'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {

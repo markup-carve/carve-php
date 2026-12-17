@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['54943869224cf1fc'] = function (stdClass $record) : mixed {
+    $functions['54943869224cf1fc'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->simpleRelatedField($record, 'line', 'body');
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['065e96403dfcd088'] = function (stdClass $record) : mixed {
+    $functions['065e96403dfcd088'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('last_line.text', $record);
         if (!is_string($a)) {
