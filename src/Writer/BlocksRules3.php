@@ -597,7 +597,7 @@ trait BlocksRules3
         }
         $this->w->smartRun = $outer;
         $this->w->lead = ($this->w->lead ?? $prefix) . '^ ';
-        $this->w->emitLines($prefix, '  ', $content);
+        $this->w->emitLines($prefix, '  ', $this->endContent($content, $inlines, $c));
     }
 
     /**

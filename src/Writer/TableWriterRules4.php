@@ -227,7 +227,7 @@ trait TableWriterRules4
         $this->w->emit($prefix, $fence . $format->value);
         if ($body !== []) {
             foreach ($lines as $line) {
-                $this->w->lines[] = $prefix . $line;
+                $this->w->emit($prefix, $line);
             }
         }
         $this->w->emit($prefix, $fence);

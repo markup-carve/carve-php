@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Channel;
@@ -159,7 +160,7 @@ final class Context
             $this->dataNodeTypes = $this->dataPlan->nodeTypes;
             $this->attributeRules = DataRules::attributesActive($this);
         }
-        $start = 0;
+        $start = str_starts_with($source, "\u{FEFF}") ? 3 : 0;
         $number = 1;
         while (($feed = strpos($source, "\n", $start)) !== false) {
             $end = $feed > $start && $source[$feed - 1] === "\r" ? $feed - 1 : $feed;
@@ -321,5 +322,58 @@ final class Context
         }
 
         return $this->rawRefsBySpan[$start . ':' . $end] ?? null;
+    }
+
+    /**
+     * The block span can include attributes before the opener and a caption after the closer.
+     * Extension transforms can change the value while retaining the original source positions.
+     *
+     * @return array{int, int}|null
+     */
+    public function codeBodyRange(CodeBlock $node, int $start, int $end): ?array
+    {
+        $span = substr($this->source, $start, $end - $start);
+        if (!preg_match('/^[> \t]*`{3,}[^\n]*\n/m', $span, $match, PREG_OFFSET_CAPTURE)) {
+            return null;
+        }
+        $from = $start + $match[0][1] + strlen($match[0][0]);
+        $caption = $node->caption?->pos;
+        if ($caption === null) {
+            return [$from, $end];
+        }
+
+        // Only comment lines can intervene between the closing fence and its caption (C2-B-146).
+        $before = $this->lineOf(min($end, $caption->startOffset)) - 2;
+        for ($i = $before; $i >= 0 && $this->lines[$i]->start >= $from; $i--) {
+            $line = $this->lines[$i];
+            if (preg_match('/^[> \t]*`{3,}[ \t]*$/D', $line->text)) {
+                return [$from, $line->start];
+            }
+        }
+
+        return [$from, $caption->startOffset];
+    }
+
+    /**
+     * C2-I-017: only an equal backtick run closes inline code or math. Attributes can follow it.
+     */
+    public function inlineCodeEnd(int $start, int $end): int
+    {
+        $span = substr($this->source, $start, $end - $start);
+        $open = strpos($span, '`');
+        if ($open === false) {
+            return $end;
+        }
+        $width = strspn($span, '`', $open);
+        $at = $open + $width;
+        while (($at = strpos($span, '`', $at)) !== false) {
+            $length = strspn($span, '`', $at);
+            if ($length === $width) {
+                return $start + $at;
+            }
+            $at += $length;
+        }
+
+        return $end;
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\Tables;
 
@@ -71,7 +72,7 @@ final class AttrValuePolicy
         return false;
     }
 
-    public function verdict(string $lower, string $value, ?Options $o): int
+    public function verdict(string $lower, string $value, ?Options $o, ?ByteRange &$denied = null): int
     {
         if (UrlPolicy::authoredValueFails($value)) {
             return self::BLANKED;
@@ -79,11 +80,13 @@ final class AttrValuePolicy
         if (isset(Tables::URL_LIST_ATTRIBUTES[$lower])) {
             $sep = Tables::URL_LIST_ATTRIBUTES[$lower] ? '/[\s,]+/' : '/\s+/';
             // C2-H-161: one character class run, linear; authored URL list values only.
-            foreach (preg_split($sep, $value, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
+            foreach (preg_split($sep, $value, -1, PREG_SPLIT_NO_EMPTY | PREG_SPLIT_OFFSET_CAPTURE) ?: [] as [$token, $offset]) {
                 if (UrlPolicy::authoredValueFails($token)) {
                     return self::BLANKED;
                 }
                 if ($o !== null && !UrlPolicy::passes($token, $o)) {
+                    $denied = new ByteRange($offset, $offset + strlen($token));
+
                     return self::DENIED;
                 }
             }

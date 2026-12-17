@@ -256,7 +256,7 @@ trait BlocksRules4
             $this->w->lose($path, 'frontmatter', 'value');
         }
         // C2-B-232: only the first child of the document may use the bare opener; a later block names its format.
-        $leading = $path === '/children/0' && !$read->has($node, 'attrs');
+        $leading = !$this->w->laterGroup && $path === '/children/0' && !$read->has($node, 'attrs');
         $this->attributeLine($node, $path, $prefix);
         $this->w->emit($prefix, $format === 'yaml' && $leading ? '---' : '---' . $format);
         foreach ($lines as $line) {

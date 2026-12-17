@@ -91,6 +91,11 @@ final class FirstLine
         if (Blocks::blocksOf($lead . $line . "\n")->firstIsParagraph($containers)) {
             return $text;
         }
+        // C2-W-088: protecting a definition here could hide block openers on later lines.
+        // Ask for group verification, retaining local protection for a conservative recovery.
+        if ($context !== null && $line[0] === '[') {
+            $context->undecided = true;
+        }
         // C2-B-236: a node that goes on past the first line leaves no children to test it with, and a backslash on the
         // brace of a definition marker keeps every child.
         if ($first === null) {

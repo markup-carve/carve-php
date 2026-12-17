@@ -498,6 +498,7 @@ trait WriteCandidateAndSourceRules
             ($options['normalize'] ?? false) === true,
             $this->text,
             $this->compare,
+            laterGroup: isset($options['__laterGroup']),
         );
         $w->plan = $this->planFrom($options);
         $w->planMode = $this->planModeFrom($options, $w->plan);
