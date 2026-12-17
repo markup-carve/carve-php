@@ -219,10 +219,6 @@ final class TypedFigures
         if ($node instanceof IncludeNode) {
             return true;
         }
-        // Preserve the profile fallback of a degraded block image (C2-H-020, C2-H-165).
-        if ($node->role === ParagraphRole::Image) {
-            return preg_match('/^(?:\s|<img\b[^>]*>|<!--.*?-->)*$/s', $this->inline->inlines($node->children)) !== 1;
-        }
         $kids = $this->inline->dropCommentLineBreaks($node->children, false, $this->inline->profile);
         $image = null;
         foreach ($kids as $kid) {
