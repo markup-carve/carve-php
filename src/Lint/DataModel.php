@@ -32,6 +32,7 @@ use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
+use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableCell;
@@ -768,7 +769,7 @@ final class DataModel
                     $item->end,
                     substr($c->source, $item->start, $item->end - $item->start),
                 );
-                if ($type === 'strong' && str_contains($inline->text, '/')) {
+                if ($item->node instanceof Strong && str_contains($inline->text, '/')) {
                     $inline->glob_slash = (new InlineSourceFacts($c))->globSlash($item->node);
                 }
                 $inline->has_attrs = self::field($item->node, 'attrs') !== null;
