@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['e035c07c9cee7090'] = function (stdClass $record) : mixed {
+    $functions['e035c07c9cee7090'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = self::sliceValue($this->field('leaf_head.text', $record), (self::integer($record->leaf_start ?? null) - self::integer($this->field('leaf_head.start', $record))), null, false);
         if (!is_string($a)) {

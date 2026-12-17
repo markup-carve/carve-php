@@ -27,7 +27,7 @@ return function (): array {
     $functions['01e53e0af86f53d0'] = function (stdClass $record) : mixed {
         return $record->opener_start ?? null;
     };
-    $functions['dfbcc1e7e6508e7e'] = function (stdClass $record) : mixed {
+    $functions['dfbcc1e7e6508e7e'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('opener_text', $record);
         if (!is_string($a)) {

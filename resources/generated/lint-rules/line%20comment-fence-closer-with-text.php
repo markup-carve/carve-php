@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['95e3339247b2374d'] = function (stdClass $record) : mixed {
+    $functions['95e3339247b2374d'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -43,7 +43,7 @@ return function (): array {
         }
         return true;
     };
-    $functions['e035c07c9cee7090'] = function (stdClass $record) : mixed {
+    $functions['e035c07c9cee7090'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = self::sliceValue($this->field('leaf_head.text', $record), (self::integer($record->leaf_start ?? null) - self::integer($this->field('leaf_head.start', $record))), null, false);
         if (!is_string($a)) {

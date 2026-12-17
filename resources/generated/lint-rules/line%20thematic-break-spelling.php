@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['c1923356a27dffca'] = function (stdClass $record) : mixed {
+    $functions['c1923356a27dffca'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {

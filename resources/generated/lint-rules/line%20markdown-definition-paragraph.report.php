@@ -21,7 +21,7 @@ return function (): array {
   6 => 'table_row',
 )), true)) ? $record->quote_depth ?? null : 0;
     };
-    $functions['86b355144ac99590'] = function (stdClass $record) : mixed {
+    $functions['86b355144ac99590'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -42,7 +42,7 @@ return function (): array {
     $functions['a2f4aaf262484b5d'] = function (stdClass $record) : mixed {
         return self::truthy($this->generatedRuleCache['line markdown-definition-paragraph']['86b355144ac99590']($record)) ? $this->groups['c'][0] ?? null : $record->start ?? null;
     };
-    $functions['9369dd16ce209694'] = function (stdClass $record) : mixed {
+    $functions['9369dd16ce209694'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('item.text', $record);
         if (!is_string($a)) {

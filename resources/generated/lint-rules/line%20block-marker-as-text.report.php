@@ -16,7 +16,7 @@ return function (): array {
         $start = $record->line->start ?? $record->start ?? 0;
         return rtrim(substr($line, $from - $start), " \t");
     };
-    $functions['86b355144ac99590'] = function (stdClass $record) : mixed {
+    $functions['86b355144ac99590'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -110,7 +110,7 @@ return function (): array {
         $sum += self::integer(self::lengthValue($this->variable('candidate', $record)));
         return $sum;
     };
-    $functions['3413073ae2bb7a9e'] = function (stdClass $record) : mixed {
+    $functions['3413073ae2bb7a9e'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->variable('candidate', $record);
         if (!is_string($a)) {
@@ -134,7 +134,7 @@ return function (): array {
         }
         return true;
     };
-    $functions['9a3dd03f3c1c9010'] = function (stdClass $record) : mixed {
+    $functions['9a3dd03f3c1c9010'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->variable('candidate', $record);
         if (!is_string($a)) {

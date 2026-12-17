@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['aacae30a03a2f033'] = function (stdClass $record) : mixed {
+    $functions['aacae30a03a2f033'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {
@@ -25,7 +25,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['83f36489bc87ebe6'] = function (stdClass $record) : mixed {
+    $functions['83f36489bc87ebe6'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->body ?? null;
         if (!is_string($a)) {

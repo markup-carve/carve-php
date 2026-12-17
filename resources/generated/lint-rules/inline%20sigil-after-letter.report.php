@@ -13,7 +13,7 @@ return function (): array {
     $functions['f47f84805dad6fe6'] = function (stdClass $record) : mixed {
         return $this->field('text', $record);
     };
-    $functions['c795dcb0856bfac7'] = function (stdClass $record) : mixed {
+    $functions['c795dcb0856bfac7'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['b'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['b'][1] ?? null) - self::integer($record->start ?? null)), true);
         if (!is_string($a)) {
@@ -63,7 +63,7 @@ return function (): array {
 ), $record));
         return true;
     };
-    $functions['d90c1ce9ec76b268'] = function (stdClass $record) : mixed {
+    $functions['d90c1ce9ec76b268'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), (self::integer($this->groups['name'][0] ?? null) - self::integer($record->start ?? null)), (self::integer($this->groups['name'][1] ?? null) - self::integer($record->start ?? null)), true);
         if (!is_string($a)) {

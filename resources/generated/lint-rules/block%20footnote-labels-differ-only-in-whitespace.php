@@ -10,7 +10,7 @@ use stdClass;
 /** Generated from spec/data/lint-model.json. Do not edit. */
 return function (): array {
     $functions = [];
-    $functions['171ca897b15b85e7'] = function (stdClass $record) : mixed {
+    $functions['171ca897b15b85e7'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('text', $record);
         if (!is_string($a)) {
@@ -37,7 +37,7 @@ return function (): array {
         }
         return true;
     };
-    $functions['3757798ecad183ca'] = function (stdClass $record) : mixed {
+    $functions['3757798ecad183ca'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('item.text', $record);
         if (!is_string($a)) {
@@ -145,7 +145,7 @@ return function (): array {
     $functions['fd95be13678dc502'] = function (stdClass $record) : mixed {
         return self::truthy($this->generatedRuleCache['block footnote-labels-differ-only-in-whitespace']['171ca897b15b85e7']($record)) ? self::sliceValue($this->field('text', $record), 2, (self::integer($this->groups['label'][1] ?? null) - self::integer($record->start ?? null)), true) : '';
     };
-    $functions['e5b79b7b8f3cf9fa'] = function (stdClass $record) : mixed {
+    $functions['e5b79b7b8f3cf9fa'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->variable('twin_text', $record);
         if (!is_string($a)) {

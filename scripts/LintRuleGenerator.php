@@ -282,7 +282,8 @@ PHPFILE;
         }
         $this->methods[$key] = $id;
         $body = $this->body($expr);
-        $this->source[] = "    \$functions['" . $id . "'] = function (stdClass \$record) : mixed {\n$body\n    };";
+        $returnType = isset($expr['matches']) ? 'bool' : 'mixed';
+        $this->source[] = "    \$functions['" . $id . "'] = function (stdClass \$record) : $returnType {\n$body\n    };";
 
         return $id;
     }

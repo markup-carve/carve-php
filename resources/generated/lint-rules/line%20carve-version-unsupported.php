@@ -41,7 +41,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['016784286d7b1731'] = function (stdClass $record) : mixed {
+    $functions['016784286d7b1731'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $this->field('item.text', $record);
         if (!is_string($a)) {
@@ -124,7 +124,7 @@ return function (): array {
         $valueOf ??= fn (stdClass $itemRecord): mixed => true;
         return $this->lookup($expr, $record, $site, $valueOf);
     };
-    $functions['5276193dd5f5ff34'] = function (stdClass $record) : mixed {
+    $functions['5276193dd5f5ff34'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->raw_body ?? null;
         if (!is_string($a)) {
@@ -154,7 +154,7 @@ return function (): array {
         }
         return true;
     };
-    $functions['f760188318dd0470'] = function (stdClass $record) : mixed {
+    $functions['f760188318dd0470'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = $record->raw_body ?? null;
         if (!is_string($a)) {

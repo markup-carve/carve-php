@@ -17,6 +17,10 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 - HTML round trips now preserve frontmatter blocks, including their formats, attributes and values.
 
+### Fixes
+
+- Lint reports `comment-shaped-emphasis` only when both ends of the same span look like a comment.
+
 ## [0.2.3] - 2026-12-17
 
 carve-php 0.2.3 saves edited Tiptap documents reliably and reads the editor JSON of the coming Tiptap kit.

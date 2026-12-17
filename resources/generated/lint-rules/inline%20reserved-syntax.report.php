@@ -13,7 +13,7 @@ return function (): array {
     $functions['f47f84805dad6fe6'] = function (stdClass $record) : mixed {
         return $this->field('text', $record);
     };
-    $functions['82e09afcf59d8a6c'] = function (stdClass $record) : mixed {
+    $functions['82e09afcf59d8a6c'] = function (stdClass $record) : bool {
         static $pattern = null;
         $a = self::sliceValue($this->field('text', $record), 0, (self::integer($this->groups['use'][0] ?? null) - self::integer($record->start ?? null)), true);
         if (!is_string($a)) {
