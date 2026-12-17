@@ -30,11 +30,7 @@ final class WriterClauseCasesTest extends TestCase
      *
      * @var array<string, string>
      */
-    private const KNOWN_FAIL = [
-        'CC-8193' => 'C2-W-146 hard break after a text caret (carve#8287, #7521)',
-        'CC-8195' => 'C2-W-146 hard break in a heading (carve#8287, #7521)',
-        'CC-8196' => 'C2-W-146 caption continuation (carve#8287, #7521)',
-    ];
+    private const KNOWN_FAIL = [];
 
     /**
      * @var array<string>
