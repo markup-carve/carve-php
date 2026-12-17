@@ -245,6 +245,9 @@ trait ProseMirrorRendererNodes
         if ($this->edits->loose($saved, $type, $this->caption)) {
             $carve['$loose'] = true;
         }
+        if ($node instanceof Paragraph && $this->roles->anyForm($node)) {
+            $carve['$anyForm'] = true;
+        }
         $attrs = ['carve' => Kit::carveAttr($carve)];
         foreach ($owned as $key) {
             if (array_key_exists($key, $all)) {

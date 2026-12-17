@@ -37,6 +37,10 @@ this bridge renders are the same JSON, and either side reads what the other save
   and the way back saves it as `soft_break`. Copy and paste inside the editor keeps it. Plain text pasted from outside
   is lossy: its line ends arrive as spaces, so the pasted paragraph saves as one line.
 
+The text of comments, raw blocks and frontmatter is read from the node's `value` attribute or, without one, from its
+text content. The image or display formula of a figure may stand in a `carveMedia` node or in a `paragraph`. The
+renderer writes text content and `paragraph`, which every 0.2 kit loads.
+
 A ProseMirror node or mark with no Carve node, such as a mark an application extension added, is an error
 (`InvalidArgumentException`), not a skip, unless the `mapping` option gives it one. See
 [Application nodes](#application-nodes).

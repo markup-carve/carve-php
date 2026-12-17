@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
+ * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
+ *
  * @internal
  */
 final class ParagraphRole
@@ -18,10 +23,11 @@ final class ParagraphRole
     /**
      * @param array<string, mixed> $node
      * @param bool $inline
+     * @param bool $anyForm Comments that are no lines too: beside a loaded role, or above a caption, which needs the role.
      *
      * @return array<string, mixed>
      */
-    public function apply(array $node, bool $inline): array
+    public function apply(array $node, bool $inline, bool $anyForm = false): array
     {
         $loaded = $node['role'] ?? null;
         unset($node['role']);
@@ -40,17 +46,51 @@ final class ParagraphRole
         if ($type !== NodeType::Image->value && !($type === NodeType::Math->value && ($only['display'] ?? false) === true)) {
             return $node;
         }
-        if (count($kept) % 2 === 0 || ($loaded !== $type && ($inline || !$this->singleLine($only)))) {
+        if (!$this->commentLines(array_slice($kept, 1), $anyForm) || ($loaded !== $type && ($inline || !$this->singleLine($only)))) {
             return $node;
-        }
-        foreach ($kept as $at => $child) {
-            if ($at > 0 && ($child['type'] ?? null) !== ($at % 2 === 1 ? NodeType::SoftBreak->value : NodeType::Comment->value)) {
-                return $node;
-            }
         }
         $node['children'] = $kept;
 
         return $node + ['role' => $type];
+    }
+
+    /**
+     * Whether a loaded paragraph has a role that no source spells: a comment that is no comment line stands in it. Only
+     * its tree tells it from a comment added in the editor.
+     */
+    public function anyForm(Paragraph $node): bool
+    {
+        if ($node->role === null) {
+            return false;
+        }
+        foreach ($node->children as $child) {
+            if ($child instanceof Comment && $child->form !== CommentForm::Line) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether `$nodes` are only comment lines, each behind a soft break.
+     *
+     * @param array<int, EditorNode> $nodes
+     * @param bool $anyForm
+     */
+    private function commentLines(array $nodes, bool $anyForm): bool
+    {
+        foreach (array_chunk($nodes, 2) as $pair) {
+            $comment = $pair[1] ?? [];
+            if (
+                ($pair[0]['type'] ?? null) !== NodeType::SoftBreak->value
+                || ($comment['type'] ?? null) !== NodeType::Comment->value || (!$anyForm && ($comment['form'] ?? null) !== 'line')
+            ) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

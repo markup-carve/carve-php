@@ -62,6 +62,11 @@ final class ProseMirrorToCarve
 
     private ?string $cellLine = null;
 
+    /**
+     * The pointer of the line a caption stands under.
+     */
+    private ?string $figureLine = null;
+
     private bool $caption = false;
 
     /**
@@ -254,6 +259,7 @@ final class ProseMirrorToCarve
         }
 
         $out += [
+            Kit::MEDIA => 'paragraph',
             'codeBlock' => 'code_block',
             'horizontalRule' => 'thematic_break',
             'bulletList' => 'list',
@@ -650,6 +656,7 @@ final class ProseMirrorToCarve
         $this->cell = $this->caption = false;
         $this->dataTable = false;
         $this->cellLine = null;
+        $this->figureLine = null;
         foreach ($this->content($doc) as $at => $pm) {
             $run = $this->blockRun($pm, '/content/' . $at);
             $this->documentBlocks->add($run, $this->originIndex($pm));

@@ -120,6 +120,9 @@ trait ProseMirrorToCarveBlocks
         if ($host !== null) {
             return $host->attributes ?? array_values(array_diff(array_keys($attrs), $host->ignoredAttributes));
         }
+        if (in_array($type, Kit::CODE_BLOCKS, true)) {
+            return is_string($attrs['value'] ?? null) ? ['value'] : [];
+        }
         $read = self::READ[$type] ?? [];
 
         return isset(self::NAMED[$type]) ? [...$read, ...$this->named->carried($attrs, ...self::NAMED[$type])] : $read;
@@ -317,7 +320,7 @@ trait ProseMirrorToCarveBlocks
         }
         $code = array_search($type, Kit::CODE_BLOCKS, true);
         if ($code !== false) {
-            return $this->comments->codeLike($pm, $code, $this->textOf($pm));
+            return $this->comments->codeLike($pm, $code, $this->textOf($pm, preferValue: true));
         }
 
         return match ($type) {
@@ -442,7 +445,7 @@ trait ProseMirrorToCarveBlocks
      */
     private function textblocks(): array
     {
-        return $this->textblocks ??= Kit::inverse(Kit::TEXTBLOCKS);
+        return $this->textblocks ??= Kit::inverse(Kit::TEXTBLOCKS) + [Kit::MEDIA => ['paragraph', []]];
     }
 
     /**
@@ -483,10 +486,14 @@ trait ProseMirrorToCarveBlocks
     private function captioned(array $pm, string $pointer): ?array
     {
         $content = $this->content($pm);
-        $node = isset($content[0]) ? $this->block($content[0], $pointer . '/content/0') : null;
         $caption = $content[1] ?? null;
         // An empty caption the editor made (to fill the wrapper) is no caption.
         $empty = $caption === null || (Kit::carveOf($caption)['$empty'] ?? null) !== true && !$this->hasContent($caption);
+        $body = $pointer . '/content/0';
+        $outer = $this->figureLine;
+        $this->figureLine = $empty ? null : $body;
+        $node = isset($content[0]) ? $this->block($content[0], $body) : null;
+        $this->figureLine = $outer;
         if ($node !== null && $caption !== null && !$empty) {
             $node['caption'] = $this->block($caption, $pointer . '/content/1');
         }
@@ -515,9 +522,17 @@ trait ProseMirrorToCarveBlocks
 
     /**
      * @param array<string, mixed> $pm
+     * @param bool $preferValue
      */
-    private function textOf(array $pm): string
+    private function textOf(array $pm, bool $preferValue = false): string
     {
+        if ($preferValue) {
+            $value = Kit::map($pm['attrs'] ?? null)['value'] ?? null;
+            if (is_string($value)) {
+                return $value;
+            }
+        }
+
         $text = '';
         foreach ($this->content($pm) as $child) {
             $text .= Kit::str($child['text'] ?? null);
@@ -557,7 +572,9 @@ trait ProseMirrorToCarveBlocks
         }
         $node['children'] = $children;
 
-        return $type === NodeType::Paragraph->value ? $this->roles->apply($node, $this->caption || $inline) : $node;
+        $anyForm = $this->figureLine === $pointer || (($carve['$anyForm'] ?? null) === true && isset($node['role']));
+
+        return $type === NodeType::Paragraph->value ? $this->roles->apply($node, $this->caption || $inline, $anyForm) : $node;
     }
 
     /**
