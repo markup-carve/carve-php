@@ -65,4 +65,28 @@ final class DjotLazyFence7517Test extends TestCase
 
         $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
+
+    public function testLooseSiblingAfterLazyLine(): void
+    {
+        $input = "- [ ] - > ```\n    code\n ```\n after\nlazy\n\n- [ ] next\n";
+        $expected = "- [ ] - > ```\n        > ```\n\n  code\n  `\n  after\n  lazy`\n\n- [ ] next\n";
+
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
+
+    public function testInlineCommentContinuesCode(): void
+    {
+        $input = "- [ ] - > ```\n    code\n ```\n after\nlazy\n{%hi%} text\n";
+        $expected = "- [ ] - > ```\n        > ```\n\n  code\n  `\n  after\n  lazy\n  {%hi%} text`\n";
+
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
+
+    public function testLaterParagraphCanTakeLazyText(): void
+    {
+        $input = "- - ~~~\n  code\n  ~~~\nlazy\n\n  second\nmore\n";
+        $expected = "- - ```\n    ```\n\n  code\n  ~~~\n  lazy\n\n  second\n  more\n";
+
+        $this->assertSame($expected, Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+    }
 }

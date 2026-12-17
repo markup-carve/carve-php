@@ -153,7 +153,8 @@ trait DjotBlockLists
             }
         }
         $rewrites = [];
-        $end = $marker === null ? null : $this->listEnd($lines, $start, $marker, $rewrites);
+        $spacing = null;
+        $end = $marker === null ? null : $this->listEnd($lines, $start, $marker, $rewrites, $spacing);
         if ($rewrites !== []) {
             $lines = array_replace($lines, $rewrites);
             $marker = $this->listParser->parseListItemMarker(ltrim($lines[$start], " \t"));
@@ -164,11 +165,17 @@ trait DjotBlockLists
         $end = $region[0] ?? $end;
         if ($end === null) {
             $consumed = $this->parseListTaskView($parent, $lines, $start, $lineMap, $marker);
-
-            return $consumed === null ? null : $consumed + $removed;
+        } else {
+            [$view, $map] = $this->view($lines, $start, $end, $lineMap, $region[1] ?? []);
+            $consumed = $this->parseListTaskView($parent, $view, 0, $map, $marker);
         }
-        [$view, $map] = $this->view($lines, $start, $end, $lineMap, $region[1] ?? []);
-        $consumed = $this->parseListTaskView($parent, $view, 0, $map, $marker);
+        if ($spacing !== null && $consumed !== null && $spacing < $start + $consumed) {
+            $children = $parent->getChildren();
+            $list = end($children);
+            if ($list instanceof ListBlock) {
+                $list->setTight(false);
+            }
+        }
 
         return $consumed === null ? null : $consumed + $removed;
     }
@@ -412,16 +419,18 @@ trait DjotBlockLists
      * @param int $start
      * @param array{type: string, content: string} $marker
      * @param array<int, string> $rewrites
+     * @param int|null $spacing
      */
-    private function listEnd(array $lines, int $start, array $marker, array &$rewrites): ?int
+    private function listEnd(array $lines, int $start, array $marker, array &$rewrites, ?int &$spacing): ?int
     {
         $base = strspn($lines[$start], " \t");
         $sublist = $this->sublistLines;
         $active = $this->startListItem($lines, $start, $base, $marker, $rewrites);
         $this->listTip->reset();
         $read = $start;
+        $resumed = false;
         // djot.js columns: a tab counts as one, unlike in the library.
-        $first = strspn($lines[$start], " \t");
+        $first = $base;
         $low = $first;
         $blank = false;
         $count = count($lines);
@@ -434,6 +443,10 @@ trait DjotBlockLists
 
                 continue;
             }
+            if ($blank && $resumed) {
+                $spacing ??= $i;
+            }
+            $resumed = false;
             $indent = strspn($lines[$i], " \t");
             if ($indent > $base) {
                 $blank = false;
@@ -452,17 +465,15 @@ trait DjotBlockLists
             if ($item !== null ? !$this->listParser->itemMatchesList($marker, $item) : $blank || ($this->opensBlock)($text)) {
                 return $column > $low && $column <= $first ? $i : null;
             }
-            if (
-                $item === null && (!$this->listStaysOpen($lines, $read, $i)
-                || ($active && $sublist->leavesNoParagraph() && !$this->listTip->continuesParagraphAfterCode($text)))
-            ) {
-                return $i;
-            }
-            if ($item === null && $this->listTip->lazyAfterEndedFence()) {
-                $rewrites[$i] = str_repeat(' ', $base + 1) . $text;
-            }
-            if ($item !== null) {
-                $low = $column < $low ? $column : $low;
+            if ($item === null) {
+                if (!$this->listStaysOpen($lines, $read, $i, $active, $resumed)) {
+                    return $i;
+                }
+                if ($this->listTip->lazyAfterEndedFence()) {
+                    $rewrites[$i] = str_repeat(' ', $base + 1) . $text;
+                }
+            } else {
+                $low = min($column, $low);
                 $active = $this->startListItem($lines, $i, $indent, $item, $rewrites);
             }
             $blank = false;
@@ -478,15 +489,29 @@ trait DjotBlockLists
      * @param array<string> $lines
      * @param int $next
      * @param int $to
+     * @param bool $resumed
+     * @param bool $active
      */
-    private function listStaysOpen(array $lines, int &$next, int $to): bool
+    private function listStaysOpen(array $lines, int &$next, int $to, bool $active, bool &$resumed): bool
     {
         $open = true;
         while ($next <= $to) {
             $open = $this->listTip->read($lines[$next++]);
         }
 
-        return $open;
+        if (!$open) {
+            return false;
+        }
+        $resumed = $this->listTip->continuesParagraphAfterCode(ltrim($lines[$to], " \t"));
+        if ($active && $this->sublistLines->leavesNoParagraph()) {
+            if (!$resumed) {
+                return false;
+            }
+            // The apparent fence belongs to the paragraph. Do not carry it across a later blank.
+            $this->sublistLines->resumeParagraph();
+        }
+
+        return true;
     }
 
     /**

@@ -135,7 +135,7 @@ final class DjotListTip
     {
         return !($this->opensBlock)($text)
             && preg_match(DjotBlockParser::REFERENCE_DEFINITION, $text) !== 1
-            && preg_match('/\A\{[ \t]*%/', $text) !== 1
+            && preg_match('/\A\{[ \t]*%[^%]*\z/', $text) !== 1
             && !DjotAttributeOpener::opens($text) && !DjotAttributeOpener::closes([$text]);
     }
 
