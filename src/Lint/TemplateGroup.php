@@ -40,21 +40,39 @@ final class TemplateGroup
                 $this->close();
                 $i++;
             } elseif ($text[$i] === '{') {
-                $slot = preg_match('/\G\{[a-zA-Z_][a-zA-Z0-9_-]*\}/', $text, $match, 0, $i) === 1;
-                $end = $slot ? $i + strlen($match[0]) : AttributeParser::read($text, $i, $length, new Attrs(), false);
-                if ($end <= $i) {
-                    continue;
-                }
-                $glued = $last === $i;
-                if ($glued && $this->slots !== []) {
-                    $this->slots[count($this->slots) - 1]['glued'] = true;
-                }
-                $bare = $slot && $run->leaf === 'paragraph';
-                $this->slots[] = ['run' => $run, 'at' => $i, 'bare' => $bare, 'glued' => $glued];
-                $last = $end;
-                $i = $end - 1;
+                $last = $this->candidate($run, $text, $i, $last);
             }
         }
+    }
+
+    private function candidate(TextRunRecord $run, string $text, int $at, int $last): int
+    {
+        if ($at < $last) {
+            $this->slots[] = ['run' => $run, 'at' => $at, 'bare' => false, 'glued' => false];
+
+            return $last;
+        }
+        $slot = preg_match('/\G\{[a-zA-Z_][a-zA-Z0-9_-]*\}/', $text, $match, 0, $at) === 1;
+        $end = $slot ? $at + strlen($match[0]) : $this->attributeEnd($text, $at);
+        $glued = $last === $at && $end > $at;
+        if ($glued && $this->slots !== []) {
+            $this->slots[count($this->slots) - 1]['glued'] = true;
+        }
+        $bare = $slot && $run->leaf === 'paragraph';
+        $this->slots[] = ['run' => $run, 'at' => $at, 'bare' => $bare, 'glued' => $glued];
+
+        return $end;
+    }
+
+    private function attributeEnd(string $text, int $at): int
+    {
+        // Avoid retrying a malformed suffix for each nested unquoted opening brace.
+        $next = $at + 1 + strcspn($text, "{}\"'", $at + 1);
+        if (($text[$next] ?? '{') === '{') {
+            return -1;
+        }
+
+        return AttributeParser::read($text, $at, strlen($text), new Attrs(), false);
     }
 
     private function close(): void

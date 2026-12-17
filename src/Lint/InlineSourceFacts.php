@@ -29,7 +29,7 @@ final class InlineSourceFacts
             if (isset(self::OPAQUE[$child->type()->value])) {
                 continue;
             }
-            if ($child instanceof Text && preg_match('~(?<!\{)/(?!\})~', $child->value) === 1) {
+            if ($child instanceof Text && $this->visibleSlash($child)) {
                 return true;
             }
             $pos = Support::pos($child);
@@ -41,6 +41,24 @@ final class InlineSourceFacts
             }
             foreach (Support::kids($child) as $nested) {
                 $pending[] = $nested;
+            }
+        }
+
+        return false;
+    }
+
+    private function visibleSlash(Text $node): bool
+    {
+        $bounds = Support::bounds($node);
+        if ($bounds === null) {
+            return false;
+        }
+        $text = substr($this->context->source, $bounds[0], $bounds[1] - $bounds[0]);
+        for ($i = 0, $end = strlen($text); $i < $end; $i++) {
+            if ($text[$i] === '\\' || ($text[$i] === '{' && ($text[$i + 1] ?? '') === '/')) {
+                $i++;
+            } elseif ($text[$i] === '/' && ($text[$i + 1] ?? '') !== '}') {
+                return true;
             }
         }
 

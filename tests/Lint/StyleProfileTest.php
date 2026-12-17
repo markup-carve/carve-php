@@ -37,6 +37,8 @@ final class StyleProfileTest extends TestCase
     {
         foreach (
             [
+                ['Use {{ {title="See {.red} here"} }}', 0],
+                ['*.js src/\\}*', 1],
                 ['Page {_page} of {total}', 0],
                 ['= Hello {{ x *and {.test}* }}', 0],
                 ['*.NET {/oops*', 0],
@@ -68,5 +70,12 @@ final class StyleProfileTest extends TestCase
             }
         }
         self::assertSame([[3, 11]], $ranges);
+        $starts = [];
+        foreach (Carve::lint('Use {href={{url}}} here.') as $finding) {
+            if ($finding->code->value === 'unattached-inline-attribute') {
+                $starts[] = $finding->range?->startOffset;
+            }
+        }
+        self::assertSame([4], $starts);
     }
 }
