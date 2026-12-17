@@ -120,6 +120,9 @@ trait ProseMirrorToCarveBlocks
         if ($host !== null) {
             return $host->attributes ?? array_values(array_diff(array_keys($attrs), $host->ignoredAttributes));
         }
+        if (in_array($type, Kit::CODE_BLOCKS, true)) {
+            return is_string($attrs['value'] ?? null) ? ['value'] : [];
+        }
         $read = self::READ[$type] ?? [];
 
         return isset(self::NAMED[$type]) ? [...$read, ...$this->named->carried($attrs, ...self::NAMED[$type])] : $read;

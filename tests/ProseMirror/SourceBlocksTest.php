@@ -69,6 +69,17 @@ final class SourceBlocksTest extends TestCase
         }
     }
 
+    public function testAValueThatIsNoStringIsReported(): void
+    {
+        $bridge = new ProseMirrorToCarve();
+        $comment = ['type' => 'carveComment', 'attrs' => ['value' => 123], 'content' => self::text('note')];
+        self::assertSame("%% note\n", $bridge->convert(['type' => 'doc', 'content' => [$comment]]));
+        self::assertSame(
+            [['path' => '/content/0', 'type' => 'carveComment', 'attribute' => 'value', 'value' => 123]],
+            IgnoredReport::rows($bridge),
+        );
+    }
+
     /**
      * @return array<string, array{string, array<string, string>|null, string, string}>
      */
