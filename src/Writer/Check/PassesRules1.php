@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Writer\Text;
 
 /**
  * @internal
@@ -337,11 +338,13 @@ trait PassesRules1
             return;
         }
         $value = $node->value ?? '';
+        $next = $nodes[$at + 1] ?? null;
+        if (Text::isBreakOnlyCaptionCaret($value, $inCaption, $next?->kind === NodeType::HardBreak)) {
+            return;
+        }
         $line = preg_match('/^\^ [ \t]*[^ \t]/', $value) === 1;
         // The rule reads a line without its line comment, so a comment alone behind the caret is no content.
-        $next = $nodes[$at + 1] ?? null;
         $behind = $next !== null && $next->kind !== NodeType::SoftBreak
-            && !($inCaption && $next->kind === NodeType::HardBreak)
             && !($next->kind === NodeType::Comment && $next->field('form') === 'line');
         if ($line || (preg_match('/^\^ [ \t]*$/', $value) === 1 && $behind)) {
             $found[spl_object_id($node)] = $node;

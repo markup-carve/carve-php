@@ -65,10 +65,17 @@ trait TextFormatRules5
         return $this->read->string($node, 'form') === 'line';
     }
 
+    /**
+     * Test the text before adding the break marker. A literal backslash is content.
+     */
+    public static function isBreakOnlyCaptionCaret(string $value, bool $inCaption, bool $beforeHardBreak): bool
+    {
+        return $inCaption && $beforeHardBreak && preg_match('/^\^ [ \t]*$/D', $value) === 1;
+    }
+
     protected static function canOpenBlockAtLineStart(string $value, Context $c): bool
     {
-        // Check the text before the writer appends a hard-break backslash. A literal backslash is content.
-        if ($c->inCaption && $c->beforeHardBreak && preg_match('/^\^ [ \t]*$/D', $value) === 1) {
+        if (self::isBreakOnlyCaptionCaret($value, $c->inCaption, $c->beforeHardBreak)) {
             return false;
         }
 
