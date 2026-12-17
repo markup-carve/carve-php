@@ -161,7 +161,7 @@ trait ProseMirrorToCarveBlocks
             return false;
         }
 
-        return array_diff(array_keys(Kit::carveOf($pm)), ['$index']) === [];
+        return array_diff(array_keys(Kit::carveOf($pm)), ['$index', '$literalCr']) === [];
     }
 
     /**

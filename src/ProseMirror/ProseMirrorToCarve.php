@@ -659,7 +659,7 @@ final class ProseMirrorToCarve
         $this->figureLine = null;
         $endings = new EditorEndings($this->mapping['nodes'], $this->mapping['marks']);
         foreach ($this->content($doc) as $at => $pm) {
-            $pm = $endings->normalize([$pm])[0];
+            $pm = $endings->visit($pm);
             $run = $this->blockRun($pm, '/content/' . $at);
             $this->documentBlocks->add($run, $this->originIndex($pm));
         }

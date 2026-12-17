@@ -75,4 +75,22 @@ final class EditorEndingsTest extends TestCase
         $this->expectException(CarveOptionError::class);
         (new ProseMirrorToCarve())->convert($doc);
     }
+
+    public function testReplacingLiteralCodeAndClearingItsParagraph(): void
+    {
+        $doc = (new ProseMirrorRenderer())->renderSource("`a\r\r\nb`\n\nx\n");
+        $bridge = new ProseMirrorToCarve();
+        $doc['content'][0]['content'] = [['type' => 'text', 'text' => "foo\r\nbar"]];
+        $this->assertSame("foo\nbar\n\nx\n", $bridge->convert($doc));
+        $doc['content'][0]['content'] = [];
+        $this->assertSame("x\n", $bridge->convert($doc));
+    }
+
+    public function testLiteralFlagBelongsToTheNestedCodeBlock(): void
+    {
+        $doc = (new ProseMirrorRenderer())->renderSource("> ```\n> a\r\r\n> b\n> ```\n");
+        $quote = $doc['content'][0];
+        $this->assertArrayNotHasKey('$literalCr', $quote['attrs']['carve']);
+        $this->assertTrue($quote['content'][0]['attrs']['carve']['$literalCr']);
+    }
 }

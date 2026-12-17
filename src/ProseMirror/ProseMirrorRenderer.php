@@ -146,9 +146,10 @@ final class ProseMirrorRenderer
         $this->id = 0;
         $this->blanked = [];
         $content = $this->blocks($tree->children);
-        $endings = new EditorEndings($this->mapping['nodes'], $this->mapping['marks']);
+        $endings = new EditorEndings($this->mapping['nodes'], $this->mapping['marks'], true);
         if ($tree->children !== []) {
             foreach ($content as $index => $node) {
+                $node = $content[$index] = $endings->visit($node);
                 // A host node keeps its place only when its schema has the `carve` attribute.
                 $host = $this->mapping['nodes'][Kit::str($node['type'] ?? null)] ?? null;
                 if ($host !== null && !$host->carve) {
@@ -156,10 +157,6 @@ final class ProseMirrorRenderer
                 }
                 $carve = Kit::carveOf($node);
                 $carve['$index'] = $index;
-                // CRLF left after parsing includes a content CR in this block.
-                if ($endings->normalize([$node])[0] !== $node) {
-                    $carve['$literalCr'] = true;
-                }
                 $attrs = Kit::map($node['attrs'] ?? null);
                 $attrs['carve'] = $carve;
                 $node['attrs'] = $attrs;

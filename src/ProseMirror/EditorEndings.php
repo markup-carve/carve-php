@@ -19,49 +19,109 @@ final class EditorEndings
     /**
      * @param array<string, \MarkupCarve\Carve\ProseMirror\MappingEntry> $hosts
      * @param array<string, \MarkupCarve\Carve\ProseMirror\MappingEntry> $marks
+     * @param bool $loading
      */
     public function __construct(
         private readonly array $hosts,
-        private readonly array $marks = [],
+        private readonly array $marks,
+        private readonly bool $loading = false,
     ) {
     }
 
     /**
-     * @param array<int, EditorNode> $content
+     * @phpstan-param EditorNode $node
      *
-     * @return array<int, EditorNode>
+     * @phpstan-return EditorNode
+     *
+     * @param array<string, array|bool|float|int|string|null|object> $node
+     *
+     * @return array<string, array|bool|float|int|string|null|object>
      */
-    public function normalize(array $content): array
+    public function visit(array $node): array
     {
-        foreach ($content as $at => $node) {
-            if ((Kit::carveOf($node)['$literalCr'] ?? null) === true) {
-                continue;
-            }
-            $text = $node['text'] ?? null;
-            if (is_string($text) && str_contains($text, "\r")) {
-                $next = $content[$at + 1] ?? [];
-                if ($this->splitPair($node, $next)) {
-                    $text = substr($text, 0, -1);
+        $meta = Kit::carveOf($node);
+        $host = $this->hosts[Kit::str($node['type'] ?? null)] ?? null;
+        $literal = ($meta['$literalCr'] ?? null) === true;
+        $normalized = $literal || $host !== null ? $node : $this->attributes($node);
+        $found = $normalized !== $node;
+        if (!$this->loading) {
+            $node = $normalized;
+        }
+        $content = Kit::nodes($node['content'] ?? null);
+        $prose = ($node['type'] ?? null) === NodeType::Paragraph->value && !isset($meta['$type']);
+        [$updatedContent, $textFound] = $this->children($content, $literal, $prose);
+        if ($updatedContent !== $content) {
+            $node['content'] = $updatedContent;
+        }
+        if ($this->loading && ($found || $textFound) && ($host === null || $host->carve)) {
+            $meta['$literalCr'] = true;
+            $attrs = Kit::map($node['attrs'] ?? null);
+            $attrs['carve'] = $meta;
+            $node['attrs'] = $attrs;
+        }
+
+        return $node;
+    }
+
+    /**
+     * @param array<int, EditorNode> $content
+     * @param bool $literal
+     * @param bool $prose
+     *
+     * @return array{array<int, EditorNode>, bool}
+     */
+    private function children(array $content, bool $literal, bool $prose): array
+    {
+        $found = false;
+        $updatedContent = $content;
+        foreach ($content as $at => $child) {
+            if (($child['type'] ?? null) === NodeType::Text->value) {
+                if ($literal && (!$prose || in_array('code', array_column(Kit::nodes($child['marks'] ?? null), 'type'), true))) {
+                    continue;
                 }
-                $node['text'] = str_replace("\r\n", "\n", $text);
-                if ($text === '') {
-                    $this->validateMarks(Kit::nodes($node['marks'] ?? null));
+                $updated = $this->text($child, $content[$at + 1] ?? []);
+                if ($this->loading) {
+                    $found = $found || $updated !== $child;
+
+                    continue;
                 }
+            } else {
+                $updated = $this->visit($child);
             }
-            $node = $this->attributes($node);
-            if (is_array($node['content'] ?? null)) {
-                $children = Kit::nodes($node['content']);
-                $normalized = $this->normalize($children);
-                if ($normalized !== $children) {
-                    $node['content'] = $normalized;
-                }
-            }
-            if ($node !== $content[$at]) {
-                $content[$at] = $node;
+            if ($updated !== $child) {
+                $updatedContent[$at] = $updated;
             }
         }
 
-        return $content;
+        return [$updatedContent, $found];
+    }
+
+    /**
+     * @phpstan-param EditorNode $node
+     * @phpstan-param EditorNode $next
+     *
+     * @phpstan-return EditorNode
+     *
+     * @param array<string, array|bool|float|int|string|null|object> $node
+     * @param array<string, array|bool|float|int|string|null|object> $next
+     *
+     * @return array<string, array|bool|float|int|string|null|object>
+     */
+    private function text(array $node, array $next): array
+    {
+        $text = Kit::str($node['text'] ?? null);
+        if (!str_contains($text, "\r")) {
+            return $node;
+        }
+        if ($this->splitPair($node, $next)) {
+            $text = substr($text, 0, -1);
+        }
+        $node['text'] = str_replace("\r\n", "\n", $text);
+        if ($text === '') {
+            $this->validateMarks(Kit::nodes($node['marks'] ?? null));
+        }
+
+        return $node;
     }
 
     /**
@@ -75,9 +135,6 @@ final class EditorEndings
      */
     private function attributes(array $node): array
     {
-        if (isset($this->hosts[Kit::str($node['type'] ?? null)])) {
-            return $node;
-        }
         $attrs = Kit::map($node['attrs'] ?? null);
         foreach ($attrs as $name => $value) {
             if (is_string($value) && $name !== 'src' && $name !== 'href' && str_contains($value, "\r\n")) {
