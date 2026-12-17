@@ -84,4 +84,12 @@ final class CaretHardBreakTest extends TestCase
         self::assertSame("::: |\n\\^ \\\n:::\n", $source);
         self::assertSame($source, Carve::format($source));
     }
+
+    public function testHeadingLabelKeepsItsKeyWithoutRollingBackOtherEscapes(): void
+    {
+        $source = "::: \\\n= [a\n  ^ x][]\n\n^ hello\n:::\n";
+        $expected = str_replace('^ hello', '\\^ hello', $source);
+        self::assertSame($expected, Carve::format($source));
+        self::assertSame($expected, Carve::format($expected));
+    }
 }

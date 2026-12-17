@@ -75,7 +75,7 @@ final class CaretLines
             if ($start && $node->kind === NodeType::Text) {
                 $this->check($nodes, $at);
             }
-            if ($node->hasSlot('children')) {
+            if ($node->hasSlot('children') && !$this->keyedLabel($node)) {
                 $this->scan($node->children(), false);
             }
             $start = $node->isBreak();
@@ -106,6 +106,12 @@ final class CaretLines
         if (trim(substr($value, 2), " \t") !== '' || $this->hasContent($next)) {
             $this->found[spl_object_id($node)] = $node;
         }
+    }
+
+    private function keyedLabel(Node $node): bool
+    {
+        return ($node->kind === NodeType::Link || $node->kind === NodeType::Image)
+            && in_array($node->field('refForm'), ['collapsed', 'shortcut'], true);
     }
 
     private function hasContent(?Node $next): bool
