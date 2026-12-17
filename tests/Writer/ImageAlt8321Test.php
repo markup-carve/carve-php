@@ -19,6 +19,7 @@ final class ImageAlt8321Test extends TestCase
                 "![a\n**\n| q\n***](u)\n",
             ] as $source
         ) {
+            self::assertSame($source, Carve::write(Carve::parse($source)));
             self::assertSame($source, Carve::format($source));
         }
     }
