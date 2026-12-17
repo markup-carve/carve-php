@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\CarveOptionError;
-use MarkupCarve\Carve\Import\Destinations;
 use stdClass;
 
 /**
@@ -394,19 +393,6 @@ final class Kit
     public static function carveAttr(array $carve): ?array
     {
         return $carve !== [] ? $carve : null;
-    }
-
-    /**
-     * C2-I-067: a destination holds no whitespace, so it is spelled as an import spells it (C2-M-050). A lone CR is no
-     * line ending (C2-B-010): a parsed destination can hold one and keeps it. A reference keeps the address it
-     * resolved to, as a heading id can hold a space.
-     *
-     * @param string $url
-     * @param array<array-key, mixed> $node The link or image that holds it.
-     */
-    public static function destination(string $url, array $node): string
-    {
-        return isset($node['key']) || strpbrk($url, " \t\n") === false ? $url : Destinations::spelled($url);
     }
 
     /**

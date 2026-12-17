@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Import\Destinations;
 
 /**
  * @phpstan-import-type EditorNode from \MarkupCarve\Carve\ProseMirror\Kit
@@ -26,6 +27,16 @@ final class InlineEdits
     {
         $this->quotes = new EditorQuotes();
         $this->names = new InlineNames($this->quotes);
+    }
+
+    /**
+     * C2-I-067: a destination holds no whitespace, so it is spelled as an import spells it (C2-M-050). A lone CR is no
+     * line ending (C2-B-010): a parsed destination can hold one and keeps it. A reference keeps the address it
+     * resolved to, as a heading id can hold a space.
+     */
+    public function destination(string $url, bool $isReference): string
+    {
+        return $isReference || strpbrk($url, " \t\n") === false ? $url : Destinations::spelled($url);
     }
 
     /**

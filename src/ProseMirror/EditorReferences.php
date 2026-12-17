@@ -246,7 +246,7 @@ final class EditorReferences
             unset($node['key'], $node['namespace'], $node['refForm']);
             foreach (['href', 'src'] as $field) {
                 if (is_string($node[$field] ?? null)) {
-                    $node[$field] = Kit::destination($node[$field], $node);
+                    $node[$field] = $this->edits->destination($node[$field], false);
                 }
             }
 

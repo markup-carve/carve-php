@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\CarveOptionError;
 
 /**
@@ -21,21 +22,18 @@ trait ProseMirrorToCarveTablesAndMarks
     use ProseMirrorToCarveTables;
 
     /**
-     * The attributes of a mark, with the address of a link as the save writes it.
-     *
-     * @param array<string, mixed> $mark
-     * @param string $type
-     *
-     * @return array<string, mixed>
+     * @return array<string>
      */
-    private function identityAttrs(array $mark, string $type): array
+    private function ownedMarkAttributes(string $type): array
     {
-        $attrs = Kit::map($mark['attrs'] ?? null);
-        if ($type === 'link' && !isset($this->mapping['marks'][$type]) && is_string($attrs['href'] ?? null)) {
-            $attrs['href'] = Kit::destination($attrs['href'], Kit::carveOf($mark));
-        }
+        $this->marks ??= Kit::inverse(Kit::MARKS);
 
-        return $attrs;
+        return $this->marks[$type][1] ?? [];
+    }
+
+    private function isBuiltInLink(string $type): bool
+    {
+        return $type === NodeType::Link->value && !isset($this->mapping['marks'][$type]);
     }
 
     /**
@@ -45,9 +43,13 @@ trait ProseMirrorToCarveTablesAndMarks
      */
     private function markKey(array $mark): string
     {
-        $id = Kit::carveOf($mark)['$id'] ?? null;
+        $carve = Kit::carveOf($mark);
+        $id = $carve['$id'] ?? null;
         $type = Kit::str($mark['type'] ?? null);
-        $attrs = $this->identityAttrs($mark, $type);
+        $attrs = Kit::map($mark['attrs'] ?? null);
+        if ($this->isBuiltInLink($type) && is_string($attrs['href'] ?? null)) {
+            $attrs['href'] = $this->edits->destination($attrs['href'], isset($carve['key']));
+        }
         if ($id !== null) {
             unset($attrs['carve']);
             $host = $this->mapping['marks'][$type] ?? null;
@@ -58,22 +60,19 @@ trait ProseMirrorToCarveTablesAndMarks
                     foreach ($host->ignoredAttributes as $ignored) {
                         unset($attrs[$ignored]);
                     }
-                    $callbackCarve = Kit::treeFields(Kit::carveOf($mark));
+                    $callbackCarve = Kit::treeFields($carve);
                     if ($callbackCarve !== []) {
                         $attrs['carve'] = $callbackCarve;
                     }
                 }
             } else {
-                $this->marks ??= Kit::inverse(Kit::MARKS);
-                $owned = $this->marks[$type][1] ?? [];
-                $attrs = array_intersect_key($attrs, array_flip($owned));
-            }
-            if ($host === null) {
-                foreach ($attrs as $name => $value) {
-                    if ($value === null) {
-                        unset($attrs[$name]);
+                $identity = [];
+                foreach ($this->ownedMarkAttributes($type) as $name) {
+                    if (isset($attrs[$name])) {
+                        $identity[$name] = $attrs[$name];
                     }
                 }
+                $attrs = $identity;
             }
             ksort($attrs);
 
@@ -269,7 +268,9 @@ trait ProseMirrorToCarveTablesAndMarks
         $attrs = Kit::map($mark['attrs'] ?? null);
         foreach ($owned as $key) {
             if (isset($attrs[$key])) {
-                $node[$key] = $key === 'href' && is_string($attrs[$key]) ? Kit::destination($attrs[$key], $node) : $attrs[$key];
+                $node[$key] = $key === 'href' && is_string($attrs[$key])
+                    ? $this->edits->destination($attrs[$key], isset($node['key']))
+                    : $attrs[$key];
             }
         }
         if ((Kit::carveOf($mark)['$defined'] ?? false) === true) {
@@ -451,7 +452,7 @@ trait ProseMirrorToCarveTablesAndMarks
         }
         foreach (['src' => 'src', 'alt' => 'alt', 'title' => 'tooltip'] as $attr => $key) {
             if (is_string($attrs[$attr] ?? null)) {
-                $node[$key] = $key === 'src' ? Kit::destination($attrs[$attr], $node) : $attrs[$attr];
+                $node[$key] = $key === 'src' ? $this->edits->destination($attrs[$attr], isset($node['key'])) : $attrs[$attr];
             }
         }
         // An editor image with no alt text is what `![](src)` parses to; the schema wants `alt` unless decorative.
