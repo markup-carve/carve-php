@@ -40,17 +40,32 @@ final class ParagraphRole
         if ($type !== NodeType::Image->value && !($type === NodeType::Math->value && ($only['display'] ?? false) === true)) {
             return $node;
         }
-        if (count($kept) % 2 === 0 || ($loaded !== $type && ($inline || !$this->singleLine($only)))) {
+        if (!$this->commentLines(array_slice($kept, 1)) || ($loaded !== $type && ($inline || !$this->singleLine($only)))) {
             return $node;
-        }
-        foreach ($kept as $at => $child) {
-            if ($at > 0 && ($child['type'] ?? null) !== ($at % 2 === 1 ? NodeType::SoftBreak->value : NodeType::Comment->value)) {
-                return $node;
-            }
         }
         $node['children'] = $kept;
 
         return $node + ['role' => $type];
+    }
+
+    /**
+     * Whether `$nodes` are only comment lines, each behind a soft break.
+     *
+     * @param array<array<string, mixed>> $nodes
+     */
+    private function commentLines(array $nodes): bool
+    {
+        foreach (array_chunk($nodes, 2) as $pair) {
+            $comment = $pair[1] ?? [];
+            if (
+                ($pair[0]['type'] ?? null) !== NodeType::SoftBreak->value
+                || ($comment['type'] ?? null) !== NodeType::Comment->value || ($comment['form'] ?? null) !== 'line'
+            ) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

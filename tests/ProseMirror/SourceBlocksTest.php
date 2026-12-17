@@ -81,12 +81,13 @@ final class SourceBlocksTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string, array<string, string>|null, string, string}>
+     * @return array<string, array{string, array<string, string|null>|null, string, string}>
      */
     public static function edits(): array
     {
         return [
             'new comment' => ['carveComment', null, 'new', "%% new\n"],
+            'comment whose form is null' => ['carveComment', ['form' => null], 'new', "%% new\n"],
             'new comment of two lines' => ['carveComment', null, "a\nb", "%%%\na\nb\n%%%\n"],
             'space at the end of a line comment' => ['carveComment', ['form' => 'line'], 'a  ', "%% a\n"],
             'second line in a line comment' => ['carveComment', ['form' => 'line'], "a\nb", "%%%\na\nb\n%%%\n"],
@@ -98,7 +99,7 @@ final class SourceBlocksTest extends TestCase
 
     /**
      * @param string $type
-     * @param array<string, string>|null $carve
+     * @param array<string, string|null>|null $carve
      * @param string $source
      * @param string $value
      */
@@ -106,6 +107,20 @@ final class SourceBlocksTest extends TestCase
     public function testAnEditedBlockCanBeWritten(string $type, ?array $carve, string $value, string $source): void
     {
         self::assertSame($source, self::convert([['type' => $type, 'attrs' => ['value' => $value, 'carve' => $carve]]]));
+    }
+
+    public function testAnImageWithABracedCommentBehindItIsAPlainParagraph(): void
+    {
+        $paragraph = [
+
+            'type' => 'paragraph',
+            'content' => [
+                ['type' => 'image', 'attrs' => ['src' => 'a.png', 'alt' => 'a', 'title' => null]],
+                ['type' => 'carveSoftBreak'],
+                ['type' => 'carveInline', 'attrs' => ['carve' => ['type' => 'comment', 'form' => 'braced', 'value' => 'c']]],
+            ],
+        ];
+        self::assertSame("![a](a.png)\n{% c %}\n", self::convert([$paragraph]));
     }
 
     public function testAFigureHoldsItsMediumInAMediaNodeOrAParagraph(): void
