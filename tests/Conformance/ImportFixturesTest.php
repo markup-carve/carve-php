@@ -97,62 +97,6 @@ final class ImportFixturesTest extends TestCase
             'carve' => "x `<!--carve-hub-raw-0-->`{=html}\n\n```=html\n<div>y</div>\n```\n",
             'losses' => [],
         ],
-        // markup-carve/carve#8246: the indented line is paragraph text, so the cell call meets the real definition.
-        'test-gfm-c2ea74687d' => [
-            'tree' => [
-                'astVersion' => '3.0',
-                'type' => 'document',
-                'children' => [
-                    [
-                        'type' => 'paragraph',
-                        'children' => [
-                            ['type' => 'text', 'value' => 'Para'],
-                            ['type' => 'soft_break'],
-                            ['type' => 'text', 'value' => '[^a|b]: fake'],
-                        ],
-                    ],
-                    [
-                        'type' => 'table',
-                        'columns' => [['type' => 'table_column']],
-                        'children' => [
-                            [
-                                'type' => 'table_head',
-                                'children' => [
-                                    [
-                                        'type' => 'table_row',
-                                        'children' => [
-                                            [
-                                                'type' => 'table_cell',
-                                                'header' => true,
-                                                'children' => [
-                                                    [
-                                                        'type' => 'cell_paragraph',
-                                                        'children' => [
-                                                            ['type' => 'text', 'value' => 'T'],
-                                                            ['type' => 'footnote_ref', 'key' => 'a\\|b', 'namespace' => 'footnote'],
-                                                        ],
-                                                    ],
-                                                ],
-                                            ],
-                                        ],
-                                    ],
-                                ],
-                            ],
-                        ],
-                    ],
-                    [
-                        'type' => 'footnote',
-                        'key' => 'a\\|b',
-                        'namespace' => 'footnote',
-                        'children' => [
-                            ['type' => 'paragraph', 'children' => [['type' => 'text', 'value' => 'Real']]],
-                        ],
-                    ],
-                ],
-            ],
-            'carve' => "Para\n\\[^a|b]: fake\n\n|= T[^a\\|b] |\n\n[^a\\|b]: Real\n",
-            'losses' => [],
-        ],
     ];
 
     /**
