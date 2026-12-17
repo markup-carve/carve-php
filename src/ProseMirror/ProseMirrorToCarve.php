@@ -657,7 +657,11 @@ final class ProseMirrorToCarve
         $this->dataTable = false;
         $this->cellLine = null;
         $this->figureLine = null;
-        foreach ($this->content($doc) as $at => $pm) {
+        $content = $this->content($doc);
+        if (($carve['$literalCr'] ?? null) !== true) {
+            $content = (new EditorEndings($this->mapping['nodes']))->normalize($content);
+        }
+        foreach ($content as $at => $pm) {
             $run = $this->blockRun($pm, '/content/' . $at);
             $this->documentBlocks->add($run, $this->originIndex($pm));
         }

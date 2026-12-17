@@ -162,9 +162,15 @@ final class ProseMirrorRenderer
             }
         }
 
+        $fields = $this->json->fields($tree);
+        // Any CRLF left after parsing includes a content CR.
+        if ((new EditorEndings($this->mapping['nodes']))->normalize($content) !== $content) {
+            $fields['$literalCr'] = true;
+        }
+
         return [
             'type' => 'doc',
-            'attrs' => ['carve' => Kit::carveAttr($this->json->fields($tree))],
+            'attrs' => ['carve' => Kit::carveAttr($fields)],
             'content' => $content,
         ];
     }

@@ -24,6 +24,9 @@ final class EditorLines
     {
         $entries = [];
         foreach ($content as $at => $pm) {
+            if (($pm['text'] ?? null) === '') {
+                continue;
+            }
             $text = Kit::str($pm['text'] ?? null);
             if (($pm['type'] ?? null) !== 'text' || !str_contains($text, "\n") || $this->literal($pm, $cell)) {
                 $entries[] = [$at, $pm];
