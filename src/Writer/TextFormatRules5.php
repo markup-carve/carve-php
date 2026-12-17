@@ -67,6 +67,11 @@ trait TextFormatRules5
 
     protected static function canOpenBlockAtLineStart(string $value, Context $c): bool
     {
+        // Check the text before the writer appends a hard-break backslash. A literal backslash is content.
+        if ($c->inCaption && $c->beforeHardBreak && preg_match('/^\^ [ \t]*$/D', $value) === 1) {
+            return false;
+        }
+
         // A line block has no paragraph block openers. Only a comment fence can
         // still claim its following lines inside the block, and a caret line takes its backslash (C2-W-146).
         return $c->lineStart && (!$c->inLineBlock || str_starts_with($value, '%%%') || $value[0] === '^');

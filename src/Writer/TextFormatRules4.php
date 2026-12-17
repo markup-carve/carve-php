@@ -541,11 +541,10 @@ trait TextFormatRules4
         if ($line[0] !== '^') {
             return null;
         }
-        $content = trim(substr($line, 2), " \t");
-        if ($c->inCaption && $c->beforeHardBreak && ($content === '' || $content === '\\')) {
-            return null;
-        }
-        if (($line[1] ?? '') === ' ' && ($c->beforeHardBreak || $content !== '') && !$this->onlyLineCommentBehind($c)) {
+        if (
+            ($line[1] ?? '') === ' ' && ($c->beforeHardBreak || trim(substr($line, 2), " \t") !== '')
+            && !$this->onlyLineCommentBehind($c)
+        ) {
             $c->caretLine = true;
 
             return 0;

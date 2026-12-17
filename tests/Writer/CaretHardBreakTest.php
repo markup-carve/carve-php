@@ -42,4 +42,12 @@ final class CaretHardBreakTest extends TestCase
         self::assertSame($expected, Carve::format("::: \\\n= a\n  ^ \\\n:::\n"));
         self::assertSame($expected, Carve::format($expected));
     }
+
+    public function testLiteralBackslashBeforeCaptionBreakIsContent(): void
+    {
+        $source = "::: \\\n![x](u)\n^ text\n  ^ \\\\\n  b\n:::\n\nabc\n";
+        $expected = str_replace('  ^ ', '  \\^ ', $source);
+        self::assertSame($expected, Carve::format($source));
+        self::assertSame($expected, Carve::format($expected));
+    }
 }
