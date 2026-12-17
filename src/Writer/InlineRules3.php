@@ -19,7 +19,7 @@ trait InlineRules3
     /**
      * C2-A-161: a supplied text run can split the caret from the blanks before a hard break.
      *
-     * @param list<\MarkupCarve\Carve\Ast\Node> $nodes
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
      * @param int $at
      * @param \MarkupCarve\Carve\Writer\Context $c
      */
@@ -134,7 +134,7 @@ trait InlineRules3
         // writes nothing, so nothing glues to it.
         $type = $this->read->kind($node);
         if ($type === NodeType::Text) {
-            $c->lineTail = $this->followingLineTail($following) ?? $this->splitCaretTail(array_values($nodes), $at, $c);
+            $c->lineTail = $this->followingLineTail($following) ?? $this->splitCaretTail($nodes, $at, $c);
         }
         if (
             isset(self::PAIRED[$type->value ?? '']) && $followingType === $type && ($following instanceof Node)
