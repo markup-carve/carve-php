@@ -150,6 +150,9 @@ final class DataAttributes
                 $marks ??= self::quoteDepth($path, $c);
                 $from = self::quotedStart($line, $marks);
             }
+            if (substr($this->source, $from, 2) === '%%' && ($this->source[$from + 2] ?? '') !== '%') {
+                continue;
+            }
             if (($this->source[$from] ?? '') !== '{') {
                 $this->openerParts($from, $line->end);
 
