@@ -61,7 +61,7 @@ final class BlockReader
         $out = [];
         $run = [];
         foreach ($nodes as $node) {
-            if (self::isPhrasing($node)) {
+            if (self::isPhrasing($node) && !($top && $node->name === 'template' && $this->context->templates->offsetExists($node))) {
                 $run[] = $node;
 
                 continue;
@@ -183,7 +183,10 @@ final class BlockReader
             return $this->block($node);
         }
         if ($node->name === 'template' && $this->context->templates->offsetExists($node)) {
-            return $this->context->templates[$node];
+            $blocks = $this->context->templates[$node];
+            if ($blocks !== [] || !$node->has('data-carve-frontmatter')) {
+                return $blocks;
+            }
         }
         if ($node->name === 'section' && !$node->foreign) {
             return $this->section($node, true);
@@ -301,7 +304,7 @@ final class BlockReader
         }
         if ($kind === 'raw' || Elements::isRawSpan($node)) {
             $carrier = Templates::carrierOf($node);
-            if ($carrier !== null) {
+            if ($carrier !== null && !$node->has('data-carve-frontmatter')) {
                 $this->context->ignoredCarrier($node, $carrier, 'a template is read only at the top level of the flow');
             }
 

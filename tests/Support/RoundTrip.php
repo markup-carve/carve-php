@@ -731,8 +731,11 @@ final class RoundTrip
     private function replace(array $node, bool $cell): ?array
     {
         $type = $node['type'];
-        if ($type === 'comment' || $type === 'frontmatter') {
-            $this->losses[] = 'C2-H-069 C2-H-070 comment and frontmatter render nothing';
+        if ($type === 'frontmatter') {
+            return [$node];
+        }
+        if ($type === 'comment') {
+            $this->losses[] = 'C2-H-069 comments render nothing';
 
             return [];
         }

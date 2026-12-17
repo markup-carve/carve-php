@@ -49,6 +49,7 @@ final class AttrWriter
         'data-carve-inline-footnote' => true,
         'data-carve-raw' => true,
         'data-carve-abbreviations' => true,
+        'data-carve-frontmatter' => true,
         'data-carve-label' => true,
         'data-carve-tight' => true,
         'data-carve-loose' => true,

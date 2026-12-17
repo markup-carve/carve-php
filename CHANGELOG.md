@@ -9,6 +9,10 @@ Entries for 0.1.8 and earlier are in [CHANGELOG-0.1.md](CHANGELOG-0.1.md).
 
 ## [Unreleased]
 
+### Added
+
+- HTML round trips now preserve frontmatter blocks, including their formats, attributes and values.
+
 ## [0.2.3] - 2026-12-17
 
 carve-php 0.2.3 saves edited Tiptap documents reliably and reads the editor JSON of the coming Tiptap kit.

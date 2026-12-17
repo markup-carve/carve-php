@@ -5,17 +5,27 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Import;
 
 use MarkupCarve\Carve\Ast\Node\AbbreviationDef;
+use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Ast\Node\SnippetDefinition;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 
 /**
- * C2-H-187: the abbreviation template of a render holds the Carve source of a run of definitions.
+ * C2-H-187, C2-H-217 and C2-H-227. Read the source of each template with the ordinary block reader.
  *
  * @internal
  */
 final class Templates
 {
+    /**
+     * @var array<string, class-string>
+     */
+    private const TYPES = [
+        'data-carve-abbreviations' => AbbreviationDef::class,
+        'data-carve-snippets' => SnippetDefinition::class,
+        'data-carve-frontmatter' => Frontmatter::class,
+    ];
+
     /**
      * Reads every template that stands where a render writes one: among the children of the document, or of a section
      * it opened at a heading.
@@ -61,15 +71,17 @@ final class Templates
     }
 
     /**
-     * The carrier a template holds: the abbreviation or, C2-H-216, the snippet template.
+     * The first recognized template carrier.
      */
     public static function carrierOf(HtmlNode $node): ?string
     {
-        if ($node->has('data-carve-abbreviations')) {
-            return 'data-carve-abbreviations';
+        foreach (self::TYPES as $name => $type) {
+            if ($node->has($name)) {
+                return $name;
+            }
         }
 
-        return $node->has('data-carve-snippets') ? 'data-carve-snippets' : null;
+        return null;
     }
 
     /**
@@ -77,7 +89,15 @@ final class Templates
      */
     private static function read(HtmlNode $node, ImportContext $context, string $carrier): ?array
     {
-        $type = $carrier === 'data-carve-snippets' ? SnippetDefinition::class : AbbreviationDef::class;
+        $names = array_intersect_key(self::TYPES, $node->attrs);
+        if (count($names) > 1) {
+            foreach ($names as $name => $type) {
+                $context->ignoredCarrier($node, $name, 'the template has conflicting carriers');
+            }
+
+            return null;
+        }
+        $type = self::TYPES[$carrier];
         $text = '';
         foreach ($node->content ?? [] as $child) {
             if (!$child->isText()) {
@@ -98,7 +118,7 @@ final class Templates
             $out[] = $input->subtree($child);
         }
         if ($out === []) {
-            $context->ignoredCarrier($node, $carrier, 'the template holds more than definitions');
+            $context->ignoredCarrier($node, $carrier, 'the template does not hold only the required blocks');
 
             return null;
         }
