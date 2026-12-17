@@ -174,7 +174,7 @@ final class EditorReferences
             $this->visit($node['caption'], $positions, $at, $load);
         }
         if ($changed && ($node['type'] ?? null) === NodeType::Paragraph->value) {
-            $node = $this->roles->apply(Kit::map($node), $caption);
+            $node = $this->roles->apply(Kit::map($node), $caption, isset($node['caption']));
         }
     }
 

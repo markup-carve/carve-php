@@ -486,10 +486,14 @@ trait ProseMirrorToCarveBlocks
     private function captioned(array $pm, string $pointer): ?array
     {
         $content = $this->content($pm);
-        $node = isset($content[0]) ? $this->block($content[0], $pointer . '/content/0') : null;
         $caption = $content[1] ?? null;
         // An empty caption the editor made (to fill the wrapper) is no caption.
         $empty = $caption === null || (Kit::carveOf($caption)['$empty'] ?? null) !== true && !$this->hasContent($caption);
+        $body = $pointer . '/content/0';
+        $outer = $this->figureLine;
+        $this->figureLine = $empty ? null : $body;
+        $node = isset($content[0]) ? $this->block($content[0], $body) : null;
+        $this->figureLine = $outer;
         if ($node !== null && $caption !== null && !$empty) {
             $node['caption'] = $this->block($caption, $pointer . '/content/1');
         }
@@ -568,7 +572,9 @@ trait ProseMirrorToCarveBlocks
         }
         $node['children'] = $children;
 
-        return $type === NodeType::Paragraph->value ? $this->roles->apply($node, $this->caption || $inline, $loose) : $node;
+        $anyForm = $this->figureLine === $pointer || (($carve['$anyForm'] ?? null) === true && isset($node['role']));
+
+        return $type === NodeType::Paragraph->value ? $this->roles->apply($node, $this->caption || $inline, $anyForm) : $node;
     }
 
     /**

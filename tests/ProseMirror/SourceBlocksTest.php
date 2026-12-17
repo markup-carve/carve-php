@@ -146,6 +146,18 @@ final class SourceBlocksTest extends TestCase
         ]);
         $loaded = (new ProseMirrorRenderer())->render($tree);
         self::assertEquals($tree->children, (new ProseMirrorToCarve())->toTree($loaded)->children);
+        $paragraph = [
+            'type' => 'paragraph',
+            'attrs' => ['carve' => ['role' => 'image']],
+            'content' => [
+                ['type' => 'image', 'attrs' => ['src' => 'a.png', 'alt' => 'a', 'title' => null]],
+                ['type' => 'carveSoftBreak'],
+                ['type' => 'carveInline', 'attrs' => ['carve' => ['type' => 'comment', 'form' => 'braced', 'value' => 'c']]],
+            ],
+        ];
+        $caption = ['type' => 'carveCaption', 'content' => [['type' => 'paragraph', 'content' => self::text('C')]]];
+        $saved = ['type' => 'doc', 'content' => [['type' => 'carveCaptioned', 'content' => [$paragraph, $caption]]]];
+        self::assertEquals($tree->children, (new ProseMirrorToCarve())->toTree($saved)->children);
 
         $plain = new Document([
             new Paragraph(
