@@ -56,6 +56,8 @@ final class ProseMirrorToCarve
 
     private EditorIdentity $identity;
 
+    private bool $captionedLine = false;
+
     private bool $cell = false;
 
     private bool $dataTable = false;

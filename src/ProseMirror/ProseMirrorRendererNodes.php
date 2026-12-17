@@ -245,6 +245,12 @@ trait ProseMirrorRendererNodes
         if ($this->edits->loose($saved, $type, $this->caption)) {
             $carve['$loose'] = true;
         }
+        if ($node instanceof Paragraph && $node->role !== null) {
+            $value = Kit::str($saved[0]['alt'] ?? $saved[0]['value'] ?? null);
+            if (str_contains($value, "\n")) {
+                $carve['$originalMedia'] = $value;
+            }
+        }
         if ($node instanceof Paragraph && $this->roles->anyForm($node)) {
             $carve['$anyForm'] = true;
         }
@@ -573,6 +579,10 @@ trait ProseMirrorRendererNodes
     {
         $denied = $this->denied($node->src);
         $fields = $this->json->fields($node, $denied ? ['alt', 'tooltip'] : ['src', 'alt', 'tooltip']);
+
+        if ($node->alt !== null && str_contains($node->alt, "\n")) {
+            $fields['$originalAlt'] = $node->alt;
+        }
 
         return [
             'type' => 'image',
