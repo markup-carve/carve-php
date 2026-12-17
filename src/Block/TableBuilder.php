@@ -110,13 +110,9 @@ final class TableBuilder
         $b = $k < $end && $s[$k] === '{' ? $k : ($k + 1 < $end && $s[$k] === ' ' && $s[$k + 1] === '{' ? $k + 1 : -1);
         if ($b >= 0) {
             $a = new Attrs();
-            while ($b < $end && $s[$b] === '{') {
-                $next = AttributeParser::read($s, $b, $end, $a, false);
-                if ($next < 0) {
-                    return -1;
-                }
-                $k = $next;
-                $b = $next;
+            $k = AttributeParser::readRun($s, $b, $end, $a);
+            if ($k < 0) {
+                return -1;
             }
             $attrs = $a;
             $rowEnd = $k;

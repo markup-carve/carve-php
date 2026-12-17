@@ -94,4 +94,16 @@ final class AttributeKeyTest extends TestCase
             $attrs->pairs,
         );
     }
+
+    public function testAccumulatedBlockKeysKeepOrderAndStopBeforeInvalidParts(): void
+    {
+        $run = '{a}{b}{A=2}';
+        self::assertSame("<ul>\n  <li a=\"2\" b=\"\">item</li>\n</ul>", Carve::render('-' . $run . ' item'));
+        self::assertSame('<p a="2" b="">p</p>', Carve::render("{a}\n{b}\n{A=2}\np"));
+        self::assertSame(
+            "<table>\n  <tbody>\n    <tr a=\"2\" b=\"\"><td a=\"2\" b=\"\">x</td></tr>\n  </tbody>\n</table>",
+            Carve::render('|' . $run . ' x |' . $run),
+        );
+        self::assertSame('<p>-{a}{bad! item</p>', Carve::render('-{a}{bad! item'));
+    }
 }

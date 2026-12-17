@@ -166,13 +166,10 @@ final class Markers
     {
         if ($k < $le && $s[$k] === '{') {
             $attrs = new Attrs();
-            do {
-                $next = AttributeParser::read($s, $k, $le, $attrs, false);
-                if ($next <= $k) {
-                    return null;
-                }
-                $k = $next;
-            } while ($k < $le && $s[$k] === '{');
+            $k = AttributeParser::readRun($s, $k, $le, $attrs);
+            if ($k < 0) {
+                return null;
+            }
             $m->attrs = $attrs;
         }
         $m->end = $k;

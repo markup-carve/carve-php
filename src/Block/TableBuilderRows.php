@@ -52,7 +52,7 @@ trait TableBuilderRows
         $attrs = new Attrs();
         $allowEmpty = $align !== null || $valign !== null;
         if ($from === $k + 1) {
-            $next = AttributeParser::read($s, $k, $end, $attrs, $allowEmpty);
+            $next = AttributeParser::readRun($s, $k, $end, $attrs);
         } else {
             $synthetic = '{' . substr($s, $from, $end - $from);
             $read = AttributeParser::read($synthetic, 0, strlen($synthetic), $attrs, $allowEmpty);

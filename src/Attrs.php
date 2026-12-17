@@ -75,8 +75,10 @@ final class Attrs
         if ($other->lang !== null) {
             $this->lang = $other->lang;
         }
-        foreach ($other->pairs as [$key, $value]) {
+        if (count($other->pairs) > 1) {
             $index ??= new AttributeKeyIndex();
+        }
+        foreach ($other->pairs as [$key, $value]) {
             $this->setKey($key, $value, $index);
         }
         $this->semanticLast = $other->semanticLast + $this->semanticLast;
@@ -91,15 +93,27 @@ final class Attrs
      */
     public function setKey(string $key, string $value, ?AttributeKeyIndex $index = null): void
     {
-        $slot = strtolower($key);
-        if (in_array($slot, AttributeKeyIndex::SEMANTIC_KEYS, true)) {
-            $this->semanticLast[$slot] = $value;
+        $lower = strtolower($key);
+        $semantic = in_array($lower, AttributeKeyIndex::SEMANTIC_KEYS, true);
+        if ($semantic) {
+            $this->semanticLast[$lower] = $value;
+        }
+        if ($index !== null) {
             // C2-A-035: reserve uppercase slots for the exact lowercase semantic keys.
-            if ($key === $slot) {
-                $slot = strtoupper($key);
+            $slot = $semantic && $key === $lower ? strtoupper($key) : $lower;
+            $index->put($this, $slot, $key, $value);
+
+            return;
+        }
+        // An isolated write has no later lookup to benefit from building an index.
+        foreach ($this->pairs as $i => [$name]) {
+            if (strtolower($name) === $lower && (!$semantic || ($name === $lower) === ($key === $lower))) {
+                $this->pairs[$i][1] = $value;
+
+                return;
             }
         }
-        ($index ?? new AttributeKeyIndex())->put($this, $slot, $key, $value);
+        $this->pairs[] = [$key, $value];
     }
 
     /**
