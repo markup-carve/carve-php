@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test;
+
+use MarkupCarve\Carve\AttributeParser;
+use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+final class AttributeKeyTest extends TestCase
+{
+    public function testDistinctBareKeysInAnIncompleteBlockStayLiteral(): void
+    {
+        $text = 'p { k0 k1';
+        self::assertSame('<p>p { k0 k1!</p>', Carve::render($text . '!'));
+        for ($i = 2; $i < 16000; $i++) {
+            $text .= ' k' . $i;
+        }
+        self::assertSame('<p>' . $text . '!</p>', Carve::render($text . '!'));
+        self::assertSame('<p>' . $text . '</p>', Carve::render($text));
+    }
+
+    public function testRepeatedKeysKeepTheirFirstPlaceAcrossBlocksAndDiscardFailedParts(): void
+    {
+        $valid = '{One a=first TWO one=last}{b A TWO=middle two=end}';
+        $text = $valid . '{a=lost c!';
+        $attrs = new Attrs();
+        self::assertSame(strlen($valid), AttributeParser::readRun($text, 0, strlen($text), $attrs));
+        self::assertSame([['One', 'last'], ['a', ''], ['TWO', 'end'], ['b', '']], $attrs->pairs);
+    }
+
+    public function testSemanticKeysKeepTwoSpellingsOnlyOnSpans(): void
+    {
+        foreach (['abbr', 'time', 'kbd'] as $name) {
+            $upper = strtoupper($name);
+            $text = '{' . $upper . '=one x ' . $name . '=two}{' . ucfirst($name) . '=three}';
+            $attrs = new Attrs();
+            self::assertSame(strlen($text), AttributeParser::readRun($text, 0, strlen($text), $attrs));
+            self::assertSame([[$upper, 'three'], ['x', ''], [$name, 'two']], $attrs->finishTyped(span: true)?->keyValues);
+            self::assertSame([[$upper, 'three'], ['x', '']], $attrs->finishTyped()?->keyValues);
+            $attrs->setKey($name, 'four');
+            self::assertSame([[$upper, 'four'], ['x', '']], $attrs->finishTyped()?->keyValues);
+        }
+    }
+
+    public function testSuppliedRemovedAndClonedPairsCanBeUpdated(): void
+    {
+        $attrs = new Attrs();
+        $attrs->pairs = [['a', '1'], ['B', '2'], ['C', '3']];
+        $attrs->setKey('b', '4');
+        $attrs->removeExact('a');
+        $attrs->setKey('c', '5');
+        self::assertSame([['B', '4'], ['C', '5']], $attrs->pairs);
+        $attrs->remove('b');
+        $attrs->setKey('c', '6');
+        $copy = clone $attrs;
+        $copy->pairs = [['D', '7']];
+        $copy->setKey('d', '8');
+        self::assertSame([['D', '8']], $copy->pairs);
+        self::assertSame([['C', '6']], $attrs->pairs);
+    }
+}
