@@ -452,11 +452,19 @@ trait CompareRules4
             $end++;
         }
         $tail = self::textAt($es, $end);
-        if ($tail === null || !str_starts_with($tail->value ?? '', '-') || !$this->escapeAt($tail, 0)) {
+        if ($tail === null || strspn($tail->value ?? '', '-') !== 1 || !$this->escapeAt($tail, 0)) {
             return false;
         }
         if ($at->j + 1 === count($as) && self::isPaired($owner) && $this->hasOtherForm($owner)) {
             $this->changeForm($owner);
+        }
+
+        // The last parsed dash includes the first character of the text.
+        self::resumeAt($at, $end, $at->j + 1);
+        if ($tail->value === '-') {
+            $at->i++;
+        } else {
+            $at->vi = 1;
         }
 
         return true;
@@ -505,7 +513,7 @@ trait CompareRules4
             return true;
         }
         if ($e->kind === NodeType::SmartPunctuation && $this->repairDashRun($es, $as, $at, $owner)) {
-            return false;
+            return true;
         }
         if ($this->readsNeighbor($e, $es, $at->i, $a)) {
             return false;

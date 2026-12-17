@@ -128,7 +128,8 @@ trait RespellStageB
         }
         $value = $tail->value ?? '';
 
-        return $value !== '' && strspn($value, '.-') === strlen($value) && !str_contains($value, '..')
+        return $value !== '' && strspn($value, '.-') === strlen($value)
+            && !str_contains($value, '..') && !str_contains($value, '--')
             && $this->c->compare()->escapeAt($tail, strlen($value) - 1);
     }
 

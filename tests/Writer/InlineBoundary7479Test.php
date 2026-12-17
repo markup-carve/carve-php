@@ -25,6 +25,14 @@ final class InlineBoundary7479Test extends TestCase
         $this->assertCanonical('x --------------\\-');
     }
 
+    public function testDashRepairsPreserveAdjacentTextAndNames(): void
+    {
+        $this->assertCanonical('{_#t-\-._}');
+        $this->assertCanonical('/x --------\- @t/ q');
+        $this->assertCanonical('x ----------\-\-');
+        $this->assertCanonical('x --------\- #t-');
+    }
+
     public function testOnlyCommentsBetweenDelimiters(): void
     {
         $this->assertCanonical('/{% tail %}/');
