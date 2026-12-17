@@ -84,8 +84,8 @@ final class Syntax
         } else {
             return null;
         }
-        while ($p < $end && $s[$p] === '{') {
-            $p = AttributeParser::read($s, $p, $end, $attrs, false);
+        if ($p < $end && $s[$p] === '{') {
+            $p = AttributeParser::readRun($s, $p, $end, $attrs);
             if ($p < 0) {
                 return null;
             }

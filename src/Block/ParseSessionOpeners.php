@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
+use MarkupCarve\Carve\AttributeKeyIndex;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
@@ -534,7 +535,8 @@ trait ParseSessionOpeners
             $end = $this->le;
             $pending = $this->pending;
             if ($pending !== null && $pending->depth === $top && $pending->attrs !== null) {
-                $pending->attrs->merge($attrs);
+                $pending->pendingKeys ??= new AttributeKeyIndex();
+                $pending->attrs->merge($attrs, $pending->pendingKeys);
                 $pending->spans[] = $j;
                 $pending->spans[] = $end;
                 $pending->end = $end;

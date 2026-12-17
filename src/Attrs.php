@@ -59,10 +59,11 @@ final class Attrs
      * compare without ASCII case and keep the first spelling and place.
      *
      * @param \MarkupCarve\Carve\Attrs $other
+     * @param \MarkupCarve\Carve\AttributeKeyIndex|null $index
      *
      * @return void
      */
-    public function merge(Attrs $other): void
+    public function merge(Attrs $other, ?AttributeKeyIndex $index = null): void
     {
         if ($other->id !== null) {
             $this->id = $other->id;
@@ -74,8 +75,11 @@ final class Attrs
         if ($other->lang !== null) {
             $this->lang = $other->lang;
         }
+        if (count($other->pairs) > 1) {
+            $index ??= new AttributeKeyIndex();
+        }
         foreach ($other->pairs as [$key, $value]) {
-            $this->setKey($key, $value);
+            $this->setKey($key, $value, $index);
         }
         $this->semanticLast = $other->semanticLast + $this->semanticLast;
     }
@@ -83,22 +87,27 @@ final class Attrs
     /**
      * @param string $key
      * @param string $value
+     * @param \MarkupCarve\Carve\AttributeKeyIndex|null $index
      *
      * @return void
      */
-    public function setKey(string $key, string $value): void
+    public function setKey(string $key, string $value, ?AttributeKeyIndex $index = null): void
     {
         $lower = strtolower($key);
-        $semantic = in_array($lower, ['abbr', 'time', 'kbd'], true);
+        $semantic = in_array($lower, AttributeKeyIndex::SEMANTIC_KEYS, true);
         if ($semantic) {
             $this->semanticLast[$lower] = $value;
         }
-        foreach ($this->pairs as $i => $pair) {
-            if (
-                strtolower($pair[0]) === $lower && (
-                !$semantic || ($pair[0] === $lower) === ($key === $lower)
-                )
-            ) {
+        if ($index !== null) {
+            // C2-A-035: reserve uppercase slots for the exact lowercase semantic keys.
+            $slot = $semantic && $key === $lower ? strtoupper($key) : $lower;
+            $index->put($this, $slot, $key, $value);
+
+            return;
+        }
+        // An isolated write has no later lookup to benefit from building an index.
+        foreach ($this->pairs as $i => [$name]) {
+            if (strtolower($name) === $lower && (!$semantic || ($name === $lower) === ($key === $lower))) {
                 $this->pairs[$i][1] = $value;
 
                 return;

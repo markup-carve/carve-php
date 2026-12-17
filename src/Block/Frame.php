@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
+use MarkupCarve\Carve\AttributeKeyIndex;
 use MarkupCarve\Carve\Attrs;
 
 /**
@@ -190,6 +191,11 @@ final class Frame
     public int $openCol = 0;
 
     public ?Attrs $attrs = null;
+
+    /**
+     * Only while consecutive attribute lines await their block.
+     */
+    public ?AttributeKeyIndex $pendingKeys = null;
 
     public ?Marker $marker = null;
 
