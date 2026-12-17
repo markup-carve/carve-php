@@ -78,7 +78,7 @@ final class AttrValuePolicy
             return self::BLANKED;
         }
         if (isset(Tables::URL_LIST_ATTRIBUTES[$lower])) {
-            $sep = Tables::URL_LIST_ATTRIBUTES[$lower] ? '/[\s,]+/' : '/\s+/';
+            $sep = Tables::URL_LIST_ATTRIBUTES[$lower] ? '/[ \t\n\f\r,]+/' : '/[ \t\n\f\r]+/';
             // C2-H-161: one character class run, linear; authored URL list values only.
             foreach (preg_split($sep, $value, -1, PREG_SPLIT_NO_EMPTY | PREG_SPLIT_OFFSET_CAPTURE) ?: [] as [$token, $offset]) {
                 if (UrlPolicy::authoredValueFails($token)) {
