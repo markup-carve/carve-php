@@ -233,6 +233,13 @@ final class DjotSublistLines
         return $this->closingFence !== null || $this->noParagraph;
     }
 
+    public function resumeParagraph(): void
+    {
+        $this->closingFence = null;
+        $this->noParagraph = false;
+        $this->closed = true;
+    }
+
     private function follow(string $text, int $indent): void
     {
         if ($this->column === null || $indent <= $this->indent) {

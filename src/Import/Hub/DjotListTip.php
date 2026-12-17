@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Closure;
 use Djot\Parser\Block\FencedBlockParser;
 
 /**
@@ -59,13 +60,24 @@ final class DjotListTip
      */
     private bool $endedFence = false;
 
-    public function __construct(private DjotListParser $lists, private FencedBlockParser $fences)
-    {
+    private ?DjotOpenBlock $paragraphAfterCode = null;
+
+    /**
+     * @param \MarkupCarve\Carve\Import\Hub\DjotListParser $lists
+     * @param \Djot\Parser\Block\FencedBlockParser $fences
+     * @param \Closure(string): bool $opensBlock
+     */
+    public function __construct(
+        private DjotListParser $lists,
+        private FencedBlockParser $fences,
+        private Closure $opensBlock,
+    ) {
     }
 
     public function reset(): void
     {
         $this->open = [];
+        $this->paragraphAfterCode = null;
         $this->endedFence = false;
     }
 
@@ -90,6 +102,7 @@ final class DjotListTip
         if ($last !== null && $last->kind === DjotOpenBlock::CODE) {
             return $this->listOpen();
         }
+        $previous = end($this->open) ?: null;
         $started = !$blank && ($last === null || in_array($last->kind, self::HOLDERS, true)) && $this->openStarts($line);
         $tip = end($this->open);
         $lazy = !$blank && !$started && $this->matched < count($this->open) - 1
@@ -102,10 +115,36 @@ final class DjotListTip
         $kind = $tip === false ? DjotOpenBlock::ITEM : $tip->kind;
         $text = ltrim(substr($line, $this->at), " \t");
         if ($text !== '' && $kind !== DjotOpenBlock::LIST && in_array($kind, self::HOLDERS, true)) {
-            $this->open[] = new DjotOpenBlock(DjotOpenBlock::PARAGRAPH);
+            $this->openParagraph($text, $started ? null : $previous);
         }
 
         return $this->listOpen();
+    }
+
+    private function openParagraph(string $text, ?DjotOpenBlock $previous): void
+    {
+        $paragraph = new DjotOpenBlock(DjotOpenBlock::PARAGRAPH);
+        $this->open[] = $paragraph;
+        // Attributes and definitions can occupy the same position without starting paragraph text.
+        if ($previous?->kind === DjotOpenBlock::CODE && $this->isParagraphText($text)) {
+            $this->paragraphAfterCode = $paragraph;
+        }
+    }
+
+    private function isParagraphText(string $text): bool
+    {
+        return !($this->opensBlock)($text)
+            && preg_match(DjotBlockParser::REFERENCE_DEFINITION, $text) !== 1
+            && preg_match('/\A\{[ \t]*%[^%]*\z/', $text) !== 1
+            && !DjotAttributeOpener::opens($text) && !DjotAttributeOpener::closes([$text]);
+    }
+
+    /**
+     * A paragraph opened as the code container ended owns later fence-looking lines as inline text.
+     */
+    public function continuesParagraphAfterCode(string $text): bool
+    {
+        return $this->lazy && end($this->open) === $this->paragraphAfterCode && $this->isParagraphText($text);
     }
 
     /**

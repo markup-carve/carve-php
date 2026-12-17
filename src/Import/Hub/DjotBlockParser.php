@@ -38,6 +38,11 @@ final class DjotBlockParser extends BlockParser
     use DjotDiagnosticReferences;
 
     /**
+     * @var string
+     */
+    public const REFERENCE_DEFINITION = '/\A[ \t]*(\[[^\]]*\]:)[ \t]*+([^ \t]*+)[ \t]*+\z/';
+
+    /**
      * The library records an anchor before the inline parser corrects an escaped space in its destination.
      */
     public function correctLastAnchorLink(string $before, string $after): void
@@ -177,7 +182,7 @@ final class DjotBlockParser extends BlockParser
         $this->listParser = $this->djotLists = new DjotListParser($this->opensBlock);
         $this->attributeLines = new DjotAttributeLines($this->djotLists, $this->opensBlock);
         $this->sublistLines = new DjotSublistLines($this->djotLists, $this->fencedBlockParser, $this->opensBlock);
-        $this->listTip = new DjotListTip($this->djotLists, $this->fencedBlockParser);
+        $this->listTip = new DjotListTip($this->djotLists, $this->fencedBlockParser, $this->opensBlock);
         $this->labels = new WeakMap();
         $this->initDiagnosticReferences();
         $this->ownClasses = new WeakMap();
@@ -686,7 +691,7 @@ final class DjotBlockParser extends BlockParser
      */
     protected function tryParseReferenceDefinition(array $lines, int $start): ?int
     {
-        if (preg_match('/\A[ \t]*(\[[^\]]*\]:)[ \t]*+([^ \t]*+)[ \t]*+\z/', $lines[$start], $match) !== 1) {
+        if (preg_match(self::REFERENCE_DEFINITION, $lines[$start], $match) !== 1) {
             return parent::tryParseReferenceDefinition([$lines[$start]], 0);
         }
         $destination = $match[2];
