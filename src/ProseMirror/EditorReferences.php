@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\EngineOptions;
+use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\Resolve\Resolver;
 
 /**
+ * @phpstan-import-type CallbackTree from \MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve as EditorNode
+ *
  * @internal
  */
 final class EditorReferences
@@ -15,6 +21,11 @@ final class EditorReferences
      * @var array<string, true>
      */
     private array $keys = [];
+
+    /**
+     * @var list<\Closure(\MarkupCarve\Carve\Resolve\Resolver): void>
+     */
+    private array $pending = [];
 
     public function __construct(private InlineEdits $edits, private ParagraphRole $roles, private ?self $outer = null)
     {
@@ -119,6 +130,8 @@ final class EditorReferences
         if ($name !== null) {
             if ($load && $this->resolves($name)) {
                 $positions[$at] = true;
+            } elseif (!$load && $this->headingCandidate($node, $name)) {
+                $this->deferHeading($node);
             } elseif (!$load && ($held === true || isset($positions[$at])) && !$this->resolves($name)) {
                 $image = $this->detachOne($node);
             }
@@ -131,6 +144,50 @@ final class EditorReferences
         }
 
         return $image;
+    }
+
+    /**
+     * @phpstan-param EditorNode $node
+     */
+    private function headingCandidate(array $node, string $name): bool
+    {
+        return $node['type'] === NodeType::Link->value && isset($node['href'])
+            && ($node['refForm'] ?? null) !== 'shortcut' && !$this->resolves($name);
+    }
+
+    /**
+     * @phpstan-param EditorNode $node
+     */
+    private function deferHeading(array &$node): void
+    {
+        $root = $this;
+        while ($root->outer !== null) {
+            $root = $root->outer;
+        }
+        $root->pending[] = function (Resolver $resolver) use (&$node): void {
+            $href = $resolver->headingForKey(Kit::str($node['key']));
+            if ($href !== null) {
+                $node['href'] = $href;
+
+                return;
+            }
+            $node['href'] = strtr(Kit::str($node['href']), [' ' => '%20', "\t" => '%09', "\n" => '%0A']);
+            $this->detachOne($node);
+        };
+    }
+
+    public function needsHeadings(): bool
+    {
+        return $this->pending !== [];
+    }
+
+    public function refresh(Document $document): void
+    {
+        $resolver = Resolver::resolve(TypedTree::toInternal($document), null, EngineOptions::from([]));
+        foreach ($this->pending as $update) {
+            $update($resolver);
+        }
+        $this->pending = [];
     }
 
     /**

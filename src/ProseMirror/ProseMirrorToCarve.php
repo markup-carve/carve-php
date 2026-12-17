@@ -668,11 +668,16 @@ final class ProseMirrorToCarve
         $tree = ['type' => 'document', 'astVersion' => $version] + $fields;
         $tree['children'] = $children;
         unset($children);
-        (new EditorReferences($this->edits, $this->roles))->detach($tree);
+        $references = new EditorReferences($this->edits, $this->roles);
+        $references->detach($tree);
         $tree['$pointer'] = '';
         $this->pointers = new PointerLog();
         $this->mappedBlocks = [];
         $this->strip($tree, '');
+        $document = $references->needsHeadings() ? $this->readonly($tree) : null;
+        if ($document !== null) {
+            $references->refresh($document);
+        }
         unset($this->identity);
         $this->ignored = [];
         $this->collectIgnored(Kit::map($doc), '');
