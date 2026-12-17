@@ -23,4 +23,16 @@ final class CaretHardBreakTest extends TestCase
         $source = "![x](u)\n^ abc\n  ^ \\\n";
         self::assertSame($source, Carve::format($source));
     }
+
+    public function testBreakBlocksKeepTheEscapeOnEveryPass(): void
+    {
+        foreach (['|', '\\'] as $marker) {
+            foreach (['', "b\n"] as $line) {
+                $source = "::: $marker\n^ \\\n" . $line . ":::\n\nabc\n";
+                $expected = str_replace('^ ', '\\^ ', $source);
+                self::assertSame($expected, Carve::format($source));
+                self::assertSame($expected, Carve::format($expected));
+            }
+        }
+    }
 }
