@@ -26,7 +26,7 @@ final class LineEndBlanks
      *
      * @var array<string>
      */
-    private const KEEPING_FIELDS = ['attrs', 'data', 'lang', 'dir', 'metadata'];
+    public const KEEPING_FIELDS = ['attrs', 'data', 'lang', 'dir', 'metadata'];
 
     private NodeRead $read;
 
@@ -297,8 +297,13 @@ final class LineEndBlanks
     {
         $next = null;
         $dropped = [];
+        $end = $atLineEnd ? $this->read->leafEnd($nodes) : count($nodes);
+        for ($i = count($nodes) - 1; $i >= $end; $i--) {
+            unset($nodes[$i]);
+            $dropped[] = $i;
+        }
         $any = false;
-        for ($i = count($nodes) - 1; $i >= 0; $i--) {
+        for ($i = $end - 1; $i >= 0; $i--) {
             $child = $nodes[$i];
             $after = $next;
             $next = $child;

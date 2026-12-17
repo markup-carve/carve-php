@@ -117,7 +117,7 @@ trait BlocksRules3
     private function textLeaf(AstNode $node, string $path, string $prefix, string $mark, string $indent): ?string
     {
         $read = $this->w->read;
-        $children = $read->childList($node);
+        $children = $read->leafChildren($node);
         $type = Kinds::name($node);
         // C2-W-151: content of only spaces and tabs that end its line is dropped, which leaves the leaf empty.
         $emptyText = $read->isPlainEmptyParagraph($node);
@@ -509,10 +509,6 @@ trait BlocksRules3
     private function endContent(string $text, array $children, Context $c): string
     {
         $last = end($children);
-        // C2-W-151: trailing blank text does not follow the break in the written content.
-        while ($last instanceof ReadonlyText && trim($last->value, " \t") === '') {
-            $last = prev($children);
-        }
         if (
             !$last instanceof AstNode || !$last instanceof HardBreak
             || !str_ends_with($text, "\n")
@@ -586,7 +582,7 @@ trait BlocksRules3
             $this->w->lose($path, 'caption', 'short');
         }
         $block = $children[0] ?? null;
-        $inlines = $block instanceof AstNode ? $read->childList($block) : [];
+        $inlines = $block instanceof AstNode ? $read->leafChildren($block) : [];
         $c = $this->context($inlines, false);
         $outer = $this->w->takeSmartRun();
         $c->inCaption = true;

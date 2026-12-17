@@ -63,6 +63,8 @@ final class CaretHardBreakTest extends TestCase
     {
         $cases = [
             [[new Text('^'), new Text(' '), new HardBreak(), new Text('b')], "\\^ \\\nb"],
+            [[new Text('^ '), new HardBreak(), new Text(' '), new Text('')], '\\^ \\'],
+            [[new Text('^ '), new HardBreak(), new Text(' '), new Text(' ')], '\\^ \\'],
             [[new Text('x '), new HardBreak(), new Text(' ')], 'x \\'],
         ];
         foreach ($cases as [$children, $body]) {
