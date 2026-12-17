@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\ProseMirror;
 
+use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorRenderer;
 use MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve;
 use PHPUnit\Framework\TestCase;
@@ -54,5 +55,24 @@ final class EditorEndingsTest extends TestCase
             $bridge = new ProseMirrorToCarve();
             $this->assertStringContainsString('a\r\nb', json_encode($bridge->savedTree($doc)['tree'], JSON_THROW_ON_ERROR));
         }
+    }
+
+    public function testRemovedLiteralDoesNotDisableNormalization(): void
+    {
+        $doc = (new ProseMirrorRenderer())->renderSource("```\na\r\r\nb\n```\n\nx\n");
+        array_shift($doc['content']);
+        $doc['content'][0]['content'][0]['text'] = "foo\r\nbar";
+        $this->assertSame("foo\nbar\n", (new ProseMirrorToCarve())->convert($doc));
+    }
+
+    public function testSplitCarriageReturnStillValidatesMarks(): void
+    {
+        $doc = (new ProseMirrorRenderer())->renderSource("a\n");
+        $doc['content'][0]['content'] = [
+            ['type' => 'text', 'text' => "\r", 'marks' => [['type' => 'unknownMark']]],
+            ['type' => 'text', 'text' => "\nb"],
+        ];
+        $this->expectException(CarveOptionError::class);
+        (new ProseMirrorToCarve())->convert($doc);
     }
 }

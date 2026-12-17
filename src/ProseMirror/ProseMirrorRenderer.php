@@ -164,7 +164,10 @@ final class ProseMirrorRenderer
 
         $fields = $this->json->fields($tree);
         // Any CRLF left after parsing includes a content CR.
-        if ((new EditorEndings($this->mapping['nodes']))->normalize($content) !== $content) {
+        $endings = new EditorEndings($this->mapping['nodes'], $this->mapping['marks']);
+        $endings->normalize($content);
+        if ($endings->originals() !== []) {
+            $fields['$literalCrValues'] = $endings->originals();
             $fields['$literalCr'] = true;
         }
 

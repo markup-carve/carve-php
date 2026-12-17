@@ -24,7 +24,7 @@ final class EditorLines
     {
         $entries = [];
         foreach ($content as $at => $pm) {
-            if (($pm['text'] ?? null) === '') {
+            if (($pm['type'] ?? null) === NodeType::Text->value && ($pm['text'] ?? null) === '') {
                 continue;
             }
             $text = Kit::str($pm['text'] ?? null);
