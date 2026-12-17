@@ -198,7 +198,7 @@ final class Elements
      */
     public static function keepsRaw(HtmlNode $node, ImportContext $context): bool
     {
-        if ($node->isElement('template') && $node->has('data-carve-frontmatter') && !$context->templates->offsetExists($node)) {
+        if ($node->isElement() && $node->has('data-carve-frontmatter') && !$context->templates->offsetExists($node)) {
             $context->ignoredCarrier($node, 'data-carve-frontmatter', 'a template is read only at the top level of the flow');
         }
         if ($context->rawHtml) {

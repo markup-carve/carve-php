@@ -61,7 +61,8 @@ final class BlockReader
         $out = [];
         $run = [];
         foreach ($nodes as $node) {
-            if (self::isPhrasing($node) && !($top && $node->name === 'template' && $this->context->templates->offsetExists($node))) {
+            $template = $top && $node->name === 'template' && ($this->context->templates[$node] ?? []) !== [];
+            if (!$template && self::isPhrasing($node)) {
                 $run[] = $node;
 
                 continue;

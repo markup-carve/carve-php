@@ -71,6 +71,16 @@ final class FrontmatterTemplateTest extends TestCase
         }
     }
 
+    public function testRejectedTemplateStaysInlineAndRawElementsReportMisplacedCarriers(): void
+    {
+        self::assertSame("ab\n", Carve::importDocument('a' . $this->wrap('bad') . 'b')->source);
+        $raw = '<iframe data-carve-frontmatter>x</iframe>';
+        foreach ([$raw, "<p>a{$raw}b</p>"] as $html) {
+            $result = Carve::importDocument($html, new Options(rawHtml: true));
+            self::assertSame(['import-carrier-ignored'], array_column(array_column($result->diagnostics, 'code'), 'value'));
+        }
+    }
+
     public function testRawFallback(): void
     {
         $result = Carve::importDocument($this->wrap('<b>note</b>'), new Options(rawHtml: true));
