@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\ProseMirror;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Resolve\Resolver;
 
 /**
+ * @phpstan-import-type CallbackTree from \MarkupCarve\Carve\ProseMirror\ProseMirrorToCarve as EditorNode
+ *
  * @internal
  */
 final class EditorReferences
@@ -15,6 +18,11 @@ final class EditorReferences
      * @var array<string, true>
      */
     private array $keys = [];
+
+    /**
+     * @var list<\Closure(\MarkupCarve\Carve\Resolve\Resolver): void>
+     */
+    private array $pending = [];
 
     public function __construct(private InlineEdits $edits, private ParagraphRole $roles, private ?self $outer = null)
     {
@@ -119,8 +127,8 @@ final class EditorReferences
         if ($name !== null) {
             if ($load && $this->resolves($name)) {
                 $positions[$at] = true;
-            } elseif (!$load && ($held === true || isset($positions[$at])) && !$this->resolves($name)) {
-                $image = $this->detachOne($node);
+            } elseif (!$load && !$this->resolves($name)) {
+                $image = $this->missing($node, $held === true || isset($positions[$at]));
             }
             $at++;
         }
@@ -131,6 +139,55 @@ final class EditorReferences
         }
 
         return $image;
+    }
+
+    /**
+     * @phpstan-param EditorNode $node
+     *
+     * @param array<array-key, array|bool|float|int|string|null|object> $node
+     * @param bool $defined
+     */
+    private function missing(array &$node, bool $defined): bool
+    {
+        if ($defined) {
+            return $this->detachOne($node);
+        }
+        if ($node['type'] !== NodeType::Link->value || !isset($node['href']) || ($node['refForm'] ?? null) === 'shortcut') {
+            return false;
+        }
+        $root = $this;
+        while ($root->outer !== null) {
+            $root = $root->outer;
+        }
+        $root->pending[] = function (Resolver $resolver) use (&$node): void {
+            $href = $resolver->headingForKey(Kit::str($node['key']));
+            if ($href !== null) {
+                $node['href'] = $href;
+
+                return;
+            }
+            $node['href'] = strtr(Kit::str($node['href']), [' ' => '%20', "\t" => '%09', "\n" => '%0A']);
+            $this->detachOne($node);
+        };
+
+        return false;
+    }
+
+    /**
+     * @phpstan-param EditorNode $tree
+     *
+     * @param array<array-key, array|bool|float|int|string|null|object> $tree
+     */
+    public function refresh(array &$tree): void
+    {
+        if ($this->pending === []) {
+            return;
+        }
+        $resolver = (new EditorHeadings())->resolve($tree);
+        foreach ($this->pending as $update) {
+            $update($resolver);
+        }
+        $this->pending = [];
     }
 
     /**

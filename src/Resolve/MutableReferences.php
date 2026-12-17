@@ -124,6 +124,12 @@ trait MutableReferences
         if ($node->kind === NodeType::Image || ($node->f['refForm'] ?? null) === 'shortcut' || !$this->referenceTargets->hasHeadings()) {
             return null;
         }
+
+        return $this->headingForKey($key);
+    }
+
+    public function headingForKey(string $key): ?string
+    {
         $plain = $this->referenceTargets->cachedPlain($key);
         if ($plain === null) {
             $plain = $this->referenceTargets->rememberPlain($key, PlainText::of(
