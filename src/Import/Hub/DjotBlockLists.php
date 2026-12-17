@@ -322,31 +322,6 @@ trait DjotBlockLists
     }
 
     /**
-     * A list-looking line inside a code fence is literal content, including a line after a blank. A line at or left of
-     * the column of the item holding the fence ends that item, and the fence with it.
-     *
-     * @param string $line
-     * @param array{char: string, length: int, fence: string, info: string, indent: string}|null $fence
-     * @param int $owner
-     */
-    private function skipFencedListLine(string $line, ?array &$fence, int $owner): bool
-    {
-        if ($fence === null) {
-            return false;
-        }
-        if (!IndentationHelper::isBlankLine($line) && strspn($line, " \t") <= $owner) {
-            $fence = null;
-
-            return false;
-        }
-        if ($this->fencedBlockParser->isCodeFenceCloser(ltrim($line, " \t"), $fence['char'], $fence['length'])) {
-            $fence = null;
-        }
-
-        return true;
-    }
-
-    /**
      * The dependency keeps a parent-column paragraph inside the last nested item after its fence has closed.
      *
      * @param \Djot\Node\Node $parent
@@ -489,8 +464,8 @@ trait DjotBlockLists
      * @param array<string> $lines
      * @param int $next
      * @param int $to
-     * @param bool $resumed
      * @param bool $active
+     * @param bool $resumed
      */
     private function listStaysOpen(array $lines, int &$next, int $to, bool $active, bool &$resumed): bool
     {
