@@ -324,6 +324,7 @@ trait ProseMirrorToCarveBlocks
         }
 
         return match ($type) {
+            'image' => $this->blockImage($pm, $pointer),
             'carveCaptioned' => $this->captioned($pm, $pointer),
             'carveBlock' => $this->blockAtom(Kit::carveOf($pm)),
             'codeBlock' => $this->codeBlock($pm),
@@ -332,13 +333,31 @@ trait ProseMirrorToCarveBlocks
             'carveDefinitionList' => $this->mixed($pm, 'definition_list', $pointer),
             'carveLineBlock' => $this->mixed($pm, 'line_block', $pointer),
             'table' => $this->table($pm, $pointer),
-            // A block image, as Tiptap's Image extension makes by default, is an image paragraph (C2-A-136, C2-H-020).
-            'image' => ['type' => 'paragraph', 'role' => 'image', 'children' => [$this->tag($this->image($pm), $pointer)]],
             default => throw new CarveOptionError(
                 'doc',
                 sprintf('ProseMirrorToCarve: no Carve node for the ProseMirror node "%s"', $type),
             ),
         };
+    }
+
+    /**
+     * @phpstan-param EditorNode $pm
+     *
+     * @param array<string, scalar|EditorNode|null> $pm
+     * @param string $pointer
+     *
+     * @return EditorNode
+     */
+    private function blockImage(array $pm, string $pointer): array
+    {
+        $image = $this->image($pm, $this->figureLine === $pointer);
+        $paragraph = ['type' => NodeType::Paragraph->value];
+        if ($this->roles->singleLine($image)) {
+            $paragraph['role'] = NodeType::Image->value;
+        }
+        $paragraph['children'] = [$this->tag($image, $pointer)];
+
+        return $paragraph;
     }
 
     /**
@@ -562,7 +581,9 @@ trait ProseMirrorToCarveBlocks
         $content = $this->content($pm);
         $loose = ($carve['$loose'] ?? null) === true;
         $inline = ($carve['$inline'] ?? null) === true || $this->loadedInline($content);
+        $this->captionedLine = $this->figureLine === $pointer;
         $children = $this->inlines($content, $pointer, block: !$loose);
+        $this->captionedLine = false;
         if ($loose) {
             $node['$whole'] = true;
         } else {

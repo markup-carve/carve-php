@@ -332,7 +332,7 @@ trait ProseMirrorToCarveTablesAndMarks
             'text' => $this->text($pm),
             'hardBreak' => $this->with(['type' => 'hard_break'], Kit::treeFields($carve)),
             'carveSoftBreak' => $this->with(['type' => 'soft_break'], Kit::treeFields($carve)),
-            'image' => $this->image($pm),
+            'image' => $this->image($pm, $this->captionedLine),
             'carveMath' => $this->with(['type' => 'math'], Kit::treeFields($carve))
                 + ['display' => ($attrs['display'] ?? null) === true, 'value' => Kit::str($attrs['value'] ?? null)],
             'carveFootnoteRef' => $this->with(['type' => 'footnote_ref'], Kit::treeFields($carve))
@@ -439,10 +439,11 @@ trait ProseMirrorToCarveTablesAndMarks
 
     /**
      * @param array<string, mixed> $pm
+     * @param bool $captioned
      *
      * @return array<string, mixed>
      */
-    private function image(array $pm): array
+    private function image(array $pm, bool $captioned): array
     {
         $attrs = Kit::map($pm['attrs'] ?? null);
         $node = $this->with(['type' => 'image'], Kit::treeFields(Kit::carveOf($pm)));
@@ -454,11 +455,32 @@ trait ProseMirrorToCarveTablesAndMarks
                 $node[$key] = $attrs[$attr];
             }
         }
+        $alt = $node['alt'] ?? null;
+        if (is_string($alt) && str_contains($alt, "\n")) {
+            $node['alt'] = $this->altLines($alt, $captioned || $this->cell);
+        }
         // An editor image with no alt text is what `![](src)` parses to; the schema wants `alt` unless decorative.
         if (!isset($node['alt']) && ($node['decorative'] ?? null) !== true) {
             $node['alt'] = '';
         }
 
         return $node;
+    }
+
+    private function altLines(string $alt, bool $singleLine): string
+    {
+        $lines = explode("\n", $alt);
+        $last = count($lines) - 1;
+        foreach ($lines as $index => $line) {
+            if ($index > 0) {
+                $line = ltrim($line, " \t");
+            }
+            $lines[$index] = $index === $last ? $line : rtrim($line, " \t");
+            if (!$singleLine && $index > 0 && $index < $last && $lines[$index] === '') {
+                unset($lines[$index]);
+            }
+        }
+
+        return implode($singleLine ? ' ' : "\n", $lines);
     }
 }

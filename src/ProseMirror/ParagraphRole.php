@@ -46,7 +46,10 @@ final class ParagraphRole
         if ($type !== NodeType::Image->value && !($type === NodeType::Math->value && ($only['display'] ?? false) === true)) {
             return $node;
         }
-        if (!$this->commentLines(array_slice($kept, 1), $anyForm) || ($loaded !== $type && ($inline || !$this->singleLine($only)))) {
+        if (!$this->commentLines(array_slice($kept, 1), $anyForm) || !$this->singleLine($only)) {
+            return $node;
+        }
+        if ($loaded !== $type && ($inline || ($only['refForm'] ?? null) === 'shortcut')) {
             return $node;
         }
         $node['children'] = $kept;
@@ -96,12 +99,12 @@ final class ParagraphRole
     /**
      * @param array<string, mixed> $node
      */
-    private function singleLine(array $node): bool
+    public function singleLine(array $node): bool
     {
         if (($node['type'] ?? null) === NodeType::Math->value) {
             return !str_contains(Kit::str($node['value'] ?? null), "\n");
         }
 
-        return ($node['refForm'] ?? null) !== 'shortcut' && !str_contains(Kit::str($node['alt'] ?? null), "\n");
+        return !str_contains(Kit::str($node['alt'] ?? null), "\n");
     }
 }
