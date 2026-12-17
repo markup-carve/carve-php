@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve;
 
+use function count;
 use function in_array;
 
 /**
@@ -23,13 +24,12 @@ final class AttributeKeyIndex
      */
     private array $positions = [];
 
+    private int $next = 0;
+
     public function put(Attrs $attrs, string $slot, string $key, string $value): void
     {
-        if ($this->positions === []) {
-            foreach ($attrs->pairs as $i => [$name]) {
-                $existing = in_array($name, self::SEMANTIC_KEYS, true) ? strtoupper($name) : strtolower($name);
-                $this->positions[$existing] ??= $i;
-            }
+        if (!isset($this->positions[$slot]) && $this->next < count($attrs->pairs)) {
+            $this->indexUntil($attrs, $slot);
         }
         if (isset($this->positions[$slot])) {
             $attrs->pairs[$this->positions[$slot]][1] = $value;
@@ -38,5 +38,36 @@ final class AttributeKeyIndex
         }
         $attrs->pairs[] = [$key, $value];
         $this->positions[$slot] = array_key_last($attrs->pairs);
+        $this->next++;
+    }
+
+    /**
+     * A merge may only replace a key near the front of a long list. Stop at that key and
+     * resume on the next miss. Supplied pairs with sparse offsets need their actual keys.
+     */
+    private function indexUntil(Attrs $attrs, string $slot): void
+    {
+        if (!array_is_list($attrs->pairs)) {
+            foreach ($attrs->pairs as $i => [$name]) {
+                $this->positions[$this->slot($name)] ??= $i;
+            }
+            $this->next = count($attrs->pairs);
+
+            return;
+        }
+        $end = count($attrs->pairs);
+        while ($this->next < $end) {
+            $i = $this->next++;
+            $existing = $this->slot($attrs->pairs[$i][0]);
+            $this->positions[$existing] ??= $i;
+            if ($existing === $slot) {
+                return;
+            }
+        }
+    }
+
+    private function slot(string $name): string
+    {
+        return in_array($name, self::SEMANTIC_KEYS, true) ? strtoupper($name) : strtolower($name);
     }
 }

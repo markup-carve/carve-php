@@ -82,4 +82,16 @@ final class AttributeKeyTest extends TestCase
         self::assertSame(strlen($text), AttributeParser::readRun($text, 0, strlen($text), $attrs));
         self::assertSame([1 => ['a', '1'], 2 => ['b', '3']], $attrs->pairs);
     }
+
+    public function testMergeResumesIndexingAfterAnEarlyReplacement(): void
+    {
+        $attrs = new Attrs();
+        $attrs->pairs = [['A', '1'], ['b', '2'], ['C', '3'], ['d', '4']];
+        $text = '{a=first}{c=third B=second}{e=last}{D=fourth}';
+        self::assertSame(strlen($text), AttributeParser::readRun($text, 0, strlen($text), $attrs));
+        self::assertSame(
+            [['A', 'first'], ['b', 'second'], ['C', 'third'], ['d', 'fourth'], ['e', 'last']],
+            $attrs->pairs,
+        );
+    }
 }
