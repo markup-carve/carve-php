@@ -20,10 +20,12 @@ final class FenceAttributesTest extends TestCase
 
     public function testPlacementWarningsAndOpaqueComments(): void
     {
-        foreach ([
-            ":::: figure\n::: figure {.x}\nx\n:::\n::::" => 'figure-group-nested',
-            "> ::: footnotes{.x}\n> :::" => 'footnotes-placement-in-container',
-        ] as $source => $expected) {
+        foreach (
+            [
+                ":::: figure\n::: figure {.x}\nx\n:::\n::::" => 'figure-group-nested',
+                "> ::: footnotes{.x}\n> :::" => 'footnotes-placement-in-container',
+            ] as $source => $expected
+        ) {
             $codes = [];
             foreach (Carve::lint($source) as $finding) {
                 $codes[] = $finding->code->value;
