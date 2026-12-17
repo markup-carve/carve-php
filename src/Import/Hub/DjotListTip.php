@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Import\Hub;
 
+use Closure;
 use Djot\Parser\Block\FencedBlockParser;
 
 /**
@@ -61,8 +62,16 @@ final class DjotListTip
 
     private ?DjotOpenBlock $paragraphAfterCode = null;
 
-    public function __construct(private DjotListParser $lists, private FencedBlockParser $fences)
-    {
+    /**
+     * @param \MarkupCarve\Carve\Import\Hub\DjotListParser $lists
+     * @param \Djot\Parser\Block\FencedBlockParser $fences
+     * @param \Closure(string): bool $opensBlock
+     */
+    public function __construct(
+        private DjotListParser $lists,
+        private FencedBlockParser $fences,
+        private Closure $opensBlock,
+    ) {
     }
 
     public function reset(): void
@@ -119,7 +128,7 @@ final class DjotListTip
         // Attributes and definitions can occupy the same position without starting paragraph text.
         if (
             $previous?->kind === DjotOpenBlock::CODE
-            && !DjotAttributeOpener::opens($text) && preg_match('/\A\[[^]]+\]:/', $text) !== 1
+            && !DjotAttributeOpener::opens($text) && !($this->opensBlock)($text)
         ) {
             $this->paragraphAfterCode = $paragraph;
         }
