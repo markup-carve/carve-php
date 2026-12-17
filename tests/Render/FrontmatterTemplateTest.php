@@ -81,6 +81,17 @@ final class FrontmatterTemplateTest extends TestCase
         }
     }
 
+    public function testExtraCarriersAreReportedWithoutDiscardingTheMetadata(): void
+    {
+        $html = '<template data-carve-frontmatter data-carve-generated-id data-carve-raw>' . self::YAML . '</template>';
+        $result = Carve::importDocument($html);
+        self::assertSame(self::YAML . "\n", $result->source);
+        self::assertSame(
+            ['import-carrier-ignored', 'import-carrier-ignored'],
+            array_column(array_column($result->diagnostics, 'code'), 'value'),
+        );
+    }
+
     public function testRawFallback(): void
     {
         $result = Carve::importDocument($this->wrap('<b>note</b>'), new Options(rawHtml: true));

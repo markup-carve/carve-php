@@ -98,6 +98,13 @@ final class Templates
             return null;
         }
         $type = self::TYPES[$carrier];
+        if ($type === Frontmatter::class) {
+            foreach (array_keys($node->attrs) as $name) {
+                if ($name !== $carrier && Attrs::isCarrier((string)$name)) {
+                    $context->ignoredCarrier($node, (string)$name, 'not read on a frontmatter template');
+                }
+            }
+        }
         $text = '';
         foreach ($node->content ?? [] as $child) {
             if (!$child->isText()) {
