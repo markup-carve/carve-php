@@ -674,10 +674,7 @@ final class ProseMirrorToCarve
         $this->pointers = new PointerLog();
         $this->mappedBlocks = [];
         $this->strip($tree, '');
-        $document = $references->needsHeadings() ? $this->readonly($tree) : null;
-        if ($document !== null) {
-            $references->refresh($document);
-        }
+        $references->refresh($tree);
         unset($this->identity);
         $this->ignored = [];
         $this->collectIgnored(Kit::map($doc), '');

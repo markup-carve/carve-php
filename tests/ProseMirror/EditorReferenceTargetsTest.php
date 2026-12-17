@@ -27,6 +27,21 @@ final class EditorReferenceTargetsTest extends TestCase
         self::assertSame("x [t](/u) y\n", $save->convert($doc));
     }
 
+    public function testDefinitionWinsAndGeneratedIdsFollowTheEdit(): void
+    {
+        $renderer = new ProseMirrorRenderer();
+        $save = new ProseMirrorToCarve();
+        $doc = $renderer->renderSource("= Head\n\nx [t][Head] y\n\n[Head]: /url\n");
+        array_pop($doc['content']);
+        self::assertSame("= Head\n\nx [t](/url) y\n", $save->convert($doc));
+
+        $doc = $renderer->renderSource("{#Head}\n= Other\n\n= Head\n\n[Head][]\n");
+        array_shift($doc['content']);
+        $tree = $save->toTree($doc);
+        self::assertSame('Head', $tree->children[0]->generatedId);
+        self::assertSame('#Head', $tree->children[1]->children[0]->href);
+    }
+
     public function testSurvivingHeadingAndEditedParagraph(): void
     {
         $doc = (new ProseMirrorRenderer())->renderSource("{#a}\n= Head\n\n{#b}\n= Head\n\nx [t][Head] y\n");

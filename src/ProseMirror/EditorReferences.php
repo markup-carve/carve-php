@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\ProseMirror;
 
-use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\EngineOptions;
-use MarkupCarve\Carve\Json\TypedTree;
 use MarkupCarve\Carve\Resolve\Resolver;
 
 /**
@@ -130,10 +127,8 @@ final class EditorReferences
         if ($name !== null) {
             if ($load && $this->resolves($name)) {
                 $positions[$at] = true;
-            } elseif (!$load && $this->headingCandidate($node, $name)) {
-                $this->deferHeading($node);
-            } elseif (!$load && ($held === true || isset($positions[$at])) && !$this->resolves($name)) {
-                $image = $this->detachOne($node);
+            } elseif (!$load && !$this->resolves($name)) {
+                $image = $this->missing($node, $held === true || isset($positions[$at]));
             }
             $at++;
         }
@@ -148,18 +143,18 @@ final class EditorReferences
 
     /**
      * @phpstan-param EditorNode $node
+     *
+     * @param array<array-key, array|bool|float|int|string|null|object> $node
+     * @param bool $defined
      */
-    private function headingCandidate(array $node, string $name): bool
+    private function missing(array &$node, bool $defined): bool
     {
-        return $node['type'] === NodeType::Link->value && isset($node['href'])
-            && ($node['refForm'] ?? null) !== 'shortcut' && !$this->resolves($name);
-    }
-
-    /**
-     * @phpstan-param EditorNode $node
-     */
-    private function deferHeading(array &$node): void
-    {
+        if ($defined) {
+            return $this->detachOne($node);
+        }
+        if ($node['type'] !== NodeType::Link->value || !isset($node['href']) || ($node['refForm'] ?? null) === 'shortcut') {
+            return false;
+        }
         $root = $this;
         while ($root->outer !== null) {
             $root = $root->outer;
@@ -174,16 +169,21 @@ final class EditorReferences
             $node['href'] = strtr(Kit::str($node['href']), [' ' => '%20', "\t" => '%09', "\n" => '%0A']);
             $this->detachOne($node);
         };
+
+        return false;
     }
 
-    public function needsHeadings(): bool
+    /**
+     * @phpstan-param EditorNode $tree
+     *
+     * @param array<array-key, array|bool|float|int|string|null|object> $tree
+     */
+    public function refresh(array &$tree): void
     {
-        return $this->pending !== [];
-    }
-
-    public function refresh(Document $document): void
-    {
-        $resolver = Resolver::resolve(TypedTree::toInternal($document), null, EngineOptions::from([]));
+        if ($this->pending === []) {
+            return;
+        }
+        $resolver = (new EditorHeadings())->resolve($tree);
         foreach ($this->pending as $update) {
             $update($resolver);
         }
