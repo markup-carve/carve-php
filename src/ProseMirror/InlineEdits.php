@@ -31,12 +31,12 @@ final class InlineEdits
 
     /**
      * C2-I-067: a destination holds no whitespace, so it is spelled as an import spells it (C2-M-050). A lone CR is no
-     * line ending (C2-B-010): a parsed destination can hold one and keeps it. A reference keeps the address it
+     * line ending (C2-B-010): a parsed destination can hold one and keeps it. A heading reference keeps the address it
      * resolved to, as a heading id can hold a space.
      */
-    public function destination(string $url, bool $isReference): string
+    public function destination(string $url, bool $isHeadingReference): string
     {
-        return $isReference || strpbrk($url, " \t\n") === false ? $url : Destinations::spelled($url);
+        return $isHeadingReference || strpbrk($url, " \t\n") === false ? $url : Destinations::spelled($url);
     }
 
     /**

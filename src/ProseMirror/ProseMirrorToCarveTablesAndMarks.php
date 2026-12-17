@@ -48,7 +48,7 @@ trait ProseMirrorToCarveTablesAndMarks
         $type = Kit::str($mark['type'] ?? null);
         $attrs = Kit::map($mark['attrs'] ?? null);
         if ($this->isBuiltInLink($type) && is_string($attrs['href'] ?? null)) {
-            $attrs['href'] = $this->edits->destination($attrs['href'], isset($carve['key']));
+            $attrs['href'] = $this->edits->destination($attrs['href'], isset($carve['key']) && !isset($carve['$defined']));
         }
         if ($id !== null) {
             unset($attrs['carve']);
@@ -268,13 +268,14 @@ trait ProseMirrorToCarveTablesAndMarks
         $attrs = Kit::map($mark['attrs'] ?? null);
         foreach ($owned as $key) {
             if (isset($attrs[$key])) {
-                $node[$key] = $key === 'href' && is_string($attrs[$key])
-                    ? $this->edits->destination($attrs[$key], isset($node['key']))
-                    : $attrs[$key];
+                $node[$key] = $attrs[$key];
             }
         }
         if ((Kit::carveOf($mark)['$defined'] ?? false) === true) {
             $node['$defined'] = true;
+        }
+        if (is_string($node['href'] ?? null)) {
+            $node['href'] = $this->edits->destination($node['href'], isset($node['key']) && !isset($node['$defined']));
         }
         $node['children'] = [];
 
@@ -452,8 +453,11 @@ trait ProseMirrorToCarveTablesAndMarks
         }
         foreach (['src' => 'src', 'alt' => 'alt', 'title' => 'tooltip'] as $attr => $key) {
             if (is_string($attrs[$attr] ?? null)) {
-                $node[$key] = $key === 'src' ? $this->edits->destination($attrs[$attr], isset($node['key'])) : $attrs[$attr];
+                $node[$key] = $attrs[$attr];
             }
+        }
+        if (is_string($node['src'] ?? null)) {
+            $node['src'] = $this->edits->destination($node['src'], isset($node['key']) && !isset($node['$defined']));
         }
         // An editor image with no alt text is what `![](src)` parses to; the schema wants `alt` unless decorative.
         if (!isset($node['alt']) && ($node['decorative'] ?? null) !== true) {
