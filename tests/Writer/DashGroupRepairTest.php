@@ -24,4 +24,14 @@ final class DashGroupRepairTest extends TestCase
         $expected = 'x --------\---- \!--------\- \!----\->' . "\n";
         self::assertSame($expected, Carve::write(Carve::parse($input)));
     }
+
+    public function testStalledRepairReachesTheLastRun(): void
+    {
+        $line = 'x --------------\------- --------\---- !----\->';
+        foreach ([$line, '/' . $line . '/ q'] as $input) {
+            $source = $input . "\n";
+            self::assertSame($source, Carve::write(Carve::parse($source)));
+            self::assertSame($source, Carve::format($source));
+        }
+    }
 }
