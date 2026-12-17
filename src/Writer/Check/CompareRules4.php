@@ -448,10 +448,11 @@ trait CompareRules4
         if ($this->dashWidth($as, $j, $width + 1) !== $width + 1 || $this->isDashNode($as[$j] ?? null) || !$this->escapeAt($tail, 0)) {
             return false;
         }
-        // Multiple missing dashes before a blank leave the enclosing span to the ordinary comparison.
+        // Keep the existing span choice when the first run loses several
+        // nodes and the final run across the space loses just one.
         if (
             ($i - $at->i) - ($j - $at->j) > 1 && $tail->value === '- '
-            && self::textAt($es, $at->i - 1)?->value !== '-'
+            && self::textAt($es, $at->i - 1)?->value !== '-' && $this->shorterFinalRun($es, $i + 1, $as, $j + 1)
         ) {
             return false;
         }
@@ -487,6 +488,25 @@ trait CompareRules4
         }
 
         return $width;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param int $start
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $parsed
+     * @param int $from
+     */
+    private function shorterFinalRun(array $expected, int $start, array $parsed, int $from): bool
+    {
+        $end = $start;
+        $width = $this->dashWidth($expected, $end);
+        if ($width === 0 || self::textAt($expected, $end)?->value !== '-' || isset($expected[$end + 1])) {
+            return false;
+        }
+        $stop = $from;
+
+        return $this->dashWidth($parsed, $stop, $width + 1) === $width + 1
+            && !isset($parsed[$stop]) && $end - $start === $stop - $from + 1;
     }
 
     private function isDashNode(?Node $node): bool
