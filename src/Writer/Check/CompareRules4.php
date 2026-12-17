@@ -455,6 +455,13 @@ trait CompareRules4
             $i++;
         }
         $tail = self::textAt($es, $i);
+        if ($this->c->stageB) {
+            if ($tail?->value === '-' && $this->isDashNode($es[$i + 1] ?? null)) {
+                $this->c->dashRepairs[] = new Escape($tail, 0);
+            }
+
+            return;
+        }
         if ($tail !== null && strspn($tail->value ?? '', '-') === 1) {
             $this->escapeAt($tail, 0);
         }
@@ -477,26 +484,28 @@ trait CompareRules4
         $i = $at->i;
         $width = $this->dashWidth($es, $i);
         $tail = self::textAt($es, $i);
-        if ($tail === null) {
-            return false;
-        }
-        // A hyphen between dash runs can regroup both sides. Leave those
-        // runs to the neighbor comparison, which keeps the current cursor.
-        if ($this->cannotAlignTail($tail, $es[$i + 1] ?? null)) {
+        if ($tail === null || !str_starts_with($tail->value ?? '', '-')) {
             return false;
         }
         $j = $at->j;
-        if ($this->dashWidth($as, $j, $width + 1) !== $width + 1 || $this->isDashNode($as[$j] ?? null)) {
+        if ($this->dashWidth($as, $j, $width + 1) !== $width + 1 || $this->isDashNode($as[$j] ?? null) || !$this->escapeAt($tail, 0)) {
             return false;
         }
-        if ($j - $at->j < $i - $at->i && self::isBlank(($tail->value ?? '')[1] ?? '')) {
+        // Keep the existing span choice when the first run loses several
+        // nodes and the final run across the space loses just one.
+        if (
+            ($i - $at->i) - ($j - $at->j) > 1 && $tail->value === '- '
+            && self::textAt($es, $at->i - 1)?->value !== '-' && $this->shorterFinalRun($es, $i + 1, $as, $j + 1)
+        ) {
             return false;
         }
-        if (!$this->escapeAt($tail, 0)) {
-            return false;
-        }
-        if (!isset($as[$j])) {
-            $this->finishDashSpan($owner, $i - $at->i, $j - $at->j);
+        // An exhausted parse can also require the enclosing span's braced form.
+        $count = $i - $at->i;
+        if (
+            $count > 1 && $j - $at->j <= $count && !isset($as[$j])
+            && self::isPaired($owner) && $this->hasOtherForm($owner)
+        ) {
+            $this->changeForm($owner);
         }
         $at->j = $j;
         $at->i = $i;
@@ -524,16 +533,23 @@ trait CompareRules4
         return $width;
     }
 
-    private function finishDashSpan(Node $owner, int $expected, int $parsed): void
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param int $start
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $parsed
+     * @param int $from
+     */
+    private function shorterFinalRun(array $expected, int $start, array $parsed, int $from): bool
     {
-        if ($expected > 1 && $parsed <= $expected && self::isPaired($owner) && $this->hasOtherForm($owner)) {
-            $this->changeForm($owner);
+        $end = $start;
+        $width = $this->dashWidth($expected, $end);
+        if ($width === 0 || self::textAt($expected, $end)?->value !== '-' || isset($expected[$end + 1])) {
+            return false;
         }
-    }
+        $stop = $from;
 
-    private function cannotAlignTail(Node $tail, ?Node $next): bool
-    {
-        return strspn($tail->value ?? '', '-') !== 1 || ($tail->value === '-' && $this->isDashNode($next));
+        return $this->dashWidth($parsed, $stop, $width + 1) === $width + 1
+            && !isset($parsed[$stop]) && $end - $start === $stop - $from + 1;
     }
 
     private function isDashNode(?Node $node): bool

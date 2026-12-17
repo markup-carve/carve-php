@@ -82,7 +82,11 @@ trait PassesStageBRescue
         ) {
             return;
         }
-        $fallbackRepairs = [];
+        // Structural losses get ordinary recovery. Only a lost kind needs
+        // the additional dash escapes before that recovery can run.
+        $losses = $verified->losses ?: $bareLosses;
+        $fallbackRepairs = in_array('kind', array_column($losses, 1), true)
+            ? $this->dashRepairs(self::groupNodes($group)) : [];
         foreach ($fallback->escapes as $escape) {
             if (!Check::has($fallback->constructs, $escape)) {
                 $fallbackRepairs[] = $escape;
@@ -93,7 +97,7 @@ trait PassesStageBRescue
             $bulk,
             [...$choices->reported, ...array_values($verified->constructs), ...array_values($fallback->constructs)],
             [$choices->kinds, $verifiedKinds, $fallbackKinds],
-            [...$verifiedRepairs, ...$fallbackRepairs],
+            [...$verifiedRepairs, ...$fallbackRepairs, ...$fallback->dashRepairs],
             $this->uniqueNodes([...$verified->forms, ...$fallback->forms]),
         );
         if (!$this->kindRescueNowOrLater($group, $first, $rescue)) {
@@ -491,6 +495,36 @@ trait PassesStageBRescue
         $this->restore($saved);
 
         return 'failed';
+    }
+
+    /**
+     * C2-W-125 case four. A regrouped run can hide later literal hyphens
+     * from the comparison. Recover all of them together on a failed group.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    private function dashRepairs(array $nodes): array
+    {
+        $repairs = [];
+        foreach ($nodes as $node) {
+            foreach ($node->slotLists() as $children) {
+                $dash = false;
+                foreach ($children as $child) {
+                    if (
+                        $dash && $child->kind === NodeType::Text && str_starts_with($child->value ?? '', '-')
+                        && !in_array(0, $this->w->escapesOf($child), true)
+                    ) {
+                        $repairs[] = new Escape($child, 0);
+                    }
+                    $dash = $child->kind === NodeType::SmartPunctuation && $child->field('attrs') === null
+                        && in_array($child->string('source'), ['--', '---'], true);
+                }
+            }
+        }
+
+        return $repairs;
     }
 
     /**
