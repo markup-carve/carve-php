@@ -35,6 +35,8 @@ final class GitMergeLinesTest extends TestCase
         foreach (
             [
                 ["one\ntwo", 'one', "one\nred *bold*", null],
+                ["a\nb", "A\\\nb", "a\\\nB", "A\\\nB"],
+                ["a\nb *x\ny* c d", "A\nb *x\ny* c\nd", "a\nB *x Y* c d", "A\nB *x Y* c d"],
                 ["a\nb *x* c\nd", "[a](u)\nb *x* c d", "a\nB *x* c", "[a](u)\nB *x* c"],
                 ["see one\ntwo", "see [one](a)\ntwo", 'see [one](a)', 'see [one](a)'],
                 ["= Title\n\nbody", '= Title', '= Updated', '= Updated'],
@@ -55,6 +57,9 @@ final class GitMergeLinesTest extends TestCase
                 ["one\ntwo", 'one *new*', 'one *new* TWO'],
                 ["one\ntwo", 'one', 'one red *bold*'],
                 ["one\ntwo", 'one', 'one red'],
+                ['one two three', '[one](a) [three](b)', '[one](a) *two* [three](b)'],
+                ['one two three', 'one [two](a)', 'one [two](a) three and more'],
+                ['one two *x* hello', 'one [two](a) *x* hi[more](url)', 'one [two](a) *x* hello[more](url)'],
                 ["= Title\n\nBody", '= New title', "= New title\n\nBody edited\n\nMore"],
             ] as [$base, $left, $right]
         ) {

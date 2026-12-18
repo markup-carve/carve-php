@@ -199,7 +199,7 @@ final class MergePlanner
         $start = count($this->conflicts);
         $result = $this->mergeArray($base, $ours, $theirs, $path);
         $original = count($this->conflicts) > $start ? $this->wraps->original($base) : null;
-        if ($original !== null && ($this->wraps->original($ours) !== null || $this->wraps->original($theirs) !== null)) {
+        if ($original !== null && ($this->wraps->hasBoundary($ours) || $this->wraps->hasBoundary($theirs))) {
             // Only a clean retry at original base boundaries can replace this sequence's conflicts.
             $retry = new self($this->json, $this->semantic, $this->wraps);
             $runs = new GitLineRuns($original);

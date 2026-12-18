@@ -66,6 +66,9 @@ final class SequencePlan
         foreach (array_keys($this->base) as $at) {
             $left = $this->replacementStart($at, $left, $this->oursMatches, $this->oursGaps);
             $right = $this->replacementStart($at, $right, $this->theirsMatches, $this->theirsGaps);
+            if ($this->ambiguousInsertion($at, $left, $right)) {
+                return [$at, ConflictReason::ConcurrentSequenceEdit];
+            }
             if (isset($this->oursMatches[$at]) || isset($this->theirsMatches[$at]) || ($left === null && $right === null)) {
                 continue;
             }
@@ -82,6 +85,36 @@ final class SequencePlan
         }
 
         return null;
+    }
+
+    private function ambiguousInsertion(int $at, ?int $left, ?int $right): bool
+    {
+        return ($left === $at && isset($this->theirsMatches[$at], $this->theirsGaps[$at + 1]))
+            || ($right === $at && isset($this->oursMatches[$at], $this->oursGaps[$at + 1]));
+    }
+
+    private function coversRun(string $text, string $visible, bool $wrapped): bool
+    {
+        if ($visible === $text) {
+            return true;
+        }
+        if ($wrapped) {
+            return false;
+        }
+        // A subsequence of the original words can conceal an interior deletion.
+        $words = preg_split('/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $at = 0;
+        foreach (preg_split('/\s+/u', $visible, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+            while (isset($words[$at]) && $words[$at] !== $word) {
+                $at++;
+            }
+            if (!isset($words[$at])) {
+                return true;
+            }
+            $at++;
+        }
+
+        return false;
     }
 
     private function lineBoundary(int $at): bool
@@ -156,7 +189,7 @@ final class SequencePlan
         }
         $keepOurs = count($ours) > count($theirs);
         [$short, $long] = $keepOurs ? [$theirs, $ours] : [$ours, $theirs];
-        if ($wrapped && $this->visibleText($short, $json) !== $text) {
+        if (!$this->coversRun($text, $this->visibleText($short, $json), $wrapped)) {
             return false;
         }
         $matched = 0;
