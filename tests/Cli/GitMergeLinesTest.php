@@ -36,11 +36,34 @@ final class GitMergeLinesTest extends TestCase
             [
                 ["one\ntwo", 'one', "one\nred *bold*", null],
                 ["a\nb *x* c\nd", "[a](u)\nb *x* c d", "a\nB *x* c", "[a](u)\nB *x* c"],
+                ["see one\ntwo", "see [one](a)\ntwo", 'see [one](a)', 'see [one](a)'],
+                ["= Title\n\nbody", '= Title', '= Updated', '= Updated'],
                 ['one two', 'one [two](a)', 'one [two](a) and more', 'one [two](a) and more'],
             ] as [$base, $left, $right, $expected]
         ) {
             $this->check($base, $left, $right, $expected);
             $this->check($base, $right, $left, $expected);
+        }
+    }
+
+    public function testDeletedSiblingsAreNotAdditions(): void
+    {
+        foreach (
+            [
+                ["one\ntwo", 'one *new*', "one *new*\nTWO"],
+                ["= Title\n\nBody", '= New title', "= New title\n\nBody edited\n\nMore"],
+            ] as [$base, $left, $right]
+        ) {
+            foreach ([[$left, $right], [$right, $left]] as [$ours, $theirs]) {
+                $result = (new TreeChanges())->merge(
+                    Carve::parse($base),
+                    Carve::parse($ours),
+                    Carve::parse($theirs),
+                    null,
+                    new GitWraps(),
+                );
+                self::assertNull($result->tree);
+            }
         }
     }
 

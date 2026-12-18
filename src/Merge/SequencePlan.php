@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Merge;
 
+use MarkupCarve\Carve\Ast\NodeType;
+use stdClass;
+
 /**
  * The sibling pairings of both revisions of one list, the order the merged list takes, and the insertions per gap.
  *
@@ -54,7 +57,7 @@ final class SequencePlan
      *
      * @return array{int, \MarkupCarve\Carve\Merge\ConflictReason}|null
      */
-    public function competingReplacement(JsonValue $json): ?array
+    public function competingReplacement(JsonValue $json, bool $wrapped): ?array
     {
         if (!$this->oursGaps && !$this->theirsGaps) {
             return null;
@@ -67,9 +70,13 @@ final class SequencePlan
                 continue;
             }
             if ($left === null || $right === null) {
-                return [$at, ConflictReason::DeleteEdit];
+                if (($left ?? $right) === $at && $this->lineBoundary($at)) {
+                    return [$at, ConflictReason::DeleteEdit];
+                }
+
+                continue;
             }
-            if ($left !== $right || ($at === $left && !$this->sharedReplacement($at, $json))) {
+            if ($left !== $right || ($at === $left && !$this->sharedReplacement($at, $json, $wrapped))) {
                 return [$at, ConflictReason::BothChanged];
             }
         }
@@ -77,16 +84,56 @@ final class SequencePlan
         return null;
     }
 
-    private function sharedReplacement(int $at, JsonValue $json): bool
+    private function lineBoundary(int $at): bool
+    {
+        $node = $this->base[$at];
+
+        return $node instanceof stdClass && in_array($node->type ?? null, [NodeType::Text->value, NodeType::SoftBreak->value], true);
+    }
+
+    private function singleText(int $at): ?string
+    {
+        if (isset($this->base[$at + 1]) && !isset($this->oursMatches[$at + 1], $this->theirsMatches[$at + 1])) {
+            return null;
+        }
+        $node = $this->base[$at];
+
+        return $node instanceof stdClass && ($node->type ?? null) === NodeType::Text->value && is_string($node->value ?? null)
+            ? $node->value : null;
+    }
+
+    private function possibleDeletion(stdClass $node, string $text, bool $wrapped): bool
+    {
+        if (($node->type ?? null) === NodeType::SoftBreak->value) {
+            return $wrapped;
+        }
+        if (($node->type ?? null) !== NodeType::Text->value || !is_string($node->value ?? null)) {
+            return false;
+        }
+        $fragment = trim($node->value);
+
+        return $fragment !== '' && str_contains($text, $fragment);
+    }
+
+    private function sharedReplacement(int $at, JsonValue $json, bool $wrapped): bool
     {
         $ours = $this->oursGaps[$at];
         $theirs = $this->theirsGaps[$at];
-        $keepOurs = count($ours) >= count($theirs);
+        if (count($ours) === count($theirs)) {
+            return $json->equal($ours, $theirs);
+        }
+        $text = $this->singleText($at);
+        if ($text === null) {
+            return false;
+        }
+        $keepOurs = count($ours) > count($theirs);
         [$short, $long] = $keepOurs ? [$theirs, $ours] : [$ours, $theirs];
         $matched = 0;
         foreach ($long as $item) {
             if ($matched < count($short) && $json->equal($short[$matched], $item)) {
                 $matched++;
+            } elseif ($item instanceof stdClass && $this->possibleDeletion($item, $text, $wrapped)) {
+                return false;
             }
         }
         if ($matched !== count($short)) {

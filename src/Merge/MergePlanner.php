@@ -279,7 +279,7 @@ final class MergePlanner
         if ($this->insertionCollision($path, $plan->oursGaps, $plan->theirsGaps)) {
             return true;
         }
-        $overlap = $this->wraps === null ? null : $plan->competingReplacement($this->json);
+        $overlap = $this->wraps === null ? null : $plan->competingReplacement($this->json, $this->wraps->original($base) !== null);
         if ($overlap === null) {
             return false;
         }
