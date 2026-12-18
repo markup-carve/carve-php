@@ -33,6 +33,7 @@ final class GitCommand
      */
     public function main(array $args, $out, $err): int
     {
+        $args = array_values($args);
         $command = array_shift($args);
         try {
             if (!$args && in_array($command, ['--version', '-V'], true)) {
@@ -45,17 +46,19 @@ final class GitCommand
 
                 return 0;
             }
-            if ($command === 'diff' && in_array(count($args), [1, 7, 9], true)) {
-                fwrite($out, $this->diff($args));
+            if ($command === 'diff') {
+                $output = $this->diffArguments($args);
+                if ($output !== null) {
+                    fwrite($out, $output);
 
-                return 0;
+                    return 0;
+                }
             }
-            $markers = ($args[0] ?? null) === '--markers';
-            if ($markers) {
-                array_shift($args);
-            }
-            if ($command === 'merge' && in_array(count($args), [3, 4], true)) {
-                return $this->merge($args[0], $args[1], $args[2], $args[3] ?? $args[1], $markers, $err);
+            if ($command === 'merge') {
+                $operands = $this->mergeArguments($args);
+                if ($operands !== null) {
+                    return $this->merge(...[...$operands, 'err' => $err]);
+                }
             }
             fwrite($err, self::USAGE);
         } catch (Throwable $e) {
@@ -91,18 +94,44 @@ final class GitCommand
     }
 
     /**
-     * @param array<string> $files
+     * @param list<string> $args
+     *
+     * @return array{base: string, ours: string, theirs: string, path: string, markers: bool}|null
      */
-    private function diff(array $files): string
+    private function mergeArguments(array $args): ?array
     {
-        $name = $this->quote($files[0]);
-        if (count($files) === 1) {
-            return "Unmerged path $name\n";
+        $markers = ($args[0] ?? null) === '--markers';
+        if ($markers) {
+            array_shift($args);
         }
-        if (count($files) === 9) {
-            $name .= ' -> ' . $this->quote($files[7]);
+        if (count($args) !== 3 && count($args) !== 4) {
+            return null;
         }
-        $patch = Carve::diffTree($this->side($files[1]), $this->side($files[4]));
+        [$base, $ours, $theirs] = $args;
+
+        return ['base' => $base, 'ours' => $ours, 'theirs' => $theirs, 'path' => $args[3] ?? $ours, 'markers' => $markers];
+    }
+
+    /**
+     * @param list<string> $args
+     */
+    private function diffArguments(array $args): ?string
+    {
+        return match (count($args)) {
+            1 => 'Unmerged path ' . $this->quote($args[0]) . "\n",
+            7 => $this->diff($args[0], $args[1], $args[4]),
+            9 => $this->diff($args[0], $args[1], $args[4], $args[7]),
+            default => null,
+        };
+    }
+
+    private function diff(string $path, string $old, string $new, ?string $renamed = null): string
+    {
+        $name = $this->quote($path);
+        if ($renamed !== null) {
+            $name .= ' -> ' . $this->quote($renamed);
+        }
+        $patch = Carve::diffTree($this->side($old), $this->side($new));
 
         return $patch === [] ? '' : "diff --carve $name\n" . implode('', array_map($this->change(...), $patch));
     }
@@ -217,19 +246,28 @@ final class GitCommand
     {
         $temp = dirname($path) . '/.carve-' . bin2hex(random_bytes(16));
         $mode = @fileperms($path);
+        if ($mode === false) {
+            throw new RuntimeException('cannot read merge file permissions');
+        }
         $file = @fopen($temp, 'xb');
-        if (!$file || $mode === false) {
+        if (!$file) {
             throw new RuntimeException('cannot create merge output');
         }
         try {
-            if (!@chmod($temp, $mode & 0777) || @fwrite($file, $source) !== strlen($source) || !@fflush($file)) {
-                throw new RuntimeException('cannot write merge output');
+            try {
+                if (!@chmod($temp, $mode & 0777) || @fwrite($file, $source) !== strlen($source) || !@fflush($file)) {
+                    throw new RuntimeException('cannot write merge output');
+                }
+            } finally {
+                fclose($file);
             }
-        } finally {
-            fclose($file);
-        }
-        if (!@rename($temp, $path)) {
-            throw new RuntimeException('cannot replace merge output');
+            if (!@rename($temp, $path)) {
+                throw new RuntimeException('cannot replace merge output');
+            }
+        } catch (Throwable $e) {
+            @unlink($temp);
+
+            throw $e;
         }
     }
 }

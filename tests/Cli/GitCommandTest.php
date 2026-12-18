@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Cli;
 
+use FilesystemIterator;
 use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 
 final class GitCommandTest extends TestCase
 {
@@ -15,8 +18,30 @@ final class GitCommandTest extends TestCase
 
     private string $directory;
 
+    protected function tearDown(): void
+    {
+        $this->cleanRepository();
+    }
+
+    private function cleanRepository(): void
+    {
+        if (!isset($this->directory)) {
+            return;
+        }
+        $walk = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($this->directory, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        foreach ($walk as $entry) {
+            $entry->isDir() && !$entry->isLink() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+        }
+        rmdir($this->directory);
+        unset($this->directory);
+    }
+
     private function repository(): void
     {
+        $this->cleanRepository();
         $this->directory = sys_get_temp_dir() . '/carve git ' . bin2hex(random_bytes(8));
         self::assertTrue(mkdir($this->directory, 0700));
         $this->git('init', '-q', '-b', 'trunk');
@@ -42,13 +67,17 @@ final class GitCommandTest extends TestCase
      */
     private function execute(array $args, int $status): array
     {
-        $process = proc_open($args, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $this->directory);
+        $env = ['PATH' => getenv('PATH'), 'HOME' => $this->directory, 'GIT_CONFIG_NOSYSTEM' => '1', 'GIT_CONFIG_GLOBAL' => '/dev/null'];
+        $process = proc_open($args, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $this->directory, $env);
         self::assertIsResource($process);
         $out = stream_get_contents($pipes[1]);
         $err = stream_get_contents($pipes[2]);
         fclose($pipes[1]);
         fclose($pipes[2]);
-        self::assertSame($status, proc_close($process), $err . $out);
+        $actual = proc_close($process);
+        self::assertIsString($out);
+        self::assertIsString($err);
+        self::assertSame($status, $actual, $err . $out);
 
         return [$out, $err];
     }

@@ -42,7 +42,7 @@ final class SemanticTree
             }
 
             if ($node && $this->foldWraps) {
-                $this->foldProse($items);
+                $items = $this->foldProse($items);
             }
 
             return $node ? $this->coalesced($items) : $items;
@@ -69,19 +69,38 @@ final class SemanticTree
      * Git ignores a wrap only between compatible text runs. Keep breaks beside structural nodes.
      *
      * @param list<Json> $items
+     *
+     * @return list<Json>
      */
-    private function foldProse(array &$items): void
+    private function foldProse(array $items): array
     {
-        $end = count($items) - 1;
-        for ($i = 1; $i < $end; $i++) {
-            $item = $items[$i];
-            if (
-                $item instanceof stdClass && ($item->type ?? null) === NodeType::SoftBreak->value
-                && $this->joinable($items[$i - 1], $items[$i + 1])
-            ) {
-                $items[$i] = (object)['type' => NodeType::Text->value, 'value' => ' '];
+        $runs = [];
+        for ($i = 0, $count = count($items); $i < $count; $i++) {
+            $first = $items[$i];
+            if (!$first instanceof stdClass || !$this->isText($first)) {
+                $runs[] = $first;
+
+                continue;
             }
+            $pieces = [];
+            while ($i + 2 < $count) {
+                $break = $items[$i + 1];
+                if (
+                    !$break instanceof stdClass || ($break->type ?? null) !== NodeType::SoftBreak->value
+                    || !$this->joinable($first, $items[$i + 2])
+                ) {
+                    break;
+                }
+                $i += 2;
+                $pieces[] = $this->textValue($items[$i]);
+            }
+            if ($pieces !== []) {
+                $first->value = $this->textValue($first) . ' ' . implode(' ', $pieces);
+            }
+            $runs[] = $first;
         }
+
+        return $runs;
     }
 
     /**
