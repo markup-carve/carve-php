@@ -402,6 +402,10 @@ trait InlineRules8
         $value = $this->cellValue($node, $path, $c, $this->read->value($node), true);
         $spelling = $prefix . $this->w->text->codeSpan($value);
         if ($c->inLineBlock && !$c->inCell && str_contains($value, "\n")) {
+            if ($node->type() === NodeType::Code) {
+                $c->hasStanzaCodeBreak = true;
+            }
+
             return $spelling;
         }
         $break = strpos($spelling, "\n");
