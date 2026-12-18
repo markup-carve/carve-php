@@ -27,12 +27,12 @@ final class SequencePlan
     /**
      * @var array<int, array<int, Json>> Insertions of ours by base gap.
      */
-    public readonly array $oursGaps;
+    public array $oursGaps;
 
     /**
      * @var array<int, array<int, Json>>
      */
-    public readonly array $theirsGaps;
+    public array $theirsGaps;
 
     /**
      * @param \MarkupCarve\Carve\Merge\JsonValue $json
@@ -69,7 +69,7 @@ final class SequencePlan
             if ($left === null || $right === null) {
                 return [$at, ConflictReason::DeleteEdit];
             }
-            if ($left !== $right || ($at === $left && !$json->equal($this->oursGaps[$left], $this->theirsGaps[$right]))) {
+            if ($left !== $right || ($at === $left && !$this->sharedReplacement($at, $json))) {
                 return [$at, ConflictReason::BothChanged];
             }
         }
