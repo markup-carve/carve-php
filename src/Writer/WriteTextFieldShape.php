@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
@@ -640,8 +641,21 @@ trait WriteTextFieldShape
         // supplies marker content before the CR, so the marker survives.
         $first = $this->nodeRead->childList($body)[0] ?? null;
 
-        return $first instanceof Paragraph && BraceBlock::of($first) === ''
-            && count($this->nodeRead->leafChildren($first)) === 1 ? $body : null;
+        if (!$first instanceof Paragraph || BraceBlock::of($first) !== '') {
+            return null;
+        }
+        if ($body instanceof ListItem && $body->task !== null) {
+            return $this->endsMarkerLine($first) ? $body : null;
+        }
+
+        return count($this->nodeRead->leafChildren($first)) === 1 ? $body : null;
+    }
+
+    private function endsMarkerLine(Heading|Paragraph $leaf): bool
+    {
+        $next = $leaf->children[1] ?? null;
+
+        return $next === null || $next instanceof SoftBreak;
     }
 
     /**
@@ -653,7 +667,7 @@ trait WriteTextFieldShape
         if (str_ends_with($path, $suffix)) {
             $parent = substr($path, 0, -strlen($suffix));
             $owner = $this->nodeAt($tree, $parent);
-            if ($owner instanceof Heading && count($owner->children) === 1) {
+            if ($owner instanceof Heading && $this->endsMarkerLine($owner)) {
                 return [
                     new Diagnostic(
                         new RecordCode('structure-unspellable'),
