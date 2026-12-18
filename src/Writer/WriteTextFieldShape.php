@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\ListItem;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
@@ -635,7 +636,15 @@ trait WriteTextFieldShape
             return false;
         }
 
-        return $this->nodeAt($read, $parent)?->type() !== $body->type();
+        // An omitted sibling may shift read-back indices. A checkbox still
+        // supplies item content even when the CR after it disappears.
+        if ($body instanceof ListItem && $body->task !== null) {
+            return false;
+        }
+        $first = $this->nodeRead->childList($body)[0] ?? null;
+
+        return $first instanceof Paragraph && count($this->nodeRead->leafChildren($first)) === 1
+            && $this->nodeAt($read, $parent)?->type() !== $body->type();
     }
 
     private function withLostTextShape(WriteResult $written, Node $tree): WriteResult

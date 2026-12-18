@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\WriterTree;
+use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\TestCase;
 
 final class MarkerBodyLossTest extends TestCase
@@ -25,5 +28,13 @@ final class MarkerBodyLossTest extends TestCase
         $written = Carve::formatWithDiagnostics("[^n]: x\r");
         self::assertSame('field-unspellable', $written->diagnostics[0]->code->value);
         self::assertSame('/children/0/children/0/children/0/value', $written->diagnostics[0]->path);
+    }
+
+    public function testOmittedSiblingDoesNotTurnATaskValueLossIntoANodeLoss(): void
+    {
+        $blocks = WriterTree::of(Carve::parse("- [x] \r"))['children'];
+        array_unshift($blocks, ['type' => NodeType::Paragraph, 'children' => []]);
+        $written = Writer::writeBlocksWithDiagnostics($blocks);
+        self::assertContains('/children/1/children/0/children/0/children/0/value', array_column($written->diagnostics, 'path'));
     }
 }
