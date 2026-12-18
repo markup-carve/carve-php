@@ -18,6 +18,12 @@ final class StanzaPrefix8338Test extends TestCase
                 '/children/0/children/0/children/0/children/0',
             ],
             [
+                "<blockquote><div class=\"line-block\" data-carve-line-block=\"\"><p><code>x</code><code>a\n\nb</code></p>"
+                    . '</div></blockquote>',
+                "> ::: |\n> `xa\n>\n> b`\n> :::\n",
+                '/children/0/children/0/children/0/children/1',
+            ],
+            [
                 "<blockquote><div class=\"line-block\" data-carve-line-block=\"\"><p><em><code>a\n%% c\nb</code></em></p>"
                     . '</div></blockquote>',
                 "> ::: |\n> /`a\n> %% c\n> b`/\n> :::\n",
