@@ -20,10 +20,10 @@ final class TreeMerge
 
     private readonly SemanticTree $semantic;
 
-    public function __construct()
+    public function __construct(private readonly ?GitWraps $wraps = null)
     {
         $this->json = new JsonValue();
-        $this->semantic = new SemanticTree($this->json);
+        $this->semantic = new SemanticTree($this->json, wraps: $wraps);
     }
 
     /**
@@ -36,7 +36,7 @@ final class TreeMerge
      */
     public function merge(string $base, string $ours, string $theirs, Closure $read): MergeResult
     {
-        $planner = new MergePlanner($this->json, $this->semantic);
+        $planner = new MergePlanner($this->json, $this->semantic, $this->wraps);
         $merged = $planner->mergeValue($this->semantic($base), $this->semantic($ours), $this->semantic($theirs), '');
         if ($planner->conflicts !== []) {
             return new MergeResult(null, $planner->conflicts);

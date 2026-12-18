@@ -20,6 +20,7 @@ final class SemanticTree
     public function __construct(
         private readonly JsonValue $json = new JsonValue(),
         private readonly bool $foldWraps = false,
+        private readonly ?GitWraps $wraps = null,
     ) {
     }
 
@@ -41,8 +42,8 @@ final class SemanticTree
                 $items[] = $this->of($item, $node, $paths);
             }
 
-            if ($node && $this->foldWraps) {
-                $items = $this->foldProse($items);
+            if ($node && ($this->foldWraps || $this->wraps !== null)) {
+                return $this->foldProse($items);
             }
 
             return $node ? $this->coalesced($items) : $items;
@@ -70,14 +71,16 @@ final class SemanticTree
      *
      * @param list<Json> $items
      *
-     * @return list<Json>
+     * @return array<int, Json>
      */
     private function foldProse(array $items): array
     {
         $runs = [];
+        $hasWrap = false;
         for ($i = 0, $count = count($items); $i < $count; $i++) {
             $first = $items[$i];
             if (!$first instanceof stdClass || !$this->isText($first)) {
+                $hasWrap = $hasWrap || ($first instanceof stdClass && ($first->type ?? null) === NodeType::SoftBreak->value);
                 $runs[] = $first;
 
                 continue;
@@ -95,12 +98,19 @@ final class SemanticTree
                 $pieces[] = $this->textValue($items[$i]);
             }
             if ($pieces !== []) {
+                $hasWrap = true;
+                $first = clone $first;
                 $first->value = $this->textValue($first) . ' ' . implode(' ', $pieces);
             }
             $runs[] = $first;
         }
 
-        return $runs;
+        $folded = $this->coalesced($runs);
+        if ($hasWrap) {
+            $this->wraps?->remember($folded, $items);
+        }
+
+        return $folded;
     }
 
     /**

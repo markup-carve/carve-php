@@ -49,6 +49,45 @@ final class SequencePlan
     }
 
     /**
+     * For the Git driver, a gap followed by deletions replaces the run up to the next matched sibling.
+     * Two runs can replace the same sibling even when they start at different gaps.
+     */
+    public function competingReplacement(JsonValue $json): ?int
+    {
+        if (!$this->oursGaps || !$this->theirsGaps) {
+            return null;
+        }
+        $left = $right = null;
+        foreach (array_keys($this->base) as $at) {
+            $left = $this->replacementStart($at, $left, $this->oursMatches, $this->oursGaps);
+            $right = $this->replacementStart($at, $right, $this->theirsMatches, $this->theirsGaps);
+            if ($left === null || $right === null) {
+                continue;
+            }
+            if ($left !== $right || ($at === $left && !$json->equal($this->oursGaps[$left], $this->theirsGaps[$right]))) {
+                return $at;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param int $at
+     * @param int|null $start
+     * @param array<int, int> $matches
+     * @param array<int, array<int, Json>> $gaps
+     */
+    private function replacementStart(int $at, ?int $start, array $matches, array $gaps): ?int
+    {
+        if (isset($matches[$at])) {
+            return null;
+        }
+
+        return isset($gaps[$at]) ? $at : $start;
+    }
+
+    /**
      * Both revisions reorder the siblings they share, and differently.
      */
     public function orderConflict(): bool

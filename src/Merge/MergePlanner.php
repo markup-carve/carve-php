@@ -22,6 +22,7 @@ final class MergePlanner
     public function __construct(
         private readonly JsonValue $json = new JsonValue(),
         private readonly SemanticTree $semantic = new SemanticTree(),
+        private readonly ?GitWraps $wraps = null,
     ) {
     }
 
@@ -93,7 +94,7 @@ final class MergePlanner
             return $base;
         }
         if (is_array($base) && is_array($ours) && is_array($theirs)) {
-            return $this->mergeArray($base, $ours, $theirs, $path);
+            return $this->mergeSequence($base, $ours, $theirs, $path);
         }
         if (
             $base instanceof stdClass && $ours instanceof stdClass && $theirs instanceof stdClass
@@ -180,6 +181,53 @@ final class MergePlanner
      *
      * @return array<int, Json>
      */
+    private function mergeSequence(array $base, array $ours, array $theirs, string $path): array
+    {
+        $first = $base[0] ?? null;
+        if ($this->wraps === null || !$first instanceof stdClass) {
+            return $this->mergeArray($base, $ours, $theirs, $path);
+        }
+        $prior = $this->wraps->decision($first, $ours, $theirs);
+        if ($prior === false) {
+            $this->conflict($path, ConflictReason::ConcurrentSequenceEdit);
+
+            return array_values($base);
+        }
+        if ($prior !== null) {
+            return $prior;
+        }
+        $start = count($this->conflicts);
+        $result = $this->mergeArray($base, $ours, $theirs, $path);
+        $original = count($this->conflicts) > $start ? $this->wraps->original($base) : null;
+        if ($original !== null) {
+            // Only a clean retry at original base boundaries can replace this sequence's conflicts.
+            $retry = new self($this->json, $this->semantic, $this->wraps);
+            $retried = $retry->mergeArray(
+                $original,
+                $this->wraps->original($ours) ?? $ours,
+                $this->wraps->original($theirs) ?? $theirs,
+                $path,
+            );
+            if (!$retry->conflicts) {
+                for ($end = count($this->conflicts); $end > $start; $end--) {
+                    array_pop($this->conflicts);
+                }
+                $result = $retried;
+            }
+        }
+        $this->wraps->record($first, $ours, $theirs, count($this->conflicts) === $start ? $result : false);
+
+        return $result;
+    }
+
+    /**
+     * @param array<array-key, Json> $base
+     * @param array<array-key, Json> $ours
+     * @param array<array-key, Json> $theirs
+     * @param string $path
+     *
+     * @return array<int, Json>
+     */
     private function mergeArray(array $base, array $ours, array $theirs, string $path): array
     {
         $base = array_values($base);
@@ -196,7 +244,7 @@ final class MergePlanner
         if ($deletedMoveConflict || $sequenceConflict) {
             return $base;
         }
-        if ($this->insertionCollision($path, $plan->oursGaps, $plan->theirsGaps)) {
+        if ($this->gapConflict($plan, $base, $path)) {
             return $base;
         }
         $result = [];
@@ -218,6 +266,25 @@ final class MergePlanner
         }
 
         return $this->semantic->coalesced($result);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Merge\SequencePlan $plan
+     * @param array<int, Json> $base
+     * @param string $path
+     */
+    private function gapConflict(SequencePlan $plan, array $base, string $path): bool
+    {
+        if ($this->insertionCollision($path, $plan->oursGaps, $plan->theirsGaps)) {
+            return true;
+        }
+        $overlap = $this->wraps === null ? null : $plan->competingReplacement($this->json);
+        if ($overlap === null) {
+            return false;
+        }
+        $this->conflict($this->json->pointer($path, $overlap), ConflictReason::BothChanged, $base[$overlap]);
+
+        return true;
     }
 
     /**

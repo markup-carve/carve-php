@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Json\TreeReader;
 use MarkupCarve\Carve\Json\TypedTreeCheck;
+use MarkupCarve\Carve\Merge\GitWraps;
 use MarkupCarve\Carve\Merge\MergeResult;
 use MarkupCarve\Carve\Merge\TreeMerge;
 use MarkupCarve\Carve\Options as TypedOptions;
@@ -28,11 +29,16 @@ use function in_array;
  */
 final class TreeChanges
 {
-    public function merge(Document $base, Document $ours, Document $theirs, ?TypedOptions $options): MergeResult
-    {
+    public function merge(
+        Document $base,
+        Document $ours,
+        Document $theirs,
+        ?TypedOptions $options,
+        ?GitWraps $wraps = null,
+    ): MergeResult {
         $reader = $this->checkedReader($options, $base, $ours, $theirs);
 
-        return (new TreeMerge())->merge(
+        return (new TreeMerge($wraps))->merge(
             Carve::encodeTree($base),
             Carve::encodeTree($ours),
             Carve::encodeTree($theirs),
