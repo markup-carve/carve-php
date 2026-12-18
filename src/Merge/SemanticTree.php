@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Merge;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use stdClass;
 
@@ -16,8 +17,10 @@ use stdClass;
  */
 final class SemanticTree
 {
-    public function __construct(private readonly JsonValue $json = new JsonValue())
-    {
+    public function __construct(
+        private readonly JsonValue $json = new JsonValue(),
+        private readonly bool $foldWraps = false,
+    ) {
     }
 
     /**
@@ -38,6 +41,10 @@ final class SemanticTree
                 $items[] = $this->of($item, $node, $paths);
             }
 
+            if ($node && $this->foldWraps) {
+                $this->foldProse($items);
+            }
+
             return $node ? $this->coalesced($items) : $items;
         }
         if (!$value instanceof stdClass) {
@@ -56,6 +63,25 @@ final class SemanticTree
         }
 
         return (object)$copy;
+    }
+
+    /**
+     * Git ignores a wrap only between compatible text runs. Keep breaks beside structural nodes.
+     *
+     * @param list<Json> $items
+     */
+    private function foldProse(array &$items): void
+    {
+        $end = count($items) - 1;
+        for ($i = 1; $i < $end; $i++) {
+            $item = $items[$i];
+            if (
+                $item instanceof stdClass && ($item->type ?? null) === NodeType::SoftBreak->value
+                && $this->joinable($items[$i - 1], $items[$i + 1])
+            ) {
+                $items[$i] = (object)['type' => NodeType::Text->value, 'value' => ' '];
+            }
+        }
     }
 
     /**
