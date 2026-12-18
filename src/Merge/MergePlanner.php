@@ -202,10 +202,11 @@ final class MergePlanner
         if ($original !== null) {
             // Only a clean retry at original base boundaries can replace this sequence's conflicts.
             $retry = new self($this->json, $this->semantic, $this->wraps);
+            $runs = new GitLineRuns($original);
             $retried = $retry->mergeArray(
                 $original,
-                $this->wraps->original($ours) ?? $ours,
-                $this->wraps->original($theirs) ?? $theirs,
+                $runs->align($this->wraps->original($ours) ?? $ours),
+                $runs->align($this->wraps->original($theirs) ?? $theirs),
                 $path,
             );
             if (!$retry->conflicts) {
@@ -282,7 +283,7 @@ final class MergePlanner
         if ($overlap === null) {
             return false;
         }
-        $this->conflict($this->json->pointer($path, $overlap), ConflictReason::BothChanged, $base[$overlap]);
+        $this->conflict($this->json->pointer($path, $overlap[0]), $overlap[1], $base[$overlap[0]]);
 
         return true;
     }

@@ -51,25 +51,54 @@ final class SequencePlan
     /**
      * For the Git driver, a gap followed by deletions replaces the run up to the next matched sibling.
      * Two runs can replace the same sibling even when they start at different gaps.
+     *
+     * @return array{int, \MarkupCarve\Carve\Merge\ConflictReason}|null
      */
-    public function competingReplacement(JsonValue $json): ?int
+    public function competingReplacement(JsonValue $json): ?array
     {
-        if (!$this->oursGaps || !$this->theirsGaps) {
+        if (!$this->oursGaps && !$this->theirsGaps) {
             return null;
         }
         $left = $right = null;
         foreach (array_keys($this->base) as $at) {
             $left = $this->replacementStart($at, $left, $this->oursMatches, $this->oursGaps);
             $right = $this->replacementStart($at, $right, $this->theirsMatches, $this->theirsGaps);
-            if ($left === null || $right === null) {
+            if (isset($this->oursMatches[$at]) || isset($this->theirsMatches[$at]) || ($left === null && $right === null)) {
                 continue;
             }
+            if ($left === null || $right === null) {
+                return [$at, ConflictReason::DeleteEdit];
+            }
             if ($left !== $right || ($at === $left && !$json->equal($this->oursGaps[$left], $this->theirsGaps[$right]))) {
-                return $at;
+                return [$at, ConflictReason::BothChanged];
             }
         }
 
         return null;
+    }
+
+    private function sharedReplacement(int $at, JsonValue $json): bool
+    {
+        $ours = $this->oursGaps[$at];
+        $theirs = $this->theirsGaps[$at];
+        $keepOurs = count($ours) >= count($theirs);
+        [$short, $long] = $keepOurs ? [$theirs, $ours] : [$ours, $theirs];
+        $matched = 0;
+        foreach ($long as $item) {
+            if ($matched < count($short) && $json->equal($short[$matched], $item)) {
+                $matched++;
+            }
+        }
+        if ($matched !== count($short)) {
+            return false;
+        }
+        if ($keepOurs) {
+            unset($this->theirsGaps[$at]);
+        } else {
+            unset($this->oursGaps[$at]);
+        }
+
+        return true;
     }
 
     /**
