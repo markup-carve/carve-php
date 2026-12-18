@@ -134,7 +134,12 @@ trait BlocksRules1
                 continue;
             }
             if ($rootGroup) {
-                $this->endRootGroup($first, $at, $written, $undecided, $this->joinsGroup($before, $node));
+                // C2-W-122: an outdented attribute can precede intervening comments.
+                // Keep its entire run with the list it decorates.
+                $attributesFor = $prewritten ?? $this->w->prewritten;
+                $joins = $attributesFor !== null
+                    || $this->joinsGroup($before, $node, $path . '/' . $first);
+                $this->endRootGroup($first, $at, $written, $undecided, $joins);
             }
             if (count($this->w->lines) === $written) {
                 // C2-W-029: a block that writes nothing leaves no blank line behind.
@@ -191,16 +196,22 @@ trait BlocksRules1
 
     /**
      * C2-B-016: a description mark reads differently below a description list, also behind a blank line, so a
-     * paragraph there is repaired in one group with the list (carve-js `joinsGroup`).
+     * paragraph there is repaired in one group with the list. C2-W-154 also needs the preceding container
+     * during repair, or a typed lead is indented as if it opened the document. Include every dependency
+     * of the C2-W-155 indent plan, even when an attribute must stay outdented to end the preceding body.
      *
      * @param \MarkupCarve\Carve\Ast\Node|null $before
      * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
      */
-    private function joinsGroup(?Node $before, Node $node): bool
+    private function joinsGroup(?Node $before, Node $node, string $path): bool
     {
-        $read = $this->w->read;
+        if (isset($this->indentPlan[$path]) && $before !== null && $this->isOpenContainer($before)) {
+            return true;
+        }
 
-        return $node instanceof Paragraph && $before instanceof DefinitionList;
+        return $node instanceof Paragraph && ($before instanceof DefinitionList
+            || ($before !== null && $this->isOpenContainer($before) && $this->opensWithTypedLead($node)));
     }
 
     /**
