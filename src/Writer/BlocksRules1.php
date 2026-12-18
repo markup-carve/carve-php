@@ -134,7 +134,12 @@ trait BlocksRules1
                 continue;
             }
             if ($rootGroup) {
-                $this->endRootGroup($first, $at, $written, $undecided, $this->joinsGroup($before, $node, $path . '/' . $first));
+                // C2-W-122: an outdented attribute can precede intervening comments.
+                // Keep its entire run with the list it decorates.
+                $attributesFor = $prewritten ?? $this->w->prewritten;
+                $joins = ($attributesFor !== null && isset($this->indentPlan[$attributesFor]))
+                    || $this->joinsGroup($before, $node, $path . '/' . $first);
+                $this->endRootGroup($first, $at, $written, $undecided, $joins);
             }
             if (count($this->w->lines) === $written) {
                 // C2-W-029: a block that writes nothing leaves no blank line behind.
