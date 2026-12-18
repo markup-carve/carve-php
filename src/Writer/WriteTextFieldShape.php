@@ -674,7 +674,7 @@ trait WriteTextFieldShape
                 new RecordCode('field-unspellable'),
                 $entry->severity,
                 $entry->channel,
-                'Carve source cannot spell field task of a list_item node here',
+                'Carve source cannot spell the task field of a list_item node here',
                 substr($path, 0, -strlen('/children/0/children/0')) . '/task',
                 file: $entry->file,
             );
@@ -708,6 +708,9 @@ trait WriteTextFieldShape
         $diagnostics = $written->diagnostics;
         foreach ($candidates as $at => [$path, $node]) {
             if ($node->value === "\r") {
+                if (BraceBlock::of($node) !== '') {
+                    continue;
+                }
                 $losses = $this->carriageReturnLosses($tree, $path, $diagnostics[$at]);
                 $diagnostics[$at] = $losses[0];
                 if (isset($losses[1])) {
