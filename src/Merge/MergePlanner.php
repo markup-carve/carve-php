@@ -199,13 +199,14 @@ final class MergePlanner
         $start = count($this->conflicts);
         $result = $this->mergeArray($base, $ours, $theirs, $path);
         $original = count($this->conflicts) > $start ? $this->wraps->original($base) : null;
-        if ($original !== null) {
+        if ($original !== null && ($this->wraps->hasBoundary($ours) || $this->wraps->hasBoundary($theirs))) {
             // Only a clean retry at original base boundaries can replace this sequence's conflicts.
             $retry = new self($this->json, $this->semantic, $this->wraps);
+            $runs = new GitLineRuns($original);
             $retried = $retry->mergeArray(
                 $original,
-                $this->wraps->original($ours) ?? $ours,
-                $this->wraps->original($theirs) ?? $theirs,
+                $runs->align($this->wraps->original($ours) ?? $ours),
+                $runs->align($this->wraps->original($theirs) ?? $theirs),
                 $path,
             );
             if (!$retry->conflicts) {
@@ -278,11 +279,11 @@ final class MergePlanner
         if ($this->insertionCollision($path, $plan->oursGaps, $plan->theirsGaps)) {
             return true;
         }
-        $overlap = $this->wraps === null ? null : $plan->competingReplacement($this->json);
+        $overlap = $this->wraps === null ? null : $plan->competingReplacement($this->json, $this->wraps->original($base) !== null);
         if ($overlap === null) {
             return false;
         }
-        $this->conflict($this->json->pointer($path, $overlap), ConflictReason::BothChanged, $base[$overlap]);
+        $this->conflict($this->json->pointer($path, $overlap[0]), $overlap[1], $base[$overlap[0]]);
 
         return true;
     }

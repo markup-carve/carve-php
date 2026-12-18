@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Merge;
 
+use MarkupCarve\Carve\Ast\NodeType;
+use stdClass;
+
 /**
  * The sibling pairings of both revisions of one list, the order the merged list takes, and the insertions per gap.
  *
@@ -27,12 +30,12 @@ final class SequencePlan
     /**
      * @var array<int, array<int, Json>> Insertions of ours by base gap.
      */
-    public readonly array $oursGaps;
+    public array $oursGaps;
 
     /**
      * @var array<int, array<int, Json>>
      */
-    public readonly array $theirsGaps;
+    public array $theirsGaps;
 
     /**
      * @param \MarkupCarve\Carve\Merge\JsonValue $json
@@ -51,25 +54,162 @@ final class SequencePlan
     /**
      * For the Git driver, a gap followed by deletions replaces the run up to the next matched sibling.
      * Two runs can replace the same sibling even when they start at different gaps.
+     *
+     * @return array{int, \MarkupCarve\Carve\Merge\ConflictReason}|null
      */
-    public function competingReplacement(JsonValue $json): ?int
+    public function competingReplacement(JsonValue $json, bool $wrapped): ?array
     {
-        if (!$this->oursGaps || !$this->theirsGaps) {
+        if (!$this->oursGaps && !$this->theirsGaps) {
             return null;
         }
         $left = $right = null;
         foreach (array_keys($this->base) as $at) {
             $left = $this->replacementStart($at, $left, $this->oursMatches, $this->oursGaps);
             $right = $this->replacementStart($at, $right, $this->theirsMatches, $this->theirsGaps);
-            if ($left === null || $right === null) {
+            if ($this->ambiguousInsertion($at, $left, $right)) {
+                return [$at, ConflictReason::ConcurrentSequenceEdit];
+            }
+            if (isset($this->oursMatches[$at]) || isset($this->theirsMatches[$at]) || ($left === null && $right === null)) {
                 continue;
             }
-            if ($left !== $right || ($at === $left && !$json->equal($this->oursGaps[$left], $this->theirsGaps[$right]))) {
-                return $at;
+            if ($left === null || $right === null) {
+                if (($left ?? $right) === $at && $this->lineBoundary($at)) {
+                    return [$at, ConflictReason::DeleteEdit];
+                }
+
+                continue;
+            }
+            if ($left !== $right || ($at === $left && !$this->sharedReplacement($at, $json, $wrapped))) {
+                return [$at, ConflictReason::BothChanged];
             }
         }
 
         return null;
+    }
+
+    private function ambiguousInsertion(int $at, ?int $left, ?int $right): bool
+    {
+        return ($left === $at && isset($this->theirsMatches[$at], $this->theirsGaps[$at + 1]))
+            || ($right === $at && isset($this->oursMatches[$at], $this->oursGaps[$at + 1]));
+    }
+
+    private function coversRun(string $text, string $visible, bool $wrapped): bool
+    {
+        if ($visible === $text) {
+            return true;
+        }
+        if ($wrapped) {
+            return false;
+        }
+        // A subsequence of the original words can conceal an interior deletion.
+        $words = preg_split('/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $at = 0;
+        foreach (preg_split('/\s+/u', $visible, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+            while (isset($words[$at]) && $words[$at] !== $word) {
+                $at++;
+            }
+            if (!isset($words[$at])) {
+                return true;
+            }
+            $at++;
+        }
+
+        return false;
+    }
+
+    private function lineBoundary(int $at): bool
+    {
+        $node = $this->base[$at];
+
+        return $node instanceof stdClass && in_array($node->type ?? null, [NodeType::Text->value, NodeType::SoftBreak->value], true);
+    }
+
+    private function singleText(int $at): ?string
+    {
+        if (isset($this->base[$at + 1]) && !isset($this->oursMatches[$at + 1], $this->theirsMatches[$at + 1])) {
+            return null;
+        }
+        $node = $this->base[$at];
+
+        return $node instanceof stdClass && ($node->type ?? null) === NodeType::Text->value && is_string($node->value ?? null)
+            ? $node->value : null;
+    }
+
+    private function possibleDeletion(stdClass $node, string $text, bool $wrapped): bool
+    {
+        if (($node->type ?? null) === NodeType::SoftBreak->value) {
+            return $wrapped;
+        }
+        if (($node->type ?? null) !== NodeType::Text->value || !is_string($node->value ?? null)) {
+            return false;
+        }
+        $fragment = trim($node->value);
+
+        return $fragment !== '' && str_contains($text, $fragment);
+    }
+
+    /**
+     * A folded replacement must account for the complete base run.
+     *
+     * @param array<int, Json> $items
+     * @param \MarkupCarve\Carve\Merge\JsonValue $json
+     */
+    private function visibleText(array $items, JsonValue $json): string
+    {
+        $text = '';
+        foreach ($items as $item) {
+            if (!$item instanceof stdClass) {
+                continue;
+            }
+            if (($item->type ?? null) === NodeType::Text->value && is_string($item->value ?? null)) {
+                $text .= $item->value;
+            } elseif (($item->type ?? null) === NodeType::SoftBreak->value) {
+                $text .= ' ';
+            } else {
+                $children = $json->member($item, 'children');
+                if (is_array($children)) {
+                    $text .= $this->visibleText(array_values($children), $json);
+                }
+            }
+        }
+
+        return $text;
+    }
+
+    private function sharedReplacement(int $at, JsonValue $json, bool $wrapped): bool
+    {
+        $ours = $this->oursGaps[$at];
+        $theirs = $this->theirsGaps[$at];
+        if (count($ours) === count($theirs)) {
+            return $json->equal($ours, $theirs);
+        }
+        $text = $this->singleText($at);
+        if ($text === null) {
+            return false;
+        }
+        $keepOurs = count($ours) > count($theirs);
+        [$short, $long] = $keepOurs ? [$theirs, $ours] : [$ours, $theirs];
+        if (!$this->coversRun($text, $this->visibleText($short, $json), $wrapped)) {
+            return false;
+        }
+        $matched = 0;
+        foreach ($long as $item) {
+            if ($matched < count($short) && $json->equal($short[$matched], $item)) {
+                $matched++;
+            } elseif ($item instanceof stdClass && $this->possibleDeletion($item, $text, $wrapped)) {
+                return false;
+            }
+        }
+        if ($matched !== count($short)) {
+            return false;
+        }
+        if ($keepOurs) {
+            unset($this->theirsGaps[$at]);
+        } else {
+            unset($this->oursGaps[$at]);
+        }
+
+        return true;
     }
 
     /**

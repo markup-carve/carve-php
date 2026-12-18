@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Merge;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use stdClass;
 use WeakMap;
 
@@ -54,6 +55,23 @@ final class GitWraps
         $first = $items[0] ?? null;
 
         return $first instanceof stdClass ? $this->originals[$first] ?? null : null;
+    }
+
+    /**
+     * @param array<array-key, Json> $items
+     */
+    public function hasBoundary(array $items): bool
+    {
+        if ($this->original($items) !== null) {
+            return true;
+        }
+        foreach ($items as $item) {
+            if ($item instanceof stdClass && ($item->type ?? null) === NodeType::HardBreak->value) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
