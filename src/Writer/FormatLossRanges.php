@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
+use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Inline\Chars;
@@ -129,6 +130,9 @@ final class FormatLossRanges
             return;
         }
         $this->wanted[$path] = $range;
+        if ($node instanceof ListItem && array_key_exists($path . '/task', $this->wanted)) {
+            $this->wanted[$path . '/task'] = $fields->task($range);
+        }
         if (($node instanceof Link || $node instanceof Image) && $node->key !== null) {
             $this->references[$path . ($node instanceof Link ? '/href' : '/src')] = Chars::fold($node->key);
         }
