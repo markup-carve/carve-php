@@ -19,4 +19,12 @@ final class TypedLeadRepairTest extends TestCase
             self::assertSame(Carve::render($input), Carve::render($expected));
         }
     }
+
+    public function testAttributeClosesThePreviousFootnoteDuringRepair(): void
+    {
+        $input = "[^n]: x\n\n{.c}\n - b\n\n ---l\n^ A";
+        $written = Carve::format($input);
+        self::assertSame("[^n]: x\n\n{.c}\n - b\n\n ---l\n\\^ A\n", $written);
+        self::assertSame(Carve::render($input), Carve::render($written));
+    }
 }
