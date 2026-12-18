@@ -9,8 +9,9 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Json\PatchOperation;
 use MarkupCarve\Carve\Json\PatchValue;
 use MarkupCarve\Carve\Json\TreeJsonValue;
-use MarkupCarve\Carve\Merge\ConflictReason;
+use MarkupCarve\Carve\Merge\GitWraps;
 use MarkupCarve\Carve\Merge\SemanticTree;
+use MarkupCarve\Carve\TreeChanges;
 use MarkupCarve\Carve\Utf8;
 use RuntimeException;
 use Throwable;
@@ -205,16 +206,7 @@ final class GitCommand
         $right = $this->read($theirs);
         $local = Carve::parse($left, positions: false);
         $remote = Carve::parse($right, positions: false);
-        $current = $this->normalized($local);
-        $result = Carve::mergeTree($this->normalized($ancestor), $current, $this->normalized($remote));
-        // Folding a paragraph can hide independent edits to separate lines.
-        foreach ($result->conflicts as $conflict) {
-            if ($conflict->reason === ConflictReason::BothChanged) {
-                $result = Carve::mergeTree($ancestor, $local, $remote);
-
-                break;
-            }
-        }
+        $result = (new TreeChanges())->merge($ancestor, $local, $remote, null, new GitWraps());
         if ($result->tree === null) {
             foreach ($result->conflicts as $conflict) {
                 fwrite($err, $this->quote($path) . ': ' . $conflict->reason->value . ' at ' . $this->quote($conflict->path) . "\n");
@@ -226,7 +218,7 @@ final class GitCommand
             return 1;
         }
         $expected = $this->normalized($result->tree);
-        if (Carve::diffTree($current, $expected) !== []) {
+        if (Carve::diffTree($this->normalized($local), $expected) !== []) {
             $source = Carve::write($result->tree);
             if (Carve::diffTree($this->normalized(Carve::parse($source, positions: false)), $expected) !== []) {
                 throw new RuntimeException('merged source changed meaning on readback');
