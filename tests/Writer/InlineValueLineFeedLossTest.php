@@ -74,7 +74,7 @@ final class InlineValueLineFeedLossTest extends TestCase
                         ]),
                     ],
                 ],
-                "> ::: |\n> /$`c\nd`/\n> :::\n",
+                "> ::: |\n> /$`c\n> d`/\n> :::\n",
                 ['structure-unspellable /children/0/children/0/children/0/children/0/children/0'],
             ],
             'braced comment with a space before the line feed' => [
