@@ -191,16 +191,16 @@ trait BlocksRules1
 
     /**
      * C2-B-016: a description mark reads differently below a description list, also behind a blank line, so a
-     * paragraph there is repaired in one group with the list (carve-js `joinsGroup`).
+     * paragraph there is repaired in one group with the list. C2-W-154 also needs the preceding container
+     * during repair, or a typed lead is indented as if it opened the document.
      *
      * @param \MarkupCarve\Carve\Ast\Node|null $before
      * @param \MarkupCarve\Carve\Ast\Node $node
      */
     private function joinsGroup(?Node $before, Node $node): bool
     {
-        $read = $this->w->read;
-
-        return $node instanceof Paragraph && $before instanceof DefinitionList;
+        return $node instanceof Paragraph && ($before instanceof DefinitionList
+            || ($before !== null && $this->isOpenContainer($before) && $this->opensWithTypedLead($node)));
     }
 
     /**
