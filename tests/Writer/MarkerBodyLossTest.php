@@ -37,4 +37,12 @@ final class MarkerBodyLossTest extends TestCase
         $written = Writer::writeBlocksWithDiagnostics($blocks);
         self::assertContains('/children/1/children/0/children/0/children/0/value', array_column($written->diagnostics, 'path'));
     }
+
+    public function testOmittedSiblingKeepsTheAttributedItemValueLoss(): void
+    {
+        $blocks = WriterTree::of(Carve::parse("- {.c}\n  \r"))['children'];
+        array_unshift($blocks, ['type' => NodeType::Paragraph, 'children' => []]);
+        $written = Writer::writeBlocksWithDiagnostics($blocks);
+        self::assertContains('/children/1/children/0/children/0/children/0/value', array_column($written->diagnostics, 'path'));
+    }
 }

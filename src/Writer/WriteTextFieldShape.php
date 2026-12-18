@@ -624,7 +624,7 @@ trait WriteTextFieldShape
      * C2-W-016, C2-W-124: the end of line takes the CR. If that leaves
      * a marker without its required body, its text node disappears too.
      */
-    private function lostMarkerText(Node $tree, Node $read, string $path): bool
+    private function lostMarkerText(Node $tree, string $path): bool
     {
         $suffix = '/children/0/children/0';
         if (!str_ends_with($path, $suffix)) {
@@ -636,15 +636,16 @@ trait WriteTextFieldShape
             return false;
         }
 
-        // An omitted sibling may shift read-back indices. A checkbox still
-        // supplies item content even when the CR after it disappears.
+        // Omitted siblings shift read-back indices. Decide from the marker
+        // line itself: a checkbox or an attribute line supplies content
+        // before the CR, so the marker survives in those cases.
         if ($body instanceof ListItem && $body->task !== null) {
             return false;
         }
         $first = $this->nodeRead->childList($body)[0] ?? null;
 
-        return $first instanceof Paragraph && count($this->nodeRead->leafChildren($first)) === 1
-            && $this->nodeAt($read, $parent)?->type() !== $body->type();
+        return $first instanceof Paragraph && BraceBlock::of($first) === ''
+            && count($this->nodeRead->leafChildren($first)) === 1;
     }
 
     private function withLostTextShape(WriteResult $written, Node $tree): WriteResult
@@ -666,18 +667,19 @@ trait WriteTextFieldShape
             return $written;
         }
 
-        $read = $this->compare->unpositioned($written->source);
+        $read = null;
         $diagnostics = $written->diagnostics;
         foreach ($candidates as $at => [$path, $node]) {
-            $other = $this->nodeAt($read, $path);
-            if ($other instanceof Text && $other->value === $node->value) {
-                continue;
-            }
             if ($node->value === "\r") {
-                if ($this->lostMarkerText($tree, $read, $path)) {
+                if ($this->lostMarkerText($tree, $path)) {
                     $diagnostics[$at] = $this->lostTextNode($diagnostics[$at], $path);
                 }
 
+                continue;
+            }
+            $read ??= $this->compare->unpositioned($written->source);
+            $other = $this->nodeAt($read, $path);
+            if ($other instanceof Text && $other->value === $node->value) {
                 continue;
             }
             $owner = $this->textSlotOwner($tree, $read, $path);
