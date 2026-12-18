@@ -139,6 +139,11 @@ final class Context
     public bool $inLineBlock = false;
 
     /**
+     * A code span in this stanza emitted more than one physical line (carve#8338).
+     */
+    public bool $hasStanzaCodeBreak = false;
+
+    /**
      * The node being written is followed by a soft break.
      */
     public bool $beforeSoftBreak = false;
