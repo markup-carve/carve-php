@@ -6,7 +6,10 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Code;
+use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
+use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
@@ -125,7 +128,7 @@ trait WriteTextFieldShape
                     foreach ($children as $at => $child) {
                         if ($child instanceof Text && $child->value === '') {
                             $replaced[$path . '/children/' . $at] = true;
-                            $added[] = $this->emptyTextLoss($template, $path, $at);
+                            $added[] = $this->lostTextNode($template, $path . '/children/' . $at);
                         }
                     }
                 }
@@ -316,7 +319,7 @@ trait WriteTextFieldShape
                 continue;
             }
             $replaced[$path . '/children/' . $at] = true;
-            $added[] = $this->emptyTextLoss($template, $path, $at);
+            $added[] = $this->lostTextNode($template, $path . '/children/' . $at);
         }
 
         return true;
@@ -421,14 +424,14 @@ trait WriteTextFieldShape
         );
     }
 
-    private function emptyTextLoss(Diagnostic $template, string $parent, int $at): Diagnostic
+    private function lostTextNode(Diagnostic $template, string $path): Diagnostic
     {
         return new Diagnostic(
             new RecordCode('structure-unspellable'),
             $template->severity,
             $template->channel,
             'Carve source cannot spell a text node here',
-            $parent . '/children/' . $at,
+            $path,
             $template->range,
             $template->file,
         );
@@ -616,6 +619,25 @@ trait WriteTextFieldShape
         return $children === [] ? $node : $this->nodeRead->withChildren($node, $children);
     }
 
+    /**
+     * C2-W-016, C2-W-124: the end of line takes the CR. If that leaves
+     * a marker without its required body, its text node disappears too.
+     */
+    private function lostMarkerText(Node $tree, Node $read, string $path): bool
+    {
+        $suffix = '/children/0/children/0';
+        if (!str_ends_with($path, $suffix)) {
+            return false;
+        }
+        $parent = substr($path, 0, -strlen($suffix));
+        $body = $this->nodeAt($tree, $parent);
+        if (!$body instanceof Footnote && !$body instanceof ListItem && !$body instanceof DefinitionDescription) {
+            return false;
+        }
+
+        return $this->nodeAt($read, $parent)?->type() !== $body->type();
+    }
+
     private function withLostTextShape(WriteResult $written, Node $tree): WriteResult
     {
         $candidates = [];
@@ -625,11 +647,9 @@ trait WriteTextFieldShape
             }
             $end = strrpos($entry->path, '/');
             $path = $end === false ? '' : substr($entry->path, 0, $end);
-            if (substr($entry->path, $end + 1) === 'value') {
-                continue;
-            }
             $node = $this->nodeAt($tree, $path);
-            if ($node instanceof Text && $node->value === '') {
+            $value = str_ends_with($entry->path, '/value');
+            if ($node instanceof Text && $node->value === ($value ? "\r" : '')) {
                 $candidates[$at] = [$path, $node];
             }
         }
@@ -642,6 +662,13 @@ trait WriteTextFieldShape
         foreach ($candidates as $at => [$path, $node]) {
             $other = $this->nodeAt($read, $path);
             if ($other instanceof Text && $other->value === $node->value) {
+                continue;
+            }
+            if ($node->value === "\r") {
+                if ($this->lostMarkerText($tree, $read, $path)) {
+                    $diagnostics[$at] = $this->lostTextNode($diagnostics[$at], $path);
+                }
+
                 continue;
             }
             $owner = $this->textSlotOwner($tree, $read, $path);

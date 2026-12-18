@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+final class MarkerBodyLossTest extends TestCase
+{
+    public function testMarkerLosesItsOnlyTextNode(): void
+    {
+        foreach (['[^n]: ' => 3, '- ' => 4, '[^key]: - ' => 5] as $marker => $depth) {
+            $written = Carve::formatWithDiagnostics($marker . "\r");
+            self::assertSame($marker . "\r\n", $written->source);
+            self::assertCount(1, $written->diagnostics);
+            self::assertSame('structure-unspellable', $written->diagnostics[0]->code->value);
+            self::assertSame(str_repeat('/children/0', $depth), $written->diagnostics[0]->path);
+        }
+    }
+
+    public function testSurvivingBodyLosesOnlyItsValue(): void
+    {
+        $written = Carve::formatWithDiagnostics("[^n]: x\r");
+        self::assertSame('field-unspellable', $written->diagnostics[0]->code->value);
+        self::assertSame('/children/0/children/0/children/0/value', $written->diagnostics[0]->path);
+    }
+}
