@@ -625,49 +625,64 @@ trait WriteTextFieldShape
      * C2-W-016, C2-W-124: the end of line takes the CR. If that leaves
      * a marker without its required body, its text node disappears too.
      */
-    private function lostMarkerText(Node $tree, string $path): bool
+    private function emptyMarkerOwner(Node $tree, string $path): ?Node
     {
         $suffix = '/children/0/children/0';
         if (!str_ends_with($path, $suffix)) {
-            return false;
+            return null;
         }
-        $parent = substr($path, 0, -strlen($suffix));
-        $body = $this->nodeAt($tree, $parent);
+        $body = $this->nodeAt($tree, substr($path, 0, -strlen($suffix)));
         if (!$body instanceof Footnote && !$body instanceof ListItem && !$body instanceof DefinitionDescription) {
-            return false;
+            return null;
         }
 
-        // Omitted siblings shift read-back indices. Decide from the marker
-        // line itself: a checkbox or an attribute line supplies content
-        // before the CR, so the marker survives in those cases.
-        if ($body instanceof ListItem && $body->task !== null) {
-            return false;
-        }
+        // Omitted siblings shift read-back indices. An attribute line
+        // supplies marker content before the CR, so the marker survives.
         $first = $this->nodeRead->childList($body)[0] ?? null;
 
         return $first instanceof Paragraph && BraceBlock::of($first) === ''
-            && count($this->nodeRead->leafChildren($first)) === 1;
+            && count($this->nodeRead->leafChildren($first)) === 1 ? $body : null;
     }
 
-    private function carriageReturnLoss(Node $tree, string $path, Diagnostic $entry): Diagnostic
+    /**
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function carriageReturnLosses(Node $tree, string $path, Diagnostic $entry): array
     {
         $suffix = '/children/0';
         if (str_ends_with($path, $suffix)) {
             $parent = substr($path, 0, -strlen($suffix));
             $owner = $this->nodeAt($tree, $parent);
             if ($owner instanceof Heading && count($owner->children) === 1) {
-                return new Diagnostic(
-                    new RecordCode('structure-unspellable'),
-                    $entry->severity,
-                    $entry->channel,
-                    'Carve source cannot spell a heading node here',
-                    $parent,
-                    file: $entry->file,
-                );
+                return [
+                    new Diagnostic(
+                        new RecordCode('structure-unspellable'),
+                        $entry->severity,
+                        $entry->channel,
+                        'Carve source cannot spell a heading node here',
+                        $parent,
+                        file: $entry->file,
+                    ),
+                ];
             }
         }
 
-        return $this->lostMarkerText($tree, $path) ? $this->lostTextNode($entry, $path) : $entry;
+        $marker = $this->emptyMarkerOwner($tree, $path);
+        if ($marker instanceof ListItem && $marker->task !== null) {
+            // The checkbox becomes literal paragraph text, losing the task independently.
+            $task = new Diagnostic(
+                new RecordCode('field-unspellable'),
+                $entry->severity,
+                $entry->channel,
+                'Carve source cannot spell field task of a list_item node here',
+                substr($path, 0, -strlen('/children/0/children/0')) . '/task',
+                file: $entry->file,
+            );
+
+            return [$entry, $task];
+        }
+
+        return [$marker === null ? $entry : $this->lostTextNode($entry, $path)];
     }
 
     private function withLostTextShape(WriteResult $written, Node $tree): WriteResult
@@ -693,7 +708,11 @@ trait WriteTextFieldShape
         $diagnostics = $written->diagnostics;
         foreach ($candidates as $at => [$path, $node]) {
             if ($node->value === "\r") {
-                $diagnostics[$at] = $this->carriageReturnLoss($tree, $path, $diagnostics[$at]);
+                $losses = $this->carriageReturnLosses($tree, $path, $diagnostics[$at]);
+                $diagnostics[$at] = $losses[0];
+                if (isset($losses[1])) {
+                    $diagnostics[] = $losses[1];
+                }
 
                 continue;
             }
