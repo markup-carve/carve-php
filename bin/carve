@@ -19,7 +19,7 @@ if (($args[0] ?? null) === 'import' && !in_array('--version', $args, true) && !i
 // Command words take precedence over a same-named file in the general parser.
 if (
     count($args) === 1
-    && !in_array($args[0], ['render', 'ast', 'diagnostics', 'lint', 'fix', 'flatten', 'fmt', 'migrate-ast', 'merge', 'import'], true)
+    && !in_array($args[0], ['render', 'ast', 'diagnostics', 'lint', 'fix', 'flatten', 'fmt', 'migrate-ast', 'merge', 'import', 'git'], true)
     && ($args[0][0] ?? '-') !== '-'
     && is_file($args[0])
 ) {

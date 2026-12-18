@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Merge;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use stdClass;
 
@@ -16,8 +17,10 @@ use stdClass;
  */
 final class SemanticTree
 {
-    public function __construct(private readonly JsonValue $json = new JsonValue())
-    {
+    public function __construct(
+        private readonly JsonValue $json = new JsonValue(),
+        private readonly bool $foldWraps = false,
+    ) {
     }
 
     /**
@@ -38,6 +41,10 @@ final class SemanticTree
                 $items[] = $this->of($item, $node, $paths);
             }
 
+            if ($node && $this->foldWraps) {
+                $items = $this->foldProse($items);
+            }
+
             return $node ? $this->coalesced($items) : $items;
         }
         if (!$value instanceof stdClass) {
@@ -56,6 +63,44 @@ final class SemanticTree
         }
 
         return (object)$copy;
+    }
+
+    /**
+     * Git ignores a wrap only between compatible text runs. Keep breaks beside structural nodes.
+     *
+     * @param list<Json> $items
+     *
+     * @return list<Json>
+     */
+    private function foldProse(array $items): array
+    {
+        $runs = [];
+        for ($i = 0, $count = count($items); $i < $count; $i++) {
+            $first = $items[$i];
+            if (!$first instanceof stdClass || !$this->isText($first)) {
+                $runs[] = $first;
+
+                continue;
+            }
+            $pieces = [];
+            while ($i + 2 < $count) {
+                $break = $items[$i + 1];
+                if (
+                    !$break instanceof stdClass || ($break->type ?? null) !== NodeType::SoftBreak->value
+                    || !$this->joinable($first, $items[$i + 2])
+                ) {
+                    break;
+                }
+                $i += 2;
+                $pieces[] = $this->textValue($items[$i]);
+            }
+            if ($pieces !== []) {
+                $first->value = $this->textValue($first) . ' ' . implode(' ', $pieces);
+            }
+            $runs[] = $first;
+        }
+
+        return $runs;
     }
 
     /**

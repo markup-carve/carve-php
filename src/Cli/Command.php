@@ -139,6 +139,10 @@ final class Command
      */
     public static function main(array $args, $in, $out, $err): int
     {
+        // Git paths are opaque, even when they look like CLI switches.
+        if (($args[0] ?? null) === 'git') {
+            return (new GitCommand())->main(array_slice($args, 1), $out, $err);
+        }
         if (self::hasFlag($args, '--version', '-V')) {
             fwrite($out, 'carve-php ' . (Carve::version() ?? 'unknown') . "\n");
 
