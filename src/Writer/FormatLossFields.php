@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 
 /**
@@ -53,6 +54,15 @@ final readonly class FormatLossFields
         }
 
         return new ByteRange($start, $stop);
+    }
+
+    public function task(ByteRange $range): ?ByteRange
+    {
+        $start = $range->startOffset;
+        $end = $start + strcspn($this->source, "\n", $start, $range->endOffset - $start);
+        $marker = $start < $end ? Markers::read($this->source, $start, $end) : null;
+
+        return $marker?->task === null ? null : new ByteRange($marker->box, $marker->box + 3);
     }
 
     public function content(Node $node, ByteRange $range): ?ByteRange
