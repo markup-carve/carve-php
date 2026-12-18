@@ -137,7 +137,7 @@ trait BlocksRules1
                 // C2-W-122: an outdented attribute can precede intervening comments.
                 // Keep its entire run with the list it decorates.
                 $attributesFor = $prewritten ?? $this->w->prewritten;
-                $joins = ($attributesFor !== null && isset($this->indentPlan[$attributesFor]))
+                $joins = $attributesFor !== null
                     || $this->joinsGroup($before, $node, $path . '/' . $first);
                 $this->endRootGroup($first, $at, $written, $undecided, $joins);
             }

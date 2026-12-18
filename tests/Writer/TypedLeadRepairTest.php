@@ -33,4 +33,10 @@ final class TypedLeadRepairTest extends TestCase
         $input = "[^n]: x\n\n{.c}\n%% c\n%% d\n - b\n\n ---l\n^ A";
         self::assertSame("[^n]: x\n\n{.c}\n%% c\n%% d\n - b\n\n ---l\n\\^ A\n", Carve::format($input));
     }
+
+    public function testClosedListDoesNotRepeatAttributesBelowAComment(): void
+    {
+        $input = "- a\n\n{.c}\n%% c\n- ```\n---l\n^ A";
+        self::assertSame("- a\n\n{.c}\n%% c\n- ```\n  ```\n---l\n\\^ A\n", Carve::format($input));
+    }
 }
