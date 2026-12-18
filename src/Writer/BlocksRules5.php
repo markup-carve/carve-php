@@ -526,7 +526,7 @@ trait BlocksRules5
                     SmartReadBack::leafReadBack($this->w, $inlines, $text, $path . '/children/' . $at, 'line');
                 }
                 $this->w->smartRun = $outer;
-                $this->w->emit($prefix, $text);
+                $this->w->emitLines($prefix, '', $text);
                 if ($lazy !== []) {
                     foreach ($lazy as $lazyPath => $comment) {
                         $this->lazyComment($comment, $lazyPath, $prefix);
