@@ -115,6 +115,34 @@ final class SequencePlan
         return $fragment !== '' && str_contains($text, $fragment);
     }
 
+    /**
+     * A folded replacement must account for the complete base run.
+     *
+     * @param array<int, Json> $items
+     * @param \MarkupCarve\Carve\Merge\JsonValue $json
+     */
+    private function visibleText(array $items, JsonValue $json): string
+    {
+        $text = '';
+        foreach ($items as $item) {
+            if (!$item instanceof stdClass) {
+                continue;
+            }
+            if (($item->type ?? null) === NodeType::Text->value && is_string($item->value ?? null)) {
+                $text .= $item->value;
+            } elseif (($item->type ?? null) === NodeType::SoftBreak->value) {
+                $text .= ' ';
+            } else {
+                $children = $json->member($item, 'children');
+                if (is_array($children)) {
+                    $text .= $this->visibleText(array_values($children), $json);
+                }
+            }
+        }
+
+        return $text;
+    }
+
     private function sharedReplacement(int $at, JsonValue $json, bool $wrapped): bool
     {
         $ours = $this->oursGaps[$at];
@@ -128,6 +156,9 @@ final class SequencePlan
         }
         $keepOurs = count($ours) > count($theirs);
         [$short, $long] = $keepOurs ? [$theirs, $ours] : [$ours, $theirs];
+        if ($wrapped && $this->visibleText($short, $json) !== $text) {
+            return false;
+        }
         $matched = 0;
         foreach ($long as $item) {
             if ($matched < count($short) && $json->equal($short[$matched], $item)) {
