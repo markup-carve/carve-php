@@ -526,7 +526,7 @@ trait BlocksRules5
                     SmartReadBack::leafReadBack($this->w, $inlines, $text, $path . '/children/' . $at, 'line');
                 }
                 $this->w->smartRun = $outer;
-                if ($c->hasStanzaCodeBreak) {
+                if ($c->hasStanzaSpanBreak) {
                     $this->w->emitLines($prefix, '', $text);
                 } else {
                     $this->w->emit($prefix, $text);

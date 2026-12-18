@@ -594,7 +594,7 @@ trait InlineRules3
             }
         }
         if ($c->inLineBlock && !$c->inCell && str_contains($value, "\n")) {
-            $c->hasStanzaCodeBreak = true;
+            $c->hasStanzaSpanBreak = true;
         }
         $out = $this->w->text->codeSpan($value) . ($last === null ? '' : BraceBlock::of($last, ['pipes' => $c->inCell]));
         $this->moved($c, $out);
