@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\DefinitionDescription;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\Node\ListItem;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -648,6 +649,27 @@ trait WriteTextFieldShape
             && count($this->nodeRead->leafChildren($first)) === 1;
     }
 
+    private function carriageReturnLoss(Node $tree, string $path, Diagnostic $entry): Diagnostic
+    {
+        $suffix = '/children/0';
+        if (str_ends_with($path, $suffix)) {
+            $parent = substr($path, 0, -strlen($suffix));
+            $owner = $this->nodeAt($tree, $parent);
+            if ($owner instanceof Heading && count($owner->children) === 1) {
+                return new Diagnostic(
+                    new RecordCode('structure-unspellable'),
+                    $entry->severity,
+                    $entry->channel,
+                    'Carve source cannot spell a heading node here',
+                    $parent,
+                    file: $entry->file,
+                );
+            }
+        }
+
+        return $this->lostMarkerText($tree, $path) ? $this->lostTextNode($entry, $path) : $entry;
+    }
+
     private function withLostTextShape(WriteResult $written, Node $tree): WriteResult
     {
         $candidates = [];
@@ -671,9 +693,7 @@ trait WriteTextFieldShape
         $diagnostics = $written->diagnostics;
         foreach ($candidates as $at => [$path, $node]) {
             if ($node->value === "\r") {
-                if ($this->lostMarkerText($tree, $path)) {
-                    $diagnostics[$at] = $this->lostTextNode($diagnostics[$at], $path);
-                }
+                $diagnostics[$at] = $this->carriageReturnLoss($tree, $path, $diagnostics[$at]);
 
                 continue;
             }
