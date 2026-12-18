@@ -33,7 +33,7 @@ final class GitWraps
     }
 
     /**
-     * @param array<int, Json> $folded
+     * @param list<Json> $folded
      * @param list<Json> $original
      */
     public function remember(array $folded, array $original): void

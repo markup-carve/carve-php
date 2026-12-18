@@ -71,7 +71,7 @@ final class SemanticTree
      *
      * @param list<Json> $items
      *
-     * @return array<int, Json>
+     * @return list<Json>
      */
     private function foldProse(array $items): array
     {
@@ -147,7 +147,7 @@ final class SemanticTree
     /**
      * @param array<int, Json> $items
      *
-     * @return array<int, Json>
+     * @return list<Json>
      */
     public function coalesced(array $items): array
     {
