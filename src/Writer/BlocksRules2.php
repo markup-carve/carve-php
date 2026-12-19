@@ -11,7 +11,6 @@ use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
-use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Snippet\Syntax;
@@ -82,24 +81,24 @@ trait BlocksRules2
         if (!$first instanceof SmartPunctuation || $read->source($first) !== '---') {
             return false;
         }
-        // C2-B-232 tests the complete line. Supplied trees can split the format name across text nodes.
-        $line = '---';
-        for ($i = 1; isset($children[$i]); $i++) {
-            $child = $children[$i];
-            if ($read->kind($child) === NodeType::SoftBreak) {
-                break;
-            }
-            if (!$child instanceof ReadonlyText) {
-                return false;
-            }
-            $length = strcspn($child->value, "\n");
-            $line .= substr($child->value, 0, $length);
-            if ($length !== strlen($child->value)) {
-                break;
-            }
+        // C2-W-154 depends on the written line, including extension fallbacks. Keep preview losses local.
+        $preview = new Blocks(new State($this->w->facts, false, $this->w->normalize));
+        $preview->blockDepth = 1;
+        $context = $preview->context($children, true);
+        $text = $preview->inline->content($children, '/children', $context, -1);
+
+        return $this->typedFirstLine($text);
+    }
+
+    private function typedFirstLine(string $text): bool
+    {
+        $end = strcspn($text, "\n");
+        // The writer appends LF even to the last line. A final CR belongs to that line ending.
+        if ($end > 0 && $text[$end - 1] === "\r") {
+            $end--;
         }
 
-        return LineShapes::typedFrontmatter($line, 0, strlen($line)) !== null;
+        return LineShapes::typedFrontmatter($text, 0, $end) !== null;
     }
 
     /**
@@ -652,6 +651,6 @@ trait BlocksRules2
             return false;
         }
 
-        return LineShapes::typedFrontmatter($text, 0, strcspn($text, "\n")) !== null;
+        return $this->typedFirstLine($text);
     }
 }

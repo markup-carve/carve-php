@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\Enum\SmartPunctuationKind;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -39,5 +40,19 @@ final class TypedLeadBoundaryTest extends TestCase
         $result = Carve::writeWithDiagnostics(new Document([$list, $paragraph]));
         self::assertSame([], $result->codes());
         self::assertSame(" - q\n\n ---yaml\n", $result->source);
+    }
+
+    public function testWrittenFirstLineControlsSiblingSpacing(): void
+    {
+        $list = Carve::parse('- # H')->children[0];
+        $dash = new SmartPunctuation(SmartPunctuationKind::EmDash, '---', '—');
+        $extension = new InlineExtension([], 'org.example.k', version: '1', fallback: [new Text('ml')]);
+        foreach ([new Text("ml\r"), $extension] as $tail) {
+            $lead = new Paragraph([$dash, new Text('ya'), $tail]);
+            $visible = new Paragraph([new Text('visible')]);
+            $result = Carve::writeWithDiagnostics(new Document([$list, $lead, $visible]));
+            self::assertCount(1, $result->diagnostics);
+            self::assertStringEndsWith("<p>—yaml</p>\n<p>visible</p>", Carve::render($result->source));
+        }
     }
 }
