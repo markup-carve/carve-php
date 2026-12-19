@@ -23,5 +23,13 @@ final class FenceOptions8344Test extends TestCase
             "> . {data-line-start=7}\n>   {.line-numbers}\n>   {.x data-highlight=2}\n>   ```js\n>   a\n>   ```\n",
             Fixer::fix("> . {data-line-start=7}\n>   {.line-numbers}\n>   {.x}\n>   ```js {2} showLineNumbers=3\n>   a\n>   ```\n", []),
         );
+        self::assertSame(
+            "{:en .line-numbers}\n```js\na\n```\n",
+            Fixer::fix("{:en}\n```js showLineNumbers\na\n```\n", []),
+        );
+        self::assertSame(
+            "{DATA-HIGHLIGHT=7}\n{data-highlight=9 .line-numbers}\n```js\na\n```\n",
+            Fixer::fix("{DATA-HIGHLIGHT=7}\n{data-highlight=9}\n```js {1} showLineNumbers\na\n```\n", []),
+        );
     }
 }

@@ -16,15 +16,13 @@ final class FenceLineOptionsFix
     /**
      * The code-block spans in source order.
      *
-     * @var list<array{int, int, \MarkupCarve\Carve\Ast\Value\Attributes}>
+     * @var list<array{int, int, array<string, true>}>
      */
     private array $codeBlocks = [];
 
     public function addCodeBlock(int $start, int $end, ?Attributes $attrs): void
     {
-        if ($attrs !== null) {
-            $this->codeBlocks[] = [$start, $end, $attrs];
-        }
+        $this->codeBlocks[] = [$start, $end, $attrs === null ? [] : $this->existingKeys($attrs)];
     }
 
     /**
@@ -53,7 +51,7 @@ final class FenceLineOptionsFix
         $prior = substr($source, $priorStart, max(0, $priorEnd - $priorStart));
         $attrs = $this->attached($priorEnd, $lineStart);
         $continuation = $this->listContinuation($prefix);
-        $parts = $options->attributeParts($attrs === null ? [] : $this->existingKeys($attrs));
+        $parts = $options->attributeParts($attrs ?? []);
         $suffixStart = $range->startOffset > 0 && $source[$range->startOffset - 1] === ' '
             ? $range->startOffset - 1 : $range->startOffset;
         $opener = substr($source, $lineStart, $suffixStart - $lineStart);
@@ -82,7 +80,10 @@ final class FenceLineOptionsFix
         return [$lineStart, $range->endOffset, $replacement, $entry->code->value];
     }
 
-    private function attached(int $priorEnd, int $marker): ?Attributes
+    /**
+     * @return array<string, true>|null
+     */
+    private function attached(int $priorEnd, int $marker): ?array
     {
         $low = 0;
         $high = count($this->codeBlocks);
@@ -115,7 +116,7 @@ final class FenceLineOptionsFix
             $existing['class:' . $class] = true;
         }
         foreach ($attrs->keyValues ?? [] as [$key]) {
-            $existing[$key] = true;
+            $existing[strtolower($key)] = true;
         }
 
         return $existing;
