@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\OutlineSink;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * @internal
@@ -291,7 +292,7 @@ trait BlocksRules3
             return false;
         }
 
-        return ($idAbove && $text[0] === '{') || preg_match('#^/children/[0-9]+$#', $path) !== 1;
+        return ($idAbove && $text[0] === Marks::LBRACE) || preg_match('#^/children/[0-9]+$#', $path) !== 1;
     }
 
     /**

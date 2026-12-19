@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -68,7 +70,7 @@ trait PassesRules2
      */
     private function reportedBraceEscape(string $source, int $at): bool
     {
-        if (($source[$at + 1] ?? '') !== '{') {
+        if (($source[$at + 1] ?? '') !== Marks::LBRACE) {
             return false;
         }
         $kinds = $this->w->shared->reportedBraceKinds;
@@ -92,17 +94,17 @@ trait PassesRules2
         if ($next === '[') {
             return self::prunableBracket($source, $at);
         }
-        if ($next !== '{') {
+        if ($next !== Marks::LBRACE) {
             return false;
         }
         $mark = $source[$at + 2] ?? '';
-        if ($mark === '/' || $mark === '*') {
+        if (isset(Tables::BARE_DELIMITERS[$mark])) {
             return !$this->opensBarePair($at);
         }
         if ($mark !== '#') {
             return false;
         }
-        $close = strpos($source, '}', $at + 3);
+        $close = strpos($source, Marks::RBRACE, $at + 3);
         $dash = strpos($source, '\\-', $at + 3);
 
         return $close !== false && ($dash === false || $dash > $close);

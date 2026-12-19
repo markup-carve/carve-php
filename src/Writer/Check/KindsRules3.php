@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+
 /**
  * The kinds of the Stage B kind rescue (C2-W-088), a port of carve-js write-kinds.ts `constructKinds`,
  * `escapeReportedKinds` and `dropTextBraceRepairs`.
@@ -30,7 +32,7 @@ trait KindsRules3
         }
         $anyBrace = false;
         foreach ($openers as $escape) {
-            $anyBrace = $anyBrace || (($escape->node->value ?? '')[$escape->at] ?? '') === '{';
+            $anyBrace = $anyBrace || (($escape->node->value ?? '')[$escape->at] ?? '') === Marks::LBRACE;
         }
         $braces = $anyBrace ? $this->braceContext($group, null) : null;
         $owners = $this->groupKindBlocks($group);
@@ -42,7 +44,7 @@ trait KindsRules3
             }
             $index = $block->places[spl_object_id($escape->node)] ?? -1;
             $inline = self::commentKind($braces, $escape->node, $escape->at) ?? self::kindKey($block, $index, $escape->at, false);
-            $line = $escape->at === 0 && ($block->leaves[$index]->lineStart ?? false) && $inline === '{';
+            $line = $escape->at === 0 && ($block->leaves[$index]->lineStart ?? false) && $inline === Marks::LBRACE;
             $kinds[] = new ReportedKind($block, $line ? self::kindKey($block, $index, $escape->at, true) : $inline);
         }
 
@@ -99,7 +101,7 @@ trait KindsRules3
      */
     private function unclaimedBraceLine(Escape $escape): bool
     {
-        return $escape->at === 0 && str_starts_with($escape->node->value ?? '', '{')
+        return $escape->at === 0 && str_starts_with($escape->node->value ?? '', Marks::LBRACE)
             && isset($this->c->lineEscapes[spl_object_id($escape->node)][0]);
     }
 

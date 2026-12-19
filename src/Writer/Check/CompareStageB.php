@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * C2-W-125 row five in the C2-W-088 Stage B candidate: closers and brackets that a reported construct or a bulk escape
@@ -60,7 +61,7 @@ trait CompareStageB
     {
         $added = [];
         foreach (array_slice($this->c->escapes, $since) as $escape) {
-            if ((($escape->node->value ?? '')[$escape->at] ?? '') === '{') {
+            if ((($escape->node->value ?? '')[$escape->at] ?? '') === Marks::LBRACE) {
                 $added[spl_object_id($escape->node)][$escape->at] = true;
             }
         }
@@ -113,10 +114,10 @@ trait CompareStageB
         $closers = [];
         $depth = 0;
         for ($at = 0, $n = strlen($value); $at + 1 < $n; $at++) {
-            if ($value[$at] === '{' && $value[$at + 1] === $mark && !$escaped($at)) {
+            if ($value[$at] === Marks::LBRACE && $value[$at + 1] === $mark && !$escaped($at)) {
                 $depth++;
                 $at++;
-            } elseif ($value[$at] === $mark && $value[$at + 1] === '}' && !$escaped($at)) {
+            } elseif ($value[$at] === $mark && $value[$at + 1] === Marks::RBRACE && !$escaped($at)) {
                 if ($depth > 0) {
                     $depth--;
                 } else {
@@ -168,7 +169,7 @@ trait CompareStageB
     {
         $value = $text->value ?? '';
         foreach ($marks as $mark) {
-            for ($at = strpos($value, $mark . '}'); $at !== false; $at = strpos($value, $mark . '}', $at + 1)) {
+            for ($at = strpos($value, $mark . Marks::RBRACE); $at !== false; $at = strpos($value, $mark . Marks::RBRACE, $at + 1)) {
                 if ($this->escapeAt($text, $at)) {
                     Check::add($this->c->closers, $this->c->last());
                 }
@@ -206,7 +207,7 @@ trait CompareStageB
      */
     private function caseOneBraceAt(Node $owner, Node $text, int $at): int
     {
-        return $this->c->stageB && isset(self::CLOSING_MARKS[$owner->type]) && (($text->value ?? '')[$at + 1] ?? '') === '{'
+        return $this->c->stageB && isset(self::CLOSING_MARKS[$owner->type]) && (($text->value ?? '')[$at + 1] ?? '') === Marks::LBRACE
             ? $at + 1
             : $at;
     }
@@ -230,7 +231,7 @@ trait CompareStageB
             $inside[spl_object_id($text)] = true;
         }
         foreach ($this->c->escapes as $escape) {
-            if (isset($inside[spl_object_id($escape->node)]) && (($escape->node->value ?? '')[$escape->at] ?? '') === '{') {
+            if (isset($inside[spl_object_id($escape->node)]) && (($escape->node->value ?? '')[$escape->at] ?? '') === Marks::LBRACE) {
                 return true;
             }
         }
@@ -335,7 +336,7 @@ trait CompareStageB
     {
         $text = rtrim($this->c->w->spell->inlines($this->c->w, $line, $this->c->flags), " \t");
 
-        return str_starts_with($first->value ?? '', '{') && self::isAttributeLine($text);
+        return str_starts_with($first->value ?? '', Marks::LBRACE) && self::isAttributeLine($text);
     }
 
     /**

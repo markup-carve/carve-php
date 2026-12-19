@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * @internal
@@ -184,7 +186,7 @@ trait RepairPlannerRules4
         $children = self::childrenOf($this->nodeRead, $node);
         $first = $children[0] ?? null;
         $value = $this->nodeRead->is($first, NodeType::Text) ? rtrim($this->nodeRead->value($first), " \t") : '';
-        if ($value !== '' && $value[0] === '{' && isset($children[1]) && !isset($this->escapes[$path . '/children/0'][0])) {
+        if ($value !== '' && $value[0] === Marks::LBRACE && isset($children[1]) && !isset($this->escapes[$path . '/children/0'][0])) {
             // C2-I-028, C2-W-125 case one: lines that are all attribute blocks above line comments only move the
             // comment, so the first brace alone takes the backslash.
             if (Text::attributeLinesAboveComment($children)) {
@@ -215,7 +217,7 @@ trait RepairPlannerRules4
         $start = true;
         foreach ($children as $i => $child) {
             $type = $this->nodeRead->kind($child);
-            if ($start && $type === NodeType::Text && str_starts_with($this->nodeRead->value($child), '{')) {
+            if ($start && $type === NodeType::Text && str_starts_with($this->nodeRead->value($child), Marks::LBRACE)) {
                 $added = $this->addEscape($path . '/children/' . $i, 0) || $added;
             }
             $start = $type === NodeType::SoftBreak || $type === NodeType::HardBreak;
@@ -509,14 +511,14 @@ trait RepairPlannerRules4
                 if ($kind === null) {
                     continue;
                 }
-                $hashRound = $kind === '{#'
+                $hashRound = $kind === Marks::EDITORIAL_OPEN
                     && ($escapedHash[$leaf] ??= self::hasEscapedHash(
                         $this->nodeRead,
                         $this->tree,
                         $this->leafTexts()[$leaf] ?? [],
                         $this->escapes,
                     ));
-                foreach ($hashRound ? ['{#', '#'] : [$kind] as $roundKind) {
+                foreach ($hashRound ? [Marks::EDITORIAL_OPEN, '#'] : [$kind] as $roundKind) {
                     $this->escapeKindInLeaf($leaf, $roundKind, $escapedHash);
                 }
             }
@@ -534,7 +536,7 @@ trait RepairPlannerRules4
             return;
         }
         $this->kindsDone[$leaf][$roundKind] = true;
-        $edges = $roundKind === '/' || $roundKind === '*' ? self::textEdges($this->nodeRead, $this->tree, $leaf) : [];
+        $edges = isset(Tables::BARE_DELIMITERS[$roundKind]) ? self::textEdges($this->nodeRead, $this->tree, $leaf) : [];
         foreach ($this->leafTexts()[$leaf] ?? [] as $text) {
             $other = $this->nodeRead->string(self::nodeAt($this->tree, $text), 'value');
             if (is_string($other)) {
@@ -598,7 +600,7 @@ trait RepairPlannerRules4
         foreach ($firsts as $path => $offsets) {
             $value = $this->nodeRead->string(self::nodeAt($this->tree, $path), 'value');
             foreach ($offsets as $offset => $_) {
-                if (is_string($value) && strlen((string)self::kindAt($value, $offset)) === 2 && $value[$offset] === '{') {
+                if (is_string($value) && strlen((string)self::kindAt($value, $offset)) === 2 && $value[$offset] === Marks::LBRACE) {
                     $braced[$path][$offset] = true;
                 }
             }

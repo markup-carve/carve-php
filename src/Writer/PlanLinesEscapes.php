@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * A cohesive part of the writer line plan.
@@ -152,7 +153,7 @@ trait PlanLinesEscapes
         if ($end === $at || $end - $at > 9 || ($after !== 46 && $after !== 41)) {
             return self::NO_ESCAPE;
         }
-        $glued = $this->code($end + 1) === 123;
+        $glued = $this->code($end + 1) === Marks::LBRACE_CODE;
         if (!$glued && !self::blank($this->code($end + 1)) && !self::lineEnd($this->code($end + 1))) {
             return self::NO_ESCAPE;
         }

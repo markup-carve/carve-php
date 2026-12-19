@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -321,7 +322,7 @@ final class ReferenceHrefLosses
      */
     private static function simpleHeadings(NodeRead $nodeRead, ReadonlyNode $tree, WriteResult $written): ?array
     {
-        if (str_contains($written->source, '{') || $written->diagnostics !== []) {
+        if (str_contains($written->source, Marks::LBRACE) || $written->diagnostics !== []) {
             return null;
         }
         $headings = [];

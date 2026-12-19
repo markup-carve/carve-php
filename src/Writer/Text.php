@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * The escapes of a text node (C2-W-088 to C2-W-099), decided from the contexts of `data/escape-contexts.json` before the
@@ -52,7 +53,7 @@ class Text
      *
      * @var string
      */
-    protected const MARKS = '/*_~=+-^,#%';
+    protected const MARKS = Marks::MARKS . Marks::COMMENTS;
 
     /**
      * @var array<string, true>
@@ -179,16 +180,7 @@ class Text
      *
      * @var array<string, true>
      */
-    protected const PLAN_SPANS = [
-        'emphasis' => true,
-        'strong' => true,
-        'underline' => true,
-        'strike' => true,
-        'highlight' => true,
-        'superscript' => true,
-        'subscript' => true,
-        'insert' => true,
-        'delete' => true,
+    protected const PLAN_SPANS = Marks::NODES + [
         'link' => true,
         'span' => true,
     ];

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * Internal engine type.
@@ -91,7 +92,7 @@ final class PlanBrackets
             return false;
         }
 
-        return !($this->code($at - 1) === 123 && $this->isReadText($at - 1));
+        return !($this->code($at - 1) === Marks::LBRACE_CODE && $this->isReadText($at - 1));
     }
 
     private function labelEnd(int $at, bool $full = true): int
@@ -170,7 +171,7 @@ final class PlanBrackets
         if ($next === 91 && $this->isReadText($closer + 1)) {
             return $this->referenceReading($opener, $closer);
         }
-        if ($next === 123 && $this->isReadText($closer + 1)) {
+        if ($next === Marks::LBRACE_CODE && $this->isReadText($closer + 1)) {
             return $this->braceReading($closer + 1);
         }
         if ($next === 58) {
@@ -180,7 +181,7 @@ final class PlanBrackets
             return $this->closesOnLine($closer + 2, $closes) ? self::NO_DECISION : self::LITERAL;
         }
 
-        return $next < 0 || !in_array($next, [40, 91, 123], true) ? self::LITERAL : self::NO_DECISION;
+        return $next < 0 || !in_array($next, [40, 91, Marks::LBRACE_CODE], true) ? self::LITERAL : self::NO_DECISION;
     }
 
     /**
@@ -261,7 +262,7 @@ final class PlanBrackets
         $next = $this->code($closer + 1);
 
         return $this->leaf->commentIs($last, PlanLeaf::LINE_COMMENT)
-            && !in_array($next, [40, 91, 123], true);
+            && !in_array($next, [40, 91, Marks::LBRACE_CODE], true);
     }
 
     /**
@@ -346,7 +347,7 @@ final class PlanBrackets
             return false;
         }
         $next = $this->code($at + 1);
-        if (in_array($next, [91, 123], true) || !$this->onlyBareCloser($top, $at)) {
+        if (in_array($next, [91, Marks::LBRACE_CODE], true) || !$this->onlyBareCloser($top, $at)) {
             return false;
         }
         $below = array_slice($openers, 0, -1);

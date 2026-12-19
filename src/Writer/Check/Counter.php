@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\Content;
 use MarkupCarve\Carve\Inline\Delimiters;
@@ -219,7 +220,7 @@ final class Counter
             if ($kind === null) {
                 return null;
             }
-            $kinds[$kind === '{' ? substr($source, $pair[1], 2) : $kind] = true;
+            $kinds[$kind === Marks::LBRACE ? substr($source, $pair[1], 2) : $kind] = true;
         }
         if ($wanted !== count($expected)) {
             return null;

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\LinkFallback;
 use MarkupCarve\Carve\Writer\NodeRead;
@@ -40,7 +41,7 @@ final class TreeGroupState
         $pending = array_map(static fn (Node $node): array => [$node, 0], $group);
         while (($item = array_pop($pending)) !== null) {
             [$node, $flags] = $item;
-            $paired = $node->kind === NodeType::Emphasis || $node->kind === NodeType::Strong;
+            $paired = isset(Marks::BARE[$node->type]);
             $flags |= match ($node->kind) {
                 NodeType::Emphasis => Spell::IN_EMPHASIS,
                 NodeType::Strong => Spell::IN_STRONG,
@@ -138,14 +139,12 @@ final class TreeGroupState
     private function braceBesidePair(Node $text, ?Node $next, ?Node $after, bool $pairedEnd, int $flags): void
     {
         $value = $text->value ?? '';
-        if (!str_ends_with($value, '{')) {
+        if (!str_ends_with($value, Marks::LBRACE)) {
             return;
         }
-        $pairedNext = match ($next?->kind) {
-            NodeType::Strong => !$this->bracedPair($next, $flags) && !TreeGroupWriter::bracedBy($after, '*'),
-            NodeType::Emphasis => !$this->bracedPair($next, $flags) && !TreeGroupWriter::bracedBy($after, '/'),
-            default => false,
-        };
+        $mark = Marks::BARE[$next->type ?? ''] ?? null;
+        $pairedNext = $next !== null && $mark !== null && !$this->bracedPair($next, $flags)
+            && !TreeGroupWriter::bracedBy($after, $mark);
         if ($pairedNext || $pairedEnd) {
             $this->placeEscape($text, strlen($value) - 1);
         }

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * C2-W-088: a round reports constructs behind a comparison stop by mapping their parsed byte positions to the
@@ -411,7 +412,7 @@ final class Unheld
     {
         $value = $text->value ?? '';
 
-        return ($value[$at] ?? '') === '{' && $at === strlen($value) - 1
+        return ($value[$at] ?? '') === Marks::LBRACE && $at === strlen($value) - 1
             && Compare::lastText($owner) === $text && !isset(Compare::BRACKETED[$owner->type])
             && isset(Compare::CLOSING_MARKS[$owner->type]);
     }

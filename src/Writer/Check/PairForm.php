@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * C2-W-069, C2-W-070: whether an emphasis or strong node is written braced whatever stands around it (carve-js
@@ -23,7 +24,7 @@ final class PairForm
     /**
      * @var array<string, string>
      */
-    private const MARKS = ['emphasis' => '/', 'strong' => '*'];
+    private const MARKS = Marks::BARE;
 
     /**
      * Whether `node` is braced for its content or its place, given the emphasis and strong nodes that hold it.
@@ -34,8 +35,10 @@ final class PairForm
         if ($mark === null) {
             return false;
         }
-        $inside = $mark === '/' ? $inEmphasis : $inStrong;
-        $parent = $mark === '/' ? ($inStrong ? '*' : null) : ($inEmphasis ? '/' : null);
+        $inside = $node->kind === NodeType::Emphasis ? $inEmphasis : $inStrong;
+        $parent = $node->kind === NodeType::Emphasis
+            ? ($inStrong ? self::MARKS[NodeType::Strong->value] : null)
+            : ($inEmphasis ? self::MARKS[NodeType::Emphasis->value] : null);
 
         return $inside || $this->holdsKind($node, $node->kind) || $this->edgeComment($node) || $this->edgeSpace($node)
             || $this->needsProtection($node, $mark, $parent);
@@ -222,7 +225,7 @@ final class PairForm
         $end = strlen($value) - 1;
 
         // C2-I-055: behind a `{` the mark is a braced opener, one token that makes no run with the closer.
-        return $end >= 0 && $value[$end] === $mark && ($end > 0 ? ($value[$end - 1] ?? '') : '') !== '{';
+        return $end >= 0 && $value[$end] === $mark && ($end > 0 ? ($value[$end - 1] ?? '') : '') !== Marks::LBRACE;
     }
 
     /**
@@ -245,10 +248,10 @@ final class PairForm
             if ($this->openingTextMark($value, $mark) || $this->splitCloseMark($value, $mark, $children[$index + 1] ?? null)) {
                 return true;
             }
-            for ($at = strpos($value, $mark . '}', 1); $at !== false; $at = strpos($value, $mark . '}', $at + 1)) {
+            for ($at = strpos($value, $mark . Marks::RBRACE, 1); $at !== false; $at = strpos($value, $mark . Marks::RBRACE, $at + 1)) {
                 $previous = $value[$at - 1];
                 // C2-I-049, C2-I-055: a run is text, and behind a `{` the mark is a braced opener.
-                if ($previous !== $mark && $previous !== '{' && !$this->isBoundarySpace($this->before($value, $at))) {
+                if ($previous !== $mark && $previous !== Marks::LBRACE && !$this->isBoundarySpace($this->before($value, $at))) {
                     return true;
                 }
             }
@@ -264,7 +267,7 @@ final class PairForm
             $previous = $this->before($value, $at);
             $following = $this->after($value, $at + 1);
             if (
-                $previous !== $mark && $previous !== '{' && !$this->isWordCharacter($previous)
+                $previous !== $mark && $previous !== Marks::LBRACE && !$this->isWordCharacter($previous)
                 && !$this->isBoundarySpace($following) && $following !== $mark
             ) {
                 return true;
@@ -277,12 +280,15 @@ final class PairForm
     private function splitCloseMark(string $value, string $mark, ?Node $next): bool
     {
         $length = strlen($value);
-        if ($next?->kind !== NodeType::Text || !str_starts_with($next->value ?? '', '}') || $length <= 1 || $value[$length - 1] !== $mark) {
+        if (
+            $next?->kind !== NodeType::Text || !str_starts_with($next->value ?? '', Marks::RBRACE)
+            || $length <= 1 || $value[$length - 1] !== $mark
+        ) {
             return false;
         }
         $previous = $value[$length - 2];
 
-        return $previous !== $mark && $previous !== '{' && !$this->isBoundarySpace($this->before($value, $length - 1));
+        return $previous !== $mark && $previous !== Marks::LBRACE && !$this->isBoundarySpace($this->before($value, $length - 1));
     }
 
     /**

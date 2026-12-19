@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -167,8 +168,8 @@ trait RepairPlannerRules5
             return null;
         }
         $next = $value[$offset + 1] ?? '';
-        if ($ch === '{' && ($next === '#' || isset(Tables::BRACED_MARKS[$next]))) {
-            return '{' . $next;
+        if ($ch === Marks::LBRACE && ($next === Marks::EDITORIAL || isset(Tables::BRACED_MARKS[$next]))) {
+            return Marks::LBRACE . $next;
         }
 
         return $ch === '-' ? '--' : $ch;
@@ -205,7 +206,7 @@ trait RepairPlannerRules5
         foreach ($leaves as $path => $leaf) {
             foreach ($kinds[$leaf] ?? [] as $kind => $_) {
                 $kind = (string)$kind;
-                if ($kind === '/' || $kind === '*') {
+                if (isset(Tables::BARE_DELIMITERS[$kind])) {
                     $edges[$leaf] ??= self::textEdges($nodeRead, $tree, $leaf);
                 }
                 foreach (self::kindOffsets($kind, $values[$path], $edges[$leaf][$path] ?? null) as $at) {
@@ -267,19 +268,19 @@ trait RepairPlannerRules5
         $offsets = [];
         $n = strlen($value);
         $ch = $kind[0];
-        $first = $ch === '{' ? '{' : ($kind === '--' ? '-' : $ch);
+        $first = $kind === '--' ? '-' : $ch;
         // A `{#` without any later `#}` cannot open a comment. Find the last possible closer once, so a leaf
         // with many sibling tags still takes one linear scan.
-        $commentClose = $kind === '{#' ? strrpos($value, '#}') : false;
+        $commentClose = $kind === Marks::EDITORIAL_OPEN ? strrpos($value, Marks::EDITORIAL_CLOSE) : false;
         for ($i = strpos($value, $first); $i !== false && $i < $n; $i = strpos($value, $value[$i], $i + 1)) {
             // A negative string offset reads from the end, so the first character has no character before it.
             $prev = $i > 0 ? $value[$i - 1] : '';
             $open = match (true) {
                 // Every `{` before the mark is a potential opener, a `{` before it included (carve-js#5550).
-                strlen($kind) === 2 && $ch === '{' => ($value[$i + 1] ?? '') === $kind[1]
-                    && ($kind !== '{#' || ($prev !== '{' && $commentClose !== false && $commentClose > $i + 2)),
+                strlen($kind) === 2 && $ch === Marks::LBRACE => ($value[$i + 1] ?? '') === $kind[1]
+                    && ($kind !== Marks::EDITORIAL_OPEN || ($prev !== Marks::LBRACE && $commentClose !== false && $commentClose > $i + 2)),
                 $kind === '--' => $prev === '-' && ($i < 2 || $value[$i - 2] !== '-') && ($value[$i + 1] ?? '') !== '',
-                $ch === '/' || $ch === '*' => self::delimiterOpens($value, $i, $edges),
+                isset(Tables::BARE_DELIMITERS[$ch]) => self::delimiterOpens($value, $i, $edges),
                 default => $prev !== $ch,
             };
             if ($open) {
@@ -306,13 +307,12 @@ trait RepairPlannerRules5
         if ($before === $ch || $after === $ch || $after === null) {
             return false;
         }
-        if ($at === 0 && $edges !== null ? Chars::isWord(Chars::at($before, 0)) : ctype_alnum($before)) {
-            return false;
-        }
+        // Interior bytes of a UTF-8 sequence are neither a word nor a space
+        // in this byte scan. At a leaf boundary the full neighbor is available.
+        $left = $at === 0 ? Chars::at($before, 0) : min(ord($before), 127);
+        $right = $at + 1 === strlen($value) ? Chars::at($after, 0) : min(ord($after), 127);
 
-        return $at + 1 < strlen($value) || $edges === null
-            ? !in_array($after, [' ', "\t", "\n"], true)
-            : !Chars::isSpace(Chars::at($after, 0));
+        return Marks::canOpen($left, $right);
     }
 
     /**

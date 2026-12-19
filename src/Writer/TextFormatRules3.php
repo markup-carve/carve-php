@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Scanner;
 
 /**
@@ -109,7 +110,7 @@ trait TextFormatRules3
             $close = strpos($text, ']');
             if (
                 $close !== false && !str_contains($text, '[') && strpos($text, ']', $close + 1) === false
-                && !str_starts_with($text, '^') && !in_array($text[$close + 1] ?? '', ['[', '{'], true)
+                && !str_starts_with($text, '^') && !in_array($text[$close + 1] ?? '', ['[', Marks::LBRACE], true)
             ) {
                 $out[$at] = true;
             }
@@ -189,7 +190,7 @@ trait TextFormatRules3
 
                     continue;
                 }
-                if ($quote === '' && $ch === '}') {
+                if ($quote === '' && $ch === Marks::RBRACE) {
                     return $out;
                 }
                 if ($ch === '"' || $ch === "'") {
@@ -218,7 +219,7 @@ trait TextFormatRules3
      */
     protected function escapedBehindNode(string $next, ?string $later, array $behind): bool
     {
-        return ($later === null && ($next === '*' || $next === '/')) || $this->mayOpenBlock($next, $behind[0] ?? null);
+        return ($later === null && (isset(Tables::BARE_DELIMITERS[$next]))) || $this->mayOpenBlock($next, $behind[0] ?? null);
     }
 
     /**
@@ -277,7 +278,8 @@ trait TextFormatRules3
         }
 
         // C2-I-055: behind a braced opener of the same mark the brace is that opener's content, not glued to the closer.
-        return $next === '*' || $next === '/' ? $span[3] : $next !== '%' && ($i < 2 || $value[$i - 1] !== $next || $value[$i - 2] !== '{');
+        return isset(Tables::BARE_DELIMITERS[$next]) ? $span[3]
+            : $next !== Marks::COMMENT && ($i < 2 || $value[$i - 1] !== $next || $value[$i - 2] !== Marks::LBRACE);
     }
 
     /**
@@ -287,7 +289,7 @@ trait TextFormatRules3
     protected static function emptyPairAt(string $rest, bool $afterNode): bool
     {
         $next = $rest[1] ?? '';
-        if ($next === '' || $next === '%' || $next === '#' || !str_contains(self::MARKS, $next) || substr($rest, 2, 2) !== $next . '}') {
+        if (!isset(Tables::BRACED_MARKS[$next]) || substr($rest, 2, 2) !== $next . Marks::RBRACE) {
             return false;
         }
 
@@ -306,7 +308,7 @@ trait TextFormatRules3
         if (!$span[1]) {
             return '';
         }
-        if ($next !== '*' && $next !== '/') {
+        if (!isset(Tables::BARE_DELIMITERS[$next])) {
             return null;
         }
         $text = Inline::laterOpenText($span[5], $next);
@@ -330,7 +332,7 @@ trait TextFormatRules3
      */
     protected function closers(string $flat, Context $c): array
     {
-        $marks = str_split(self::MARKS . '%');
+        $marks = str_split(self::MARKS);
         $written = '';
         $offsets = [];
         $shifts = [];
@@ -361,15 +363,15 @@ trait TextFormatRules3
             $typeName = $type->value ?? '';
             $flatNode = $c->flatNodes[$node] ?? null;
             $held = $flatNode === null ? '' : Inline::strings($flatNode);
-            $bare = ($flat[$k] ?? '') === '}' ? Inline::bareMark($typeName) : null;
+            $bare = ($flat[$k] ?? '') === Marks::RBRACE ? Inline::bareMark($typeName) : null;
             $opened[$flatNode === null ? '' : $this->openingCloser($flatNode)] = $node;
             foreach ($marks as $mark) {
-                $raw = $mark === '#' || $mark === '%';
+                $raw = str_contains(Marks::COMMENTS, $mark);
                 $supplies = !Inline::known($typeName)
-                    || ($mark === '%' && $type === NodeType::Comment)
-                    || ($mark === '#' && $type === NodeType::CriticComment)
-                    || ($raw && (str_contains($held, $mark . '}')
-                        || ($flatNode !== null && str_contains(BraceBlock::of($flatNode), $mark . '}'))))
+                    || ($mark === Marks::COMMENT && $type === NodeType::Comment)
+                    || ($mark === Marks::EDITORIAL && $type === NodeType::CriticComment)
+                    || ($raw && (str_contains($held, $mark . Marks::RBRACE)
+                        || ($flatNode !== null && str_contains(BraceBlock::of($flatNode), $mark . Marks::RBRACE))))
                     || (!$raw && $type !== NodeType::CriticComment
                         && $flatNode !== null && self::lastCloser(Inline::openText($flatNode, $mark), $mark) >= 0);
                 if ($supplies) {
@@ -394,12 +396,12 @@ trait TextFormatRules3
      */
     protected static function lastCloser(string $written, string $mark): int
     {
-        $at = strrpos($written, $mark . '}');
+        $at = strrpos($written, $mark . Marks::RBRACE);
         while (
             $at !== false && $at > 0
-            && ($written[$at - 1] === '{' || ($at > 1 && $written[$at - 1] === $mark && $written[$at - 2] === '{'))
+            && ($written[$at - 1] === Marks::LBRACE || ($at > 1 && $written[$at - 1] === $mark && $written[$at - 2] === Marks::LBRACE))
         ) {
-            $at = $at > 1 ? strrpos($written, $mark . '}', $at - 2 - strlen($written)) : false;
+            $at = $at > 1 ? strrpos($written, $mark . Marks::RBRACE, $at - 2 - strlen($written)) : false;
         }
 
         return $at === false ? -1 : $at;
@@ -420,7 +422,7 @@ trait TextFormatRules3
             return '';
         }
 
-        return str_starts_with($value, '}')
+        return str_starts_with($value, Marks::RBRACE)
             ? (string)Inline::bareMark(Kinds::name($node)) : '';
     }
 
@@ -454,7 +456,8 @@ trait TextFormatRules3
      */
     protected function closeAtOrBehind(string $flat, int $node, int $end, Context $c): bool
     {
-        return str_contains(substr($flat, $node + 1, $end - $node - 1), '}') || str_contains($this->nodeOnLine($node, $c) ?? '}', '}');
+        return str_contains(substr($flat, $node + 1, $end - $node - 1), Marks::RBRACE)
+            || str_contains($this->nodeOnLine($node, $c) ?? Marks::RBRACE, Marks::RBRACE);
     }
 
     /**

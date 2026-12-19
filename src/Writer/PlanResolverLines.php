@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * A cohesive part of the writer plan resolver.
@@ -165,11 +166,11 @@ trait PlanResolverLines
                 $this->backtick($at);
 
                 break;
-            case 123:
+            case Marks::LBRACE_CODE:
                 $this->brace($at);
 
                 break;
-            case 125:
+            case Marks::RBRACE_CODE:
                 $this->closingBrace($at);
 
                 break;
@@ -375,7 +376,7 @@ trait PlanResolverLines
             58 => self::space($next) || $next === 58,
             96 => $next === 96,
             37 => $next === 37,
-            123 => !$this->nextIs($at, '*+,-/^~=') && $this->lineEndsWith($at, 125),
+            Marks::LBRACE_CODE => !$this->nextIs($at, '*+,-/^~=') && $this->lineEndsWith($at, Marks::RBRACE_CODE),
             91 => $this->definitionShape($at),
             default => true,
         };

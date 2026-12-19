@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\UnicodeTables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -170,7 +171,7 @@ trait PlanResolverAtoms
     private function openMark(int $at): void
     {
         $this->leaf->openDepth++;
-        if ($this->leaf->codes[$at] !== 123 || $this->code($at + 1) !== 95) {
+        if ($this->leaf->codes[$at] !== Marks::LBRACE_CODE || $this->code($at + 1) !== 95) {
             return;
         }
         $end = $at;
@@ -267,18 +268,18 @@ trait PlanResolverAtoms
         if ($value >= 128 || !self::inlineTrigger($value)) {
             return $at + 1;
         }
-        $block = $value === 123 ? $this->attributeBlockEnd($at) : -1;
+        $block = $value === Marks::LBRACE_CODE ? $this->attributeBlockEnd($at) : -1;
         if ($block >= 0 && $this->behindHost($at)) {
             $this->hostBlockEscape($at, $block);
         } elseif ($block >= 0) {
             return $this->opaqueBlock($at, $block);
         }
         $this->resolve($at);
-        if (str_contains('*+,-/=^_~{', self::ascii($value))) {
+        if (str_contains(self::MARKS . '{', self::ascii($value))) {
             $this->leaf->textMark = true;
         }
         if (
-            str_contains('*+,-/=^_~{[<!$:@#%&`"\'', self::ascii($value))
+            str_contains(self::MARKS . '{[<!$:@#%&`"\'', self::ascii($value))
             && ($this->leaf->kinds[$at - 1] ?? null) !== PlanLeaf::ESCAPE
         ) {
             $this->leaf->textOpener = true;
@@ -306,7 +307,7 @@ trait PlanResolverAtoms
             $length = count($this->leaf->codes); $end < $length && $end - $at < self::LONGEST_BLOCK
             && $this->leaf->codes[$end] !== 10; $end++
         ) {
-            $closes = $closes || $this->leaf->codes[$end] === 125;
+            $closes = $closes || $this->leaf->codes[$end] === Marks::RBRACE_CODE;
         }
         if (!$closes) {
             return -1;
@@ -477,7 +478,7 @@ trait PlanResolverAtoms
             if ($kind === PlanLeaf::OPEN || $kind === PlanLeaf::CLOSE) {
                 $found = 1;
             } elseif (
-                $kind === PlanLeaf::TEXT && $code === 123
+                $kind === PlanLeaf::TEXT && $code === Marks::LBRACE_CODE
                 && ($this->leaf->kinds[$at + 1] ?? null) !== PlanLeaf::ATOM
             ) {
                 return 2;
@@ -590,7 +591,7 @@ trait PlanResolverAtoms
     {
         if (
             !$this->leaf->codes->contains(37)
-            || (!$this->leaf->codes->contains(91) && !$this->leaf->codes->contains(123))
+            || (!$this->leaf->codes->contains(91) && !$this->leaf->codes->contains(Marks::LBRACE_CODE))
         ) {
             return;
         }
@@ -677,10 +678,10 @@ trait PlanResolverAtoms
         ) {
             return;
         }
-        if ($this->leaf->codes[$at - 1] === 123 && !$this->literal($at - 1)) {
+        if ($this->leaf->codes[$at - 1] === Marks::LBRACE_CODE && !$this->literal($at - 1)) {
             $depth['bracesByMark'][$code]++;
             $depth['textBraces']++;
-        } elseif ($this->code($at + 1) === 125 && $depth['bracesByMark'][$code] > 0) {
+        } elseif ($this->code($at + 1) === Marks::RBRACE_CODE && $depth['bracesByMark'][$code] > 0) {
             $depth['bracesByMark'][$code]--;
             $depth['textBraces']--;
         }
@@ -696,7 +697,7 @@ trait PlanResolverAtoms
             return $depth['textBraces'] === 0;
         }
 
-        return ($this->leaf->codes[$at] === 125 || $this->code($at + 1) === 125)
+        return ($this->leaf->codes[$at] === Marks::RBRACE_CODE || $this->code($at + 1) === Marks::RBRACE_CODE)
             && $depth['textBrackets'] === 0;
     }
 
@@ -714,6 +715,6 @@ trait PlanResolverAtoms
         }
         $code = $this->leaf->codes[$at];
 
-        return $code < 128 && str_contains(self::MARKS, self::ascii($code)) && $this->code($at + 1) === 125;
+        return $code < 128 && str_contains(self::MARKS, self::ascii($code)) && $this->code($at + 1) === Marks::RBRACE_CODE;
     }
 }

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * The inline nodes as Carve source (C2-W-069 to C2-W-080, C2-W-116). A line break of the content is a line feed in the
@@ -30,20 +31,12 @@ final class Inline
      *
      * @var array<string, string>
      */
-    private const BRACED = [
-        'underline' => '_',
-        'strike' => '~',
-        'highlight' => '=',
-        'superscript' => '^',
-        'subscript' => ',',
-        'insert' => '+',
-        'delete' => '-',
-    ];
+    private const BRACED = Marks::BRACED_ONLY;
 
     /**
      * @var array<string, string>
      */
-    private const PAIRED = ['emphasis' => '/', 'strong' => '*'];
+    private const PAIRED = Marks::BARE;
 
     /**
      * @var string The key of an emphasis or strong node array that holds the form `Writer\Check` decided for it, true
@@ -105,10 +98,8 @@ final class Inline
      *
      * @var array<string, string>
      */
-    private const FIRST = [
+    private const FIRST = self::PAIRED + [
         'soft_break' => "\n",
-        'emphasis' => '/',
-        'strong' => '*',
         'link' => '[',
         'span' => '[',
         'footnote_ref' => '[',

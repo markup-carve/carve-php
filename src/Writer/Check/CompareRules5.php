@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * @internal
@@ -184,7 +185,7 @@ trait CompareRules5
             }
             $value = $node->value ?? '';
             for ($brace = strlen($value) - 2; $brace >= 0; $brace--) {
-                if ($value[$brace] === '{' && str_contains('*/-=', $value[$brace + 1]) && $this->escapeAt($node, $brace)) {
+                if ($value[$brace] === Marks::LBRACE && str_contains('*/-=', $value[$brace + 1]) && $this->escapeAt($node, $brace)) {
                     return;
                 }
             }

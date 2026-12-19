@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * C2-W-125 in the C2-W-088 Stage B candidate: the first applicable of the nine ordered rows places the backslash for a
@@ -216,11 +217,11 @@ trait RespellStageB
         }
         $value = $first->value ?? '';
         $equals = strspn($value, Tables::ATTR_KEY_REST);
-        if (($value[$equals] ?? '') !== '=' || ($value[$equals + 1] ?? '') !== '{') {
+        if (($value[$equals] ?? '') !== '=' || ($value[$equals + 1] ?? '') !== Marks::LBRACE) {
             return false;
         }
         $text = $this->c->w->spell->inlines($this->c->w, array_slice($es, $i), $this->c->flags);
-        if (($text[0] ?? '') !== '{' || AttributeParser::read($text, 0, strlen($text), new Attrs()) < 0) {
+        if (($text[0] ?? '') !== Marks::LBRACE || AttributeParser::read($text, 0, strlen($text), new Attrs()) < 0) {
             return false;
         }
 
@@ -237,7 +238,10 @@ trait RespellStageB
     {
         $node = $es[$i];
         $after = $es[$i + 1] ?? null;
-        if (!isset(Compare::CLOSING_MARKS[$node->type]) || $after?->kind !== NodeType::Text || !str_starts_with($after->value ?? '', '}')) {
+        if (
+            !isset(Compare::CLOSING_MARKS[$node->type]) || $after?->kind !== NodeType::Text
+            || !str_starts_with($after->value ?? '', Marks::RBRACE)
+        ) {
             return false;
         }
         $text = Compare::lastText($node);
@@ -245,7 +249,7 @@ trait RespellStageB
             return false;
         }
         $value = $text->value ?? '';
-        $brace = strrpos($value, '{');
+        $brace = strrpos($value, Marks::LBRACE);
 
         return $brace !== false && str_contains(substr($value, $brace + 1), '=') && $this->c->compare()->escapeAt($text, $brace);
     }
@@ -282,7 +286,11 @@ trait RespellStageB
         }
         foreach (array_reverse($this->textsIn($root->children())) as $text) {
             $value = $text->value ?? '';
-            for ($at = strrpos($value, '{'); $at !== false; $at = $at > 0 ? strrpos(substr($value, 0, $at), '{') : false) {
+            for (
+                $at = strrpos($value, Marks::LBRACE);
+                $at !== false;
+                $at = $at > 0 ? strrpos(substr($value, 0, $at), Marks::LBRACE) : false
+            ) {
                 if (($this->c->rescueRound || $this->braceOpens($value, $at)) && $this->c->compare()->escapeAt($text, $at)) {
                     return $this->bareRow();
                 }
@@ -361,7 +369,7 @@ trait RespellStageB
         // A rescue round looks at the parse of this node only and also reaches a node that reads on.
         $parsed = $c->rescueRound ? array_slice($c->parsed, $c->parsedAt, 1) : $this->parsedOnLines($es, $i);
         $after = Compare::textAt($es, $i + 1);
-        if (!$c->rescueRound && $after !== null && ($after->value[0] ?? '') !== '}' && $this->stageBReadsOn($node, $after)) {
+        if (!$c->rescueRound && $after !== null && ($after->value[0] ?? '') !== Marks::RBRACE && $this->stageBReadsOn($node, $after)) {
             return false;
         }
         foreach ($parsed as $read) {
@@ -385,7 +393,7 @@ trait RespellStageB
             if ($es[$at]->isBreak()) {
                 break;
             }
-            if ($es[$at]->kind === NodeType::Text && str_contains($es[$at]->value ?? '', '{')) {
+            if ($es[$at]->kind === NodeType::Text && str_contains($es[$at]->value ?? '', Marks::LBRACE)) {
                 return true;
             }
         }
@@ -431,7 +439,7 @@ trait RespellStageB
 
                 continue;
             }
-            $brace = strrpos($node->value ?? '', '{');
+            $brace = strrpos($node->value ?? '', Marks::LBRACE);
             if ($brace === false) {
                 continue;
             }

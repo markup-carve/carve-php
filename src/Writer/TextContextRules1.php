@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -279,7 +280,7 @@ trait TextContextRules1
                 $escape = Text::potential($value, $i, $prev, $after, $c, $lineOpener);
             }
             // A brace that starts a line is left to the line rules, where a block attribute line may form.
-            if (!$escape && $byte === 0x7B && Text::copyLiteralBlock($value, $i, $lineEnd, $c, $out, $prev)) {
+            if (!$escape && $byte === Marks::LBRACE_CODE && Text::copyLiteralBlock($value, $i, $lineEnd, $c, $out, $prev)) {
                 continue;
             }
             if ($escape) {
@@ -302,7 +303,7 @@ trait TextContextRules1
             return false;
         }
 
-        return ($value[0] === '{' && Text::attributeLinesBeforeComment($c))
+        return ($value[0] === Marks::LBRACE && Text::attributeLinesBeforeComment($c))
             || ($value[0] === '[' && $c->owner === 'top' && $this->definitionTitleLine($c->openedLine ?? $value));
     }
 
@@ -330,7 +331,7 @@ trait TextContextRules1
      */
     private function recordSpecialEscape(string $value, int $i, int $marks, int $byte, Context $c, array &$liveTicks): void
     {
-        if ($byte === 0x7B) {
+        if ($byte === Marks::LBRACE_CODE) {
             $liveTicks += Text::liveTicks($value, $i, $c);
         }
         if (Text::gluedBrace($c)) {

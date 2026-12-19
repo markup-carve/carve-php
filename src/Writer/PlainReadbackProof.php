@@ -26,7 +26,9 @@ use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use ReflectionClass;
 use ReflectionProperty;
 
@@ -244,9 +246,9 @@ final class PlainReadbackProof
                 }
             }
             $body = $this->inlines($node->children);
+            $mark = Marks::BARE[$node instanceof Strong ? NodeType::Strong->value : NodeType::Emphasis->value];
 
-            return $body === null || trim($body) !== $body ? null
-                : ($node instanceof Strong ? '*' . $body . '*' : '/' . $body . '/');
+            return $body === null || trim($body) !== $body ? null : $mark . $body . $mark;
         }
         if (
             $node instanceof Link && $this->plain($node, ['children', 'href']) && $node->href !== null

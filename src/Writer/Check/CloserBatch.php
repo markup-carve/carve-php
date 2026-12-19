@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+
 /**
  * Advances one or more identical delimiter runs reported by one read-back comparison.
  *
@@ -49,7 +51,7 @@ final class CloserBatch
         $first = $openers[0];
         $value = $first->node->value ?? '';
         $pair = substr($value, $first->at, 2);
-        if (strlen($pair) !== 2 || $pair[1] !== '}' || !ctype_punct($pair[0])) {
+        if (strlen($pair) !== 2 || $pair[1] !== Marks::RBRACE || !ctype_punct($pair[0])) {
             return;
         }
         $seen = [];

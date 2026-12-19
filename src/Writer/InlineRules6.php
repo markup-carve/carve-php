@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -107,7 +108,7 @@ trait InlineRules6
             }
         }
         $end = strlen($tail) - 1;
-        $markEnd = $end >= 0 && $tail[$end] === $mark && ($end === 0 || $tail[$end - 1] !== '{');
+        $markEnd = $end >= 0 && $tail[$end] === $mark && ($end === 0 || $tail[$end - 1] !== Marks::LBRACE);
         if ($markEnd || ($end >= 0 && Chars::isSpace(Chars::before($tail, $end + 1)))) {
             return true;
         }
@@ -126,7 +127,7 @@ trait InlineRules6
     private static function bracedOpenerEnd(string $inner): bool
     {
         $n = strlen($inner);
-        if ($n < 2 || $inner[$n - 2] !== '{') {
+        if ($n < 2 || $inner[$n - 2] !== Marks::LBRACE) {
             return false;
         }
         $slashes = strspn(strrev(substr($inner, 0, $n - 2)), '\\');
@@ -160,7 +161,7 @@ trait InlineRules6
         if ($nodes === []) {
             return false;
         }
-        if ($run === 2 && $at > 0 && $value[$at - 1] === '{' && ($value[$at + 2] ?? '') === '}') {
+        if ($run === 2 && $at > 0 && $value[$at - 1] === Marks::LBRACE && ($value[$at + 2] ?? '') === Marks::RBRACE) {
             return true;
         }
         if ($later === false) {
@@ -179,7 +180,7 @@ trait InlineRules6
      */
     private function bareBraceTakes(string $value, int $at, int $run, string $mark, string $later): bool
     {
-        if ($at === 0 || $value[$at - 1] !== '{' || $run > 2 || ($run === 2 && ($value[$at + 2] ?? '') !== '}')) {
+        if ($at === 0 || $value[$at - 1] !== Marks::LBRACE || $run > 2 || ($run === 2 && ($value[$at + 2] ?? '') !== Marks::RBRACE)) {
             return false;
         }
 
@@ -247,7 +248,7 @@ trait InlineRules6
                 $later = false;
                 for ($at = strpos($value, $mark); $at !== false; $at = strpos($value, $mark, $at + 1)) {
                     $run = strspn($value, $mark, $at);
-                    if ($run > 1 && ($at === 0 || $value[$at - 1] !== '{')) {
+                    if ($run > 1 && ($at === 0 || $value[$at - 1] !== Marks::LBRACE)) {
                         $at += $run - 1;
 
                         continue;
@@ -293,7 +294,7 @@ trait InlineRules6
         }
 
         return !(Chars::isSpace($before) && Chars::isSpace($after))
-            && (!$nested || (!Chars::isSpace($before) && !Chars::isWord($after)));
+            && (!$nested || Marks::canClose($before, $after));
     }
 
     /**
@@ -417,7 +418,7 @@ trait InlineRules6
         $c->spanTexts = $spanTexts;
         $c->marks = $marks;
 
-        return '{' . $mark . $inner . $mark . '}';
+        return Marks::LBRACE . $mark . $inner . $mark . Marks::RBRACE;
     }
 
     /**

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -16,11 +18,6 @@ use MarkupCarve\Carve\Inline\Chars;
  */
 final class PlanPairs
 {
-    /**
-     * @var string
-     */
-    public const MARKS = '*+,-/=^_~';
-
     /**
      * @var int
      */
@@ -64,22 +61,17 @@ final class PlanPairs
     /**
      * @var int
      */
-    public const BARE_CLASS = 9;
+    public const BARRIER = Marks::CLASS_COUNT;
 
     /**
      * @var int
      */
-    public const BARRIER = 11;
+    public const DEAD = self::BARRIER + 1;
 
     /**
      * @var int
      */
-    public const DEAD = 12;
-
-    /**
-     * @var int
-     */
-    public const DEPTH_CAP = 200;
+    public const DEPTH_CAP = Tables::INLINE_DEPTH;
 
     /**
      * @var string
@@ -95,14 +87,6 @@ final class PlanPairs
      * @var int
      */
     private const TEXT_PAIR_ROUNDS = 4;
-
-    /**
-     * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
-     */
-    private const DELIMITED = [
-        NodeType::Emphasis, NodeType::Strong, NodeType::Underline, NodeType::Strike, NodeType::Highlight,
-        NodeType::Superscript, NodeType::Subscript, NodeType::Insert, NodeType::Delete,
-    ];
 
     /**
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
@@ -123,16 +107,6 @@ final class PlanPairs
     private function code(int $at): int
     {
         return $this->leaf->codes[$at] ?? -1;
-    }
-
-    private static function markIndex(int $code): int
-    {
-        if ($code < 0 || $code >= 128) {
-            return -1;
-        }
-        $index = strpos(self::MARKS, chr($code));
-
-        return $index === false ? -1 : $index;
     }
 
     private function ownerOf(int $start, int $end): ?string
@@ -200,13 +174,11 @@ final class PlanPairs
     {
         $before = $this->codeBefore($at);
         $after = $this->codeAfter($at + 1);
-        $wordBefore = Chars::isWord($before);
-        $wordAfter = Chars::isWord($after);
-        $flags = $wordBefore && $wordAfter ? self::BETWEEN_WORDS : 0;
-        if (!$wordBefore && !Chars::isSpace($after)) {
+        $flags = Chars::isWord($before) && Chars::isWord($after) ? self::BETWEEN_WORDS : 0;
+        if (Marks::canOpen($before, $after)) {
             $flags |= self::CAN_OPEN;
         }
-        if (!Chars::isSpace($before) && !$wordAfter) {
+        if (Marks::canClose($before, $after)) {
             $flags |= self::CAN_CLOSE;
         }
 
@@ -242,8 +214,8 @@ final class PlanPairs
         ) {
             $last++;
         }
-        $closer = $last + 1 < $count && $codes[$last + 1] === 125 && $this->leaf->kinds[$last + 1] !== PlanLeaf::ATOM;
-        $mark = self::markIndex($code);
+        $closer = $last + 1 < $count && $codes[$last + 1] === Marks::RBRACE_CODE && $this->leaf->kinds[$last + 1] !== PlanLeaf::ATOM;
+        $mark = Marks::MARK_INDEX[$code];
         if ($last > $at) {
             if ($closer) {
                 self::addToken($tokens, self::BRACED_CLOSE, $last, $last + 2, $mark, 0);
@@ -315,19 +287,19 @@ final class PlanPairs
         if ($this->bracketToken($tokens, $at)) {
             return $at + 1;
         }
-        if ($code === 123 && $this->plain($at + 1)) {
-            $mark = self::markIndex($codes[$at + 1] ?? 0);
+        if ($code === Marks::LBRACE_CODE && $this->plain($at + 1)) {
+            $mark = Marks::MARK_INDEX[$codes[$at + 1] ?? 0] ?? -1;
             if ($mark >= 0 && !Chars::isGlue($this->rawCodePoint($at + 2))) {
                 self::addToken($tokens, self::BRACED_OPEN, $at, $at + 2, $mark, 0);
 
                 return $at + 2;
             }
         }
-        if ($code === 47 || $code === 42) {
+        if (isset(Marks::BARE_CODES[$code])) {
             return $this->bareMark($tokens, $at);
         }
-        $mark = self::markIndex($code);
-        if ($mark >= 0 && $this->plain($at + 1) && ($codes[$at + 1] ?? -1) === 125) {
+        $mark = Marks::MARK_INDEX[$code] ?? -1;
+        if ($mark >= 0 && $this->plain($at + 1) && ($codes[$at + 1] ?? -1) === Marks::RBRACE_CODE) {
             self::addToken($tokens, self::BRACED_CLOSE, $at, $at + 2, $mark, 0);
 
             return $at + 2;
@@ -401,7 +373,7 @@ final class PlanPairs
     {
         $close = $this->closerOf($at, $owner);
         $type = $this->leaf->ownerType($at);
-        if (!in_array($type, [NodeType::Emphasis, NodeType::Strong], true) || $close < 0) {
+        if (!isset(Marks::BARE[$type->value ?? '']) || $close < 0) {
             $this->leaf->undecide('mark of the tree does not pair');
 
             return;
@@ -577,12 +549,12 @@ final class PlanPairs
             $this->leaf->cursor = $at;
             $owner = $this->leaf->owners[$at];
             if (
-                $this->leaf->kinds[$at] !== PlanLeaf::OPEN || !in_array($this->leaf->ownerType($at), self::DELIMITED, true)
+                $this->leaf->kinds[$at] !== PlanLeaf::OPEN || !isset(Marks::NODES[$this->leaf->ownerType($at)->value ?? ''])
                 || isset($formed[$owner])
             ) {
                 continue;
             }
-            if ($this->leaf->codes[$at] === 123) {
+            if ($this->leaf->codes[$at] === Marks::LBRACE_CODE) {
                 $this->leaf->undecide('mark of the tree does not pair');
 
                 return;

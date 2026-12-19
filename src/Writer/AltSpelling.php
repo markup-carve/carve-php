@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Scanner;
 
 /**
@@ -122,8 +123,8 @@ final class AltSpelling
         if ($char === '<') {
             return $this->angleAtomEnd($at);
         }
-        if ($char === '{' && ($next === '#' || $next === '%')) {
-            $close = strpos($this->alt, $next . '}', $at + 2);
+        if ($char === Marks::LBRACE && $next !== '' && str_contains(Marks::COMMENTS, $next)) {
+            $close = strpos($this->alt, $next . Marks::RBRACE, $at + 2);
 
             return $close === false ? -1 : $close + 2;
         }

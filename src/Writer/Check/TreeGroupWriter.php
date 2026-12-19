@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\PlanSession;
@@ -238,9 +239,9 @@ final class TreeGroupWriter implements GroupWriter
 
                 continue;
             }
-            if ($value[$at] === '{' && str_contains('*/-=', $value[$at + 1])) {
+            if ($value[$at] === Marks::LBRACE && str_contains('*/-=', $value[$at + 1])) {
                 $open[] = [$value[$at + 1], $at];
-            } elseif ($value[$at + 1] === '}' && $open !== [] && $open[count($open) - 1][0] === $value[$at]) {
+            } elseif ($value[$at + 1] === Marks::RBRACE && $open !== [] && $open[count($open) - 1][0] === $value[$at]) {
                 array_pop($open);
             }
         }

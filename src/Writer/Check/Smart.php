@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Writer\PlanSmart;
 
 /**
@@ -109,7 +110,7 @@ final class Smart
      */
     private static function terminalDelimiter(Node $next, array $es, int $index): bool
     {
-        return ($next->value === '/' || $next->value === '*') && $index === count($es) - 1;
+        return isset(Tables::BARE_DELIMITERS[$next->value]) && $index === count($es) - 1;
     }
 
     /**

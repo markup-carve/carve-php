@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * @phpstan-import-type Starts from \MarkupCarve\Carve\Writer\Check\Kinds
@@ -177,7 +178,7 @@ trait KindsRules2
      */
     private static function reportedBrace(?array $context, Node $text, int $at): bool
     {
-        $byte = (($text->value ?? '')[$at] ?? '') === '{' ? self::braceByte($context, $text, $at) : null;
+        $byte = (($text->value ?? '')[$at] ?? '') === Marks::LBRACE ? self::braceByte($context, $text, $at) : null;
         if ($byte === null || $context === null) {
             return true;
         }
@@ -222,12 +223,12 @@ trait KindsRules2
     {
         $value = $text->value ?? '';
         $mark = $value[$at + 1] ?? '';
-        if (($value[$at] ?? '') !== '{' || ($mark !== '%' && $mark !== '#')) {
+        if (($value[$at] ?? '') !== Marks::LBRACE || $mark === '' || !str_contains(Marks::COMMENTS, $mark)) {
             return null;
         }
         $byte = self::braceByte($context, $text, $at);
 
-        return $byte !== null && isset($context['comments'][$byte]) ? '{' . $mark : null;
+        return $byte !== null && isset($context['comments'][$byte]) ? Marks::LBRACE . $mark : null;
     }
 
     /**
@@ -295,7 +296,7 @@ trait KindsRules2
             foreach ($escapes[spl_object_id($leaf->text)] ?? [] as $at) {
                 $line = self::isLineOpener($leaf, $at);
                 $inline = self::kindKey($block, $index, $at, false);
-                if (!$line || $inline !== '{') {
+                if (!$line || $inline !== Marks::LBRACE) {
                     $keys[$inline] = true;
                 }
                 if ($line) {

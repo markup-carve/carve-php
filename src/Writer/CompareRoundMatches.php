@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Writer\Check\Compare;
 
 /**
  * A cohesive part of the compare round.
@@ -88,14 +90,14 @@ trait CompareRoundMatches
         ?NodeType $owner = null,
     ): bool {
         $at = $vi;
-        if (($value[$at] ?? '') === '{' && $other instanceof SmartPunctuation) {
+        if (($value[$at] ?? '') === Marks::LBRACE && $other instanceof SmartPunctuation) {
             $at += 2;
         }
         $this->askOpener($value, $other, $path, $at);
         // C2-W-125, case one: the content's last brace reads with the owner's closing mark as a braced opener, so the
         // owner reads on; that repairs the tree's own node and gives no kind (C2-W-088).
         $mark = self::closer($owner);
-        if ($mark === '' || $mark === ']' || $at !== strlen($value) - 1 || $value[$at] !== '{') {
+        if ($mark === '' || $mark === ']' || $at !== strlen($value) - 1 || $value[$at] !== Marks::LBRACE) {
             $this->constructOpener($value, $other, $path, $at);
         } elseif (isset($this->asks[$path][$at])) {
             $this->cut = true;
@@ -269,7 +271,7 @@ trait CompareRoundMatches
 
             return;
         }
-        $brace = strrpos($value, '{');
+        $brace = strrpos($value, Marks::LBRACE);
         if ($brace !== false && $this->tryAsk($textPath, $brace)) {
             $this->differs[$textPath][$brace] = true;
         }
@@ -290,7 +292,7 @@ trait CompareRoundMatches
             return false;
         }
         [$textPath, $value] = $last;
-        $at = strrpos($value, '{');
+        $at = strrpos($value, Marks::LBRACE);
         while ($at !== false) {
             $next = $value[$at + 1] ?? $mark;
             if (str_contains(self::BRACED_MARKS, $next) && !isset($this->escapes[$textPath][$at])) {
@@ -299,7 +301,7 @@ trait CompareRoundMatches
             if ($at === 0) {
                 break;
             }
-            $at = strrpos($value, '{', $at - strlen($value) - 1);
+            $at = strrpos($value, Marks::LBRACE, $at - strlen($value) - 1);
         }
 
         return false;
@@ -465,12 +467,6 @@ trait CompareRoundMatches
 
     private static function closer(?NodeType $type): string
     {
-        return match ($type) {
-            NodeType::Superscript => '^', NodeType::Subscript => ',', NodeType::Emphasis => '/', NodeType::Strong => '*',
-            NodeType::Underline => '_', NodeType::Strike => '~', NodeType::Highlight => '=', NodeType::Insert => '+',
-            NodeType::Delete => '-',
-            NodeType::Link, NodeType::Span, NodeType::InlineFootnote, NodeType::InlineExtension => ']',
-            default => '',
-        };
+        return Compare::CLOSING_MARKS[$type->value ?? ''] ?? '';
     }
 }

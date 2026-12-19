@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -190,9 +191,9 @@ final class PlanLeaf
                 $this->openBrackets++;
             } elseif ($code === 93 && $this->openBrackets > 0) {
                 $this->openBrackets--;
-            } elseif ($code === 123) {
+            } elseif ($code === Marks::LBRACE_CODE) {
                 $this->openBraces++;
-            } elseif ($code === 125 && $this->openBraces > 0) {
+            } elseif ($code === Marks::RBRACE_CODE && $this->openBraces > 0) {
                 $this->openBraces--;
             }
         }

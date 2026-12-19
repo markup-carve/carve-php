@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -491,7 +492,7 @@ trait RespellCrossings
             }
             $before = Chars::before($value, $at);
             $after = Chars::at($value, $at + 1);
-            if ((!Chars::isWord($before) && !Chars::isSpace($after)) || (!Chars::isSpace($before) && !Chars::isWord($after))) {
+            if (Marks::canOpen($before, $after) || Marks::canClose($before, $after)) {
                 return true;
             }
         }

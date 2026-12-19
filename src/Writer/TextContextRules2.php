@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -57,16 +58,19 @@ trait TextContextRules2
             return !$this->bareSigils && $this->undecided();
         }
 
+        if (isset(Tables::BARE_DELIMITERS[$ch])) {
+            return $this->pairs($value, $i, $prev, $after, $c);
+        }
+
         return match ($ch) {
             '[' => $this->bracket($value, $i, $c),
-            '{' => $this->braceOrUse($value, $i, $c, $after, $this->markEscaped($value, $i, $c, $next)),
+            Marks::LBRACE => $this->braceOrUse($value, $i, $c, $after, $this->markEscaped($value, $i, $c, $next)),
             // C2-W-097: a backslash before ASCII punctuation, a space or a line end.
             '\\' => $after === -1 || $after === 10 || $after === 32 || ($after >= 0 && $after < 0x80 && Text::isPunct(chr($after))),
             ']' => $c->inBracket,
             // C2-W-098
             '|' => $c->inCell,
-            '}' => false,
-            '/', '*' => $this->pairs($value, $i, $prev, $after, $c),
+            Marks::RBRACE => false,
             '-' => $this->hyphen($value, $i, $c, $next),
             '.' => $this->dot($value, $i, $c),
             default => $this->sigil($value, $i, $prev, $after, $next, $c),
@@ -265,7 +269,7 @@ trait TextContextRules2
      */
     private function braceOrUse(string $value, int $i, Context $c, int $after, bool $markEscaped): bool
     {
-        return ($after === 0x7B && Syntax::useEnd($value, $i, strlen($value)) > 0)
+        return ($after === Marks::LBRACE_CODE && Syntax::useEnd($value, $i, strlen($value)) > 0)
             || $this->brace($value, $i, $c, $after, $markEscaped);
     }
 
@@ -290,7 +294,7 @@ trait TextContextRules2
         if ($c->here < 0) {
             return $this->braceOutsideFlat($value, $i, $c);
         }
-        if (($flat[$at] ?? '') !== '{') {
+        if (($flat[$at] ?? '') !== Marks::LBRACE) {
             return true;
         }
         $hostBlock = $this->hostBlockBrace($flat, $at, $c);
@@ -305,16 +309,16 @@ trait TextContextRules2
         if ($mark === "\0") {
             $mark = $after >= 0 && $after < 0x80 ? chr($after) : '';
             // C2-I-060: a braced opener with no closer still takes the mark of the node, which then cannot open.
-            if (!isset($c->flatAtoms[$at + 1]) && $mark !== '' && str_contains(self::MARKS . '%', $mark)) {
+            if (!isset($c->flatAtoms[$at + 1]) && $mark !== '' && str_contains(self::MARKS, $mark)) {
                 $c->gluedBrace = true;
-                $c->gluedNode = $mark !== '#';
+                $c->gluedNode = $mark !== Marks::EDITORIAL;
 
                 return true;
             }
         } elseif ($markEscaped) {
             return false;
         }
-        if ($mark === '' || !str_contains(self::MARKS . '%', $mark)) {
+        if ($mark === '' || !str_contains(self::MARKS, $mark)) {
             return false;
         }
 
@@ -377,10 +381,10 @@ trait TextContextRules2
         if ($later === null) {
             return ($next === $span[0] && $i < strlen($value) - 1) || $this->undecided();
         }
-        $probe = $rest . $span[0] . '}';
+        $probe = $rest . $span[0] . Marks::RBRACE;
         // C2-I-043: a braced opener needs its closer behind at least one character, a comment none. A brace before `/`
         // or `*` takes the mark from the bare pairs (C2-I-060), so the pairing escapes decide those.
-        $marks = '_~=+-^,#%';
+        $marks = Marks::BRACED_ONLY_MARKS . Marks::COMMENTS;
         // C2-I-057, C2-W-125 case one: glued before the span's own closer, the opener takes that closer and holds
         // nothing, so the span does not form.
         if (Text::gluedBeforeOwnCloser($value, $i, $span, $later)) {
@@ -390,7 +394,8 @@ trait TextContextRules2
 
             return true;
         }
-        if ($next !== '' && str_contains($marks, $next) && !str_contains(substr($probe, $next === '%' ? 2 : 3), $next . '}')) {
+        $from = $next === Marks::COMMENT ? 2 : 3;
+        if ($next !== '' && str_contains($marks, $next) && !str_contains(substr($probe, $from), $next . Marks::RBRACE)) {
             return false;
         }
         // C2-I-036: a whole attribute block of the text behind no node is literal, an empty one too.
@@ -398,16 +403,16 @@ trait TextContextRules2
             return false;
         }
         // A brace before another brace opens nothing itself; the later brace decides.
-        if ($next === '{') {
+        if ($next === Marks::LBRACE) {
             return false;
         }
         // C2-I-043, C2-I-051, C2-I-060: a bare brace before `/` or `*` with no closer of that mark behind at least one
         // character in the span opens nothing: the span's closer drops it, so C2-W-088 places no backslash there.
-        $closerProbe = $rest . $later . ($span[3] || $span[4] === 0x7D ? $span[0] . '}' : $span[0]);
-        if (($next === '*' || $next === '/') && Text::lastCloser($closerProbe, $next) < 3) {
+        $closerProbe = $rest . $later . ($span[3] || $span[4] === Marks::RBRACE_CODE ? $span[0] . Marks::RBRACE : $span[0]);
+        if (isset(Tables::BARE_DELIMITERS[$next]) && Text::lastCloser($closerProbe, $next) < 3) {
             return false;
         }
-        if ($next === '' || str_contains(self::MARKS . '%{}', $next)) {
+        if ($next === '' || str_contains(self::MARKS . '{}', $next)) {
             return true;
         }
 
@@ -438,13 +443,13 @@ trait TextContextRules2
         // The run starts behind the mark, which is the first character of an atom at `$from`.
         $start = Text::writtenAt($from, $offsets, $shifts) + 1;
         // C2-I-043, C2-I-057: a closer glued behind the opener takes it holding nothing, so `{^^}` forms nothing.
-        if ($mark !== '%' && substr($written, $start, 2) === $mark . '}') {
+        if ($mark !== Marks::COMMENT && substr($written, $start, 2) === $mark . Marks::RBRACE) {
             return false;
         }
         // C2-I-043: a braced pair other than a comment holds at least one character, so `{==}` forms nothing.
         $last = $closes[$mark] ?? -1;
 
-        return $last >= $start + ($mark === '%' ? 0 : 1);
+        return $last >= $start + ($mark === Marks::COMMENT ? 0 : 1);
     }
 
     /**
@@ -467,7 +472,7 @@ trait TextContextRules2
         $after = $j + 1 < strlen($value) ? Chars::at($value, $j + 1) : $next;
         // The mark is tested as it stands behind a bare brace.
         $c->escapedAt[$i] = false;
-        $escaped = $this->needs($value, $j, 0x7B, $after, $c, $next);
+        $escaped = $this->needs($value, $j, Marks::LBRACE_CODE, $after, $c, $next);
         unset($c->escapedAt[$i]);
 
         return $escaped;
@@ -593,8 +598,8 @@ trait TextContextRules2
         if ($after >= 0 && Chars::isGlue($after)) {
             return false;
         }
-        $open = !Chars::isWord($prev) && !Chars::isSpace($after);
-        $close = !Chars::isSpace($prev) && !Chars::isWord($after);
+        $open = Marks::canOpen($prev, $after);
+        $close = Marks::canClose($prev, $after);
         // C2-I-118: past the depth cap the read-back decides the marks, as in carve-js.
         if ($c->pastCap && ($open || $close)) {
             return $this->undecided();
@@ -633,11 +638,11 @@ trait TextContextRules2
      */
     private function loneBehindBrace(string $value, int $i, string $ch, Context $c): bool
     {
-        if ($i < 2 || $c->here >= 0 || $value[$i - 1] !== $ch || $value[$i - 2] !== '{' || ($value[$i + 1] ?? '') === $ch) {
+        if ($i < 2 || $c->here >= 0 || $value[$i - 1] !== $ch || $value[$i - 2] !== Marks::LBRACE || ($value[$i + 1] ?? '') === $ch) {
             return false;
         }
         // C2-I-043: in `{//}` the second mark closes the bare brace's opener, which holds nothing, and pairs with nothing.
-        if (($value[$i + 1] ?? '') === '}') {
+        if (($value[$i + 1] ?? '') === Marks::RBRACE) {
             return false;
         }
         $span = $c->spanTexts[$c->textPath] ?? null;
@@ -684,14 +689,14 @@ trait TextContextRules2
         $between = false;
         $blocked = false;
         $type = Kinds::of($node);
-        $edge = ['strong' => 0x2A, 'emphasis' => 0x2F][$type->value ?? ''] ?? 0x7D;
+        $edge = ord(Marks::BARE[$type->value ?? ''] ?? Marks::RBRACE);
         $nodes = $this->read->childList($node);
         $last = array_key_last($nodes);
         foreach ($nodes as $k => $child) {
             $type = Kinds::of($child);
             $value = $type === NodeType::Text ? $this->read->string($child, 'value') : null;
             if ($value !== null) {
-                $behind = $k === $last ? $edge : 0x7D;
+                $behind = $k === $last ? $edge : Marks::RBRACE_CODE;
                 $this->textMarks($value, $mark, $edge, $behind, $closes, $between, $blocked, $k > array_key_first($nodes));
             } elseif (
                 !isset(self::WHOLE[$type->value ?? '']) && !in_array($type, self::KINDS_LINK_IMAGE_AND_3, true)

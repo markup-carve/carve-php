@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -494,7 +495,7 @@ trait InlineRules5
         }
         // The attached attribute block immediately follows this closer; the next sibling follows the block.
         if ($this->read->has($node, 'attrs') && BraceBlock::of($node) !== '') {
-            $next = 0x7B;
+            $next = Marks::LBRACE_CODE;
         }
         $c->last = ord($mark);
         $c->lineStart = false;
@@ -509,7 +510,7 @@ trait InlineRules5
                 || $this->bracedAlways($node, $prev, $next, $path . '/children', $this->bracedPaired, $c->bareBreaks);
             // A span not braced whatever its texts is written bare; where it still takes the braced form, the
             // read-back reports a closer its texts left bare (C2-W-069, C2-W-125).
-            $behind = $braced ? 0x7D : $next;
+            $behind = $braced ? Marks::RBRACE_CODE : $next;
             $this->noteSpanTexts($children, $path . '/children', $mark, $c, $braced, $behind);
         }
         $inner = $this->content($children, $path . '/children', $c, ord($mark));
@@ -553,7 +554,7 @@ trait InlineRules5
         string $mark,
         Context $c,
         bool $braced = true,
-        int $next = 0x7D,
+        int $next = Marks::RBRACE_CODE,
     ): void {
         $last = count($children) - 1;
         foreach ($children as $k => $child) {
@@ -583,10 +584,13 @@ trait InlineRules5
         }
         $first = Chars::at($inner, 0);
         $last = Chars::before($inner, strlen($inner));
-        if (Chars::isSpace($first) || Chars::isGlue($first) || Chars::isSpace($last) || $first === 0x5C && ($inner[1] ?? '') === ' ') {
+        if (
+            !Marks::canOpen($prev, $first) || !Marks::canClose($last, $next)
+            || Chars::isGlue($first) || $first === 0x5C && ($inner[1] ?? '') === ' '
+        ) {
             return false;
         }
-        if ($prev === ord($mark) || Chars::isWord($prev) || $next === ord($mark) || Chars::isWord($next) || Chars::isGlue($next)) {
+        if ($prev === ord($mark) || $next === ord($mark) || Chars::isGlue($next)) {
             return false;
         }
 
@@ -612,7 +616,7 @@ trait InlineRules5
     private function escapedBraceBeforeEndMark(string $inner, string $mark): bool
     {
         $end = strlen($inner) - 1;
-        if ($end < 2 || $inner[$end] !== $mark || $inner[$end - 1] !== '{') {
+        if ($end < 2 || $inner[$end] !== $mark || $inner[$end - 1] !== Marks::LBRACE) {
             return false;
         }
         $slashes = 0;

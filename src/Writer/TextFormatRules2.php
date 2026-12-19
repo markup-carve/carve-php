@@ -9,7 +9,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\SoftBreak as ReadonlySoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Inline\Chars;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Lint\PairRanges;
 
 /**
@@ -56,7 +56,7 @@ trait TextFormatRules2
         if (!str_contains($value, '`')) {
             return;
         }
-        for ($i = strpos($value, '{'); $i !== false; $i = strpos($value, '{', $i + 1)) {
+        for ($i = strpos($value, Marks::LBRACE); $i !== false; $i = strpos($value, Marks::LBRACE, $i + 1)) {
             $end = $i === 0 && $behindNode ? -1 : self::literalBlockEnd($value, $i);
             if ($end < 0) {
                 continue;
@@ -630,7 +630,7 @@ trait TextFormatRules2
      */
     protected static function closesOpenMark(string $ch, int $after, Context $c): bool
     {
-        return $after === 0x7D && $c->marks !== '' && str_contains($c->marks, $ch);
+        return $after === Marks::RBRACE_CODE && $c->marks !== '' && str_contains($c->marks, $ch);
     }
 
     /**
@@ -643,13 +643,14 @@ trait TextFormatRules2
         $most = 0;
         $inside = 0;
         $n = strlen($flat);
-        for ($k = strcspn($flat, "[]\0*/{"); $k < $n; $k += 1 + strcspn($flat, "[]\0*/{", $k + 1)) {
+        $marks = "[]\0{" . Marks::BARE_MARKS;
+        for ($k = strcspn($flat, $marks); $k < $n; $k += 1 + strcspn($flat, $marks, $k + 1)) {
             $ch = $flat[$k];
             if ($ch === '[') {
                 $most = max($most, ++$open);
             } elseif ($ch === ']') {
                 $open = max(0, $open - 1);
-            } elseif ($open > 0 && ($ch === "\0" || $ch === '{' || self::canOpen($flat, $k))) {
+            } elseif ($open > 0 && ($ch === "\0" || $ch === Marks::LBRACE || self::canOpen($flat, $k))) {
                 $inside++;
             }
         }
@@ -666,7 +667,7 @@ trait TextFormatRules2
         $before = $k > 0 ? ord($flat[$k - 1]) : -1;
         $after = $k + 1 < strlen($flat) ? ord($flat[$k + 1]) : -1;
 
-        return !Chars::isWord($before) && $after !== -1 && !Chars::isSpace($after);
+        return Marks::canOpen($before, $after);
     }
 
     /**

@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * C2-W-138: locate the authored field inside its positioned owner, before canonicalization changes its bytes.
@@ -161,7 +162,7 @@ final readonly class FormatLossFields
 
     private function inline(string $raw, int $base, string $value): ?ByteRange
     {
-        if (str_starts_with($raw, '{%')) {
+        if (str_starts_with($raw, Marks::COMMENT_OPEN)) {
             $end = strpos($raw, '%}', 2);
             if ($end === false) {
                 return null;

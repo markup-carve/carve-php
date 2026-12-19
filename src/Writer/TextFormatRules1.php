@@ -10,6 +10,8 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterTables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -104,7 +106,7 @@ trait TextFormatRules1
             $c->escapedAt[$at] = false;
         }
         $out .= substr($value, $i, $end - $i);
-        $prev = 0x7D;
+        $prev = Marks::RBRACE_CODE;
         $i = $end - 1;
 
         return true;
@@ -154,7 +156,7 @@ trait TextFormatRules1
      */
     protected static function literalBlockEnd(string $value, int $i, bool $empty = false, ?int $lineEnd = null): int
     {
-        $close = strpos($value, '}', $i + 1);
+        $close = strpos($value, Marks::RBRACE, $i + 1);
         if ($close === false) {
             return -1;
         }
@@ -209,8 +211,8 @@ trait TextFormatRules1
             // The second hyphen of a hyphen run and the delimiter of an ordered marker stand for the line.
             return 'line' . ($ch === '-' || ctype_punct($value[0]) ? $value[0] : $ch);
         }
-        if ($ch === '{' && $after > 0 && $after < 0x80 && self::isPunct(chr($after))) {
-            return '{' . chr($after);
+        if ($ch === Marks::LBRACE && $after > 0 && $after < 0x80 && self::isPunct(chr($after))) {
+            return Marks::LBRACE . chr($after);
         }
 
         return $ch === '-' ? '--' : $ch;
@@ -240,13 +242,13 @@ trait TextFormatRules1
         }
 
         return match (true) {
-            $ch === '{' => ($after > 0 && $after < 0x80 && isset($c->kinds['{' . chr($after)]))
-                || (isset($c->kinds['{']) && $prev !== 0x7B),
+            $ch === Marks::LBRACE => ($after > 0 && $after < 0x80 && isset($c->kinds[Marks::LBRACE . chr($after)]))
+                || (isset($c->kinds[Marks::LBRACE]) && $prev !== Marks::LBRACE_CODE),
             $ch === '-' => isset($c->kinds['--']) && self::secondHyphen($value, $i, $prev, $c),
             // C2-I-055: the mark of a braced opener before the text makes no run with it.
-            $ch === '/' || $ch === '*' => isset($c->kinds[$ch]) && ($prev !== ord($ch) || ($i === 0 && !$c->afterText))
+            isset(Tables::BARE_DELIMITERS[$ch]) => isset($c->kinds[$ch]) && ($prev !== ord($ch) || ($i === 0 && !$c->afterText))
                 && ($value[$i + 1] ?? '') !== $ch
-                && !Chars::isWord($prev) && !Chars::isSpace($after),
+                && Marks::canOpen($prev, $after),
             // C2-W-125 case five: a `]` closes only inside a bracketed node, so outside one it is no potential closer.
             $ch === ']' => $c->inBracket && isset($c->kinds[']']) && ($prev !== 0x5D || ($i === 0 && !$c->afterText)),
             default => isset($c->kinds[$ch]) && ($prev !== ord($ch) || ($i === 0 && !$c->afterText)),

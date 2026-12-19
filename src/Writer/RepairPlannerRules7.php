@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Writer\Check\Compare;
 
 /**
  * @internal
@@ -360,7 +362,7 @@ trait RepairPlannerRules7
         if ($length > 0 && str_contains('\\!^$`', $value[$length - 1]) && !isset($escapes[$path][$length - 1])) {
             return [$path, $length - 1];
         }
-        $brace = strrpos($value, '{');
+        $brace = strrpos($value, Marks::LBRACE);
 
         return $brace !== false && !isset($escapes[$path][$brace]) ? [$path, $brace] : null;
     }
@@ -428,13 +430,7 @@ trait RepairPlannerRules7
      */
     private function closer(Node $node): string
     {
-        return match ($this->nodeRead->kind($node)) {
-            NodeType::Superscript => '^', NodeType::Subscript => ',', NodeType::Emphasis => '/', NodeType::Strong => '*',
-            NodeType::Underline => '_', NodeType::Strike => '~', NodeType::Highlight => '=', NodeType::Insert => '+',
-            NodeType::Delete => '-',
-            NodeType::Link, NodeType::Span, NodeType::InlineFootnote, NodeType::InlineExtension => ']',
-            default => '',
-        };
+        return Compare::CLOSING_MARKS[$this->nodeRead->kind($node)->value ?? ''] ?? '';
     }
 
     /**

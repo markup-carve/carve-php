@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * Classify text attribute suffixes absorbed into values and empty text that leaves its slot.
@@ -188,7 +189,7 @@ trait WriteTextFieldShape
                 }
                 if (
                     ($supplied->value !== '' && $supplied->value === $read->value)
-                    || ($supplied->attrs !== null && str_contains($read->value, '{'))
+                    || ($supplied->attrs !== null && str_contains($read->value, Marks::LBRACE))
                 ) {
                     return true;
                 }

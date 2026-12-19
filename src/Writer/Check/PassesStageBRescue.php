@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Writer\BraceBlock;
 
 /**
@@ -202,7 +203,7 @@ trait PassesStageBRescue
                 continue;
             }
             $value = $node->value ?? '';
-            for ($at = strpos($value, '{'); $at !== false; $at = strpos($value, '{', $at + 1)) {
+            for ($at = strpos($value, Marks::LBRACE); $at !== false; $at = strpos($value, Marks::LBRACE, $at + 1)) {
                 $quote = $this->quoteBeforeValueBrace($value, $at);
                 if ($quote === null) {
                     continue;
@@ -244,7 +245,7 @@ trait PassesStageBRescue
         $quote = $at++;
         $at += strcspn($value, '"{', $at);
 
-        return [$quote, $at < $length && $value[$at] === '{'];
+        return [$quote, $at < $length && $value[$at] === Marks::LBRACE];
     }
 
     /**

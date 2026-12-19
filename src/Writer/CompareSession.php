@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\TypedParse;
 use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\LayoutResult;
 use WeakMap;
@@ -687,7 +688,7 @@ final class CompareSession
      */
     private function noteAttachedBlock(array $candidate, Node $expected, int $end, int $readEnd, array &$openers): void
     {
-        $owner = ($candidate['source'][$end] ?? '') === '{' ? RepairTrace::owner($candidate, $end) : null;
+        $owner = ($candidate['source'][$end] ?? '') === Marks::LBRACE ? RepairTrace::owner($candidate, $end) : null;
         $last = $owner !== null ? RepairTrace::owner($candidate, $readEnd - 1) : null;
         if ($owner !== null && $last !== null && $last[0] === $owner[0] && !$this->readsIntoCloser($expected, $owner[0], $owner[1])) {
             $openers[$owner[0]][$owner[1]] = true;

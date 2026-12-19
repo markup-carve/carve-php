@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -74,22 +75,14 @@ final class WriteSession
      *
      * @var array<string, string>
      */
-    private const BRACED_CLOSERS = [
-        'superscript' => '^',
-        'subscript' => ',',
-        'underline' => '_',
-        'strike' => '~',
-        'highlight' => '=',
-        'insert' => '+',
-        'delete' => '-',
-    ];
+    private const BRACED_CLOSERS = Marks::BRACED_ONLY;
 
     /**
      * Emphasis and strong may be written braced, where a braced opener of their mark in their text takes the closer.
      *
      * @var array<string, string>
      */
-    private const PAIRED_CLOSERS = ['emphasis' => '/', 'strong' => '*'];
+    private const PAIRED_CLOSERS = Marks::BARE;
 
     /**
      * The fields the writer does not spell as text.
@@ -332,7 +325,7 @@ final class WriteSession
      *
      * @var array<string, true>
      */
-    private const PLAIN = [
+    private const PLAIN = Marks::NODES + [
         'paragraph' => true,
         'block_quote' => true,
         'list' => true,
@@ -342,19 +335,10 @@ final class WriteSession
         'text' => true,
         'soft_break' => true,
         'hard_break' => true,
-        'emphasis' => true,
-        'strong' => true,
         'code' => true,
         'link' => true,
         'autolink' => true,
         'smart_punctuation' => true,
-        'strike' => true,
-        'underline' => true,
-        'superscript' => true,
-        'subscript' => true,
-        'highlight' => true,
-        'insert' => true,
-        'delete' => true,
         'table' => true,
         'table_head' => true,
         'table_body' => true,

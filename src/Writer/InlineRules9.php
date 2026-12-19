@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * @internal
@@ -162,11 +163,11 @@ trait InlineRules9
                     $this->w->lose($path, 'comment', 'value');
                 }
                 if ($glued) {
-                    return '{%' . $value . '%}';
+                    return Marks::COMMENT_OPEN . $value . '%}';
                 }
             }
 
-            return (str_starts_with($value, "\n") ? '{%' : '{% ') . $value . ' %}';
+            return (str_starts_with($value, "\n") ? Marks::COMMENT_OPEN : '{% ') . $value . ' %}';
         }
         $kept = rtrim($value, " \t");
         if ($kept !== $value || str_contains($kept, "\n") || (!$c->inCell && str_ends_with($kept, "\r"))) {
@@ -192,11 +193,11 @@ trait InlineRules9
         if ($value === '') {
             // C2-W-116, C2-I-063: `{##}` reads back as text.
             $this->w->lose($path, 'critic_comment', null);
-        } elseif ($this->laterLineOpens($value, '#}', $c)) {
+        } elseif ($this->laterLineOpens($value, Marks::EDITORIAL_CLOSE, $c)) {
             $this->w->lose($path, 'critic_comment', 'value');
         }
 
-        return '{#' . $value . '#}';
+        return Marks::EDITORIAL_OPEN . $value . Marks::EDITORIAL_CLOSE;
     }
 
     /**

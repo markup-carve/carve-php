@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -570,7 +571,7 @@ trait WriteGroupPasses
      */
     private function procedureRisk(Node $tree, string $written): bool
     {
-        return str_contains($written, '{') && $this->hasBracedCloserRisk($tree) && $this->hasPairMarkRisk($tree);
+        return str_contains($written, Marks::LBRACE) && $this->hasBracedCloserRisk($tree) && $this->hasPairMarkRisk($tree);
     }
 
     /**
@@ -629,7 +630,7 @@ trait WriteGroupPasses
 
                 continue;
             }
-            if ($written[$j] !== '\\' || $source[$i] !== '{' || !str_contains('^,', $source[$i + 1] ?? '')) {
+            if ($written[$j] !== '\\' || $source[$i] !== Marks::LBRACE || !str_contains('^,', $source[$i + 1] ?? '')) {
                 return false;
             }
             $j++;
@@ -679,7 +680,7 @@ trait WriteGroupPasses
             foreach ($offsets as $at => $_) {
                 if (
                     !isset($pairs[$at]) || $value === null || !str_contains('_~=', $value[$at] ?? '')
-                    || ($at > 0 && $value[$at - 1] === '{')
+                    || ($at > 0 && $value[$at - 1] === Marks::LBRACE)
                 ) {
                     return false;
                 }
