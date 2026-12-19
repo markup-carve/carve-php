@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\Emphasis;
-use MarkupCarve\Carve\Ast\Node\Strong;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * C2-W-125 case five: where the bare parse misses an emphasis or strong because a construct of another kind opens in
@@ -35,15 +34,16 @@ final class OwnMarkPair
     {
         foreach ($escapes as $path => $offsets) {
             $ancestors = [];
-            $own = '{}';
+            $own = Marks::LBRACE . Marks::RBRACE;
             $node = $tree;
             foreach (explode('/', trim($path, '/')) as $step) {
                 if ($node === null) {
                     break;
                 }
-                if ($node instanceof Node && ($node instanceof Emphasis || $node instanceof Strong)) {
-                    $ancestors[] = $node;
-                    $own .= $this->mark($node);
+                if ($node instanceof Node && isset(Marks::BARE[$node->type()->value])) {
+                    $mark = Marks::BARE[$node->type()->value];
+                    $ancestors[] = [$node, $mark];
+                    $own .= $mark;
                 }
                 $node = $this->read->step($node, $step);
             }
@@ -75,12 +75,11 @@ final class OwnMarkPair
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Ast\Node> $pairs
+     * @param list<array{\MarkupCarve\Carve\Ast\Node, string}> $pairs
      */
     private function holdsOwnMark(array $pairs): bool
     {
-        foreach ($pairs as $pair) {
-            $mark = $this->mark($pair);
+        foreach ($pairs as [$pair, $mark]) {
             foreach ($this->read->childList($pair) as $child) {
                 if ($child instanceof ReadonlyText && str_contains($this->read->value($child), $mark)) {
                     return true;
@@ -89,13 +88,5 @@ final class OwnMarkPair
         }
 
         return false;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\Ast\Node $pair
-     */
-    private function mark(Node $pair): string
-    {
-        return $pair instanceof Strong ? '*' : '/';
     }
 }

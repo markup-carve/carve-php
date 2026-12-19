@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -19,7 +21,7 @@ final class DepthCapStack
     /**
      * @var int
      */
-    private const CAP = 200;
+    private const CAP = Tables::INLINE_DEPTH;
 
     /**
      * @var array<string, true>
@@ -36,7 +38,7 @@ final class DepthCapStack
     /**
      * @var string
      */
-    private const BRACED_MARKS = '/*_~=^,+-';
+    private const BRACED_MARKS = Marks::MARKS;
 
     /**
      * Unclosed text openers, innermost last.
@@ -91,7 +93,7 @@ final class DepthCapStack
                 $value = $escape->node->value ?? '';
                 $afterBrace = $value[$escape->at + 1] ?? '';
                 if (
-                    ($value[$escape->at] ?? '') === '{' && ($afterBrace === '*' || $afterBrace === '/')
+                    ($value[$escape->at] ?? '') === Marks::LBRACE && isset(Tables::BARE_DELIMITERS[$afterBrace])
                     && !in_array($escape->at + 1, $this->w->escapesOf($escape->node), true)
                 ) {
                     // Escaping the brace exposes its mark as a bare opener at the same cap.
@@ -119,11 +121,14 @@ final class DepthCapStack
             if (isset($escaped[$at])) {
                 continue;
             }
-            if ($char === '[' || ($char === '{' && $at + 1 < $length && str_contains(self::BRACED_MARKS, $value[$at + 1]))) {
+            if ($char === '[' || ($char === Marks::LBRACE && $at + 1 < $length && str_contains(self::BRACED_MARKS, $value[$at + 1]))) {
                 $this->open[] = new Escape($text, $at);
-            } elseif ($char === ']' || ($char === '}' && $at > 0 && str_contains(self::BRACED_MARKS, $value[$at - 1]))) {
+            } elseif ($char === ']' || ($char === Marks::RBRACE && $at > 0 && str_contains(self::BRACED_MARKS, $value[$at - 1]))) {
                 $this->closeLast($char === ']' ? '[' : $value[$at - 1]);
-            } elseif (($char === '*' || $char === '/') && ($at === 0 || $value[$at - 1] !== '{' || isset($escaped[$at - 1]))) {
+            } elseif (
+                isset(Tables::BARE_DELIMITERS[$char])
+                && ($at === 0 || $value[$at - 1] !== Marks::LBRACE || isset($escaped[$at - 1]))
+            ) {
                 $this->bareMark($text, $at, $char);
             }
         }
@@ -138,8 +143,8 @@ final class DepthCapStack
         }
         $before = Chars::before($value, $at);
         $after = Chars::at($value, $at + 1);
-        $opens = !Chars::isWord($before) && !Chars::isSpace($after);
-        $closes = !Chars::isSpace($before) && !Chars::isWord($after);
+        $opens = Marks::canOpen($before, $after);
+        $closes = Marks::canClose($before, $after);
         if ($closes && $this->closeLast($mark, true)) {
             return;
         }
@@ -157,7 +162,7 @@ final class DepthCapStack
             if (
                 $mark === '[' ? $isBracket : ($bare
                 ? $value[$opener->at] === $mark
-                : $value[$opener->at] === '{' && ($value[$opener->at + 1] ?? '') === $mark)
+                : $value[$opener->at] === Marks::LBRACE && ($value[$opener->at + 1] ?? '') === $mark)
             ) {
                 // `array_splice()` reindexes the whole stack; the innermost opener, the usual one, pops in constant time.
                 if ($k === count($this->open) - 1) {

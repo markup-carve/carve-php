@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -46,7 +47,7 @@ final class PlanResolver
     /**
      * @var string
      */
-    private const MARKS = '*+,-/=^_~';
+    private const MARKS = Marks::MARKS;
 
     /**
      * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
@@ -134,13 +135,13 @@ final class PlanResolver
         }
         $before = $this->code($at - 1);
         $after = $this->code($end);
-        $closer = $after === 125 && $this->firstOpen(45) < $at;
+        $closer = $after === Marks::RBRACE_CODE && $this->firstOpen(45) < $at;
         if ($before === 43) {
             $this->plusHyphen($at, $end, $closer);
 
             return;
         }
-        if ($end - $at > 1 && ($before === 123 || $before === 60 || $closer || $after === 62)) {
+        if ($end - $at > 1 && ($before === Marks::LBRACE_CODE || $before === 60 || $closer || $after === 62)) {
             $this->leaf->undecide('hyphen neighbor');
 
             return;
@@ -169,7 +170,7 @@ final class PlanResolver
         if ($this->leaf->opens === null) {
             $this->leaf->opens = array_fill(0, 128, count($this->leaf->codes));
             for ($at = count($this->leaf->codes) - 2; $at >= 0; $at--) {
-                $mark = $this->leaf->codes[$at] === 123 ? $this->leaf->codes[$at + 1] : 128;
+                $mark = $this->leaf->codes[$at] === Marks::LBRACE_CODE ? $this->leaf->codes[$at + 1] : 128;
                 if ($mark < 128) {
                     $this->leaf->opens[$mark] = $at;
                 }
@@ -190,7 +191,7 @@ final class PlanResolver
         $outer = $this->code($at - 2);
 
         return $outer < 0 || (($this->leaf->kinds[$at - 2] ?? null) === PlanLeaf::TEXT
-            && $outer !== 43 && $outer !== 45 && $outer !== 123);
+            && $outer !== 43 && $outer !== 45 && $outer !== Marks::LBRACE_CODE);
     }
 
     /**
@@ -393,10 +394,10 @@ final class PlanResolver
         }
         $end = $at + 1;
         $length = count($this->leaf->codes);
-        while ($end < $length && $this->leaf->codes[$end] !== 10 && $this->leaf->codes[$end] !== 125) {
+        while ($end < $length && $this->leaf->codes[$end] !== 10 && $this->leaf->codes[$end] !== Marks::RBRACE_CODE) {
             $end++;
         }
-        if (($this->leaf->codes[$end] ?? null) === 125) {
+        if (($this->leaf->codes[$end] ?? null) === Marks::RBRACE_CODE) {
             return true;
         }
         $this->leaf->braceFailEnd = $end;
@@ -475,7 +476,7 @@ final class PlanResolver
      */
     private function opensSnippetUse(int $at): bool
     {
-        if ($this->code($at + 1) !== 123) {
+        if ($this->code($at + 1) !== Marks::LBRACE_CODE) {
             return false;
         }
         $end = $at + 2;
@@ -483,7 +484,7 @@ final class PlanResolver
         while ($end < $length && self::isUseUnit($this->leaf->codes[$end])) {
             $end++;
         }
-        if ($this->code($end) !== 125 || $this->code($end + 1) !== 125) {
+        if ($this->code($end) !== Marks::RBRACE_CODE || $this->code($end + 1) !== Marks::RBRACE_CODE) {
             return false;
         }
         for ($unit = $at; $unit <= $end + 1; $unit++) {
@@ -506,7 +507,7 @@ final class PlanResolver
         if ($this->leaf->closes === null) {
             $this->leaf->closes = array_fill(0, 128, -1);
             for ($at = count($this->leaf->codes) - 1; $at > 0; $at--) {
-                $mark = $this->leaf->codes[$at] === 125 ? $this->leaf->codes[$at - 1] : 128;
+                $mark = $this->leaf->codes[$at] === Marks::RBRACE_CODE ? $this->leaf->codes[$at - 1] : 128;
                 if ($mark < 128 && $this->leaf->closes[$mark] < 0) {
                     $this->leaf->closes[$mark] = $at;
                 }
@@ -673,7 +674,7 @@ final class PlanResolver
     {
         $before = $this->code($at - 1);
         $textBefore = ($this->leaf->kinds[$at - 1] ?? null) === PlanLeaf::TEXT;
-        if ($before === 123 && $textBefore && !$this->literal($at - 1)) {
+        if ($before === Marks::LBRACE_CODE && $textBefore && !$this->literal($at - 1)) {
             return;
         }
         if ($this->leaf->inNote($at)) {
@@ -683,7 +684,7 @@ final class PlanResolver
             return;
         }
         if (
-            ($before === 123 && !$textBefore)
+            ($before === Marks::LBRACE_CODE && !$textBefore)
             || ($before === 91 && $this->leaf->lastBracket > $at
                 && !$this->footnotePlanned($at - 1))
         ) {
@@ -727,7 +728,7 @@ final class PlanResolver
             return;
         }
         $before = $this->code($at - 1);
-        if ($before === 37 || $before === 123) {
+        if ($before === 37 || $before === Marks::LBRACE_CODE) {
             $this->undecidedIf(!$this->percentBehindText($at, $before), 'mark %');
 
             return;
@@ -740,7 +741,7 @@ final class PlanResolver
     private function bracesBeforeMarks(): void
     {
         foreach ($this->leaf->codes as $at => $code) {
-            if ($code !== 123) {
+            if ($code !== Marks::LBRACE_CODE) {
                 continue;
             }
             $next = $this->leaf->kinds[$at + 1] ?? null;

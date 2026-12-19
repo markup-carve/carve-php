@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
@@ -346,7 +347,7 @@ trait WriteAuthoredReferences
         $written = $this->nodeAt($writtenRead, $path);
         $heading = Kinds::name($written) === 'heading';
         // A block whose written attribute lines read as its text takes only its content as authored (carve-php#7130).
-        $swallowed = str_starts_with($slice, '{') && $written !== null && ($this->inlineRange($written)[0] ?? null) === $span[0];
+        $swallowed = str_starts_with($slice, Marks::LBRACE) && $written !== null && ($this->inlineRange($written)[0] ?? null) === $span[0];
         if (
             !$heading && !$swallowed && ($block[0] === 0 || $authored[$block[0] - 1] === "\n")
             && preg_match('/\n[ \t>]/', $slice) !== 1

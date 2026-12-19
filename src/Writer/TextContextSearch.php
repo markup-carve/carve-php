@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * @internal
@@ -102,7 +103,7 @@ trait TextContextSearch
     private function run(string $value, int $i, Context $c): ?array
     {
         [$start, $end] = $this->bounds($value, $i);
-        if ($start > 0 && $value[$start - 1] === '{' && ($c->escapedAt[$start - 1] ?? true) === false) {
+        if ($start > 0 && $value[$start - 1] === Marks::LBRACE && ($c->escapedAt[$start - 1] ?? true) === false) {
             if ($i === $start) {
                 return null;
             }

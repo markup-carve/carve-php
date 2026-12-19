@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterTables;
 
 /**
@@ -271,7 +272,7 @@ trait RoundRules2
         $value = $trial->node->value ?? '';
         $type = WriterTables::BRACED_NODES[$value[$trial->at + 1] ?? ''] ?? null;
         $source = $this->c->source;
-        if (($value[$trial->at] ?? '') !== '{' || $type === null || $source === null || $this->c->w->parsed === null) {
+        if (($value[$trial->at] ?? '') !== Marks::LBRACE || $type === null || $source === null || $this->c->w->parsed === null) {
             return false;
         }
         $place = $located[spl_object_id($trial->node)] ?? null;
@@ -285,7 +286,7 @@ trait RoundRules2
         }
         $sourceAt = $start + $trial->at + $before;
 
-        return ($source[$sourceAt] ?? '') === '{' && isset($opened[$type][$sourceAt]);
+        return ($source[$sourceAt] ?? '') === Marks::LBRACE && isset($opened[$type][$sourceAt]);
     }
 
     /**

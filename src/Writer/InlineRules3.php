@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * @internal
@@ -140,10 +141,10 @@ trait InlineRules3
             isset(self::PAIRED[$type->value ?? '']) && $followingType === $type && ($following instanceof Node)
             && $this->read->childList($following) !== []
         ) {
-            $after = 0x7B;
+            $after = Marks::LBRACE_CODE;
         }
         $retry = $type === NodeType::Text && isset(self::PAIRED[$followingType->value ?? ''])
-            && str_ends_with($this->read->value($node), '{');
+            && str_ends_with($this->read->value($node), Marks::LBRACE);
         $snapshot = null;
         if ($retry) {
             // The replay never reads the run log; a shared one would be copied in full on the next append.
@@ -155,7 +156,7 @@ trait InlineRules3
         }
         $part = $this->node($nodes, $at, $path . '/' . $at, $c, $after);
         $this->loseLengtheningText($node, $type, $path, $at, $following);
-        if ($redo !== null && str_starts_with($part, '{')) {
+        if ($redo !== null && str_starts_with($part, Marks::LBRACE)) {
             $out = $this->replayBeforeBrace($nodes, $path, $at, $out, $redo);
         }
         $redo = $snapshot === null ? null : [strlen($out), strlen($part), $snapshot];
@@ -188,7 +189,7 @@ trait InlineRules3
         if (!$prior instanceof Node) {
             return $out;
         }
-        $again = $this->node($nodes, $at - 1, $path . '/' . ($at - 1), $text, 0x7B);
+        $again = $this->node($nodes, $at - 1, $path . '/' . ($at - 1), $text, Marks::LBRACE_CODE);
 
         return substr_replace($out, $again, $from, $length);
     }
@@ -341,7 +342,7 @@ trait InlineRules3
         foreach ($nodes as $node) {
             if (
                 ($node instanceof ReadonlyText)
-                && strpbrk($this->read->value($node), '/*') !== false
+                && strpbrk($this->read->value($node), Marks::BARE_MARKS) !== false
             ) {
                 $marks = true;
 
@@ -360,7 +361,7 @@ trait InlineRules3
             $type = $this->read->kind($node);
             if ($type === NodeType::Text) {
                 $value = $this->read->str($node, 'value');
-                $marks = $marks || strpbrk($value, '/*') !== false;
+                $marks = $marks || strpbrk($value, Marks::BARE_MARKS) !== false;
                 $at[$path . '/' . $k] = strlen($flat);
                 $flat .= $value;
             } elseif ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {

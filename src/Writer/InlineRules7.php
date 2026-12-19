@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -97,7 +98,7 @@ trait InlineRules7
             $type = $this->read->kind($node);
             // A text of its value alone, as most are.
             if ($this->read->bareText($node)) {
-                if (str_contains($this->read->value($node), '}')) {
+                if (str_contains($this->read->value($node), Marks::RBRACE)) {
                     return true;
                 }
 
@@ -275,7 +276,7 @@ trait InlineRules7
         // C2-I-072, C2-I-075: a label glued to the pair forms a reference, resolved or not; the `]` that closes it may
         // be written after this text. C2-I-078: a label that starts with a caret or an at-sign is none, and the pair is
         // tested as a shortcut. C2-I-064: a brace glued to the pair may open its attribute block.
-        if ($next === '{' || ($next === '[' && !in_array($value[$close + 2] ?? '', ['^', '@'], true))) {
+        if ($next === Marks::LBRACE || ($next === '[' && !in_array($value[$close + 2] ?? '', ['^', '@'], true))) {
             return self::FOLLOWED_PAIR;
         }
 

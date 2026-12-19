@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+
 /**
  * The escaping test of the writer (C2-W-088 to C2-W-091), a port of carve-js write-check.ts in its order: the written
  * blocks are parsed again and compared with the tree they were written from. Where the parse reads a construct that
@@ -66,20 +68,11 @@ final class Compare
      *
      * @var array<string, string>
      */
-    public const CLOSING_MARKS = [
-        'emphasis' => '/',
-        'strong' => '*',
-        'underline' => '_',
-        'strike' => '~',
-        'highlight' => '=',
-        'superscript' => '^',
-        'subscript' => ',',
-        'insert' => '+',
-        'delete' => '-',
-        'span' => ']',
-        'link' => ']',
-        'inline_footnote' => ']',
-        'inline_extension' => ']',
+    public const CLOSING_MARKS = Marks::BARE + Marks::BRACED_ONLY + [
+        'span' => Marks::BRACKET_CLOSE,
+        'link' => Marks::BRACKET_CLOSE,
+        'inline_footnote' => Marks::BRACKET_CLOSE,
+        'inline_extension' => Marks::BRACKET_CLOSE,
     ];
 
     /**
@@ -123,7 +116,7 @@ final class Compare
     /**
      * @var array<string, true>
      */
-    private const INLINE_PARENTS = [
+    private const INLINE_PARENTS = Marks::NODES + [
         'paragraph' => true,
         'heading' => true,
         'definition_term' => true,
@@ -131,15 +124,6 @@ final class Compare
         'line' => true,
         'citation_definition' => true,
         'snippet_definition' => true,
-        'emphasis' => true,
-        'strong' => true,
-        'underline' => true,
-        'strike' => true,
-        'highlight' => true,
-        'superscript' => true,
-        'subscript' => true,
-        'insert' => true,
-        'delete' => true,
         'span' => true,
         'link' => true,
         'inline_footnote' => true,

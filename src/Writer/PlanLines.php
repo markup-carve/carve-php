@@ -9,6 +9,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\ImageLine;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Snippet\Syntax;
 
 /**
@@ -137,7 +138,7 @@ final class PlanLines
         if ($end - $at > 9 || ($mark !== 46 && $mark !== 41)) {
             return self::NO_ESCAPE;
         }
-        if ($this->code($end + 1) === 123) {
+        if ($this->code($end + 1) === Marks::LBRACE_CODE) {
             return $this->markerBlock($end + 1);
         }
 
@@ -146,7 +147,7 @@ final class PlanLines
 
     private function bullet(int $at): int
     {
-        if ($this->code($at + 1) === 123) {
+        if ($this->code($at + 1) === Marks::LBRACE_CODE) {
             return $this->markerBlock($at + 1);
         }
 
@@ -222,7 +223,7 @@ final class PlanLines
 
     private function bareDot(int $at): int
     {
-        if ($this->code($at + 1) === 123) {
+        if ($this->code($at + 1) === Marks::LBRACE_CODE) {
             return $this->markerBlock($at + 1);
         }
         if (!$this->hasContentBehind($at + 1)) {
@@ -289,8 +290,8 @@ final class PlanLines
 
     private function mayCloseRow(int $at): bool
     {
-        $brace = $this->code($at) === 32 && $this->code($at + 1) === 123 ? $at + 1 : $at;
-        $unit = $this->code($brace) === 123 ? $this->braceBlocksEnd($brace) : $at;
+        $brace = $this->code($at) === 32 && $this->code($at + 1) === Marks::LBRACE_CODE ? $at + 1 : $at;
+        $unit = $this->code($brace) === Marks::LBRACE_CODE ? $this->braceBlocksEnd($brace) : $at;
         if ($unit < 0) {
             return $unit === self::UNDECIDED;
         }
@@ -312,7 +313,7 @@ final class PlanLines
         $close = -1;
         $length = count($this->leaf->codes);
         while ($end < $length && $this->leaf->codes[$end] !== 10) {
-            if ($this->leaf->codes[$end] === 125) {
+            if ($this->leaf->codes[$end] === Marks::RBRACE_CODE) {
                 $close = $end;
             }
             $end++;
@@ -325,7 +326,7 @@ final class PlanLines
         }
         $text = $this->leaf->text($at, $end);
         $block = 0;
-        while (($text[$block] ?? '') === '{') {
+        while (($text[$block] ?? '') === Marks::LBRACE) {
             $next = AttributeParser::read($text, $block, strlen($text), new Attrs());
             if ($next < 0) {
                 return $block === 0 ? self::NO_ESCAPE : $at + $block;
@@ -409,7 +410,7 @@ final class PlanLines
     private function laterLine(int $at): int
     {
         $value = $this->code($at);
-        if ($value === 123) {
+        if ($value === Marks::LBRACE_CODE) {
             return self::NO_ESCAPE;
         }
         if ($this->place['inDescriptionList'] && $value === 58) {
@@ -438,7 +439,7 @@ final class PlanLines
             37 => $this->percent($at),
             32, 9 => self::UNDECIDED,
             91 => $this->bracketLine($at, $first),
-            123 => $this->braceLine($at, $first),
+            Marks::LBRACE_CODE => $this->braceLine($at, $first),
             94 => $this->caption($at, $first),
             default => $this->letterMarker($at),
         };
@@ -508,7 +509,7 @@ final class PlanLines
 
     private function attributeLine(int $at, bool $first): int
     {
-        if (self::bracedOpener($this->code($at + 1)) || !$this->lineEndsWith($at, 125)) {
+        if (self::bracedOpener($this->code($at + 1)) || !$this->lineEndsWith($at, Marks::RBRACE_CODE)) {
             return self::NO_ESCAPE;
         }
         if (!$first) {

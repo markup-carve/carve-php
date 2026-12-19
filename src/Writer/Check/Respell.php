@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * The respelling of a node that did not read back (C2-W-088, C2-W-125), a port of carve-js write-check.ts:
@@ -47,18 +48,7 @@ final class Respell
      *
      * @var array<string, true>
      */
-    private const PAIRED_MARKS = [
-        'emphasis' => true,
-        'strong' => true,
-        'underline' => true,
-        'strike' => true,
-        'highlight' => true,
-        'superscript' => true,
-        'subscript' => true,
-        'insert' => true,
-        'delete' => true,
-        'link' => true,
-    ];
+    private const PAIRED_MARKS = Marks::NODES + [NodeType::Link->value => true];
 
     /**
      * The step names of `RESPELL_STEPS`, in carve-js order. Steps that carve-js writes as an arrow keep a name here.
@@ -294,7 +284,7 @@ final class Respell
             return false;
         }
         $text = $this->c->w->spell->inlines($this->c->w, array_slice($es, $i), $this->c->flags);
-        if (($text[0] ?? '') !== '{' || AttributeParser::read($text, 0, strlen($text), new Attrs()) < 0) {
+        if (($text[0] ?? '') !== Marks::LBRACE || AttributeParser::read($text, 0, strlen($text), new Attrs()) < 0) {
             return false;
         }
 
@@ -696,10 +686,10 @@ final class Respell
     {
         $e = $es[$i] ?? null;
         $next = $es[$i + 1] ?? null;
-        if ($e === null || $next?->kind !== NodeType::Text || !str_starts_with($next->value ?? '', '}')) {
+        if ($e === null || $next?->kind !== NodeType::Text || !str_starts_with($next->value ?? '', Marks::RBRACE)) {
             return false;
         }
-        if (!str_contains(Compare::lastText($e)->value ?? '', '{')) {
+        if (!str_contains(Compare::lastText($e)->value ?? '', Marks::LBRACE)) {
             return false;
         }
 

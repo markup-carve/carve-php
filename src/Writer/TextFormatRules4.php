@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\UnicodeTables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -59,7 +60,7 @@ trait TextFormatRules4
         $lead = strspn($value, ' ');
         $last = $i === strlen($value) - 1;
 
-        return ($i === 2 && !$last) || ($value[$i + 1] ?? '') === '{' || self::bareMarkBehind($value, $i + 1, $ch)
+        return ($i === 2 && !$last) || ($value[$i + 1] ?? '') === Marks::LBRACE || self::bareMarkBehind($value, $i + 1, $ch)
             || ($lead > 0 && $last && ($value[$lead] ?? '') === $ch);
     }
 
@@ -69,7 +70,7 @@ trait TextFormatRules4
      */
     protected static function emptyBracedCloser(string $value, int $i, Context $c): bool
     {
-        return $i >= 2 && ($value[$i + 1] ?? '') === '}' && $value[$i - 1] === $value[$i] && $value[$i - 2] === '{'
+        return $i >= 2 && ($value[$i + 1] ?? '') === Marks::RBRACE && $value[$i - 1] === $value[$i] && $value[$i - 2] === Marks::LBRACE
             && ($c->escapedAt[$i - 2] ?? true) === false;
     }
 
@@ -78,7 +79,7 @@ trait TextFormatRules4
      */
     protected static function bracedOpenerMark(string $value, int $i, Context $c): bool
     {
-        return $i >= 1 && $value[$i - 1] === '{' && ($c->escapedAt[$i - 1] ?? true) === false;
+        return $i >= 1 && $value[$i - 1] === Marks::LBRACE && ($c->escapedAt[$i - 1] ?? true) === false;
     }
 
     /**
@@ -87,7 +88,7 @@ trait TextFormatRules4
     protected static function bareMarkBehind(string $value, int $from, string $mark): bool
     {
         for ($at = strpos($value, $mark, $from); $at !== false; $at = strpos($value, $mark, $at + 1)) {
-            if ($value[$at - 1] !== '{') {
+            if ($value[$at - 1] !== Marks::LBRACE) {
                 return true;
             }
         }
@@ -103,10 +104,10 @@ trait TextFormatRules4
         $n = strlen($value);
         $table = str_repeat('0', $n + 1);
         for ($i = $n - 1; $i >= 0; $i--) {
-            if ($value[$i] === '{' && ($value[$i + 1] ?? '') === $mark) {
-                $table[$i] = $table[substr($value, $i + 2, 2) === $mark . '}' ? $i + 4 : $i + 2];
+            if ($value[$i] === Marks::LBRACE && ($value[$i + 1] ?? '') === $mark) {
+                $table[$i] = $table[substr($value, $i + 2, 2) === $mark . Marks::RBRACE ? $i + 4 : $i + 2];
             } else {
-                $table[$i] = $value[$i] === $mark && ($value[$i + 1] ?? '') === '}' ? '1' : $table[$i + 1];
+                $table[$i] = $value[$i] === $mark && ($value[$i + 1] ?? '') === Marks::RBRACE ? '1' : $table[$i + 1];
             }
         }
 
@@ -132,9 +133,9 @@ trait TextFormatRules4
         if ($braced === null) {
             return false;
         }
-        if ($after === 0x7D && $bracedOpen !== []) {
+        if ($after === Marks::RBRACE_CODE && $bracedOpen !== []) {
             $from = array_pop($bracedOpen);
-            foreach (['*', '/'] as $mark) {
+            foreach (Marks::BARE as $mark) {
                 while ($open[$mark] !== [] && end($open[$mark]) > $from) {
                     array_pop($open[$mark]);
                 }
@@ -142,7 +143,7 @@ trait TextFormatRules4
 
             return true;
         }
-        if ($before === 0x7B && $braced($at)) {
+        if ($before === Marks::LBRACE_CODE && $braced($at)) {
             $bracedOpen[] = $at;
 
             return true;

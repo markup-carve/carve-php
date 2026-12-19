@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation as ReadonlySmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Inline\Scanner;
@@ -34,7 +35,7 @@ trait InlineRules1
      */
     public static function counts(array $nodes): array
     {
-        $counts = ['/' => 0, '*' => 0];
+        $counts = array_fill_keys(self::PAIRED, 0);
         self::count($nodes, $counts);
 
         return $counts;
@@ -50,15 +51,17 @@ trait InlineRules1
     {
         foreach ($nodes as $node) {
             if ($node instanceof ReadonlyText) {
-                if (strpbrk($node->value, '/*') !== false) {
-                    $counts['/'] += substr_count($node->value, '/');
-                    $counts['*'] += substr_count($node->value, '*');
+                if (strpbrk($node->value, Marks::BARE_MARKS) !== false) {
+                    foreach (self::PAIRED as $mark) {
+                        $counts[$mark] += substr_count($node->value, $mark);
+                    }
                 }
 
                 continue;
             }
             if ($node instanceof ReadonlySmartPunctuation) {
-                $counts['/'] += substr_count($node->source, '/');
+                $mark = self::PAIRED[NodeType::Emphasis->value];
+                $counts[$mark] += substr_count($node->source, $mark);
             } elseif (isset(self::PAIRED[$node->type()->value])) {
                 $counts[self::PAIRED[$node->type()->value]] += 2;
             }

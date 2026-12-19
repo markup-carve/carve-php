@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -212,7 +214,7 @@ trait RepairPlannerRules2
         $expanded[$path][$at] = true;
         // A line kind has its own column rule. The inline `#` kind is the one whose further runs can stand
         // inside another mark, and a text `[` outside a bracketed node reports the kind `[` (C2-W-088, C2-W-094).
-        if ($kind !== '#' && $kind !== '{#') {
+        if ($kind !== '#' && $kind !== Marks::EDITORIAL_OPEN) {
             if ($kind === '[' && BracketKind::expands($nodeRead, $tree, $path, $value, $at)) {
                 self::expandKindInLeaf($nodeRead, $tree, $texts, $leaf, $kind, $expanded, $done);
             }
@@ -226,8 +228,9 @@ trait RepairPlannerRules2
 
             return;
         }
-        $hashRound = $kind === '{#' && ($escapedHash[$leaf] ??= self::hasEscapedHash($nodeRead, $tree, $texts, $localEscapes));
-        foreach ($hashRound ? ['{#', '#'] : [$kind] as $roundKind) {
+        $hashRound = $kind === Marks::EDITORIAL_OPEN
+            && ($escapedHash[$leaf] ??= self::hasEscapedHash($nodeRead, $tree, $texts, $localEscapes));
+        foreach ($hashRound ? [Marks::EDITORIAL_OPEN, '#'] : [$kind] as $roundKind) {
             self::expandKindInLeaf($nodeRead, $tree, $texts, $leaf, $roundKind, $expanded, $done);
         }
     }
@@ -254,7 +257,7 @@ trait RepairPlannerRules2
             return;
         }
         $done[$leaf][$kind] = true;
-        $edges = $kind === '/' || $kind === '*' ? self::textEdges($nodeRead, $tree, $leaf) : [];
+        $edges = isset(Tables::BARE_DELIMITERS[$kind]) ? self::textEdges($nodeRead, $tree, $leaf) : [];
         foreach ($texts as $path) {
             $value = $nodeRead->string(self::nodeAt($tree, $path), 'value');
             if (!is_string($value)) {

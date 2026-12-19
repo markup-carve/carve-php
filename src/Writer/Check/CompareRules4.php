@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -290,7 +291,7 @@ trait CompareRules4
     {
         $value = $escape->node->value ?? '';
 
-        return ($value[$escape->at] ?? '') === '{' && $escape->at === strlen($value) - 1
+        return ($value[$escape->at] ?? '') === Marks::LBRACE && $escape->at === strlen($value) - 1
             && self::lastText($owner) === $escape->node && !isset(self::BRACKETED[$owner->type])
             && isset(self::CLOSING_MARKS[$owner->type]);
     }
@@ -366,7 +367,7 @@ trait CompareRules4
         $next = self::textAt($es, $i + 1);
         if (
             $next !== null && $a->field('attrs') !== null && !self::sameValue($e->field('attrs'), $a->field('attrs'))
-            && str_starts_with($next->value ?? '', '{')
+            && str_starts_with($next->value ?? '', Marks::LBRACE)
         ) {
             return $this->escapeAt($next, 0);
         }

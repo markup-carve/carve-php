@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\OutlineSink;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -63,8 +64,8 @@ trait TextContextRules3
             }
             // C2-I-060: the mark of a bare brace with no closer behind it is that opener's, and pairs with nothing. With
             // a node behind the text, the brace may take a backslash, which frees its mark.
-            $alone = $behind !== 0x7D && ($at > 1 || !$afterNode);
-            if ($alone && $at > 0 && $value[$at - 1] === '{' && !$this->bracedCloserFrom($value, $at + 2, $mark)) {
+            $alone = $behind !== Marks::RBRACE_CODE && ($at > 1 || !$afterNode);
+            if ($alone && $at > 0 && $value[$at - 1] === Marks::LBRACE && !$this->bracedCloserFrom($value, $at + 2, $mark)) {
                 continue;
             }
             $before = $at > 0 ? Chars::before($value, $at) : $edge;
@@ -72,7 +73,7 @@ trait TextContextRules3
             if (Chars::isWord($before) && Chars::isWord($after)) {
                 $blocked = $blocked || !$closes;
                 $between = true;
-            } elseif (!Chars::isSpace($before) && !Chars::isWord($after)) {
+            } elseif (Marks::canClose($before, $after)) {
                 $closes = true;
             }
         }
@@ -156,10 +157,10 @@ trait TextContextRules3
         ?Closure $braced = null,
         string $behind = '',
     ): array {
-        $paired = ['*' => [], '/' => []];
-        $open = ['*' => [], '/' => []];
-        $bracedOpen = ['*' => [], '/' => []];
-        $inner = ['*' => -1, '/' => -1];
+        $paired = array_fill_keys(Marks::BARE, []);
+        $open = $paired;
+        $bracedOpen = $paired;
+        $inner = array_fill_keys(Marks::BARE, -1);
         $bracket = -1;
         $n = strlen($text);
         $text .= $behind;
@@ -176,14 +177,14 @@ trait TextContextRules3
 
                 continue;
             }
-            if ($ch !== '*' && $ch !== '/') {
+            if (!isset(Tables::BARE_DELIMITERS[$ch])) {
                 continue;
             }
             // C2-I-047, C2-I-048: the flanking tests read code points, not the bytes of a UTF-8 sequence.
             $before = Chars::before($text, $at);
             $after = Chars::at($text, $at + 1);
             // C2-I-049: the mark a bare brace takes as a braced opener does not count for the run behind it.
-            $behindBraced = $braced !== null && $at > 1 && $text[$at - 1] === $ch && $text[$at - 2] === '{' && $braced($at - 1);
+            $behindBraced = $braced !== null && $at > 1 && $text[$at - 1] === $ch && $text[$at - 2] === Marks::LBRACE && $braced($at - 1);
             if (
                 Text::bracedToken($at, $before, $after, $braced, $bracedOpen[$ch], $open)
                 || ($at > 0 && $text[$at - 1] === $ch && !$behindBraced) || ($text[$at + 1] ?? '') === $ch
@@ -191,8 +192,8 @@ trait TextContextRules3
             ) {
                 continue;
             }
-            $canOpen = !Chars::isWord($before) && !Chars::isSpace($after);
-            $canClose = !Chars::isSpace($before) && !Chars::isWord($after);
+            $canOpen = Marks::canOpen($before, $after);
+            $canClose = Marks::canClose($before, $after);
             if (Chars::isWord($before) && Chars::isWord($after)) {
                 $inner[$ch] = $at;
             } elseif ($canClose && $open[$ch] !== []) {
@@ -238,7 +239,7 @@ trait TextContextRules3
             return;
         }
         $closes = !$this->opensOnly($node, $before);
-        foreach (['*', '/'] as $mark) {
+        foreach (Marks::BARE as $mark) {
             // C2-I-047: a held mark between two word characters closes nothing; C2-I-053: it keeps an outer span of
             // its mark from forming.
             [$held, $between, $blocked] = $this->heldMarks($node, $mark);
@@ -246,12 +247,12 @@ trait TextContextRules3
                 $inner[$mark] = $at;
             }
             $own = $closes && $before !== ord($mark)
-                && (($mark === '*' && $type === NodeType::Strong) || ($mark === '/' && $type === NodeType::Emphasis));
+                && (Marks::BARE[$type->value] ?? null) === $mark;
             if ($open[$mark] !== [] && ($held && ($before !== ord($mark) || $this->braceHolds($node, $mark)) || $own)) {
                 $from = array_pop($open[$mark]);
                 // C2-I-060: behind a text `{` the node's own opener is a braced one, which closes nothing; the read-back
                 // decides.
-                $paired[$mark][$from] = $from > $bracket && !($held && $blocked) && !($own && !$held && $before === 0x7B);
+                $paired[$mark][$from] = $from > $bracket && !($held && $blocked) && !($own && !$held && $before === Marks::LBRACE_CODE);
             }
         }
     }
@@ -420,7 +421,7 @@ trait TextContextRules3
             $c->siblings['types'],
             $c->siblings['nodes'],
             null,
-            in_array($c->siblings['next'], [0x2A, 0x2F], true) ? chr($c->siblings['next']) : '',
+            isset(Marks::BARE_CODES[$c->siblings['next']]) ? chr($c->siblings['next']) : '',
         );
         $local = [];
         foreach ($c->siblings['partners'] as $mark => $offsets) {
@@ -463,7 +464,7 @@ trait TextContextRules3
             return -1;
         }
         // Include and attribute lines are handled by anyLine(). No other block starts with a brace.
-        if ($ch === '{') {
+        if ($ch === Marks::LBRACE) {
             return -1;
         }
         // C2-W-121
@@ -557,7 +558,7 @@ trait TextContextRules3
      */
     private function belowAttributeLine(?string $before, string $line, Context $c): bool
     {
-        return $before !== null && str_starts_with($before, '{') && $this->firstLine($line, $c) >= 0;
+        return $before !== null && str_starts_with($before, Marks::LBRACE) && $this->firstLine($line, $c) >= 0;
     }
 
     /**
@@ -705,7 +706,7 @@ trait TextContextRules3
     private function braceHolds(Node $node, string $mark): bool
     {
         $type = $this->read->kind($node);
-        if (($type !== NodeType::Emphasis || $mark !== '/') && ($type !== NodeType::Strong || $mark !== '*')) {
+        if ((Marks::BARE[$type->value ?? ''] ?? null) !== $mark) {
             return true;
         }
 

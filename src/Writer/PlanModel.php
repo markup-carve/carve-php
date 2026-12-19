@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Writer\Check\Compare;
 
 /**
  * Builds the JavaScript planner's owned leaf units from the spellings recorded by this writer.
@@ -30,15 +32,6 @@ final class PlanModel
      */
     private const KINDS_EMPHASIS_STRONG = [NodeType::Emphasis, NodeType::Strong];
 
-    /**
-     * @var array<int, \MarkupCarve\Carve\Ast\NodeType>
-     */
-    private const CONTAINERS = [
-        NodeType::Emphasis, NodeType::Strong, NodeType::Underline, NodeType::Strike, NodeType::Highlight,
-        NodeType::Superscript, NodeType::Subscript, NodeType::Insert, NodeType::Delete,
-        NodeType::Span, NodeType::InlineFootnote, NodeType::Link, NodeType::InlineExtension,
-    ];
-
     private function __construct(private readonly State $w, private readonly PlanLeaf $leaf)
     {
     }
@@ -49,24 +42,7 @@ final class PlanModel
      */
     private static function directBraced(NodeRead $read, Node $node): bool
     {
-        return self::bracedMark($read->kind($node)) !== null && $read->childList($node) !== [];
-    }
-
-    /**
-     * The mark of a container written as `{x ... x}`.
-     */
-    private static function bracedMark(?NodeType $type): ?string
-    {
-        return match ($type) {
-            NodeType::Underline => '_',
-            NodeType::Strike => '~',
-            NodeType::Highlight => '=',
-            NodeType::Superscript => '^',
-            NodeType::Subscript => ',',
-            NodeType::Insert => '+',
-            NodeType::Delete => '-',
-            default => null,
-        };
+        return isset(Marks::BRACED_ONLY[$read->kind($node)->value ?? '']) && $read->childList($node) !== [];
     }
 
     /**
@@ -422,27 +398,27 @@ final class PlanModel
         NodeType $type,
     ): bool {
         $children = $this->w->read->children($node);
-        $mark = self::bracedMark($type);
+        $mark = Marks::BRACED_ONLY[$type->value] ?? null;
         if ($mark !== null && $children !== null && $children !== []) {
-            $this->leaf->pushString('{' . $mark, PlanLeaf::OPEN, $path, $type);
+            $this->leaf->pushString(Marks::LBRACE . $mark, PlanLeaf::OPEN, $path, $type);
             $this->inlines($children, $path . '/children', $flags);
-            $this->leaf->pushString($mark . '}', PlanLeaf::CLOSE, $path, $type);
+            $this->leaf->pushString($mark . Marks::RBRACE, PlanLeaf::CLOSE, $path, $type);
             $block = BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0], $this->w->read);
             $this->leaf->pushString($block, PlanLeaf::ATOM, $path, $type);
 
             return true;
         }
-        if (($type === NodeType::Emphasis || $type === NodeType::Strong) && $children !== null && $children !== []) {
+        if (isset(Marks::BARE[$type->value]) && $children !== null && $children !== []) {
             $braced = $this->w->planForms[$path] ?? null;
             if ($braced === null) {
                 $this->leaf->undecide('model');
 
                 return true;
             }
-            $mark = $type === NodeType::Emphasis ? '/' : '*';
-            $this->leaf->pushString($braced ? '{' . $mark : $mark, PlanLeaf::OPEN, $path, $type);
+            $mark = Marks::BARE[$type->value];
+            $this->leaf->pushString($braced ? Marks::LBRACE . $mark : $mark, PlanLeaf::OPEN, $path, $type);
             $this->inlines($children, $path . '/children', $flags | ($type === NodeType::Emphasis ? 2 : 4));
-            $this->leaf->pushString($braced ? $mark . '}' : $mark, PlanLeaf::CLOSE, $path, $type);
+            $this->leaf->pushString($braced ? $mark . Marks::RBRACE : $mark, PlanLeaf::CLOSE, $path, $type);
             $block = BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0], $this->w->read);
             $this->leaf->pushString($block, PlanLeaf::ATOM, $path, $type);
 
@@ -560,7 +536,7 @@ final class PlanModel
         ?NodeType $type,
     ): bool {
         $children = $this->w->read->childList($node);
-        if ($type !== null && in_array($type, self::CONTAINERS, true) && $children !== []) {
+        if ($type !== null && isset(Compare::CLOSING_MARKS[$type->value]) && $children !== []) {
             $innerPath = $path . '/children';
             $inner = $this->w->planContents[$innerPath] ?? null;
             $pos = $inner === null ? false : strpos($part, $inner);

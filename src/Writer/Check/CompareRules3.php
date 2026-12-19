@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterTables;
 
 /**
@@ -192,7 +193,8 @@ trait CompareRules3
 
     private static function isBraceLine(?Node $node): bool
     {
-        return $node?->kind === NodeType::Text && str_starts_with($node->value ?? '', '{') && str_ends_with($node->value ?? '', '}');
+        return $node?->kind === NodeType::Text && str_starts_with($node->value ?? '', Marks::LBRACE)
+            && str_ends_with($node->value ?? '', Marks::RBRACE);
     }
 
     /**
@@ -541,7 +543,7 @@ trait CompareRules3
         }
         $value = $text->value ?? '';
         $closer = self::CLOSING_MARKS[$owner->type] ?? '';
-        for ($at = strrpos($value, '{'); $at !== false;) {
+        for ($at = strrpos($value, Marks::LBRACE); $at !== false;) {
             $next = $at + 1 < strlen($value) ? $value[$at + 1] : $closer;
             if ($next !== '' && isset(WriterTables::BRACED_NODES[$next]) && !$this->isEscaped($text, $at)) {
                 return $this->escapeAt($text, $at);
@@ -549,7 +551,7 @@ trait CompareRules3
             if ($at === 0) {
                 break;
             }
-            $at = strrpos(substr($value, 0, $at), '{');
+            $at = strrpos(substr($value, 0, $at), Marks::LBRACE);
         }
 
         return false;

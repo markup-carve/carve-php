@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+
 /**
  * The opener stack of one delimiter pairing pass over a leaf's tokens.
  *
- * @phpstan-type Entry array{token: int, cls: int, below: int, slash: int, star: int}
+ * @phpstan-type Entry array{token: int, cls: int, below: int, between: array<int, int>}
  *
  * @internal
  */
@@ -25,9 +27,10 @@ final class PlanPairStack
 
     private int $floor = -1;
 
-    private int $lastSlash = -1;
-
-    private int $lastStar = -1;
+    /**
+     * @var array<int, int> Last word-internal occurrence by delimiter class.
+     */
+    private array $between = [];
 
     private int $live = 0;
 
@@ -74,8 +77,7 @@ final class PlanPairStack
             'token' => $token,
             'cls' => $cls,
             'below' => $below,
-            'slash' => $this->lastSlash,
-            'star' => $this->lastStar,
+            'between' => $this->between,
         ];
         $this->live++;
         $this->peak = max($this->peak, $this->live);
@@ -169,17 +171,12 @@ final class PlanPairStack
     private function bareDelimiter(int $token): void
     {
         $t = $this->tokens[$token];
-        $slash = $t->mark === strpos(PlanPairs::MARKS, '/');
-        $cls = $slash ? PlanPairs::BARE_CLASS : PlanPairs::BARE_CLASS + 1;
+        $cls = Marks::BARE_CLASS[$t->mark];
         $top = $this->top[$cls];
         if (($t->flags & PlanPairs::BETWEEN_WORDS) !== 0) {
-            if ($slash) {
-                $this->lastSlash = $token;
-            } else {
-                $this->lastStar = $token;
-            }
+            $this->between[$cls] = $token;
         } elseif (($t->flags & PlanPairs::CAN_CLOSE) !== 0 && $top > $this->floor) {
-            $this->closeBare($top, $token, $slash ? $this->lastSlash : $this->lastStar);
+            $this->closeBare($top, $token, $this->between[$cls] ?? -1);
         } elseif (($t->flags & PlanPairs::CAN_OPEN) !== 0 && $this->live < PlanPairs::DEPTH_CAP) {
             $this->top[$cls] = $this->push($token, $cls, $top);
         }
@@ -204,8 +201,7 @@ final class PlanPairStack
             return;
         }
         $entry = $this->entries[$top];
-        $this->lastSlash = $entry['slash'];
-        $this->lastStar = $entry['star'];
+        $this->between = $entry['between'];
         if ($this->tokens[$entry['token']]->end !== $t->start) {
             $this->closeEntry($top, $token);
 
@@ -226,8 +222,7 @@ final class PlanPairStack
             return;
         }
         $this->floor = $this->push($token, PlanPairs::BARRIER, $this->floor);
-        $this->lastSlash = -1;
-        $this->lastStar = -1;
+        $this->between = [];
     }
 
     private function leave(): void
@@ -239,8 +234,7 @@ final class PlanPairStack
         $this->removeAbove($at);
         $entry = $this->entries[$at];
         $this->floor = $entry['below'];
-        $this->lastSlash = $entry['slash'];
-        $this->lastStar = $entry['star'];
+        $this->between = $entry['between'];
         $this->live--;
         $this->pop();
     }

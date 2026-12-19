@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * Opener positions in writer comparisons.
@@ -47,7 +48,7 @@ trait CompareSessionOpeners
         $text = $children[$index] ?? null;
         $value = $text instanceof ReadonlyText ? $this->read->value($text) : '';
 
-        return $index === count($children) - 1 && $offset === strlen($value) - 1 && $value[$offset] === '{';
+        return $index === count($children) - 1 && $offset === strlen($value) - 1 && $value[$offset] === Marks::LBRACE;
     }
 
     /**

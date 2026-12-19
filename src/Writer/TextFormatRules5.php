@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\TableBuilder;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * @internal
@@ -474,7 +475,7 @@ trait TextFormatRules5
                 $line .= $value;
             } elseif ($type === NodeType::SoftBreak || $type === NodeType::HardBreak) {
                 $text = rtrim($line, " \t");
-                if ($text === '' || $text[0] !== '{' || !LineShapes::attributeLine($text, 0, strlen($text), new Attrs())) {
+                if ($text === '' || $text[0] !== Marks::LBRACE || !LineShapes::attributeLine($text, 0, strlen($text), new Attrs())) {
                     return false;
                 }
                 $lines++;

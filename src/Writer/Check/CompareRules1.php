@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * @internal
@@ -417,7 +418,7 @@ trait CompareRules1
         // inline node takes its own escape; a later brace line is left to the brace repairs (CC-3339).
         if ($this->c->stageB && $owner->kind === NodeType::Paragraph && $nodes === $owner->children() && $this->c->escapes !== []) {
             $last = $this->c->last();
-            if ($from === 0 || (($last->node->value ?? '')[$last->at] ?? '') !== '{') {
+            if ($from === 0 || (($last->node->value ?? '')[$last->at] ?? '') !== Marks::LBRACE) {
                 Check::add($this->c->constructs, $last);
             }
         }
@@ -464,7 +465,7 @@ trait CompareRules1
             $node = $nodes[$at];
             if ($node->isBreak()) {
                 $text = rtrim($line, " \t");
-                if (($text[0] ?? '') !== '{' || !self::isAttributeBlock($text)) {
+                if (($text[0] ?? '') !== Marks::LBRACE || !self::isAttributeBlock($text)) {
                     return false;
                 }
                 $line = '';
@@ -547,7 +548,7 @@ trait CompareRules1
         ) {
             return true;
         }
-        $brace = strrpos($value, '{');
+        $brace = strrpos($value, Marks::LBRACE);
 
         return $braces && $brace !== false && $this->escapeAt($text, $brace);
     }

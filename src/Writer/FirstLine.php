@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * C2-W-092: the first line of a paragraph that goes on is tested for every block opener, as a one-line paragraph is.
@@ -52,7 +53,7 @@ final class FirstLine
         // C2-W-092: a first line that starts with text is tested as it is written (Text::firstLine), and only an
         // attribute or include line starts with a brace, which the text writer tests too. A snippet definition
         // (C2-B-236) is the one brace line the text writer leaves, so it is tested here.
-        if (!$lines || (!str_starts_with($text, '{$') && ($textFirst || $text[0] === '{'))) {
+        if (!$lines || (!str_starts_with($text, '{$') && ($textFirst || $text[0] === Marks::LBRACE))) {
             return $text;
         }
 

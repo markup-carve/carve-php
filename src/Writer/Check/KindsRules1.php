@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterTables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -169,12 +171,12 @@ trait KindsRules1
             return 'L' . self::lineShape($value);
         }
         $ch = $value[$at] ?? '';
-        if ($ch === '{' && $at + 1 < strlen($value) && isset(WriterTables::BRACED_NODES[$value[$at + 1]])) {
-            return '{' . $value[$at + 1];
+        if ($ch === Marks::LBRACE && $at + 1 < strlen($value) && isset(WriterTables::BRACED_NODES[$value[$at + 1]])) {
+            return Marks::LBRACE . $value[$at + 1];
         }
         // C2-W-088: a brace that ends its text reads as a braced opener with the mark of the markup behind it.
-        if ($ch === '{') {
-            return $at + 1 < strlen($value) ? '{' : '{' . (self::markBehind($block, $index) ?? '');
+        if ($ch === Marks::LBRACE) {
+            return $at + 1 < strlen($value) ? Marks::LBRACE : Marks::LBRACE . (self::markBehind($block, $index) ?? '');
         }
         if (
             $ch === '-' && (self::hyphenRun($block, $index, $at)[0] > 0 || ($at === 0 && self::isDash($block->leaves[$index - 1] ?? null))
@@ -346,14 +348,14 @@ trait KindsRules1
         if ($ch === '') {
             return [];
         }
-        $delimiter = $ch === '/' || $ch === '*';
+        $delimiter = isset(Tables::BARE_DELIMITERS[$ch]);
         for ($at = strpos($value, $ch); $at !== false; $at = strpos($value, $ch, $at + 1)) {
             if (strlen($key) === 2 && ($at + 1 < strlen($value) ? $value[$at + 1] : self::markBehind($block, $index)) !== $key[1]) {
                 continue;
             }
             $opens = $delimiter
                 ? self::canOpen($block, $index, $at)
-                : (strlen($key) > 1 && $ch === '{' ? true : ($at === 0 || $value[$at - 1] !== $ch));
+                : (strlen($key) > 1 && $ch === Marks::LBRACE ? true : ($at === 0 || $value[$at - 1] !== $ch));
             if ($opens) {
                 $offsets[] = $at;
             }
@@ -393,7 +395,7 @@ trait KindsRules1
             return false;
         }
 
-        return !Chars::isWord($before) && $after !== -1 && !Chars::isSpace($after);
+        return Marks::canOpen($before, $after);
     }
 
     /**
@@ -494,7 +496,7 @@ trait KindsRules1
                 continue;
             }
             $candidates[] = $escape;
-            $anyBrace = $anyBrace || (($escape->node->value ?? '')[$escape->at] ?? '') === '{';
+            $anyBrace = $anyBrace || (($escape->node->value ?? '')[$escape->at] ?? '') === Marks::LBRACE;
         }
         $braces = $anyBrace ? $this->braceContext($group, $starts) : null;
         $reported = array_values(array_filter(
@@ -530,7 +532,7 @@ trait KindsRules1
     private function addKinds(array $kinds): void
     {
         foreach ($kinds as [$block, $key]) {
-            if (str_starts_with($key, '{')) {
+            if (str_starts_with($key, Marks::LBRACE)) {
                 $this->c->w->shared->reportedBraceKinds[$key] = true;
             }
             foreach ($block->leaves as $index => $leaf) {
@@ -557,7 +559,7 @@ trait KindsRules1
         $index = $block->places[spl_object_id($node)] ?? -1;
         $inline = self::commentKind($braces, $node, $at) ?? self::kindKey($block, $index, $at, false);
         $line = isset($this->c->lineEscapes[spl_object_id($node)][$at])
-            || ($at === 0 && ($block->leaves[$index]->lineStart ?? false) && $inline === '{');
+            || ($at === 0 && ($block->leaves[$index]->lineStart ?? false) && $inline === Marks::LBRACE);
 
         return $line ? self::kindKey($block, $index, $at, true) : $inline;
     }

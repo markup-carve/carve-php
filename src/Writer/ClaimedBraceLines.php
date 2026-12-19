@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * C2-W-088, C2-W-125 (carve#7961): the bare read takes the leading lines of a paragraph as attribute lines of the
@@ -108,7 +109,7 @@ final class ClaimedBraceLines
     {
         $start = true;
         foreach ($children as $i => $child) {
-            if ($start && $child instanceof ReadonlyText && str_starts_with($this->read->value($child), '{')) {
+            if ($start && $child instanceof ReadonlyText && str_starts_with($this->read->value($child), Marks::LBRACE)) {
                 $this->openers[$path . '/children/' . $i][0] = true;
             }
             $start = $this->isBreak($child);
@@ -158,7 +159,7 @@ final class ClaimedBraceLines
     {
         $text = rtrim($line, " \t");
 
-        return $first instanceof ReadonlyText && str_starts_with($text, '{')
+        return $first instanceof ReadonlyText && str_starts_with($text, Marks::LBRACE)
             && LineShapes::attributeLine($text, 0, strlen($text), new Attrs());
     }
 

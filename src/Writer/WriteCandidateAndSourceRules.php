@@ -26,6 +26,7 @@ use MarkupCarve\Carve\Ast\Node\Underline;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -282,7 +283,7 @@ trait WriteCandidateAndSourceRules
     private function pairMarkFacts(Node $node): array
     {
         if ($node instanceof ReadonlyText) {
-            return [false, strpbrk($node->value, '/*{') !== false];
+            return [false, strpbrk($node->value, Marks::BARE_MARKS . '{') !== false];
         }
         $paired = isset(self::PAIRED_CLOSERS[$node->type()->value]);
         $marked = false;
@@ -324,7 +325,7 @@ trait WriteCandidateAndSourceRules
         if (isset(self::BRACED_CLOSERS[$name])) {
             $closers .= self::BRACED_CLOSERS[$name];
         } elseif (isset(self::PAIRED_CLOSERS[$name])) {
-            $closers .= '/*';
+            $closers .= Marks::BARE_MARKS;
         }
         /** @var array<int, \MarkupCarve\Carve\Ast\Node> $children */
         $children = $this->nodeRead->childList($node);
@@ -342,7 +343,7 @@ trait WriteCandidateAndSourceRules
      */
     private function bracedCloserInText(string $value, string $closers): bool
     {
-        for ($at = strpos($value, '{'); $at !== false; $at = strpos($value, '{', $at + 1)) {
+        for ($at = strpos($value, Marks::LBRACE); $at !== false; $at = strpos($value, Marks::LBRACE, $at + 1)) {
             if ($at + 1 < strlen($value) && str_contains($closers, $value[$at + 1])) {
                 return true;
             }
@@ -391,7 +392,7 @@ trait WriteCandidateAndSourceRules
         foreach ($children as $child) {
             // A brace before a pair can change the pair's first form in the Stage B comparison.
             if (
-                $previous instanceof ReadonlyText && str_ends_with($previous->value, '{')
+                $previous instanceof ReadonlyText && str_ends_with($previous->value, Marks::LBRACE)
                 && ($child instanceof Emphasis || $child instanceof Strong)
             ) {
                 return true;

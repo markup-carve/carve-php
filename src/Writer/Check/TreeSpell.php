@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Writer\Context;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\RepairTrace;
@@ -218,7 +219,7 @@ final class TreeSpell implements Spell
         foreach ([self::IN_EMPHASIS => 'emphasis', self::IN_STRONG => 'strong'] as $flag => $type) {
             if (($flags & $flag) !== 0) {
                 $c->open[$type] = 1;
-                $c->marks .= $type === 'strong' ? '*' : '/';
+                $c->marks .= Marks::BARE[$type];
             }
         }
         $c->writerState = $state;
@@ -367,9 +368,9 @@ final class TreeSpell implements Spell
                 if ($char === $cursor[2]) {
                     $cursor[2] = '';
                 }
-            } elseif ($char === '{') {
+            } elseif ($char === Marks::LBRACE) {
                 $cursor[1] = true;
-            } elseif ($char === '}') {
+            } elseif ($char === Marks::RBRACE) {
                 $cursor[1] = false;
             } elseif ($cursor[1] && ($char === '"' || $char === "'")) {
                 $cursor[2] = $char;

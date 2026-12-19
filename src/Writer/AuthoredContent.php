@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * Whitespace in the source-backed leaf content of the writer's authored fallback (C2-W-088, carve-js
@@ -43,7 +44,7 @@ final class AuthoredContent
             fn (array $m): string => strlen($m[1]) % 2 === 0 ? $m[1] . "\n" : $m[1] . " \n",
             $text,
         );
-        if (!str_contains($trimmed, '{%') || !str_contains($trimmed, "\n")) {
+        if (!str_contains($trimmed, Marks::COMMENT_OPEN) || !str_contains($trimmed, "\n")) {
             return (string)preg_replace('/\n[ \t]+/', "\n", $trimmed);
         }
         $children = $this->nodeRead->childList($leaf);

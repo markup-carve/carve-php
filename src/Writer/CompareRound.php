@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * Compare inline lists in source order. A read-back construct may hide later nodes; stepping
@@ -28,7 +29,7 @@ final class CompareRound
      *
      * @var string
      */
-    private const BRACED_MARKS = '*+,-/=^_~';
+    private const BRACED_MARKS = Marks::MARKS;
 
     /**
      * @var array<string, array<int, true>>
@@ -299,7 +300,7 @@ final class CompareRound
             $at = $path . '/children/' . $index;
             if ($child instanceof ReadonlyText) {
                 $value = $this->read->value($child);
-                if ($bracedOnly && !($value !== '' && $value[0] === '{' && Text::isPunct($value[1] ?? 'a'))) {
+                if ($bracedOnly && !($value !== '' && $value[0] === Marks::LBRACE && Text::isPunct($value[1] ?? 'a'))) {
                     return;
                 }
                 $this->ask($at, 0);
@@ -348,7 +349,7 @@ final class CompareRound
         $first = $this->read->childList($node)[0] ?? null;
         $parsed = $other instanceof ReadonlyText ? $this->read->value($other) : '';
         $firstValue = $first instanceof ReadonlyText ? $this->read->string($first, 'value') : null;
-        if ($firstValue === null || ($parsed[$aj] ?? '') !== '{') {
+        if ($firstValue === null || ($parsed[$aj] ?? '') !== Marks::LBRACE) {
             return false;
         }
         if (AttributeParser::read($parsed, $aj, strlen($parsed), new Attrs()) < 0) {
