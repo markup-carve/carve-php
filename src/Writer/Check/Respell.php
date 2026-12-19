@@ -281,7 +281,7 @@ final class Respell
         }
         $value = $first->value ?? '';
         $equals = strspn($value, Tables::ATTR_KEY_REST);
-        if (($value[$equals] ?? '') !== '=') {
+        if (($value[$equals] ?? '') !== Marks::ATTRIBUTE_SEPARATOR) {
             return false;
         }
         $text = $this->c->w->spell->inlines($this->c->w, array_slice($es, $i), $this->c->flags);
@@ -568,7 +568,7 @@ final class Respell
             return false;
         }
         $value = $text->value ?? '';
-        if (str_ends_with($value, '-') || str_ends_with($value, '_')) {
+        if ($value !== '' && str_contains(Atom::EXTENSION_TRIM, $value[-1])) {
             return false;
         }
         $start = strlen($value);
@@ -577,7 +577,7 @@ final class Respell
         }
         // C2-I-094: the name starts with a letter or `_`.
         $valueLength = strlen($value);
-        while ($start < $valueLength && ($value[$start] === '-' || ctype_digit($value[$start]))) {
+        while ($start < $valueLength && !str_contains(Tables::SIGIL_INLINE_EXTENSION_FIRST, $value[$start])) {
             $start++;
         }
 

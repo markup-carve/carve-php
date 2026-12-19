@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
@@ -184,7 +185,8 @@ trait CompareRules2
         $source = $a->string('source') ?? '';
 
         // The second hyphen, also of the braced en dash `{--}` (C2-I-043).
-        return str_starts_with($source, '{-') ? 2 : (str_starts_with($source, '-') ? 1 : 0);
+        return str_starts_with($source, Marks::LBRACE . Atom::HYPHEN) ? 2
+            : (str_starts_with($source, Atom::HYPHEN) ? 1 : 0);
     }
 
     /**

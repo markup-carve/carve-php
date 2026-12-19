@@ -584,7 +584,7 @@ trait WriteGroupPasses
         $blank = strspn($parsed, "\n");
         // A byte-order mark is skipped only at the start of the source (C2-B-165).
         if (
-            $blank === 0 || strlen($parsed) - $blank !== strlen($source) || ($source[0] ?? '-') === '-'
+            $blank === 0 || strlen($parsed) - $blank !== strlen($source) || ($source[0] ?? Atom::HYPHEN) === Atom::HYPHEN
             || str_starts_with($source, "\u{FEFF}")
         ) {
             return false;

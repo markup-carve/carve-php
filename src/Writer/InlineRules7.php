@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
@@ -107,7 +108,7 @@ trait InlineRules7
             }
             if (
                 !in_array($type, self::KINDS_TEXT_SOFT_BREAK_AND_3, true)
-                || $this->read->has($node, 'attrs') || $this->read->textHolds($node, '}', 'children')
+                || $this->read->has($node, 'attrs') || $this->read->textHolds($node, Marks::RBRACE, 'children')
                 || $this->mayWriteBrace($this->read->childList($node))
             ) {
                 return true;
@@ -124,8 +125,8 @@ trait InlineRules7
      */
     private static function blankLabel(string $value, int $at, bool $last): bool
     {
-        $end = strcspn($value, ']%', $at) + $at;
-        if (($value[$end] ?? '') === '%' || ($end === strlen($value) && !$last)) {
+        $end = strcspn($value, Atom::CLOSE . Shape::PERCENT, $at) + $at;
+        if (($value[$end] ?? '') === Shape::PERCENT || ($end === strlen($value) && !$last)) {
             return false;
         }
 

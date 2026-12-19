@@ -708,12 +708,12 @@ final class PlanResolver
             return;
         }
         $next = $this->code($at + 1);
-        if ($next === 61 && ($this->leaf->kinds[$at + 1] ?? null) === PlanLeaf::TEXT) {
+        if ($next === Atom::EQUALS_CODE && ($this->leaf->kinds[$at + 1] ?? null) === PlanLeaf::TEXT) {
             $this->escaped[$at] = 1;
 
             return;
         }
-        if ($next === 61) {
+        if ($next === Atom::EQUALS_CODE) {
             $this->leaf->undecide('angle');
 
             return;

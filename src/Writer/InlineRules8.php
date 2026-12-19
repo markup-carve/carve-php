@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -71,7 +72,7 @@ trait InlineRules8
             $end = strlen($line);
             if (
                 LineShapes::isThematic($line, 0, $end)
-                || (str_starts_with($line, '|') && TableBuilder::split($line, 0, $end) !== null)
+                || (str_starts_with($line, Shape::PIPE) && TableBuilder::split($line, 0, $end) !== null)
             ) {
                 $lines[$i] = '\\' . $line;
             }
@@ -114,8 +115,8 @@ trait InlineRules8
     private static function cellPipes(string $text): string
     {
         return (string)preg_replace_callback(
-            '/(\\\\*)\|/',
-            static fn (array $m): string => $m[1] . (strlen($m[1]) % 2 === 0 ? '\\|' : '|'),
+            '/(\\\\*)' . Shape::PIPE_PATTERN . '/',
+            static fn (array $m): string => $m[1] . (strlen($m[1]) % 2 === 0 ? Atom::ESCAPE . Shape::PIPE : Shape::PIPE),
             $text,
         );
     }
@@ -222,7 +223,7 @@ trait InlineRules8
     private static function labelText(string $key, Context $c, bool $pipes = true): string
     {
         if ($pipes && $c->inCell) {
-            $key = str_replace('|', '\\|', $key);
+            $key = str_replace(Shape::PIPE, Atom::ESCAPE . Shape::PIPE, $key);
         }
 
         return self::definitionLabel($key);
@@ -271,9 +272,9 @@ trait InlineRules8
         for ($i = 0; $i < $n; $i++) {
             $ch = $value[$i];
             $next = $value[$i + 1] ?? ')';
-            $cellPipe = $pipes && $ch === '|';
+            $cellPipe = $pipes && $ch === Shape::PIPE;
             $escapedBackslash = $ch === Atom::ESCAPE && (str_contains(Atom::TAIL
-                . Atom::TAIL_END . Atom::ESCAPE, $next) || ($pipes && $next === '|'));
+                . Atom::TAIL_END . Atom::ESCAPE, $next) || ($pipes && $next === Shape::PIPE));
             if (isset($unmatched[$i]) || $escapedBackslash || $cellPipe) {
                 $out .= '\\';
             }
@@ -413,7 +414,7 @@ trait InlineRules8
         }
         $break = strpos($spelling, "\n");
         $firstLine = $break === false ? $spelling : substr($spelling, 0, $break);
-        if ($c->lineStart && strspn($firstLine, Atom::TICK) >= 3 && $this->w->text->opensBlock($firstLine, $c, true)) {
+        if ($c->lineStart && strspn($firstLine, Shape::TICK) >= Shape::CODE_MIN && $this->w->text->opensBlock($firstLine, $c, true)) {
             $this->w->lose($path, $kind, 'value');
         }
         if ($value === '') {
@@ -476,7 +477,7 @@ trait InlineRules8
         $last = count($lines) - 1;
         foreach ($lines as $at => $line) {
             $unsafe = false;
-            if (str_starts_with(ltrim($line, " \t"), '%%')) {
+            if (str_starts_with(ltrim($line, " \t"), Shape::LINE_COMMENT)) {
                 $this->w->lose($path, $kind, 'value');
                 $unsafe = true;
             } elseif ($this->mayInterruptOrdered($line, $c)) {
@@ -544,10 +545,10 @@ trait InlineRules8
     {
         return $separator === ' '
             && preg_match('/[ \t\r]$/', $before) !== 1
-            && !str_starts_with(ltrim($after, " \t"), '%%')
+            && !str_starts_with(ltrim($after, " \t"), Shape::LINE_COMMENT)
             && preg_match('/^[ \t]{4}/', $after) !== 1
             && !$this->isInterruptingOrderedMarkerLine($after . $run)
-            && preg_match('/^[ \t]*[-*][ \t]+/', $after) !== 1;
+            && preg_match('/^[ \t]*[' . Shape::BULLET_CLASS . '][ \t]+/', $after) !== 1;
     }
 
     private function spellableFinalSpanLine(string $line, Context $c): bool
@@ -556,7 +557,7 @@ trait InlineRules8
         if (str_starts_with($line, ' ')) {
             return false;
         }
-        if (!$c->lineAfterSpanEnds && str_starts_with(ltrim($line, " \t"), '|')) {
+        if (!$c->lineAfterSpanEnds && str_starts_with(ltrim($line, " \t"), Shape::PIPE)) {
             return false;
         }
         $emittedLine = $line . $c->lineAfterSpan;
@@ -603,28 +604,34 @@ trait InlineRules8
         if (!$this->w->lostAt($path . '/' . $at . '/' . $field)) {
             return;
         }
-        if (!self::nameTakesWhole($this->read->str($node, $field), $this->read->value($following))) {
+        $whole = $this->read->str($node, $field) . $this->read->value($following);
+        if ($whole === '' || self::nameEnd($whole) !== strlen($whole)) {
             $this->w->lose($path . '/' . ($at + 1), 'text', 'value');
         }
     }
 
     /**
-     * C2-I-092: whether the name read from `$name` and the text glued behind it ends exactly at the end of the text.
+     * C2-I-092: end of a tag or mention after joining its name to the following text.
      */
-    private static function nameTakesWhole(string $name, string $value): bool
+    private static function nameEnd(string $text): int
     {
-        $t = $name . $value;
-        $n = strlen($t);
-        $j = 0;
-        while (($k = strspn($t, Tables::SIGIL_MENTION_CHARS, $j)) > 0) {
-            $j += $k;
-            if ($j + 1 >= $n || $t[$j] !== Atom::JOINER || strspn($t[$j + 1], Tables::SIGIL_MENTION_CHARS) === 0) {
+        $length = strlen($text);
+        $end = 0;
+        while (($run = strspn($text, Tables::SIGIL_MENTION_CHARS, $end)) > 0) {
+            $end += $run;
+            if (
+                $end + 1 >= $length || $text[$end] !== Atom::JOINER
+                || !str_contains(Tables::SIGIL_MENTION_CHARS, $text[$end + 1])
+            ) {
                 break;
             }
-            $j++;
+            $end++;
+        }
+        while ($end > 0 && str_contains(Atom::NAME_TRIM, $text[$end - 1])) {
+            $end--;
         }
 
-        return $n > 0 && $j === $n && $t[$n - 1] !== '-' && $t[$n - 1] !== '.';
+        return $end;
     }
 
     /**

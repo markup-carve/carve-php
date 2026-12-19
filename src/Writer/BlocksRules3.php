@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\OutlineSink;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
@@ -131,7 +132,7 @@ trait BlocksRules3
         if (
             $emptyText && ($this->blockDepth === 1 || ($this->looseListItemDepth > 0
             && $this->unspellableListLeadDepth === 0
-            && !str_contains($prefix, '>') && !str_ends_with($path, '/children/0')))
+            && !str_contains($prefix, Shape::QUOTE) && !str_ends_with($path, '/children/0')))
         ) {
             $this->w->lose($path . '/children/0', 'text', null);
         }
@@ -158,7 +159,7 @@ trait BlocksRules3
         if ($mark === '') {
             $idAbove = $this->w->read->hasId($node);
             // C2-B-190: a quote mark cannot open another container at the cap, even inside a list or another host.
-            if ($c->owner === 'quote' && str_starts_with($text, '>') && $c->atBlockCap()) {
+            if ($c->owner === 'quote' && str_starts_with($text, Shape::QUOTE) && $c->atBlockCap()) {
                 $protected = $text;
             } else {
                 $traceFree = $this->w->repairTrace === null;
@@ -243,7 +244,7 @@ trait BlocksRules3
         }
         // C2-W-092: a caret opens a caption line only with a following gap.
         // Its other continuations cannot change the paragraph's block kind.
-        if ($text[0] === '^' && !in_array($text[1] ?? '', [' ', "\t", ''], true)) {
+        if ($text[0] === Shape::CAPTION && !in_array($text[1] ?? '', [' ', "\t", ''], true)) {
             return $text;
         }
         if (self::definitionOutOfPlace($text, $path, $idAbove)) {
@@ -381,10 +382,10 @@ trait BlocksRules3
      */
     private static function bothColons(string $candidate, array $children, string $head, bool $referenceLead, array $nested): ?string
     {
-        if (!str_starts_with($candidate, '\\::')) {
+        if (!str_starts_with($candidate, Atom::ESCAPE . Shape::TERM)) {
             return null;
         }
-        $both = '\\:\\:' . substr($candidate, 3);
+        $both = str_repeat(Atom::ESCAPE . Shape::COLON, Shape::TERM_LENGTH) . substr($candidate, 1 + Shape::TERM_LENGTH);
 
         return self::readsAsParagraph($head . $both, $children, $referenceLead, $nested) ? $both : null;
     }
@@ -478,7 +479,7 @@ trait BlocksRules3
             $context->containerMemo = [];
         }
         $at = strspn($line, " \t");
-        if ($at === strlen($line) || ($line[$at] !== '>' && Markers::quickReject($line, $at, strlen($line)))) {
+        if ($at === strlen($line) || ($line[$at] !== Shape::QUOTE && Markers::quickReject($line, $at, strlen($line)))) {
             if ($context !== null) {
                 $context->containerMemo[$line] = [];
             }
@@ -535,11 +536,12 @@ trait BlocksRules3
     private function heading(AstNode $node, string $path, string $prefix): void
     {
         $level = $this->w->read->int($node, 'level') ?? 1;
-        if ($level > 6) {
+        if ($level > Shape::HEADING_MAX) {
             $this->w->lose($path, 'heading', 'level');
-            $level = 6;
+            $level = Shape::HEADING_MAX;
         }
-        $this->textLeaf($node, $path, $prefix, str_repeat('=', max(1, $level)) . ' ', str_repeat(' ', max(1, $level) + 1));
+        $this->textLeaf($node, $path, $prefix, str_repeat('=', max(Shape::HEADING_MIN, $level))
+            . ' ', str_repeat(' ', max(Shape::HEADING_MIN, $level) + 1));
     }
 
     /**
@@ -599,7 +601,7 @@ trait BlocksRules3
             SmartReadBack::leafReadBack($this->w, $inlines, $content, $path . '/children/0', 'caption');
         }
         $this->w->smartRun = $outer;
-        $this->w->lead = ($this->w->lead ?? $prefix) . '^ ';
+        $this->w->lead = ($this->w->lead ?? $prefix) . Shape::CAPTION . ' ';
         $this->w->emitLines($prefix, '  ', $this->endContent($content, $inlines, $c));
     }
 

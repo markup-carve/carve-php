@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Node;
 
@@ -67,7 +68,7 @@ final class LeafExtension
             $this->w->lose($path, 'leaf_extension', 'field-unspellable', false);
         }
 
-        return '::' . $name . '[' . $label . ']' . BraceBlock::of($node);
+        return Shape::TERM . $name . Atom::OPEN . $label . Atom::CLOSE . BraceBlock::of($node);
     }
 
     /**
@@ -110,7 +111,7 @@ final class LeafExtension
 
     private static function closes(string $name, string $label): bool
     {
-        $line = '::' . $name . '[' . $label . ']';
+        $line = Shape::TERM . $name . Atom::OPEN . $label . Atom::CLOSE;
 
         return (LineShapes::leafExtension($line, 0, strlen($line))['labelEnd'] ?? -1) === strlen($line) - 1;
     }

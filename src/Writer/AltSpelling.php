@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Scanner;
@@ -77,7 +78,7 @@ final class AltSpelling
             $end = strpos($this->alt, "\n", $start);
             $lineEnd = $end === false ? $length : $end;
             $line = substr($this->alt, $start, $lineEnd - $start) . ($end === false ? Atom::CLOSE : '');
-            if (LineShapes::div($line, 0, strlen($line)) !== null || str_starts_with($line, '%%%')) {
+            if (LineShapes::div($line, 0, strlen($line)) !== null || str_starts_with($line, Shape::COMMENT_FENCE)) {
                 $this->lone[$start] = true;
             }
             if ($start < $lineEnd && !Markers::quickReject($this->alt, $start, $lineEnd)) {

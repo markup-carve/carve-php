@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use Closure;
 use LogicException;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
@@ -173,7 +174,7 @@ trait CompareRules7
      */
     private static function laterDivFence(array $starts, int $line, ?Node $node): bool
     {
-        return $line >= $starts['firstDiv'] && $node?->kind === NodeType::Text && str_starts_with($node->value ?? '', ':::');
+        return $line >= $starts['firstDiv'] && $node?->kind === NodeType::Text && str_starts_with($node->value ?? '', Shape::DIV_FENCE);
     }
 
     /**
@@ -306,7 +307,7 @@ trait CompareRules7
         }
         $piped = false;
         foreach ($paragraph->children() as $node) {
-            $piped = $piped || ($node->value !== null && str_contains($node->value, "\n") && str_contains($node->value, '|'));
+            $piped = $piped || ($node->value !== null && str_contains($node->value, "\n") && str_contains($node->value, Shape::PIPE));
         }
         if (!$table || !$piped) {
             return false;
@@ -314,7 +315,7 @@ trait CompareRules7
         $pending = $paragraph->children();
         while (($node = array_pop($pending)) !== null) {
             if ($node->kind === NodeType::Text) {
-                $at = strrpos($node->value ?? '', '|');
+                $at = strrpos($node->value ?? '', Shape::PIPE);
                 if ($at !== false && !in_array($at, $w->escapesOf($node), true)) {
                     $this->c->escapes[] = new Escape($node, $at);
 

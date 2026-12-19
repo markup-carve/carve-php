@@ -28,6 +28,7 @@ use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use ReflectionClass;
@@ -76,7 +77,7 @@ final class PlainReadbackProof
     private function block(BlockContent $node): ?string
     {
         if ($node instanceof Heading) {
-            if (!$this->plain($node, ['children', 'level']) || $node->level < 1 || $node->level > 6) {
+            if (!$this->plain($node, ['children', 'level']) || $node->level < Shape::HEADING_MIN || $node->level > Shape::HEADING_MAX) {
                 return null;
             }
             $text = $this->inlines($node->children);
@@ -190,10 +191,10 @@ final class PlainReadbackProof
             if (!$this->safeCell($text)) {
                 return null;
             }
-            $cells[] = ($header ? '|= ' : '| ') . $text . ' ';
+            $cells[] = Shape::PIPE . ($header ? Shape::HEADER : '') . ' ' . $text . ' ';
         }
 
-        return implode('', $cells) . '|';
+        return implode('', $cells) . Shape::PIPE;
     }
 
     /**

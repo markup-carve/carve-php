@@ -131,4 +131,24 @@ final readonly class WriterSyntaxRow
 
         return $result;
     }
+
+    public function optionStartingWith(string $part): self
+    {
+        $options = $this->data->options ?? null;
+        if (!is_array($options) || !array_is_list($options)) {
+            throw new UnexpectedValueException("$this->path.options must be a list");
+        }
+        foreach ($options as $i => $option) {
+            $first = is_array($option) ? ($option[0] ?? null) : null;
+            if (!$first instanceof stdClass) {
+                throw new UnexpectedValueException("Missing first part in $this->path.options.$i");
+            }
+            $row = new self($first, "$this->path.options.$i.0");
+            if ($row->text('part') === $part) {
+                return $row;
+            }
+        }
+
+        throw new UnexpectedValueException("Missing $part option at $this->path");
+    }
 }

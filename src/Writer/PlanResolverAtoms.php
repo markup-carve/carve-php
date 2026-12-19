@@ -192,7 +192,7 @@ trait PlanResolverAtoms
             $equals++;
         }
         if (
-            ($this->leaf->kinds[$equals] ?? null) !== PlanLeaf::TEXT || $this->code($equals) !== 61
+            ($this->leaf->kinds[$equals] ?? null) !== PlanLeaf::TEXT || $this->code($equals) !== Marks::ATTRIBUTE_SEPARATOR_CODE
             || ($this->escaped[$equals] ?? 0) !== 0
         ) {
             $this->leaf->undecide('attribute block');
@@ -571,7 +571,7 @@ trait PlanResolverAtoms
         for ($at = 1, $length = count($this->leaf->codes); $at < $length; $at++) {
             $unit = $this->leaf->codes[$at];
             if (
-                $this->leaf->kinds[$at] !== PlanLeaf::ATOM || ($unit !== 34 && $unit !== 39)
+                $this->leaf->kinds[$at] !== PlanLeaf::ATOM || !PlanCharacterClasses::contains($unit, Atom::QUOTES)
                 || !$this->leaf->ownerIs($at, NodeType::SmartPunctuation)
             ) {
                 continue;

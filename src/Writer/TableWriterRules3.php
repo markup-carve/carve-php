@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TableBuilder;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
@@ -40,7 +41,7 @@ trait TableWriterRules3
     private static function splitsOtherwise(array $lines): bool
     {
         foreach ($lines as $segments) {
-            $line = '|' . implode('|', $segments) . '|';
+            $line = Shape::PIPE . implode(Shape::PIPE, $segments) . Shape::PIPE;
             if (str_contains($line, Atom::TICK) && count(TableBuilder::split($line, 0, strlen($line))['seps'] ?? []) !== count($segments)) {
                 return true;
             }
@@ -215,7 +216,7 @@ trait TableWriterRules3
         if ($this->w->read->span($cell) !== null) {
             return $this->mark($cell, $path, $head, $bodyHeader);
         }
-        $header = !$bodyHeader && $this->w->read->header($cell) ? '=' : '';
+        $header = !$bodyHeader && $this->w->read->header($cell) ? Shape::HEADER : '';
         $this->unspellable($cell, $path);
         $prefix = $header . BraceBlock::of($cell, ['mark' => $this->alignmentMark($cell), 'pipes' => true]);
         $blocks = $this->w->read->childList($cell);
@@ -242,7 +243,7 @@ trait TableWriterRules3
     {
         $lead = $fragments[0][0] ?? '';
         $visible = $this->w->repairTrace?->decode($lead)['source'] ?? $lead;
-        if ($visible === '^' || $visible === '<') {
+        if ($visible === Shape::ROWSPAN || $visible === Shape::COLSPAN) {
             $fragments[0][0] = '\\' . $lead;
         }
 
@@ -282,10 +283,10 @@ trait TableWriterRules3
      */
     private function alignmentMark(Node $cell): string
     {
-        $align = self::ALIGN_MARKS[$this->w->read->align($cell) ?? ''] ?? '';
-        $valign = self::VALIGN_MARKS[$this->w->read->valign($cell) ?? ''] ?? '';
+        $align = Shape::ALIGN[$this->w->read->align($cell) ?? ''] ?? '';
+        $valign = Shape::VALIGN[$this->w->read->valign($cell) ?? ''] ?? '';
 
-        return $valign === '' ? $align : ($align === '' ? '?' : $align) . $valign;
+        return $valign === '' ? $align : ($align === '' ? Shape::NO_ALIGNMENT : $align) . $valign;
     }
 
     /**
@@ -327,7 +328,7 @@ trait TableWriterRules3
     {
         $this->markLoss($cell, $path, isset($this->blocked[$path]) ? $head || $bodyHeader : null);
 
-        return [$head ? '=' : '', [[$this->w->read->span($cell) === 'colspan' ? '<' : '^']]];
+        return [$head ? Shape::HEADER : '', [[$this->w->read->span($cell) === 'colspan' ? Shape::COLSPAN : Shape::ROWSPAN]]];
     }
 
     /**

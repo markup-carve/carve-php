@@ -207,7 +207,7 @@ trait RepairPlannerRules2
         if ($kind === null) {
             return;
         }
-        if ($kind === '--') {
+        if ($kind === Tables::SMART_SOURCES['en_dash']) {
             self::addSingleDash($expanded, $path, $at, $value);
 
             return;
@@ -215,7 +215,7 @@ trait RepairPlannerRules2
         $expanded[$path][$at] = true;
         // A line kind has its own column rule. The inline `#` kind is the one whose further runs can stand
         // inside another mark, and a text `[` outside a bracketed node reports the kind `[` (C2-W-088, C2-W-094).
-        if ($kind !== '#' && $kind !== Marks::EDITORIAL_OPEN) {
+        if ($kind !== Atom::TAG && $kind !== Marks::EDITORIAL_OPEN) {
             if ($kind === Atom::OPEN && BracketKind::expands($nodeRead, $tree, $path, $value, $at)) {
                 self::expandKindInLeaf($nodeRead, $tree, $texts, $leaf, $kind, $expanded, $done);
             }
@@ -224,14 +224,14 @@ trait RepairPlannerRules2
         }
         // C2-W-088: a reported `#` before a space or the line end opens no tag, so it is the line kind of a
         // heading, whose potential openers are the starts of the leaf's lines.
-        if ($kind === '#' && preg_match('/\G#+(?:[ \t]|$)/m', $value, $m, 0, $at) === 1) {
+        if ($kind === Atom::TAG && preg_match('/\G' . Atom::TAG . '+(?:[ \t]|$)/m', $value, $m, 0, $at) === 1) {
             self::expandHeadingLines($nodeRead, $tree, $texts, $expanded);
 
             return;
         }
         $hashRound = $kind === Marks::EDITORIAL_OPEN
             && ($escapedHash[$leaf] ??= self::hasEscapedHash($nodeRead, $tree, $texts, $localEscapes));
-        foreach ($hashRound ? [Marks::EDITORIAL_OPEN, '#'] : [$kind] as $roundKind) {
+        foreach ($hashRound ? [Marks::EDITORIAL_OPEN, Atom::TAG] : [$kind] as $roundKind) {
             self::expandKindInLeaf($nodeRead, $tree, $texts, $leaf, $roundKind, $expanded, $done);
         }
     }
@@ -290,12 +290,12 @@ trait RepairPlannerRules2
             $index = (int)substr($path, $cut + 1);
             $before = $index === 0 ? null : self::nodeAt($tree, substr($path, 0, $cut + 1) . ($index - 1));
             if (
-                ($value[0] ?? '') === '#' && ($before === null
+                ($value[0] ?? '') === Atom::TAG && ($before === null
                 || in_array($nodeRead->kind($before), self::KINDS_SOFT_BREAK_HARD_BREAK, true))
             ) {
                 $expanded[$path][0] = true;
             }
-            for ($at = strpos($value, "\n#"); $at !== false; $at = strpos($value, "\n#", $at + 1)) {
+            for ($at = strpos($value, "\n" . Atom::TAG); $at !== false; $at = strpos($value, "\n" . Atom::TAG, $at + 1)) {
                 $expanded[$path][$at + 1] = true;
             }
         }
@@ -315,7 +315,7 @@ trait RepairPlannerRules2
                 continue;
             }
             foreach ($escapes[$path] ?? [] as $at => $_) {
-                if (($value[$at] ?? '') === '#') {
+                if (($value[$at] ?? '') === Atom::TAG) {
                     return true;
                 }
             }
@@ -332,7 +332,7 @@ trait RepairPlannerRules2
      */
     private static function addSingleDash(array &$expanded, string $path, int $at, string $value): void
     {
-        if ($at === 0 && ($value[1] ?? '') !== '-') {
+        if ($at === 0 && ($value[1] ?? '') !== Atom::HYPHEN) {
             $expanded[$path][$at] = true;
         }
     }

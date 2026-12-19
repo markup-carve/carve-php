@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
@@ -83,13 +84,13 @@ trait BlocksRules6
         $form = $read->sourceForm($node) ?? '';
         $body = $read->sourceBody($node);
         // C2-X-023, C2-X-025: a source record named like a raw format is no spelling of the extension.
-        if ($form === '' || $form === 'inline' || str_starts_with($name, '=') || $body === null) {
+        if ($form === '' || $form === 'inline' || str_starts_with($name, Shape::RAW_FORMAT) || $body === null) {
             $this->childrenOnly($node, $path, $prefix);
 
             return false;
         }
         if ($form === 'leaf') {
-            $this->leafSource($node, $path, $prefix, '::' . $name . '[' . $body . ']' . BraceBlock::of($node));
+            $this->leafSource($node, $path, $prefix, Shape::TERM . $name . Atom::OPEN . $body . Atom::CLOSE . BraceBlock::of($node));
 
             return true;
         }
@@ -148,9 +149,10 @@ trait BlocksRules6
      */
     private function sourceRun(string $form, array $lines): string
     {
-        $mark = $form === 'div' ? ':' : Atom::TICK;
+        $mark = $form === 'div' ? Shape::COLON : Shape::TICK;
+        $minimum = $form === 'div' ? Shape::DIV_MIN : Shape::CODE_MIN;
 
-        return str_repeat($mark, max(3, $this->longestBareRun($lines, $mark) + 1));
+        return str_repeat($mark, max($minimum, $this->longestBareRun($lines, $mark) + 1));
     }
 
     /**

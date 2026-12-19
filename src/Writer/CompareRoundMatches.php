@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Check\Compare;
@@ -137,7 +138,7 @@ trait CompareRoundMatches
         $shifted = $at + strspn($value, " \t", $at) + match ($type) {
             NodeType::Image, NodeType::LiteralInline => 1,
             NodeType::Math => $this->read->bool($other, 'display') === true ? 2 : 1,
-            NodeType::SmartPunctuation =>($value[$at] ?? '') === '-' ? 1 : 0,
+            NodeType::SmartPunctuation =>($value[$at] ?? '') === Atom::HYPHEN ? 1 : 0,
             default => 0,
         };
         if ($shifted !== $at && $shifted < strlen($value)) {
@@ -439,7 +440,7 @@ trait CompareRoundMatches
             $char = $value[$at];
             $always = $char === Atom::ESCAPE
                 ? $at + 1 < $length && ($value[$at + 1] === ' ' || $value[$at + 1] === "\n" || Text::isPunct($value[$at + 1]))
-                : $char === '|' && ($cell ??= $this->inCell($path));
+                : $char === Shape::PIPE && ($cell ??= $this->inCell($path));
             $bytes -= 1 + (isset($this->escapes[$path][$at]) || $always ? 1 : 0);
             $at++;
         }

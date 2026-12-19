@@ -6,8 +6,11 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterTables;
 
 /**
  * A cohesive part of the writer line plan.
@@ -21,7 +24,7 @@ trait PlanLinesEscapes
     private function definitionShape(int $at): bool
     {
         for ($unit = $at, $length = count($this->leaf->codes); $unit < $length && $this->leaf->codes[$unit] !== 10; $unit++) {
-            if ($this->leaf->codes[$unit] === 93 && $this->code($unit + 1) === 58) {
+            if ($this->leaf->codes[$unit] === Atom::CLOSE_CODE && $this->code($unit + 1) === Shape::DEFINITION_END_CODE) {
                 return true;
             }
         }
@@ -53,11 +56,11 @@ trait PlanLinesEscapes
 
     private function starLine(int $at): int
     {
-        if ($this->code($at + 1) !== 91 || $this->place['nested']) {
+        if ($this->code($at + 1) !== Atom::OPEN_CODE || $this->place['nested']) {
             return $this->bullet($at);
         }
         $mark = $this->leaf->kinds[$at] !== PlanLeaf::TEXT;
-        $shape = $mark ? '*' . $this->lineShape($at + 1) : $this->lineShape($at);
+        $shape = $mark ? Shape::STAR . $this->lineShape($at + 1) : $this->lineShape($at);
         if (LineShapes::abbreviationDef($shape, 0, strlen($shape)) === null) {
             return self::NO_ESCAPE;
         }
@@ -67,7 +70,7 @@ trait PlanLinesEscapes
 
     private function taskBoxLine(int $at, string $item): int
     {
-        if ($this->code($at + 2) !== 93) {
+        if ($this->code($at + 2) !== Atom::CLOSE_CODE) {
             return self::NO_ESCAPE;
         }
         if ($item === 'task') {
@@ -76,7 +79,7 @@ trait PlanLinesEscapes
         $shape = $this->lineShape($at);
         if (
             strlen($shape) < 4 || $shape[0] !== Atom::OPEN || $shape[2] !== Atom::CLOSE
-            || !str_contains(' xX_/!->?', $shape[1]) || $shape[3] !== ' '
+            || !isset(Tables::TASK_MARKS[$shape[1]]) || $shape[3] !== ' '
         ) {
             return self::NO_ESCAPE;
         }
@@ -141,17 +144,17 @@ trait PlanLinesEscapes
 
     private static function letter(int $code): bool
     {
-        return ($code >= 65 && $code <= 90) || ($code >= 97 && $code <= 122);
+        return PlanCharacterClasses::contains($code, Tables::CHARS_LETTER_OR_ROMAN_NUMBER);
     }
 
     private function letterMarker(int $at): int
     {
         $end = $at;
-        while ($end - $at < 10 && self::letter($this->code($end))) {
+        while ($end - $at <= Shape::LETTER_MAX && self::letter($this->code($end))) {
             $end++;
         }
         $after = $this->code($end);
-        if ($end === $at || $end - $at > 9 || ($after !== 46 && $after !== 41)) {
+        if ($end === $at || $end - $at > Shape::LETTER_MAX || !isset(Shape::ORDERED_CODES[$after])) {
             return self::NO_ESCAPE;
         }
         $glued = $this->code($end + 1) === Marks::LBRACE_CODE;
@@ -159,8 +162,8 @@ trait PlanLinesEscapes
             return self::NO_ESCAPE;
         }
         $letters = $this->leaf->text($at, $end);
-        $roman = strspn($letters, 'ivxlcdm') === strlen($letters)
-            || strspn($letters, 'IVXLCDM') === strlen($letters);
+        $roman = strspn($letters, Shape::ROMAN_LOWER) === strlen($letters)
+            || strspn($letters, Shape::ROMAN_UPPER) === strlen($letters);
         if ($end - $at > 1 && !$roman) {
             return self::NO_ESCAPE;
         }
@@ -194,7 +197,7 @@ trait PlanLinesEscapes
             return $first && $this->leaf->commentIs($owner, PlanLeaf::LINE_COMMENT) ? self::UNDECIDED : self::NO_ESCAPE;
         }
         $value = $this->code($at);
-        if ($value === 37 && $this->insideRawValue($at)) {
+        if ($value === Shape::PERCENT_CODE && $this->insideRawValue($at)) {
             return self::NO_ESCAPE;
         }
         if ($value === 0xFEFF && $first) {
@@ -207,11 +210,14 @@ trait PlanLinesEscapes
     private function opensContainer(int $at): bool
     {
         $value = $this->code($at);
-        if ($value === 42 || $value === 58) {
-            return $this->runEnd($at, $value) - $at < 3;
+        if ($value === Shape::STAR_CODE || $value === Shape::COLON_CODE) {
+            $minimum = $value === Shape::STAR_CODE ? Shape::BREAK_MIN : Shape::DIV_MIN;
+
+            return $this->runEnd($at, $value) - $at < $minimum;
         }
 
-        return in_array($value, [62, 45, 46], true) || ($value >= 48 && $value <= 57) || self::letter($value);
+        return in_array($value, [Shape::QUOTE_CODE, Shape::HYPHEN_CODE, Shape::DOT_CODE], true)
+            || PlanCharacterClasses::contains($value, Shape::ALNUM);
     }
 
     private function cappedLineEscape(int $at): ?int
@@ -220,12 +226,12 @@ trait PlanLinesEscapes
             return null;
         }
         $value = $this->code($at);
-        if ($value === 43 && $this->restIsBlank($at + 1)) {
+        if ($value === Shape::CONTINUE_CODE && $this->restIsBlank($at + 1)) {
             return !$this->place['inQuote'] && $this->leaf->kinds[$at] === PlanLeaf::TEXT ? $at : self::UNDECIDED;
         }
         if (
-            ($value === 42 && $this->code($at + 1) === 91)
-            || ($value >= 48 && $value <= 57 && $this->code($at + 1) === 41)
+            ($value === Shape::STAR_CODE && $this->code($at + 1) === Atom::OPEN_CODE)
+            || (PlanCharacterClasses::contains($value, Shape::DIGITS) && $this->code($at + 1) === Shape::PAREN_CODE)
         ) {
             return self::UNDECIDED;
         }
@@ -233,13 +239,13 @@ trait PlanLinesEscapes
             return self::NO_ESCAPE;
         }
 
-        return $value === 58 ? $this->cappedColonEscape($at) : null;
+        return $value === Shape::COLON_CODE ? $this->cappedColonEscape($at) : null;
     }
 
     private function cappedColonEscape(int $at): int
     {
-        $end = $this->runEnd($at, 58);
-        if ($end - $at >= 3 && !$this->restIsBlank($end)) {
+        $end = $this->runEnd($at, Shape::COLON_CODE);
+        if ($end - $at >= Shape::DIV_MIN && !$this->restIsBlank($end)) {
             return self::NO_ESCAPE;
         }
 
@@ -271,7 +277,10 @@ trait PlanLinesEscapes
     {
         $mark = $this->code($escape);
         if (
-            !in_array($mark, [42, 43, 45, 46, 41, 58, 62], true)
+            !PlanCharacterClasses::contains(
+                $mark,
+                Shape::BULLETS . Shape::CONTINUE . WriterTables::ORDERED_DELIMITERS . Shape::COLON . Shape::QUOTE,
+            )
             || !self::blank($this->code($escape + 1))
         ) {
             return false;
@@ -284,17 +293,14 @@ trait PlanLinesEscapes
             return false;
         }
         $value = $this->code($behind);
-        if ($value >= 33 && $value <= 126 && !self::letter($value) && !($value >= 48 && $value <= 57)) {
+        if ($value >= 33 && $value <= 126 && !PlanCharacterClasses::contains($value, Shape::ALNUM)) {
             return true;
         }
         $end = $behind;
-        while (
-            self::letter($this->code($end))
-            || ($this->code($end) >= 48 && $this->code($end) <= 57)
-        ) {
+        while (PlanCharacterClasses::contains($this->code($end), Shape::ALNUM)) {
             $end++;
         }
 
-        return $end > $behind && ($this->code($end) === 46 || $this->code($end) === 41);
+        return $end > $behind && isset(Shape::ORDERED_CODES[$this->code($end)]);
     }
 }

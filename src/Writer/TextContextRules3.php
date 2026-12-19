@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\OutlineSink;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
@@ -308,10 +309,10 @@ trait TextContextRules3
     {
         $line = ltrim($line, " \t");
         // C2-B-108: a backtick run with a backtick in its info string opens no fence.
-        if ($line === '' || (strspn($line, Atom::TICK) >= 3 && LineShapes::codeFence($line, 0, strlen($line)) !== null)) {
+        if ($line === '' || (strspn($line, Shape::TICK) >= Shape::CODE_MIN && LineShapes::codeFence($line, 0, strlen($line)) !== null)) {
             return true;
         }
-        if ($context !== null && str_starts_with($line, '%%')) {
+        if ($context !== null && str_starts_with($line, Shape::LINE_COMMENT)) {
             return true;
         }
         if ($context === null) {
@@ -359,7 +360,7 @@ trait TextContextRules3
             return -1;
         }
         // C2-B-125: past the block cap a lone `+` line can attach to a colon line the cap left as text.
-        if ($c->blockDepth >= Tables::BLOCK_DEPTH && !$c->inQuote && rtrim($line, " \t") === '+') {
+        if ($c->blockDepth >= Tables::BLOCK_DEPTH && !$c->inQuote && rtrim($line, " \t") === Shape::CONTINUE) {
             return 0;
         }
         if (Text::anyLine($value, $line, $eol, $c->last === -1, $next === 10 || $c->attributed)) {
@@ -377,7 +378,7 @@ trait TextContextRules3
         }
 
         // C2-B-238: a tail spells other nodes approximately, so a leaf extension shape is left to the written line.
-        if ($tail !== null && str_starts_with($line, '::') && LineShapes::leafExtension($line, 0, strlen($line)) !== null) {
+        if ($tail !== null && str_starts_with($line, Shape::TERM) && LineShapes::leafExtension($line, 0, strlen($line)) !== null) {
             return -1;
         }
         $mark = $this->lineMark($line, $eol, $c);
@@ -391,7 +392,7 @@ trait TextContextRules3
     private function cappedQuoteText(string $line, Context $context): bool
     {
         return $context->owner === 'quote'
-            && $line[0] === '>'
+            && $line[0] === Shape::QUOTE
             && $context->atBlockCap();
     }
 
@@ -400,7 +401,7 @@ trait TextContextRules3
         return $context->blockDepth >= Tables::BLOCK_DEPTH
             && $context->owner === 'quote'
             && !$context->hasFencedAncestor
-            && $line[0] === ':'
+            && $line[0] === Shape::COLON
             && LineShapes::isFenceLine($line, 0, strlen($line));
     }
 
@@ -472,7 +473,7 @@ trait TextContextRules3
             return -1;
         }
         // C2-W-121
-        if ($ch === ':' && $c->afterDescriptions && in_array($line[1] ?? '', [' ', "\t", ''], true)) {
+        if ($ch === Shape::COLON && $c->afterDescriptions && in_array($line[1] ?? '', [' ', "\t", ''], true)) {
             return 0;
         }
         if ($ch === Atom::OPEN && $c->owner === 'top' && $this->definitionTitleLine($line)) {
@@ -505,7 +506,7 @@ trait TextContextRules3
         $end = LineShapes::labelEnd($line, 1, strlen($line));
         if (
             $end <= 1 || trim(substr($line, 1, $end - 1)) === ''
-            || ($line[$end + 1] ?? '') !== ':' || ($line[$end + 2] ?? '') !== ' '
+            || ($line[$end + 1] ?? '') !== Shape::DEFINITION_END || ($line[$end + 2] ?? '') !== ' '
         ) {
             return false;
         }
@@ -516,7 +517,7 @@ trait TextContextRules3
         }
         $title = rtrim(ltrim(substr($tail, $destination), " \t"), " \t");
         $quote = ($title[0] ?? '') === Atom::ESCAPE ? ($title[1] ?? '') : ($title[0] ?? '');
-        if (($quote !== '"' && $quote !== "'") || !str_ends_with($title, $quote)) {
+        if (!isset(Shape::LINK_QUOTES[$quote]) || !str_ends_with($title, $quote)) {
             return false;
         }
         $slashes = 0;
@@ -607,7 +608,7 @@ trait TextContextRules3
      */
     private function hyphenRunStaysParagraph(string $line, Context $c): bool
     {
-        if (!str_starts_with($line, '--')) {
+        if (!str_starts_with($line, Tables::SMART_SOURCES['en_dash'])) {
             return false;
         }
         $escaped = '-\\' . substr($line, 1) . "\n";
@@ -670,7 +671,7 @@ trait TextContextRules3
     {
         $ch = $line[0];
         $gap = in_array($line[1] ?? '', [' ', "\t", ''], true);
-        if ($ch === '^') {
+        if ($ch === Shape::CAPTION) {
             // C2-B-146: the mark needs content behind it. C2-B-017, C2-B-147: below paragraph text a caption line is
             // text; only a paragraph that may still be a block image or display math takes one, which the read-back decides.
             if (!$gap || (($line[1] ?? '') !== "\t" && trim(substr($line, 1), " \t") === '') || !Text::mayTakeCaption($c)) {

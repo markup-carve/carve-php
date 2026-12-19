@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation as ReadonlySmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\InlineContext;
@@ -394,7 +395,8 @@ trait InlineRules1
                     continue;
                 }
                 $seen[$kind] = true;
-                $escaped = str_starts_with($kind, 'line') ? $kind[4] : ($kind === '--' ? '-' : $kind[0]);
+                $escaped = str_starts_with($kind, 'line') ? $kind[4]
+                    : ($kind === Tables::SMART_SOURCES['en_dash'] ? Atom::HYPHEN : $kind[0]);
                 if (str_contains($out, Atom::ESCAPE . $escaped)) {
                     $kinds[$kind] = true;
                 }

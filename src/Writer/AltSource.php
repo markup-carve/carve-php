@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Content;
 use MarkupCarve\Carve\Inline\InlineBuilder;
@@ -217,7 +218,7 @@ final class AltSource
     private static function titleTailEnd(string $alt, int $at): int
     {
         $quote = $alt[$at] ?? '';
-        if ($quote !== '"' && $quote !== "'") {
+        if (!isset(Shape::LINK_QUOTES[$quote])) {
             return -1;
         }
         $q = $at + 1 + strcspn($alt, $quote . "\n", $at + 1);

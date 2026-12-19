@@ -11,6 +11,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterTables;
@@ -57,8 +58,8 @@ trait TextFormatRules1
     {
         $line = rtrim($c->openedLine ?? '', " \t");
 
-        return $c->owner === 'fenced' && !$c->inQuote && !$c->bareBreaks && $c->fenceRun >= 3 && strlen($line) >= $c->fenceRun
-            && strspn($line, ':') === strlen($line);
+        return $c->owner === 'fenced' && !$c->inQuote && !$c->bareBreaks && $c->fenceRun >= Shape::DIV_MIN && strlen($line) >= $c->fenceRun
+            && strspn($line, Shape::COLON) === strlen($line);
     }
 
     protected static function afterByte(string $value, int $i, int $n, int $next): int
@@ -91,7 +92,7 @@ trait TextFormatRules1
         for ($at = $i; $at <= $last; $at++) {
             $c->escapedAt[$at] = false;
         }
-        $out .= str_repeat(':', $last - $i + 1);
+        $out .= str_repeat(Shape::COLON, $last - $i + 1);
         $i = $last;
 
         return true;
@@ -210,13 +211,13 @@ trait TextFormatRules1
         $ch = $value[$i];
         if ($line && !self::taskBox($value, $i)) {
             // The second hyphen of a hyphen run and the delimiter of an ordered marker stand for the line.
-            return 'line' . ($ch === '-' || ctype_punct($value[0]) ? $value[0] : $ch);
+            return 'line' . ($ch === Atom::HYPHEN || ctype_punct($value[0]) ? $value[0] : $ch);
         }
         if ($ch === Marks::LBRACE && $after > 0 && $after < 0x80 && self::isPunct(chr($after))) {
             return Marks::LBRACE . chr($after);
         }
 
-        return $ch === '-' ? '--' : $ch;
+        return $ch === Atom::HYPHEN ? Tables::SMART_SOURCES['en_dash'] : $ch;
     }
 
     /**
@@ -224,7 +225,7 @@ trait TextFormatRules1
      */
     protected static function taskBox(string $value, int $i): bool
     {
-        return preg_match('~\G\[[ xX_/!\->?]\](?:$|[ \t])~', $value, $m, 0, $i) === 1;
+        return preg_match('~\G\[(.)\](?:$|[ \t])~', $value, $m, 0, $i) === 1 && isset(Tables::TASK_MARKS[$m[1]]);
     }
 
     /**
@@ -245,7 +246,7 @@ trait TextFormatRules1
         return match (true) {
             $ch === Marks::LBRACE => ($after > 0 && $after < 0x80 && isset($c->kinds[Marks::LBRACE . chr($after)]))
                 || (isset($c->kinds[Marks::LBRACE]) && $prev !== Marks::LBRACE_CODE),
-            $ch === '-' => isset($c->kinds['--']) && self::secondHyphen($value, $i, $prev, $c),
+            $ch === Atom::HYPHEN => isset($c->kinds[Tables::SMART_SOURCES['en_dash']]) && self::secondHyphen($value, $i, $prev, $c),
             // C2-I-055: the mark of a braced opener before the text makes no run with it.
             isset(Tables::BARE_DELIMITERS[$ch]) => isset($c->kinds[$ch]) && ($prev !== ord($ch) || ($i === 0 && !$c->afterText))
                 && ($value[$i + 1] ?? '') !== $ch
@@ -265,14 +266,14 @@ trait TextFormatRules1
         if ($i === 0) {
             return $prev === 0x2D && $c->hyphensBefore === 1;
         }
-        if ($value[$i - 1] !== '-' || ($c->escapedAt[$i - 1] ?? false)) {
+        if ($value[$i - 1] !== Atom::HYPHEN || ($c->escapedAt[$i - 1] ?? false)) {
             return false;
         }
         if ($i === 1) {
             return $c->last !== 0x2D || $c->lineStart;
         }
 
-        return $value[$i - 2] !== '-' || ($c->escapedAt[$i - 2] ?? false);
+        return $value[$i - 2] !== Atom::HYPHEN || ($c->escapedAt[$i - 2] ?? false);
     }
 
     /**
@@ -283,12 +284,12 @@ trait TextFormatRules1
     {
         $first = $value[0];
         if (isset($c->kinds['line' . $first])) {
-            return $first === '-' && ($value[1] ?? '') === '-' ? 1 : 0;
+            return $first === Atom::HYPHEN && ($value[1] ?? '') === Atom::HYPHEN ? 1 : 0;
         }
-        $at = strspn($value, '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ');
+        $at = strspn($value, Shape::ALNUM);
         $delimiter = $value[$at] ?? '';
 
-        return $at > 0 && $at <= 9 && $delimiter !== '' && str_contains(WriterTables::ORDERED_DELIMITERS, $delimiter)
+        return $at > 0 && $at <= Shape::MARKER_MAX && $delimiter !== '' && str_contains(WriterTables::ORDERED_DELIMITERS, $delimiter)
             && isset($c->kinds['line' . $delimiter]) ? $at : -1;
     }
 

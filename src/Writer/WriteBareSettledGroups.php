@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
@@ -96,7 +97,7 @@ trait WriteBareSettledGroups
             if (++$braceGroups > 1) {
                 return null;
             }
-            if (strpbrk($group, Atom::OPEN . Atom::CLOSE) !== false || str_contains($group, '{{')) {
+            if (strpbrk($group, Atom::OPEN . Atom::CLOSE) !== false || str_contains($group, Shape::INCLUDE_OPEN)) {
                 return null;
             }
             $written = (new WriteSession())->formatWithDiagnostics($group . "\n", $options);
@@ -142,7 +143,7 @@ trait WriteBareSettledGroups
             $parsed === null || $parsed !== $result->source || $result->diagnostics !== []
             || $ranges === null || count($ranges) < 2 || $this->localSpelling === null
             || $risk || $undecided || $depthCap || $pairs !== [] || $hasExtensions
-            || (str_contains($parsed, '%%') && $this->hasFenceCommentBoundary($tree))
+            || (str_contains($parsed, Shape::LINE_COMMENT) && $this->hasFenceCommentBoundary($tree))
         ) {
             return null;
         }

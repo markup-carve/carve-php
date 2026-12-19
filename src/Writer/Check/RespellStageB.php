@@ -99,7 +99,7 @@ trait RespellStageB
             'sigil_before_footnote_reference' => $node->kind === NodeType::FootnoteRef && $this->escapeBefore($es, $i),
             'dash_followed_by_text_hyphen' => $node->kind === NodeType::SmartPunctuation
                 && preg_match('/^-+$/', $node->string('source') ?? '') === 1
-                && str_starts_with(Compare::textAt($es, $i + 1)->value ?? '', '-') && $this->escapeAfter($es, $i),
+                && str_starts_with(Compare::textAt($es, $i + 1)->value ?? '', Atom::HYPHEN) && $this->escapeAfter($es, $i),
             'closer_or_bracket_in_node' => $this->rowCloserOrBracket($es, $i),
             'text_lengthens_node' => $this->escapeNameBeforeCloser($node)
                 || (isset(self::LENGTHENABLE[$node->type]) && $this->escapeAfter($es, $i)),
@@ -131,7 +131,7 @@ trait RespellStageB
         $value = $tail->value ?? '';
 
         return $value !== '' && strspn($value, '.-') === strlen($value)
-            && !str_contains($value, '..') && !str_contains($value, '--')
+            && !str_contains($value, '..') && !str_contains($value, Tables::SMART_SOURCES['en_dash'])
             && $this->c->compare()->escapeAt($tail, strlen($value) - 1);
     }
 
@@ -184,7 +184,8 @@ trait RespellStageB
             $reported = $reported || ($escape->node === $next && $escape->at === 0);
         }
 
-        return $reported && ($this->c->smart()->sigilBracket($next) > 0 || str_starts_with($next->value ?? '', '!='))
+        return $reported && ($this->c->smart()->sigilBracket($next) > 0
+            || str_starts_with($next->value ?? '', Tables::SMART_SOURCES['not_equal']))
             && $this->c->smart()->escapeSmartNeighbor($next, true);
     }
 
@@ -218,7 +219,7 @@ trait RespellStageB
         }
         $value = $first->value ?? '';
         $equals = strspn($value, Tables::ATTR_KEY_REST);
-        if (($value[$equals] ?? '') !== '=' || ($value[$equals + 1] ?? '') !== Marks::LBRACE) {
+        if (($value[$equals] ?? '') !== Marks::ATTRIBUTE_SEPARATOR || ($value[$equals + 1] ?? '') !== Marks::LBRACE) {
             return false;
         }
         $text = $this->c->w->spell->inlines($this->c->w, array_slice($es, $i), $this->c->flags);
@@ -252,7 +253,8 @@ trait RespellStageB
         $value = $text->value ?? '';
         $brace = strrpos($value, Marks::LBRACE);
 
-        return $brace !== false && str_contains(substr($value, $brace + 1), '=') && $this->c->compare()->escapeAt($text, $brace);
+        return $brace !== false && str_contains(substr($value, $brace + 1), Marks::ATTRIBUTE_SEPARATOR)
+            && $this->c->compare()->escapeAt($text, $brace);
     }
 
     /**
@@ -515,7 +517,7 @@ trait RespellStageB
     {
         $before = Compare::textAt($es, $i - 1);
 
-        return $before !== null && str_ends_with($before->value ?? '', '{{')
+        return $before !== null && str_ends_with($before->value ?? '', Marks::LBRACE . Marks::LBRACE)
             && $this->c->compare()->escapeAt($before, strlen($before->value ?? '') - 1);
     }
 }

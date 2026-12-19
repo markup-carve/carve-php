@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+
 /**
  * C2-W-088: a round escapes every potential opener of each kind its parse reports in a leaf block, a port of carve-js
  * write-kinds.ts. Offsets are bytes; the byte map carve-js keeps for its UTF-16 source is the identity here.
@@ -25,7 +27,7 @@ final class Kinds
      *
      * @var string
      */
-    private const LINE_FIRST = '!#$%*+-.:=>[^`{|';
+    private const LINE_FIRST = Shape::FIRST;
 
     public function __construct(private readonly Check $c)
     {

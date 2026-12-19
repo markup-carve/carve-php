@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 
 /**
  * The markers of a list (C2-W-042 to C2-W-045) and whether two lists would read as one (C2-W-028).
@@ -53,10 +54,10 @@ final class Lists
         $read = $this->w->read;
         $count = count($read->childList($node));
         if (($read->markerKind($node) ?? '') !== 'ordered') {
-            return [array_fill(0, $count, $read->markerChar($node) ?? '-'), null];
+            return [array_fill(0, $count, $read->markerChar($node) ?? Shape::HYPHEN), null];
         }
         $style = $this->w->read->markerStyle($node) ?? '1';
-        $delimiter = $read->markerDelimiter($node) ?? '.';
+        $delimiter = $read->markerDelimiter($node) ?? Shape::DOT;
         $start = $read->markerStart($node) ?? 1;
         if ($style !== '1') {
             return $this->letters($style, $delimiter, $start, $count);
@@ -86,10 +87,10 @@ final class Lists
         // C2-L-030, C2-L-031: the bare dot for a decimal list with the period, unless the sidecar records numbers.
         $w = $this->w;
         $behindBareDot = $w->bareDotLead !== null && $w->bareDotLead === $w->lead;
-        $bare = $delimiter === '.' && !$behindBareDot && $w->entry($path)?->bare !== false
+        $bare = $delimiter === Shape::DOT && !$behindBareDot && $w->entry($path)?->bare !== false
             && !$this->startsWithDotSpace($node);
         if ($bare) {
-            return [array_fill(0, $count, '.'), $start === 1 ? null : (string)$start];
+            return [array_fill(0, $count, Shape::DOT), $start === 1 ? null : (string)$start];
         }
         $markers = [];
         for ($at = 0; $at < $count; $at++) {
@@ -176,7 +177,7 @@ final class Lists
         } else {
             $text = $value >= 1 && $value <= 3999 ? $this->roman($value) : null;
         }
-        if ($text === null || strlen($text) > 9) {
+        if ($text === null || strlen($text) > Shape::LETTER_MAX) {
             return null;
         }
 
@@ -219,7 +220,7 @@ final class Lists
             return false;
         }
         if ($kind !== 'ordered') {
-            return ($read->markerChar($a) ?? '-') === ($read->markerChar($b) ?? '-');
+            return ($read->markerChar($a) ?? Shape::HYPHEN) === ($read->markerChar($b) ?? Shape::HYPHEN);
         }
 
         return $this->sameOrderedKind($a, $b);
@@ -234,8 +235,8 @@ final class Lists
     private function sameOrderedKind(Node $a, Node $b): bool
     {
         $read = $this->w->read;
-        $delimiter = $read->markerDelimiter($b) ?? '.';
-        if (($read->markerDelimiter($a) ?? '.') !== $delimiter) {
+        $delimiter = $read->markerDelimiter($b) ?? Shape::DOT;
+        if (($read->markerDelimiter($a) ?? Shape::DOT) !== $delimiter) {
             return false;
         }
         $first = $read->markerStyle($a) ?? '1';
@@ -255,6 +256,6 @@ final class Lists
 
         return strtolower($first) === 'a'
             ? strlen($letters) === 1
-            : strlen($letters) === 1 && preg_match('/^[ivxlcdm]$/i', $letters) === 1;
+            : strlen($letters) === 1 && str_contains(Shape::ROMAN, $letters);
     }
 }

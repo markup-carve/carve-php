@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
@@ -130,7 +131,7 @@ final class FirstLine
             return null;
         }
 
-        return $ch === '-' ? '--' : $ch;
+        return $ch === Atom::HYPHEN ? Tables::SMART_SOURCES['en_dash'] : $ch;
     }
 
     /**

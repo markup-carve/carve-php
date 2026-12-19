@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+
 /**
  * One written line of a pipe table: a row (`|`) or a continuation row (`+`), its cell segments and the row attributes
  * glued behind the closing pipe (C2-W-065, C2-W-067).
@@ -38,7 +40,7 @@ final readonly class TableLine
 
     public function joined(): string
     {
-        return $this->lead . implode('|', $this->segments) . '|' . $this->tail;
+        return $this->lead . implode(Shape::PIPE, $this->segments) . Shape::PIPE . $this->tail;
     }
 
     /**
@@ -46,6 +48,6 @@ final readonly class TableLine
      */
     public function blankContinuation(): bool
     {
-        return $this->lead === '+' && trim(implode('', $this->segments)) === '';
+        return $this->lead === Shape::CONTINUE && trim(implode('', $this->segments)) === '';
     }
 }

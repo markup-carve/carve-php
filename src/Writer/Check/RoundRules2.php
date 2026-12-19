@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterTables;
 
@@ -360,8 +361,8 @@ trait RoundRules2
             if (!ctype_alnum($value[$start])) {
                 return true;
             }
-            $end = $start + strspn($value, '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', $start);
-            if (($value[$end] ?? '') === '.' || ($value[$end] ?? '') === ')') {
+            $end = $start + strspn($value, Shape::ALNUM, $start);
+            if (isset(Shape::ORDERED[$value[$end] ?? ''])) {
                 return true;
             }
         }

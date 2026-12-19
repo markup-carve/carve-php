@@ -31,7 +31,7 @@ trait PassesRules2
             }
             $before = $at > 0 ? ($source[$at - 1] ?? '') : '';
             // C2-W-125, case two: a backslash directly behind a quote mark is the escape of the neighbor that decides its direction.
-            $quoted = $before === '"' || $before === "'";
+            $quoted = isset(Atom::QUOTE_MARKS[$before]);
             if ($quoted || $this->reportedBraceEscape($source, $at) || !$this->prunableOpener($source, $at)) {
                 continue;
             }
@@ -102,7 +102,7 @@ trait PassesRules2
         if (isset(Tables::BARE_DELIMITERS[$mark])) {
             return !$this->opensBarePair($at);
         }
-        if ($mark !== '#') {
+        if ($mark !== Marks::EDITORIAL) {
             return false;
         }
         $close = strpos($source, Marks::RBRACE, $at + 3);

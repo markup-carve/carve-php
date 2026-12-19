@@ -150,6 +150,12 @@ final class WriterInline
     public const QUOTES = '\'"';
 
     /** @var array<string, true> */
+    public const QUOTE_MARKS = [
+        '\'' => true,
+        '"' => true,
+    ];
+
+    /** @var array<string, true> */
     public const COMPARISONS = [
         '!=' => true,
         '<=' => true,

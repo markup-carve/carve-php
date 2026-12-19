@@ -84,6 +84,22 @@ final class WriterDelimiters
 
     public const RBRACE_CODE = 125;
 
+    public const ATTRIBUTE_SEPARATOR = '=';
+
+    public const ATTRIBUTE_SEPARATOR_CODE = 61;
+
+    /** @var array<string, true> */
+    public const ATTRIBUTE_QUOTES = [
+        '"' => true,
+        '\'' => true,
+    ];
+
+    /** @var array<int, true> */
+    public const ATTRIBUTE_QUOTE_CODES = [
+        34 => true,
+        39 => true,
+    ];
+
     public const COMMENT_OPEN = '{%';
 
     public const COMMENT_CLOSE = '%}';

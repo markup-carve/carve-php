@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -458,13 +459,13 @@ trait CompareRules4
         }
         $tail = self::textAt($es, $i);
         if ($this->c->stageB) {
-            if ($tail?->value === '-' && $this->isDashNode($es[$i + 1] ?? null)) {
+            if ($tail?->value === Atom::HYPHEN && $this->isDashNode($es[$i + 1] ?? null)) {
                 $this->c->dashRepairs[] = new Escape($tail, 0);
             }
 
             return;
         }
-        if ($tail !== null && strspn($tail->value ?? '', '-') === 1) {
+        if ($tail !== null && strspn($tail->value ?? '', Atom::HYPHEN) === 1) {
             $this->escapeAt($tail, 0);
         }
     }
@@ -486,7 +487,7 @@ trait CompareRules4
         $i = $at->i;
         $width = $this->dashWidth($es, $i);
         $tail = self::textAt($es, $i);
-        if ($tail === null || !str_starts_with($tail->value ?? '', '-')) {
+        if ($tail === null || !str_starts_with($tail->value ?? '', Atom::HYPHEN)) {
             return false;
         }
         $j = $at->j;
@@ -496,8 +497,8 @@ trait CompareRules4
         // Keep the existing span choice when the first run loses several
         // nodes and the final run across the space loses just one.
         if (
-            ($i - $at->i) - ($j - $at->j) > 1 && $tail->value === '- '
-            && self::textAt($es, $at->i - 1)?->value !== '-' && $this->shorterFinalRun($es, $i + 1, $as, $j + 1)
+            ($i - $at->i) - ($j - $at->j) > 1 && $tail->value === Atom::HYPHEN . ' '
+            && self::textAt($es, $at->i - 1)?->value !== Atom::HYPHEN && $this->shorterFinalRun($es, $i + 1, $as, $j + 1)
         ) {
             return false;
         }
@@ -511,7 +512,7 @@ trait CompareRules4
         }
         $at->j = $j;
         $at->i = $i;
-        if ($tail->value === '-') {
+        if ($tail->value === Atom::HYPHEN) {
             $at->i++;
         } else {
             $at->vi = 1;
@@ -545,7 +546,7 @@ trait CompareRules4
     {
         $end = $start;
         $width = $this->dashWidth($expected, $end);
-        if ($width === 0 || self::textAt($expected, $end)?->value !== '-' || isset($expected[$end + 1])) {
+        if ($width === 0 || self::textAt($expected, $end)?->value !== Atom::HYPHEN || isset($expected[$end + 1])) {
             return false;
         }
         $stop = $from;
@@ -556,7 +557,8 @@ trait CompareRules4
 
     private function isDashNode(?Node $node): bool
     {
-        return $node?->kind === NodeType::SmartPunctuation && in_array($node->string('source'), ['--', '---'], true);
+        return $node?->kind === NodeType::SmartPunctuation
+            && in_array($node->string('source'), [Tables::SMART_SOURCES['en_dash'], Tables::SMART_SOURCES['em_dash']], true);
     }
 
     /**

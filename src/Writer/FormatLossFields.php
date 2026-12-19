@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
@@ -112,11 +113,13 @@ final readonly class FormatLossFields
      */
     private function body(string $raw, int $base, string $value): ?ByteRange
     {
-        if ($value === '' || !preg_match('/(?:^|\n)[ >\t]*(`{3,}|%{3,}|---)[ \t]*/', $raw, $match, PREG_OFFSET_CAPTURE)) {
+        $opener = '/(?:^|\n)[ ' . Shape::QUOTE . '\t]*(' . Shape::TICK . '{' . Shape::CODE_MIN . ',}|'
+            . Shape::PERCENT . '{' . Shape::COMMENT_MIN . ',}|' . Shape::FRONT . ')[ \t]*/';
+        if ($value === '' || !preg_match($opener, $raw, $match, PREG_OFFSET_CAPTURE)) {
             return null;
         }
         $from = $match[0][1] + strlen($match[0][0]);
-        if ($match[1][0][0] !== '%' || $from >= $this->lineEnd($raw, $from)) {
+        if ($match[1][0][0] !== Shape::PERCENT || $from >= $this->lineEnd($raw, $from)) {
             $lf = strpos($raw, "\n", $from);
             if ($lf === false) {
                 return null;

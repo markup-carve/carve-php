@@ -121,12 +121,17 @@ final class WriterSyntaxGenerator
         if (strlen($comment) !== 2 || strlen($opener) !== 2) {
             throw new UnexpectedValueException('Invalid inline comment opener');
         }
-        $block = $this->data('attribute-block')->child('block');
+        $attributes = $this->data('attribute-block');
+        $block = $attributes->child('block');
+        $quoted = $attributes->named('shapes', 'quoted_value');
 
         return $this->constant('LBRACE', $block->text('opener'))
             . $this->constant('RBRACE', $block->text('closer'))
             . $this->constant('LBRACE_CODE', ord($block->text('opener')))
             . $this->constant('RBRACE_CODE', ord($block->text('closer')))
+            . $this->character('ATTRIBUTE_SEPARATOR', $attributes->named('parts', 'key_value')->text('separator'))
+            . $this->constant('ATTRIBUTE_QUOTES', array_fill_keys($quoted->strings('quotes'), true))
+            . $this->constant('ATTRIBUTE_QUOTE_CODES', array_fill_keys($quoted->codePoints('quotes'), true))
             . $this->constant('COMMENT_OPEN', $comment)
             . $this->constant('COMMENT_CLOSE', $braced->text('closer'))
             . $this->constant('EDITORIAL_OPEN', $opener)
@@ -270,6 +275,7 @@ final class WriterSyntaxGenerator
             . $this->constant('RUN_CHARS', implode('', array_map('chr', array_keys($runs))))
             . $this->constant('QUOTE_AFTER', array_fill_keys($after, true))
             . $this->constant('QUOTES', implode('', array_keys($quotes)))
+            . $this->constant('QUOTE_MARKS', $quotes)
             . $this->constant('COMPARISONS', $comparisons)
             . $this->constant('DECIDED', implode('', array_keys($decided)))
             . $this->smartCharacters($smart)
@@ -293,5 +299,187 @@ final class WriterSyntaxGenerator
             . $this->constant('SINGLE_QUOTE_CODE', ord($smart->named('quotes', 'left_single_quote', 'kind')->text('source')))
             . $this->constant('DOUBLE_QUOTE_CODE', ord($smart->named('quotes', 'left_double_quote', 'kind')->text('source')))
             . $this->constant('DASH_MIN', $smart->child('hyphen_run')->integer('min'));
+    }
+
+    public function blocks(): string
+    {
+        $lines = $this->data('line-shapes');
+        $first = $probes = [];
+        foreach ($lines->rows('shapes') as $shape) {
+            $name = $shape->text('name');
+            foreach ($shape->strings('first') as $char) {
+                if (strlen($char) !== 1) {
+                    continue;
+                }
+                $first[$char] = true;
+                // The planner checks ordered items separately and handles images and math as atoms.
+                if (!in_array($name, ['ordered', 'block_image', 'display_math'], true)) {
+                    $probes[$char] = true;
+                }
+            }
+        }
+        ksort($first);
+        ksort($probes);
+        $heading = $this->part($lines, 'heading');
+        $break = $this->part($lines, 'thematic_break');
+        $close = $this->lastLiteral($lines, 'link_definition');
+        if (strlen($close) !== 2) {
+            throw new UnexpectedValueException('Expected a two-byte definition suffix');
+        }
+
+        return $this->header('WriterBlocks')
+            . $this->constant('FIRST', implode('', array_keys($first)))
+            . $this->constant('PROBE', implode('', array_keys($probes)))
+            . $this->constant('HEADING_CODES', array_fill_keys($heading->codePoints('chars'), true))
+            . $this->constant('LINK_QUOTES', array_fill_keys($lines->named('refs', 'link_title')->strings('quotes'), true))
+            . $this->constant('TITLE_CLOSE', $lines->named('refs', 'quoted_title')->text('closer'))
+            . $this->constant('RAW_FORMAT', $lines->named('refs', 'raw_format')->text('opener'))
+            . $this->constant('HEADING_MIN', $heading->integer('min'))
+            . $this->constant('HEADING_MAX', $heading->integer('max'))
+            . $this->character('QUOTE', $this->part($lines, 'quote')->text('text'))
+            . $this->character('CAPTION', $this->part($lines, 'caption')->text('text'))
+            . $this->character('CONTINUE', $this->continuation($lines))
+            . $this->character('STAR', $break->ascii('chars'))
+            . $this->constant('BREAK_MIN', $break->integer('min'))
+            . $this->character('DEFINITION_END', $close[1])
+            . $this->constant('DEFINITION_SUFFIX', $close)
+            . $this->constant('ABBREVIATION', $this->part($lines, 'abbreviation_definition')->text('text'))
+            . $this->constant('INCLUDE_OPEN', $this->part($lines, 'include')->text('text'))
+            . $this->constant('INCLUDE_CLOSE', $this->lastLiteral($lines, 'include'))
+            . $this->markers($lines)
+            . $this->fences($lines)
+            . rtrim($this->tableMarks($lines)) . "\n}\n";
+    }
+
+    private function part(WriterSyntaxRow $lines, string $shape): WriterSyntaxRow
+    {
+        return $lines->named('shapes', $shape)->rows('sequence')[0];
+    }
+
+    private function lastLiteral(WriterSyntaxRow $lines, string $shape): string
+    {
+        $parts = $lines->named('shapes', $shape)->rows('sequence');
+        foreach (array_reverse($parts) as $part) {
+            if ($part->text('part') === 'literal') {
+                return $part->text('text');
+            }
+        }
+
+        throw new UnexpectedValueException("Missing literal in $shape");
+    }
+
+    private function continuation(WriterSyntaxRow $lines): string
+    {
+        $mark = $this->part($lines, 'continuation_row')->text('text');
+        $escapes = $this->data('escape-contexts');
+        foreach (['continuation_plus', 'continuation_plus_marker', 'continuation_plus_standalone'] as $name) {
+            if ($escapes->named('contexts', $name)->strings('triggers') !== [$mark]) {
+                throw new UnexpectedValueException("Expected $name to share the continuation mark");
+            }
+        }
+
+        return $mark;
+    }
+
+    private function markers(WriterSyntaxRow $lines): string
+    {
+        $ordered = $this->data('ordered-styles');
+        $decimal = $this->part($lines, 'ordered')->optionStartingWith('run');
+        $roman = $lines->named('refs', 'letter_or_roman_number');
+        $digits = $decimal->ascii('chars');
+        $letters = $roman->ascii('chars');
+        $bullets = $this->part($lines, 'bullet')->ascii('chars');
+        $delimiters = '';
+        foreach ($ordered->rows('delimiters') as $row) {
+            $delimiters .= $row->text('char');
+        }
+        $hyphen = $this->part($lines, 'frontmatter_opener')->text('text')[0];
+        $star = $this->part($lines, 'thematic_break')->ascii('chars');
+        if (count_chars($bullets, 3) !== count_chars($hyphen . $star, 3)) {
+            throw new UnexpectedValueException('The list and fence marker families have diverged');
+        }
+
+        return $this->constant('ORDERED', array_fill_keys(str_split($delimiters), true))
+            . $this->constant('ORDERED_CODES', array_fill_keys(array_map('ord', str_split($delimiters)), true))
+            . $this->character('DOT', $ordered->named('delimiters', 'dot')->text('char'))
+            . $this->character('PAREN', $ordered->named('delimiters', 'paren')->text('char'))
+            . $this->character('HYPHEN', $hyphen)
+            . $this->constant('BULLETS', $bullets)
+            . $this->constant('BULLET_CLASS', preg_quote($bullets, '/'))
+            . $this->constant('ORDERED_CLASS', preg_quote($delimiters, '/'))
+            . $this->constant('MARKER_CLASS', preg_quote($bullets . $delimiters, '/'))
+            . $this->constant('DECIMAL_MAX', $decimal->integer('max'))
+            . $this->constant('LETTER_MAX', $roman->integer('max'))
+            . $this->constant('MARKER_MAX', max($decimal->integer('max'), $roman->integer('max')))
+            . $this->constant('DIGITS', $digits)
+            . $this->constant('ALNUM', $digits . $letters)
+            . $this->constant('ROMAN', $roman->ascii('roman_chars'))
+            . $this->constant('ROMAN_LOWER', $lines->named('refs', 'letter_or_roman_number_lowercase')->ascii('roman_chars'))
+            . $this->constant('ROMAN_UPPER', $lines->named('refs', 'letter_or_roman_number_uppercase')->ascii('roman_chars'));
+    }
+
+    private function fences(WriterSyntaxRow $lines): string
+    {
+        $code = $this->part($lines, 'code_fence_opener');
+        $div = $this->part($lines, 'div_opener');
+        $comment = $this->part($lines, 'comment_block_opener');
+        $line = $this->part($lines, 'comment_only')->text('text');
+        $term = $this->part($lines, 'term')->text('text');
+        $front = $this->part($lines, 'frontmatter_opener')->text('text');
+        if (
+            $line !== $this->data('inline-atoms')->named('atoms', 'line_comment')->text('opener')
+            || $line !== str_repeat($comment->ascii('chars'), 2)
+            || $term !== $this->part($lines, 'leaf_extension')->text('text')
+            || $div->ascii('chars') !== $this->part($lines, 'description')->text('text')
+        ) {
+            throw new UnexpectedValueException('The shared comment or colon prefixes have diverged');
+        }
+
+        return $this->character('TICK', $code->ascii('chars'))
+            . $this->constant('CODE_MIN', $code->integer('min'))
+            . $this->character('COLON', $div->ascii('chars'))
+            . $this->constant('DIV_MIN', $div->integer('min'))
+            . $this->constant('DIV_FENCE', str_repeat($div->ascii('chars'), $div->integer('min')))
+            . $this->constant('TERM', $term)
+            . $this->constant('TERM_LENGTH', strlen($term))
+            . $this->character('PERCENT', $comment->ascii('chars'))
+            . $this->constant('COMMENT_MIN', $comment->integer('min'))
+            . $this->constant('COMMENT_FENCE', str_repeat($comment->ascii('chars'), $comment->integer('min')))
+            . $this->constant('LINE_COMMENT', $line)
+            . $this->constant('FRONT', $front)
+            . $this->constant('FRONT_LENGTH', strlen($front));
+    }
+
+    private function tableMarks(WriterSyntaxRow $lines): string
+    {
+        $table = $this->data('table-marks');
+        $pipe = $table->child('cell_split')->text('separator');
+        $header = $table->child('header_cell_mark')->text('mark');
+        if (
+            !str_starts_with($header, $pipe) || strlen($header) !== 2
+            || $pipe !== $this->part($lines, 'table_row')->text('text')
+            || $pipe !== $this->lastLiteral($lines, 'table_row')
+            || $pipe !== $this->lastLiteral($lines, 'continuation_row')
+        ) {
+            throw new UnexpectedValueException('Expected a pipe and a header flag');
+        }
+        $align = $vertical = [];
+        foreach ($table->rows('alignment_marks') as $row) {
+            $align[$row->text('alignment')] = $row->text('mark');
+        }
+        foreach ($table->rows('vertical_marks') as $row) {
+            $vertical[$row->text('alignment')] = $row->text('mark');
+        }
+        $none = $table->named('alignment_marks', 'none', 'alignment')->text('mark');
+        unset($align['none']);
+
+        return $this->character('PIPE', $pipe)
+            . $this->constant('PIPE_PATTERN', preg_quote($pipe, '/'))
+            . $this->constant('HEADER', $header[1])
+            . $this->constant('COLSPAN', $table->named('span_marks', 'cell_to_left', 'joins')->text('mark'))
+            . $this->constant('ROWSPAN', $table->named('span_marks', 'cell_above', 'joins')->text('mark'))
+            . $this->constant('NO_ALIGNMENT', $none)
+            . $this->constant('ALIGN', $align)
+            . $this->constant('VALIGN', $vertical);
     }
 }

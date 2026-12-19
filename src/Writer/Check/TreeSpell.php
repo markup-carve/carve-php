@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Context;
@@ -126,7 +127,7 @@ final class TreeSpell implements Spell
         if (!$plain || $value === '' || str_contains($value, "\n") || str_contains($value, "\r")) {
             return null;
         }
-        if (!str_contains($value, Atom::ESCAPE) && (($flags & self::IN_CELL) === 0 || !str_contains($value, '|'))) {
+        if (!str_contains($value, Atom::ESCAPE) && (($flags & self::IN_CELL) === 0 || !str_contains($value, Shape::PIPE))) {
             $recorded = $w->escapes[$id] ?? [];
             $size = count($recorded);
 
@@ -137,8 +138,9 @@ final class TreeSpell implements Spell
         // Merge those positions with requested escapes and cell pipes, which can name the same byte.
         $offsets = array_fill_keys($w->escapesOf($node), true);
         $length = strlen($value);
-        for ($at = strcspn($value, '\\|'); $at < $length; $at += 1 + strcspn($value, '\\|', $at + 1)) {
-            if ($value[$at] === '|') {
+        $marks = Atom::ESCAPE . Shape::PIPE;
+        for ($at = strcspn($value, $marks); $at < $length; $at += 1 + strcspn($value, $marks, $at + 1)) {
+            if ($value[$at] === Shape::PIPE) {
                 if (($flags & self::IN_CELL) !== 0) {
                     $offsets[$at] = true;
                 }
@@ -310,7 +312,7 @@ final class TreeSpell implements Spell
     {
         $offsets = array_flip($w->escapesOf($node));
         $value = $node->value ?? '';
-        if (str_contains($value, Atom::ESCAPE) || (($flags & self::IN_CELL) !== 0 && str_contains($value, '|'))) {
+        if (str_contains($value, Atom::ESCAPE) || (($flags & self::IN_CELL) !== 0 && str_contains($value, Shape::PIPE))) {
             $cursor = [0, false, ''];
             $valueLength = strlen($value);
             for ($at = 0; $at < $valueLength; $at++) {
@@ -338,7 +340,7 @@ final class TreeSpell implements Spell
     private static function alwaysEscaped(string $value, int $at, int $flags, array &$cursor): bool
     {
         $char = $value[$at];
-        if ($char === '|') {
+        if ($char === Shape::PIPE) {
             return ($flags & self::IN_CELL) !== 0;
         }
         if ($char !== Atom::ESCAPE || $at + 1 >= strlen($value)) {
@@ -373,7 +375,7 @@ final class TreeSpell implements Spell
                 $cursor[1] = true;
             } elseif ($char === Marks::RBRACE) {
                 $cursor[1] = false;
-            } elseif ($cursor[1] && ($char === '"' || $char === "'")) {
+            } elseif ($cursor[1] && isset(Marks::ATTRIBUTE_QUOTES[$char])) {
                 $cursor[2] = $char;
             }
             $cursor[0]++;

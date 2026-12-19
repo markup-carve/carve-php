@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\UnicodeTables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
@@ -513,7 +514,7 @@ trait TextFormatRules4
     protected static function nameFollows(string $value, int $i, int $next): bool
     {
         // A dot only joins two runs, so no name starts with one.
-        if (($value[$i + 1] ?? '') === '.' || ($i + 1 === strlen($value) && $next === 0x2E)) {
+        if (($value[$i + 1] ?? '') === Atom::JOINER || ($i + 1 === strlen($value) && $next === Atom::JOINER_CODE)) {
             return false;
         }
         $len = strspn($value, self::NAME, $i + 1);
@@ -543,7 +544,7 @@ trait TextFormatRules4
      */
     protected function caretLineMark(string $line, Context $c): ?int
     {
-        if ($line[0] !== '^') {
+        if ($line[0] !== Shape::CAPTION) {
             return null;
         }
         if (

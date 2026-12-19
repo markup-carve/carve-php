@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
@@ -416,7 +417,7 @@ trait RespellCrossings
         $escaped = array_flip($w->escapesOf($node));
         $value = $node->value ?? '';
         for ($at = 0, $length = strlen($value); $at < $length; $at++) {
-            if (isset($escaped[$at]) || (($flags & Spell::IN_CELL) !== 0 && $value[$at] === '|')) {
+            if (isset($escaped[$at]) || (($flags & Spell::IN_CELL) !== 0 && $value[$at] === Shape::PIPE)) {
                 continue;
             }
             $char = $value[$at];

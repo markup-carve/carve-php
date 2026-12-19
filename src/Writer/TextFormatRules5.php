@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\TableBuilder;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
@@ -83,7 +85,7 @@ trait TextFormatRules5
 
         // A line block has no paragraph block openers. Only a comment fence can
         // still claim its following lines inside the block, and a caret line takes its backslash (C2-W-146).
-        return $c->lineStart && (!$c->inLineBlock || str_starts_with($value, '%%%') || $value[0] === '^');
+        return $c->lineStart && (!$c->inLineBlock || str_starts_with($value, Shape::COMMENT_FENCE) || $value[0] === Shape::CAPTION);
     }
 
     /**
@@ -97,7 +99,8 @@ trait TextFormatRules5
      */
     protected function markerLineOpeners(string $line, Context $c): array
     {
-        return strlen($line) > 1 && str_contains('-*+>', $line[0]) ? $this->nestedOpeners($line, 0, $c) : [];
+        return strlen($line) > 1 && str_contains(Shape::BULLETS . Shape::CONTINUE
+            . Shape::QUOTE, $line[0]) ? $this->nestedOpeners($line, 0, $c) : [];
     }
 
     /**
@@ -121,12 +124,12 @@ trait TextFormatRules5
             }
             if (ctype_alnum($line[$at])) {
                 $at += strcspn($line, self::PUNCT, $at);
-            } elseif (substr($line, $at, 2) === '--') {
+            } elseif (substr($line, $at, 2) === Tables::SMART_SOURCES['en_dash']) {
                 $at++;
             }
             if (
                 $at < strlen($line) && self::isPunct($line[$at])
-                && ($at === 0 || $line[$at] !== $line[$at - 1] || $line[$at] === '-')
+                && ($at === 0 || $line[$at] !== $line[$at - 1] || $line[$at] === Atom::HYPHEN)
             ) {
                 $own[$at] = true;
             }
@@ -412,10 +415,10 @@ trait TextFormatRules5
         $len = strlen($line);
 
         return match ($value[0]) {
-            ':', '%', Atom::TICK => LineShapes::isFenceLine($line, 0, $len),
-            '*' => self::starLine($value),
-            '{' => $eol && $first && self::braceLine($value, $attaches),
-            '|' => !$eol || TableBuilder::split($line, 0, $len) !== null,
+            Shape::COLON, Shape::PERCENT, Shape::TICK => LineShapes::isFenceLine($line, 0, $len),
+            Shape::STAR => self::starLine($value),
+            Marks::LBRACE => $eol && $first && self::braceLine($value, $attaches),
+            Shape::PIPE => !$eol || TableBuilder::split($line, 0, $len) !== null,
             default => false,
         };
     }
@@ -527,7 +530,7 @@ trait TextFormatRules5
      */
     protected static function braceLine(string $value, bool $attaches): bool
     {
-        if (str_starts_with($value, '{{') && IncludeShape::parse($value, 0, strlen($value)) !== null) {
+        if (str_starts_with($value, Shape::INCLUDE_OPEN) && IncludeShape::parse($value, 0, strlen($value)) !== null) {
             return true;
         }
 
@@ -536,6 +539,6 @@ trait TextFormatRules5
 
     protected static function starLine(string $value): bool
     {
-        return substr_count($value, '*') >= 3 && trim($value, "* \t") === '';
+        return substr_count($value, Shape::STAR) >= Shape::BREAK_MIN && trim($value, Shape::STAR . " \t") === '';
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
@@ -255,9 +256,9 @@ trait TextContextRules1
             if ($byte === Atom::COLON_CODE && Text::copyInnerColons($value, $i, $prev, $marks, $lineOpener, $c, $out)) {
                 continue;
             }
-            $own = ($i === $c->escapeFollowingPipeAt && $ch === '|') || isset($c->pairEscapes[$i]) || isset($c->behindMarker[$i])
+            $own = ($i === $c->escapeFollowingPipeAt && $ch === Shape::PIPE) || isset($c->pairEscapes[$i]) || isset($c->behindMarker[$i])
                 || isset($liveTicks[$i]) || ($i === 0 && $ownedLineStart)
-                || ($ch === '#' && $this->captionTexts !== null && $this->captionMark($c, $after));
+                || ($ch === Atom::TAG && $this->captionTexts !== null && $this->captionMark($c, $after));
             $c->gluedBrace = false;
             $repair = !$own && (($i === 0 && Text::atomRunGoesOn($value, $c, $next)) || $i === $marks
                 || ($punctuation
@@ -266,7 +267,7 @@ trait TextContextRules1
             $escape = $own || $repair;
             // C2-W-095: a text quote takes its backslash in every form: bare, it always reads as smart punctuation, so
             // the first round escapes every one.
-            if (($own && !isset($c->pairEscapes[$i])) || ($escape && ($ch === '"' || $ch === "'"))) {
+            if (($own && !isset($c->pairEscapes[$i])) || ($escape && isset(Atom::QUOTE_MARKS[$ch]))) {
                 $c->ownAt[$i] = true;
             }
             // C2-W-094: a bracket in the text of a bracketed node pairs with nothing outside it, so its escape is no
