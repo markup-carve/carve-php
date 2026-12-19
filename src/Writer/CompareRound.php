@@ -357,7 +357,7 @@ final class CompareRound
             return false;
         }
         $equals = strspn($firstValue, Tables::ATTR_KEY_REST);
-        if (($firstValue[$equals] ?? '') !== '=') {
+        if (($firstValue[$equals] ?? '') !== Marks::ATTRIBUTE_SEPARATOR) {
             return false;
         }
         $this->attributeKeys[] = [$path . '/children/0', $equals];

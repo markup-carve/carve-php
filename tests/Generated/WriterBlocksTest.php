@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Generated;
 
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterTables;
 use PHPUnit\Framework\TestCase;
@@ -26,6 +27,18 @@ final class WriterBlocksTest extends TestCase
         self::assertSame(Shape::STAR . Atom::OPEN, Shape::ABBREVIATION);
         self::assertSame(str_repeat(Shape::PERCENT, Shape::COMMENT_MIN), Shape::COMMENT_FENCE);
         self::assertSame(str_repeat(Shape::HYPHEN, Shape::FRONT_LENGTH), Shape::FRONT);
+    }
+
+    public function testQuoteLookupsPreserveByteAndCodePointMembership(): void
+    {
+        self::assertSame(str_split(Atom::QUOTES), array_keys(Atom::QUOTE_MARKS));
+        foreach (array_keys(Marks::ATTRIBUTE_QUOTES) as $quote) {
+            self::assertArrayHasKey(ord($quote), Marks::ATTRIBUTE_QUOTE_CODES);
+        }
+        self::assertSame(Marks::ATTRIBUTE_SEPARATOR_CODE, ord(Marks::ATTRIBUTE_SEPARATOR));
+        self::assertArrayHasKey(Shape::TITLE_CLOSE, Shape::LINK_QUOTES);
+        self::assertArrayNotHasKey('', Shape::LINK_QUOTES);
+        self::assertArrayNotHasKey('', Atom::QUOTE_MARKS);
     }
 
     public function testOrderedMarkersAndTableCellsShareReaderMarks(): void

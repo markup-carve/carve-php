@@ -194,7 +194,7 @@ trait TextFormatRules3
                 if ($quote === '' && $ch === Marks::RBRACE) {
                     return $out;
                 }
-                if ($ch === '"' || $ch === "'") {
+                if (isset(Marks::ATTRIBUTE_QUOTES[$ch])) {
                     $quote = $quote === '' ? $ch : ($quote === $ch ? '' : $quote);
                 }
             }

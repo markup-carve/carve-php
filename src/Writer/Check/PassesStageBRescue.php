@@ -236,7 +236,7 @@ trait PassesStageBRescue
             return null;
         }
         $at += strspn($value, " \t", $at);
-        if (($value[$at] ?? '') !== '=') {
+        if (($value[$at] ?? '') !== Marks::ATTRIBUTE_SEPARATOR) {
             return null;
         }
         $at++;

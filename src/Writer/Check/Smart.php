@@ -71,7 +71,7 @@ final class Smart
      */
     private static function readsBackAsText(string $source, string $kind, ?Node $prior, Node $next): bool
     {
-        if ($prior?->kind !== NodeType::Text || ($source !== '"' && $source !== "'")) {
+        if ($prior?->kind !== NodeType::Text || !isset(Atom::QUOTE_MARKS[$source])) {
             return false;
         }
         $previous = self::lastCodePoint($prior->value ?? '');

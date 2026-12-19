@@ -121,12 +121,17 @@ final class WriterSyntaxGenerator
         if (strlen($comment) !== 2 || strlen($opener) !== 2) {
             throw new UnexpectedValueException('Invalid inline comment opener');
         }
-        $block = $this->data('attribute-block')->child('block');
+        $attributes = $this->data('attribute-block');
+        $block = $attributes->child('block');
+        $quoted = $attributes->named('shapes', 'quoted_value');
 
         return $this->constant('LBRACE', $block->text('opener'))
             . $this->constant('RBRACE', $block->text('closer'))
             . $this->constant('LBRACE_CODE', ord($block->text('opener')))
             . $this->constant('RBRACE_CODE', ord($block->text('closer')))
+            . $this->character('ATTRIBUTE_SEPARATOR', $attributes->named('parts', 'key_value')->text('separator'))
+            . $this->constant('ATTRIBUTE_QUOTES', array_fill_keys($quoted->strings('quotes'), true))
+            . $this->constant('ATTRIBUTE_QUOTE_CODES', array_fill_keys($quoted->codePoints('quotes'), true))
             . $this->constant('COMMENT_OPEN', $comment)
             . $this->constant('COMMENT_CLOSE', $braced->text('closer'))
             . $this->constant('EDITORIAL_OPEN', $opener)
@@ -270,6 +275,7 @@ final class WriterSyntaxGenerator
             . $this->constant('RUN_CHARS', implode('', array_map('chr', array_keys($runs))))
             . $this->constant('QUOTE_AFTER', array_fill_keys($after, true))
             . $this->constant('QUOTES', implode('', array_keys($quotes)))
+            . $this->constant('QUOTE_MARKS', $quotes)
             . $this->constant('COMPARISONS', $comparisons)
             . $this->constant('DECIDED', implode('', array_keys($decided)))
             . $this->smartCharacters($smart)
@@ -325,6 +331,9 @@ final class WriterSyntaxGenerator
             . $this->constant('FIRST', implode('', array_keys($first)))
             . $this->constant('PROBE', implode('', array_keys($probes)))
             . $this->constant('HEADING_CODES', array_fill_keys($heading->codePoints('chars'), true))
+            . $this->constant('LINK_QUOTES', array_fill_keys($lines->named('refs', 'link_title')->strings('quotes'), true))
+            . $this->constant('TITLE_CLOSE', $lines->named('refs', 'quoted_title')->text('closer'))
+            . $this->constant('RAW_FORMAT', $lines->named('refs', 'raw_format')->text('opener'))
             . $this->constant('HEADING_MIN', $heading->integer('min'))
             . $this->constant('HEADING_MAX', $heading->integer('max'))
             . $this->character('QUOTE', $this->part($lines, 'quote')->text('text'))
@@ -418,10 +427,12 @@ final class WriterSyntaxGenerator
         $term = $this->part($lines, 'term')->text('text');
         $front = $this->part($lines, 'frontmatter_opener')->text('text');
         if (
-            $term !== $this->part($lines, 'leaf_extension')->text('text')
+            $line !== $this->data('inline-atoms')->named('atoms', 'line_comment')->text('opener')
+            || $line !== str_repeat($comment->ascii('chars'), 2)
+            || $term !== $this->part($lines, 'leaf_extension')->text('text')
             || $div->ascii('chars') !== $this->part($lines, 'description')->text('text')
         ) {
-            throw new UnexpectedValueException('The shared colon prefixes have diverged');
+            throw new UnexpectedValueException('The shared comment or colon prefixes have diverged');
         }
 
         return $this->character('TICK', $code->ascii('chars'))

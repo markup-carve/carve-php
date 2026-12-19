@@ -281,7 +281,7 @@ final class Respell
         }
         $value = $first->value ?? '';
         $equals = strspn($value, Tables::ATTR_KEY_REST);
-        if (($value[$equals] ?? '') !== '=') {
+        if (($value[$equals] ?? '') !== Marks::ATTRIBUTE_SEPARATOR) {
             return false;
         }
         $text = $this->c->w->spell->inlines($this->c->w, array_slice($es, $i), $this->c->flags);

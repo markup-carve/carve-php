@@ -267,7 +267,7 @@ trait TextContextRules1
             $escape = $own || $repair;
             // C2-W-095: a text quote takes its backslash in every form: bare, it always reads as smart punctuation, so
             // the first round escapes every one.
-            if (($own && !isset($c->pairEscapes[$i])) || ($escape && ($ch === '"' || $ch === "'"))) {
+            if (($own && !isset($c->pairEscapes[$i])) || ($escape && isset(Atom::QUOTE_MARKS[$ch]))) {
                 $c->ownAt[$i] = true;
             }
             // C2-W-094: a bracket in the text of a bracketed node pairs with nothing outside it, so its escape is no

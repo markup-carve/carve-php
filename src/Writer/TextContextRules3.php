@@ -517,7 +517,7 @@ trait TextContextRules3
         }
         $title = rtrim(ltrim(substr($tail, $destination), " \t"), " \t");
         $quote = ($title[0] ?? '') === Atom::ESCAPE ? ($title[1] ?? '') : ($title[0] ?? '');
-        if (($quote !== '"' && $quote !== "'") || !str_ends_with($title, $quote)) {
+        if (!isset(Shape::LINK_QUOTES[$quote]) || !str_ends_with($title, $quote)) {
             return false;
         }
         $slashes = 0;

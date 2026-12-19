@@ -514,7 +514,7 @@ trait TextFormatRules4
     protected static function nameFollows(string $value, int $i, int $next): bool
     {
         // A dot only joins two runs, so no name starts with one.
-        if (($value[$i + 1] ?? '') === '.' || ($i + 1 === strlen($value) && $next === 0x2E)) {
+        if (($value[$i + 1] ?? '') === Atom::JOINER || ($i + 1 === strlen($value) && $next === Atom::JOINER_CODE)) {
             return false;
         }
         $len = strspn($value, self::NAME, $i + 1);

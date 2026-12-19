@@ -323,7 +323,10 @@ final class PlanLines
         }
         for ($unit = $at; $unit < $close; $unit++) {
             $value = $this->leaf->codes[$unit];
-            if ($this->leaf->kinds[$unit] !== PlanLeaf::TEXT || $value === 34 || $value === 39 || $value === Atom::ESCAPE_CODE) {
+            if (
+                $this->leaf->kinds[$unit] !== PlanLeaf::TEXT
+                || isset(Marks::ATTRIBUTE_QUOTE_CODES[$value]) || $value === Atom::ESCAPE_CODE
+            ) {
                 return self::UNDECIDED;
             }
         }

@@ -84,7 +84,7 @@ trait BlocksRules6
         $form = $read->sourceForm($node) ?? '';
         $body = $read->sourceBody($node);
         // C2-X-023, C2-X-025: a source record named like a raw format is no spelling of the extension.
-        if ($form === '' || $form === 'inline' || str_starts_with($name, '=') || $body === null) {
+        if ($form === '' || $form === 'inline' || str_starts_with($name, Shape::RAW_FORMAT) || $body === null) {
             $this->childrenOnly($node, $path, $prefix);
 
             return false;

@@ -21,6 +21,16 @@ final class WriterBlocks
         35 => true,
     ];
 
+    /** @var array<string, true> */
+    public const LINK_QUOTES = [
+        '"' => true,
+        '\'' => true,
+    ];
+
+    public const TITLE_CLOSE = '"';
+
+    public const RAW_FORMAT = '=';
+
     public const HEADING_MIN = 1;
 
     public const HEADING_MAX = 6;

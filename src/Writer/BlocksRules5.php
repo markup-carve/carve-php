@@ -281,7 +281,7 @@ trait BlocksRules5
         for ($at = 0; $at < $length; $at++) {
             if ($spelled[$at] === Atom::ESCAPE) {
                 $at++;
-            } elseif ($spelled[$at] === '"') {
+            } elseif ($spelled[$at] === Shape::TITLE_CLOSE) {
                 $out .= substr($spelled, $from, $at - $from) . '\\';
                 $from = $at;
             }

@@ -40,7 +40,7 @@ trait InlineRules9
     private function smart(Node $node, string $path): string
     {
         $source = $this->read->str($node, 'source');
-        if ($source !== '"' && $source !== "'") {
+        if (!isset(Atom::QUOTE_MARKS[$source])) {
             // C2-W-078: a run character beside the node can lengthen or change its run.
             $afterRun = isset(self::SMART_RUN[$this->visibleLast]) && $this->before !== null
                 && $this->before instanceof ReadonlyText;

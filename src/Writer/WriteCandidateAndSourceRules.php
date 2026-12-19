@@ -367,7 +367,7 @@ trait WriteCandidateAndSourceRules
         $value = $this->nodeRead->is($first, NodeType::Text)
             ? $this->nodeRead->value($first) : '';
 
-        return ($value[strspn($value, Tables::ATTR_KEY_REST)] ?? '') === '=';
+        return ($value[strspn($value, Tables::ATTR_KEY_REST)] ?? '') === Marks::ATTRIBUTE_SEPARATOR;
     }
 
     /**

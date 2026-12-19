@@ -218,7 +218,7 @@ trait RespellStageB
         }
         $value = $first->value ?? '';
         $equals = strspn($value, Tables::ATTR_KEY_REST);
-        if (($value[$equals] ?? '') !== '=' || ($value[$equals + 1] ?? '') !== Marks::LBRACE) {
+        if (($value[$equals] ?? '') !== Marks::ATTRIBUTE_SEPARATOR || ($value[$equals + 1] ?? '') !== Marks::LBRACE) {
             return false;
         }
         $text = $this->c->w->spell->inlines($this->c->w, array_slice($es, $i), $this->c->flags);
@@ -252,7 +252,8 @@ trait RespellStageB
         $value = $text->value ?? '';
         $brace = strrpos($value, Marks::LBRACE);
 
-        return $brace !== false && str_contains(substr($value, $brace + 1), '=') && $this->c->compare()->escapeAt($text, $brace);
+        return $brace !== false && str_contains(substr($value, $brace + 1), Marks::ATTRIBUTE_SEPARATOR)
+            && $this->c->compare()->escapeAt($text, $brace);
     }
 
     /**

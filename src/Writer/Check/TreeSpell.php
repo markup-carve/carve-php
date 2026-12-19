@@ -375,7 +375,7 @@ final class TreeSpell implements Spell
                 $cursor[1] = true;
             } elseif ($char === Marks::RBRACE) {
                 $cursor[1] = false;
-            } elseif ($cursor[1] && ($char === '"' || $char === "'")) {
+            } elseif ($cursor[1] && isset(Marks::ATTRIBUTE_QUOTES[$char])) {
                 $cursor[2] = $char;
             }
             $cursor[0]++;

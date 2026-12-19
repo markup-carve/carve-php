@@ -85,7 +85,7 @@ trait BlocksRules4
     {
         $read = $this->w->read;
         if ($node instanceof RawBlock) {
-            return '=' . ($read->string($node, 'format') ?? '');
+            return Shape::RAW_FORMAT . ($read->string($node, 'format') ?? '');
         }
         $syntax = $read->string($node, 'syntax') ?? '';
         // C2-B-122: the parser reads only a run of language-word characters as the syntax.

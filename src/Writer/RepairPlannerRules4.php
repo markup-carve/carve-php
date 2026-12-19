@@ -548,7 +548,7 @@ trait RepairPlannerRules4
             if (is_string($other)) {
                 foreach (self::kindOffsets($roundKind, $other, $edges[$text] ?? null) as $at) {
                     $this->addEscape($text, $at);
-                    if ($other[$at] === '#') {
+                    if ($other[$at] === Atom::TAG) {
                         $escapedHash[$leaf] = true;
                     }
                 }
