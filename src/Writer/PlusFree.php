@@ -305,14 +305,14 @@ final class PlusFree
         }
         $eol = strpos($source, "\n", $at);
         $line = substr($source, $at, ($eol === false ? strlen($source) : $eol) - $at);
-        if (!ctype_punct($c) || ($c === Atom::ESCAPE && ctype_punct($next)) || ($c === '-' && $next === Atom::ESCAPE)) {
+        if (!ctype_punct($c) || ($c === Atom::ESCAPE && ctype_punct($next)) || ($c === Atom::HYPHEN && $next === Atom::ESCAPE)) {
             return -1;
         }
         if ($c === Shape::PIPE && !str_contains(substr($line, 1), Shape::PIPE)) {
             return -1;
         }
 
-        return $c === '-' && $next === '-' ? $at + 1 : $at;
+        return $c === Atom::HYPHEN && $next === Atom::HYPHEN ? $at + 1 : $at;
     }
 
     /**

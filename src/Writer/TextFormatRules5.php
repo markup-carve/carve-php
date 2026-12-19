@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\TableBuilder;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
@@ -123,12 +124,12 @@ trait TextFormatRules5
             }
             if (ctype_alnum($line[$at])) {
                 $at += strcspn($line, self::PUNCT, $at);
-            } elseif (substr($line, $at, 2) === '--') {
+            } elseif (substr($line, $at, 2) === Tables::SMART_SOURCES['en_dash']) {
                 $at++;
             }
             if (
                 $at < strlen($line) && self::isPunct($line[$at])
-                && ($at === 0 || $line[$at] !== $line[$at - 1] || $line[$at] === '-')
+                && ($at === 0 || $line[$at] !== $line[$at - 1] || $line[$at] === Atom::HYPHEN)
             ) {
                 $own[$at] = true;
             }

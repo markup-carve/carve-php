@@ -565,11 +565,11 @@ trait TextContextRules2
         if (!Text::plusMinusNeighbor($value, $i, $c, $next)) {
             return true;
         }
-        if ($i > 0 && ($value[$i - 1] === '+' || $value[$i - 1] === '-')) {
+        if ($i > 0 && ($value[$i - 1] === Atom::PLUS || $value[$i - 1] === Atom::HYPHEN)) {
             return false;
         }
 
-        return ($value[$i + 2] ?? '-') === '-' && $this->undecided();
+        return ($value[$i + 2] ?? Atom::HYPHEN) === Atom::HYPHEN && $this->undecided();
     }
 
     /**

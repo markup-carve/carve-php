@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
@@ -117,7 +118,7 @@ trait InlineRules5
         if (
             $before instanceof Node && $this->read->isAny($before, self::KINDS_MENTION_TAG) && $value !== ''
             && ($value[0] !== '_' || !$this->w->text->group->active())
-            && str_contains('_-.', $value[0])
+            && str_contains('_' . Atom::NAME_TRIM, $value[0])
             && self::lengthens($this->read->string($before, $before instanceof Tag ? 'name' : 'target') ?? '', $nodes, $at)
         ) {
             $prefix = '\\' . $value[0];
@@ -156,7 +157,7 @@ trait InlineRules5
     private function smartClosingAngle(string &$value, Context $c, ?SmartPunctuation $before): string
     {
         if (
-            $before === null || ($value[0] ?? '') !== '>'
+            $before === null || ($value[0] ?? '') !== Atom::ARROW_RIGHT
             || !in_array($before->kind, [
                 SmartPunctuationKind::EmDash,
                 SmartPunctuationKind::EnDash,
@@ -221,13 +222,12 @@ trait InlineRules5
                 break;
             }
         }
-        $run = strspn($whole, 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.');
+        $run = strspn($whole, Tables::SIGIL_MENTION_CHARS . Atom::JOINER);
         if ($run < strlen($whole) && Text::endsNoName(Chars::at($whole, $run))) {
             return true;
         }
-        preg_match('/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*/', $whole, $m);
 
-        return strlen(rtrim($m[0] ?? '', '.-')) > strlen($name);
+        return self::nameEnd($whole) > strlen($name);
     }
 
     /**

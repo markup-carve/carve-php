@@ -102,7 +102,7 @@ trait PassesRules2
         if (isset(Tables::BARE_DELIMITERS[$mark])) {
             return !$this->opensBarePair($at);
         }
-        if ($mark !== '#') {
+        if ($mark !== Marks::EDITORIAL_OPEN[1]) {
             return false;
         }
         $close = strpos($source, Marks::RBRACE, $at + 3);

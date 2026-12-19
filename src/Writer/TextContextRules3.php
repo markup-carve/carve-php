@@ -608,7 +608,7 @@ trait TextContextRules3
      */
     private function hyphenRunStaysParagraph(string $line, Context $c): bool
     {
-        if (!str_starts_with($line, '--')) {
+        if (!str_starts_with($line, Tables::SMART_SOURCES['en_dash'])) {
             return false;
         }
         $escaped = '-\\' . substr($line, 1) . "\n";

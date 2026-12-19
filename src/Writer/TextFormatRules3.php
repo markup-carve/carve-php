@@ -537,12 +537,12 @@ trait TextFormatRules3
      */
     protected static function plusMinusNeighbor(string $value, int $i, Context $c, int $next): bool
     {
-        if ($i > 0 && ($value[$i - 1] === '+' || $value[$i - 1] === '-')) {
+        if ($i > 0 && ($value[$i - 1] === Atom::PLUS || $value[$i - 1] === Atom::HYPHEN)) {
             return true;
         }
         $third = substr(self::ahead($value, $i, 3, $c, $next), 2);
 
-        return $third === '+' || $third === '-';
+        return $third === Atom::PLUS || $third === Atom::HYPHEN;
     }
 
     /**

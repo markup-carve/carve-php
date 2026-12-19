@@ -258,7 +258,7 @@ trait TextContextRules1
             }
             $own = ($i === $c->escapeFollowingPipeAt && $ch === Shape::PIPE) || isset($c->pairEscapes[$i]) || isset($c->behindMarker[$i])
                 || isset($liveTicks[$i]) || ($i === 0 && $ownedLineStart)
-                || ($ch === '#' && $this->captionTexts !== null && $this->captionMark($c, $after));
+                || ($ch === Atom::TAG && $this->captionTexts !== null && $this->captionMark($c, $after));
             $c->gluedBrace = false;
             $repair = !$own && (($i === 0 && Text::atomRunGoesOn($value, $c, $next)) || $i === $marks
                 || ($punctuation

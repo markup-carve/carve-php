@@ -138,7 +138,7 @@ trait CompareRoundMatches
         $shifted = $at + strspn($value, " \t", $at) + match ($type) {
             NodeType::Image, NodeType::LiteralInline => 1,
             NodeType::Math => $this->read->bool($other, 'display') === true ? 2 : 1,
-            NodeType::SmartPunctuation =>($value[$at] ?? '') === '-' ? 1 : 0,
+            NodeType::SmartPunctuation =>($value[$at] ?? '') === Atom::HYPHEN ? 1 : 0,
             default => 0,
         };
         if ($shifted !== $at && $shifted < strlen($value)) {

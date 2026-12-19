@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Blocks;
@@ -578,7 +579,7 @@ trait CompareRules6
         if ($at >= strlen($value)) {
             return $at;
         }
-        if (substr($value, $at, 2) === '--') {
+        if (substr($value, $at, 2) === Tables::SMART_SOURCES['en_dash']) {
             return $at + 1;
         }
 

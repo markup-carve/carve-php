@@ -226,7 +226,7 @@ trait WriteUnspelledGroupChecks
     private function opensOtherwiseAlone(string $source, int $start, int $end): bool
     {
         $byte = $source[$start] ?? '';
-        if ($byte !== '-' && $byte !== '+' && $byte !== "\xEF") {
+        if ($byte !== Shape::HYPHEN && $byte !== '+' && $byte !== "\xEF") {
             return false;
         }
         $form = substr($source, $start, $end - $start);

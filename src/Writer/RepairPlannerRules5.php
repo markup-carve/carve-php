@@ -174,7 +174,7 @@ trait RepairPlannerRules5
             return Marks::LBRACE . $next;
         }
 
-        return $ch === '-' ? '--' : $ch;
+        return $ch === Atom::HYPHEN ? Tables::SMART_SOURCES['en_dash'] : $ch;
     }
 
     /**
@@ -270,7 +270,7 @@ trait RepairPlannerRules5
         $offsets = [];
         $n = strlen($value);
         $ch = $kind[0];
-        $first = $kind === '--' ? '-' : $ch;
+        $first = $kind === Tables::SMART_SOURCES['en_dash'] ? Atom::HYPHEN : $ch;
         // A `{#` without any later `#}` cannot open a comment. Find the last possible closer once, so a leaf
         // with many sibling tags still takes one linear scan.
         $commentClose = $kind === Marks::EDITORIAL_OPEN ? strrpos($value, Marks::EDITORIAL_CLOSE) : false;
@@ -281,7 +281,8 @@ trait RepairPlannerRules5
                 // Every `{` before the mark is a potential opener, a `{` before it included (carve-js#5550).
                 strlen($kind) === 2 && $ch === Marks::LBRACE => ($value[$i + 1] ?? '') === $kind[1]
                     && ($kind !== Marks::EDITORIAL_OPEN || ($prev !== Marks::LBRACE && $commentClose !== false && $commentClose > $i + 2)),
-                $kind === '--' => $prev === '-' && ($i < 2 || $value[$i - 2] !== '-') && ($value[$i + 1] ?? '') !== '',
+                $kind === Tables::SMART_SOURCES['en_dash'] => $prev === Atom::HYPHEN && ($i < 2
+                    || $value[$i - 2] !== Atom::HYPHEN) && ($value[$i + 1] ?? '') !== '',
                 isset(Tables::BARE_DELIMITERS[$ch]) => self::delimiterOpens($value, $i, $edges),
                 default => $prev !== $ch,
             };

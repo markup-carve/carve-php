@@ -270,7 +270,7 @@ trait CompareRules1
     public static function openerOffsets(string $value): array
     {
         $offsets = [];
-        if (str_starts_with($value, '--')) {
+        if (str_starts_with($value, Tables::SMART_SOURCES['en_dash'])) {
             $offsets[] = 1;
         }
         $offsets[] = 0;

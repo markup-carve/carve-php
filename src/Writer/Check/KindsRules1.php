@@ -180,10 +180,11 @@ trait KindsRules1
             return $at + 1 < strlen($value) ? Marks::LBRACE : Marks::LBRACE . (self::markBehind($block, $index) ?? '');
         }
         if (
-            $ch === '-' && (self::hyphenRun($block, $index, $at)[0] > 0 || ($at === 0 && self::isDash($block->leaves[$index - 1] ?? null))
+            $ch === Atom::HYPHEN && (self::hyphenRun($block, $index, $at)[0] > 0
+                || ($at === 0 && self::isDash($block->leaves[$index - 1] ?? null))
             || self::besideDash($block, $index, $at))
         ) {
-            return '--';
+            return Tables::SMART_SOURCES['en_dash'];
         }
 
         return $ch;
@@ -195,7 +196,7 @@ trait KindsRules1
     private static function besideDash(KindBlock $block, int $index, int $at): bool
     {
         $value = self::textOf($block, $index);
-        if (($at > 0 && $value[$at - 1] === '-') || ($value[$at + 1] ?? '') === '-') {
+        if (($at > 0 && $value[$at - 1] === Atom::HYPHEN) || ($value[$at + 1] ?? '') === Atom::HYPHEN) {
             return false;
         }
 
@@ -261,7 +262,7 @@ trait KindsRules1
             $text = self::textOf($block, $leaf);
             $run = 0;
             $textLength = strlen($text);
-            while ($run < $textLength && $text[$step < 0 ? $textLength - 1 - $run : $run] === '-') {
+            while ($run < $textLength && $text[$step < 0 ? $textLength - 1 - $run : $run] === Atom::HYPHEN) {
                 $run++;
             }
             $total += $run;
@@ -315,7 +316,7 @@ trait KindsRules1
             return [self::markerEnd($value)];
         }
 
-        return [str_starts_with($value, '--') ? 1 : 0];
+        return [str_starts_with($value, Tables::SMART_SOURCES['en_dash']) ? 1 : 0];
     }
 
     /**
@@ -328,7 +329,7 @@ trait KindsRules1
     {
         $value = self::textOf($block, $index);
         $offsets = [];
-        for ($at = strpos($value, '-'); $at !== false; $at = strpos($value, '-', $at + 1)) {
+        for ($at = strpos($value, Atom::HYPHEN); $at !== false; $at = strpos($value, Atom::HYPHEN, $at + 1)) {
             if (self::hyphenRun($block, $index, $at)[0] === 1 || self::besideDash($block, $index, $at)) {
                 $offsets[] = $at;
             }
@@ -376,7 +377,7 @@ trait KindsRules1
         if (str_starts_with($key, 'L')) {
             return self::lineOffsets($key, $leaf);
         }
-        if ($key === '--') {
+        if ($key === Tables::SMART_SOURCES['en_dash']) {
             return self::hyphenOffsets($block, $index);
         }
 

@@ -99,7 +99,7 @@ trait RespellStageB
             'sigil_before_footnote_reference' => $node->kind === NodeType::FootnoteRef && $this->escapeBefore($es, $i),
             'dash_followed_by_text_hyphen' => $node->kind === NodeType::SmartPunctuation
                 && preg_match('/^-+$/', $node->string('source') ?? '') === 1
-                && str_starts_with(Compare::textAt($es, $i + 1)->value ?? '', '-') && $this->escapeAfter($es, $i),
+                && str_starts_with(Compare::textAt($es, $i + 1)->value ?? '', Atom::HYPHEN) && $this->escapeAfter($es, $i),
             'closer_or_bracket_in_node' => $this->rowCloserOrBracket($es, $i),
             'text_lengthens_node' => $this->escapeNameBeforeCloser($node)
                 || (isset(self::LENGTHENABLE[$node->type]) && $this->escapeAfter($es, $i)),
@@ -131,7 +131,7 @@ trait RespellStageB
         $value = $tail->value ?? '';
 
         return $value !== '' && strspn($value, '.-') === strlen($value)
-            && !str_contains($value, '..') && !str_contains($value, '--')
+            && !str_contains($value, '..') && !str_contains($value, Tables::SMART_SOURCES['en_dash'])
             && $this->c->compare()->escapeAt($tail, strlen($value) - 1);
     }
 

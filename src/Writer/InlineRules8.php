@@ -604,28 +604,34 @@ trait InlineRules8
         if (!$this->w->lostAt($path . '/' . $at . '/' . $field)) {
             return;
         }
-        if (!self::nameTakesWhole($this->read->str($node, $field), $this->read->value($following))) {
+        $whole = $this->read->str($node, $field) . $this->read->value($following);
+        if ($whole === '' || self::nameEnd($whole) !== strlen($whole)) {
             $this->w->lose($path . '/' . ($at + 1), 'text', 'value');
         }
     }
 
     /**
-     * C2-I-092: whether the name read from `$name` and the text glued behind it ends exactly at the end of the text.
+     * C2-I-092: end of a tag or mention after joining its name to the following text.
      */
-    private static function nameTakesWhole(string $name, string $value): bool
+    private static function nameEnd(string $text): int
     {
-        $t = $name . $value;
-        $n = strlen($t);
-        $j = 0;
-        while (($k = strspn($t, Tables::SIGIL_MENTION_CHARS, $j)) > 0) {
-            $j += $k;
-            if ($j + 1 >= $n || $t[$j] !== Atom::JOINER || strspn($t[$j + 1], Tables::SIGIL_MENTION_CHARS) === 0) {
+        $length = strlen($text);
+        $end = 0;
+        while (($run = strspn($text, Tables::SIGIL_MENTION_CHARS, $end)) > 0) {
+            $end += $run;
+            if (
+                $end + 1 >= $length || $text[$end] !== Atom::JOINER
+                || !str_contains(Tables::SIGIL_MENTION_CHARS, $text[$end + 1])
+            ) {
                 break;
             }
-            $j++;
+            $end++;
+        }
+        while ($end > 0 && str_contains(Atom::NAME_TRIM, $text[$end - 1])) {
+            $end--;
         }
 
-        return $n > 0 && $j === $n && $t[$n - 1] !== '-' && $t[$n - 1] !== '.';
+        return $end;
     }
 
     /**

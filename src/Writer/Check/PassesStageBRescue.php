@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\BraceBlock;
@@ -515,13 +516,13 @@ trait PassesStageBRescue
                 $dash = false;
                 foreach ($children as $child) {
                     if (
-                        $dash && $child->kind === NodeType::Text && str_starts_with($child->value ?? '', '-')
+                        $dash && $child->kind === NodeType::Text && str_starts_with($child->value ?? '', Atom::HYPHEN)
                         && !in_array(0, $this->w->escapesOf($child), true)
                     ) {
                         $repairs[] = new Escape($child, 0);
                     }
                     $dash = $child->kind === NodeType::SmartPunctuation && $child->field('attrs') === null
-                        && in_array($child->string('source'), ['--', '---'], true);
+                        && in_array($child->string('source'), [Tables::SMART_SOURCES['en_dash'], Tables::SMART_SOURCES['em_dash']], true);
                 }
             }
         }
