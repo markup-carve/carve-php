@@ -79,16 +79,25 @@ trait BlocksRules2
         $read = $this->w->read;
         $children = $read->childList($node);
         $first = $children[0] ?? null;
-        $next = $children[1] ?? null;
-        if (
-            !$first instanceof SmartPunctuation || $read->source($first) !== '---'
-            || !$next instanceof ReadonlyText
-            || (isset($children[2]) && $read->kind($children[2]) !== NodeType::SoftBreak)
-        ) {
+        if (!$first instanceof SmartPunctuation || $read->source($first) !== '---') {
             return false;
         }
-        $line = '---' . $read->value($next);
-        $line = substr($line, 0, strcspn($line, "\n"));
+        // C2-B-232 tests the complete line. Supplied trees can split the format name across text nodes.
+        $line = '---';
+        for ($i = 1; isset($children[$i]); $i++) {
+            $child = $children[$i];
+            if ($read->kind($child) === NodeType::SoftBreak) {
+                break;
+            }
+            if (!$child instanceof ReadonlyText) {
+                return false;
+            }
+            $length = strcspn($child->value, "\n");
+            $line .= substr($child->value, 0, $length);
+            if ($length !== strlen($child->value)) {
+                break;
+            }
+        }
 
         return LineShapes::typedFrontmatter($line, 0, strlen($line)) !== null;
     }
