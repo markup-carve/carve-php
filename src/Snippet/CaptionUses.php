@@ -41,25 +41,12 @@ final class CaptionUses
 
             return;
         }
-        $originals = $this->nodes($source);
-        foreach ($this->nodes($copy) as $i => $child) {
+        $originals = Expander::kids($source);
+        foreach (Expander::kids($copy) as $i => $child) {
             if (isset($originals[$i])) {
                 $this->matchUses($originals[$i], $child);
             }
         }
-    }
-
-    /**
-     * @return list<\MarkupCarve\Carve\Node>
-     */
-    private function nodes(Node $parent): array
-    {
-        $children = [];
-        Expander::eachList($parent, function (array $nodes) use (&$children): void {
-            array_push($children, ...$nodes);
-        });
-
-        return $children;
     }
 
     /**
@@ -90,18 +77,24 @@ final class CaptionUses
         if ($source === null || $this->fallbacks === []) {
             return;
         }
-        Expander::eachList($source, function (array &$nodes): void {
-            $out = [];
-            foreach ($nodes as $node) {
-                $placed = $this->fallbacks[spl_object_id($node)] ?? null;
-                if ($placed !== null) {
-                    array_push($out, ...$placed);
-                } else {
-                    $this->mirror($node);
-                    $out[] = $node;
-                }
+        Expander::eachList($source, $this->mirrorList(...));
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $nodes
+     */
+    private function mirrorList(array &$nodes): void
+    {
+        $out = [];
+        foreach ($nodes as $node) {
+            $placed = $this->fallbacks[spl_object_id($node)] ?? null;
+            if ($placed !== null) {
+                array_push($out, ...$placed);
+            } else {
+                $this->mirror($node);
+                $out[] = $node;
             }
-            $nodes = $out;
-        });
+        }
+        $nodes = $out;
     }
 }

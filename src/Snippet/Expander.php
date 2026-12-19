@@ -876,7 +876,7 @@ final class Expander
      *
      * @return array<\MarkupCarve\Carve\Node>
      */
-    private static function kids(Node $node): array
+    public static function kids(Node $node): array
     {
         $out = $node->children ?? [];
         foreach ($node->f as $value) {
