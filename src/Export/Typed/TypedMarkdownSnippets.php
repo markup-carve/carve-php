@@ -153,6 +153,8 @@ final class TypedMarkdownSnippets
 
     private TypedCopyFiles $copyFiles;
 
+    private TypedCaptionUses $captions;
+
     public function __construct(Document $doc, TypedMarkdownCopyRefs $refs)
     {
         $limits = Expander::$testLimits ?? [];
@@ -160,6 +162,7 @@ final class TypedMarkdownSnippets
         $this->limit = $limits['snippetNodes'] ?? Expander::NODES;
         $this->budget = Expander::budgetFor($doc->srcByteLength ?? 0);
         $this->left = $this->budget;
+        $this->captions = new TypedCaptionUses();
         $this->standIns = new TypedStandIns();
         $this->copyFiles = new TypedCopyFiles($doc);
         $this->copier = new TypedMarkdownCopy($refs, $this->standIns, $this->copyFiles);
@@ -294,7 +297,7 @@ final class TypedMarkdownSnippets
         $changed = false;
         foreach ($list as $node) {
             if ($node instanceof SnippetUse) {
-                array_push($out, ...($this->strip ? [] : $this->inlineUse($node)));
+                array_push($out, ...($this->strip ? [] : ($this->captions->fallback($node) ?? $this->inlineUse($node))));
                 $changed = true;
 
                 continue;
@@ -559,6 +562,7 @@ final class TypedMarkdownSnippets
     private function rareBlock(Node&BlockContent $node): Node&BlockContent
     {
         if ($node instanceof IncludeNode) {
+            $this->captions->pair($node);
             $children = $node->children === null ? null : $this->blocks($node->children);
             $authored = $node;
             $node = $children === $node->children ? $node : $node->withChildren($children);
@@ -641,8 +645,10 @@ final class TypedMarkdownSnippets
             $this->hold($placed[0], $copy, $use, true);
         }
         if ($copy === null) {
-            $this->refusals[] = new TypedSnippetRefusal($this->refusal, $placed[0], $use, $this->authoredUse($use));
+            $source = $this->captions->source($use);
+            $this->refusals[] = new TypedSnippetRefusal($this->refusal, $placed[0], $source, $this->authoredUse($use));
         }
+        $this->captions->remember($use, $placed, $copy === null);
         if ($copy === null || $copy->attrs !== null || $copy->wrapped) {
             $this->standIns->set($placed[0], $this->standIns->of($use));
         }

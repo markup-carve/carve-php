@@ -578,6 +578,9 @@ final class Expander
             $node = $list[$at];
             if ($node->kind === NodeType::SnippetUse) {
                 $length = $this->expandUse($list, $at, $node);
+                if (isset($node->layout['captionParent'])) {
+                    (new CaptionUses())->mirror($node, $at, array_slice($list, $at, $length));
+                }
                 $end += $length - 1;
                 $at += $length;
 
@@ -594,19 +597,17 @@ final class Expander
 
     private function walkNode(Node $node): void
     {
-        if ($node->children !== null && $node->children !== []) {
+        if ($node->kind === NodeType::IncludeNode && $node->caption() !== null) {
+            (new CaptionUses())->pair($node);
+        }
+        if ($node->kind === NodeType::IncludeNode && $node->children !== null) {
             $this->walkRange($node->children, 0, count($node->children));
-        }
-        foreach ($node->f as $value) {
-            // Most nodes hold no node outside `children`; the closure walk runs only for one that does.
-            if (is_array($value) || $value instanceof Node) {
-                self::eachList($node, function (array &$nodes): void {
-                    $this->walkRange($nodes, 0, count($nodes));
-                }, false);
 
-                break;
-            }
+            return;
         }
+        self::eachList($node, function (array &$nodes): void {
+            $this->walkRange($nodes, 0, count($nodes));
+        });
     }
 
     /**
