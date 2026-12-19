@@ -39,9 +39,12 @@ carve-php 0.2.3 saves edited Tiptap documents reliably and reads the editor JSON
 - Lint flags comment-shaped emphasis only when literal stars appear at both ends of the same span (#7525, #7528).
 - HTML keeps ordinary attributes alongside lowercase semantic span keys (#7537).
 - Writer diagnostics identify the missing inline element even after intact text and no longer report surviving code as lost (#7534, #7540).
+- Stanzas inside quotes and list items keep every continuation line, including multiline math and code, in the enclosing quote or item (#7549, #7550).
+- A paragraph after a typed lead keeps its boundary, and a lone carriage return that empties a heading, task or footnote marker reports the lost structure or field at the right path (#7545, #7548).
 
 ### Improvements
 
+- New opt-in `carve git diff` and `carve git merge` drivers compare and merge `.crv` files by document tree. Rewrapped prose merges cleanly, competing edits and deletions against edits conflict with markers, and our file stays intact otherwise. The README shows the Git setup (#7542, #7543, #7544).
 - HTML round trips preserve frontmatter formats, attributes and values (#7519).
 - Div and code fence openers accept attributes and merge them with preceding attributes (#7529).
 - Style checks are opt-in, and six lint checks now use context to reduce false positives (#7530).
