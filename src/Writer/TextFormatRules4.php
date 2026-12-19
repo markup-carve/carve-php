@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Generated\UnicodeTables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -208,7 +209,10 @@ trait TextFormatRules4
             return false;
         }
         $at = $c->here + $length;
-        while (($c->flatTypes[$at] ?? null) === NodeType::Comment && $this->read->form($c->flatNodes[$at] ?? null) === 'braced') {
+        while (
+            ($c->flatTypes[$at] ?? null) === NodeType::Comment
+            && $this->read->form($c->flatNodes[$at] ?? null) === Position::COMMENT_FORM
+        ) {
             $at++;
         }
 

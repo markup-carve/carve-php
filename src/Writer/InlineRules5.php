@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -117,8 +118,8 @@ trait InlineRules5
         // stay in the local candidate: their name-boundary repair also participates in the block-level bulk choice.
         if (
             $before instanceof Node && $this->read->isAny($before, self::KINDS_MENTION_TAG) && $value !== ''
-            && ($value[0] !== '_' || !$this->w->text->group->active())
-            && str_contains('_' . Atom::NAME_TRIM, $value[0])
+            && ($value[0] !== Position::DEFER_AFTER_NAME || !$this->w->text->group->active())
+            && str_contains(Position::DEFER_AFTER_NAME . Atom::NAME_TRIM, $value[0])
             && self::lengthens($this->read->string($before, $before instanceof Tag ? 'name' : 'target') ?? '', $nodes, $at)
         ) {
             $prefix = '\\' . $value[0];
@@ -336,7 +337,7 @@ trait InlineRules5
             NodeType::Code => $this->spanValue($node, $path, $c, ''),
             NodeType::LiteralInline => $this->spanValue($node, $path, $c, Atom::LITERAL),
             NodeType::Math => $this->spanValue($node, $path, $c, $this->read->bool($node, 'display') === true ? Atom::DISPLAY : Atom::MATH),
-            NodeType::RawInline => $this->spanValue($node, $path, $c, '') . '{=' . ($this->read->str($node, 'format')) . '}',
+            NodeType::RawInline => $this->spanValue($node, $path, $c, '') . Position::RAW_SUFFIX . $this->read->str($node, 'format') . '}',
             NodeType::Autolink => $this->autolink($node, $path),
             NodeType::Comment => $this->comment($node, $path, $c),
             NodeType::CriticComment => $this->criticComment($node, $path, $c),

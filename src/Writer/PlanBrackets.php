@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
@@ -31,11 +32,6 @@ final class PlanBrackets
      * @var int
      */
     private const NO_DECISION = 2;
-
-    /**
-     * @var int
-     */
-    private const DEPTH_CAP = 200;
 
     /**
      * @param \MarkupCarve\Carve\Writer\PlanLeaf $leaf
@@ -288,7 +284,7 @@ final class PlanBrackets
                 continue;
             }
             $this->leaf->cursor = $at;
-            if ($value === Atom::OPEN_CODE && count($openers) + $nodes >= self::DEPTH_CAP) {
+            if ($value === Atom::OPEN_CODE && count($openers) + $nodes >= Tables::INLINE_DEPTH) {
                 $this->leaf->undecide('depth cap');
 
                 return;

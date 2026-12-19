@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Writer\Text;
 
 /**
@@ -39,21 +40,12 @@ final class CaretLines
     private function visit(Node $node): void
     {
         $outer = $this->inCaption;
-        switch ($node->kind) {
-            case NodeType::Caption:
-                $this->inCaption = true;
-
-                break;
-            case NodeType::Line:
-            case NodeType::Paragraph:
-                $this->scan($node->children(), !$this->inCaption);
-
-                break;
-            case NodeType::Heading:
-            case NodeType::DefinitionTerm:
-                $this->scan($node->children(), false);
-
-                break;
+        if ($node->kind === NodeType::Caption) {
+            $this->inCaption = true;
+        } elseif (isset(Position::CAPTION_FIRST[$node->type])) {
+            $this->scan($node->children(), !$this->inCaption);
+        } elseif (isset(Position::CAPTION_LATER[$node->type])) {
+            $this->scan($node->children(), false);
         }
         foreach ($node->slotLists() as $children) {
             foreach ($children as $child) {
@@ -112,7 +104,7 @@ final class CaretLines
     private function keyedLabel(Node $node): bool
     {
         return ($node->kind === NodeType::Link || $node->kind === NodeType::Image)
-            && in_array($node->field('refForm'), ['collapsed', 'shortcut'], true);
+            && in_array($node->field('refForm'), Position::CONTENT_KEYS, true);
     }
 
     private function hasContent(?Node $next): bool

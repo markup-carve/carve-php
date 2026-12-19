@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -46,7 +47,7 @@ trait InlineRules8
         $alt = $this->read->alt($node) ?? '';
         $form = $this->read->string($node, 'refForm');
         $key = $this->read->string($node, 'key');
-        $collapsed = $form === 'collapsed' || $form === 'shortcut';
+        $collapsed = in_array($form, Position::CONTENT_KEYS, true);
         $spelled = $this->w->text->imageSpelling($alt, $collapsed ? null : ($key !== null ? '[k]' : '()'));
         if ($collapsed && $key !== null) {
             $spelled = $this->collapsedAlt($spelled, $alt, $key);
@@ -174,7 +175,7 @@ trait InlineRules8
                 'collapsed' => Atom::OPEN . Atom::CLOSE,
                 'shortcut' => '',
                 // C2-I-078: a label that starts with a caret or an at-sign is no reference label; the space folds away.
-                default => Atom::OPEN . (str_starts_with($key, Atom::CARET) || str_starts_with($key, '@')
+                default => Atom::OPEN . (isset(Position::REFERENCE_PADDING[$key[0] ?? ''])
                     ? ' ' : '') . self::labelText($key, $c) . Atom::CLOSE,
             };
         }
@@ -316,7 +317,8 @@ trait InlineRules8
         }
         $tooltip = $this->read->string($node, 'tooltip');
 
-        return Atom::TAIL . $href . ($tooltip !== null ? ' "' . $tooltip . '"' : '') . Atom::TAIL_END;
+        return Atom::TAIL . $href
+            . ($tooltip !== null ? ' ' . Position::OUTPUT_QUOTE . $tooltip . Position::OUTPUT_QUOTE : '') . Atom::TAIL_END;
     }
 
     /**

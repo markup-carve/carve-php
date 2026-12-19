@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * @phpstan-import-type Starts from \MarkupCarve\Carve\Writer\Check\Kinds
@@ -156,7 +157,8 @@ trait KindsRules2
             if ($node->kind === NodeType::Text && $node->start !== null) {
                 $ranges[] = [$node->start, $node->end ?? $node->start];
             }
-            $comment = $node->kind === NodeType::CriticComment || ($node->kind === NodeType::Comment && $node->field('form') === 'braced');
+            $comment = $node->kind === NodeType::CriticComment
+                || ($node->kind === NodeType::Comment && $node->field('form') === Position::COMMENT_FORM);
             if ($comment && $node->start !== null) {
                 $comments[$node->start] = true;
             }
@@ -269,7 +271,7 @@ trait KindsRules2
         }
         $value = $leaf->text->value ?? '';
         $first = $value[0] ?? '';
-        if (!($first !== '' && ctype_alnum($first)) && ($first === '' || !str_contains(self::LINE_FIRST, $first))) {
+        if ($first === '' || !str_contains(Position::ORDERED_PREFIX . self::LINE_FIRST, $first)) {
             return false;
         }
         $block = new KindBlock();

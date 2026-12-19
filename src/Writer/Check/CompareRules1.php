@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * @internal
@@ -271,10 +272,10 @@ trait CompareRules1
     {
         $offsets = [];
         if (str_starts_with($value, Tables::SMART_SOURCES['en_dash'])) {
-            $offsets[] = 1;
+            $offsets[] = Position::HYPHEN_OFFSET;
         }
         $offsets[] = 0;
-        $end = strspn($value, Shape::ALNUM);
+        $end = strspn($value, Position::ORDERED_PREFIX);
         if ($end > 0 && isset(Shape::ORDERED[$value[$end] ?? ''])) {
             $offsets[] = $end;
         }

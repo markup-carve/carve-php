@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\LinkFallback;
 use MarkupCarve\Carve\Writer\NodeRead;
@@ -97,7 +98,7 @@ final class TreeGroupState
     private function placeTextEscapes(Node $text, ?Node $before, ?Node $next, ?Node $after, int $flags): void
     {
         $value = $text->value ?? '';
-        $code = in_array($before?->kind, TreeGroupWriter::KINDS_CODE_LITERAL_INLINE_MATH, true)
+        $code = in_array($before?->kind, Position::RUN_END_KINDS, true)
             && $before->field('attrs') === null;
         if ($code && str_starts_with($value, Atom::TICK)) {
             $this->placeEscape($text, 0);
@@ -173,7 +174,7 @@ final class TreeGroupState
         if ($node->kind === NodeType::Link) {
             $form = $node->field('refForm');
             $key = $node->field('key');
-            $keyIsContent = ($form === 'collapsed' || $form === 'shortcut') && is_string($key) && str_starts_with($key, Atom::CARET);
+            $keyIsContent = in_array($form, Position::CONTENT_KEYS, true) && is_string($key) && str_starts_with($key, Atom::CARET);
 
             return !$keyIsContent && !isset($this->w->caseEightLinks[spl_object_id($node)])
                 && $this->w->recordedRaw($node) === null;

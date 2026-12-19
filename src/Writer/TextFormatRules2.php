@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Lint\PairRanges;
 
 /**
@@ -514,15 +515,15 @@ trait TextFormatRules2
         ksort($runs);
         $asked = [];
         foreach ($runs as $run) {
-            $source = $before === '=' ? '!' : $before;
+            $source = $before === Position::PAIR_EDGE ? Position::PAIR_STAND_IN : $before;
             $owners = [];
             foreach ($run as $at => $entry) {
                 $source .= substr($entry->out, 0, $entry->prefix);
                 $owners[$at] = strlen($source);
                 $source .= substr($entry->out, $entry->prefix);
             }
-            $source .= $after === '=' ? '!' : $after;
-            foreach (self::PAIR_RULES as [$mark, $id]) {
+            $source .= $after === Position::PAIR_EDGE ? Position::PAIR_STAND_IN : $after;
+            foreach (Position::PAIR_RULES as $id => $mark) {
                 $size = strlen($mark);
                 foreach (PairRanges::find($source, $mark, $id) as [$from]) {
                     for ($k = 0; $k < $size; $k++) {
@@ -580,7 +581,7 @@ trait TextFormatRules2
         string $before = '',
         string $after = '',
     ): array {
-        if (strpbrk($out, '_~=*') === false) {
+        if (strpbrk($out, Position::PAIR_STARTS) === false) {
             return [];
         }
         // The offset in `$value` of each byte of `$out` that a character of the value starts; without escapes, its own.
@@ -605,7 +606,7 @@ trait TextFormatRules2
 
             return $asked;
         }
-        foreach (self::PAIR_RULES as [$mark, $id]) {
+        foreach (Position::PAIR_RULES as $id => $mark) {
             $size = strlen($mark);
             $work = 0;
             foreach (PairRanges::find($out, $mark, $id, $work, $before, $after) as [$from]) {

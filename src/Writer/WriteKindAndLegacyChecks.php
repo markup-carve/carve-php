@@ -8,6 +8,7 @@ use LogicException;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -126,7 +127,7 @@ trait WriteKindAndLegacyChecks
         if ($localOwn !== []) {
             return false;
         }
-        if (strpbrk($parsed, '\\{_*~') === false && !preg_match('~(?<!:)\\/[A-Za-z][^\\n/]{0,80}\\/~', $parsed)) {
+        if (strpbrk($parsed, Position::LEGACY_TRIGGERS) === false && !preg_match(Position::LEGACY_SLASH, $parsed)) {
             return true;
         }
 

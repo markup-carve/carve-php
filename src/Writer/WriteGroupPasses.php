@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -666,10 +667,14 @@ trait WriteGroupPasses
     {
         // Some backslashes are written outside the text escapes, as before the tail of a link.
         $count = array_sum(array_map('count', $localEscapes));
-        if (
-            substr_count($written, Atom::ESCAPE) !== $count
-            || substr_count($written, '\\_') + substr_count($written, '\\~') + substr_count($written, '\\=') !== $count
-        ) {
+        if (substr_count($written, Atom::ESCAPE) !== $count) {
+            return false;
+        }
+        $escaped = 0;
+        foreach (str_split(Position::SINGLE_PAIRS) as $mark) {
+            $escaped += substr_count($written, Atom::ESCAPE . $mark);
+        }
+        if ($escaped !== $count) {
             return false;
         }
         foreach ($localEscapes as $path => $offsets) {
@@ -680,7 +685,7 @@ trait WriteGroupPasses
             $value = RepairPlanner::leafValue($this->nodeRead, $tree, $path);
             foreach ($offsets as $at => $_) {
                 if (
-                    !isset($pairs[$at]) || $value === null || !str_contains('_~=', $value[$at] ?? '')
+                    !isset($pairs[$at]) || $value === null || !str_contains(Position::SINGLE_PAIRS, $value[$at] ?? '')
                     || ($at > 0 && $value[$at - 1] === Marks::LBRACE)
                 ) {
                     return false;

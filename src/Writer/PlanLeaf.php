@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -53,7 +54,7 @@ final class PlanLeaf
     /**
      * @var string
      */
-    public const BRACED_COMMENT = 'braced';
+    public const BRACED_COMMENT = Position::COMMENT_FORM;
 
     public PlanVector $codes;
 

@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\UnicodeTables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -70,7 +71,7 @@ trait PlanResolverAtoms
         $type = $this->leaf->ownerType($at);
         if (in_array($type, [NodeType::Mention, NodeType::Tag, NodeType::CaptionNumber], true)) {
             $this->undecidedIf(self::asciiAlphanumeric($next)
-                || in_array($next, [95, 45, 46], true), 'sigil end');
+                || in_array($next, [Position::DEFER_AFTER_NAME_CODE, Atom::HYPHEN_CODE, Atom::JOINER_CODE], true), 'sigil end');
         } elseif (in_array($type, [NodeType::Code, NodeType::LiteralInline, NodeType::Math, NodeType::RawInline], true)) {
             $this->undecidedIf($next === Atom::TICK_CODE, 'code end');
         }
@@ -377,9 +378,9 @@ trait PlanResolverAtoms
             $next = $this->code($end);
             if (
                 ($this->leaf->kinds[$end] ?? null) === PlanLeaf::TEXT && ($this->escaped[$end] ?? 0) === 0
-                && in_array($next, [95, 45, 46], true)
+                && in_array($next, [Position::DEFER_AFTER_NAME_CODE, Atom::HYPHEN_CODE, Atom::JOINER_CODE], true)
             ) {
-                $lengthens = $next === 95 ? true : $this->lengthensName($at, $end);
+                $lengthens = $next === Position::DEFER_AFTER_NAME_CODE ? true : $this->lengthensName($at, $end);
                 if ($lengthens === null) {
                     $this->leaf->undecide('sigil end');
 

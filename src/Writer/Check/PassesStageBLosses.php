@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * C2-W-088 Stage B: the losses of a group no candidate repairs and the C2-W-146 lint escapes of a settled candidate, a
@@ -308,9 +309,7 @@ trait PassesStageBLosses
     {
         $marks = implode("\n", $this->w->lines);
         $table = count($group) === 1 && $group[0]->kind === NodeType::Table;
-        $pairMark = $table
-            ? preg_match('/[~_]|\*\*|(?:^|[^|])=/', $marks) === 1 || str_contains($marks, '\\|=')
-            : preg_match('/[~_=]|\*\*/', $marks) === 1;
+        $pairMark = preg_match($table ? Position::TABLE_PAIR_PATTERN : Position::PAIR_PATTERN, $marks) === 1;
         $hasCaret = str_contains($marks, Atom::CARET);
         if (!$pairMark && !$hasCaret) {
             return;

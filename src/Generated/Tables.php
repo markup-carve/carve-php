@@ -338,7 +338,7 @@ final class Tables
     /** the specification and the carve commit spec/PINNED names */
     public const SPEC_VERSION = [
         'version' => '0.2',
-        'commit' => '47c6556f3e2c144f8408d028eb8c8224d757ac04',
+        'commit' => 'beaaee7e7e473073d77521c1375616c50505f0d3',
     ];
 
     /** ast-schema.json: the children of document (block) and of paragraph (inline) */

@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\DefinitionList;
 use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * @internal
@@ -590,7 +591,7 @@ trait BlocksRules1
     {
         $read = $this->w->read;
         $type = $read->kind($node);
-        if ($type !== null && in_array($type, self::LIST_LIKE, true)) {
+        if ($type !== null && ($type === NodeType::BlockQuote || isset(Position::OPEN_CONTAINER[$type->value]))) {
             $children = array_values($read->childList($node));
             if ($children === []) {
                 return $type === NodeType::BlockQuote ? 'closed' : 'unknown';

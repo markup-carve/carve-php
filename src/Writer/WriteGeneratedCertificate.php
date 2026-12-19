@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -158,7 +159,7 @@ trait WriteGeneratedCertificate
                 return false;
             }
             foreach (array_keys($offsets) as $offset) {
-                if (($at->value[$offset] ?? null) !== '"') {
+                if (($at->value[$offset] ?? null) !== Position::OUTPUT_QUOTE) {
                     return false;
                 }
                 $count++;
@@ -241,14 +242,13 @@ trait WriteGeneratedCertificate
 
     private function unsafeGeneratedText(string $value): bool
     {
-        if (strpbrk($value, "{}[]`^\\\\/*~%#|<>!_\r\n+-.:)=") === false) {
+        if (strpbrk($value, Position::PLAIN_PROBE . Shape::HYPHEN . Shape::DOT . Shape::COLON . Shape::PAREN) === false) {
             return false;
         }
 
-        return preg_match('/[{}\[\]`^\\\\\/*~%#|<>!\r\n]/u', $value) === 1
-            || preg_match('/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/u', $value) === 1
-            || $this->hasUnsafeGeneratedPlus($value)
-            || $this->hasUnsafeGeneratedEquals($value)
+        return preg_match(Position::PLAIN_REJECT, $value) === 1
+            || preg_match(Position::PLAIN_NEIGHBORS, $value) === 1
+            || $this->unsafeSpacedMark($value)
             || str_contains($value, Tables::SMART_SOURCES['en_dash'])
             || str_contains($value, Tables::SMART_SOURCES['ellipsis'])
             || preg_match('/[A-Za-z0-9]::[A-Za-z0-9]/', $value) === 1
@@ -257,20 +257,16 @@ trait WriteGeneratedCertificate
     }
 
     /**
-     * A plus between words or numbers cannot start a pair or a block; every other plus uses repair.
+     * Remove safe occurrences separately for each mark so adjacent matches cannot mask another mark.
      */
-    private function hasUnsafeGeneratedPlus(string $value): bool
+    private function unsafeSpacedMark(string $value): bool
     {
-        return str_contains($value, '+')
-            && str_contains(preg_replace('/[A-Za-z0-9] ?\+ ?[A-Za-z0-9]/', '', $value) ?? $value, '+');
-    }
+        foreach (Position::SPACED_WORDS as $mark => $pattern) {
+            if (str_contains($value, $mark) && str_contains(preg_replace($pattern, '', $value) ?? $value, $mark)) {
+                return true;
+            }
+        }
 
-    /**
-     * An equals between words or numbers cannot start a pair or a block; every other equals uses repair.
-     */
-    private function hasUnsafeGeneratedEquals(string $value): bool
-    {
-        return str_contains($value, '=')
-            && str_contains(preg_replace('/[A-Za-z0-9] ?= ?[A-Za-z0-9]/', '', $value) ?? $value, '=');
+        return false;
     }
 }

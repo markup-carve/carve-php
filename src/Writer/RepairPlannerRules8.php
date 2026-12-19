@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * @internal
@@ -180,7 +181,7 @@ trait RepairPlannerRules8
         $owned = RepairTrace::owner($candidate, $start);
         if (
             $owned === null || !str_starts_with($owned[0], $path . '/') || $start >= $end || $finish <= $end
-            || !str_contains('[`<{$:', $candidate['source'][$start])
+            || !str_contains(Position::CROSSING_OPENERS, $candidate['source'][$start])
             || $candidate['source'][$start] === $closer || isset($this->escapes[$owned[0]][$owned[1]])
         ) {
             return null;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * The read-back rounds of C2-W-088, including the ordered C2-W-125 trials.
@@ -111,7 +112,7 @@ final class RepairPlanner
     /**
      * @var array<\MarkupCarve\Carve\Ast\NodeType> The nodes whose content a `]` closes.
      */
-    private const BRACKETED = [NodeType::Link, NodeType::Span, NodeType::InlineFootnote, NodeType::InlineExtension];
+    private const BRACKETED = Position::NESTED_BARRIERS_KINDS;
 
     private int $limit;
 

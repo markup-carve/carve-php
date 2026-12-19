@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
@@ -98,11 +99,11 @@ final class IncludeDirective
      */
     private function value(string $value, bool $stored): string
     {
-        if ($stored && strlen($value) >= 2 && $value[0] === '"' && str_ends_with($value, '"')) {
+        if ($stored && strlen($value) >= 2 && $value[0] === Position::OUTPUT_QUOTE && str_ends_with($value, Position::OUTPUT_QUOTE)) {
             return $value;
         }
-        if ($value === '' || strpbrk($value, " \t@}") !== false || $value[0] === '"' || $value[0] === "'") {
-            return '"' . $value . '"';
+        if ($value === '' || strpbrk($value, Position::OPTION_CONTAINS) !== false || isset(Position::OPTION_FIRST[$value[0]])) {
+            return Position::OUTPUT_QUOTE . $value . Position::OUTPUT_QUOTE;
         }
 
         return $value;

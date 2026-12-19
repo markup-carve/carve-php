@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -42,8 +43,7 @@ trait WriteLossAudit
     }
 
     /**
-     * The byte range of each top-level block group in `$source`, null where the source is no prefix of blank lines
-     * in front of the joined lines.
+     * The byte range of each top-level block group, or null unless only blank lines precede the joined lines.
      *
      * @param \MarkupCarve\Carve\Writer\State $w
      * @param string $joined
@@ -484,7 +484,7 @@ trait WriteLossAudit
     private function referenceKeyChanged(Node $expected, Node $read): bool
     {
         return $this->nodeRead->is($expected, NodeType::Link)
-            && in_array($this->nodeRead->string($expected, 'refForm'), ['collapsed', 'shortcut'], true)
+            && in_array($this->nodeRead->string($expected, 'refForm'), Position::CONTENT_KEYS, true)
             && $this->nodeRead->string($expected, 'refForm') === ($this->nodeRead->string($read, 'refForm'))
             && $this->nodeRead->string($expected, 'key') !== null
             && $this->nodeRead->string($expected, 'key') !== ($this->nodeRead->string($read, 'key'));
@@ -520,7 +520,7 @@ trait WriteLossAudit
     private function hasCollapsedReference(Node $node): bool
     {
         $refForm = $this->nodeRead->string($node, 'refForm');
-        if ($this->nodeRead->is($node, NodeType::Link) && in_array($refForm, ['collapsed', 'shortcut'], true)) {
+        if ($this->nodeRead->is($node, NodeType::Link) && in_array($refForm, Position::CONTENT_KEYS, true)) {
             return true;
         }
         foreach ($this->nodeRead->childList($node) as $child) {

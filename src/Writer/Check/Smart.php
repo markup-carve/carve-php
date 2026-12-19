@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Writer\PlanSmart;
 
 /**
@@ -125,7 +126,7 @@ final class Smart
 
         return $before?->kind === NodeType::SmartPunctuation
             && in_array($before->string('kind'), ['right_single_quote', 'right_double_quote'], true)
-            && ($neighbor === '/' || $neighbor === '-')
+            && isset(Position::QUOTE_RETRY[$neighbor])
             && $parsed->kind === NodeType::SmartPunctuation
             && in_array($parsed->string('kind'), ['not_equal', 'less_than_or_equal', 'greater_than_or_equal'], true)
             && $at >= 0 && isset(Atom::COMPARISONS[substr($own, $at, 2)]);

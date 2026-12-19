@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -183,7 +184,7 @@ trait WriteWrappedLinkTicks
                 return $authored;
             }
             $block = substr($candidate->source, $from[$path][0], $from[$path][1] - $from[$path][0]);
-            if ($mark === '/') {
+            if ($mark === Position::REUSE_TICKS) {
                 $authoredBlock = substr($authored->source, $to[$path][0], $to[$path][1] - $to[$path][0]);
                 $block = $this->takeTickEscapes($authoredBlock, $block);
                 if ($block === null) {

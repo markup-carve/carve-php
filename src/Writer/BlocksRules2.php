@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Snippet\Syntax;
 
 /**
@@ -44,16 +45,6 @@ trait BlocksRules2
         NodeType::SnippetUse->value => true,
         NodeType::DefinitionTerm->value => true,
         NodeType::Table->value => true,
-    ];
-
-    /**
-     * @var array<\MarkupCarve\Carve\Ast\NodeType>
-     */
-    private const KINDS_PARAGRAPH_HEADING_DEFINITION_TERM_TABLE = [
-        NodeType::Paragraph,
-        NodeType::Heading,
-        NodeType::DefinitionTerm,
-        NodeType::Table,
     ];
 
     /**
@@ -223,14 +214,11 @@ trait BlocksRules2
     {
         $read = $this->w->read;
         $type = $read->kind($node);
-        if (in_array($type, self::KINDS_PARAGRAPH_HEADING_DEFINITION_TERM_TABLE, true) || $this->hasCaption($node)) {
+        if (isset(Position::COMMENT_BELOW[$type->value ?? '']) || $this->hasCaption($node)) {
             return true;
         }
-        if (!in_array($type, self::LAZY, true)) {
-            return false;
-        }
-        if ($type === NodeType::BlockQuote) {
-            return true;
+        if (!$this->isOpenContainer($node)) {
+            return $type === NodeType::BlockQuote;
         }
         $children = $read->childList($node);
         $last = end($children);
@@ -283,7 +271,7 @@ trait BlocksRules2
      */
     private function isOpenContainer(Node $node): bool
     {
-        return $this->w->read->isAny($node, self::OPEN);
+        return isset(Position::OPEN_CONTAINER[$node->type()->value]);
     }
 
     /**

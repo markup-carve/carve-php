@@ -10,7 +10,6 @@ use MarkupCarve\Carve\Ast\Node\Delete;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Emphasis;
 use MarkupCarve\Carve\Ast\Node\Highlight;
-use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Insert;
@@ -27,6 +26,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -52,16 +52,6 @@ trait WriteCandidateAndSourceRules
         Highlight::class => true, Insert::class => true, Delete::class => true,
         Link::class => true, Span::class => true, InlineFootnote::class => true,
         InlineExtension::class => true,
-    ];
-
-    /**
-     * The classes of `BRACKETED_INLINES`.
-     *
-     * @var array<class-string<\MarkupCarve\Carve\Ast\Node>, true>
-     */
-    private const BRACKETED_CLASSES = [
-        Link::class => true, Image::class => true, Span::class => true,
-        InlineFootnote::class => true, InlineExtension::class => true,
     ];
 
     /**
@@ -406,8 +396,8 @@ trait WriteCandidateAndSourceRules
             $previous = $child;
         }
         $pairedHere = $pairedBefore || $paired >= 2;
-        $bracketed = $bracketedBefore || isset(self::BRACKETED_CLASSES[$node::class]);
-        if ($pairedHere && !$bracketed && $node instanceof ReadonlyText && strpbrk($node->value, '[`<{$:') !== false) {
+        $bracketed = $bracketedBefore || isset(Position::BRACKETED[$node->type()->value]);
+        if ($pairedHere && !$bracketed && $node instanceof ReadonlyText && strpbrk($node->value, Position::CROSSING_OPENERS) !== false) {
             return true;
         }
         foreach ($children as $child) {

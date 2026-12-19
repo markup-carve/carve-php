@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Lint;
 
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
+
 /**
  * The pair ranges of the bare-pair rules (carve-js `lint/structure.ts`), shared with the writer, which loads this
  * class without the rest of lint.
@@ -22,14 +24,6 @@ final class PairRanges
     }
 
     /**
-     * @var array<string>
-     */
-    private const WRITER_PAIRS = [
-        'deprecated-bare-underline', 'deprecated-bare-strike', 'deprecated-bare-highlight',
-        'markdown-strikethrough-double-tilde', 'markdown-strong-double-star',
-    ];
-
-    /**
      * The pairs of `$mark` that the rule `$id` reports in the source `$text` of one text node, as byte ranges. The
      * writer tests its own text with them (C2-W-146).
      *
@@ -44,10 +38,10 @@ final class PairRanges
      */
     public static function find(string $text, string $mark, string $id, int &$work = 0, string $before = '', string $after = ''): array
     {
-        if (in_array($id, self::WRITER_PAIRS, true)) {
+        if (isset(Position::PAIR_RULES[$id])) {
             if ($id === 'deprecated-bare-highlight' && ($before !== '' || $after !== '')) {
-                $prior = $before === '=' ? '!' : $before;
-                $later = $after === '=' ? '!' : $after;
+                $prior = $before === Position::PAIR_EDGE ? Position::PAIR_STAND_IN : $before;
+                $later = $after === Position::PAIR_EDGE ? Position::PAIR_STAND_IN : $after;
                 $shift = strlen($prior);
                 $ranges = [];
                 foreach (self::readPairs($prior . $text . $later, $mark, $id) as [$start, $end]) {

@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * @internal
@@ -151,7 +152,7 @@ trait InlineRules9
      */
     private function comment(Node $node, string $path, Context $c): string
     {
-        $braced = $this->read->string($node, 'form') === 'braced';
+        $braced = $this->read->string($node, 'form') === Position::COMMENT_FORM;
         // A line comment outside a cell writes its line feeds as spaces below, so it reads back as a comment.
         $value = $braced || $c->inCell ? $this->cellValue($node, $path, $c, $this->read->value($node)) : $this->read->value($node);
         if ($braced) {

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeEquality;
 
@@ -26,16 +27,9 @@ final class ExtensionSource
      */
     private const KINDS_LINK_REFERENCE_DEFINITION_ABBREVIATION_DEF = [NodeType::LinkReferenceDefinition, NodeType::AbbreviationDef];
 
-    /**
-     * Words that no inline construct reads, so their spelling is canonical.
-     *
-     * @var string
-     */
-    private const PLAIN_TITLE = '/^[\p{L}\p{N}]+[,.:?!]?(?: [\p{L}\p{N}]+[,.:?!]?)*$/Du';
-
     public static function isPlainTitle(string $title): bool
     {
-        return preg_match(self::PLAIN_TITLE, $title) === 1;
+        return preg_match(Position::PLAIN_TITLE, $title) === 1;
     }
 
     /**
@@ -71,7 +65,7 @@ final class ExtensionSource
         if ($form !== 'div') {
             return ' ' . BraceBlock::quoted($title);
         }
-        $opener = Shape::DIV_FENCE . ' "' . $title . '"';
+        $opener = Shape::DIV_FENCE . ' ' . Position::OUTPUT_QUOTE . $title . Position::OUTPUT_QUOTE;
         $end = strlen($opener);
         $read = str_contains($title, "\n") ? null : LineShapes::div($opener, 0, $end);
 

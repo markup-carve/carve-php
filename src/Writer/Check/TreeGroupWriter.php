@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\PlanSession;
@@ -27,11 +28,6 @@ use MarkupCarve\Carve\Writer\WriteSession;
  */
 final class TreeGroupWriter implements GroupWriter
 {
-    /**
-     * @var array<\MarkupCarve\Carve\Ast\NodeType>
-     */
-    public const KINDS_CODE_LITERAL_INLINE_MATH = [NodeType::Code, NodeType::LiteralInline, NodeType::Math];
-
     private WriteSession $writer;
 
     private bool $injectedWriter;
@@ -240,7 +236,7 @@ final class TreeGroupWriter implements GroupWriter
 
                 continue;
             }
-            if ($value[$at] === Marks::LBRACE && str_contains('*/-=', $value[$at + 1])) {
+            if ($value[$at] === Marks::LBRACE && str_contains(Position::UNCLOSED_MARKS, $value[$at + 1])) {
                 $open[] = [$value[$at + 1], $at];
             } elseif ($value[$at + 1] === Marks::RBRACE && $open !== [] && $open[count($open) - 1][0] === $value[$at]) {
                 array_pop($open);

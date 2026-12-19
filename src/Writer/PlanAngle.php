@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -90,7 +91,7 @@ final class PlanAngle
             $label--;
         }
 
-        return $label < $close && $label > $sign + 2 && $this->code($label - 1) === 46;
+        return $label < $close && $label > $sign + 2 && $this->code($label - 1) === Position::EMAIL_LABEL_CODE;
     }
 
     private function isCrossReference(int $at): bool

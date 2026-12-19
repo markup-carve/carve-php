@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Writer\Blocks;
 
 /**
@@ -568,7 +569,7 @@ trait CompareRules6
             return false;
         }
 
-        return !str_contains(Shape::ALNUM, $value[0]) || count(self::openerOffsets($value)) > 1;
+        return !str_contains(Position::ORDERED_PREFIX, $value[0]) || count(self::openerOffsets($value)) > 1;
     }
 
     /**
@@ -580,10 +581,10 @@ trait CompareRules6
             return $at;
         }
         if (substr($value, $at, 2) === Tables::SMART_SOURCES['en_dash']) {
-            return $at + 1;
+            return $at + Position::HYPHEN_OFFSET;
         }
 
-        return $at + strspn($value, Shape::ALNUM, $at);
+        return $at + strspn($value, Position::ORDERED_PREFIX, $at);
     }
 
     /**

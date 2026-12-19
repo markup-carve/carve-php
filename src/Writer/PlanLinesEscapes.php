@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Generated\WriterTables;
 
 /**
@@ -217,7 +218,7 @@ trait PlanLinesEscapes
         }
 
         return in_array($value, [Shape::QUOTE_CODE, Shape::HYPHEN_CODE, Shape::DOT_CODE], true)
-            || PlanCharacterClasses::contains($value, Shape::ALNUM);
+            || PlanCharacterClasses::contains($value, Position::ORDERED_PREFIX);
     }
 
     private function cappedLineEscape(int $at): ?int
@@ -293,11 +294,11 @@ trait PlanLinesEscapes
             return false;
         }
         $value = $this->code($behind);
-        if ($value >= 33 && $value <= 126 && !PlanCharacterClasses::contains($value, Shape::ALNUM)) {
+        if ($value >= 33 && $value <= 126 && !PlanCharacterClasses::contains($value, Position::ORDERED_PREFIX)) {
             return true;
         }
         $end = $behind;
-        while (PlanCharacterClasses::contains($this->code($end), Shape::ALNUM)) {
+        while (PlanCharacterClasses::contains($this->code($end), Position::ORDERED_PREFIX)) {
             $end++;
         }
 

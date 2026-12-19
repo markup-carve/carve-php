@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * The inline nodes as Carve source (C2-W-069 to C2-W-080, C2-W-116). A line break of the content is a line feed in the
@@ -228,5 +229,5 @@ final class Inline
     /**
      * @var array<string, true>
      */
-    private const VERBATIM = ['code' => true, 'math' => true, 'raw_inline' => true, 'literal_inline' => true];
+    private const VERBATIM = Position::TICK_NODES;
 }

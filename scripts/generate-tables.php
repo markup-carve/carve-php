@@ -28,6 +28,7 @@ $files = [
     $root . '/src/Generated/WriterDelimiters.php' => $writerSyntax->delimiters(),
     $root . '/src/Generated/WriterInline.php' => $writerSyntax->inline(),
     $root . '/src/Generated/WriterBlocks.php' => $writerSyntax->blocks(),
+    $root . '/src/Generated/WriterPositions.php' => $writerSyntax->positions(),
     ...array_combine(
         array_map(static fn (string $path): string => $root . '/' . $path, array_keys($lintFiles)),
         array_values($lintFiles),
