@@ -79,17 +79,55 @@ trait BlocksRules2
         $read = $this->w->read;
         $children = $read->childList($node);
         $first = $children[0] ?? null;
-        $next = $children[1] ?? null;
-        if (
-            !$first instanceof SmartPunctuation || $read->source($first) !== '---'
-            || !$next instanceof ReadonlyText
-        ) {
+        if (!$first instanceof SmartPunctuation || $read->source($first) !== '---') {
             return false;
         }
-        $line = '---' . $read->value($next);
-        $line = substr($line, 0, strcspn($line, "\n"));
 
-        return LineShapes::typedFrontmatter($line, 0, strlen($line)) !== null;
+        return $this->typedLeads[spl_object_id($node)] ??= $this->previewTypedLead($node);
+    }
+
+    /**
+     * C2-W-154 depends on the first written line. A soft break ends the probe and a hard break
+     * adds a backslash, which cannot end a format name.
+     */
+    private function previewTypedLead(Node $node): bool
+    {
+        $line = [];
+        foreach ($this->w->read->childList($node) as $child) {
+            $kind = $this->w->read->kind($child);
+            if ($kind === NodeType::SoftBreak) {
+                break;
+            }
+            if ($kind === NodeType::HardBreak) {
+                return false;
+            }
+            $line[] = $child;
+        }
+        $name = $line[1] ?? null;
+        if (count($line) === 2 && $name instanceof ReadonlyText && $name->attrs === null && $name->lang === null) {
+            return $this->typedFirstLine('---' . $name->value);
+        }
+        // Keep losses local while resolving extension fallbacks and references as in this document.
+        $state = new State($this->w->facts, false, $this->w->normalize);
+        $state->extensions = $this->w->extensions;
+        $state->labels = $this->w->labels;
+        $state->abbreviations = $this->w->abbreviations;
+        $preview = new Blocks($state);
+        $preview->blockDepth = 1;
+        $text = $preview->inline->content($line, '/children', $preview->context($line, true), -1);
+
+        return $this->typedFirstLine($text);
+    }
+
+    private function typedFirstLine(string $text): bool
+    {
+        $end = strcspn($text, "\n");
+        // The writer appends LF even to the last line. A final CR belongs to that line ending.
+        if ($end > 0 && $text[$end - 1] === "\r") {
+            $end--;
+        }
+
+        return LineShapes::typedFrontmatter($text, 0, $end) !== null;
     }
 
     /**
@@ -642,6 +680,6 @@ trait BlocksRules2
             return false;
         }
 
-        return LineShapes::typedFrontmatter($text, 0, strcspn($text, "\n")) !== null;
+        return $this->typedFirstLine($text);
     }
 }

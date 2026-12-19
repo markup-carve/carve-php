@@ -605,6 +605,7 @@ trait BlocksRules1
         return in_array($type, [
             NodeType::CodeBlock,
             NodeType::RawBlock,
+            NodeType::Comment,
             NodeType::Div,
             NodeType::Admonition,
             NodeType::Directive,

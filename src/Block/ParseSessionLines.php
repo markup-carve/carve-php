@@ -156,7 +156,7 @@ trait ParseSessionLines
         $le = $this->le;
         $s = $this->source;
         if (
-            $j === $ls && !$this->virtual && $s[$j] === '-' && !$forced && ($leaf === null || $leaf->kind !== Frame::PARAGRAPH)
+            $j === $ls && !$this->virtual && $s[$j] === '-' && ($leaf === null || $leaf->kind !== Frame::PARAGRAPH)
             && LineShapes::typedFrontmatter($s, $j, $le) !== null && $this->listsOnly($owner)
         ) {
             // C2-B-232: with no paragraph open, a column-0 typed opener ends the containers it does not
@@ -258,6 +258,7 @@ trait ParseSessionLines
         $leaf->hiddenComments[] = $comment;
         $leaf->lineComment = null;
         $leaf->end = $le;
+        $this->blank = 0;
 
         return true;
     }
