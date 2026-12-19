@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * C2-W-092: the first line of a paragraph that goes on is tested for every block opener, as a one-line paragraph is.
@@ -94,7 +95,7 @@ final class FirstLine
         }
         // C2-W-088: protecting a definition here could hide block openers on later lines.
         // Ask for group verification, retaining local protection for a conservative recovery.
-        if ($context !== null && ($line[0] === '[' || $snippet)) {
+        if ($context !== null && ($line[0] === Atom::OPEN || $snippet)) {
             $context->undecided = true;
         }
         // C2-B-236: a node that goes on past the first line leaves no children to test it with, and a backslash on the
@@ -103,7 +104,7 @@ final class FirstLine
             return '\\' . $text;
         }
         // The backslash of a hard break is no content of the line, which is tested with it (C2-B-167).
-        $break = $hard && str_ends_with($line, '\\') ? 1 : 0;
+        $break = $hard && str_ends_with($line, Atom::ESCAPE) ? 1 : 0;
 
         return Blocks::protectParagraphLead(substr($line, 0, strlen($line) - $break), $first, $head, $path, $idAbove, $context)
             . substr($text, $newline - $break);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * C2-W-088 Stage B (carve#6579): one bare comparison, one complete candidate with the C2-W-125 table rows, one verify
@@ -262,10 +263,10 @@ trait PassesStageB
         $splitNotes = $this->splitTextNoteOpeners($group);
         foreach ($bare->constructs as $id => $escape) {
             $value = $escape->node->value ?? '';
-            if (($value[$escape->at] ?? '') !== '[') {
+            if (($value[$escape->at] ?? '') !== Atom::OPEN) {
                 continue;
             }
-            $sigil = $escape->at > 0 && $value[$escape->at - 1] === '^';
+            $sigil = $escape->at > 0 && $value[$escape->at - 1] === Atom::CARET;
             if ($sigil || ($escape->at === 0 && isset($splitNotes[spl_object_id($escape->node)]))) {
                 $moved[$id] = $escape;
             }
@@ -419,7 +420,7 @@ trait PassesStageB
     private function escapedAt(string $value, int $at): bool
     {
         $run = 0;
-        while ($at - $run - 1 >= 0 && $value[$at - $run - 1] === '\\') {
+        while ($at - $run - 1 >= 0 && $value[$at - $run - 1] === Atom::ESCAPE) {
             $run++;
         }
 
@@ -474,8 +475,8 @@ trait PassesStageB
                 $before = $children[$at - 1];
                 $after = $children[$at];
                 if (
-                    $before->kind === NodeType::Text && str_ends_with($before->value ?? '', '^')
-                    && $after->kind === NodeType::Text && str_starts_with($after->value ?? '', '[')
+                    $before->kind === NodeType::Text && str_ends_with($before->value ?? '', Atom::CARET)
+                    && $after->kind === NodeType::Text && str_starts_with($after->value ?? '', Atom::OPEN)
                 ) {
                     $found[spl_object_id($after)] = true;
                 }

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Scanner;
 
 /**
@@ -54,7 +55,7 @@ final class AltSpelling
         $length = strlen($this->alt);
         for ($at = 0; $at < $length; $at++) {
             $char = $this->alt[$at];
-            if ($char === '\\' && ($at + 1 === $length || Text::isPunct($this->alt[$at + 1]))) {
+            if ($char === Atom::ESCAPE && ($at + 1 === $length || Text::isPunct($this->alt[$at + 1]))) {
                 $out .= '\\';
             } elseif (isset($this->lone[$at])) {
                 $out .= '\\';
@@ -75,7 +76,7 @@ final class AltSpelling
         while ($start !== false && ++$start < $length) {
             $end = strpos($this->alt, "\n", $start);
             $lineEnd = $end === false ? $length : $end;
-            $line = substr($this->alt, $start, $lineEnd - $start) . ($end === false ? ']' : '');
+            $line = substr($this->alt, $start, $lineEnd - $start) . ($end === false ? Atom::CLOSE : '');
             if (LineShapes::div($line, 0, strlen($line)) !== null || str_starts_with($line, '%%%')) {
                 $this->lone[$start] = true;
             }
@@ -101,7 +102,7 @@ final class AltSpelling
                 $at = $end - 1;
             } elseif ($end < 0) {
                 $this->lone[$at] = true;
-                while ($this->alt[$at] === '`' && ($this->alt[$at + 1] ?? '') === '`') {
+                while ($this->alt[$at] === Atom::TICK && ($this->alt[$at + 1] ?? '') === Atom::TICK) {
                     $this->lone[++$at] = true;
                 }
             }
@@ -120,7 +121,7 @@ final class AltSpelling
     {
         $char = $this->alt[$at];
         $next = $this->alt[$at + 1] ?? '';
-        if ($char === '<') {
+        if ($char === Atom::ANGLE) {
             return $this->angleAtomEnd($at);
         }
         if ($char === Marks::LBRACE && $next !== '' && str_contains(Marks::COMMENTS, $next)) {
@@ -129,13 +130,13 @@ final class AltSpelling
             return $close === false ? -1 : $close + 2;
         }
         // A negative offset reads from the end of the string, so the first character has no run before it.
-        if ($char !== '`' || ($at > 0 && $this->alt[$at - 1] === '`')) {
+        if ($char !== Atom::TICK || ($at > 0 && $this->alt[$at - 1] === Atom::TICK)) {
             return 0;
         }
-        $size = strspn($this->alt, '`', $at);
+        $size = strspn($this->alt, Atom::TICK, $at);
         $search = $at + $size;
-        while (($found = strpos($this->alt, '`', $search)) !== false) {
-            $run = strspn($this->alt, '`', $found);
+        while (($found = strpos($this->alt, Atom::TICK, $search)) !== false) {
+            $run = strspn($this->alt, Atom::TICK, $found);
             if ($run === $size) {
                 return $found + $size;
             }
@@ -154,12 +155,12 @@ final class AltSpelling
      */
     private function angleAtomEnd(int $at): int
     {
-        if (($this->alt[$at + 1] ?? '') === '/' && ($this->alt[$at + 2] ?? '') === '#') {
+        if (substr($this->alt, $at, strlen(Atom::XREF)) === Atom::XREF) {
             $close = $at + 3 + strcspn($this->alt, "> \n", $at + 3);
 
-            return ($this->alt[$close] ?? '') === '>' && $close > $at + 3 ? $close + 1 : 0;
+            return ($this->alt[$close] ?? '') === Atom::ANGLE_END && $close > $at + 3 ? $close + 1 : 0;
         }
-        $close = strpos($this->alt, '>', $at + 1);
+        $close = strpos($this->alt, Atom::ANGLE_END, $at + 1);
         if ($close === false) {
             return 0;
         }
@@ -175,7 +176,7 @@ final class AltSpelling
     {
         $length = strlen($this->alt);
         for ($at = 0; $at < $length; $at++) {
-            if (!isset($this->raw[$at]) && ($this->alt[$at] === '[' || $this->alt[$at] === ']')) {
+            if (!isset($this->raw[$at]) && ($this->alt[$at] === Atom::OPEN || $this->alt[$at] === Atom::CLOSE)) {
                 $this->lone[$at] = true;
             }
         }
@@ -197,16 +198,16 @@ final class AltSpelling
             if (isset($this->raw[$at])) {
                 continue;
             }
-            if ($this->alt[$at] === '[') {
+            if ($this->alt[$at] === Atom::OPEN) {
                 $open[] = $at;
-            } elseif ($this->alt[$at] === ']') {
-                if ($at >= 2 && $this->alt[$at - 1] === '^' && end($open) === $at - 2) {
+            } elseif ($this->alt[$at] === Atom::CLOSE) {
+                if ($at >= 2 && $this->alt[$at - 1] === Atom::CARET && end($open) === $at - 2) {
                     $this->lone[$at] = true;
                 } elseif ($open !== []) {
                     $opener = array_pop($open);
-                    if (($this->alt[$opener + 1] ?? '') === '^') {
+                    if (($this->alt[$opener + 1] ?? '') === Atom::CARET) {
                         $notes[] = $at;
-                    } elseif (($this->alt[$at + 1] ?? '') === '(' && !isset($this->raw[$at + 1])) {
+                    } elseif (($this->alt[$at + 1] ?? '') === Atom::TAIL && !isset($this->raw[$at + 1])) {
                         $end = AltSource::tailEnd($this->alt, $at + 1);
                         $at = $end < 0 ? $at : $end - 1;
                     }

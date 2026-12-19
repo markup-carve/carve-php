@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Node as TreeNode;
@@ -75,7 +76,7 @@ trait WriteBareEscapeChecks
 
                 continue;
             }
-            if ($written[$j] !== '\\' || !str_contains($characters, $source[$i])) {
+            if ($written[$j] !== Atom::ESCAPE || !str_contains($characters, $source[$i])) {
                 return false;
             }
             $added = true;
@@ -330,7 +331,7 @@ trait WriteBareEscapeChecks
         $pending = [];
         for (; $at !== false; $at = strpos($source, '\\[^]', $at + 1)) {
             $run = 0;
-            while ($at - $run > 0 && $source[$at - $run - 1] === '\\') {
+            while ($at - $run > 0 && $source[$at - $run - 1] === Atom::ESCAPE) {
                 $run++;
             }
             if ($run % 2 === 0 && !$this->reportsBracketKind($leaves, $sorted, $at)) {
@@ -563,8 +564,8 @@ trait WriteBareEscapeChecks
         $counts = [];
         foreach ($this->descendants($bare) as $node) {
             $start = $this->nodeRead->offsets($node)[0] ?? -1;
-            $opens = $start >= 0 && (($text[$start] ?? '') === '['
-                || (($text[$start + 1] ?? '') === '[' && in_array($text[$start] ?? '', ['!', '^'], true)));
+            $opens = $start >= 0 && (($text[$start] ?? '') === Atom::OPEN
+                || (($text[$start + 1] ?? '') === Atom::OPEN && in_array($text[$start] ?? '', ['!', Atom::CARET], true)));
             if ($opens) {
                 $type = Kinds::name($node);
                 $counts[$type] = ($counts[$type] ?? 0) + 1;
@@ -636,20 +637,20 @@ trait WriteBareEscapeChecks
             if ($ch === "\n") {
                 // An escaped note closer can leave the would-be note open across a soft break.
                 $crossedLine = true;
-            } elseif ($ch === '[') {
-                $note = $before === '^' || ($before === '\\' && $at > 1 && $source[$at - 2] === '^');
-                $pruneAcrossLine = !$crossedLine || substr($source, $at + 3, 2) === '](';
+            } elseif ($ch === Atom::OPEN) {
+                $note = $before === Atom::CARET || ($before === Atom::ESCAPE && $at > 1 && $source[$at - 2] === Atom::CARET);
+                $pruneAcrossLine = !$crossedLine || substr($source, $at + 3, 2) === Atom::CLOSE . Atom::TAIL;
                 // C2-W-125 case eight across a line is decided on the tree (`Inline::markCaseEightLinks()`), and a
                 // reference written as authored keeps its spelling (C2-W-075).
                 if (
                     !$note && $notes > 0 && !$crossedLine && substr($source, $at + 1, 2) === '\\^'
-                    && substr($source, $at + 3, 2) !== ']['
+                    && substr($source, $at + 3, 2) !== Atom::CLOSE . Atom::OPEN
                 ) {
                     $pruned .= substr($source, $from, $at + 1 - $from);
                     $from = $at + 2;
                     $starts[] = $at;
                 } elseif (
-                    !$note && $before !== '\\' && $notes > 0 && $pruneAcrossLine && $caret !== false
+                    !$note && $before !== Atom::ESCAPE && $notes > 0 && $pruneAcrossLine && $caret !== false
                     && ($lineEnd === false || $caret < $lineEnd)
                 ) {
                     // An escaped bracket opens no text, so nothing up to the line end is its content.
@@ -660,7 +661,7 @@ trait WriteBareEscapeChecks
                 if ($note) {
                     $crossedLine = false;
                 }
-            } elseif ($before !== '\\' && array_pop($open) === true) {
+            } elseif ($before !== Atom::ESCAPE && array_pop($open) === true) {
                 $notes--;
             }
         }
@@ -705,15 +706,15 @@ trait WriteBareEscapeChecks
             $depth = 0;
             for ($at = $start; $at < $n && $source[$at] !== "\n"; $at++) {
                 $ch = $source[$at];
-                if ($ch === '\\' && in_array($source[$at + 1] ?? '', $chars, true)) {
+                if ($ch === Atom::ESCAPE && in_array($source[$at + 1] ?? '', $chars, true)) {
                     $bare .= substr($source, $from, $at - $from);
                     $from = $at + 1;
                     $at++;
-                } elseif ($ch === '\\') {
+                } elseif ($ch === Atom::ESCAPE) {
                     $at++;
-                } elseif ($ch === '[') {
+                } elseif ($ch === Atom::OPEN) {
                     $depth++;
-                } elseif ($ch === ']' && --$depth === 0) {
+                } elseif ($ch === Atom::CLOSE && --$depth === 0) {
                     break;
                 }
             }

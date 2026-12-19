@@ -22,6 +22,7 @@ use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\OutlineSink;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * @internal
@@ -206,7 +207,7 @@ trait BlocksRules3
         $first = $path . '/children/0';
         if (
             !$this->w->text->suppliedTree || $this->w->text->unrecorded || !isset($this->w->text->recorded[$first][0])
-            || isset($this->w->text->recordedOwn[$first][0]) || !str_starts_with($text, '\\')
+            || isset($this->w->text->recordedOwn[$first][0]) || !str_starts_with($text, Atom::ESCAPE)
         ) {
             return;
         }
@@ -258,7 +259,7 @@ trait BlocksRules3
         }
         $first = $children[0] ?? null;
         $referenceLead = self::isReferenceLead($first instanceof AstNode ? $first : null, $text);
-        $afterReference = $referenceLead ? (int)strpos($text, ']') + 1 : 0;
+        $afterReference = $referenceLead ? (int)strpos($text, Atom::CLOSE) + 1 : 0;
         $nested = $head === '' ? [] : self::containers($head . 'x', $context);
         $lead = self::readsAsParagraph($head . $text, $children, true, $nested)
             ? $text
@@ -279,7 +280,7 @@ trait BlocksRules3
         $read = new NodeRead();
 
         return $read->isAny($first, self::KINDS_FOOTNOTE_REF_LINK)
-            && str_starts_with($text, '[') && str_contains($text, ']');
+            && str_starts_with($text, Atom::OPEN) && str_contains($text, Atom::CLOSE);
     }
 
     /**
@@ -288,7 +289,7 @@ trait BlocksRules3
      */
     public static function definitionOutOfPlace(string $text, string $path, bool $idAbove): bool
     {
-        if ($text[0] !== '[' && !str_starts_with($text, '{$')) {
+        if ($text[0] !== Atom::OPEN && !str_starts_with($text, '{$')) {
             return false;
         }
 
@@ -345,7 +346,7 @@ trait BlocksRules3
         $first = $children[0] ?? null;
         $leadText = ($first instanceof AstNode) && $first instanceof ReadonlyText;
         for ($i = 0, $n = strlen($text); $i < $n; $i++) {
-            if ($i < $afterReference || !Text::isPunct($text[$i]) || ($i > 0 && $text[$i - 1] === '\\')) {
+            if ($i < $afterReference || !Text::isPunct($text[$i]) || ($i > 0 && $text[$i - 1] === Atom::ESCAPE)) {
                 continue;
             }
             $candidate = substr($text, 0, $i) . '\\' . substr($text, $i);

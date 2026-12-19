@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -115,17 +116,17 @@ final class PlanResolver
     private function hyphen(int $at): void
     {
         if (($this->escaped[$at] ?? 0) !== 0 && $this->startsName($this->atomStart($at - 1))) {
-            $this->undecidedIf($this->code($at + 1) === 45, 'hyphen run');
+            $this->undecidedIf($this->code($at + 1) === Atom::HYPHEN_CODE, 'hyphen run');
 
             return;
         }
-        if ($this->code($at - 1) === 45) {
+        if ($this->code($at - 1) === Atom::HYPHEN_CODE) {
             $this->undecidedIf(($this->leaf->kinds[$at - 1] ?? null) !== PlanLeaf::TEXT, 'hyphen neighbor');
 
             return;
         }
         $end = $at;
-        while ($this->code($end) === 45) {
+        while ($this->code($end) === Atom::HYPHEN_CODE) {
             if (($this->leaf->kinds[$end] ?? null) !== PlanLeaf::TEXT || $this->literal($end)) {
                 $this->leaf->undecide('hyphen run');
 
@@ -136,12 +137,15 @@ final class PlanResolver
         $before = $this->code($at - 1);
         $after = $this->code($end);
         $closer = $after === Marks::RBRACE_CODE && $this->firstOpen(45) < $at;
-        if ($before === 43) {
+        if ($before === Atom::PLUS_CODE) {
             $this->plusHyphen($at, $end, $closer);
 
             return;
         }
-        if ($end - $at > 1 && ($before === Marks::LBRACE_CODE || $before === 60 || $closer || $after === 62)) {
+        if (
+            $end - $at >= Atom::DASH_MIN && ($before === Marks::LBRACE_CODE || $before === Atom::ARROW_LEFT_CODE
+            || $closer || $after === Atom::ARROW_RIGHT_CODE)
+        ) {
             $this->leaf->undecide('hyphen neighbor');
 
             return;
@@ -184,14 +188,14 @@ final class PlanResolver
     {
         if (
             $end - $at !== 1 || ($this->leaf->kinds[$at - 1] ?? null) !== PlanLeaf::TEXT
-            || $this->code($end) === 43
+            || $this->code($end) === Atom::PLUS_CODE
         ) {
             return false;
         }
         $outer = $this->code($at - 2);
 
         return $outer < 0 || (($this->leaf->kinds[$at - 2] ?? null) === PlanLeaf::TEXT
-            && $outer !== 43 && $outer !== 45 && $outer !== Marks::LBRACE_CODE);
+            && $outer !== Atom::PLUS_CODE && $outer !== Atom::HYPHEN_CODE && $outer !== Marks::LBRACE_CODE);
     }
 
     /**
@@ -206,7 +210,7 @@ final class PlanResolver
 
     private function dots(int $at): void
     {
-        $this->undecidedIf($this->code($at + 1) === 46 && $this->code($at + 2) === 46, 'dot run');
+        $this->undecidedIf($this->code($at + 1) === Atom::DOT_CODE && $this->code($at + 2) === Atom::DOT_CODE, 'dot run');
     }
 
     private function behindBracedComment(int $at): bool
@@ -291,7 +295,7 @@ final class PlanResolver
         if (($this->leaf->kinds[$at - 1] ?? null) !== PlanLeaf::TEXT) {
             return -1;
         }
-        if ($this->code($at - 1) === 33) {
+        if ($this->code($at - 1) === Atom::IMAGE_CODE) {
             return self::UNREAD;
         }
 
@@ -322,7 +326,7 @@ final class PlanResolver
             if (!in_array($this->leaf->kinds[$unit], [PlanLeaf::TEXT, PlanLeaf::ESCAPE], true) || $value === 37) {
                 return self::UNREAD;
             }
-            if ($value === 93 && ($this->leaf->kinds[$unit - 1] ?? null) !== PlanLeaf::ESCAPE) {
+            if ($value === Atom::CLOSE_CODE && ($this->leaf->kinds[$unit - 1] ?? null) !== PlanLeaf::ESCAPE) {
                 return $blank ? self::NO_REFERENCE : self::REFERENCE;
             }
             if ($value !== 32 && $value !== 9 && $value !== 10) {
@@ -547,8 +551,8 @@ final class PlanResolver
      */
     private function takenFromEquals(int $at): bool
     {
-        return $this->code($at) === 61 && $this->runBefore($at, '=')
-            && ($this->code($at + 1) === 62 || $this->code($at - 2) === 60);
+        return $this->code($at) === Atom::EQUALS_CODE && $this->runBefore($at, '=')
+            && ($this->code($at + 1) === Atom::ARROW_RIGHT_CODE || $this->code($at - 2) === Atom::ARROW_LEFT_CODE);
     }
 
     /**
@@ -568,12 +572,12 @@ final class PlanResolver
 
             return;
         }
-        if ($this->code($at) !== 61) {
+        if ($this->code($at) !== Atom::EQUALS_CODE) {
             $this->escaped[$at] = 1;
 
             return;
         }
-        if ($this->code($at + 1) === 61 && $this->code($at + 2) === 62) {
+        if ($this->code($at + 1) === Atom::EQUALS_CODE && $this->code($at + 2) === Atom::ARROW_RIGHT_CODE) {
             if (($this->leaf->kinds[$at + 2] ?? null) === PlanLeaf::TEXT) {
                 $this->escaped[$at] = 1;
             } else {
@@ -592,7 +596,7 @@ final class PlanResolver
     {
         $kind = $this->leaf->kinds[$at] ?? null;
 
-        return ($this->leaf->codes[$at] ?? null) === 91 && ($kind === PlanLeaf::OPEN
+        return ($this->leaf->codes[$at] ?? null) === Atom::OPEN_CODE && ($kind === PlanLeaf::OPEN
             || ($kind === PlanLeaf::ATOM && !$this->continuesAtom($at)));
     }
 
@@ -657,7 +661,7 @@ final class PlanResolver
     private function plannedTick(int $at): bool
     {
         if (
-            $this->code($at) !== 96 || ($this->leaf->kinds[$at] ?? null) !== PlanLeaf::TEXT
+            $this->code($at) !== Atom::TICK_CODE || ($this->leaf->kinds[$at] ?? null) !== PlanLeaf::TEXT
             || ($this->leaf->kinds[$at - 1] ?? null) === PlanLeaf::ESCAPE
         ) {
             return false;
@@ -685,7 +689,7 @@ final class PlanResolver
         }
         if (
             ($before === Marks::LBRACE_CODE && !$textBefore)
-            || ($before === 91 && $this->leaf->lastBracket > $at
+            || ($before === Atom::OPEN_CODE && $this->leaf->lastBracket > $at
                 && !$this->footnotePlanned($at - 1))
         ) {
             $this->leaf->undecide('footnote bracket');

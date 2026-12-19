@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\ImageLine;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Snippet\Syntax;
 
 /**
@@ -320,7 +321,7 @@ final class PlanLines
         }
         for ($unit = $at; $unit < $close; $unit++) {
             $value = $this->leaf->codes[$unit];
-            if ($this->leaf->kinds[$unit] !== PlanLeaf::TEXT || $value === 34 || $value === 39 || $value === 92) {
+            if ($this->leaf->kinds[$unit] !== PlanLeaf::TEXT || $value === 34 || $value === 39 || $value === Atom::ESCAPE_CODE) {
                 return self::UNDECIDED;
             }
         }

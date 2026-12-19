@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -171,7 +172,7 @@ trait InlineRules4
      */
     private function fenceWidth(string $value): int
     {
-        return strspn($this->w->text->codeSpan($value), '`');
+        return strspn($this->w->text->codeSpan($value), Atom::TICK);
     }
 
     /**
@@ -194,7 +195,7 @@ trait InlineRules4
             NodeType::Abbreviation => ($this->read->str($node, 'key')),
             // C2-W-080: below a hard-break opener the break behind written text is the bare line ending; the line
             // start belongs to the node before it.
-            NodeType::HardBreak => $c->bareBreaks ? "\n" : '\\',
+            NodeType::HardBreak => $c->bareBreaks ? "\n" : Atom::ESCAPE,
             NodeType::Comment => $this->read->string($node, 'form') === 'braced' ? '{' : ' ',
             default => self::FIRST[$type->value ?? ''] ?? '{',
         };
@@ -263,9 +264,9 @@ trait InlineRules4
         }
 
         return match ($type) {
-            NodeType::Symbol => ':' . ($this->read->str($node, 'name')) . ':',
-            NodeType::Tag => '#' . ($this->read->str($node, 'name')),
-            NodeType::Mention => '@' . ($this->read->str($node, 'target')),
+            NodeType::Symbol => Atom::COLON . ($this->read->str($node, 'name')) . Atom::SYMBOL_END,
+            NodeType::Tag => Atom::TAG . ($this->read->str($node, 'name')),
+            NodeType::Mention => Atom::MENTION . ($this->read->str($node, 'target')),
             NodeType::SnippetUse => Syntax::spelling($this->read->str($node, 'name')),
             NodeType::NonBreakingSpace => '\\ ',
             NodeType::SmartPunctuation => ($this->read->str($node, 'source')),
@@ -664,7 +665,7 @@ trait InlineRules4
      */
     public static function gluesTick(string $value, mixed $before): bool
     {
-        return ($value[0] ?? '') === '`' && $before instanceof Node && !isset($before->attrs)
+        return ($value[0] ?? '') === Atom::TICK && $before instanceof Node && !isset($before->attrs)
             && in_array($before->type(), self::KINDS_CODE_LITERAL_INLINE_MATH, true);
     }
 }

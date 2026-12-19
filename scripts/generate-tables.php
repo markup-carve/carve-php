@@ -26,6 +26,7 @@ $files = [
     $root . '/src/Generated/ImportTables.php' => ImportTableGenerator::generate($root . '/spec/data'),
     $root . '/src/Generated/WriterTables.php' => WriterTableGenerator::generate($root . '/spec/data'),
     $root . '/src/Generated/WriterDelimiters.php' => $writerSyntax->delimiters(),
+    $root . '/src/Generated/WriterInline.php' => $writerSyntax->inline(),
     ...array_combine(
         array_map(static fn (string $path): string => $root . '/' . $path, array_keys($lintFiles)),
         array_values($lintFiles),

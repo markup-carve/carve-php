@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -24,7 +25,7 @@ trait PassesRules2
     private function pruneGroupEscapes(array $group, bool $first): void
     {
         $source = $this->w->roundState()->source($first);
-        for ($at = strpos($source, '\\'); $at !== false; $at = strpos($source, '\\', $at + 1)) {
+        for ($at = strpos($source, Atom::ESCAPE); $at !== false; $at = strpos($source, Atom::ESCAPE, $at + 1)) {
             if ($this->w->exhausted()) {
                 break;
             }
@@ -87,11 +88,11 @@ trait PassesRules2
         $next = $source[$at + 1] ?? '';
         // C2-W-125, case five: behind a text `^[` whose caret pairs are ordinary brackets, link text can start with a
         // bare caret.
-        if ($next === '^') {
-            return ($at > 0 ? ($source[$at - 1] ?? '') : '') === '[' && !self::isNoteBracket($source, $at - 1)
+        if ($next === Atom::CARET) {
+            return ($at > 0 ? ($source[$at - 1] ?? '') : '') === Atom::OPEN && !self::isNoteBracket($source, $at - 1)
                 && $this->behindNoteOpener($source, $at);
         }
-        if ($next === '[') {
+        if ($next === Atom::OPEN) {
             return self::prunableBracket($source, $at);
         }
         if ($next !== Marks::LBRACE) {
@@ -115,10 +116,10 @@ trait PassesRules2
         if (substr($source, $at + 2, 4) !== '----') {
             return false;
         }
-        if (($at > 0 ? ($source[$at - 1] ?? '') : '') !== '^') {
+        if (($at > 0 ? ($source[$at - 1] ?? '') : '') !== Atom::CARET) {
             return true;
         }
-        $close = strpos($source, ']', $at + 2);
+        $close = strpos($source, Atom::CLOSE, $at + 2);
         $lineEnd = strpos($source, "\n", $at + 2);
 
         return $close === false || ($lineEnd !== false && $close > $lineEnd);
@@ -131,7 +132,7 @@ trait PassesRules2
     {
         $before = substr($source, max(0, $at - 2), min(2, $at));
 
-        return str_ends_with($before, '^') || $before === '^\\';
+        return str_ends_with($before, Atom::CARET) || $before === '^\\';
     }
 
     /**
@@ -161,11 +162,14 @@ trait PassesRules2
             if ($notes > 0) {
                 $inside[$at] = true;
             }
-            if ($source[$at] === '[') {
+            if ($source[$at] === Atom::OPEN) {
                 $note = self::isNoteBracket($source, $at);
                 $open[] = $note;
                 $notes += $note ? 1 : 0;
-            } elseif ($source[$at] === ']' && ($at > 0 ? ($source[$at - 1] ?? '') : '') !== '\\' && array_pop($open) === true) {
+            } elseif (
+                $source[$at] === Atom::CLOSE && ($at > 0 ? ($source[$at - 1] ?? '')
+                : '') !== Atom::ESCAPE && array_pop($open) === true
+            ) {
                 $notes--;
             }
         }

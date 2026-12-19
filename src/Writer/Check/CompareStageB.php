@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * C2-W-125 row five in the C2-W-088 Stage B candidate: closers and brackets that a reported construct or a bulk escape
@@ -74,7 +75,7 @@ trait CompareStageB
             foreach ($node->children() as $child) {
                 if ($child->kind !== NodeType::Text) {
                     $pending[] = $child;
-                } elseif ($mark !== null && $mark !== ']' && isset($added[spl_object_id($child)])) {
+                } elseif ($mark !== null && $mark !== Atom::CLOSE && isset($added[spl_object_id($child)])) {
                     $this->escapeFreedClosers($child, $mark, $added[spl_object_id($child)]);
                 }
             }
@@ -184,7 +185,7 @@ trait CompareStageB
     {
         $brackets = [];
         foreach ($this->c->escapes as $escape) {
-            if ((($escape->node->value ?? '')[$escape->at] ?? '') === '[') {
+            if ((($escape->node->value ?? '')[$escape->at] ?? '') === Atom::OPEN) {
                 $brackets[spl_object_id($escape->node)] = true;
             }
         }

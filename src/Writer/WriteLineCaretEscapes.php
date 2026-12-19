@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
+
 /**
  * @internal
  */
@@ -29,7 +31,7 @@ trait WriteLineCaretEscapes
 
                 continue;
             }
-            if ($written[$out] !== '\\' || substr($source, $at, 2) !== '^ ') {
+            if ($written[$out] !== Atom::ESCAPE || substr($source, $at, 2) !== '^ ') {
                 return false;
             }
             $added = true;

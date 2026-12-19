@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -90,7 +91,7 @@ final class LeafExtension
             }
             $value = $read->str($node, 'value');
             $end = strlen($value);
-            for ($offset = $end - 1; $offset >= 0 && $value[$offset] === '`'; $offset--) {
+            for ($offset = $end - 1; $offset >= 0 && $value[$offset] === Atom::TICK; $offset--) {
                 $this->w->labelEscapes[$here][$offset] = true;
             }
         }
@@ -104,7 +105,7 @@ final class LeafExtension
      */
     private function label(array $children, string $path): string
     {
-        return $this->inline->content($children, $path, ($this->context)($children), 0x5D);
+        return $this->inline->content($children, $path, ($this->context)($children), Atom::CLOSE_CODE);
     }
 
     private static function closes(string $name, string $label): bool
@@ -128,7 +129,8 @@ final class LeafExtension
             if ($node instanceof ReadonlyText) {
                 $value = $read->str($node, 'value');
                 $n = strlen($value);
-                for ($i = strcspn($value, '[]'); $i < $n; $i += 1 + strcspn($value, '[]', $i + 1)) {
+                $brackets = Atom::OPEN . Atom::CLOSE;
+                for ($i = strcspn($value, $brackets); $i < $n; $i += 1 + strcspn($value, $brackets, $i + 1)) {
                     $this->w->labelEscapes[$here][$i] = true;
                 }
             } elseif ($read->children($node) !== null) {
@@ -213,7 +215,7 @@ final class LeafExtension
         $escaped = [];
         $n = strlen($value);
         for ($i = 0, $j = 0; $i < $n; $i++, $j++) {
-            if (($written[$j] ?? '') === '\\' && ($written[$j + 1] ?? '') === $value[$i]) {
+            if (($written[$j] ?? '') === Atom::ESCAPE && ($written[$j + 1] ?? '') === $value[$i]) {
                 $escaped[$i] = true;
                 $j++;
             }
@@ -232,7 +234,8 @@ final class LeafExtension
     private function textBrackets(string $value, string $path, array $escaped): void
     {
         $n = strlen($value);
-        for ($at = strcspn($value, '[]'); $at < $n; $at += 1 + strcspn($value, '[]', $at + 1)) {
+        $brackets = Atom::OPEN . Atom::CLOSE;
+        for ($at = strcspn($value, $brackets); $at < $n; $at += 1 + strcspn($value, $brackets, $at + 1)) {
             if ($escaped[$at] ?? false) {
                 continue;
             }
@@ -245,9 +248,9 @@ final class LeafExtension
         $n = strlen($text);
         for ($at = 0; $at < $n; $at++) {
             $char = $text[$at];
-            if ($char === '\\') {
+            if ($char === Atom::ESCAPE) {
                 $at++;
-            } elseif ($char === '[' || $char === ']') {
+            } elseif ($char === Atom::OPEN || $char === Atom::CLOSE) {
                 $this->bracket($char, null, $at);
             }
         }
@@ -255,7 +258,7 @@ final class LeafExtension
 
     private function bracket(string $char, ?string $path, int $at): void
     {
-        if ($char === '[') {
+        if ($char === Atom::OPEN) {
             $this->open[] = [$path, $at];
         } elseif (array_pop($this->open) === null) {
             $this->unpaired[] = [$path, $at];

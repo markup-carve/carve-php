@@ -12,6 +12,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Scanner;
 
 /**
@@ -107,10 +108,10 @@ trait TextFormatRules3
                 }
                 $text .= $value;
             }
-            $close = strpos($text, ']');
+            $close = strpos($text, Atom::CLOSE);
             if (
-                $close !== false && !str_contains($text, '[') && strpos($text, ']', $close + 1) === false
-                && !str_starts_with($text, '^') && !in_array($text[$close + 1] ?? '', ['[', Marks::LBRACE], true)
+                $close !== false && !str_contains($text, Atom::OPEN) && strpos($text, Atom::CLOSE, $close + 1) === false
+                && !str_starts_with($text, Atom::CARET) && !in_array($text[$close + 1] ?? '', [Atom::OPEN, Marks::LBRACE], true)
             ) {
                 $out[$at] = true;
             }
@@ -132,7 +133,7 @@ trait TextFormatRules3
         }
         $name = strspn(strrev(substr($flat, max(0, $k - 64), min($k, 64))), Tables::SIGIL_INLINE_EXTENSION_REST);
 
-        return $name === 0 || ($flat[$k - $name - 1] ?? ':') !== ':';
+        return $name === 0 || ($flat[$k - $name - 1] ?? Atom::COLON) !== Atom::COLON;
     }
 
     /**
@@ -185,7 +186,7 @@ trait TextFormatRules3
             $out .= $part;
             for ($k = 0, $m = strlen($part); $k < $m; $k++) {
                 $ch = $part[$k];
-                if ($ch === '\\') {
+                if ($ch === Atom::ESCAPE) {
                     $k++;
 
                     continue;
@@ -521,8 +522,7 @@ trait TextFormatRules3
 
     protected static function gluedSigil(string $ch, int $next): bool
     {
-        return ($next === 0x60 && ($ch === '!' || $ch === '$')) || ($next === 0x5B && ($ch === '!' || $ch === '^'))
-            || ($next === 0x24 && $ch === '$');
+        return $next >= 0 && $next < 128 && isset(Atom::GLUED[$ch . chr($next)]);
     }
 
     /**
@@ -558,14 +558,18 @@ trait TextFormatRules3
      */
     protected static function angle(string $value, int $i, int $after, int $next, Context $c): bool
     {
-        if ($after === 0x3D) {
+        if ($after === Atom::EQUALS_CODE) {
             return true;
         }
-        if ($after === 0x2D) {
-            return preg_match('/^<--(?!-)/', self::ahead($value, $i, 4, $c, $next)) === 1;
+        if ($after === Atom::HYPHEN_CODE) {
+            $arrow = Tables::SMART_SOURCES['leftwards_arrow'];
+            $ahead = self::ahead($value, $i, strlen($arrow) + 1, $c, $next);
+
+            return str_starts_with($ahead, $arrow) && ($ahead[strlen($arrow)] ?? '') !== Atom::HYPHEN;
         }
 
-        return ($after === 0x2F || ($after >= 0 && $after < 0x80 && ctype_alnum(chr($after)))) && self::angleOpens($value, $i, $next, $c);
+        return ($after === Atom::XREF_CODES[1] || ($after >= 0 && $after < 0x80
+            && ctype_alnum(chr($after)))) && self::angleOpens($value, $i, $next, $c);
     }
 
     /**
@@ -582,7 +586,7 @@ trait TextFormatRules3
     protected static function angleOpens(string $value, int $i, int $next, Context $c): bool
     {
         $rest = substr($value, $i + 1);
-        $xref = str_starts_with($rest, '/#');
+        $xref = str_starts_with($rest, substr(Atom::XREF, 1));
         $length = strcspn($rest, $xref ? "> \n" : "> \t\n<");
         if ($length >= strlen($rest)) {
             $atEnd = $c->here >= 0 && $c->here + strlen($value) >= strlen((string)$c->flat);
@@ -591,10 +595,10 @@ trait TextFormatRules3
             }
             // The leaf of a bracket ends at its `]`, which a URL body can run through.
             $following = $atEnd ? ']' : self::ahead($value, strlen($value), 1, $c, $next);
-            if ($following !== '>') {
+            if ($following !== Atom::ANGLE_END) {
                 return $following === '' || self::bodyStarts($rest . $following);
             }
-        } elseif ($rest[$length] !== '>') {
+        } elseif ($rest[$length] !== Atom::ANGLE_END) {
             return false;
         }
         $body = substr($rest, 0, $length);

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Check\Compare;
 
 /**
@@ -222,7 +223,7 @@ final class PlanModel
                 $this->leaf->undecide('line end');
             } else {
                 $this->leaf->trimLast();
-                $this->leaf->push(92, PlanLeaf::ATOM, $path, -1);
+                $this->leaf->push(Atom::ESCAPE_CODE, PlanLeaf::ATOM, $path, -1);
             }
         }
     }
@@ -498,7 +499,7 @@ final class PlanModel
 
                 return true;
             }
-            $this->leaf->pushString($type === NodeType::Span ? '[' : '^[', PlanLeaf::OPEN, $path, $type);
+            $this->leaf->pushString($type === NodeType::Span ? Atom::OPEN : Atom::NOTE, PlanLeaf::OPEN, $path, $type);
             $this->inlines($children, $path . '/children', $flags);
             $this->leaf->pushString(']', PlanLeaf::CLOSE, $path, $type);
             $block = BraceBlock::of($node, ['pipes' => ($flags & 1) !== 0], $this->w->read);
@@ -590,7 +591,7 @@ final class PlanModel
         if ($block !== '' && str_ends_with($tail, $block)) {
             $tail = substr($tail, 0, -strlen($block));
         }
-        if ($type === NodeType::Link && str_starts_with($tail, ']')) {
+        if ($type === NodeType::Link && str_starts_with($tail, Atom::CLOSE)) {
             $this->leaf->pushString(']', PlanLeaf::CLOSE, $path, $type);
             $this->leaf->pushString(substr($tail, 1), PlanLeaf::ATOM, $path, $type);
         } else {
@@ -631,6 +632,6 @@ final class PlanModel
      */
     private static function caretText(NodeRead $read, ?Node $node): bool
     {
-        return $node instanceof ReadonlyText && str_starts_with($read->value($node), '^');
+        return $node instanceof ReadonlyText && str_starts_with($read->value($node), Atom::CARET);
     }
 }

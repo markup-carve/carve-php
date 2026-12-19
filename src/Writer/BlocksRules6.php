@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * @internal
@@ -101,7 +102,7 @@ trait BlocksRules6
         $lines = $this->sourceLines($form, $body);
         $run = $this->sourceRun($form, $lines);
         $groupLabel = $read->sourceGroupLabel($node);
-        $label = $groupLabel !== null ? ' [' . $groupLabel . ']' : '';
+        $label = $groupLabel !== null ? ' [' . $groupLabel . Atom::CLOSE : '';
         $opener = $run . ($form === 'div' ? ' ' : '') . $name . $title . $label;
         $text = implode("\n", array_merge([$opener], $lines, [$run])) . "\n";
         // C2-X-023, C2-X-049
@@ -147,7 +148,7 @@ trait BlocksRules6
      */
     private function sourceRun(string $form, array $lines): string
     {
-        $mark = $form === 'div' ? ':' : '`';
+        $mark = $form === 'div' ? ':' : Atom::TICK;
 
         return str_repeat($mark, max(3, $this->longestBareRun($lines, $mark) + 1));
     }

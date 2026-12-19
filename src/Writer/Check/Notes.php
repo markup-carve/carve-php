@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * Internal engine type.
@@ -85,7 +86,7 @@ final class Notes
             array_push($found, ...$scan->closers);
             $form = $child->field('refForm');
             $raw = $w->recordedRaw($child);
-            if ($form !== 'collapsed' && $form !== 'shortcut' && ($raw === null || str_starts_with($raw, '[^'))) {
+            if ($form !== 'collapsed' && $form !== 'shortcut' && ($raw === null || str_starts_with($raw, Atom::REFERENCE))) {
                 $w->caseEightLinks[spl_object_id($child)] = $child;
             }
         } elseif ($allPairs && in_array($child->kind, [NodeType::Strong, NodeType::Emphasis, NodeType::Span], true)) {
@@ -111,7 +112,7 @@ final class Notes
         $children = $node->children();
 
         return $node->kind === NodeType::Link && count($children) === 1 && $children[0]->kind === NodeType::Text
-            && $children[0]->value === '^';
+            && $children[0]->value === Atom::CARET;
     }
 
     /**
@@ -148,10 +149,10 @@ final class Notes
             if ($child->kind === NodeType::Text) {
                 $value = $child->value ?? '';
                 for ($at = 0, $n = strlen($value); $at < $n; $at++) {
-                    if (substr($value, $at, 2) === '^[') {
+                    if (substr($value, $at, 2) === Atom::NOTE) {
                         $open[] = new Escape($child, $at + 1);
                         $at++;
-                    } elseif ($value[$at] === ']' && $open !== []) {
+                    } elseif ($value[$at] === Atom::CLOSE && $open !== []) {
                         array_pop($open);
                     }
                 }
@@ -175,7 +176,7 @@ final class Notes
             if ($child->kind !== NodeType::Text) {
                 return [];
             }
-            $hasCaret = $hasCaret || str_contains($child->value ?? '', '^[');
+            $hasCaret = $hasCaret || str_contains($child->value ?? '', Atom::NOTE);
         }
         if (!$hasCaret) {
             return [];
@@ -193,7 +194,7 @@ final class Notes
             }
         }
 
-        return str_contains($before, ']') ? [] : $open;
+        return str_contains($before, Atom::CLOSE) ? [] : $open;
     }
 
     /**
@@ -208,10 +209,10 @@ final class Notes
             $value = $child->value ?? '';
             for ($at = 0, $n = strlen($value); $at < $n; $at++) {
                 $char = $value[$at];
-                if (($char !== '[' && $char !== ']') || $this->c->compare()->isEscaped($child, $at)) {
+                if (($char !== Atom::OPEN && $char !== Atom::CLOSE) || $this->c->compare()->isEscaped($child, $at)) {
                     continue;
                 }
-                if ($char === '[') {
+                if ($char === Atom::OPEN) {
                     $open[] = new Escape($child, $at);
                 } else {
                     array_pop($open);

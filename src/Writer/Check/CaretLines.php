@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Text;
 
 /**
@@ -89,7 +90,7 @@ final class CaretLines
     private function check(array $nodes, int $at): void
     {
         $node = $nodes[$at] ?? null;
-        if ($node?->kind !== NodeType::Text || !str_starts_with($node->value ?? '', '^')) {
+        if ($node?->kind !== NodeType::Text || !str_starts_with($node->value ?? '', Atom::CARET)) {
             return;
         }
         // C2-A-161 compares adjacent text as one run. Keep the first node as the escape target.

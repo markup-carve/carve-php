@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * Internal engine type.
@@ -88,7 +89,7 @@ final class PlanBrackets
      */
     public function isFootnoteCaret(int $at): bool
     {
-        if ($this->code($at) !== 94 || !$this->isReadText($at) || $this->leaf->inNote($at)) {
+        if ($this->code($at) !== Atom::CARET_CODE || !$this->isReadText($at) || $this->leaf->inNote($at)) {
             return false;
         }
 
@@ -106,7 +107,7 @@ final class PlanBrackets
             if ($value === 37) {
                 return self::NO_DECISION;
             }
-            if ($value === 93 && ($this->leaf->kinds[$unit - 1] ?? null) !== PlanLeaf::ESCAPE) {
+            if ($value === Atom::CLOSE_CODE && ($this->leaf->kinds[$unit - 1] ?? null) !== PlanLeaf::ESCAPE) {
                 return $blank && $unit > $at ? self::LITERAL : self::ESCAPE_OPENER;
             }
             if ($value !== 32 && $value !== 9 && $value !== 10) {
@@ -142,7 +143,7 @@ final class PlanBrackets
             return self::NO_DECISION;
         }
 
-        return $this->code($closer + 2) === 93
+        return $this->code($closer + 2) === Atom::CLOSE_CODE
             ? $this->labelEnd($opener + 1, false) : $this->labelEnd($closer + 2);
     }
 
@@ -164,11 +165,11 @@ final class PlanBrackets
         if ($this->isFootnoteCaret($opener - 1)) {
             return self::ESCAPE_OPENER;
         }
-        if ($this->code($opener + 1) === 94) {
+        if ($this->code($opener + 1) === Atom::CARET_CODE) {
             return self::NO_DECISION;
         }
         $next = $this->code($closer + 1);
-        if ($next === 91 && $this->isReadText($closer + 1)) {
+        if ($next === Atom::OPEN_CODE && $this->isReadText($closer + 1)) {
             return $this->referenceReading($opener, $closer);
         }
         if ($next === Marks::LBRACE_CODE && $this->isReadText($closer + 1)) {
@@ -177,11 +178,12 @@ final class PlanBrackets
         if ($next === 58) {
             return self::LITERAL;
         }
-        if ($next === 40) {
+        if ($next === Atom::TAIL_CODE) {
             return $this->closesOnLine($closer + 2, $closes) ? self::NO_DECISION : self::LITERAL;
         }
 
-        return $next < 0 || !in_array($next, [40, 91, Marks::LBRACE_CODE], true) ? self::LITERAL : self::NO_DECISION;
+        return $next < 0 || !in_array($next, [Atom::TAIL_CODE, Atom::OPEN_CODE, Marks::LBRACE_CODE], true)
+            ? self::LITERAL : self::NO_DECISION;
     }
 
     /**
@@ -196,7 +198,7 @@ final class PlanBrackets
             $closes = array_fill(0, count($this->leaf->codes) + 1, 0);
             for ($unit = count($this->leaf->codes) - 1; $unit >= 0; $unit--) {
                 $value = $this->leaf->codes[$unit];
-                $closes[$unit] = $value === 41 ? 1 : ($value === 10 ? 0 : $closes[$unit + 1]);
+                $closes[$unit] = $value === Atom::TAIL_END_CODE ? 1 : ($value === 10 ? 0 : $closes[$unit + 1]);
             }
         }
 
@@ -262,7 +264,7 @@ final class PlanBrackets
         $next = $this->code($closer + 1);
 
         return $this->leaf->commentIs($last, PlanLeaf::LINE_COMMENT)
-            && !in_array($next, [40, 91, Marks::LBRACE_CODE], true);
+            && !in_array($next, [Atom::TAIL_CODE, Atom::OPEN_CODE, Marks::LBRACE_CODE], true);
     }
 
     /**
@@ -282,16 +284,16 @@ final class PlanBrackets
             }
             $value = $this->leaf->codes[$at];
             $this->decideBareCloser($at, $openers, $hasKeys);
-            if (($value !== 91 && $value !== 93) || !$this->isBracket($at)) {
+            if (($value !== Atom::OPEN_CODE && $value !== Atom::CLOSE_CODE) || !$this->isBracket($at)) {
                 continue;
             }
             $this->leaf->cursor = $at;
-            if ($value === 91 && count($openers) + $nodes >= self::DEPTH_CAP) {
+            if ($value === Atom::OPEN_CODE && count($openers) + $nodes >= self::DEPTH_CAP) {
                 $this->leaf->undecide('depth cap');
 
                 return;
             }
-            if ($value === 91) {
+            if ($value === Atom::OPEN_CODE) {
                 $openers[] = $at;
             } else {
                 $this->closePair($at, $openers, $hasKeys, $closes);
@@ -311,7 +313,7 @@ final class PlanBrackets
         bool $hasKeys,
     ): void {
         if (
-            $this->code($at) !== 93 || $this->leaf->kinds[$at] !== PlanLeaf::TEXT
+            $this->code($at) !== Atom::CLOSE_CODE || $this->leaf->kinds[$at] !== PlanLeaf::TEXT
             || ($this->leaf->kinds[$at - 1] ?? null) !== PlanLeaf::ESCAPE
         ) {
             return;
@@ -343,11 +345,11 @@ final class PlanBrackets
         array &$openers,
         bool $hasKeys,
     ): bool {
-        if ($hasKeys || $this->code($top + 1) === 94) {
+        if ($hasKeys || $this->code($top + 1) === Atom::CARET_CODE) {
             return false;
         }
         $next = $this->code($at + 1);
-        if (in_array($next, [91, Marks::LBRACE_CODE], true) || !$this->onlyBareCloser($top, $at)) {
+        if (in_array($next, [Atom::OPEN_CODE, Marks::LBRACE_CODE], true) || !$this->onlyBareCloser($top, $at)) {
             return false;
         }
         $below = array_slice($openers, 0, -1);
@@ -383,25 +385,26 @@ final class PlanBrackets
             }
         }
 
-        return ($this->leaf->owners[$close] ?? null) === $this->leaf->owners[$top] && $this->code($close + 1) === 40
+        return ($this->leaf->owners[$close] ?? null) === $this->leaf->owners[$top] && $this->code($close + 1) === Atom::TAIL_CODE
             && ($this->leaf->kinds[$close + 1] ?? null) === PlanLeaf::ATOM;
     }
 
     private function runContinues(int $at): bool
     {
-        return $this->code($at - 1) === 91 && ($this->leaf->kinds[$at - 1] ?? null) === PlanLeaf::TEXT
+        return $this->code($at - 1) === Atom::OPEN_CODE && ($this->leaf->kinds[$at - 1] ?? null) === PlanLeaf::TEXT
             && ($this->leaf->kinds[$at - 2] ?? null) !== PlanLeaf::ESCAPE;
     }
 
     private function isTextBracket(int $at): bool
     {
-        return in_array($this->code($at), [91, 93], true) && ($this->leaf->kinds[$at] ?? null) === PlanLeaf::TEXT;
+        return in_array($this->code($at), [Atom::OPEN_CODE, Atom::CLOSE_CODE], true)
+            && ($this->leaf->kinds[$at] ?? null) === PlanLeaf::TEXT;
     }
 
     private function plainTextBetween(int $from, int $top): bool
     {
         for ($unit = $from; $unit < $top; $unit++) {
-            if ($this->leaf->kinds[$unit] !== PlanLeaf::TEXT || $this->leaf->codes[$unit] === 93) {
+            if ($this->leaf->kinds[$unit] !== PlanLeaf::TEXT || $this->leaf->codes[$unit] === Atom::CLOSE_CODE) {
                 return false;
             }
         }
@@ -413,7 +416,7 @@ final class PlanBrackets
     {
         $before = $this->code($opener - 1);
 
-        return $before !== 94 && $before !== 33 && $before !== 92
+        return $before !== Atom::CARET_CODE && $before !== Atom::IMAGE_CODE && $before !== Atom::ESCAPE_CODE
             && !isset($this->leaf->extensions[$opener]) && !$this->leaf->inNote($opener);
     }
 
@@ -425,7 +428,7 @@ final class PlanBrackets
         if ($this->leaf->undecided === null) {
             foreach ($openers as $at) {
                 if (
-                    $this->leaf->kinds[$at] === PlanLeaf::TEXT && $at > 0 && $this->code($at - 1) === 93
+                    $this->leaf->kinds[$at] === PlanLeaf::TEXT && $at > 0 && $this->code($at - 1) === Atom::CLOSE_CODE
                     && $this->leaf->ownerIs($at - 1, NodeType::Link)
                 ) {
                     $this->leaf->undecide('reference boundary');

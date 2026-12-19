@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -187,9 +188,9 @@ final class PlanLeaf
         $read = $kind === self::OPEN || $kind === self::CLOSE
             || ($kind === self::TEXT && ($this->kinds[$last] ?? null) !== self::ESCAPE);
         if ($read) {
-            if ($code === 91) {
+            if ($code === Atom::OPEN_CODE) {
                 $this->openBrackets++;
-            } elseif ($code === 93 && $this->openBrackets > 0) {
+            } elseif ($code === Atom::CLOSE_CODE && $this->openBrackets > 0) {
                 $this->openBrackets--;
             } elseif ($code === Marks::LBRACE_CODE) {
                 $this->openBraces++;
@@ -197,10 +198,10 @@ final class PlanLeaf
                 $this->openBraces--;
             }
         }
-        if ($code === 96 && $kind === self::ATOM) {
+        if ($code === Atom::TICK_CODE && $kind === self::ATOM) {
             $this->lastAtomTick = count($this->codes);
         }
-        if ($code === 93) {
+        if ($code === Atom::CLOSE_CODE) {
             $this->lastBracket = count($this->codes);
         }
         $this->codes[] = $code;
@@ -229,7 +230,7 @@ final class PlanLeaf
     {
         for ($at = 0, $length = strlen($value); $at < $length; $at++) {
             if (isset($escapes[$at])) {
-                $this->push(92, self::ESCAPE, $owner, $at, NodeType::Text);
+                $this->push(Atom::ESCAPE_CODE, self::ESCAPE, $owner, $at, NodeType::Text);
             }
             $code = Chars::at($value, $at);
             $this->pushCodePoint($code, self::TEXT, $owner, $at, NodeType::Text);
@@ -266,7 +267,7 @@ final class PlanLeaf
                     $depth--;
                 }
                 $this->notes[$unit] = $depth > 0;
-                if ($note && $this->kinds[$unit] === self::OPEN && $code === 91) {
+                if ($note && $this->kinds[$unit] === self::OPEN && $code === Atom::OPEN_CODE) {
                     $depth++;
                 }
             }

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\BraceBlock;
 
 /**
@@ -131,7 +132,7 @@ trait PassesStageBRescue
         $this->w->roundState()->addEscapes(array_values(array_filter(
             [...$reported, ...$choices->repairs, ...$verifiedRepairs],
             static fn (Escape $escape): bool => !isset($labelTexts[spl_object_id($escape->node)])
-                || (($escape->node->value ?? '')[$escape->at] ?? '') !== '[',
+                || (($escape->node->value ?? '')[$escape->at] ?? '') !== Atom::OPEN,
         )));
 
         return $verifiedRepairs;
@@ -300,8 +301,8 @@ trait PassesStageBRescue
             $value = $node->value ?? '';
             $offsets = [];
             $length = strlen($value);
-            for ($at = strpos($value, '['); $at !== false && $at < $length; $at = strpos($value, '[', $at)) {
-                $run = strspn($value, '[', $at);
+            for ($at = strpos($value, Atom::OPEN); $at !== false && $at < $length; $at = strpos($value, Atom::OPEN, $at)) {
+                $run = strspn($value, Atom::OPEN, $at);
                 for ($extra = $at + self::DEPTH_CAP; $extra < $at + $run; $extra++) {
                     $offsets[] = $extra;
                 }
@@ -334,7 +335,7 @@ trait PassesStageBRescue
         while (($node = array_pop($pending)) !== null) {
             if (isset($runs[spl_object_id($node)])) {
                 foreach ($runs[spl_object_id($node)][1] as $at) {
-                    if (($node->value[$at] ?? '') === '[') {
+                    if (($node->value[$at] ?? '') === Atom::OPEN) {
                         $seenCap = true;
                         $laterConstruct = false;
                     }

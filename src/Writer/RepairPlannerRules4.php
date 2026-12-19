@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * @internal
@@ -291,17 +292,17 @@ trait RepairPlannerRules4
      */
     private function isTextNote(array $siblings, string $parent, int $i, string $value, int $at): bool
     {
-        if (($value[$at] ?? '') !== '[' || isset($this->escapes[$parent . $i][$at])) {
+        if (($value[$at] ?? '') !== Atom::OPEN || isset($this->escapes[$parent . $i][$at])) {
             return false;
         }
         if ($at > 0) {
-            return $value[$at - 1] === '^' && !isset($this->escapes[$parent . $i][$at - 1]);
+            return $value[$at - 1] === Atom::CARET && !isset($this->escapes[$parent . $i][$at - 1]);
         }
         $before = $siblings[$i - 1] ?? null;
         $prior = $this->nodeRead->is($before, NodeType::Text) && $this->nodeRead->string($before, 'value') !== null
             ? $this->nodeRead->string($before, 'value') : '';
 
-        return str_ends_with($prior, '^') && !isset($this->escapes[$parent . ($i - 1)][strlen($prior) - 1]);
+        return str_ends_with($prior, Atom::CARET) && !isset($this->escapes[$parent . ($i - 1)][strlen($prior) - 1]);
     }
 
     /**
@@ -320,7 +321,7 @@ trait RepairPlannerRules4
             if ($k < $i || $k >= $last || !$this->nodeRead->is($text, NodeType::Text) || $value === null) {
                 continue;
             }
-            for ($at = strpos($value, '^[', $k === $i ? $from : 0); $at !== false; $at = strpos($value, '^[', $at + 2)) {
+            for ($at = strpos($value, Atom::NOTE, $k === $i ? $from : 0); $at !== false; $at = strpos($value, Atom::NOTE, $at + 2)) {
                 if (isset($this->escapes[$parent . $k][$at]) || isset($this->escapes[$parent . $k][$at + 1])) {
                     continue;
                 }
@@ -352,11 +353,12 @@ trait RepairPlannerRules4
                 $value = $this->nodeRead->is($child, NodeType::Text) ? $this->nodeRead->value($child) : '';
                 $path = $parent . $k . '/children/' . $j;
                 $n = strlen($value);
-                for ($at = strcspn($value, '[]'); $at < $n; $at += 1 + strcspn($value, '[]', $at + 1)) {
+                $brackets = Atom::OPEN . Atom::CLOSE;
+                for ($at = strcspn($value, $brackets); $at < $n; $at += 1 + strcspn($value, $brackets, $at + 1)) {
                     if (isset($this->escapes[$path][$at])) {
                         continue;
                     }
-                    if ($value[$at] === '[') {
+                    if ($value[$at] === Atom::OPEN) {
                         $depth++;
                     } elseif ($depth > 0) {
                         $depth--;
@@ -390,11 +392,12 @@ trait RepairPlannerRules4
             $escaped = $this->escapes[$parent . $k] ?? [];
             $n = strlen($value);
             $start = $k === $i ? min($from, $n) : 0;
-            for ($at = $start + strcspn($value, '[]', $start); $at < $n; $at += 1 + strcspn($value, '[]', $at + 1)) {
+            $brackets = Atom::OPEN . Atom::CLOSE;
+            for ($at = $start + strcspn($value, $brackets, $start); $at < $n; $at += 1 + strcspn($value, $brackets, $at + 1)) {
                 if (isset($escaped[$at])) {
                     continue;
                 }
-                if ($value[$at] === '[') {
+                if ($value[$at] === Atom::OPEN) {
                     $depth++;
                 } elseif ($depth-- === 0) {
                     return [$parent . $k, $at];
@@ -456,7 +459,10 @@ trait RepairPlannerRules4
         $prior = '';
         foreach ($children as $k => $child) {
             $value = $nodeRead->is($child, NodeType::Text) ? $nodeRead->string($child, 'value') : null;
-            if ($value !== null && (str_contains($value, '^[') || (str_ends_with($prior, '^') && str_starts_with($value, '[')))) {
+            if (
+                $value !== null && (str_contains($value, Atom::NOTE)
+                || (str_ends_with($prior, Atom::CARET) && str_starts_with($value, Atom::OPEN)))
+            ) {
                 // The first such text has the most siblings behind it.
                 return $k < self::lastCaretPair($nodeRead, $children);
             }
@@ -476,7 +482,7 @@ trait RepairPlannerRules4
         $first = self::childrenOf($nodeRead, $node)[0] ?? null;
         if (
             ($type === NodeType::Link || $type === NodeType::Span) && $nodeRead->is($first, NodeType::Text)
-            && str_starts_with($nodeRead->value($first), '^')
+            && str_starts_with($nodeRead->value($first), Atom::CARET)
         ) {
             return true;
         }

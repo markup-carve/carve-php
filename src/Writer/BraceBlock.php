@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * The brace block of a node (C2-W-047 to C2-W-050): the id, the classes, the language, the keys.
@@ -26,7 +28,7 @@ final class BraceBlock
      */
     public static function isName(string $text): bool
     {
-        return $text !== '' && strspn($text, 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-') === strlen($text);
+        return $text !== '' && strspn($text, Tables::ATTR_NAME_CHARS) === strlen($text);
     }
 
     /**
@@ -38,7 +40,7 @@ final class BraceBlock
      */
     public static function isKey(string $text): bool
     {
-        return self::isName($text) && (ctype_alpha($text[0]) || $text[0] === '_');
+        return self::isName($text) && str_contains(Tables::ATTR_KEY_FIRST, $text[0]);
     }
 
     /**
@@ -50,7 +52,7 @@ final class BraceBlock
      */
     public static function isUnquoted(string $value): bool
     {
-        return $value !== '' && strpbrk($value, " \t\"'\\|}\n\r") === false;
+        return $value !== '' && strpbrk($value, Tables::ATTR_UNQUOTED_VALUE_EXCLUDED . "\n\r") === false;
     }
 
     /**
@@ -70,7 +72,7 @@ final class BraceBlock
         for ($i = 0; $i < $n; $i++) {
             $c = $value[$i];
             $next = $i + 1 < $n ? $value[$i + 1] : '"';
-            if ($c === '"' || ($c === '\\' && Text::isPunct($next)) || ($pipes && $c === '|') || ($ticks && $c === '`')) {
+            if ($c === '"' || ($c === Atom::ESCAPE && Text::isPunct($next)) || ($pipes && $c === '|') || ($ticks && $c === Atom::TICK)) {
                 $out .= '\\';
             }
             $out .= $c;

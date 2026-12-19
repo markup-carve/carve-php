@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Value\DocumentData;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -308,7 +309,7 @@ trait WriteLossAudit
             return $written;
         }
         $read = $this->compare->withForms($this->compare->unpositioned($written->source, $options));
-        if ($multilineCode || (str_contains($written->source, '`') && str_contains($written->source, "\n"))) {
+        if ($multilineCode || (str_contains($written->source, Atom::TICK) && str_contains($written->source, "\n"))) {
             $written = $this->reconcileMultilineCode($written, $tree, $read);
             $structure = in_array('structure-unspellable', $written->codes(), true);
         }

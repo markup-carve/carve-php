@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * The inline nodes as Carve source (C2-W-069 to C2-W-080, C2-W-116). A line break of the content is a line feed in the
@@ -81,17 +82,7 @@ final class Inline
      *
      * @var array<int, true>
      */
-    private const SMART_RUN = [
-        0x21 => true,
-        0x28 => true,
-        0x29 => true,
-        0x2B => true,
-        0x2D => true,
-        0x2E => true,
-        0x3C => true,
-        0x3D => true,
-        0x3E => true,
-    ];
+    private const SMART_RUN = Atom::RUN_CODES;
 
     /**
      * The first character of the written form of a node, where it does not depend on its fields.
@@ -100,22 +91,22 @@ final class Inline
      */
     private const FIRST = self::PAIRED + [
         'soft_break' => "\n",
-        'link' => '[',
-        'span' => '[',
-        'footnote_ref' => '[',
-        'image' => '!',
-        'literal_inline' => '!',
-        'inline_footnote' => '^',
-        'code' => '`',
-        'raw_inline' => '`',
-        'math' => '$',
-        'mention' => '@',
-        'tag' => '#',
+        'link' => Atom::OPEN,
+        'span' => Atom::OPEN,
+        'footnote_ref' => Atom::OPEN,
+        'image' => Atom::IMAGE,
+        'literal_inline' => Atom::LITERAL,
+        'inline_footnote' => Atom::CARET,
+        'code' => Atom::TICK,
+        'raw_inline' => Atom::TICK,
+        'math' => Atom::MATH,
+        'mention' => Atom::MENTION,
+        'tag' => Atom::TAG,
         'caption_number' => '#',
-        'symbol' => ':',
-        'inline_extension' => ':',
-        'autolink' => '<',
-        'xref' => '<',
+        'symbol' => Atom::COLON,
+        'inline_extension' => Atom::COLON,
+        'autolink' => Atom::ANGLE,
+        'xref' => Atom::XREF[0],
         'non_breaking_space' => ' ',
     ];
 

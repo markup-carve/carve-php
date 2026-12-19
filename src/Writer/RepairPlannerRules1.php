@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -45,7 +46,7 @@ trait RepairPlannerRules1
             $value = self::leafValue($this->nodeRead, $tree, $path);
             foreach ($offsets as $at => $_) {
                 // A backslash the local write doubled (C2-W-097) is doubled by the bare write itself.
-                if ($value !== null && isset($value[$at]) && $value[$at] !== '\\') {
+                if ($value !== null && isset($value[$at]) && $value[$at] !== Atom::ESCAPE) {
                     $this->escapes[$path][$at] = true;
                 }
             }
@@ -123,8 +124,8 @@ trait RepairPlannerRules1
             return $out;
         }
         foreach ($bare['leaves'] as [$leaf, $value]) {
-            for ($at = strpos($value, '`'); $at !== false; $at = strpos($value, '`', $at + 1)) {
-                if ($at === 0 || $value[$at - 1] !== '`') {
+            for ($at = strpos($value, Atom::TICK); $at !== false; $at = strpos($value, Atom::TICK, $at + 1)) {
+                if ($at === 0 || $value[$at - 1] !== Atom::TICK) {
                     $out[$leaf][$at] = true;
                 }
             }
@@ -209,7 +210,7 @@ trait RepairPlannerRules1
         preg_match_all('/`+/', $text, $matches, PREG_OFFSET_CAPTURE);
         foreach ($matches[0] as [$run, $start]) {
             $escaped = $start > 0 && ($bare['fromText'][$start] ?? false) && ($bare['fromText'][$start - 1] ?? false)
-                && $text[$start - 1] === '\\';
+                && $text[$start - 1] === Atom::ESCAPE;
             $runs[] = [$escaped ? $start + 1 : $start, $start + strlen($run)];
         }
         $next = [];

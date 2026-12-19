@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -169,10 +170,11 @@ trait InlineRules8
         $key = $this->read->string($node, 'key');
         if ($key !== null) {
             return match ($this->read->string($node, 'refForm') ?? 'full') {
-                'collapsed' => '[]',
+                'collapsed' => Atom::OPEN . Atom::CLOSE,
                 'shortcut' => '',
                 // C2-I-078: a label that starts with a caret or an at-sign is no reference label; the space folds away.
-                default => '[' . (str_starts_with($key, '^') || str_starts_with($key, '@') ? ' ' : '') . self::labelText($key, $c) . ']',
+                default => Atom::OPEN . (str_starts_with($key, Atom::CARET) || str_starts_with($key, '@')
+                    ? ' ' : '') . self::labelText($key, $c) . Atom::CLOSE,
             };
         }
         $kind = Kinds::name($node);
@@ -256,9 +258,9 @@ trait InlineRules8
         $open = [];
         $n = strlen($value);
         for ($i = 0; $i < $n; $i++) {
-            if ($value[$i] === '(') {
+            if ($value[$i] === Atom::TAIL) {
                 $open[] = $i;
-            } elseif ($value[$i] === ')' && array_pop($open) === null) {
+            } elseif ($value[$i] === Atom::TAIL_END && array_pop($open) === null) {
                 $unmatched[$i] = true;
             }
         }
@@ -270,7 +272,8 @@ trait InlineRules8
             $ch = $value[$i];
             $next = $value[$i + 1] ?? ')';
             $cellPipe = $pipes && $ch === '|';
-            $escapedBackslash = $ch === '\\' && (str_contains('()\\', $next) || ($pipes && $next === '|'));
+            $escapedBackslash = $ch === Atom::ESCAPE && (str_contains(Atom::TAIL
+                . Atom::TAIL_END . Atom::ESCAPE, $next) || ($pipes && $next === '|'));
             if (isset($unmatched[$i]) || $escapedBackslash || $cellPipe) {
                 $out .= '\\';
             }
@@ -312,7 +315,7 @@ trait InlineRules8
         }
         $tooltip = $this->read->string($node, 'tooltip');
 
-        return '(' . $href . ($tooltip !== null ? ' "' . $tooltip . '"' : '') . ')';
+        return Atom::TAIL . $href . ($tooltip !== null ? ' "' . $tooltip . '"' : '') . Atom::TAIL_END;
     }
 
     /**
@@ -335,8 +338,8 @@ trait InlineRules8
             $length++;
         }
         $run = str_repeat('`', $length);
-        $open = str_starts_with($value, '`') ? $run . ' ' : $run;
-        $close = str_ends_with($value, '`') ? ' ' . $run : $run;
+        $open = str_starts_with($value, Atom::TICK) ? $run . ' ' : $run;
+        $close = str_ends_with($value, Atom::TICK) ? ' ' . $run : $run;
 
         $spelled = $open . $value . $close;
 
@@ -378,7 +381,7 @@ trait InlineRules8
     private static function backslashesBefore(string $value, int $end): int
     {
         $at = $end;
-        while ($at > 0 && $value[$at - 1] === '\\') {
+        while ($at > 0 && $value[$at - 1] === Atom::ESCAPE) {
             $at--;
         }
 
@@ -410,7 +413,7 @@ trait InlineRules8
         }
         $break = strpos($spelling, "\n");
         $firstLine = $break === false ? $spelling : substr($spelling, 0, $break);
-        if ($c->lineStart && strspn($firstLine, '`') >= 3 && $this->w->text->opensBlock($firstLine, $c, true)) {
+        if ($c->lineStart && strspn($firstLine, Atom::TICK) >= 3 && $this->w->text->opensBlock($firstLine, $c, true)) {
             $this->w->lose($path, $kind, 'value');
         }
         if ($value === '') {
@@ -496,7 +499,7 @@ trait InlineRules8
                 $separators[$at] = ' ';
             }
         }
-        $run = str_repeat('`', strspn($this->w->text->codeSpan($value), '`'));
+        $run = str_repeat(Atom::TICK, strspn($this->w->text->codeSpan($value), Atom::TICK));
         $separatorCount = count($separators);
         for ($at = $separatorCount - 1; $at >= 0; $at--) {
             if (!$this->mayRecheckSpanBreak($separators[$at], $parts[$at], $parts[$at + 1], $run)) {
@@ -615,7 +618,7 @@ trait InlineRules8
         $j = 0;
         while (($k = strspn($t, Tables::SIGIL_MENTION_CHARS, $j)) > 0) {
             $j += $k;
-            if ($j + 1 >= $n || $t[$j] !== '.' || strspn($t[$j + 1], Tables::SIGIL_MENTION_CHARS) === 0) {
+            if ($j + 1 >= $n || $t[$j] !== Atom::JOINER || strspn($t[$j + 1], Tables::SIGIL_MENTION_CHARS) === 0) {
                 break;
             }
             $j++;
@@ -654,14 +657,11 @@ trait InlineRules8
      */
     private function quoteKind(string $source, int $before): string
     {
-        $opens = Chars::isSpace($before) || ($before >= 0 && $before < 0x80
-            ? str_contains(Tables::SMART_QUOTE_OPENS_AFTER, chr($before))
-            : $before >= 0x80 && $before < 0x110000
-                && mb_strpos(Tables::SMART_QUOTE_OPENS_AFTER, (string)mb_chr($before, 'UTF-8')) !== false);
+        $opens = Chars::isSpace($before) || isset(Atom::QUOTE_AFTER[$before]);
         $next = $this->visibleNext;
 
         return match (true) {
-            $source === '"' => $opens ? 'left_double_quote' : 'right_double_quote',
+            $source === Tables::SMART_SOURCES['left_double_quote'] => $opens ? 'left_double_quote' : 'right_double_quote',
             ($next >= 0x30 && $next <= 0x39) || (Chars::isWord($before) && $this->textNext && Chars::isWord($next)) => 'apostrophe',
             default => $opens ? 'left_single_quote' : 'right_single_quote',
         };

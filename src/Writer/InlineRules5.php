@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -68,7 +69,7 @@ trait InlineRules5
         } elseif ($next === -1 && !$c->openEnd) {
             $value = rtrim($value, " \t");
         }
-        $prefix = ($before !== null || $c->last === 0x5D) && !isset($c->markTexts[$c->textPath])
+        $prefix = ($before !== null || $c->last === Atom::CLOSE_CODE) && !isset($c->markTexts[$c->textPath])
             ? $this->textPrefixAfter($value, $c, $nodes, $at) : '';
 
         if ($c->writerState?->repairTrace !== null) {
@@ -142,7 +143,7 @@ trait InlineRules5
         // C2-W-094: a parenthesis glued behind a closing bracket would read as a link tail, unless that bracket ends a
         // full or collapsed reference, a footnote reference or an inline footnote with no bracket inside, which take no
         // tail (C2-I-066, C2-I-072).
-        if ($c->last === 0x5D && str_starts_with($value, '(') && $this->tailCanFollow($before) && self::tailCloses($c)) {
+        if ($c->last === Atom::CLOSE_CODE && str_starts_with($value, Atom::TAIL) && $this->tailCanFollow($before) && self::tailCloses($c)) {
             $prefix .= '\\(';
             $value = substr($value, 1);
             $c->here += $c->here >= 0 ? 1 : 0;
@@ -166,7 +167,7 @@ trait InlineRules5
         }
         $value = substr($value, 1);
         $c->here += $c->here >= 0 ? 1 : 0;
-        $c->last = 0x3E;
+        $c->last = Atom::ANGLE_END_CODE;
 
         return '\\>';
     }
@@ -184,7 +185,7 @@ trait InlineRules5
             // C2-I-066: the bracket of an inline extension is no link text, so no tail follows it.
             NodeType::FootnoteRef, NodeType::InlineExtension => false,
             // Bare, a bracket inside the note pairs with its closer, and the tail makes a link of that pair.
-            NodeType::InlineFootnote => $this->read->textHolds($before, '['),
+            NodeType::InlineFootnote => $this->read->textHolds($before, Atom::OPEN),
             NodeType::Link, NodeType::Image => !$this->read->has($before, 'key') || $this->read->string($before, 'refForm') === 'shortcut',
             default => true,
         };
@@ -302,8 +303,9 @@ trait InlineRules5
             // C2-W-080: a bare newline would trim text blanks.
             NodeType::HardBreak => $c->bareBreaks && !$c->lineStart && !in_array($c->last, [9, 32], true) ? "\n" : "\\\n",
             NodeType::FootnoteRef => $this->footnoteRef($this->read->str($node, 'key'), $path, $c),
-            NodeType::Symbol => $this->sigil(NodeType::Symbol, $path, $next, ':' . ($this->read->str($node, 'name')) . ':'),
-            NodeType::Tag => $this->sigil(NodeType::Tag, $path, $next, '#' . ($this->read->str($node, 'name'))),
+            NodeType::Symbol => $this->sigil(NodeType::Symbol, $path, $next, Atom::COLON
+                . ($this->read->str($node, 'name')) . Atom::SYMBOL_END),
+            NodeType::Tag => $this->sigil(NodeType::Tag, $path, $next, Atom::TAG . ($this->read->str($node, 'name'))),
             NodeType::NonBreakingSpace => $this->noBreakSpace($path, $c, $next),
             NodeType::SmartPunctuation => $this->smart($node, $path),
             // C2-W-116: the mark of a caption number (C2-B-150); its number is a resolution result.
@@ -329,11 +331,11 @@ trait InlineRules5
         return match ($type) {
             NodeType::Link => $this->link($node, $path, $c),
             NodeType::Image => $this->image($node, $path, $c),
-            NodeType::Span => $this->bracketed('[', $node, $path, $c),
-            NodeType::InlineFootnote => $this->bracketed('^[', $node, $path, $c),
+            NodeType::Span => $this->bracketed(Atom::OPEN, $node, $path, $c),
+            NodeType::InlineFootnote => $this->bracketed(Atom::NOTE, $node, $path, $c),
             NodeType::Code => $this->spanValue($node, $path, $c, ''),
-            NodeType::LiteralInline => $this->spanValue($node, $path, $c, '!'),
-            NodeType::Math => $this->spanValue($node, $path, $c, $this->read->bool($node, 'display') === true ? '$$' : '$'),
+            NodeType::LiteralInline => $this->spanValue($node, $path, $c, Atom::LITERAL),
+            NodeType::Math => $this->spanValue($node, $path, $c, $this->read->bool($node, 'display') === true ? Atom::DISPLAY : Atom::MATH),
             NodeType::RawInline => $this->spanValue($node, $path, $c, '') . '{=' . ($this->read->str($node, 'format')) . '}',
             NodeType::Autolink => $this->autolink($node, $path),
             NodeType::Comment => $this->comment($node, $path, $c),
@@ -586,7 +588,7 @@ trait InlineRules5
         $last = Chars::before($inner, strlen($inner));
         if (
             !Marks::canOpen($prev, $first) || !Marks::canClose($last, $next)
-            || Chars::isGlue($first) || $first === 0x5C && ($inner[1] ?? '') === ' '
+            || Chars::isGlue($first) || $first === Atom::ESCAPE_CODE && ($inner[1] ?? '') === ' '
         ) {
             return false;
         }
@@ -596,7 +598,7 @@ trait InlineRules5
 
         // An even run spells escaped backslashes and leaves the closer active.
         $slashes = 0;
-        for ($i = strlen($inner) - 1; $i >= 0 && $inner[$i] === '\\'; $i--) {
+        for ($i = strlen($inner) - 1; $i >= 0 && $inner[$i] === Atom::ESCAPE; $i--) {
             $slashes++;
         }
 
@@ -606,7 +608,7 @@ trait InlineRules5
     private function escapedMarkEnd(string $inner): bool
     {
         $slashes = 0;
-        for ($at = strlen($inner) - 2; $at >= 0 && $inner[$at] === '\\'; $at--) {
+        for ($at = strlen($inner) - 2; $at >= 0 && $inner[$at] === Atom::ESCAPE; $at--) {
             $slashes++;
         }
 
@@ -620,7 +622,7 @@ trait InlineRules5
             return false;
         }
         $slashes = 0;
-        for ($at = $end - 2; $at >= 0 && $inner[$at] === '\\'; $at--) {
+        for ($at = $end - 2; $at >= 0 && $inner[$at] === Atom::ESCAPE; $at--) {
             $slashes++;
         }
 

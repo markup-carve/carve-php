@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -602,7 +603,7 @@ trait WriteGroupPasses
             return false;
         }
         $at = 0;
-        while (($at = strpos($source, '\\', $at)) !== false) {
+        while (($at = strpos($source, Atom::ESCAPE, $at)) !== false) {
             $run = strspn($source, '\\', $at);
             if (($run & 1) !== 0) {
                 return false;
@@ -630,7 +631,7 @@ trait WriteGroupPasses
 
                 continue;
             }
-            if ($written[$j] !== '\\' || $source[$i] !== Marks::LBRACE || !str_contains('^,', $source[$i + 1] ?? '')) {
+            if ($written[$j] !== Atom::ESCAPE || $source[$i] !== Marks::LBRACE || !str_contains('^,', $source[$i + 1] ?? '')) {
                 return false;
             }
             $j++;
@@ -649,7 +650,7 @@ trait WriteGroupPasses
     private function mayTakeBare(Node $tree, array $localEscapes, string $parsed): bool
     {
         return RepairPlanner::escapesOnly($this->nodeRead, $tree, $localEscapes, '{')
-            || (!str_contains($parsed, '\\') && RepairPlanner::escapesOnly($this->nodeRead, $tree, $localEscapes, '{:!+#</*|['));
+            || (!str_contains($parsed, Atom::ESCAPE) && RepairPlanner::escapesOnly($this->nodeRead, $tree, $localEscapes, '{:!+#</*|['));
     }
 
     /**
@@ -666,7 +667,7 @@ trait WriteGroupPasses
         // Some backslashes are written outside the text escapes, as before the tail of a link.
         $count = array_sum(array_map('count', $localEscapes));
         if (
-            substr_count($written, '\\') !== $count
+            substr_count($written, Atom::ESCAPE) !== $count
             || substr_count($written, '\\_') + substr_count($written, '\\~') + substr_count($written, '\\=') !== $count
         ) {
             return false;

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use Closure;
 use LogicException;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * @phpstan-import-type OpenerStarts from \MarkupCarve\Carve\Writer\Check\Compare
@@ -140,7 +141,7 @@ trait CompareRules7
             return false;
         }
 
-        return (($this->c->w->lines[$line] ?? '')[$start[1]] ?? '') !== '[';
+        return (($this->c->w->lines[$line] ?? '')[$start[1]] ?? '') !== Atom::OPEN;
     }
 
     /**

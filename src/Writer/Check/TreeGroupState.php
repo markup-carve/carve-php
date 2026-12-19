@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\LinkFallback;
 use MarkupCarve\Carve\Writer\NodeRead;
@@ -77,7 +78,7 @@ final class TreeGroupState
     {
         $value = $text->value ?? '';
         $last = strlen($value) - 1;
-        if ($last < 0 || $value[$last] !== '\\') {
+        if ($last < 0 || $value[$last] !== Atom::ESCAPE) {
             return;
         }
         $escapes = $this->w->escapesOf($text);
@@ -98,11 +99,11 @@ final class TreeGroupState
         $value = $text->value ?? '';
         $code = in_array($before?->kind, TreeGroupWriter::KINDS_CODE_LITERAL_INLINE_MATH, true)
             && $before->field('attrs') === null;
-        if ($code && str_starts_with($value, '`')) {
+        if ($code && str_starts_with($value, Atom::TICK)) {
             $this->placeEscape($text, 0);
         }
         $this->braceBeforeCommentCloser($text, $next, $after, $flags);
-        $closing = strpos($value, ']');
+        $closing = strpos($value, Atom::CLOSE);
         if ($closing === false || ($before?->kind !== NodeType::Strong && $before?->kind !== NodeType::Emphasis)) {
             return;
         }
@@ -166,13 +167,13 @@ final class TreeGroupState
     private function caretLeads(Node $node, ?Node $before): bool
     {
         $first = $node->children()[0] ?? null;
-        if ($first?->kind !== NodeType::Text || !str_starts_with($first->value ?? '', '^')) {
+        if ($first?->kind !== NodeType::Text || !str_starts_with($first->value ?? '', Atom::CARET)) {
             return false;
         }
         if ($node->kind === NodeType::Link) {
             $form = $node->field('refForm');
             $key = $node->field('key');
-            $keyIsContent = ($form === 'collapsed' || $form === 'shortcut') && is_string($key) && str_starts_with($key, '^');
+            $keyIsContent = ($form === 'collapsed' || $form === 'shortcut') && is_string($key) && str_starts_with($key, Atom::CARET);
 
             return !$keyIsContent && !isset($this->w->caseEightLinks[spl_object_id($node)])
                 && $this->w->recordedRaw($node) === null;
@@ -181,7 +182,7 @@ final class TreeGroupState
             return false;
         }
         $value = $before?->kind === NodeType::Text ? $before->value ?? '' : '';
-        $bang = str_ends_with($value, '!') && !in_array(strlen($value) - 1, $this->w->escapesOf($before), true);
+        $bang = str_ends_with($value, Atom::IMAGE) && !in_array(strlen($value) - 1, $this->w->escapesOf($before), true);
 
         return !$bang;
     }

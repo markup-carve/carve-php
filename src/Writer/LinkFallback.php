@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Ruby;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * C2-W-125 case five: the brackets of link text without a partner there, which the rounds write bare in their first
@@ -127,8 +128,9 @@ final class LinkFallback
     private function scanText(string $at, string $value, array &$scan): void
     {
         $length = strlen($value);
-        for ($i = strcspn($value, '[]'); $i < $length; $i += 1 + strcspn($value, '[]', $i + 1)) {
-            if ($value[$i] === '[') {
+        $brackets = Atom::OPEN . Atom::CLOSE;
+        for ($i = strcspn($value, $brackets); $i < $length; $i += 1 + strcspn($value, $brackets, $i + 1)) {
+            if ($value[$i] === Atom::OPEN) {
                 $scan['open'][] = [$at, $i];
                 $scan['size']++;
             } elseif ($scan['size'] > 0) {

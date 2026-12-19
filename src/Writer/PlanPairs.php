@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -158,7 +159,7 @@ final class PlanPairs
             return -1;
         }
         $code = $this->leaf->codes[$pos];
-        if ($code === 92 && $this->code($pos + 1) === 32 && $this->leaf->kinds[$pos] === PlanLeaf::ATOM) {
+        if ($code === Atom::ESCAPE_CODE && $this->code($pos + 1) === 32 && $this->leaf->kinds[$pos] === PlanLeaf::ATOM) {
             return 0xA0;
         }
         if ($code >= 0xD800 && $code < 0xDC00 && $pos + 1 < $count) {
@@ -253,12 +254,12 @@ final class PlanPairs
     {
         $kind = $this->leaf->kinds[$at];
         $code = $this->leaf->codes[$at];
-        if ($kind === PlanLeaf::OPEN && $code === 91) {
+        if ($kind === PlanLeaf::OPEN && $code === Atom::OPEN_CODE) {
             self::addToken($tokens, self::ENTER, $at, $at + 1, -1, 0);
 
             return true;
         }
-        if ($kind === PlanLeaf::CLOSE && $code === 93) {
+        if ($kind === PlanLeaf::CLOSE && $code === Atom::CLOSE_CODE) {
             self::addToken($tokens, self::LEAVE, $at, $at + 1, -1, 0);
 
             return true;
@@ -431,7 +432,7 @@ final class PlanPairs
             return false;
         }
         for ($at = $from, $count = count($this->leaf->codes); $at < $count; $at++) {
-            if (($this->escaped[$at] ?? 0) === 1 && $this->leaf->codes[$at] === 91) {
+            if (($this->escaped[$at] ?? 0) === 1 && $this->leaf->codes[$at] === Atom::OPEN_CODE) {
                 return true;
             }
         }
@@ -450,10 +451,10 @@ final class PlanPairs
         $open = 0;
         $brackets = 0;
         for ($at = 0; $at < $count; $at++) {
-            if ($this->leaf->kinds[$at] === PlanLeaf::TEXT && $this->leaf->codes[$at] === 91) {
+            if ($this->leaf->kinds[$at] === PlanLeaf::TEXT && $this->leaf->codes[$at] === Atom::OPEN_CODE) {
                 $open++;
                 $brackets = max($brackets, $open);
-            } elseif ($this->leaf->kinds[$at] === PlanLeaf::TEXT && $this->leaf->codes[$at] === 93 && $open > 0) {
+            } elseif ($this->leaf->kinds[$at] === PlanLeaf::TEXT && $this->leaf->codes[$at] === Atom::CLOSE_CODE && $open > 0) {
                 $open--;
             }
             if ($open > 0) {
@@ -487,7 +488,7 @@ final class PlanPairs
             $code = $this->leaf->codes[$at];
             if (
                 $owner !== null && (($code >= 33 && $code <= 47) || ($code >= 58 && $code <= 64)
-                || ($code >= 91 && $code <= 96) || ($code >= 123 && $code <= 126))
+                || ($code >= Atom::OPEN_CODE && $code <= Atom::TICK_CODE) || ($code >= 123 && $code <= 126))
             ) {
                 $count++;
                 $most = max($most, $count);

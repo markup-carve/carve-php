@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -46,7 +47,7 @@ final class ReferenceHrefLosses
         array $options,
         ?Document $readback = null,
     ): WriteResult {
-        if (!str_contains($written->source, '[')) {
+        if (!str_contains($written->source, Atom::OPEN)) {
             return $written;
         }
         $definitionLost = self::definitionLoss($nodeRead, $tree, $written->diagnostics);

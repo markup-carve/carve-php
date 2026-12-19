@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * @internal
@@ -277,7 +278,7 @@ trait BlocksRules5
         $from = 0;
         $length = strlen($spelled);
         for ($at = 0; $at < $length; $at++) {
-            if ($spelled[$at] === '\\') {
+            if ($spelled[$at] === Atom::ESCAPE) {
                 $at++;
             } elseif ($spelled[$at] === '"') {
                 $out .= substr($spelled, $from, $at - $from) . '\\';

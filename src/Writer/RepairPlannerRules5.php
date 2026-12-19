@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -60,8 +61,9 @@ trait RepairPlannerRules5
     private function pairBrackets(string $path, string $value, array &$open): void
     {
         $n = strlen($value);
-        for ($i = strcspn($value, '[]'); $i < $n; $i += 1 + strcspn($value, '[]', $i + 1)) {
-            if ($value[$i] === '[') {
+        $brackets = Atom::OPEN . Atom::CLOSE;
+        for ($i = strcspn($value, $brackets); $i < $n; $i += 1 + strcspn($value, $brackets, $i + 1)) {
+            if ($value[$i] === Atom::OPEN) {
                 $open[] = [$path, $i];
 
                 continue;
@@ -356,7 +358,7 @@ trait RepairPlannerRules5
             return '!';
         }
         if ($kind !== 'text') {
-            return $kind === 'break' && $after && $backslash ? '\\' : null;
+            return $kind === 'break' && $after && $backslash ? Atom::ESCAPE : null;
         }
 
         // One code point, as carve-js `codePointAt` reads it, not the grapheme around it.

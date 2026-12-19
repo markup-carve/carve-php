@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\PlanSmart;
 
 /**
@@ -127,7 +128,7 @@ final class Smart
             && ($neighbor === '/' || $neighbor === '-')
             && $parsed->kind === NodeType::SmartPunctuation
             && in_array($parsed->string('kind'), ['not_equal', 'less_than_or_equal', 'greater_than_or_equal'], true)
-            && ($own[$at] ?? '') !== '' && str_contains('!<>', $own[$at]) && ($own[$at + 1] ?? '') === '=';
+            && $at >= 0 && isset(Atom::COMPARISONS[substr($own, $at, 2)]);
     }
 
     /**
@@ -193,24 +194,12 @@ final class Smart
     public function sigilBracket(Node $next): int
     {
         $value = $next->value ?? '';
-        if (($value[0] ?? '') !== ':') {
+        if (($value[0] ?? '') !== Atom::COLON) {
             return -1;
         }
-        $bracket = 1;
-        $valueLength = strlen($value);
-        while ($bracket < $valueLength && self::isExtensionNameChar($value[$bracket])) {
-            $bracket++;
-        }
+        $bracket = 1 + strspn($value, Tables::SIGIL_INLINE_EXTENSION_REST, 1);
 
-        return $bracket === 1 || ($value[$bracket] ?? '') !== '[' || $this->c->compare()->isEscaped($next, $bracket) ? -1 : $bracket;
-    }
-
-    /**
-     * C2-I-094: a character of the name of an inline extension after its first.
-     */
-    public static function isExtensionNameChar(string $char): bool
-    {
-        return ctype_alnum($char) || $char === '_' || $char === '-';
+        return $bracket === 1 || ($value[$bracket] ?? '') !== Atom::OPEN || $this->c->compare()->isEscaped($next, $bracket) ? -1 : $bracket;
     }
 
     /**
@@ -219,7 +208,7 @@ final class Smart
     private function escapeComparison(Node $next): bool
     {
         $value = $next->value ?? '';
-        if (strlen($value) < 2 || !str_contains('!<>', $value[0]) || $value[1] !== '=') {
+        if (!isset(Atom::COMPARISONS[substr($value, 0, 2)])) {
             return false;
         }
 

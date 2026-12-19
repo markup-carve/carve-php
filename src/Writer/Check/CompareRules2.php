@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * @internal
@@ -28,10 +29,10 @@ trait CompareRules2
         $value = $node->value ?? '';
         for ($at = 0, $length = strlen($value); $at < $length; $at++) {
             $ch = $value[$at];
-            if (($ch !== '[' && $ch !== ']') || !$bare($node, $at)) {
+            if (($ch !== Atom::OPEN && $ch !== Atom::CLOSE) || !$bare($node, $at)) {
                 continue;
             }
-            if ($ch === '[') {
+            if ($ch === Atom::OPEN) {
                 $open[] = [$node, $at];
             } else {
                 $closers[] = [$node, $at, array_pop($open)];
@@ -216,7 +217,7 @@ trait CompareRules2
         }
         if ($this->escapeAt($holder, $shifted)) {
             $opener = ($holder->value ?? '')[$shifted] ?? '';
-            if (($opener === '[' && self::isChainOpener($a)) || ($opener === '`' && isset(self::SPAN_TYPES[$a->type]))) {
+            if (($opener === Atom::OPEN && self::isChainOpener($a)) || ($opener === Atom::TICK && isset(self::SPAN_TYPES[$a->type]))) {
                 $this->c->chains[] = [$holder, $shifted, $a];
             }
         } elseif (!$this->escapeAt($e, $start)) {
@@ -240,7 +241,7 @@ trait CompareRules2
         $bracket = $split
             ? (($es[$i + 1] ?? null)?->kind === NodeType::Text ? (($es[$i + 1]->value ?? '')[0] ?? '') : '')
             : ($value[$start + 1] ?? '');
-        if (($value[$start] ?? '') !== '^' || $bracket !== '[' || !self::anyCaretPair(array_slice($es, $i + 1))) {
+        if (($value[$start] ?? '') !== Atom::CARET || $bracket !== Atom::OPEN || !self::anyCaretPair(array_slice($es, $i + 1))) {
             return false;
         }
         if (isset($this->c->notesDone[spl_object_id($es[$i])][$start])) {
@@ -300,7 +301,7 @@ trait CompareRules2
             }
             $value = $text->value ?? '';
             $first = $k === $i ? min($from, strlen($value)) : 0;
-            for ($at = strpos($value, '^[', $first); $at !== false; $at = strpos($value, '^[', $at + 2)) {
+            for ($at = strpos($value, Atom::NOTE, $first); $at !== false; $at = strpos($value, Atom::NOTE, $at + 2)) {
                 if ($this->isEscaped($text, $at) || $this->isEscaped($text, $at + 1)) {
                     continue;
                 }
@@ -346,10 +347,10 @@ trait CompareRules2
         $value = $text->value ?? '';
         for ($at = $from, $length = strlen($value); $at < $length; $at++) {
             $char = $value[$at];
-            if (($char !== '[' && $char !== ']') || $this->isEscaped($text, $at)) {
+            if (($char !== Atom::OPEN && $char !== Atom::CLOSE) || $this->isEscaped($text, $at)) {
                 continue;
             }
-            if ($char === '[') {
+            if ($char === Atom::OPEN) {
                 $depth++;
             } elseif ($depth-- === 0) {
                 return $at;
@@ -369,7 +370,7 @@ trait CompareRules2
         }
         $first = $node->children()[0] ?? null;
 
-        return $first?->kind === NodeType::Text && str_starts_with($first->value ?? '', '^');
+        return $first?->kind === NodeType::Text && str_starts_with($first->value ?? '', Atom::CARET);
     }
 
     /**
@@ -401,11 +402,11 @@ trait CompareRules2
      */
     private static function holdsCloser(Node $node): bool
     {
-        if ($node->kind === NodeType::Image && str_contains($node->string('alt') ?? '', ']')) {
+        if ($node->kind === NodeType::Image && str_contains($node->string('alt') ?? '', Atom::CLOSE)) {
             return true;
         }
         foreach ($node->children() as $child) {
-            if ($child->kind === NodeType::Text ? str_contains($child->value ?? '', ']') : self::holdsCloser($child)) {
+            if ($child->kind === NodeType::Text ? str_contains($child->value ?? '', Atom::CLOSE) : self::holdsCloser($child)) {
                 return true;
             }
         }
@@ -422,7 +423,7 @@ trait CompareRules2
         $value = $node->value ?? '';
         [$start, $end] = self::bracketRun($value, $at);
         // The closer stands in this text: one in a later node, such as a code span, can be taken from it by another construct.
-        if (strpos($value, ']', min($end, strlen($value))) === false) {
+        if (strpos($value, Atom::CLOSE, min($end, strlen($value))) === false) {
             return;
         }
         if ($a->kind === NodeType::FootnoteRef) {
@@ -434,9 +435,10 @@ trait CompareRules2
             return;
         }
         $sigil = self::sigilOf($value, $at);
-        $opens = static fn (int $k): bool => self::sigilOf($value, $k) === $sigil && ($sigil === '^' || ($value[$k + 1] ?? '') !== '^');
+        $opens = static fn (int $k): bool => self::sigilOf($value, $k) === $sigil
+            && ($sigil === Atom::CARET || ($value[$k + 1] ?? '') !== Atom::CARET);
         for ($k = $at - 1; $k >= $start; $k--) {
-            if ($value[$k] !== '[') {
+            if ($value[$k] !== Atom::OPEN) {
                 continue;
             }
             if (!$opens($k)) {
@@ -445,7 +447,7 @@ trait CompareRules2
             $this->escapeAt($node, $k);
         }
         for ($k = $at + 1; $k < $end; $k++) {
-            if ($value[$k] !== '[') {
+            if ($value[$k] !== Atom::OPEN) {
                 continue;
             }
             if (!$opens($k)) {
@@ -462,7 +464,7 @@ trait CompareRules2
     {
         $before = $at > 0 ? $value[$at - 1] : '';
 
-        return $before === '!' || $before === '^' ? $before : '';
+        return $before === Atom::IMAGE || $before === Atom::CARET ? $before : '';
     }
 
     /**
@@ -472,8 +474,8 @@ trait CompareRules2
      */
     private static function bracketRun(string $value, int $at): array
     {
-        $inRun = static fn (int $k): bool => ($value[$k] ?? '') === '['
-            || ((($value[$k] ?? '') === '!' || ($value[$k] ?? '') === '^') && ($value[$k + 1] ?? '') === '[');
+        $inRun = static fn (int $k): bool => ($value[$k] ?? '') === Atom::OPEN
+            || ((($value[$k] ?? '') === Atom::IMAGE || ($value[$k] ?? '') === Atom::CARET) && ($value[$k + 1] ?? '') === Atom::OPEN);
         $start = $at;
         while ($start > 0 && $inRun($start - 1)) {
             $start--;
@@ -494,10 +496,10 @@ trait CompareRules2
     {
         $value = $node->value ?? '';
         for ($k = $at + 1; $k < $end; $k++) {
-            if ($value[$k] !== '[') {
+            if ($value[$k] !== Atom::OPEN) {
                 continue;
             }
-            if (($value[$k + 1] ?? '') !== '^' || $k + 2 >= $end) {
+            if (($value[$k + 1] ?? '') !== Atom::CARET || $k + 2 >= $end) {
                 return;
             }
             $this->escapeAt($node, $k);
@@ -523,10 +525,10 @@ trait CompareRules2
         $slashes = 0;
         for ($at = 0, $length = strlen($source); $at < $length; $at++) {
             $char = $source[$at];
-            if ($char === '`' && $slashes % 2 === 0) {
+            if ($char === Atom::TICK && $slashes % 2 === 0) {
                 $lastBare = $at;
             }
-            $slashes = $char === '\\' ? $slashes + 1 : 0;
+            $slashes = $char === Atom::ESCAPE ? $slashes + 1 : 0;
         }
 
         return [$offsets, $lastBare];
@@ -539,16 +541,16 @@ trait CompareRules2
     {
         $value = $node->value ?? '';
         $starts = [];
-        for ($start = strpos($value, '`', min($from, strlen($value))); $start !== false;) {
+        for ($start = strpos($value, Atom::TICK, min($from, strlen($value))); $start !== false;) {
             $end = $start + 1;
-            while (($value[$end] ?? '') === '`') {
+            while (($value[$end] ?? '') === Atom::TICK) {
                 $end++;
             }
             if ($end - $start !== $width) {
                 return;
             }
             $starts[] = $start;
-            $start = $end >= strlen($value) ? false : strpos($value, '`', $end);
+            $start = $end >= strlen($value) ? false : strpos($value, Atom::TICK, $end);
         }
         $startsCount = count($starts);
         for ($at = 0; $at + 1 < $startsCount; $at++) {

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -22,10 +24,10 @@ final class PlanAngle
         return $this->leaf->codes[$at] ?? -1;
     }
 
-    private function runEnd(int $at, int $mask): int
+    private function runEnd(int $at, string $characters): int
     {
         $end = $at;
-        while (PlanCharacterClasses::contains($this->code($end), $mask)) {
+        while (PlanCharacterClasses::contains($this->code($end), $characters)) {
             $end++;
         }
 
@@ -43,11 +45,11 @@ final class PlanAngle
 
     private function isUrl(int $at): bool
     {
-        if (!PlanCharacterClasses::contains($this->code($at), PlanCharacterClasses::SCHEME_FIRST)) {
+        if (!PlanCharacterClasses::contains($this->code($at), Tables::AUTOLINK_SCHEME_FIRST)) {
             return false;
         }
-        $end = $this->runEnd($at + 1, PlanCharacterClasses::SCHEME_REST);
-        if ($this->code($end) !== 58) {
+        $end = $this->runEnd($at + 1, Tables::AUTOLINK_SCHEME_REST);
+        if ($this->code($end) !== Atom::SCHEME_SEPARATOR_CODE) {
             return false;
         }
         $body = ++$end;
@@ -57,7 +59,7 @@ final class PlanAngle
                 return false;
             }
             $inside = $code < 128
-                ? PlanCharacterClasses::contains($code, PlanCharacterClasses::URL_BODY)
+                ? PlanCharacterClasses::contains($code, Tables::AUTOLINK_URL_CHARS)
                 : self::isUrlCharacter($code);
             if (!$inside) {
                 break;
@@ -65,24 +67,24 @@ final class PlanAngle
             $end++;
         }
 
-        return $end > $body && $this->code($end) === 62;
+        return $end > $body && $this->code($end) === Atom::ANGLE_END_CODE;
     }
 
     private function isEmail(int $at): bool
     {
-        $sign = $this->runEnd($at, PlanCharacterClasses::EMAIL_LOCAL);
-        if ($sign === $at || $this->code($sign) !== 64) {
+        $sign = $this->runEnd($at, Tables::AUTOLINK_EMAIL_CHARS);
+        if ($sign === $at || $this->code($sign) !== Atom::EMAIL_SEPARATOR_CODE) {
             return false;
         }
-        $close = $this->runEnd($sign + 1, PlanCharacterClasses::EMAIL_DOMAIN);
-        if ($this->code($close) !== 62) {
+        $close = $this->runEnd($sign + 1, Tables::AUTOLINK_EMAIL_CHARS);
+        if ($this->code($close) !== Atom::ANGLE_END_CODE) {
             return false;
         }
         $label = $close;
         while (
             $label > $sign + 1 && PlanCharacterClasses::contains(
                 $this->code($label - 1),
-                PlanCharacterClasses::EMAIL_LAST,
+                Tables::AUTOLINK_EMAIL_LAST,
             )
         ) {
             $label--;
@@ -93,21 +95,24 @@ final class PlanAngle
 
     private function isCrossReference(int $at): bool
     {
-        if ($this->code($at + 1) !== 47 || $this->code($at + 2) !== 35 || $at < $this->leaf->angleFailEnd) {
+        if (
+            $this->code($at + 1) !== Atom::XREF_CODES[1]
+            || $this->code($at + 2) !== Atom::XREF_CODES[2] || $at < $this->leaf->angleFailEnd
+        ) {
             return false;
         }
         $end = $at + 3;
         for (
-            $code = $this->code($end); $code >= 0 && $code !== 62 && $code !== 32 && $code !== 10;
+            $code = $this->code($end); $code >= 0 && $code !== Atom::ANGLE_END_CODE && $code !== 32 && $code !== 10;
             $code = $this->code($end)
         ) {
             $end++;
         }
-        if ($this->code($end) !== 62) {
+        if ($this->code($end) !== Atom::ANGLE_END_CODE) {
             $this->leaf->angleFailEnd = $end;
         }
 
-        return $end > $at + 3 && $this->code($end) === 62;
+        return $end > $at + 3 && $this->code($end) === Atom::ANGLE_END_CODE;
     }
 
     public function opensAngleAtom(int $at): bool

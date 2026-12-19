@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\SoftBreak as ReadonlySoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Lint\PairRanges;
 
 /**
@@ -53,7 +54,7 @@ trait TextFormatRules2
      */
     protected static function shieldTicks(string $value, int $offset, bool $behindNode, array &$shielded): void
     {
-        if (!str_contains($value, '`')) {
+        if (!str_contains($value, Atom::TICK)) {
             return;
         }
         for ($i = strpos($value, Marks::LBRACE); $i !== false; $i = strpos($value, Marks::LBRACE, $i + 1)) {
@@ -61,7 +62,7 @@ trait TextFormatRules2
             if ($end < 0) {
                 continue;
             }
-            for ($k = strpos($value, '`', $i); $k !== false && $k < $end; $k = strpos($value, '`', $k + 1)) {
+            for ($k = strpos($value, Atom::TICK, $i); $k !== false && $k < $end; $k = strpos($value, Atom::TICK, $k + 1)) {
                 $shielded[$offset + $k] = true;
             }
             $i = $end - 1;
@@ -132,7 +133,10 @@ trait TextFormatRules2
     protected function singleRunEscapes(string $value, array $run, Context $c, int $next, int $marks): ?array
     {
         [$at, $length] = $run;
-        if ($c->flat === null || ($at === 0 && $c->last === 0x60) || ($at + $length === strlen($value) && $next === 0x60)) {
+        if (
+            $c->flat === null || ($at === 0 && $c->last === Atom::TICK_CODE)
+            || ($at + $length === strlen($value) && $next === Atom::TICK_CODE)
+        ) {
             return null;
         }
         $c->tickRuns ??= $this->tickRuns($c);
@@ -142,7 +146,7 @@ trait TextFormatRules2
         }
         $c->neighborTick ??= $this->hasNeighborTick($c);
 
-        return !$c->neighborTick && $c->here >= 0 && substr_count((string)$c->flat, '`') === $length
+        return !$c->neighborTick && $c->here >= 0 && substr_count((string)$c->flat, Atom::TICK) === $length
             ? $this->loneRunEscapes($at, $length, $c) : null;
     }
 
@@ -159,8 +163,8 @@ trait TextFormatRules2
         $runs = [];
         $n = strlen($flat);
         for ($i = 0; $i < $n; $i++) {
-            if ($flat[$i] === '`') {
-                $length = strspn($flat, '`', $i);
+            if ($flat[$i] === Atom::TICK) {
+                $length = strspn($flat, Atom::TICK, $i);
                 $runs[] = [$i, $length, true];
                 $i += $length - 1;
             } elseif (isset($c->flatNodes[$i])) {
@@ -418,7 +422,7 @@ trait TextFormatRules2
      */
     protected static function spelledEntry(string $path, string $value, array $offsets): RunEntry
     {
-        if ($offsets === [] && !str_contains($value, '\\')) {
+        if ($offsets === [] && !str_contains($value, Atom::ESCAPE)) {
             return new RunEntry($path, $value, 0, [], $value);
         }
         $out = '';
@@ -426,7 +430,7 @@ trait TextFormatRules2
         $n = strlen(rtrim($value, "\r\n"));
         for ($i = 0; $i < $n; $i++) {
             // An escape and the doubled literal backslash are placed apart, as bareText() places them.
-            $count = (int)isset($offsets[$i]) + (int)($value[$i] === '\\' && $i + 1 < $n && self::isPunct($value[$i + 1]));
+            $count = (int)isset($offsets[$i]) + (int)($value[$i] === Atom::ESCAPE && $i + 1 < $n && self::isPunct($value[$i + 1]));
             if ($count > 0) {
                 $out .= str_repeat('\\', $count);
                 $escaped[$i] = $count;
@@ -646,9 +650,9 @@ trait TextFormatRules2
         $marks = "[]\0{" . Marks::BARE_MARKS;
         for ($k = strcspn($flat, $marks); $k < $n; $k += 1 + strcspn($flat, $marks, $k + 1)) {
             $ch = $flat[$k];
-            if ($ch === '[') {
+            if ($ch === Atom::OPEN) {
                 $most = max($most, ++$open);
-            } elseif ($ch === ']') {
+            } elseif ($ch === Atom::CLOSE) {
                 $open = max(0, $open - 1);
             } elseif ($open > 0 && ($ch === "\0" || $ch === Marks::LBRACE || self::canOpen($flat, $k))) {
                 $inside++;
@@ -703,6 +707,6 @@ trait TextFormatRules2
         array $labels,
     ): bool {
         return $open === [] && $bareToNode && isset($caseFive[$node]) && $labels === []
-            && ($flat[$at + 1] ?? '') !== '^' && self::plainOpener($flat, $at);
+            && ($flat[$at + 1] ?? '') !== Atom::CARET && self::plainOpener($flat, $at);
     }
 }

@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\UnicodeTables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -27,11 +28,14 @@ trait TextFormatRules4
     protected static function bodyStarts(string $head): bool
     {
         $n = strlen($head);
-        if ($head[0] === '/') {
-            return $n === 1 || $head[1] === '#';
+        if ($head[0] === Atom::XREF[1]) {
+            return $n === 1 || $head[1] === Atom::XREF[2];
         }
         $local = strspn($head, Tables::AUTOLINK_EMAIL_CHARS);
-        if ($local === $n || ($head[$local] === '@' && strspn($head, Tables::AUTOLINK_EMAIL_CHARS, $local + 1) === $n - $local - 1)) {
+        if (
+            $local === $n || ($head[$local] === Atom::EMAIL_SEPARATOR
+            && strspn($head, Tables::AUTOLINK_EMAIL_CHARS, $local + 1) === $n - $local - 1)
+        ) {
             return true;
         }
         if (strspn($head[0], Tables::AUTOLINK_SCHEME_FIRST) === 0) {
@@ -41,7 +45,7 @@ trait TextFormatRules4
         if ($colon === $n) {
             return true;
         }
-        if ($head[$colon] !== ':') {
+        if ($head[$colon] !== Atom::SCHEME_SEPARATOR) {
             return false;
         }
         $end = $colon + 1 + strspn($head, Tables::AUTOLINK_URL_CHARS, $colon + 1);
@@ -182,7 +186,7 @@ trait TextFormatRules4
         if ($i === $own - 1 && $this->extensionNodeBehind($c, $own)) {
             return true;
         }
-        if ($prev === 0x3A && !($i > 0 && ($c->escapedAt[$i - 1] ?? false))) {
+        if ($prev === Atom::COLON_CODE && !($i > 0 && ($c->escapedAt[$i - 1] ?? false))) {
             return false;
         }
         if (!self::extensionFollows($value, $i, $next)) {
@@ -207,7 +211,7 @@ trait TextFormatRules4
             $at++;
         }
 
-        return ($c->flatTypes[$at] ?? null) === NodeType::InlineExtension && ($c->flatFirst[$at] ?? -1) === 0x3A;
+        return ($c->flatTypes[$at] ?? null) === NodeType::InlineExtension && ($c->flatFirst[$at] ?? -1) === Atom::COLON_CODE;
     }
 
     /**
@@ -230,9 +234,9 @@ trait TextFormatRules4
         $n = strlen($flat);
         for ($k = 0; $k < $n; $k++) {
             $ch = $flat[$k];
-            if ($ch === '[') {
+            if ($ch === Atom::OPEN) {
                 $open[] = $k;
-            } elseif ($ch === ']') {
+            } elseif ($ch === Atom::CLOSE) {
                 $at = array_pop($open);
                 if ($at !== null) {
                     $closes[$at] = true;
@@ -273,7 +277,7 @@ trait TextFormatRules4
                 continue;
             }
             if (
-                is_string($value) ? str_contains($value, ']')
+                is_string($value) ? str_contains($value, Atom::CLOSE)
                 : ($value instanceof Node || is_array($value)) && $this->holdsCloser($value)
             ) {
                 return true;
@@ -405,7 +409,7 @@ trait TextFormatRules4
         }
         $close = $i + 2 + strspn($value, Tables::SIGIL_SYMBOL_REST, $i + 2);
 
-        return ($value[$close] ?? '') === ':' && $value[$close - 1] !== '-';
+        return ($value[$close] ?? '') === Atom::SYMBOL_END && !str_contains(Atom::SYMBOL_TRIM, $value[$close - 1]);
     }
 
     /**
@@ -426,11 +430,11 @@ trait TextFormatRules4
 
         $end = $i + 1 + $len;
 
-        if (in_array($value[$end - 1], ['-', '_'], true)) {
+        if (str_contains(Atom::EXTENSION_TRIM, $value[$end - 1])) {
             return false;
         }
 
-        return $end < strlen($value) ? $value[$end] === '[' : $next === 0x5B;
+        return $end < strlen($value) ? $value[$end] === Atom::EXTENSION_TAIL : $next === Atom::EXTENSION_TAIL_CODE;
     }
 
     protected static function sigilName(string $value, int $i, Context $c, int $next): bool
@@ -522,7 +526,7 @@ trait TextFormatRules4
             return $runsOn;
         }
         $run = substr($value, $i + 1, $len);
-        $double = strpos($run, '..');
+        $double = strpos($run, Atom::JOINER . Atom::JOINER);
         $name = $double === false ? $run : substr($run, 0, $double);
 
         return preg_match('/[a-zA-Z]/', $name) === 1 || ($runsOn && $double === false);

@@ -10,6 +10,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * @internal
@@ -244,7 +245,7 @@ trait CompareRules1
             return false;
         }
         // C2-A-175: text written for a lost node takes only the escapes of the bracket it stands in.
-        if (isset($this->c->w->shared->lostContent[spl_object_id($node)]) && $value[$at] !== '[' && $value[$at] !== ']') {
+        if (isset($this->c->w->shared->lostContent[spl_object_id($node)]) && $value[$at] !== Atom::OPEN && $value[$at] !== Atom::CLOSE) {
             return false;
         }
         $this->c->escapes[] = new Escape($node, $at);
@@ -558,11 +559,11 @@ trait CompareRules1
      */
     private static function joins(string $last, string $behind): bool
     {
-        if ($last === '\\' || $last === '`') {
+        if ($last === Atom::ESCAPE || $last === Atom::TICK) {
             return $behind !== '';
         }
 
-        return $last === '$' ? str_starts_with($behind, '`') : str_starts_with($behind, '[');
+        return $last === Atom::MATH ? str_starts_with($behind, Atom::TICK) : str_starts_with($behind, Atom::OPEN);
     }
 
     /**
@@ -576,14 +577,14 @@ trait CompareRules1
             return false;
         }
         if (
-            $mark === ']'
+            $mark === Atom::CLOSE
             && ($this->escapeLoneClosers($e) || (!$this->readsBracketConstruct($e) && $this->escapeUnclosedBrackets($e)))
         ) {
             return true;
         }
 
         return $this->escapeCloser($e->children(), 0, 0, $mark)
-            || ($mark === ']' && $this->escapeMark($e->children(), 0, 0, '['));
+            || ($mark === Atom::CLOSE && $this->escapeMark($e->children(), 0, 0, Atom::OPEN));
     }
 
     private function escapeLoneClosers(Node $e): bool

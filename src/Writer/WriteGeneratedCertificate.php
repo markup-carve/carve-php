@@ -22,6 +22,7 @@ use MarkupCarve\Carve\Ast\Node\TableColumn;
 use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -162,7 +163,7 @@ trait WriteGeneratedCertificate
             }
         }
 
-        return $count > 0 && substr_count($source, '\\') === $count;
+        return $count > 0 && substr_count($source, Atom::ESCAPE) === $count;
     }
 
     /**
