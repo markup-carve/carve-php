@@ -55,6 +55,7 @@ trait WriterPositionGenerator
             . $this->constant('OUTPUT_QUOTE', $quote)
             . $this->constant('REFERENCE_PADDING', array_fill_keys($padding->strings('reference'), true))
             . $this->constant('DEFINITION_PADDING', array_fill_keys($padding->strings('definition'), true))
+            . $this->constant('QUALIFIED_NAME_SEPARATOR', $row->text('qualified_name_separator'))
             . $this->constant('EMAIL_LABEL_CODE', ord($row->text('email_label_separator')))
             . $this->constant('OPTION_FIRST', array_fill_keys($options->strings('quote_if_first'), true))
             . $this->constant('OPTION_CONTAINS', $options->ascii('quote_if_contains'));
@@ -88,19 +89,22 @@ trait WriterPositionGenerator
     }
 
     /** Generate both representations only for sets used by the typed and compact tree walkers. */
-    private function nodeSet(string $name, WriterSyntaxRow $row, string $field, bool $typed = true): string
+    private function nodeSet(string $name, WriterSyntaxRow $row, string $field, bool $compact = true, string ...$others): string
     {
         $nodes = [];
-        foreach ($row->strings($field) as $value) {
-            $node = NodeType::from($value);
-            $nodes[$node->value] = 'NodeType::' . $node->name;
+        foreach ([$field, ...$others] as $source) {
+            foreach ($row->strings($source) as $value) {
+                $node = NodeType::from($value);
+                $nodes[$node->value] = 'NodeType::' . $node->name;
+            }
         }
         if (!$nodes) {
             throw new UnexpectedValueException("Empty node set $field");
         }
-        $out = $this->constant($name, array_fill_keys(array_keys($nodes), true));
+        $out = $compact ? $this->constant($name, array_fill_keys(array_keys($nodes), true)) : '';
 
-        return $typed ? $out . "    /** @var list<NodeType> */\n    public const {$name}_KINDS = [" . implode(', ', $nodes) . "];\n\n" : $out;
+        return $out . "    /** @var list<NodeType> */\n    public const {$name}_KINDS = [\n        "
+            . implode(",\n        ", $nodes) . ",\n    ];\n\n";
     }
 
     private function delimiterMark(string $node): string
@@ -198,6 +202,7 @@ trait WriterPositionGenerator
             . $this->constant('ALT_OPENERS', $openers('alt_with_bracket'))
             . $this->nodeSet('CHAIN_OPENERS', $row, 'chain_openers')
             . $this->nodeSet('NESTED_BARRIERS', $row, 'nested_barriers')
+            . $this->nodeSet('BRACKETED', $row, 'chain_openers', false, 'nested_barriers')
             . "    /** @var array<string, true> */\n    public const BRACKETED = self::CHAIN_OPENERS + self::NESTED_BARRIERS;\n\n";
     }
 
@@ -290,8 +295,8 @@ trait WriterPositionGenerator
         $class = '[' . preg_quote($tight, '/') . ']';
         $legacy = $row->child('legacy_slash');
         $forest = $row->child('bracket_forest');
-        if ($row->text('quote_escapes_only') !== 'output_quote' || $legacy->text('first') !== 'ascii_letter'
-            || $forest->text('leaf') !== 'opening_bracket_then_space') {
+        $this->validateForest($forest);
+        if ($row->text('quote_escapes_only') !== 'output_quote' || $legacy->text('first') !== 'ascii_letter') {
             throw new UnexpectedValueException('Unsupported writer certificate');
         }
         $slash = preg_quote($this->delimiterMark(NodeType::Emphasis->value), '~');
@@ -306,6 +311,22 @@ trait WriterPositionGenerator
             . $this->constant('LEGACY_SLASH', $pattern)
             . $this->constant('FOREST_EXCLUDED', array_fill_keys($forest->strings('excluded_keys'), true))
             . $this->constant('FOREST_LEAF', $this->data('inline-brackets')->named('brackets', 'plain_pair')->text('opener') . ' ');
+    }
+
+    /**
+     * The shared certificate is a subset of PHP's pre-repair pass, which also
+     * admits other valid lowercase keys and values before full verification.
+     * Check the supported subset here without narrowing that existing pass.
+     */
+    private function validateForest(WriterSyntaxRow $forest): void
+    {
+        if ($forest->text('root') !== 'single_paragraph' || $forest->strings('owners') !== [NodeType::Span->value]
+            || $forest->text('leaf') !== 'opening_bracket_then_space'
+            || $forest->text('attributes') !== 'nonempty_key_values_with_unique_valid_keys'
+            || $forest->strings('key_chars') !== ['-', '0-9', 'a-z']
+            || $forest->strings('value_chars') !== ["\n", ' ', '0-9', 'A-Z', 'a-z']) {
+            throw new UnexpectedValueException('Unsupported bracket forest certificate');
+        }
     }
 
     private function recovery(WriterSyntaxRow $row): string

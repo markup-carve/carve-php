@@ -591,7 +591,7 @@ trait BlocksRules1
     {
         $read = $this->w->read;
         $type = $read->kind($node);
-        if ($type !== null && ($type === NodeType::BlockQuote || isset(Position::OPEN_CONTAINER[$type->value]))) {
+        if ($type !== null && ($type === NodeType::BlockQuote || in_array($type, Position::OPEN_CONTAINER_KINDS, true))) {
             $children = array_values($read->childList($node));
             if ($children === []) {
                 return $type === NodeType::BlockQuote ? 'closed' : 'unknown';

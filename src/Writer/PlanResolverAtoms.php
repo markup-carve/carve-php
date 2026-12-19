@@ -70,8 +70,7 @@ trait PlanResolverAtoms
         }
         $type = $this->leaf->ownerType($at);
         if (in_array($type, [NodeType::Mention, NodeType::Tag, NodeType::CaptionNumber], true)) {
-            $this->undecidedIf(self::asciiAlphanumeric($next)
-                || in_array($next, [Position::DEFER_AFTER_NAME_CODE, Atom::HYPHEN_CODE, Atom::JOINER_CODE], true), 'sigil end');
+            $this->undecidedIf(self::nameUnit($next), 'sigil end');
         } elseif (in_array($type, [NodeType::Code, NodeType::LiteralInline, NodeType::Math, NodeType::RawInline], true)) {
             $this->undecidedIf($next === Atom::TICK_CODE, 'code end');
         }

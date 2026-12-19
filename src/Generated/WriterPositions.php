@@ -40,6 +40,8 @@ final class WriterPositions
         '^' => true,
     ];
 
+    public const QUALIFIED_NAME_SEPARATOR = '.';
+
     public const EMAIL_LABEL_CODE = 46;
 
     /** @var array<string, true> */
@@ -57,7 +59,10 @@ final class WriterPositions
     ];
 
     /** @var list<NodeType> */
-    public const RUN_START_KINDS = [NodeType::Code, NodeType::RawInline];
+    public const RUN_START_KINDS = [
+        NodeType::Code,
+        NodeType::RawInline,
+    ];
 
     /** @var array<string, true> */
     public const RUN_END = [
@@ -67,7 +72,11 @@ final class WriterPositions
     ];
 
     /** @var list<NodeType> */
-    public const RUN_END_KINDS = [NodeType::Code, NodeType::LiteralInline, NodeType::Math];
+    public const RUN_END_KINDS = [
+        NodeType::Code,
+        NodeType::LiteralInline,
+        NodeType::Math,
+    ];
 
     /** @var array<string, true> */
     public const TICK_NODES = self::RUN_START + self::RUN_END;
@@ -124,7 +133,12 @@ final class WriterPositions
     ];
 
     /** @var list<NodeType> */
-    public const CHAIN_OPENERS_KINDS = [NodeType::Image, NodeType::InlineFootnote, NodeType::Link, NodeType::Span];
+    public const CHAIN_OPENERS_KINDS = [
+        NodeType::Image,
+        NodeType::InlineFootnote,
+        NodeType::Link,
+        NodeType::Span,
+    ];
 
     /** @var array<string, true> */
     public const NESTED_BARRIERS = [
@@ -135,7 +149,21 @@ final class WriterPositions
     ];
 
     /** @var list<NodeType> */
-    public const NESTED_BARRIERS_KINDS = [NodeType::InlineExtension, NodeType::InlineFootnote, NodeType::Link, NodeType::Span];
+    public const NESTED_BARRIERS_KINDS = [
+        NodeType::InlineExtension,
+        NodeType::InlineFootnote,
+        NodeType::Link,
+        NodeType::Span,
+    ];
+
+    /** @var list<NodeType> */
+    public const BRACKETED_KINDS = [
+        NodeType::Image,
+        NodeType::InlineFootnote,
+        NodeType::Link,
+        NodeType::Span,
+        NodeType::InlineExtension,
+    ];
 
     /** @var array<string, true> */
     public const BRACKETED = self::CHAIN_OPENERS + self::NESTED_BARRIERS;
@@ -171,21 +199,21 @@ final class WriterPositions
         '+' => true,
     ];
 
-    /** @var array<string, true> */
-    public const OPEN_CONTAINER = [
-        'definition_description' => true,
-        'definition_list' => true,
-        'footnote' => true,
-        'list' => true,
-        'list_item' => true,
+    /** @var list<NodeType> */
+    public const OPEN_CONTAINER_KINDS = [
+        NodeType::DefinitionDescription,
+        NodeType::DefinitionList,
+        NodeType::Footnote,
+        NodeType::ListNode,
+        NodeType::ListItem,
     ];
 
-    /** @var array<string, true> */
-    public const COMMENT_BELOW = [
-        'definition_term' => true,
-        'heading' => true,
-        'paragraph' => true,
-        'table' => true,
+    /** @var list<NodeType> */
+    public const COMMENT_BELOW_KINDS = [
+        NodeType::DefinitionTerm,
+        NodeType::Heading,
+        NodeType::Paragraph,
+        NodeType::Table,
     ];
 
     /** @var array<string, string> */
@@ -205,16 +233,16 @@ final class WriterPositions
 
     public const PAIR_STARTS = '=~_*';
 
-    /** @var array<string, true> */
-    public const CAPTION_FIRST = [
-        'line' => true,
-        'paragraph' => true,
+    /** @var list<NodeType> */
+    public const CAPTION_FIRST_KINDS = [
+        NodeType::Line,
+        NodeType::Paragraph,
     ];
 
-    /** @var array<string, true> */
-    public const CAPTION_LATER = [
-        'definition_term' => true,
-        'heading' => true,
+    /** @var list<NodeType> */
+    public const CAPTION_LATER_KINDS = [
+        NodeType::DefinitionTerm,
+        NodeType::Heading,
     ];
 
     public const PLAIN_PROBE = "{}[]`^\\/*~%#|<>!\r\n_+=";

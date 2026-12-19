@@ -214,7 +214,7 @@ trait BlocksRules2
     {
         $read = $this->w->read;
         $type = $read->kind($node);
-        if (isset(Position::COMMENT_BELOW[$type->value ?? '']) || $this->hasCaption($node)) {
+        if (in_array($type, Position::COMMENT_BELOW_KINDS, true) || $this->hasCaption($node)) {
             return true;
         }
         if (!$this->isOpenContainer($node)) {
@@ -271,7 +271,7 @@ trait BlocksRules2
      */
     private function isOpenContainer(Node $node): bool
     {
-        return isset(Position::OPEN_CONTAINER[$node->type()->value]);
+        return in_array($node->type(), Position::OPEN_CONTAINER_KINDS, true);
     }
 
     /**

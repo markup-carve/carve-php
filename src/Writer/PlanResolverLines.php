@@ -315,7 +315,7 @@ trait PlanResolverLines
         return $end - $at;
     }
 
-    private static function asciiAlphanumeric(int $value): bool
+    private static function orderedPrefixUnit(int $value): bool
     {
         return PlanCharacterClasses::contains($value, Position::ORDERED_PREFIX);
     }
@@ -329,7 +329,7 @@ trait PlanResolverLines
         if ($first < 0 || $first >= 128) {
             return false;
         }
-        if (self::asciiAlphanumeric($first)) {
+        if (self::orderedPrefixUnit($first)) {
             return $this->orderedMarker($at);
         }
         if ($first === Shape::DOT_CODE) {
@@ -350,7 +350,7 @@ trait PlanResolverLines
     private function orderedMarker(int $at): bool
     {
         $end = $at;
-        while ($end - $at <= Shape::MARKER_MAX && self::asciiAlphanumeric($this->code($end))) {
+        while ($end - $at <= Shape::MARKER_MAX && self::orderedPrefixUnit($this->code($end))) {
             $end++;
         }
         $after = $this->code($end);

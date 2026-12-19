@@ -235,11 +235,11 @@ trait InlineRules9
     private function extension(Node $node, string $path, Context $c, int $next): ?string
     {
         $name = $this->read->str($node, 'name');
-        if (!str_contains($name, '.')) {
+        if (!str_contains($name, Position::QUALIFIED_NAME_SEPARATOR)) {
             $c->last = Atom::OPEN_CODE;
             $this->loseCommentBeforeCloser($node, $path, $c->bareBreaks);
 
-            return ':' . $name . $this->bracketed('[', $node, $path, $c, false);
+            return Atom::COLON . $name . $this->bracketed(Atom::EXTENSION_TAIL, $node, $path, $c, false);
         }
         $text = $this->read->inlineSourceText($node);
         if ($text !== null) {

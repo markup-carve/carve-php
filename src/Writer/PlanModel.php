@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Writer\Check\Compare;
 
 /**
@@ -74,7 +75,7 @@ final class PlanModel
     {
         $name = $read->name($node);
 
-        return $name !== null && !str_contains($name, '.');
+        return $name !== null && !str_contains($name, Position::QUALIFIED_NAME_SEPARATOR);
     }
 
     /**

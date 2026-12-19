@@ -396,7 +396,7 @@ trait WriteCandidateAndSourceRules
             $previous = $child;
         }
         $pairedHere = $pairedBefore || $paired >= 2;
-        $bracketed = $bracketedBefore || isset(Position::BRACKETED[$node->type()->value]);
+        $bracketed = $bracketedBefore || in_array($node->type(), Position::BRACKETED_KINDS, true);
         if ($pairedHere && !$bracketed && $node instanceof ReadonlyText && strpbrk($node->value, Position::CROSSING_OPENERS) !== false) {
             return true;
         }

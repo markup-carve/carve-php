@@ -261,7 +261,8 @@ trait WriteUnspelledGroupChecks
         }
 
         return $this->nodeRead->has($node, 'children')
-            ? $this->inlinesShape($this->nodeRead->children($node), $bracketed || isset(Position::BRACKETED[$type->value ?? ''])) : 0;
+            ? $this->inlinesShape($this->nodeRead->children($node), $bracketed || in_array($type, Position::BRACKETED_KINDS, true))
+            : 0;
     }
 
     /**
@@ -338,7 +339,8 @@ trait WriteUnspelledGroupChecks
         }
 
         return $this->nodeRead->has($child, 'children')
-            ? $this->inlinesShape($this->nodeRead->children($child), $bracketed || isset(Position::BRACKETED[$type->value])) : 0;
+            ? $this->inlinesShape($this->nodeRead->children($child), $bracketed || in_array($type, Position::BRACKETED_KINDS, true))
+            : 0;
     }
 
     /**
@@ -390,7 +392,7 @@ trait WriteUnspelledGroupChecks
             return false;
         }
         $type = $this->nodeRead->kind($node);
-        if ($type instanceof NodeType && isset(Position::BRACKETED[$type->value])) {
+        if (in_array($type, Position::BRACKETED_KINDS, true)) {
             return true;
         }
         $value = $type === NodeType::Text ? $this->nodeRead->value($node) : '';
@@ -409,7 +411,7 @@ trait WriteUnspelledGroupChecks
         $type = $this->nodeRead->kind($node);
         if (
             ($this->nodeRead->string($node, 'value') !== null && strpbrk($this->nodeRead->string($node, 'value'), '[](){}') !== false)
-            || ($type instanceof NodeType && isset(Position::BRACKETED[$type->value]))
+            || in_array($type, Position::BRACKETED_KINDS, true)
         ) {
             return true;
         }

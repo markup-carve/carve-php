@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Engine;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Json\CarveTreeError;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Json\TreeReader;
@@ -523,7 +524,8 @@ trait WriteGroupReadback
         $type = $this->nodeRead->kind($node);
 
         return ($type === NodeType::InlineExtension && (
-                    $this->nodeRead->name($node) === null || str_contains($this->nodeRead->name($node) ?: '', '.')
+                    $this->nodeRead->name($node) === null
+                    || str_contains($this->nodeRead->name($node) ?: '', Position::QUALIFIED_NAME_SEPARATOR)
                     || $this->nodeRead->has($node, 'source') || $this->nodeRead->has($node, 'version')
                     || $this->nodeRead->has($node, 'fallback')
             )) || $type === NodeType::BlockExtension || $this->nodeRead->has($node, 'data')

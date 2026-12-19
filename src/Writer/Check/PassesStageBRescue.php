@@ -328,7 +328,7 @@ trait PassesStageBRescue
                         $laterConstruct = false;
                     }
                 }
-            } elseif ($seenCap && isset(Position::BRACKETED[$node->type])) {
+            } elseif ($seenCap && in_array($node->kind, Position::BRACKETED_KINDS, true)) {
                 $laterConstruct = true;
             }
             foreach (array_reverse($node->writtenInlines()) as $child) {

@@ -42,6 +42,16 @@ final class WriterPositionsTest extends TestCase
         self::assertArrayNotHasKey('@', Position::DEFINITION_PADDING);
     }
 
+    public function testTypedProbesUseTheSameNodesAsTheCompactWalker(): void
+    {
+        self::assertSame(array_keys(Position::BRACKETED), array_column(Position::BRACKETED_KINDS, 'value'));
+        self::assertContains(NodeType::ListItem, Position::OPEN_CONTAINER_KINDS);
+        self::assertNotContains(NodeType::BlockQuote, Position::OPEN_CONTAINER_KINDS);
+        self::assertContains(NodeType::Paragraph, Position::CAPTION_FIRST_KINDS);
+        self::assertContains(NodeType::Heading, Position::CAPTION_LATER_KINDS);
+        self::assertNotContains(NodeType::Heading, Position::CAPTION_FIRST_KINDS);
+    }
+
     public function testPairCandidatesRespectTableHeadersAndEscapes(): void
     {
         foreach (Position::PAIR_RULES as $mark) {

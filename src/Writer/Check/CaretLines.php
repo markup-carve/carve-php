@@ -42,9 +42,9 @@ final class CaretLines
         $outer = $this->inCaption;
         if ($node->kind === NodeType::Caption) {
             $this->inCaption = true;
-        } elseif (isset(Position::CAPTION_FIRST[$node->type])) {
+        } elseif (in_array($node->kind, Position::CAPTION_FIRST_KINDS, true)) {
             $this->scan($node->children(), !$this->inCaption);
-        } elseif (isset(Position::CAPTION_LATER[$node->type])) {
+        } elseif (in_array($node->kind, Position::CAPTION_LATER_KINDS, true)) {
             $this->scan($node->children(), false);
         }
         foreach ($node->slotLists() as $children) {
