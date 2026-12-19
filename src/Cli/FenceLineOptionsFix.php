@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Cli;
 
-use MarkupCarve\Carve\Attrs;
-use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\LineOptions\FenceLineOptionsParser;
 
@@ -17,13 +16,15 @@ final class FenceLineOptionsFix
     /**
      * The code-block spans in source order.
      *
-     * @var list<array{int, int}>
+     * @var list<array{int, int, \MarkupCarve\Carve\Ast\Value\Attributes}>
      */
     private array $codeBlocks = [];
 
-    public function addCodeBlock(int $start, int $end): void
+    public function addCodeBlock(int $start, int $end, ?Attributes $attrs): void
     {
-        $this->codeBlocks[] = [$start, $end];
+        if ($attrs !== null) {
+            $this->codeBlocks[] = [$start, $end, $attrs];
+        }
     }
 
     /**
@@ -50,19 +51,16 @@ final class FenceLineOptionsFix
         $priorStart = $lineStart > 0 ? strrpos(substr($source, 0, $priorEnd), "\n") : false;
         $priorStart = $priorStart === false ? 0 : $priorStart + 1;
         $prior = substr($source, $priorStart, max(0, $priorEnd - $priorStart));
-        $attrs = new Attrs();
+        $attrs = $this->attached($priorEnd, $lineStart);
         $continuation = $this->listContinuation($prefix);
-        $hasPrior = $this->attached($priorEnd, $lineStart)
-            && $this->priorAttributes($prior, $prefix, $attrs);
-        $existing = $hasPrior ? $this->existingKeys($attrs) : [];
-        $parts = $options->attributeParts($existing);
+        $parts = $options->attributeParts($attrs === null ? [] : $this->existingKeys($attrs));
         $suffixStart = $range->startOffset > 0 && $source[$range->startOffset - 1] === ' '
             ? $range->startOffset - 1 : $range->startOffset;
         $opener = substr($source, $lineStart, $suffixStart - $lineStart);
         if ($parts === []) {
             return [$suffixStart, $range->endOffset, '', $entry->code->value];
         }
-        if ($hasPrior) {
+        if ($attrs !== null) {
             $close = strrpos($prior, '}');
             if ($close === false) {
                 return null;
@@ -84,7 +82,7 @@ final class FenceLineOptionsFix
         return [$lineStart, $range->endOffset, $replacement, $entry->code->value];
     }
 
-    private function attached(int $priorEnd, int $marker): bool
+    private function attached(int $priorEnd, int $marker): ?Attributes
     {
         $low = 0;
         $high = count($this->codeBlocks);
@@ -97,21 +95,7 @@ final class FenceLineOptionsFix
             }
         }
 
-        return $low > 0 && $this->codeBlocks[$low - 1][1] > $marker;
-    }
-
-    private function priorAttributes(string $prior, string $prefix, Attrs $attrs): bool
-    {
-        $brace = strpos($prior, '{');
-        if ($brace === false) {
-            return false;
-        }
-        $priorPrefix = substr($prior, 0, $brace);
-        if ($priorPrefix !== $prefix && $this->listContinuation($priorPrefix) !== $prefix) {
-            return false;
-        }
-
-        return LineShapes::attributeLine($prior, $brace, strlen($prior), $attrs);
+        return $low > 0 && $this->codeBlocks[$low - 1][1] > $marker ? $this->codeBlocks[$low - 1][2] : null;
     }
 
     private function lineBreak(string $source, int $from): string
@@ -124,13 +108,13 @@ final class FenceLineOptionsFix
     /**
      * @return array<string, true>
      */
-    private function existingKeys(Attrs $attrs): array
+    private function existingKeys(Attributes $attrs): array
     {
         $existing = [];
-        foreach ($attrs->classes as $class) {
+        foreach ($attrs->classes ?? [] as $class) {
             $existing['class:' . $class] = true;
         }
-        foreach ($attrs->pairs as [$key]) {
+        foreach ($attrs->keyValues ?? [] as [$key]) {
             $existing[$key] = true;
         }
 
@@ -152,7 +136,7 @@ final class FenceLineOptionsFix
                 $out .= str_repeat(' ', strlen($task[0]));
                 $at += strlen($task[0]);
                 $changed = true;
-            } elseif (str_contains('-+*', $char) && ($prefix[$at + 1] ?? '') === ' ') {
+            } elseif (str_contains('-+*.', $char) && ($prefix[$at + 1] ?? '') === ' ') {
                 $out .= '  ';
                 $at += 2;
                 $changed = true;
