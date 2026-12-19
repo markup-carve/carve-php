@@ -88,3 +88,4 @@
 7332: Moves fallback replay state onto the render call; output unchanged.
 7359: spec pin bump to the carve 0.2.1 tag; no engine behavior changed.
 7551: cites the 0.2.3 merges in CHANGELOG.md; no shipped source changed.
+7552: spec pin bump to the carve 0.2.3 tag; no engine behavior changed.
