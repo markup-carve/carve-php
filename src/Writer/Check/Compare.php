@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
-use MarkupCarve\Carve\Generated\WriterTables;
 
 /**
  * The escaping test of the writer (C2-W-088 to C2-W-091), a port of carve-js write-check.ts in its order: the written
@@ -70,16 +69,11 @@ final class Compare
      * @var array<string, string>
      */
     public const CLOSING_MARKS = Marks::BARE + Marks::BRACED_ONLY + [
-        'span' => self::BRACKET_CLOSE,
-        'link' => self::BRACKET_CLOSE,
-        'inline_footnote' => self::BRACKET_CLOSE,
-        'inline_extension' => self::BRACKET_CLOSE,
+        'span' => Marks::BRACKET_CLOSE,
+        'link' => Marks::BRACKET_CLOSE,
+        'inline_footnote' => Marks::BRACKET_CLOSE,
+        'inline_extension' => Marks::BRACKET_CLOSE,
     ];
-
-    /**
-     * @var string
-     */
-    private const BRACKET_CLOSE = WriterTables::ESCAPE_CONTEXTS['bracket_pair_with_tail'][1];
 
     /**
      * The nodes whose content a `]` closes.

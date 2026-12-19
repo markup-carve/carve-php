@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
  * @internal
@@ -198,7 +199,8 @@ trait BlocksRules4
                 $value = str_replace("\n", ' ', $value);
             }
             if ($form === 'braced') {
-                $this->w->emit($prefix, $value === '' ? '{%%}' : '{% ' . $value . ' %}');
+                $body = $value === '' ? '' : ' ' . $value . ' ';
+                $this->w->emit($prefix, Marks::COMMENT_OPEN . $body . Marks::COMMENT_CLOSE);
 
                 return;
             }

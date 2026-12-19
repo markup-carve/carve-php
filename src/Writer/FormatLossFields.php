@@ -163,7 +163,7 @@ final readonly class FormatLossFields
     private function inline(string $raw, int $base, string $value): ?ByteRange
     {
         if (str_starts_with($raw, Marks::COMMENT_OPEN)) {
-            $end = strpos($raw, '%}', 2);
+            $end = strpos($raw, Marks::COMMENT_CLOSE, strlen(Marks::COMMENT_OPEN));
             if ($end === false) {
                 return null;
             }

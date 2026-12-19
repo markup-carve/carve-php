@@ -76,6 +76,8 @@ final class WriterDelimiters
 
     public const CLASS_COUNT = 11;
 
+    public const BRACKET_CLOSE = ']';
+
     public const LBRACE = '{';
 
     public const RBRACE = '}';
@@ -85,6 +87,8 @@ final class WriterDelimiters
     public const RBRACE_CODE = 125;
 
     public const COMMENT_OPEN = '{%';
+
+    public const COMMENT_CLOSE = '%}';
 
     public const EDITORIAL_OPEN = '{#';
 

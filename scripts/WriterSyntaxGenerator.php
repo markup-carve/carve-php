@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use MarkupCarve\Carve\Ast\NodeType;
+
+require_once __DIR__ . '/../src/Ast/NodeType.php';
 require_once __DIR__ . '/WriterSyntaxRow.php';
 
 /**
@@ -60,7 +63,7 @@ final class WriterSyntaxGenerator
                 throw new UnexpectedValueException('Delimiter glue rules differ from Chars::isGlue');
             }
             $form = $row->text('form');
-            $node = $row->text('node');
+            $node = NodeType::from($row->text('node'))->value;
             $mark = $row->text('mark');
             if (strlen($mark) !== 1) {
                 throw new UnexpectedValueException('The writer requires single-byte delimiter marks');
@@ -111,7 +114,8 @@ final class WriterSyntaxGenerator
     private function braces(): string
     {
         $braces = $this->data('inline-braces');
-        $comment = $braces->named('order', 'braced_comment')->text('opener');
+        $braced = $braces->named('order', 'braced_comment');
+        $comment = $braced->text('opener');
         $editorial = $braces->named('order', 'editorial_comment');
         $opener = $editorial->text('opener');
         if (strlen($comment) !== 2 || strlen($opener) !== 2) {
@@ -119,11 +123,15 @@ final class WriterSyntaxGenerator
         }
         $block = $this->data('attribute-block')->child('block');
 
-        return $this->constant('LBRACE', $block->text('opener'))
+        $reference = $this->data('inline-brackets')->named('brackets', 'footnote_reference');
+
+        return $this->constant('BRACKET_CLOSE', $reference->text('closer'))
+            . $this->constant('LBRACE', $block->text('opener'))
             . $this->constant('RBRACE', $block->text('closer'))
             . $this->constant('LBRACE_CODE', ord($block->text('opener')))
             . $this->constant('RBRACE_CODE', ord($block->text('closer')))
             . $this->constant('COMMENT_OPEN', $comment)
+            . $this->constant('COMMENT_CLOSE', $braced->text('closer'))
             . $this->constant('EDITORIAL_OPEN', $opener)
             . $this->constant('EDITORIAL_CLOSE', $editorial->text('closer'))
             . $this->constant('COMMENTS', $comment[1] . $opener[1])

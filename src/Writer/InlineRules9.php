@@ -154,20 +154,22 @@ trait InlineRules9
         $value = $braced || $c->inCell ? $this->cellValue($node, $path, $c, $this->read->value($node)) : $this->read->value($node);
         if ($braced) {
             if ($value === '') {
-                return '{%%}';
+                return Marks::COMMENT_OPEN . Marks::COMMENT_CLOSE;
             }
             // C2-W-005, C2-A-074: where a padded line reads as a block opener, the value stands glued to the marks.
-            if ($this->laterLineOpens($value, ' %}', $c)) {
+            if ($this->laterLineOpens($value, ' ' . Marks::COMMENT_CLOSE, $c)) {
                 $glued = !str_starts_with($value, ' ') && !str_ends_with($value, ' ');
-                if (!$glued || $this->laterLineOpens($value, '%}', $c)) {
+                if (!$glued || $this->laterLineOpens($value, Marks::COMMENT_CLOSE, $c)) {
                     $this->w->lose($path, 'comment', 'value');
                 }
                 if ($glued) {
-                    return Marks::COMMENT_OPEN . $value . '%}';
+                    return Marks::COMMENT_OPEN . $value . Marks::COMMENT_CLOSE;
                 }
             }
 
-            return (str_starts_with($value, "\n") ? Marks::COMMENT_OPEN : '{% ') . $value . ' %}';
+            $pad = str_starts_with($value, "\n") ? '' : ' ';
+
+            return Marks::COMMENT_OPEN . $pad . $value . ' ' . Marks::COMMENT_CLOSE;
         }
         $kept = rtrim($value, " \t");
         if ($kept !== $value || str_contains($kept, "\n") || (!$c->inCell && str_ends_with($kept, "\r"))) {
