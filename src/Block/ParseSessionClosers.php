@@ -101,6 +101,7 @@ trait ParseSessionClosers
                 $comment->spans = [$text, $this->le];
             }
             $f->lineComment = $comment;
+            $this->blank = 0;
             $f->end = $this->le;
 
             return;

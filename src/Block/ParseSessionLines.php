@@ -258,6 +258,7 @@ trait ParseSessionLines
         $leaf->hiddenComments[] = $comment;
         $leaf->lineComment = null;
         $leaf->end = $le;
+        $this->blank = 0;
 
         return true;
     }

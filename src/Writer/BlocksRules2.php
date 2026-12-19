@@ -83,6 +83,7 @@ trait BlocksRules2
         if (
             !$first instanceof SmartPunctuation || $read->source($first) !== '---'
             || !$next instanceof ReadonlyText
+            || (isset($children[2]) && $read->kind($children[2]) !== NodeType::SoftBreak)
         ) {
             return false;
         }
