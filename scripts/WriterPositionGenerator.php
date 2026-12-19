@@ -2,7 +2,12 @@
 
 declare(strict_types=1);
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\NodeType;
+
+require_once __DIR__ . '/../src/Ast/Enum/CommentForm.php';
+require_once __DIR__ . '/../src/Ast/Enum/RefForm.php';
 
 /**
  * Compile the writer-only candidate filters separately from complete reader
@@ -77,13 +82,14 @@ trait WriterPositionGenerator
         if ($row->strings('reference_restore') !== ['all_together', 'each_in_document_order_with_earlier_choices']) {
             throw new UnexpectedValueException('Unsupported reference restoration order');
         }
+        $forms = array_map(fn (string $form): string => RefForm::from($form)->value, $row->strings('key_from_content'));
         $run = $this->data('../conformance/writer-escape-tables')->named('opener_kinds', 'hyphen_run');
 
         return $this->nodeSet('RUN_START', $edges, 'starts_with_run')
             . $this->nodeSet('RUN_END', $edges, 'ends_with_run')
             . "    /** @var array<string, true> */\n    public const TICK_NODES = self::RUN_START + self::RUN_END;\n\n"
-            . $this->constant('COMMENT_FORM', str_replace('_comment', '', $row->text('transparent_neighbor')))
-            . $this->constant('CONTENT_KEYS', $row->strings('key_from_content'))
+            . $this->constant('COMMENT_FORM', CommentForm::Braced->value)
+            . $this->constant('CONTENT_KEYS', $forms)
             . $this->constant('HYPHEN_OFFSET', $run->rows('predicates')[0]->integer('escape_offset'))
             . $this->constant('TREE_DASH_OFFSET', $row->integer('hyphen_offset_when_second_starts_tree_dash'));
     }
