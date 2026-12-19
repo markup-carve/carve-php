@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Snippet;
 
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use function strlen;
 
 /**
@@ -17,13 +18,6 @@ use function strlen;
 final class Syntax
 {
     /**
-     * @var string
-     */
-    private const NAME_FIRST = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_';
-
-    private const NAME_REST = self::NAME_FIRST . '-';
-
-    /**
      * C2-B-236: the end of the snippet name at `$pos`, or -1.
      *
      * @param string $s
@@ -34,11 +28,11 @@ final class Syntax
      */
     public static function nameEnd(string $s, int $pos, int $end): int
     {
-        if ($pos >= $end || strspn($s, self::NAME_FIRST, $pos, 1) === 0) {
+        if ($pos >= $end || strspn($s, Position::SNIPPET_FIRST, $pos, 1) === 0) {
             return -1;
         }
 
-        return $pos + 1 + strspn($s, self::NAME_REST, $pos + 1, $end - $pos - 1);
+        return $pos + 1 + strspn($s, Position::SNIPPET_REST, $pos + 1, $end - $pos - 1);
     }
 
     /**
@@ -64,7 +58,7 @@ final class Syntax
      */
     public static function marker(string $s, int $pos, int $end, ?Attrs $into = null): ?array
     {
-        if ($pos + 1 >= $end || $s[$pos] !== '{' || $s[$pos + 1] !== '$') {
+        if ($pos + 1 >= $end || $s[$pos] !== '{' || $s[$pos + 1] !== Position::SNIPPET_SIGIL) {
             return null;
         }
         $nameEnd = self::nameEnd($s, $pos + 2, $end);
@@ -136,7 +130,7 @@ final class Syntax
             return -1;
         }
         $p = $pos + 2 + strspn($s, ' ', $pos + 2, max(0, $end - $pos - 2));
-        if ($p === $pos + 2 || $p >= $end || $s[$p] !== '$') {
+        if ($p === $pos + 2 || $p >= $end || $s[$p] !== Position::SNIPPET_SIGIL) {
             return -1;
         }
         $nameEnd = self::nameEnd($s, $p + 1, $end);
@@ -161,7 +155,7 @@ final class Syntax
      */
     public static function useName(string $s, int $pos): string
     {
-        $dollar = (int)strpos($s, '$', $pos);
+        $dollar = (int)strpos($s, Position::SNIPPET_SIGIL, $pos);
 
         return substr($s, $dollar + 1, self::nameEnd($s, $dollar + 1, strlen($s)) - $dollar - 1);
     }
@@ -191,6 +185,6 @@ final class Syntax
      */
     public static function spelling(string $name): string
     {
-        return '{{ $' . $name . ' }}';
+        return '{{ ' . Position::SNIPPET_SIGIL . $name . ' }}';
     }
 }

@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * The brace block of a node (C2-W-047 to C2-W-050): the id, the classes, the language, the keys.
@@ -68,13 +69,13 @@ final class BraceBlock
      */
     public static function quoted(string $value, bool $pipes = false, bool $ticks = false): string
     {
-        $out = '"';
+        $out = Position::OUTPUT_QUOTE;
         $n = strlen($value);
         for ($i = 0; $i < $n; $i++) {
             $c = $value[$i];
-            $next = $i + 1 < $n ? $value[$i + 1] : '"';
+            $next = $i + 1 < $n ? $value[$i + 1] : Position::OUTPUT_QUOTE;
             if (
-                $c === '"' || ($c === Atom::ESCAPE && Text::isPunct($next)) || ($pipes
+                $c === Position::OUTPUT_QUOTE || ($c === Atom::ESCAPE && Text::isPunct($next)) || ($pipes
                 && $c === Shape::PIPE) || ($ticks && $c === Atom::TICK)
             ) {
                 $out .= '\\';
@@ -82,7 +83,7 @@ final class BraceBlock
             $out .= $c;
         }
 
-        return $out . '"';
+        return $out . Position::OUTPUT_QUOTE;
     }
 
     /**

@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * @internal
@@ -272,7 +273,7 @@ trait BlocksRules5
      */
     public static function titleQuotes(string $spelled): string
     {
-        if (!str_contains($spelled, '"')) {
+        if (!str_contains($spelled, Position::OUTPUT_QUOTE)) {
             return $spelled;
         }
         $out = '';

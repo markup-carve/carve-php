@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * @internal
@@ -186,7 +187,10 @@ trait CompareRules5
             }
             $value = $node->value ?? '';
             for ($brace = strlen($value) - 2; $brace >= 0; $brace--) {
-                if ($value[$brace] === Marks::LBRACE && str_contains('*/-=', $value[$brace + 1]) && $this->escapeAt($node, $brace)) {
+                if (
+                    $value[$brace] === Marks::LBRACE && str_contains(Position::UNCLOSED_MARKS, $value[$brace + 1])
+                    && $this->escapeAt($node, $brace)
+                ) {
                     return;
                 }
             }

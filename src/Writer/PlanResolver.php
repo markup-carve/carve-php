@@ -9,6 +9,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -450,7 +451,7 @@ final class PlanResolver
 
             return;
         }
-        $marks = $this->behindCode($at) ? '*+,-/^~' : '*+,-/^~=';
+        $marks = $this->behindCode($at) ? Position::AFTER_CODE : Position::NON_KEY_MARKS;
         if (
             $this->behindHost($at) && !$this->nextIs($at, $marks)
             && $this->closesOnLine($at)
@@ -503,7 +504,7 @@ final class PlanResolver
 
     private static function isUseUnit(int $value): bool
     {
-        return in_array($value, [32, 36, 45, 95], true) || ($value < 128 && Chars::isWord($value));
+        return PlanCharacterClasses::contains($value, Position::SNIPPET_UNITS);
     }
 
     private function lastClose(int $value): int

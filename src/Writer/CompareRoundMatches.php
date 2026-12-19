@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Writer\Check\Compare;
 
 /**
@@ -138,7 +139,7 @@ trait CompareRoundMatches
         $shifted = $at + strspn($value, " \t", $at) + match ($type) {
             NodeType::Image, NodeType::LiteralInline => 1,
             NodeType::Math => $this->read->bool($other, 'display') === true ? 2 : 1,
-            NodeType::SmartPunctuation =>($value[$at] ?? '') === Atom::HYPHEN ? 1 : 0,
+            NodeType::SmartPunctuation => ($value[$at] ?? '') === Atom::HYPHEN ? Position::HYPHEN_OFFSET : 0,
             default => 0,
         };
         if ($shifted !== $at && $shifted < strlen($value)) {

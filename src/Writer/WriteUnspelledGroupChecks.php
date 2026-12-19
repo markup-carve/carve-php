@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\Counter;
@@ -226,7 +227,7 @@ trait WriteUnspelledGroupChecks
     private function opensOtherwiseAlone(string $source, int $start, int $end): bool
     {
         $byte = $source[$start] ?? '';
-        if ($byte !== Shape::HYPHEN && $byte !== '+' && $byte !== "\xEF") {
+        if ($byte !== Shape::HYPHEN && !isset(Position::METADATA_EXTRA[$byte]) && $byte !== "\xEF") {
             return false;
         }
         $form = substr($source, $start, $end - $start);
@@ -260,7 +261,8 @@ trait WriteUnspelledGroupChecks
         }
 
         return $this->nodeRead->has($node, 'children')
-            ? $this->inlinesShape($this->nodeRead->children($node), $bracketed || isset(self::BRACKETED_TYPES[$type->value ?? ''])) : 0;
+            ? $this->inlinesShape($this->nodeRead->children($node), $bracketed || in_array($type, Position::BRACKETED_KINDS, true))
+            : 0;
     }
 
     /**
@@ -337,7 +339,8 @@ trait WriteUnspelledGroupChecks
         }
 
         return $this->nodeRead->has($child, 'children')
-            ? $this->inlinesShape($this->nodeRead->children($child), $bracketed || isset(self::BRACKETED_TYPES[$type->value])) : 0;
+            ? $this->inlinesShape($this->nodeRead->children($child), $bracketed || in_array($type, Position::BRACKETED_KINDS, true))
+            : 0;
     }
 
     /**
@@ -389,7 +392,7 @@ trait WriteUnspelledGroupChecks
             return false;
         }
         $type = $this->nodeRead->kind($node);
-        if ($type instanceof NodeType && isset(self::BRACKETED_TYPES[$type->value])) {
+        if (in_array($type, Position::BRACKETED_KINDS, true)) {
             return true;
         }
         $value = $type === NodeType::Text ? $this->nodeRead->value($node) : '';
@@ -408,7 +411,7 @@ trait WriteUnspelledGroupChecks
         $type = $this->nodeRead->kind($node);
         if (
             ($this->nodeRead->string($node, 'value') !== null && strpbrk($this->nodeRead->string($node, 'value'), '[](){}') !== false)
-            || ($type instanceof NodeType && isset(self::BRACKETED_TYPES[$type->value]))
+            || in_array($type, Position::BRACKETED_KINDS, true)
         ) {
             return true;
         }

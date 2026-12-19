@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Writer\BraceBlock;
 
 /**
@@ -63,7 +64,7 @@ final class Forest
         }
         if ($node->kind === NodeType::Text) {
             // Text of a simple span forest, with its potential openers.
-            if (!$inside || $node->value !== '[ ') {
+            if (!$inside || $node->value !== Position::FOREST_LEAF) {
                 return false;
             }
             $escapes[spl_object_id($node)] = $node;
@@ -128,7 +129,7 @@ final class Forest
      */
     private static function forestKeyCanForm(string $key): bool
     {
-        return BraceBlock::isKey($key) && $key === strtolower($key) && !in_array($key, ['id', 'class', 'lang', 'dir'], true);
+        return BraceBlock::isKey($key) && $key === strtolower($key) && !isset(Position::FOREST_EXCLUDED[$key]);
     }
 
     /**

@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * @internal
@@ -151,7 +152,7 @@ trait InlineRules9
      */
     private function comment(Node $node, string $path, Context $c): string
     {
-        $braced = $this->read->string($node, 'form') === 'braced';
+        $braced = $this->read->string($node, 'form') === Position::COMMENT_FORM;
         // A line comment outside a cell writes its line feeds as spaces below, so it reads back as a comment.
         $value = $braced || $c->inCell ? $this->cellValue($node, $path, $c, $this->read->value($node)) : $this->read->value($node);
         if ($braced) {
@@ -234,11 +235,11 @@ trait InlineRules9
     private function extension(Node $node, string $path, Context $c, int $next): ?string
     {
         $name = $this->read->str($node, 'name');
-        if (!str_contains($name, '.')) {
+        if (!str_contains($name, Position::QUALIFIED_NAME_SEPARATOR)) {
             $c->last = Atom::OPEN_CODE;
             $this->loseCommentBeforeCloser($node, $path, $c->bareBreaks);
 
-            return ':' . $name . $this->bracketed('[', $node, $path, $c, false);
+            return Atom::COLON . $name . $this->bracketed(Atom::EXTENSION_TAIL, $node, $path, $c, false);
         }
         $text = $this->read->inlineSourceText($node);
         if ($text !== null) {

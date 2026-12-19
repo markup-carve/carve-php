@@ -193,16 +193,6 @@ class Text
     protected const NAME_STARTS = Tables::SIGIL_SYMBOL_FIRST . Tables::SIGIL_INLINE_EXTENSION_FIRST;
 
     /**
-     * C2-W-146: the pair rules of lint, each with its mark.
-     *
-     * @var array<array{0: string, 1: string}>
-     */
-    protected const PAIR_RULES = [
-        ['_', 'deprecated-bare-underline'], ['~', 'deprecated-bare-strike'], ['=', 'deprecated-bare-highlight'],
-        ['~~', 'markdown-strikethrough-double-tilde'], ['**', 'markdown-strong-double-star'],
-    ];
-
-    /**
      * @var string
      */
     public const DECIDED = Atom::DECIDED;

@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Generated\WriterTables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -284,9 +285,9 @@ trait TextFormatRules1
     {
         $first = $value[0];
         if (isset($c->kinds['line' . $first])) {
-            return $first === Atom::HYPHEN && ($value[1] ?? '') === Atom::HYPHEN ? 1 : 0;
+            return $first === Atom::HYPHEN && ($value[1] ?? '') === Atom::HYPHEN ? Position::HYPHEN_OFFSET : 0;
         }
-        $at = strspn($value, Shape::ALNUM);
+        $at = strspn($value, Position::ORDERED_PREFIX);
         $delimiter = $value[$at] ?? '';
 
         return $at > 0 && $at <= Shape::MARKER_MAX && $delimiter !== '' && str_contains(WriterTables::ORDERED_DELIMITERS, $delimiter)

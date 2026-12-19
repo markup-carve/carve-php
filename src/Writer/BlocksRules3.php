@@ -24,6 +24,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * @internal
@@ -290,7 +291,7 @@ trait BlocksRules3
      */
     public static function definitionOutOfPlace(string $text, string $path, bool $idAbove): bool
     {
-        if ($text[0] !== Atom::OPEN && !str_starts_with($text, '{$')) {
+        if ($text[0] !== Atom::OPEN && !str_starts_with($text, Position::SNIPPET_OPEN)) {
             return false;
         }
 
@@ -540,7 +541,7 @@ trait BlocksRules3
             $this->w->lose($path, 'heading', 'level');
             $level = Shape::HEADING_MAX;
         }
-        $this->textLeaf($node, $path, $prefix, str_repeat('=', max(Shape::HEADING_MIN, $level))
+        $this->textLeaf($node, $path, $prefix, str_repeat(Position::HEADING, max(Shape::HEADING_MIN, $level))
             . ' ', str_repeat(' ', max(Shape::HEADING_MIN, $level) + 1));
     }
 

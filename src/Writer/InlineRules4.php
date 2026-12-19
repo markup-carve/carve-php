@@ -18,6 +18,7 @@ use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -58,16 +59,6 @@ trait InlineRules4
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const KINDS_CODE_MATH = [NodeType::Code, NodeType::Math];
-
-    /**
-     * @var array<\MarkupCarve\Carve\Ast\NodeType>
-     */
-    private const KINDS_CODE_RAW_INLINE = [NodeType::Code, NodeType::RawInline];
-
-    /**
-     * @var array<\MarkupCarve\Carve\Ast\NodeType>
-     */
-    private const KINDS_CODE_LITERAL_INLINE_MATH = [NodeType::Code, NodeType::LiteralInline, NodeType::Math];
 
     /**
      * C2-W-112, C2-W-117, C2-W-124: a backtick run directly behind a code or math span with no attribute block joins its
@@ -138,7 +129,7 @@ trait InlineRules4
         $end = $at;
         while (($nodes[$end] ?? null) instanceof Node) {
             $type = $this->read->kind($nodes[$end]);
-            $allowed = $end === $at ? self::KINDS_CODE_MATH : self::KINDS_CODE_RAW_INLINE;
+            $allowed = $end === $at ? self::KINDS_CODE_MATH : Position::RUN_START_KINDS;
             if (!in_array($type, $allowed, true)) {
                 break;
             }
@@ -196,7 +187,7 @@ trait InlineRules4
             // C2-W-080: below a hard-break opener the break behind written text is the bare line ending; the line
             // start belongs to the node before it.
             NodeType::HardBreak => $c->bareBreaks ? "\n" : Atom::ESCAPE,
-            NodeType::Comment => $this->read->string($node, 'form') === 'braced' ? '{' : ' ',
+            NodeType::Comment => $this->read->string($node, 'form') === Position::COMMENT_FORM ? '{' : ' ',
             default => self::FIRST[$type->value ?? ''] ?? '{',
         };
 
@@ -666,6 +657,6 @@ trait InlineRules4
     public static function gluesTick(string $value, mixed $before): bool
     {
         return ($value[0] ?? '') === Atom::TICK && $before instanceof Node && !isset($before->attrs)
-            && in_array($before->type(), self::KINDS_CODE_LITERAL_INLINE_MATH, true);
+            && in_array($before->type(), Position::RUN_END_KINDS, true);
     }
 }

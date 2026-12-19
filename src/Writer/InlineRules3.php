@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * @internal
@@ -82,7 +83,7 @@ trait InlineRules3
         };
 
         return $prefix . $this->w->text->codeSpan($this->read->value($node))
-            . ($type === NodeType::RawInline ? '{=' . ($this->read->str($node, 'format')) . '}' : '');
+            . ($type === NodeType::RawInline ? Position::RAW_SUFFIX . ($this->read->str($node, 'format')) . '}' : '');
     }
 
     /**
@@ -280,7 +281,7 @@ trait InlineRules3
     private function isBracedComment(mixed $node): bool
     {
         return $node instanceof Node && $node instanceof Comment
-            && $this->read->string($node, 'form') === 'braced';
+            && $this->read->string($node, 'form') === Position::COMMENT_FORM;
     }
 
     /**

@@ -31,6 +31,7 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use ReflectionClass;
 use ReflectionProperty;
 
@@ -82,7 +83,7 @@ final class PlainReadbackProof
             }
             $text = $this->inlines($node->children);
 
-            return $this->safeLead($text) ? str_repeat('=', $node->level) . ' ' . $text : null;
+            return $this->safeLead($text) ? str_repeat(Position::HEADING, $node->level) . ' ' . $text : null;
         }
         if ($node instanceof Paragraph) {
             if (!$this->plain($node, ['children'])) {

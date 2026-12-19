@@ -8,6 +8,7 @@ use Closure;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -641,7 +642,7 @@ trait TextContextRules1
             return $out;
         }
         // Escaping adds only backslashes, so a value without a pair mark asks for no round and needs no copy of `$c`.
-        $start = strpbrk($value, '_~=*') === false ? null : clone $c;
+        $start = strpbrk($value, Position::PAIR_STARTS) === false ? null : clone $c;
         $forced = ($c->runPairEscapes[$c->textPath] ?? []) + $c->labelEscapes;
         $before = $this->pairBefore($c, $pairBefore);
         $after = $this->asciiBoundary($next);

@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Generated\WriterTables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -279,23 +280,12 @@ trait KindsRules1
      */
     private static function lineShape(string $value): string
     {
-        $end = self::markerEnd($value);
+        $end = strspn($value, Position::ORDERED_PREFIX);
         if ($end > 0) {
             return '0' . ($value[$end] ?? '');
         }
 
         return $value[0] ?? '';
-    }
-
-    private static function markerEnd(string $value): int
-    {
-        $end = 0;
-        $valueLength = strlen($value);
-        while ($end < $valueLength && ctype_alnum($value[$end])) {
-            $end++;
-        }
-
-        return $end;
     }
 
     /**
@@ -313,10 +303,10 @@ trait KindsRules1
             return [];
         }
         if (str_starts_with($key, 'L0')) {
-            return [self::markerEnd($value)];
+            return [strspn($value, Position::ORDERED_PREFIX)];
         }
 
-        return [str_starts_with($value, Tables::SMART_SOURCES['en_dash']) ? 1 : 0];
+        return [str_starts_with($value, Tables::SMART_SOURCES['en_dash']) ? Position::HYPHEN_OFFSET : 0];
     }
 
     /**
@@ -330,7 +320,7 @@ trait KindsRules1
         $value = self::textOf($block, $index);
         $offsets = [];
         for ($at = strpos($value, Atom::HYPHEN); $at !== false; $at = strpos($value, Atom::HYPHEN, $at + 1)) {
-            if (self::hyphenRun($block, $index, $at)[0] === 1 || self::besideDash($block, $index, $at)) {
+            if (self::hyphenRun($block, $index, $at)[0] === Position::HYPHEN_OFFSET || self::besideDash($block, $index, $at)) {
                 $offsets[] = $at;
             }
         }

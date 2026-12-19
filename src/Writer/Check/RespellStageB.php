@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * C2-W-125 in the C2-W-088 Stage B candidate: the first applicable of the nine ordered rows places the backslash for a
@@ -130,7 +131,7 @@ trait RespellStageB
         }
         $value = $tail->value ?? '';
 
-        return $value !== '' && strspn($value, '.-') === strlen($value)
+        return $value !== '' && strspn($value, Atom::NAME_TRIM) === strlen($value)
             && !str_contains($value, '..') && !str_contains($value, Tables::SMART_SOURCES['en_dash'])
             && $this->c->compare()->escapeAt($tail, strlen($value) - 1);
     }
@@ -323,7 +324,7 @@ trait RespellStageB
         $next = $value[$at + 1] ?? '';
 
         return $next !== '' && (isset(Tables::BRACED_MARKS[$next])
-            || preg_match('/^(?:[.#][^\s{}]|[A-Za-z_][\w:.-]*=)/', substr($value, $at + 1)) === 1);
+            || preg_match(Position::PARTIAL_ATTRIBUTE, substr($value, $at + 1)) === 1);
     }
 
     /**
@@ -420,7 +421,7 @@ trait RespellStageB
             return $value !== '' && preg_match('/^[\p{L}\p{N}\p{M}_.\-]/u', $value) === 1;
         }
 
-        return isset(['code' => 1, 'literal_inline' => 1, 'math' => 1][$node->type]) && str_starts_with($value, Atom::TICK);
+        return isset(Position::RUN_END[$node->type]) && str_starts_with($value, Atom::TICK);
     }
 
     /**

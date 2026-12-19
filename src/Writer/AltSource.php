@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Content;
 use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\InlineContext;
@@ -62,7 +63,8 @@ final class AltSource
      */
     private static function mayMisread(string $alt): bool
     {
-        return strpbrk($alt, Atom::OPEN . Atom::CLOSE) !== false && preg_match('/[\^(<`{]|\]\[/', $alt) === 1;
+        return strpbrk($alt, Atom::OPEN . Atom::CLOSE) !== false
+            && (strpbrk($alt, Position::ALT_OPENERS) !== false || str_contains($alt, Atom::CLOSE . Atom::OPEN));
     }
 
     /**

@@ -8,17 +8,13 @@ use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * @internal
  */
 trait CompareRules2
 {
-    /**
-     * @var array<\MarkupCarve\Carve\Ast\NodeType>
-     */
-    private const KINDS_LINK_IMAGE_SPAN_INLINE_FOOTNOTE = [NodeType::Link, NodeType::Image, NodeType::Span, NodeType::InlineFootnote];
-
     /**
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
      * @param \Closure(\MarkupCarve\Carve\Writer\Check\Node, int): bool $bare
@@ -185,8 +181,8 @@ trait CompareRules2
         $source = $a->string('source') ?? '';
 
         // The second hyphen, also of the braced en dash `{--}` (C2-I-043).
-        return str_starts_with($source, Marks::LBRACE . Atom::HYPHEN) ? 2
-            : (str_starts_with($source, Atom::HYPHEN) ? 1 : 0);
+        return str_starts_with($source, Marks::LBRACE . Atom::HYPHEN) ? Position::BRACED_DASH_OFFSET
+            : (str_starts_with($source, Atom::HYPHEN) ? Position::HYPHEN_OFFSET : 0);
     }
 
     /**
@@ -392,7 +388,7 @@ trait CompareRules2
         if ($a->kind === NodeType::FootnoteRef) {
             return true;
         }
-        if (!in_array($a->kind, self::KINDS_LINK_IMAGE_SPAN_INLINE_FOOTNOTE, true)) {
+        if (!in_array($a->kind, Position::CHAIN_OPENERS_KINDS, true)) {
             return false;
         }
 

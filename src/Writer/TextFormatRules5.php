@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * @internal
@@ -375,7 +376,7 @@ trait TextFormatRules5
             NodeType::Math => ($this->read->bool($node, 'display') === true ? Atom::DISPLAY : Atom::MATH),
             NodeType::LiteralInline => Atom::LITERAL,
             default => '',
-        } . Inline::codeSpan($code) . ($type === NodeType::RawInline && is_string($format) ? '{=' . $format . '}' : '');
+        } . Inline::codeSpan($code) . ($type === NodeType::RawInline && is_string($format) ? Position::RAW_SUFFIX . $format . '}' : '');
     }
 
     /**

@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Node;
 
 /**
@@ -87,7 +88,7 @@ final class LeafExtension
                 $this->escapeLabelBackticks($read->childList($node), $here . '/children');
             }
             $next = $nodes[$at + 1] ?? null;
-            if (!$read->is($node, NodeType::Text) || !$read->isAny($next, [NodeType::Code, NodeType::RawInline])) {
+            if (!$read->is($node, NodeType::Text) || !$read->isAny($next, Position::RUN_START_KINDS)) {
                 continue;
             }
             $value = $read->str($node, 'value');

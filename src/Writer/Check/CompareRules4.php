@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -413,7 +414,7 @@ trait CompareRules4
             return true;
         }
 
-        return isset(['code' => 1, 'literal_inline' => 1, 'math' => 1][$node->type]) && str_starts_with($next->value ?? '', Atom::TICK);
+        return isset(Position::RUN_END[$node->type]) && str_starts_with($next->value ?? '', Atom::TICK);
     }
 
     /**

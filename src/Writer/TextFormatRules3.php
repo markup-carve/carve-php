@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Scanner;
 
 /**
@@ -289,12 +290,10 @@ trait TextFormatRules3
      */
     protected static function emptyPairAt(string $rest, bool $afterNode): bool
     {
-        $next = $rest[1] ?? '';
-        if (!isset(Tables::BRACED_MARKS[$next]) || substr($rest, 2, 2) !== $next . Marks::RBRACE) {
-            return false;
-        }
+        $pair = substr($rest, 0, Position::EMPTY_PAIR_WIDTH);
 
-        return !$afterNode || AttributeParser::readRun(substr($rest, 0, 4), 0, 4, new Attrs()) < 0;
+        return isset(Position::EMPTY_PAIRS[$pair])
+            && (!$afterNode || AttributeParser::readRun($pair, 0, Position::EMPTY_PAIR_WIDTH, new Attrs()) < 0);
     }
 
     /**

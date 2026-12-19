@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -529,7 +530,7 @@ trait WriteCheckInitialization
             }
         }
 
-        return strpbrk($source, '_~*=') === false || Text::treePairOpeners($tree, []) === [];
+        return strpbrk($source, Position::PAIR_STARTS) === false || Text::treePairOpeners($tree, []) === [];
     }
 
     /**

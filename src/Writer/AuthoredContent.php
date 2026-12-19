@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Enum\CommentForm;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * Whitespace in the source-backed leaf content of the writer's authored fallback (C2-W-088, carve-js
@@ -82,7 +83,7 @@ final class AuthoredContent
         $start = $newline === false ? 0 : $newline + 1;
         $leading = substr($authored, $start, $from - $start);
         // The quote markers take the host indentation before them off each later line too, as of `- > `.
-        $marked = $quotes !== null && preg_match('/^.*>[ \t]?/', $leading, $m) === 1 ? strlen($m[0]) : 0;
+        $marked = $quotes !== null && preg_match('/^.*' . Position::QUOTE_PREFIX . '/', $leading, $m) === 1 ? strlen($m[0]) : 0;
 
         return strlen($leading) - $marked;
     }

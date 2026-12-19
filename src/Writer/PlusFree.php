@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Block\OutlineSink;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * C2-W-161: the writer spells no plus form. A text `+` its lines leave where a plus attaches takes the backslash
@@ -299,7 +300,7 @@ final class PlusFree
         $c = $source[$at];
         $next = $source[$at + 1] ?? '';
         if (ctype_alnum($c)) {
-            $end = $at + strspn($source, Shape::ALNUM, $at);
+            $end = $at + strspn($source, Position::ORDERED_PREFIX, $at);
 
             return isset(Shape::ORDERED[$source[$end] ?? '']) ? $end : -1;
         }

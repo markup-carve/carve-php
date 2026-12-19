@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * @internal
@@ -165,7 +166,7 @@ trait BlocksRules4
         if ($title !== null && str_contains($title, "\n")) {
             $this->w->lose($path, $type, 'title');
         } elseif ($title !== null) {
-            $out .= ' "' . $spelled . '"';
+            $out .= ' ' . Position::OUTPUT_QUOTE . $spelled . Position::OUTPUT_QUOTE;
         }
         $label = $this->w->read->string($node, 'groupLabel');
         if ($label === null) {
@@ -325,7 +326,7 @@ trait BlocksRules4
         $sep = $written === '' && $title === '' ? '' : ' ';
         $key = $read->string($node, 'key') ?? '';
         // C2-I-078: a label that starts with a caret opens a footnote definition; the space folds away.
-        $label = (str_starts_with($key, Atom::CARET) ? ' ' : '') . Inline::definitionLabel($key);
+        $label = (isset(Position::DEFINITION_PADDING[$key[0] ?? '']) ? ' ' : '') . Inline::definitionLabel($key);
         $line = Atom::OPEN . $label . Shape::DEFINITION_SUFFIX . $sep . $written . $title;
         $plain = preg_match(self::PLAIN_KEY, $key) === 1
             && preg_match('~^[A-Za-z0-9/._:?#@!$&+,;=-]+$~', $href) === 1
@@ -434,7 +435,7 @@ trait BlocksRules4
     {
         $read = $this->w->read;
         $block = BraceBlock::of($node);
-        $marker = '{$' . ($read->name($node) ?? '') . ($block === '' ? '' : ' ' . substr($block, 1, -1)) . '}: ';
+        $marker = Position::SNIPPET_OPEN . ($read->name($node) ?? '') . ($block === '' ? '' : ' ' . substr($block, 1, -1)) . '}: ';
         $children = $read->childList($node);
         $broken = false;
         $node = $read->withChildren($node, $this->spacedBreaks($children, $broken));

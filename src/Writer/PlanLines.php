@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Snippet\Syntax;
 
 /**
@@ -515,7 +516,10 @@ final class PlanLines
 
     private function attributeLine(int $at, bool $first): int
     {
-        if (self::bracedOpener($this->code($at + 1)) || !$this->lineEndsWith($at, Marks::RBRACE_CODE)) {
+        if (
+            PlanCharacterClasses::contains($this->code($at + 1), Position::NON_KEY_MARKS)
+            || !$this->lineEndsWith($at, Marks::RBRACE_CODE)
+        ) {
             return self::NO_ESCAPE;
         }
         if (!$first) {
@@ -543,7 +547,7 @@ final class PlanLines
 
     private function braceLine(int $at, bool $first): int
     {
-        if ($first && !$this->place['nested'] && $this->code($at + 1) === 36) {
+        if ($first && !$this->place['nested'] && $this->code($at + 1) === Position::SNIPPET_SIGIL_CODE) {
             $definition = $this->snippetDefinitionLine($at);
             if ($definition !== self::NO_ESCAPE) {
                 return $this->place['attributed'] ? self::UNDECIDED : $definition;
@@ -601,10 +605,5 @@ final class PlanLines
     private static function mayTakeEscape(string $line): bool
     {
         return strpbrk($line, "\"'\\") !== false;
-    }
-
-    private static function bracedOpener(int $code): bool
-    {
-        return $code >= 0 && $code < 128 && str_contains('*+,-/^~=', chr($code));
     }
 }

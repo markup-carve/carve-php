@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -292,7 +293,7 @@ trait TextContextRules3
             return $this->undecided();
         }
 
-        return $offset % 2 === 1 || ($glued && $i === $end);
+        return $offset % 2 === Position::HYPHEN_OFFSET || ($glued && $i - $end === Position::TREE_DASH_OFFSET);
     }
 
     /**

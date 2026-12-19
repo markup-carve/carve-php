@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Writer\Inline;
 
 /**
@@ -18,22 +19,6 @@ use MarkupCarve\Carve\Writer\Inline;
  */
 final class BacktickKind
 {
-    /**
-     * @var array<string, true>
-     */
-    private const CODE_LIKE = ['code' => true, 'literal_inline' => true, 'math' => true, 'raw_inline' => true];
-
-    /**
-     * @var array<string, true> The spans whose closing run the text behind them touches; a raw span ends in its
-     * `{=format}` suffix.
-     */
-    private const GLUED = ['code' => true, 'literal_inline' => true, 'math' => true];
-
-    /**
-     * @var array<string, true> The spans whose opening run a text backtick run directly before them lengthens.
-     */
-    private const TICK_PREFIX = ['code' => true, 'raw_inline' => true];
-
     /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
@@ -115,19 +100,19 @@ final class BacktickKind
         foreach ($nodes as $index => $node) {
             if ($node->kind === NodeType::Text) {
                 $value = $node->value ?? '';
-                if (str_ends_with($value, Atom::TICK) && isset(self::TICK_PREFIX[$nodes[$index + 1]->type ?? 'text'])) {
+                if (str_ends_with($value, Atom::TICK) && isset(Position::RUN_START[$nodes[$index + 1]->type ?? ''])) {
                     $bare->glued = true;
                     $bare->gluedBefore[spl_object_id($node)] = true;
                     $bare->prefixOffsets[strlen($bare->text) + strlen($value) - 1] = true;
                 }
-                $glued = $before !== null && isset(self::GLUED[$before->type]) && $before->field('attrs') === null;
+                $glued = $before !== null && isset(Position::RUN_END[$before->type]) && $before->field('attrs') === null;
                 if ($glued && str_starts_with($value, Atom::TICK)) {
                     $bare->glued = true;
                     $bare->gluedAfter = true;
                 }
                 $bare->leaves[] = $node;
                 $bare->add($value, true);
-            } elseif (isset(self::CODE_LIKE[$node->type]) && is_string($node->value)) {
+            } elseif (isset(Position::TICK_NODES[$node->type]) && is_string($node->value)) {
                 $spelled = Inline::codeSpan($node->value);
                 $start = strlen($bare->text);
                 $bare->spans[] = $start . ':' . ($start + strlen($spelled));

@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
@@ -412,8 +413,7 @@ trait WriteAuthoredReferences
     }
 
     /**
-     * The inline content of a leaf as authored: its byte range, each line break without the container prefix that
-     * follows it, and a line no break shows without the quote markers the first line stands behind.
+     * Authored leaf content without container prefixes or repeated quote markers up to the original depth.
      *
      * @param string $authored
      * @param \MarkupCarve\Carve\Ast\Node $leaf
@@ -430,7 +430,7 @@ trait WriteAuthoredReferences
         $newline = $from === 0 ? false : strrpos($authored, "\n", $from - 1 - strlen($authored));
         $lineStart = $newline === false ? 0 : $newline + 1;
         $depth = substr_count(substr($authored, $lineStart, $from - $lineStart), Shape::QUOTE);
-        $quotes = $depth === 0 ? null : '/^(?:[ \t]*>[ \t]?){1,' . $depth . '}/';
+        $quotes = $depth === 0 ? null : '/^(?:[ \t]*' . Position::QUOTE_PREFIX . '){1,' . $depth . '}/';
         $breaks = $this->lineBreaks($this->nodeRead->childList($leaf));
         $text = '';
         $at = $from;

@@ -268,19 +268,6 @@ final class WriteSession
     private bool $inGroups = false;
 
     /**
-     * `BRACKETED_INLINES` by type.
-     *
-     * @var array<string, true>
-     */
-    private const BRACKETED_TYPES = [
-        'link' => true,
-        'image' => true,
-        'span' => true,
-        'inline_footnote' => true,
-        'inline_extension' => true,
-    ];
-
-    /**
      * Inert text: words of letters, digits, periods and commas between single spaces, with no space where it opens a
      * line.
      *

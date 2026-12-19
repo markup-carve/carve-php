@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * C2-W-088, C2-W-125 (carve#6656): a `]` in the text of a bracketed node takes its case-five backslash only after the
@@ -19,11 +20,6 @@ use MarkupCarve\Carve\Ast\NodeType;
  */
 final class BracketKind
 {
-    /**
-     * @var array<\MarkupCarve\Carve\Ast\NodeType>
-     */
-    private const BRACKETED = [NodeType::Link, NodeType::Image, NodeType::Span, NodeType::InlineFootnote];
-
     /**
      * Whether the reported `[` at `$at` of the text at `$path` gives the inline kind: not inside a bracketed node
      * (C2-W-094), and not a definition label at the start of a line, which is a line kind.
@@ -42,7 +38,7 @@ final class BracketKind
         $siblings = [];
         $part = '';
         foreach (explode('/', trim($path, '/')) as $part) {
-            if ($node instanceof Node && $read->isAny($node, self::BRACKETED)) {
+            if ($node instanceof Node && $read->isAny($node, Position::CHAIN_OPENERS_KINDS)) {
                 return false;
             }
             $siblings = $node;

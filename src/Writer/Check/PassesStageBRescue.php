@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Writer\BraceBlock;
 
 /**
@@ -18,20 +19,6 @@ use MarkupCarve\Carve\Writer\BraceBlock;
  */
 trait PassesStageBRescue
 {
-    /**
-     * C2-I-118: the nesting cap of brackets, beyond which a run's brackets read as text.
-     *
-     * @var int
-     */
-    private const DEPTH_CAP = 200;
-
-    /**
-     * @var list<\MarkupCarve\Carve\Ast\NodeType>
-     */
-    private const BRACKET_CONSTRUCTS = [
-        NodeType::Link, NodeType::Image, NodeType::Span, NodeType::InlineFootnote, NodeType::InlineExtension,
-    ];
-
     /**
      * Keeps only reported openers when the complete candidate did not read back.
      *
@@ -149,7 +136,7 @@ trait PassesStageBRescue
      */
     private function quoteRescued(array $group, bool $first, Check $fallback): bool
     {
-        if (!str_contains(implode("\n", $this->w->lines), '"')) {
+        if (!str_contains(implode("\n", $this->w->lines), Position::OUTPUT_QUOTE)) {
             return false;
         }
         [$found, $quotes] = $this->quotedAttributeOpeners(self::groupNodes($group));
@@ -231,7 +218,7 @@ trait PassesStageBRescue
         $at = $brace + 1;
         $keyStart = $at;
         $length = strlen($value);
-        $at += strcspn($value, " \t={\"", $at);
+        $at += strcspn($value, " \t" . Marks::ATTRIBUTE_SEPARATOR . Marks::LBRACE . Position::OUTPUT_QUOTE, $at);
         if (!BraceBlock::isKey(substr($value, $keyStart, $at - $keyStart))) {
             return null;
         }
@@ -241,11 +228,11 @@ trait PassesStageBRescue
         }
         $at++;
         $at += strspn($value, " \t", $at);
-        if (($value[$at] ?? '') !== '"') {
+        if (($value[$at] ?? '') !== Position::OUTPUT_QUOTE) {
             return null;
         }
         $quote = $at++;
-        $at += strcspn($value, '"{', $at);
+        $at += strcspn($value, Position::OUTPUT_QUOTE . Marks::LBRACE, $at);
 
         return [$quote, $at < $length && $value[$at] === Marks::LBRACE];
     }
@@ -304,7 +291,7 @@ trait PassesStageBRescue
             $length = strlen($value);
             for ($at = strpos($value, Atom::OPEN); $at !== false && $at < $length; $at = strpos($value, Atom::OPEN, $at)) {
                 $run = strspn($value, Atom::OPEN, $at);
-                for ($extra = $at + self::DEPTH_CAP; $extra < $at + $run; $extra++) {
+                for ($extra = $at + Tables::INLINE_DEPTH; $extra < $at + $run; $extra++) {
                     $offsets[] = $extra;
                 }
                 $at += $run;
@@ -341,7 +328,7 @@ trait PassesStageBRescue
                         $laterConstruct = false;
                     }
                 }
-            } elseif ($seenCap && in_array($node->kind, self::BRACKET_CONSTRUCTS, true)) {
+            } elseif ($seenCap && in_array($node->kind, Position::BRACKETED_KINDS, true)) {
                 $laterConstruct = true;
             }
             foreach (array_reverse($node->writtenInlines()) as $child) {

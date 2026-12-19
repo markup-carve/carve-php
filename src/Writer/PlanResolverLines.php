@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * A cohesive part of the writer plan resolver.
@@ -314,9 +315,9 @@ trait PlanResolverLines
         return $end - $at;
     }
 
-    private static function asciiAlphanumeric(int $value): bool
+    private static function orderedPrefixUnit(int $value): bool
     {
-        return PlanCharacterClasses::contains($value, Shape::ALNUM);
+        return PlanCharacterClasses::contains($value, Position::ORDERED_PREFIX);
     }
 
     private function opensBlock(int $at): bool
@@ -328,7 +329,7 @@ trait PlanResolverLines
         if ($first < 0 || $first >= 128) {
             return false;
         }
-        if (self::asciiAlphanumeric($first)) {
+        if (self::orderedPrefixUnit($first)) {
             return $this->orderedMarker($at);
         }
         if ($first === Shape::DOT_CODE) {
@@ -349,7 +350,7 @@ trait PlanResolverLines
     private function orderedMarker(int $at): bool
     {
         $end = $at;
-        while ($end - $at <= Shape::MARKER_MAX && self::asciiAlphanumeric($this->code($end))) {
+        while ($end - $at <= Shape::MARKER_MAX && self::orderedPrefixUnit($this->code($end))) {
             $end++;
         }
         $after = $this->code($end);
@@ -379,13 +380,15 @@ trait PlanResolverLines
             return self::space($this->code($at + $this->runLength($at, $first)));
         }
 
+        if (isset(Position::SHORT_FENCES[$first])) {
+            return $next === $first;
+        }
+
         return match ($first) {
             Shape::QUOTE_CODE, Shape::CAPTION_CODE => self::space($next),
             Shape::STAR_CODE => self::space($next) || $next === Shape::STAR_CODE || $next === Atom::OPEN_CODE,
             Shape::COLON_CODE => self::space($next) || $next === Shape::COLON_CODE,
-            Shape::TICK_CODE => $next === Shape::TICK_CODE,
-            Shape::PERCENT_CODE => $next === Shape::PERCENT_CODE,
-            Marks::LBRACE_CODE => !$this->nextIs($at, '*+,-/^~=') && $this->lineEndsWith($at, Marks::RBRACE_CODE),
+            Marks::LBRACE_CODE => !$this->nextIs($at, Position::NON_KEY_MARKS) && $this->lineEndsWith($at, Marks::RBRACE_CODE),
             Atom::OPEN_CODE => $this->definitionShape($at),
             default => true,
         };

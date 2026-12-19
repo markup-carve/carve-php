@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -279,7 +280,7 @@ trait InlineRules7
         // C2-I-072, C2-I-075: a label glued to the pair forms a reference, resolved or not; the `]` that closes it may
         // be written after this text. C2-I-078: a label that starts with a caret or an at-sign is none, and the pair is
         // tested as a shortcut. C2-I-064: a brace glued to the pair may open its attribute block.
-        if ($next === Marks::LBRACE || ($next === Atom::OPEN && !in_array($value[$close + 2] ?? '', [Atom::CARET, '@'], true))) {
+        if ($next === Marks::LBRACE || ($next === Atom::OPEN && !isset(Position::REFERENCE_PADDING[$value[$close + 2] ?? '']))) {
             return self::FOLLOWED_PAIR;
         }
 
@@ -323,7 +324,7 @@ trait InlineRules7
         }
 
         $key = $this->read->string($node, 'key');
-        if (in_array($this->read->string($node, 'refForm'), ['collapsed', 'shortcut'], true) && $key !== null) {
+        if (in_array($this->read->string($node, 'refForm'), Position::CONTENT_KEYS, true) && $key !== null) {
             $inner = $this->keySpelled($inner, $key, $children);
         }
 
@@ -363,7 +364,7 @@ trait InlineRules7
             if ($value !== null) {
                 self::scanTextNote($value, $depth, $closers);
             } elseif (isset($caretLinks[$at]) && $closers) {
-                if (!in_array($this->read->string($caretLinks[$at], 'refForm'), ['collapsed', 'shortcut'], true)) {
+                if (!in_array($this->read->string($caretLinks[$at], 'refForm'), Position::CONTENT_KEYS, true)) {
                     $this->caseEightLinks[$path . '/' . $at] = true;
                 }
                 $depth = 0;
@@ -466,7 +467,7 @@ trait InlineRules7
     {
         $key = $this->read->string($node, 'key');
 
-        return in_array($this->read->string($node, 'refForm'), ['collapsed', 'shortcut'], true) && $key !== null
+        return in_array($this->read->string($node, 'refForm'), Position::CONTENT_KEYS, true) && $key !== null
             && str_starts_with($key, Atom::CARET);
     }
 

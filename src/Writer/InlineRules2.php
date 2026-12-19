@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -142,7 +143,7 @@ trait InlineRules2
             $c->escapeFollowingPipeAt = $c->escapeFollowingPipeAt >= $length
                 ? $c->escapeFollowingPipeAt - $length : -1;
         }
-        if (!$node instanceof Comment || $this->read->string($node, 'form') !== 'braced') {
+        if (!$node instanceof Comment || $this->read->string($node, 'form') !== Position::COMMENT_FORM) {
             $visible = $c->lineStart ? -1 : $c->last;
             $visibleNode = $node;
         }

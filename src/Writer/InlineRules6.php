@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -162,7 +163,10 @@ trait InlineRules6
         if ($nodes === []) {
             return false;
         }
-        if ($run === 2 && $at > 0 && $value[$at - 1] === Marks::LBRACE && ($value[$at + 2] ?? '') === Marks::RBRACE) {
+        if (
+            $run === Position::EMPTY_PAIR_RUN && $at > 0 && $value[$at - 1] === Marks::LBRACE
+            && ($value[$at + $run] ?? '') === Marks::RBRACE
+        ) {
             return true;
         }
         if ($later === false) {
@@ -181,7 +185,10 @@ trait InlineRules6
      */
     private function bareBraceTakes(string $value, int $at, int $run, string $mark, string $later): bool
     {
-        if ($at === 0 || $value[$at - 1] !== Marks::LBRACE || $run > 2 || ($run === 2 && ($value[$at + 2] ?? '') !== Marks::RBRACE)) {
+        if (
+            $at === 0 || $value[$at - 1] !== Marks::LBRACE || $run > Position::EMPTY_PAIR_RUN
+            || ($run === Position::EMPTY_PAIR_RUN && ($value[$at + $run] ?? '') !== Marks::RBRACE)
+        ) {
             return false;
         }
 

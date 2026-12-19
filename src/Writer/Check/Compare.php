@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * The escaping test of the writer (C2-W-088 to C2-W-091), a port of carve-js write-check.ts in its order: the written
@@ -81,12 +83,12 @@ final class Compare
      *
      * @var array<string, true>
      */
-    public const BRACKETED = ['link' => true, 'span' => true, 'inline_footnote' => true, 'inline_extension' => true];
+    public const BRACKETED = Position::NESTED_BARRIERS;
 
     /**
      * @var array<string, true>
      */
-    private const VERBATIM = ['code' => true, 'literal_inline' => true, 'math' => true, 'raw_inline' => true];
+    private const VERBATIM = Position::TICK_NODES;
 
     /**
      * C2-W-040: the containers whose title is quoted, so its markup quotes take a backslash.
@@ -98,21 +100,14 @@ final class Compare
     /**
      * @var array<string, true>
      */
-    private const BRACKET_CONSTRUCTS = [
-        'footnote_ref' => true,
-        'inline_footnote' => true,
-        'link' => true,
-        'span' => true,
-        'image' => true,
-        'inline_extension' => true,
-    ];
+    private const BRACKET_CONSTRUCTS = Position::BRACKETED + [NodeType::FootnoteRef->value => true];
 
     /**
      * The constructs a backtick run opens, alone or behind `!` or `$` (C2-I-014, C2-I-018).
      *
      * @var array<string, true>
      */
-    private const SPAN_TYPES = ['code' => true, 'literal_inline' => true, 'math' => true];
+    private const SPAN_TYPES = Position::RUN_END;
 
     /**
      * @var array<string, true>

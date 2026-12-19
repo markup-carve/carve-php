@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * C2-W-088 (carve#7701, CC-3277): the bulk candidate escapes only the first backtick of each run, so a text run of two
@@ -20,11 +21,6 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
  */
 final class CodeAcrossCloser
 {
-    /**
-     * @var array<\MarkupCarve\Carve\Ast\NodeType> The nodes that close with `]`.
-     */
-    private const BRACKETED = [NodeType::Span, NodeType::Link, NodeType::InlineFootnote, NodeType::InlineExtension];
-
     /**
      * @var array<\MarkupCarve\Carve\Ast\NodeType> A run of text glued to one of these takes a backslash on each
      * backtick (C2-W-125, case six), so it pairs with no other run.
@@ -66,7 +62,7 @@ final class CodeAcrossCloser
     {
         $bracketed = [];
         foreach ($nodes as $k => $node) {
-            if ($node instanceof Node && $this->read->isAny($node, self::BRACKETED) && $this->holdsTick($node)) {
+            if ($node instanceof Node && $this->read->isAny($node, Position::NESTED_BARRIERS_KINDS) && $this->holdsTick($node)) {
                 $bracketed[] = $k;
             }
         }
@@ -163,7 +159,7 @@ final class CodeAcrossCloser
     {
         $type = $this->read->kind($node);
         $value = $this->read->string($node, 'value');
-        if (($type === NodeType::Code || $type === NodeType::RawInline) && $value !== null) {
+        if (in_array($type, Position::RUN_START_KINDS, true) && $value !== null) {
             // Its fences are runs of the bare text too: a bare tick before it closes on its opening fence.
             $fence = strspn(Inline::codeSpan($value), Atom::TICK);
             $this->runs[] = new TickRun($fence, false, $sibling, true);

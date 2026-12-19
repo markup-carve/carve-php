@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterPositions as Position;
 
 /**
  * C2-W-088 (carve#8035): the `[` and `]` of one text that a kind rescue round would otherwise free one per round, so
@@ -14,16 +16,6 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
  */
 final class BracketChains
 {
-    /**
-     * @var int
-     */
-    private const DEPTH_CAP = 200;
-
-    /**
-     * @var array<string, true>
-     */
-    private const OPENING = ['link' => true, 'image' => true, 'span' => true, 'inline_footnote' => true, 'inline_extension' => true];
-
     private readonly Compare $compare;
 
     public function __construct(private readonly Check $failed)
@@ -92,7 +84,7 @@ final class BracketChains
         $depths = $this->bracketDepths($group, $runs);
         $capped = [];
         foreach ($runs as $id => [$node, $count, $last]) {
-            if (($depths[$id] ?? 0) + $count < self::DEPTH_CAP) {
+            if (($depths[$id] ?? 0) + $count < Tables::INLINE_DEPTH) {
                 continue;
             }
             $value = $node->value ?? '';
@@ -127,7 +119,7 @@ final class BracketChains
             if (isset($runs[spl_object_id($node)])) {
                 $depths[spl_object_id($node)] = $depth;
             }
-            $inner = $depth + (isset(self::OPENING[$node->type]) ? 1 : 0);
+            $inner = $depth + (isset(Position::BRACKETED[$node->type]) ? 1 : 0);
             foreach ($node->slotLists() as $children) {
                 foreach ($children as $child) {
                     $pending[] = [$child, $inner];

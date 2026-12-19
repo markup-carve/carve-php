@@ -21,6 +21,26 @@ final readonly class WriterSyntaxRow
         return $value;
     }
 
+    public function flag(string $field): bool
+    {
+        $value = $this->data->{$field} ?? null;
+        if (!is_bool($value)) {
+            throw new UnexpectedValueException("$this->path.$field must be a boolean");
+        }
+
+        return $value;
+    }
+
+    public function pairMark(): string
+    {
+        $pairs = $this->data->pairs ?? null;
+        if (!is_array($pairs) || !is_string($pairs[1] ?? null) || $pairs[1] === '') {
+            throw new UnexpectedValueException("$this->path.pairs must name a delimiter");
+        }
+
+        return $pairs[1];
+    }
+
     public function integer(string $field): int
     {
         $value = $this->data->{$field} ?? null;
