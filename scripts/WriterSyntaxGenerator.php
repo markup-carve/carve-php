@@ -230,9 +230,9 @@ final class WriterSyntaxGenerator
             . $this->character('MENTION', $mention->text('sigil'))
             . $this->character('TAG', $tag->text('sigil'))
             . $this->character('JOINER', $name->text('joiner'))
-            . $this->constant('NAME_TRIM', implode('', $name->strings('not_last')))
-            . $this->constant('SYMBOL_TRIM', implode('', $symbol->child('name_shape')->strings('not_last')))
-            . $this->constant('EXTENSION_TRIM', implode('', $extension->child('name_shape')->strings('not_last')))
+            . $this->constant('NAME_TRIM', $name->ascii('not_last'))
+            . $this->constant('SYMBOL_TRIM', $symbol->child('name_shape')->ascii('not_last'))
+            . $this->constant('EXTENSION_TRIM', $extension->child('name_shape')->ascii('not_last'))
             . $this->character('SYMBOL_END', $symbol->text('glued_after'))
             . $this->character('EXTENSION_TAIL', $extension->text('glued_after'));
     }
@@ -264,11 +264,11 @@ final class WriterSyntaxGenerator
         }
         ksort($decided);
         ksort($runs);
-        $after = $smart->child('quote_opens_after')->strings('chars');
+        $after = $smart->child('quote_opens_after')->codePoints('chars');
 
         return $this->constant('RUN_CODES', $runs)
             . $this->constant('RUN_CHARS', implode('', array_map('chr', array_keys($runs))))
-            . $this->constant('QUOTE_AFTER', array_fill_keys(array_map(fn (string $char): int => mb_ord($char, 'UTF-8'), $after), true))
+            . $this->constant('QUOTE_AFTER', array_fill_keys($after, true))
             . $this->constant('QUOTES', implode('', array_keys($quotes)))
             . $this->constant('COMPARISONS', $comparisons)
             . $this->constant('DECIDED', implode('', array_keys($decided)))

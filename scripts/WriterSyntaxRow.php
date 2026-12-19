@@ -34,7 +34,13 @@ final readonly class WriterSyntaxRow
     public function named(string $field, string $name, string $key = 'name'): self
     {
         foreach ($this->rows($field) as $row) {
-            if (($row->data->{$key} ?? null) === $name) {
+            if (
+                $key === 'kind' && $field === 'runs' && ($row->data->replaced ?? null) === false
+                && !property_exists($row->data, 'kind')
+            ) {
+                continue;
+            }
+            if ($row->text($key) === $name) {
                 return $row;
             }
         }
@@ -83,5 +89,46 @@ final readonly class WriterSyntaxRow
         }
 
         return $values;
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function codePoints(string $field): array
+    {
+        $codes = [];
+        foreach ($this->strings($field) as $entry) {
+            $chars = mb_str_split($entry, 1, 'UTF-8');
+            if (count($chars) === 1) {
+                $codes[] = mb_ord($chars[0], 'UTF-8');
+                continue;
+            }
+            if (count($chars) !== 3 || $chars[1] !== '-') {
+                throw new UnexpectedValueException("Invalid range in $this->path.$field");
+            }
+            $start = mb_ord($chars[0], 'UTF-8');
+            $end = mb_ord($chars[2], 'UTF-8');
+            if ($end < $start) {
+                throw new UnexpectedValueException("Reversed range in $this->path.$field");
+            }
+            for ($cp = $start; $cp <= $end; $cp++) {
+                $codes[] = $cp;
+            }
+        }
+
+        return $codes;
+    }
+
+    public function ascii(string $field): string
+    {
+        $result = '';
+        foreach ($this->codePoints($field) as $cp) {
+            if ($cp < 0 || $cp >= 128) {
+                throw new UnexpectedValueException("Expected ASCII in $this->path.$field");
+            }
+            $result .= chr($cp);
+        }
+
+        return $result;
     }
 }
