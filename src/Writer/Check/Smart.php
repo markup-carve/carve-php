@@ -144,7 +144,7 @@ final class Smart
         $changed = $this->escapeSmartSide(Compare::textAt($es, $i - 1), $next);
         $prior = Compare::textAt($es, $i - 1);
         $value = $prior->value ?? '';
-        if ($prior !== null && (str_ends_with($value, '"') || str_ends_with($value, "'"))) {
+        if ($prior !== null && isset(Atom::QUOTE_MARKS[$value[-1] ?? ''])) {
             $held = false;
             foreach ($this->c->constructs as $escape) {
                 $held = $held || ($escape->node === $prior && $escape->at === strlen($value) - 1);

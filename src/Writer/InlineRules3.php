@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
@@ -31,7 +32,7 @@ trait InlineRules3
             return null;
         }
         $value = $this->read->value($nodes[$at]);
-        if (!str_starts_with($value, '^')) {
+        if (!str_starts_with($value, Shape::CAPTION)) {
             return null;
         }
         $tail = '';
@@ -39,7 +40,7 @@ trait InlineRules3
             $tail .= $next->value;
         }
 
-        return Kinds::of($next) === NodeType::HardBreak && preg_match('/^\^ [ \t]*$/D', $value . $tail) === 1
+        return Kinds::of($next) === NodeType::HardBreak && preg_match('/^ [ \t]*$/D', substr($value, 1) . $tail) === 1
             ? $tail . '\\' : null;
     }
 

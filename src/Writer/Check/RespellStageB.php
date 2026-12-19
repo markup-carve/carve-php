@@ -184,7 +184,8 @@ trait RespellStageB
             $reported = $reported || ($escape->node === $next && $escape->at === 0);
         }
 
-        return $reported && ($this->c->smart()->sigilBracket($next) > 0 || str_starts_with($next->value ?? '', '!='))
+        return $reported && ($this->c->smart()->sigilBracket($next) > 0
+            || str_starts_with($next->value ?? '', Tables::SMART_SOURCES['not_equal']))
             && $this->c->smart()->escapeSmartNeighbor($next, true);
     }
 
@@ -516,7 +517,7 @@ trait RespellStageB
     {
         $before = Compare::textAt($es, $i - 1);
 
-        return $before !== null && str_ends_with($before->value ?? '', '{{')
+        return $before !== null && str_ends_with($before->value ?? '', Marks::LBRACE . Marks::LBRACE)
             && $this->c->compare()->escapeAt($before, strlen($before->value ?? '') - 1);
     }
 }

@@ -382,10 +382,10 @@ trait BlocksRules3
      */
     private static function bothColons(string $candidate, array $children, string $head, bool $referenceLead, array $nested): ?string
     {
-        if (!str_starts_with($candidate, '\\::')) {
+        if (!str_starts_with($candidate, Atom::ESCAPE . Shape::TERM)) {
             return null;
         }
-        $both = '\\:\\:' . substr($candidate, 3);
+        $both = str_repeat(Atom::ESCAPE . Shape::COLON, Shape::TERM_LENGTH) . substr($candidate, 1 + Shape::TERM_LENGTH);
 
         return self::readsAsParagraph($head . $both, $children, $referenceLead, $nested) ? $both : null;
     }
