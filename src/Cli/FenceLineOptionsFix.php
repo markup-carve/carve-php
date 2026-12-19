@@ -49,24 +49,26 @@ final class FenceLineOptionsFix
         $priorStart = $lineStart > 0 ? strrpos(substr($source, 0, $priorEnd), "\n") : false;
         $priorStart = $priorStart === false ? 0 : $priorStart + 1;
         $prior = substr($source, $priorStart, max(0, $priorEnd - $priorStart));
-        $attrs = $this->attached($priorEnd, $lineStart);
+        $block = $this->containing($range->startOffset);
+        if ($block === null) {
+            return null;
+        }
         $continuation = $this->listContinuation($prefix);
-        $parts = $options->attributeParts($attrs ?? []);
+        $parts = $options->attributeParts($block[2]);
         $suffixStart = $range->startOffset > 0 && $source[$range->startOffset - 1] === ' '
             ? $range->startOffset - 1 : $range->startOffset;
         $opener = substr($source, $lineStart, $suffixStart - $lineStart);
         if ($parts === []) {
             return [$suffixStart, $range->endOffset, '', $entry->code->value];
         }
-        if ($attrs !== null) {
-            $close = strrpos($prior, '}');
-            if ($close === false) {
+        if ($block[0] < $lineStart) {
+            $close = $this->attributeClose($source, $block[0], $lineStart);
+            if ($close === null) {
                 return null;
             }
-            $prior = substr_replace($prior, ' ' . implode(' ', $parts), $close, 0);
-            $break = substr($source, $priorEnd, $lineStart - $priorEnd);
+            $tail = substr($source, $close, $suffixStart - $close);
 
-            return [$priorStart, $range->endOffset, $prior . $break . $opener, $entry->code->value];
+            return [$close, $range->endOffset, ' ' . implode(' ', $parts) . $tail, $entry->code->value];
         }
         $break = $this->lineBreak($source, $range->endOffset);
         $separator = $prefix === '' && trim($prior) !== ''
@@ -80,23 +82,38 @@ final class FenceLineOptionsFix
         return [$lineStart, $range->endOffset, $replacement, $entry->code->value];
     }
 
+    private function attributeClose(string $source, int $start, int $end): ?int
+    {
+        $close = null;
+        foreach (explode("\n", substr($source, $start, $end - $start)) as $line) {
+            $brace = strpos($line, '{');
+            $last = strrpos($line, '}');
+            if ($brace !== false && $last !== false && !str_contains(substr($line, 0, $brace), '%%')) {
+                $close = $start + $last;
+            }
+            $start += strlen($line) + 1;
+        }
+
+        return $close;
+    }
+
     /**
-     * @return array<string, true>|null
+     * @return array{int, int, array<string, true>}|null
      */
-    private function attached(int $priorEnd, int $marker): ?array
+    private function containing(int $marker): ?array
     {
         $low = 0;
         $high = count($this->codeBlocks);
         while ($low < $high) {
             $middle = intdiv($low + $high, 2);
-            if ($this->codeBlocks[$middle][0] <= $priorEnd) {
+            if ($this->codeBlocks[$middle][0] <= $marker) {
                 $low = $middle + 1;
             } else {
                 $high = $middle;
             }
         }
 
-        return $low > 0 && $this->codeBlocks[$low - 1][1] > $marker ? $this->codeBlocks[$low - 1][2] : null;
+        return $low > 0 && $this->codeBlocks[$low - 1][1] > $marker ? $this->codeBlocks[$low - 1] : null;
     }
 
     private function lineBreak(string $source, int $from): string
