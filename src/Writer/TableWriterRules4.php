@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Layout\SourceFormat;
 
 /**
@@ -218,7 +219,7 @@ trait TableWriterRules4
         $run = 3;
         foreach ($lines as $line) {
             $trimmed = ltrim($line, " \t");
-            $n = strspn($trimmed, '`');
+            $n = strspn($trimmed, Atom::TICK);
             if ($n >= $run && trim(substr($trimmed, $n)) === '') {
                 $run = $n + 1;
             }

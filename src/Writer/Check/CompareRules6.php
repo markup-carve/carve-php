@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Blocks;
 
 /**
@@ -422,7 +423,7 @@ trait CompareRules6
             return false;
         }
         $lead = (($e->children()[0] ?? null)?->children() ?? [])[0] ?? null;
-        if ($lead?->kind !== NodeType::Text || !str_starts_with($lead->value ?? '', '[') || !$this->escapeAt($lead, 0)) {
+        if ($lead?->kind !== NodeType::Text || !str_starts_with($lead->value ?? '', Atom::OPEN) || !$this->escapeAt($lead, 0)) {
             return false;
         }
         // C2-W-088 Stage B: the box opener is a reported construct, so every `[` of its leaf block takes the bulk escape.

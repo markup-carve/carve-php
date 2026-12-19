@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * C2-W-088 (carve#7701, CC-3277): the bulk candidate escapes only the first backtick of each run, so a text run of two
@@ -164,7 +165,7 @@ final class CodeAcrossCloser
         $value = $this->read->string($node, 'value');
         if (($type === NodeType::Code || $type === NodeType::RawInline) && $value !== null) {
             // Its fences are runs of the bare text too: a bare tick before it closes on its opening fence.
-            $fence = strspn(Inline::codeSpan($value), '`');
+            $fence = strspn(Inline::codeSpan($value), Atom::TICK);
             $this->runs[] = new TickRun($fence, false, $sibling, true);
             $this->runs[] = new TickRun($fence, false, $sibling, true);
 
@@ -219,7 +220,7 @@ final class CodeAcrossCloser
     private function holdsTick(Node $node): bool
     {
         if ($node instanceof ReadonlyText) {
-            return str_contains($this->read->string($node, 'value') ?? '', '`');
+            return str_contains($this->read->string($node, 'value') ?? '', Atom::TICK);
         }
         foreach ($this->read->childList($node) as $child) {
             if ($this->holdsTick($child)) {

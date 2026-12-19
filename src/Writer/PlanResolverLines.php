@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * A cohesive part of the writer plan resolver.
@@ -23,7 +24,12 @@ trait PlanResolverLines
     private function resolve(int $at): void
     {
         $code = $this->code($at);
-        if (in_array($code, [33, 34, 35, 36, 37, 39, 64], true)) {
+        if (
+            in_array($code, [
+                Atom::LITERAL_CODE, Atom::DOUBLE_QUOTE_CODE, Atom::TAG_CODE, Atom::MATH_CODE,
+                37, Atom::SINGLE_QUOTE_CODE, Atom::MENTION_CODE,
+            ], true)
+        ) {
             $this->resolveSigils($at, $code);
         } elseif ($code <= 46) {
             $this->resolvePunctuation($at, $code);
@@ -41,7 +47,7 @@ trait PlanResolverLines
     private function resolveSigils(int $at, int $code): void
     {
         switch ($code) {
-            case 33:
+            case Atom::LITERAL_CODE:
                 if ($this->nextIs($at, '=') && ($this->leaf->kinds[$at - 1] ?? null) !== PlanLeaf::TEXT && $at > 0) {
                     $this->leaf->undecide('sigil !');
                 } elseif (
@@ -56,19 +62,19 @@ trait PlanResolverLines
                 }
 
                 break;
-            case 34:
-            case 39:
+            case Atom::DOUBLE_QUOTE_CODE:
+            case Atom::SINGLE_QUOTE_CODE:
                 $this->quote($at);
 
                 break;
-            case 35:
-            case 64:
+            case Atom::TAG_CODE:
+            case Atom::MENTION_CODE:
                 if (!$this->literal($at)) {
                     $this->sigil($at);
                 }
 
                 break;
-            case 36:
+            case Atom::MATH_CODE:
                 $this->gluedSigil($at, 'code', '$');
 
                 break;
@@ -93,15 +99,15 @@ trait PlanResolverLines
                 );
 
                 break;
-            case 43:
+            case Atom::PLUS_CODE:
                 $this->signRun($at, '-', '');
 
                 break;
-            case 45:
+            case Atom::HYPHEN_CODE:
                 $this->hyphen($at);
 
                 break;
-            case 46:
+            case Atom::DOT_CODE:
                 if (!$this->literal($at)) {
                     $this->dots($at);
                 }
@@ -117,29 +123,29 @@ trait PlanResolverLines
     private function resolveMiddle(int $at, int $code): void
     {
         switch ($code) {
-            case 58:
+            case Atom::COLON_CODE:
                 if (!$this->literal($at)) {
                     $this->colon($at);
                 }
 
                 break;
-            case 60:
+            case Atom::ANGLE_CODE:
                 $this->angle($at);
 
                 break;
-            case 61:
+            case Atom::EQUALS_CODE:
                 $this->signRun($at, '=>', '!<>');
 
                 break;
-            case 62:
+            case Atom::ARROW_RIGHT_CODE:
                 $this->signRun($at, '=', '-=<');
 
                 break;
-            case 91:
+            case Atom::OPEN_CODE:
                 $this->bracket($at);
 
                 break;
-            case 92:
+            case Atom::ESCAPE_CODE:
                 $next = $this->code($at + 1);
                 $this->undecidedIf(
                     ($this->leaf->kinds[$at - 1] ?? null) !== PlanLeaf::ESCAPE
@@ -162,7 +168,7 @@ trait PlanResolverLines
     private function resolveHigh(int $at, int $code): void
     {
         switch ($code) {
-            case 96:
+            case Atom::TICK_CODE:
                 $this->backtick($at);
 
                 break;
@@ -187,7 +193,7 @@ trait PlanResolverLines
         $later = [];
         $end = count($codes);
         while ($end > 0) {
-            if ($codes[$end - 1] !== 96) {
+            if ($codes[$end - 1] !== Atom::TICK_CODE) {
                 if ($this->startsCommentLine($end - 1)) {
                     $later = [];
                 }
@@ -196,7 +202,7 @@ trait PlanResolverLines
                 continue;
             }
             $start = $end - 1;
-            while ($start > 0 && $codes[$start - 1] === 96) {
+            while ($start > 0 && $codes[$start - 1] === Atom::TICK_CODE) {
                 $start--;
             }
             $this->tickRun($ticks, $start, $end, $later);
@@ -294,7 +300,7 @@ trait PlanResolverLines
     {
         $before = $this->code($at - 1);
 
-        return $this->leaf->openDepth === 0 && $before !== 33 && $before !== 36;
+        return $this->leaf->openDepth === 0 && $before !== Atom::LITERAL_CODE && $before !== Atom::MATH_CODE;
     }
 
     private function runLength(int $at, int $value): int
@@ -372,12 +378,12 @@ trait PlanResolverLines
         return match ($first) {
             35, 61 => self::space($this->code($at + $this->runLength($at, $first))),
             62, 94 => self::space($next),
-            42 => self::space($next) || $next === 42 || $next === 91,
+            42 => self::space($next) || $next === 42 || $next === Atom::OPEN_CODE,
             58 => self::space($next) || $next === 58,
-            96 => $next === 96,
+            Atom::TICK_CODE => $next === Atom::TICK_CODE,
             37 => $next === 37,
             Marks::LBRACE_CODE => !$this->nextIs($at, '*+,-/^~=') && $this->lineEndsWith($at, Marks::RBRACE_CODE),
-            91 => $this->definitionShape($at),
+            Atom::OPEN_CODE => $this->definitionShape($at),
             default => true,
         };
     }
@@ -385,7 +391,7 @@ trait PlanResolverLines
     private function definitionShape(int $at): bool
     {
         for ($unit = $at, $length = count($this->leaf->codes); $unit < $length && $this->leaf->codes[$unit] !== 10; $unit++) {
-            if ($this->leaf->codes[$unit] === 93 && $this->code($unit + 1) === 58) {
+            if ($this->leaf->codes[$unit] === Atom::CLOSE_CODE && $this->code($unit + 1) === 58) {
                 return true;
             }
         }

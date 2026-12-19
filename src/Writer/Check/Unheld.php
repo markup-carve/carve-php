@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * C2-W-088: a round reports constructs behind a comparison stop by mapping their parsed byte positions to the
@@ -194,7 +195,7 @@ final class Unheld
         }
         [$text, $owner, $offset] = $opener;
         // In Stage B, a nested construct on literal bracket content reports its kind; a case-five repair alone does not.
-        if (!$this->c->stageB && (($text->value ?? '')[$offset] ?? '') === '[' && isset(Compare::BRACKETED[$owner->type])) {
+        if (!$this->c->stageB && (($text->value ?? '')[$offset] ?? '') === Atom::OPEN && isset(Compare::BRACKETED[$owner->type])) {
             return true;
         }
         if (self::readsIntoCloser($owner, $text, $offset)) {

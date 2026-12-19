@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
+
 /**
  * C2-W-088 (carve#8035): the `[` and `]` of one text that a kind rescue round would otherwise free one per round, so
  * a text of nested literal links took one round per bracket.
@@ -40,7 +42,7 @@ final class BracketChains
         $first = [];
         foreach ($this->failed->closers as $closer) {
             $id = spl_object_id($closer->node);
-            if (($closer->node->value[$closer->at] ?? '') === ']' && $closer->at < ($first[$id]->at ?? PHP_INT_MAX)) {
+            if (($closer->node->value[$closer->at] ?? '') === Atom::CLOSE && $closer->at < ($first[$id]->at ?? PHP_INT_MAX)) {
                 $first[$id] = $closer;
             }
         }
@@ -48,11 +50,11 @@ final class BracketChains
         foreach ($first as $closer) {
             $value = $closer->node->value ?? '';
             for ($k = $closer->at + 1, $n = strlen($value); $k < $n; $k++) {
-                $k += strcspn($value, '[]', $k);
+                $k += strcspn($value, Atom::OPEN . Atom::CLOSE, $k);
                 if ($k >= $n || $this->compare->isEscaped($closer->node, $k)) {
                     continue;
                 }
-                if ($value[$k] === '[') {
+                if ($value[$k] === Atom::OPEN) {
                     break;
                 }
                 $later[] = new Escape($closer->node, $k);
@@ -76,7 +78,7 @@ final class BracketChains
     {
         $runs = [];
         foreach ($round as $escape) {
-            if (($escape->node->value[$escape->at] ?? '') !== '[') {
+            if (($escape->node->value[$escape->at] ?? '') !== Atom::OPEN) {
                 continue;
             }
             $id = spl_object_id($escape->node);
@@ -94,7 +96,7 @@ final class BracketChains
                 continue;
             }
             $value = $node->value ?? '';
-            $end = $last + 1 + strspn($value, '[', $last + 1);
+            $end = $last + 1 + strspn($value, Atom::OPEN, $last + 1);
             for ($k = $last + 1; $k < $end - 1; $k++) {
                 if (!$this->compare->isEscaped($node, $k)) {
                     $capped[] = new Escape($node, $k);

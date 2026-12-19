@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * A cohesive part of the respell check.
@@ -222,7 +223,7 @@ trait RespellProbes
         array $chains,
         int $remaining,
     ): array {
-        if ($only === null || ($only->node->value ?? '')[$only->at] !== '[') {
+        if ($only === null || ($only->node->value ?? '')[$only->at] !== Atom::OPEN) {
             return [[], 0];
         }
         foreach ($chains as $index => $chain) {
@@ -252,7 +253,7 @@ trait RespellProbes
     private static function forwardProbeOpeners(WriterState $w, array $expected, Escape $escape): array
     {
         $from = array_search($escape->node, $expected, true);
-        if ($from === false || $escape->node->value !== '[') {
+        if ($from === false || $escape->node->value !== Atom::OPEN) {
             return [];
         }
         $openers = [];
@@ -261,7 +262,7 @@ trait RespellProbes
             if ($next->kind === NodeType::Code) {
                 continue;
             }
-            if ($next->kind !== NodeType::Text || $next->value !== '[') {
+            if ($next->kind !== NodeType::Text || $next->value !== Atom::OPEN) {
                 break;
             }
             if (!in_array(0, $w->escapesOf($next), true)) {
@@ -401,7 +402,7 @@ trait RespellProbes
     private static function singleBracketCandidates(array $candidates, int $size): bool
     {
         foreach (array_slice($candidates, 0, $size) as $escape) {
-            if ($escape->node->value !== '[' || $escape->at !== 0) {
+            if ($escape->node->value !== Atom::OPEN || $escape->at !== 0) {
                 return false;
             }
         }

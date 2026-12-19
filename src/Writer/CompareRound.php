@@ -11,6 +11,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * Compare inline lists in source order. A read-back construct may hide later nodes; stepping
@@ -434,7 +435,7 @@ final class CompareRound
         $this->children($node, $other, $path, $this->probed !== null && $path === '/children/0' ? $this->probed : $type);
         // C2-W-125: a bracketed content that read on or ended early was repaired inside; behind it the parse is read
         // again in the next round (carve-js `matchNode`).
-        $cut = $this->asked > $asked && self::closer($type) === ']' && $this->extentDiffers($path, $other);
+        $cut = $this->asked > $asked && self::closer($type) === Atom::CLOSE && $this->extentDiffers($path, $other);
         $this->cut = $cut || (self::closer($type) !== '' ? $this->cut || $outer : $outer);
         $i++;
         $j++;

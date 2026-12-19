@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use LogicException;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Context;
 use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\RepairTrace;
@@ -125,7 +126,7 @@ final class TreeSpell implements Spell
         if (!$plain || $value === '' || str_contains($value, "\n") || str_contains($value, "\r")) {
             return null;
         }
-        if (!str_contains($value, '\\') && (($flags & self::IN_CELL) === 0 || !str_contains($value, '|'))) {
+        if (!str_contains($value, Atom::ESCAPE) && (($flags & self::IN_CELL) === 0 || !str_contains($value, '|'))) {
             $recorded = $w->escapes[$id] ?? [];
             $size = count($recorded);
 
@@ -309,7 +310,7 @@ final class TreeSpell implements Spell
     {
         $offsets = array_flip($w->escapesOf($node));
         $value = $node->value ?? '';
-        if (str_contains($value, '\\') || (($flags & self::IN_CELL) !== 0 && str_contains($value, '|'))) {
+        if (str_contains($value, Atom::ESCAPE) || (($flags & self::IN_CELL) !== 0 && str_contains($value, '|'))) {
             $cursor = [0, false, ''];
             $valueLength = strlen($value);
             for ($at = 0; $at < $valueLength; $at++) {
@@ -340,7 +341,7 @@ final class TreeSpell implements Spell
         if ($char === '|') {
             return ($flags & self::IN_CELL) !== 0;
         }
-        if ($char !== '\\' || $at + 1 >= strlen($value)) {
+        if ($char !== Atom::ESCAPE || $at + 1 >= strlen($value)) {
             return false;
         }
         $next = $value[$at + 1];
@@ -360,7 +361,7 @@ final class TreeSpell implements Spell
         while ($cursor[0] < $at) {
             $char = $value[$cursor[0]];
             if ($cursor[2] !== '') {
-                if ($char === '\\') {
+                if ($char === Atom::ESCAPE) {
                     $cursor[0] += 2;
 
                     continue;

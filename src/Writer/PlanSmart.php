@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -23,11 +24,6 @@ final class PlanSmart
      * @var array<\MarkupCarve\Carve\Ast\NodeType>
      */
     private const KINDS_SOFT_BREAK_HARD_BREAK = [NodeType::SoftBreak, NodeType::HardBreak];
-
-    /**
-     * @var string
-     */
-    private const RUN_CHARACTERS = '!+-.<=>()';
 
     /**
      * C2-I-104: what the reader sees behind a closing mark or an atom (`Finisher::NODE_END`).
@@ -57,8 +53,7 @@ final class PlanSmart
 
     private static function quoteOpens(int $previous): bool
     {
-        return Chars::isSpace($previous) || $previous === 0x2018 || $previous === 0x201C
-            || PlanCharacterClasses::contains($previous, PlanCharacterClasses::QUOTE_OPENS_AFTER);
+        return Chars::isSpace($previous) || isset(Atom::QUOTE_AFTER[$previous]);
     }
 
     private static function surrogate(int $code): bool
@@ -201,16 +196,11 @@ final class PlanSmart
 
     public static function textQuoteKind(string $source, int $previous, int $next): string
     {
-        if ($source === '"') {
+        if ($source === Tables::SMART_SOURCES['left_double_quote']) {
             return self::quoteOpens($previous) ? 'left_double_quote' : 'right_double_quote';
         }
 
         return self::singleQuoteKind($previous, $next);
-    }
-
-    private static function runCharacter(int $code): bool
-    {
-        return $code >= 0 && $code < 128 && str_contains(self::RUN_CHARACTERS, chr($code));
     }
 
     /**
@@ -230,14 +220,14 @@ final class PlanSmart
             return false;
         }
         $source = $read->source($node) ?? '';
-        if ($source === '"') {
+        if ($source === Tables::SMART_SOURCES['left_double_quote']) {
             return (self::quoteOpens($previous) ? 'left_double_quote' : 'right_double_quote') === $read->smartKind($node);
         }
-        if ($source === "'") {
+        if ($source === Tables::SMART_SOURCES['left_single_quote']) {
             return $this->singleKind($end, $previous, $next) === $read->smartKind($node);
         }
 
-        return !self::runCharacter($previous) && !self::runCharacter($next);
+        return !isset(Atom::RUN_CODES[$previous]) && !isset(Atom::RUN_CODES[$next]);
     }
 
     /**
@@ -267,7 +257,7 @@ final class PlanSmart
 
     private function dashUnit(int $at): bool
     {
-        return ($this->leaf->kinds[$at] ?? null) === PlanLeaf::ATOM && $this->code($at) === 45
+        return ($this->leaf->kinds[$at] ?? null) === PlanLeaf::ATOM && $this->code($at) === Atom::HYPHEN_CODE
             && $this->leaf->ownerIs($at, NodeType::SmartPunctuation)
             && in_array($this->leaf->read->smartKind($this->leaf->nodeAt($at)), [self::EN_DASH, self::EM_DASH], true);
     }
@@ -279,12 +269,14 @@ final class PlanSmart
     {
         $kinds = [];
         $rest = $length;
-        while ($rest % 3 !== 0 && $rest % 2 !== 0) {
+        $em = strlen(Tables::SMART_SOURCES[self::EM_DASH]);
+        $en = strlen(Tables::SMART_SOURCES[self::EN_DASH]);
+        while ($rest % $em !== 0 && $rest % $en !== 0) {
             $kinds[] = self::EM_DASH;
-            $rest -= 3;
+            $rest -= $em;
         }
-        $kind = $rest % 3 === 0 ? self::EM_DASH : self::EN_DASH;
-        for ($count = intdiv($rest, $kind === self::EM_DASH ? 3 : 2); $count > 0; $count--) {
+        $kind = $rest % $em === 0 ? self::EM_DASH : self::EN_DASH;
+        for ($count = intdiv($rest, $kind === self::EM_DASH ? $em : $en); $count > 0; $count--) {
             $kinds[] = $kind;
         }
 
@@ -303,7 +295,7 @@ final class PlanSmart
         }
         $previous = $this->previousOf($at - 1);
         $next = $this->nextOf($stop);
-        if ($previous === null || $next === null || self::runCharacter($previous) || self::runCharacter($next)) {
+        if ($previous === null || $next === null || isset(Atom::RUN_CODES[$previous]) || isset(Atom::RUN_CODES[$next])) {
             return false;
         }
         $kinds = [];

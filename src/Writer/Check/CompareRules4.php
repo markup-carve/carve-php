@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -44,7 +45,7 @@ trait CompareRules4
             $at++;
         }
         $at += $shift;
-        if (($value[$at] ?? '') === '[' && ($this->c->marks[spl_object_id($e)][$at] ?? null) === true) {
+        if (($value[$at] ?? '') === Atom::OPEN && ($this->c->marks[spl_object_id($e)][$at] ?? null) === true) {
             $this->c->capped[] = [$e, $at, $stop];
         }
     }
@@ -64,7 +65,7 @@ trait CompareRules4
             return;
         }
         $value = $e->value ?? '';
-        for ($at = strpos($value, '[', $opener + 1); $at !== false && $at < $stop; $at = strpos($value, '[', $at + 1)) {
+        for ($at = strpos($value, Atom::OPEN, $opener + 1); $at !== false && $at < $stop; $at = strpos($value, Atom::OPEN, $at + 1)) {
             if ($this->escapeAt($e, $at)) {
                 $this->c->w->shared->cappedRuns[] = [$e, $at];
             }
@@ -250,10 +251,10 @@ trait CompareRules4
         $depth = 0;
         for ($at = $from; $at < $to; $at++) {
             $char = $value[$at] ?? '';
-            if (($char !== '[' && $char !== ']') || $this->isEscaped($e, $at)) {
+            if (($char !== Atom::OPEN && $char !== Atom::CLOSE) || $this->isEscaped($e, $at)) {
                 continue;
             }
-            $depth += $char === '[' ? 1 : -1;
+            $depth += $char === Atom::OPEN ? 1 : -1;
             if ($depth < 0) {
                 return false;
             }
@@ -405,13 +406,13 @@ trait CompareRules4
         }
         if ($node->kind === NodeType::Link || $node->kind === NodeType::Image) {
             return $node->field('refForm') === 'shortcut' && $read->field('refForm') !== 'shortcut'
-                && strspn($next->value ?? '', '([', 0, 1) === 1;
+                && strspn($next->value ?? '', Atom::TAIL . Atom::OPEN, 0, 1) === 1;
         }
         if ($node->kind === NodeType::Mention || $node->kind === NodeType::Tag) {
             return true;
         }
 
-        return isset(['code' => 1, 'literal_inline' => 1, 'math' => 1][$node->type]) && str_starts_with($next->value ?? '', '`');
+        return isset(['code' => 1, 'literal_inline' => 1, 'math' => 1][$node->type]) && str_starts_with($next->value ?? '', Atom::TICK);
     }
 
     /**

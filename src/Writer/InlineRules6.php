@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -386,7 +387,7 @@ trait InlineRules6
             return Chars::at($source, 0);
         }
 
-        return ($next instanceof Node) && $next instanceof HardBreak ? 0x5C : 0x20;
+        return ($next instanceof Node) && $next instanceof HardBreak ? Atom::ESCAPE_CODE : 0x20;
     }
 
     /**
@@ -437,7 +438,7 @@ trait InlineRules6
     {
         $children = $this->read->childList($node);
         $afterBang = $this->spanAfterBang;
-        $note = $open === '^[';
+        $note = $open === Atom::NOTE;
         $this->noteDepth += $note ? 1 : 0;
         try {
             $inner = $this->inside($children, $path . '/children', $c, !$note);
@@ -448,7 +449,7 @@ trait InlineRules6
         // bare `!` and inside an inline footnote.
         if (
             $caretCase && !$note && !$afterBang && $this->noteDepth === 0 && $this->leadsWithCaretText($children)
-            && str_starts_with($this->w->repairTrace?->decode($inner)['source'] ?? $inner, '^')
+            && str_starts_with($this->w->repairTrace?->decode($inner)['source'] ?? $inner, Atom::CARET)
         ) {
             $inner = '\\' . $inner;
         }
@@ -466,13 +467,13 @@ trait InlineRules6
      */
     private function followsBareBang(Node $node, string $out): bool
     {
-        if (!str_ends_with($out, '!') || !$this->leadsWithCaretText($this->read->childList($node))) {
+        if (!str_ends_with($out, Atom::IMAGE) || !$this->leadsWithCaretText($this->read->childList($node))) {
             return false;
         }
         $out = $this->w->repairTrace?->decode($out)['source'] ?? $out;
         $at = strlen($out) - 1;
         $slashes = 0;
-        while ($at - $slashes - 1 >= 0 && $out[$at - $slashes - 1] === '\\') {
+        while ($at - $slashes - 1 >= 0 && $out[$at - $slashes - 1] === Atom::ESCAPE) {
             $slashes++;
         }
 
@@ -491,7 +492,7 @@ trait InlineRules6
         $first = $children[0] ?? null;
 
         return ($first instanceof Node) && $first instanceof ReadonlyText
-            && str_starts_with($this->read->str($first, 'value'), '^');
+            && str_starts_with($this->read->str($first, 'value'), Atom::CARET);
     }
 
     /**
@@ -529,7 +530,7 @@ trait InlineRules6
         $c->pastCap = $pastCap || $capped;
         // A bracket is a barrier of the delimiter stack: no closer inside it reaches a node outside.
         $c->marks = '';
-        $c->last = 0x5B;
+        $c->last = Atom::OPEN_CODE;
         $c->lineStart = false;
         // A bracketed list is its own escape leaf. Its text offsets cannot use the surrounding list's flattened text.
         $c->flat = null;
@@ -541,7 +542,7 @@ trait InlineRules6
         $c->flatNodes = [];
         $c->closers = null;
         $c->partners = null;
-        $inner = $this->content($children, $path, $c, 0x5D);
+        $inner = $this->content($children, $path, $c, Atom::CLOSE_CODE);
         $c->flat = $outer->flat;
         $c->flatAt = $outer->flatAt;
         $c->flatTypes = $outer->flatTypes;

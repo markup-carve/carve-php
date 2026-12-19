@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Block\OutlineSink;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -172,7 +173,7 @@ trait TextContextRules3
 
                 continue;
             }
-            if ($ch === '[' || $ch === ']') {
+            if ($ch === Atom::OPEN || $ch === Atom::CLOSE) {
                 $bracket = $at;
 
                 continue;
@@ -273,17 +274,20 @@ trait TextContextRules3
     {
         [$start, $end] = $this->bounds($value, $i);
         $n = strlen($value);
-        if ($end - $start + 1 > 3 && (($value[$start - 1] ?? '') === '<' || ($value[$end + 1] ?? '') === '>')) {
+        if (
+            $end - $start + 1 > Atom::ARROW_MAX && (($value[$start - 1] ?? '') === Atom::ARROW_LEFT
+            || ($value[$end + 1] ?? '') === Atom::ARROW_RIGHT)
+        ) {
             return false;
         }
-        $before = $c->hyphensBefore > 0 ? $c->hyphensBefore : ($c->last === 0x2D ? 1 : 0);
+        $before = $c->hyphensBefore > 0 ? $c->hyphensBefore : ($c->last === Atom::HYPHEN_CODE ? 1 : 0);
         $offset = $i - $start + ($start === 0 ? $before : 0);
-        $glued = $end === $n - 1 && $next === 0x2D && !$c->hyphenAfter;
+        $glued = $end === $n - 1 && $next === Atom::HYPHEN_CODE && !$c->hyphenAfter;
         if ($end === $start && $offset === 0 && !$glued) {
             return false;
         }
         // A run glued to the hyphen of the parent's mark, `{-` or `-}`, may not join it; the read-back decides.
-        if (($start === 0 && $c->hyphensBefore === 0 && $c->last === 0x2D) || ($glued && $c->lastInContent)) {
+        if (($start === 0 && $c->hyphensBefore === 0 && $c->last === Atom::HYPHEN_CODE) || ($glued && $c->lastInContent)) {
             return $this->undecided();
         }
 
@@ -304,7 +308,7 @@ trait TextContextRules3
     {
         $line = ltrim($line, " \t");
         // C2-B-108: a backtick run with a backtick in its info string opens no fence.
-        if ($line === '' || (strspn($line, '`') >= 3 && LineShapes::codeFence($line, 0, strlen($line)) !== null)) {
+        if ($line === '' || (strspn($line, Atom::TICK) >= 3 && LineShapes::codeFence($line, 0, strlen($line)) !== null)) {
             return true;
         }
         if ($context !== null && str_starts_with($line, '%%')) {
@@ -344,7 +348,7 @@ trait TextContextRules3
             return -1;
         }
         $tail = $c->lineTail ?? (in_array($next, [-1, 10], true) ? null : $this->restOfLine($value, $c));
-        if ($tail === null && $next === 92) {
+        if ($tail === null && $next === Atom::ESCAPE_CODE) {
             $tail = Text::hardBreakTail($value, $c);
         }
         $eol = $tail !== null || in_array($next, [-1, 10], true);
@@ -366,7 +370,7 @@ trait TextContextRules3
         }
         // C2-B-027: a code fence behind the leading blanks of a line opens too; its first backtick takes the backslash.
         $lead = strspn($line, " \t");
-        if ($lead > 0 && ($line[$lead] ?? '') === '`' && LineShapes::isFenceLine($line, $lead, strlen($line))) {
+        if ($lead > 0 && ($line[$lead] ?? '') === Atom::TICK && LineShapes::isFenceLine($line, $lead, strlen($line))) {
             $c->openedLine = $line;
 
             return $lead;
@@ -471,7 +475,7 @@ trait TextContextRules3
         if ($ch === ':' && $c->afterDescriptions && in_array($line[1] ?? '', [' ', "\t", ''], true)) {
             return 0;
         }
-        if ($ch === '[' && $c->owner === 'top' && $this->definitionTitleLine($line)) {
+        if ($ch === Atom::OPEN && $c->owner === 'top' && $this->definitionTitleLine($line)) {
             return 0;
         }
         $c->writerState?->chargeRepair($c->textPath, 'first-line', $line . "\n");
@@ -495,7 +499,7 @@ trait TextContextRules3
      */
     private function definitionTitleLine(string $line): bool
     {
-        if (($line[0] ?? '') !== '[' || ($line[1] ?? '') === '^') {
+        if (($line[0] ?? '') !== Atom::OPEN || ($line[1] ?? '') === Atom::CARET) {
             return false;
         }
         $end = LineShapes::labelEnd($line, 1, strlen($line));
@@ -511,12 +515,12 @@ trait TextContextRules3
             return false;
         }
         $title = rtrim(ltrim(substr($tail, $destination), " \t"), " \t");
-        $quote = ($title[0] ?? '') === '\\' ? ($title[1] ?? '') : ($title[0] ?? '');
+        $quote = ($title[0] ?? '') === Atom::ESCAPE ? ($title[1] ?? '') : ($title[0] ?? '');
         if (($quote !== '"' && $quote !== "'") || !str_ends_with($title, $quote)) {
             return false;
         }
         $slashes = 0;
-        for ($at = strlen($title) - 2; $at >= 0 && $title[$at] === '\\'; $at--) {
+        for ($at = strlen($title) - 2; $at >= 0 && $title[$at] === Atom::ESCAPE; $at--) {
             $slashes++;
         }
 

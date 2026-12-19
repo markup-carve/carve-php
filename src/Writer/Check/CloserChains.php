@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * C2-W-088 (carve#8014, carve#8031): the braced closers one repeated round of the kind rescue escapes. Behind an
@@ -47,7 +48,10 @@ final class CloserChains
         foreach ([...$this->failed->closers, ...$this->failed->escapes] as $escape) {
             $value = $escape->node->value ?? '';
             $mark = $value[$escape->at] ?? '';
-            if (($value[$escape->at + 1] ?? '') !== Marks::RBRACE || $mark === ']' || !in_array($mark, Compare::CLOSING_MARKS, true)) {
+            if (
+                ($value[$escape->at + 1] ?? '') !== Marks::RBRACE || $mark === Atom::CLOSE
+                || !in_array($mark, Compare::CLOSING_MARKS, true)
+            ) {
                 continue;
             }
             $id = spl_object_id($escape->node);

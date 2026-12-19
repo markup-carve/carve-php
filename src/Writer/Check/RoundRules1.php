@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\RoundTrace;
 
 /**
@@ -105,7 +106,7 @@ trait RoundRules1
         }
         foreach ($this->c->constructs as $escape) {
             $value = $escape->node->value ?? '';
-            if (($value[$escape->at] ?? '') === '[' && ($escape->at === 0 || $value[$escape->at - 1] !== '^')) {
+            if (($value[$escape->at] ?? '') === Atom::OPEN && ($escape->at === 0 || $value[$escape->at - 1] !== Atom::CARET)) {
                 return true;
             }
         }

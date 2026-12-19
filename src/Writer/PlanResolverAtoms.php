@@ -7,8 +7,10 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\UnicodeTables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -70,7 +72,7 @@ trait PlanResolverAtoms
             $this->undecidedIf(self::asciiAlphanumeric($next)
                 || in_array($next, [95, 45, 46], true), 'sigil end');
         } elseif (in_array($type, [NodeType::Code, NodeType::LiteralInline, NodeType::Math, NodeType::RawInline], true)) {
-            $this->undecidedIf($next === 96, 'code end');
+            $this->undecidedIf($next === Atom::TICK_CODE, 'code end');
         }
     }
 
@@ -101,7 +103,7 @@ trait PlanResolverAtoms
                 $value--;
             }
             unset($value);
-            if ($this->code($at - 1) === 92 && ($this->leaf->kinds[$at - 1] ?? null) === PlanLeaf::TEXT) {
+            if ($this->code($at - 1) === Atom::ESCAPE_CODE && ($this->leaf->kinds[$at - 1] ?? null) === PlanLeaf::TEXT) {
                 $doubled[] = $at - 1;
             }
         }
@@ -109,10 +111,10 @@ trait PlanResolverAtoms
             $this->leaf->lastAtomTick = -1;
             $this->leaf->lastBracket = -1;
             foreach ($this->leaf->codes as $at => $code) {
-                if ($code === 96 && $this->leaf->kinds[$at] === PlanLeaf::ATOM) {
+                if ($code === Atom::TICK_CODE && $this->leaf->kinds[$at] === PlanLeaf::ATOM) {
                     $this->leaf->lastAtomTick = $at;
                 }
-                if ($code === 93) {
+                if ($code === Atom::CLOSE_CODE) {
                     $this->leaf->lastBracket = $at;
                 }
             }
@@ -151,7 +153,7 @@ trait PlanResolverAtoms
 
     private function noteCandidateBracket(int $at): bool
     {
-        return $this->leaf->codes[$at] === 91 && $this->code($at + 1) === 94
+        return $this->leaf->codes[$at] === Atom::OPEN_CODE && $this->code($at + 1) === Atom::CARET_CODE
             && ($this->leaf->kinds[$at + 1] ?? null) === PlanLeaf::TEXT;
     }
 
@@ -160,7 +162,7 @@ trait PlanResolverAtoms
      */
     private function startsNoteCandidate(int $at): bool
     {
-        return $this->leaf->codes[$at] === 91 && $this->code($at - 1) === 94
+        return $this->leaf->codes[$at] === Atom::OPEN_CODE && $this->code($at - 1) === Atom::CARET_CODE
             && ($this->leaf->kinds[$at - 1] ?? null) === PlanLeaf::TEXT
             && ($this->escaped[$at - 1] ?? 0) === 0 && ($this->leaf->kinds[$at - 2] ?? null) !== PlanLeaf::ESCAPE;
     }
@@ -185,7 +187,7 @@ trait PlanResolverAtoms
         $equals = $at + 2;
         while (
             ($this->leaf->kinds[$equals] ?? null) === PlanLeaf::TEXT
-            && PlanCharacterClasses::contains($this->code($equals), PlanCharacterClasses::KEY_REST)
+            && PlanCharacterClasses::contains($this->code($equals), Tables::ATTR_KEY_REST)
         ) {
             $equals++;
         }
@@ -275,7 +277,7 @@ trait PlanResolverAtoms
             return $this->opaqueBlock($at, $block);
         }
         $this->resolve($at);
-        if (str_contains(self::MARKS . '{', self::ascii($value))) {
+        if (str_contains(self::MARKS . Marks::LBRACE, self::ascii($value))) {
             $this->leaf->textMark = true;
         }
         if (
@@ -290,7 +292,7 @@ trait PlanResolverAtoms
 
     private static function inlineTrigger(int $value): bool
     {
-        return str_contains('!"#$%\'(*+,-./:<=>@[\\]^_`{|}~', self::ascii($value));
+        return str_contains(Atom::DECIDED . Marks::MARKS, self::ascii($value));
     }
 
     /**
@@ -427,7 +429,7 @@ trait PlanResolverAtoms
 
     private static function nameUnit(int $value): bool
     {
-        return $value === 46 || PlanCharacterClasses::contains($value, PlanCharacterClasses::MENTION);
+        return $value === Atom::JOINER_CODE || PlanCharacterClasses::contains($value, Tables::SIGIL_MENTION_CHARS);
     }
 
     /**
@@ -454,16 +456,16 @@ trait PlanResolverAtoms
         $letters = false;
         for (; $p < $length; $p++) {
             $code = $codes[$p];
-            if (PlanCharacterClasses::contains($code, PlanCharacterClasses::MENTION)) {
+            if (PlanCharacterClasses::contains($code, Tables::SIGIL_MENTION_CHARS)) {
                 $letters = $letters || ($code >= 65 && $code <= 90) || ($code >= 97 && $code <= 122);
             } elseif (
-                $code !== 46 || $p === 0 || $codes[$p - 1] === 46
-                || !PlanCharacterClasses::contains($codes[$p + 1] ?? -1, PlanCharacterClasses::MENTION)
+                $code !== Atom::JOINER_CODE || $p === 0 || $codes[$p - 1] === Atom::JOINER_CODE
+                || !PlanCharacterClasses::contains($codes[$p + 1] ?? -1, Tables::SIGIL_MENTION_CHARS)
             ) {
                 break;
             }
         }
-        while ($p > 0 && in_array($codes[$p - 1], [45, 46], true)) {
+        while ($p > 0 && PlanCharacterClasses::contains($codes[$p - 1], Atom::NAME_TRIM)) {
             $p--;
         }
 
@@ -591,7 +593,7 @@ trait PlanResolverAtoms
     {
         if (
             !$this->leaf->codes->contains(37)
-            || (!$this->leaf->codes->contains(91) && !$this->leaf->codes->contains(Marks::LBRACE_CODE))
+            || (!$this->leaf->codes->contains(Atom::OPEN_CODE) && !$this->leaf->codes->contains(Marks::LBRACE_CODE))
         ) {
             return;
         }
@@ -650,17 +652,17 @@ trait PlanResolverAtoms
         $code = $this->leaf->codes[$at];
         $read = $kind === PlanLeaf::OPEN || $kind === PlanLeaf::CLOSE
             || ($kind === PlanLeaf::TEXT && !$this->literal($at));
-        if ($read && $code === 91) {
+        if ($read && $code === Atom::OPEN_CODE) {
             $depth['brackets']++;
-        } elseif ($read && $code === 93 && $depth['brackets'] > 0) {
+        } elseif ($read && $code === Atom::CLOSE_CODE && $depth['brackets'] > 0) {
             $depth['brackets']--;
         }
         if ($kind !== PlanLeaf::TEXT || !$read) {
             return;
         }
-        if ($code === 91) {
+        if ($code === Atom::OPEN_CODE) {
             $depth['textBrackets']++;
-        } elseif ($code === 93 && $depth['textBrackets'] > 0) {
+        } elseif ($code === Atom::CLOSE_CODE && $depth['textBrackets'] > 0) {
             $depth['textBrackets']--;
         }
         $this->advanceCommentBraces($at, $depth);
@@ -693,7 +695,7 @@ trait PlanResolverAtoms
      */
     private function closesAfterComment(int $at, array $depth): bool
     {
-        if ($this->leaf->codes[$at] === 93) {
+        if ($this->leaf->codes[$at] === Atom::CLOSE_CODE) {
             return $depth['textBraces'] === 0;
         }
 
@@ -710,7 +712,7 @@ trait PlanResolverAtoms
         if ($this->leaf->kinds[$at] !== PlanLeaf::TEXT || $this->leaf->codes[$at] === 10) {
             return false;
         }
-        if ($this->leaf->codes[$at] === 93) {
+        if ($this->leaf->codes[$at] === Atom::CLOSE_CODE) {
             return $depth['brackets'] === 0;
         }
         $code = $this->leaf->codes[$at];

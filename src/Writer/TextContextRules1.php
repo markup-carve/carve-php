@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use Closure;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -190,7 +191,7 @@ trait TextContextRules1
 
             return;
         }
-        if ($escaped === [] && !str_contains($value, '\\')) {
+        if ($escaped === [] && !str_contains($value, Atom::ESCAPE)) {
             return;
         }
         $spelling = RepairTrace::ownSpelling($value, $next, $c->inCell);
@@ -251,7 +252,7 @@ trait TextContextRules1
                 continue;
             }
             $after = Text::afterByte($value, $i, $n, $next);
-            if ($byte === 0x3A && Text::copyInnerColons($value, $i, $prev, $marks, $lineOpener, $c, $out)) {
+            if ($byte === Atom::COLON_CODE && Text::copyInnerColons($value, $i, $prev, $marks, $lineOpener, $c, $out)) {
                 continue;
             }
             $own = ($i === $c->escapeFollowingPipeAt && $ch === '|') || isset($c->pairEscapes[$i]) || isset($c->behindMarker[$i])
@@ -260,7 +261,7 @@ trait TextContextRules1
             $c->gluedBrace = false;
             $repair = !$own && (($i === 0 && Text::atomRunGoesOn($value, $c, $next)) || $i === $marks
                 || ($punctuation
-                && !($ch === '`' && $ticks !== null && !isset($ticks[$i]))
+                && !($ch === Atom::TICK && $ticks !== null && !isset($ticks[$i]))
                 && !($c->inBracket && isset($balanced[$i])) && $this->needs($value, $i, $prev, $after, $c, $next)));
             $escape = $own || $repair;
             // C2-W-095: a text quote takes its backslash in every form: bare, it always reads as smart punctuation, so
@@ -272,7 +273,7 @@ trait TextContextRules1
             // kind for the leaf.
             // C2-W-088: nor is the escape of a mark that would close its node early (C2-W-125, case five).
             if (
-                $repair && !str_contains(self::ALWAYS, $ch) && !($ch === '[' && $c->inBracket && $i !== $marks)
+                $repair && !str_contains(self::ALWAYS, $ch) && !($ch === Atom::OPEN && $c->inBracket && $i !== $marks)
                 && !Text::closesOpenMark($ch, $after, $c) && !Text::gluedBrace($c)
             ) {
                 $c->escapeKinds[$i] = Text::kindOf($value, $i, $i === $marks, $after);
@@ -304,7 +305,7 @@ trait TextContextRules1
         }
 
         return ($value[0] === Marks::LBRACE && Text::attributeLinesBeforeComment($c))
-            || ($value[0] === '[' && $c->owner === 'top' && $this->definitionTitleLine($c->openedLine ?? $value));
+            || ($value[0] === Atom::OPEN && $c->owner === 'top' && $this->definitionTitleLine($c->openedLine ?? $value));
     }
 
     private function plainRun(string $value, int $i, int $marks, Context $c): int
@@ -362,7 +363,7 @@ trait TextContextRules1
 
         return [
             $c->inBracket ? ($c->bracketPairs[$c->textPath] ?? []) : [],
-            $c->inCell && str_contains($value, '`') ? $this->cellTicks($value, $c) : $this->tickEscapes($value, $c, $next, $marks),
+            $c->inCell && str_contains($value, Atom::TICK) ? $this->cellTicks($value, $c) : $this->tickEscapes($value, $c, $next, $marks),
             $marks < 0 && $c->lineStart && $c->kinds !== [] ? Text::lineOpenerAt($value, $c) : -1,
         ];
     }
@@ -388,8 +389,8 @@ trait TextContextRules1
         }
         $this->cellKinds = true;
         $offsets = [];
-        for ($at = strpos($value, '`'); $at !== false; $at = strpos($value, '`', $at + 1)) {
-            if ($at === 0 || $value[$at - 1] !== '`') {
+        for ($at = strpos($value, Atom::TICK); $at !== false; $at = strpos($value, Atom::TICK, $at + 1)) {
+            if ($at === 0 || $value[$at - 1] !== Atom::TICK) {
                 $offsets[$at] = true;
             }
         }
@@ -410,7 +411,7 @@ trait TextContextRules1
      */
     private function tickEscapes(string $value, Context $c, int $next, int $marks): ?array
     {
-        if (!str_contains($value, '`')) {
+        if (!str_contains($value, Atom::TICK)) {
             return null;
         }
         if ($this->leafTickPlan($c) !== null) {
@@ -529,7 +530,7 @@ trait TextContextRules1
         $atoms = [];
         $tails = [];
         if (
-            $c->leafNodes === null || !$this->read->valuesHold($c->leafNodes, '`')
+            $c->leafNodes === null || !$this->read->valuesHold($c->leafNodes, Atom::TICK)
             || !$this->planNodes($c->leafNodes, $c->leafPath, $flat, $owners, true, $shielded, $atoms, $tails) || $owners === []
         ) {
             return null;

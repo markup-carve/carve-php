@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterTables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -182,7 +183,7 @@ trait TextFormatRules1
     protected static function innerColons(string $value, int $i, int $prev, array $taken, array $pairEscapes): int
     {
         // At the start of the text the colon before it belongs to another node (C2-W-095).
-        if ($i === 0 || $prev !== 0x3A) {
+        if ($i === 0 || $prev !== Atom::COLON_CODE) {
             return -1;
         }
         $last = $i + strspn($value, ':', $i) - 2;
@@ -234,7 +235,7 @@ trait TextFormatRules1
         $ch = $value[$i];
         // A literal backslash has only the neighbor rule in needs(). A kind
         // elsewhere in the leaf cannot turn one before a letter into an escape.
-        if ($ch === '\\') {
+        if ($ch === Atom::ESCAPE) {
             return false;
         }
         if ($lineOpener === $i) {
@@ -250,7 +251,8 @@ trait TextFormatRules1
                 && ($value[$i + 1] ?? '') !== $ch
                 && Marks::canOpen($prev, $after),
             // C2-W-125 case five: a `]` closes only inside a bracketed node, so outside one it is no potential closer.
-            $ch === ']' => $c->inBracket && isset($c->kinds[']']) && ($prev !== 0x5D || ($i === 0 && !$c->afterText)),
+            $ch === Atom::CLOSE => $c->inBracket && isset($c->kinds[Atom::CLOSE])
+                && ($prev !== Atom::CLOSE_CODE || ($i === 0 && !$c->afterText)),
             default => isset($c->kinds[$ch]) && ($prev !== ord($ch) || ($i === 0 && !$c->afterText)),
         };
     }
@@ -304,7 +306,7 @@ trait TextFormatRules1
     {
         $flat = (string)$c->flat;
         $from = $c->here + strlen($value);
-        if ($c->here < 0 || str_contains(str_replace("\0", '', substr($flat, $from)), '`')) {
+        if ($c->here < 0 || str_contains(str_replace("\0", '', substr($flat, $from)), Atom::TICK)) {
             return [];
         }
         $runs = [];
@@ -338,9 +340,9 @@ trait TextFormatRules1
      */
     protected static function leadTick(string $value, Context $c, int $marks): int
     {
-        $lead = $marks >= 0 && $value[$marks] === '`' ? $marks : -1;
+        $lead = $marks >= 0 && $value[$marks] === Atom::TICK ? $marks : -1;
         foreach (array_keys($c->behindMarker) as $at) {
-            $lead = $value[$at] === '`' ? $at : $lead;
+            $lead = $value[$at] === Atom::TICK ? $at : $lead;
         }
 
         return $lead;
@@ -395,7 +397,7 @@ trait TextFormatRules1
             $value = $this->read->string($node, 'value');
             if ($type === NodeType::Text && $value !== null) {
                 self::shieldTicks($value, strlen($flat), $flat !== '' && $flat[-1] === "\1", $shielded);
-                for ($i = strpos($value, '`'); $i !== false; $i = strpos($value, '`', $i + 1)) {
+                for ($i = strpos($value, Atom::TICK); $i !== false; $i = strpos($value, Atom::TICK, $i + 1)) {
                     $owners[strlen($flat) + $i] = [$path . '/' . $k, $i];
                 }
                 $flat .= $value;
@@ -412,9 +414,9 @@ trait TextFormatRules1
                 }
             } elseif ($atoms && $this->plannedAtom($node) !== null) {
                 $spelled = (string)$this->plannedAtom($node);
-                $atomSpans[] = [strlen($flat) + (int)strpos($spelled, '`'), strlen($flat) + (int)strrpos($spelled, '`') + 1];
+                $atomSpans[] = [strlen($flat) + (int)strpos($spelled, Atom::TICK), strlen($flat) + (int)strrpos($spelled, Atom::TICK) + 1];
                 $flat .= $spelled;
-            } elseif (in_array($type, self::TICK_ATOMS, true) || $this->read->textHolds($node, '`')) {
+            } elseif (in_array($type, self::TICK_ATOMS, true) || $this->read->textHolds($node, Atom::TICK)) {
                 return false;
             } else {
                 $flat .= "\1";
@@ -435,7 +437,7 @@ trait TextFormatRules1
         if ($image === null) {
             return false;
         }
-        for ($at = strpos($image, '`'); $at !== false; $at = strpos($image, '`', $at + 1)) {
+        for ($at = strpos($image, Atom::TICK); $at !== false; $at = strpos($image, Atom::TICK, $at + 1)) {
             $tails[strlen($flat) + $at] = true;
         }
         $flat .= $image;
@@ -485,7 +487,7 @@ trait TextFormatRules1
         array &$tails,
     ): bool {
         $link = $atoms ? $this->linkTail($node) : null;
-        if ($link === null && $this->read->textHolds($node, '`', 'children')) {
+        if ($link === null && $this->read->textHolds($node, Atom::TICK, 'children')) {
             return false;
         }
         $flat .= "\1";
@@ -493,7 +495,7 @@ trait TextFormatRules1
             return false;
         }
         $tail = "\1" . ($link === null ? '' : preg_replace('/[^`]+/', "\1", $link) . "\1");
-        for ($at = strpos($tail, '`'); $at !== false; $at = strpos($tail, '`', $at + 1)) {
+        for ($at = strpos($tail, Atom::TICK); $at !== false; $at = strpos($tail, Atom::TICK, $at + 1)) {
             $tails[strlen($flat) + $at] = true;
         }
         $flat .= $tail;
@@ -511,7 +513,7 @@ trait TextFormatRules1
         $href = $this->read->string($node, 'href');
         $tooltip = $this->read->str($node, 'tooltip');
         if (
-            $href === null || !str_contains($href . $tooltip, '`')
+            $href === null || !str_contains($href . $tooltip, Atom::TICK)
             || !$node instanceof Link
         ) {
             return null;
@@ -519,7 +521,7 @@ trait TextFormatRules1
 
         $fields = (new ReadonlyInput(kinds: true, nodeIds: false))->fields($node);
 
-        return $this->read->valuesHold(array_diff_key($fields, ['children' => 0, 'href' => 0, 'tooltip' => 0]), '`')
+        return $this->read->valuesHold(array_diff_key($fields, ['children' => 0, 'href' => 0, 'tooltip' => 0]), Atom::TICK)
             ? null : $href . ' ' . $tooltip;
     }
 
@@ -537,7 +539,10 @@ trait TextFormatRules1
         $start = 0;
         foreach (explode("\n", $flat) as $line) {
             $lead = strspn($line, " \t");
-            if (($line[$lead] ?? '') === '`' && isset($owners[$start + $lead]) && LineShapes::isFenceLine($line, $lead, strlen($line))) {
+            if (
+                ($line[$lead] ?? '') === Atom::TICK && isset($owners[$start + $lead])
+                && LineShapes::isFenceLine($line, $lead, strlen($line))
+            ) {
                 $escaped[$start + $lead] = true;
             }
             $start += strlen($line) + 1;
@@ -574,7 +579,7 @@ trait TextFormatRules1
                 continue;
             }
             $end = $at + strlen($run);
-            $slashed = $at > 0 && $flat[$at - 1] === '\\' && !$inAtom($at) && !$inAtom($at - 1);
+            $slashed = $at > 0 && $flat[$at - 1] === Atom::ESCAPE && !$inAtom($at) && !$inAtom($at - 1);
             $runs[] = [$slashed ? $at + 1 : $at, $end];
         }
         $held = [];

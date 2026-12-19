@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * @internal
@@ -81,7 +82,7 @@ trait InlineRules9
             $this->w->lose($path, 'mention', 'kind');
         }
 
-        return '@' . ($this->read->str($node, 'target'));
+        return Atom::MENTION . ($this->read->str($node, 'target'));
     }
 
     /**
@@ -233,7 +234,7 @@ trait InlineRules9
     {
         $name = $this->read->str($node, 'name');
         if (!str_contains($name, '.')) {
-            $c->last = 0x5B;
+            $c->last = Atom::OPEN_CODE;
             $this->loseCommentBeforeCloser($node, $path, $c->bareBreaks);
 
             return ':' . $name . $this->bracketed('[', $node, $path, $c, false);

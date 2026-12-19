@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Inline;
 
 /**
@@ -67,8 +68,8 @@ final class BacktickKind
             $value = $node->value ?? '';
             $escapes = array_flip($w->escapesOf($node));
             $gluedRun = isset($bare->gluedBefore[spl_object_id($node)]) ? strlen(rtrim($value, '`')) : strlen($value);
-            for ($at = strpos($value, '`'); $at !== false; $at = strpos($value, '`', $at + 1)) {
-                if (($at >= $gluedRun || $at === 0 || $value[$at - 1] !== '`') && !isset($escapes[$at])) {
+            for ($at = strpos($value, Atom::TICK); $at !== false; $at = strpos($value, Atom::TICK, $at + 1)) {
+                if (($at >= $gluedRun || $at === 0 || $value[$at - 1] !== Atom::TICK) && !isset($escapes[$at])) {
                     $escapes[$at] = true;
                     $added[] = new Escape($node, $at);
                 }
@@ -114,13 +115,13 @@ final class BacktickKind
         foreach ($nodes as $index => $node) {
             if ($node->kind === NodeType::Text) {
                 $value = $node->value ?? '';
-                if (str_ends_with($value, '`') && isset(self::TICK_PREFIX[$nodes[$index + 1]->type ?? 'text'])) {
+                if (str_ends_with($value, Atom::TICK) && isset(self::TICK_PREFIX[$nodes[$index + 1]->type ?? 'text'])) {
                     $bare->glued = true;
                     $bare->gluedBefore[spl_object_id($node)] = true;
                     $bare->prefixOffsets[strlen($bare->text) + strlen($value) - 1] = true;
                 }
                 $glued = $before !== null && isset(self::GLUED[$before->type]) && $before->field('attrs') === null;
-                if ($glued && str_starts_with($value, '`')) {
+                if ($glued && str_starts_with($value, Atom::TICK)) {
                     $bare->glued = true;
                     $bare->gluedAfter = true;
                 }
@@ -158,15 +159,15 @@ final class BacktickKind
         $text = $bare->text;
         $length = strlen($text);
         for ($at = 0; $at < $length; $at++) {
-            if ($text[$at] !== '`') {
+            if ($text[$at] !== Atom::TICK) {
                 continue;
             }
             $start = $at;
-            while (($text[$at + 1] ?? '') === '`') {
+            while (($text[$at + 1] ?? '') === Atom::TICK) {
                 $at++;
             }
             $slashed = $start > 0 && ($bare->fromText[$start] ?? '') === '1' && $bare->fromText[$start - 1] === '1'
-                && $text[$start - 1] === '\\';
+                && $text[$start - 1] === Atom::ESCAPE;
             $partStart = $slashed ? $start + 1 : $start;
             for ($k = $partStart; $k <= $at; $k++) {
                 if (!isset($escaped[$k])) {

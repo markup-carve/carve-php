@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * C2-W-088: probe several depth-capped bracket kind rounds with one parse and keep only proven jumps.
@@ -46,7 +47,12 @@ trait PassesStageBCapped
             $held = array_fill_keys($this->w->escapesOf($node), true);
             $offsets = [$escape->at];
             $value = $node->value ?? '';
-            for ($at = strpos($value, '[', $escape->at + 1); $at !== false && $at < $stop; $at = strpos($value, '[', $at + 1)) {
+            for (
+                $at = strpos($value, Atom::OPEN, $escape->at + 1);
+                $at !== false
+                && $at < $stop;
+                $at = strpos($value, Atom::OPEN, $at + 1)
+            ) {
                 if (!isset($held[$at])) {
                     $offsets[] = $at;
                 }

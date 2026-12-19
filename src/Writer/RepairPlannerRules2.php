@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -215,7 +216,7 @@ trait RepairPlannerRules2
         // A line kind has its own column rule. The inline `#` kind is the one whose further runs can stand
         // inside another mark, and a text `[` outside a bracketed node reports the kind `[` (C2-W-088, C2-W-094).
         if ($kind !== '#' && $kind !== Marks::EDITORIAL_OPEN) {
-            if ($kind === '[' && BracketKind::expands($nodeRead, $tree, $path, $value, $at)) {
+            if ($kind === Atom::OPEN && BracketKind::expands($nodeRead, $tree, $path, $value, $at)) {
                 self::expandKindInLeaf($nodeRead, $tree, $texts, $leaf, $kind, $expanded, $done);
             }
 

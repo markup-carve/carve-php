@@ -10,6 +10,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Snippet\Syntax;
 
@@ -63,16 +64,16 @@ trait TextContextRules2
         }
 
         return match ($ch) {
-            '[' => $this->bracket($value, $i, $c),
+            Atom::OPEN => $this->bracket($value, $i, $c),
             Marks::LBRACE => $this->braceOrUse($value, $i, $c, $after, $this->markEscaped($value, $i, $c, $next)),
             // C2-W-097: a backslash before ASCII punctuation, a space or a line end.
-            '\\' => $after === -1 || $after === 10 || $after === 32 || ($after >= 0 && $after < 0x80 && Text::isPunct(chr($after))),
-            ']' => $c->inBracket,
+            Atom::ESCAPE => $after === -1 || $after === 10 || $after === 32 || ($after >= 0 && $after < 0x80 && Text::isPunct(chr($after))),
+            Atom::CLOSE => $c->inBracket,
             // C2-W-098
             '|' => $c->inCell,
             Marks::RBRACE => false,
-            '-' => $this->hyphen($value, $i, $c, $next),
-            '.' => $this->dot($value, $i, $c),
+            Atom::HYPHEN => $this->hyphen($value, $i, $c, $next),
+            Atom::DOT => $this->dot($value, $i, $c),
             default => $this->sigil($value, $i, $prev, $after, $next, $c),
         };
     }
@@ -175,19 +176,20 @@ trait TextContextRules2
                 $node = $k;
                 $bareToNode = true;
                 $holder = Text::holderAt($sealed, $k, $holder);
-            } elseif ($ch === ']') {
+            } elseif ($ch === Atom::CLOSE) {
                 $open[] = $k;
                 $first = $k;
                 $bareToNode = false;
                 Text::recordCloser($closerCounts, $labelSizes, $k, $nonspace, $spaceRuns);
-            } elseif ($ch === '[' && Text::caseFiveOpener($flat, $k, $open, $bareToNode, $node, $caseFive, $labels)) {
+            } elseif ($ch === Atom::OPEN && Text::caseFiveOpener($flat, $k, $open, $bareToNode, $node, $caseFive, $labels)) {
                 $out[$k] = true;
                 $this->caseFive = true;
-            } elseif ($ch === '[') {
+            } elseif ($ch === Atom::OPEN) {
                 // C2-I-076: a footnote label ends at the first closing bracket.
                 $pair = $open === [] ? PHP_INT_MAX : $open[count($open) - 1];
                 // C2-I-087: a caret of the text, or the caret an inline footnote glued behind starts with.
-                $caret = ($flat[$k + 1] ?? '') === '^' || (($flat[$k + 1] ?? '') === "\0" && ($nodeFirst[$k + 1] ?? -1) === 0x5E);
+                $caret = ($flat[$k + 1] ?? '') === Atom::CARET || (($flat[$k + 1] ?? '') === "\0"
+                    && ($nodeFirst[$k + 1] ?? -1) === Atom::CARET_CODE);
                 $close = $caret ? $first : $pair;
                 // A footnote label ends at the first `]` written, a node's own closing bracket too.
                 $size = Text::foldedSize($flat, $k, $close, $nonspace, $spaceRuns, $closerCounts);
@@ -243,7 +245,7 @@ trait TextContextRules2
         if ($node < $close || ($tail !== '' && str_contains("([{\0", $tail))) {
             return $this->undecided();
         }
-        if (($flat[$at + 1] ?? '') === '^' || ($at > 0 && $flat[$at - 1] === '^')) {
+        if (($flat[$at + 1] ?? '') === Atom::CARET || ($at > 0 && $flat[$at - 1] === Atom::CARET)) {
             return $this->undecided();
         }
 
@@ -412,7 +414,7 @@ trait TextContextRules2
         if (isset(Tables::BARE_DELIMITERS[$next]) && Text::lastCloser($closerProbe, $next) < 3) {
             return false;
         }
-        if ($next === '' || str_contains(self::MARKS . '{}', $next)) {
+        if ($next === '' || str_contains(self::MARKS . Marks::LBRACE . Marks::RBRACE, $next)) {
             return true;
         }
 
@@ -502,15 +504,16 @@ trait TextContextRules2
     private function sigil(string $value, int $i, int $prev, int $after, int $next, Context $c): bool
     {
         return match ($value[$i]) {
-            '@', '#' => !Text::isLetterOrNumber($prev) && Text::sigilName($value, $i, $c, $next),
-            ':' => !Text::isLetterOrNumber($prev) && $this->colonOpens($value, $i, $prev, $c, $next),
-            '<' => $after === 0x3D && !$this->comparisonAlone($value, $i, $prev, $next, $c)
+            Atom::MENTION, Atom::TAG => !Text::isLetterOrNumber($prev) && Text::sigilName($value, $i, $c, $next),
+            Atom::COLON => !Text::isLetterOrNumber($prev) && $this->colonOpens($value, $i, $prev, $c, $next),
+            Atom::ANGLE => $after === Atom::EQUALS_CODE && !$this->comparisonAlone($value, $i, $prev, $next, $c)
                 ? false : Text::angle($value, $i, $after, $next, $c),
-            '>', '!' => $after === 0x3D && $this->comparisonAlone($value, $i, $prev, $next, $c),
-            '=' => Text::ahead($value, $i + 1, 2, $c, $next) === '=>'
+            Atom::ARROW_RIGHT, Tables::SMART_SOURCES['not_equal'][0] => $after === Atom::EQUALS_CODE
+                && $this->comparisonAlone($value, $i, $prev, $next, $c),
+            Atom::EQUALS => Text::ahead($value, $i + 1, 2, $c, $next) === Atom::EQUALS . Atom::ARROW_RIGHT
                 && !$this->overlongEquals($value, $i),
-            '+' => $after === 0x2D && $this->plusMinus($value, $i, $c, $next),
-            '(' => strtolower(Text::ahead($value, $i, 4, $c, $next)) === '(tm)',
+            Atom::PLUS => $after === Atom::HYPHEN_CODE && $this->plusMinus($value, $i, $c, $next),
+            '(' => strtolower(Text::ahead($value, $i, 4, $c, $next)) === Tables::SMART_SOURCES['trademark'],
             // C2-I-023
             '%' => !$c->inLineBlock && $after === 0x25
                 && ($prev === -1 || $prev === 10 || Chars::isSpace($prev) || ($i === 0 && $c->lineStart)),
@@ -528,19 +531,20 @@ trait TextContextRules2
             $after = -1;
         }
 
-        return ($prev < 0 || $prev >= 128 || !str_contains('<>=!', chr($prev)))
-            && ($after < 0 || $after >= 128 || !str_contains('<>=!', chr($after)));
+        return ($prev < 0 || $prev >= 128 || !str_contains(Atom::COMPARISON_CHARS, chr($prev)))
+            && ($after < 0 || $after >= 128 || !str_contains(Atom::COMPARISON_CHARS, chr($after)));
     }
 
     private function overlongEquals(string $value, int $i): bool
     {
         $start = $i;
-        while ($start > 0 && $value[$start - 1] === '=') {
+        while ($start > 0 && $value[$start - 1] === Atom::EQUALS) {
             $start--;
         }
-        $end = $i + strspn($value, '=', $i);
+        $end = $i + strspn($value, Atom::EQUALS, $i);
 
-        return $end - $start > 3 && (($start > 0 && $value[$start - 1] === '<') || ($value[$end] ?? '') === '>');
+        return $end - $start > Atom::ARROW_MAX && (($start > 0 && $value[$start - 1] === Atom::ARROW_LEFT)
+            || ($value[$end] ?? '') === Atom::ARROW_RIGHT);
     }
 
     /**

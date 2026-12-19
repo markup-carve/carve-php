@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Content;
 use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\InlineContext;
@@ -60,7 +61,7 @@ final class AltSource
      */
     private static function mayMisread(string $alt): bool
     {
-        return strpbrk($alt, '[]') !== false && preg_match('/[\^(<`{]|\]\[/', $alt) === 1;
+        return strpbrk($alt, Atom::OPEN . Atom::CLOSE) !== false && preg_match('/[\^(<`{]|\]\[/', $alt) === 1;
     }
 
     /**
@@ -195,9 +196,9 @@ final class AltSource
         $length = strlen($alt);
         $p = $at + 1;
         for (; $p < $length && !in_array($alt[$p], [' ', "\t", "\n"], true); $p++) {
-            if ($alt[$p] === '(') {
+            if ($alt[$p] === Atom::TAIL) {
                 $level++;
-            } elseif ($alt[$p] === ')' && $level-- === 0) {
+            } elseif ($alt[$p] === Atom::TAIL_END && $level-- === 0) {
                 return $p + 1;
             }
         }
@@ -226,6 +227,6 @@ final class AltSource
         $q++;
         $q += strspn($alt, ' ', $q);
 
-        return ($alt[$q] ?? '') === ')' ? $q + 1 : -1;
+        return ($alt[$q] ?? '') === Atom::TAIL_END ? $q + 1 : -1;
     }
 }

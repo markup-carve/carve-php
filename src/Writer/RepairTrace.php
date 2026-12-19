@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
+
 /**
  * Source positions of the text characters and inline nodes in a bare writer candidate.
  * The temporary markers are removed before the candidate is read back.
@@ -122,7 +124,7 @@ final class RepairTrace
             // C2-W-097: a literal backslash is written as two before ASCII punctuation, a space or a line end, also where
             // the next character is another node's; that is its spelling, not an escape of the rounds. An asked escape
             // of the backslash is that second backslash (carve-js `doubleLastBackslash`).
-            if ($char === '\\' && !$asked && self::doubled($value, $at, $bodyLength, $next)) {
+            if ($char === Atom::ESCAPE && !$asked && self::doubled($value, $at, $bodyLength, $next)) {
                 $out .= '\\';
                 $escaped[$at] = true;
             }
@@ -257,11 +259,11 @@ final class RepairTrace
         if ($char === $next) {
             return [$pending . $char, 1, 1, ''];
         }
-        if ($next === '\\') {
+        if ($next === Atom::ESCAPE) {
             return ['\\', 0, 1, $pending];
         }
 
-        return $char === '\\' && $pending === '' ? ['', 1, 0, ''] : null;
+        return $char === Atom::ESCAPE && $pending === '' ? ['', 1, 0, ''] : null;
     }
 
     /**
@@ -269,7 +271,7 @@ final class RepairTrace
      */
     private static function settled(string $source, int $j, string $pending, string $rest): bool
     {
-        return $j === strlen($source) && $pending === '' && trim($rest, '\\') === '';
+        return $j === strlen($source) && $pending === '' && trim($rest, Atom::ESCAPE) === '';
     }
 
     /**

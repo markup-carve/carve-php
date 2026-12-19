@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * @internal
@@ -101,7 +102,7 @@ trait BlocksRules4
                 }
                 $title .= $read->value($part);
             }
-            if (str_contains($title, '`')) {
+            if (str_contains($title, Atom::TICK)) {
                 $this->w->lose($path, 'code_block', 'title');
                 $title = null;
             }
@@ -169,7 +170,7 @@ trait BlocksRules4
         if ($label === null) {
             return $out;
         }
-        if (str_contains($label, ']') || str_contains($label, "\n")) {
+        if (str_contains($label, Atom::CLOSE) || str_contains($label, "\n")) {
             $this->w->lose($path, $type, 'groupLabel');
 
             return $out;
@@ -309,7 +310,7 @@ trait BlocksRules4
         $written = '';
         $n = strlen($href);
         for ($i = 0; $i < $n; $i++) {
-            if ($href[$i] === '\\' && $i + 1 < $n && str_contains('()\\', $href[$i + 1])) {
+            if ($href[$i] === Atom::ESCAPE && $i + 1 < $n && str_contains(Atom::TAIL . Atom::TAIL_END . Atom::ESCAPE, $href[$i + 1])) {
                 $written .= '\\';
             }
             $written .= $href[$i];
@@ -323,7 +324,7 @@ trait BlocksRules4
         $sep = $written === '' && $title === '' ? '' : ' ';
         $key = $read->string($node, 'key') ?? '';
         // C2-I-078: a label that starts with a caret opens a footnote definition; the space folds away.
-        $label = (str_starts_with($key, '^') ? ' ' : '') . Inline::definitionLabel($key);
+        $label = (str_starts_with($key, Atom::CARET) ? ' ' : '') . Inline::definitionLabel($key);
         $line = '[' . $label . ']:' . $sep . $written . $title;
         $plain = preg_match(self::PLAIN_KEY, $key) === 1
             && preg_match('~^[A-Za-z0-9/._:?#@!$&+,;=-]+$~', $href) === 1

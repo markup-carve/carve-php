@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -265,7 +266,7 @@ trait RepairPlannerRules3
                     continue;
                 }
                 $value = self::leafValue($this->nodeRead, $this->tree, $text) ?? '';
-                for ($at = strpos($value, '['); $at !== false; $at = strpos($value, '[', $at + 1)) {
+                for ($at = strpos($value, Atom::OPEN); $at !== false; $at = strpos($value, Atom::OPEN, $at + 1)) {
                     if (!isset($this->escapes[$text][$at])) {
                         return true;
                     }
@@ -321,7 +322,7 @@ trait RepairPlannerRules3
         foreach ($placed as $path => $offsets) {
             $value = self::leafValue($this->nodeRead, $this->tree, $path) ?? '';
             foreach ($offsets as $at => $_) {
-                if ($value[$at] === ']' && str_contains('[{(', $value[$at + 1] ?? 'x')) {
+                if ($value[$at] === Atom::CLOSE && str_contains('[{(', $value[$at + 1] ?? 'x')) {
                     return true;
                 }
             }

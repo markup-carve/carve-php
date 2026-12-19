@@ -31,10 +31,10 @@ final readonly class WriterSyntaxRow
         return $value;
     }
 
-    public function named(string $field, string $name): self
+    public function named(string $field, string $name, string $key = 'name'): self
     {
         foreach ($this->rows($field) as $row) {
-            if ($row->text('name') === $name) {
+            if (($row->data->{$key} ?? null) === $name) {
                 return $row;
             }
         }

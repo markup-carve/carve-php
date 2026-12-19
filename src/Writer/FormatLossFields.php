@@ -19,6 +19,7 @@ use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Diagnostics\ByteRange;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * C2-W-138: locate the authored field inside its positioned owner, before canonicalization changes its bytes.
@@ -39,7 +40,7 @@ final readonly class FormatLossFields
     {
         $at = $range->startOffset;
         $end = $range->endOffset;
-        while ($at < $end && $this->source[$at] !== '[') {
+        while ($at < $end && $this->source[$at] !== Atom::OPEN) {
             $at += strcspn($this->source, "\n", $at, $end - $at) + 1;
         }
         $close = LineShapes::labelEnd($this->source, $at + 1, $end);
@@ -173,16 +174,16 @@ final readonly class FormatLossFields
             $end -= (int)($raw[$end - 1] === ' ');
         } else {
             $prefix = strspn($raw, '!$');
-            $width = strspn($raw, '`', $prefix);
+            $width = strspn($raw, Atom::TICK, $prefix);
             $start = $prefix + $width;
             $end = $this->closingTicks($raw, $start, $width);
             if ($end === null) {
                 return null;
             }
-            if (str_starts_with($value, '`') && ($raw[$start] ?? '') === ' ') {
+            if (str_starts_with($value, Atom::TICK) && ($raw[$start] ?? '') === ' ') {
                 $start++;
             }
-            if (str_ends_with($value, '`') && $raw[$end - 1] === ' ') {
+            if (str_ends_with($value, Atom::TICK) && $raw[$end - 1] === ' ') {
                 $end--;
             }
         }
@@ -192,8 +193,8 @@ final readonly class FormatLossFields
 
     private function closingTicks(string $raw, int $from, int $width): ?int
     {
-        while (($at = strpos($raw, '`', $from)) !== false) {
-            $length = strspn($raw, '`', $at);
+        while (($at = strpos($raw, Atom::TICK, $from)) !== false) {
+            $length = strspn($raw, Atom::TICK, $at);
             if ($length === $width) {
                 return $at;
             }

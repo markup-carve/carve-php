@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
+
 /**
  * The scan of text-note openers across the inline children of one node (carve-js `TextNoteScan`): the bracket depth
  * of the open note, its `]` at depth one, and whether the last text ended in a caret.
@@ -36,24 +38,24 @@ final class TextNoteScan
     {
         $value = $text->value ?? '';
         $at = 0;
-        if ($stageB && $this->caret && ($value[0] ?? '') === '[') {
+        if ($stageB && $this->caret && ($value[0] ?? '') === Atom::OPEN) {
             $this->depth = 1;
             $this->closers = [];
             $at = 1;
         }
-        $this->caret = $stageB && str_ends_with($value, '^');
+        $this->caret = $stageB && str_ends_with($value, Atom::CARET);
         for ($n = strlen($value); $at < $n; $at++) {
-            if (($this->depth === 0 || ($stageB && $this->closers !== [])) && substr($value, $at, 2) === '^[') {
+            if (($this->depth === 0 || ($stageB && $this->closers !== [])) && substr($value, $at, 2) === Atom::NOTE) {
                 $this->depth = 1;
                 if (!$stageB) {
                     $this->closers = [];
                 }
                 $at++;
-            } elseif ($this->depth > 0 && $value[$at] === '[') {
+            } elseif ($this->depth > 0 && $value[$at] === Atom::OPEN) {
                 $this->depth++;
-            } elseif ($this->depth === 1 && $value[$at] === ']') {
+            } elseif ($this->depth === 1 && $value[$at] === Atom::CLOSE) {
                 $this->closers[] = new Escape($text, $at);
-            } elseif ($this->depth > 1 && $value[$at] === ']') {
+            } elseif ($this->depth > 1 && $value[$at] === Atom::CLOSE) {
                 $this->depth--;
             }
         }

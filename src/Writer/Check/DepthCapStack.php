@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -121,10 +122,13 @@ final class DepthCapStack
             if (isset($escaped[$at])) {
                 continue;
             }
-            if ($char === '[' || ($char === Marks::LBRACE && $at + 1 < $length && str_contains(self::BRACED_MARKS, $value[$at + 1]))) {
+            if (
+                $char === Atom::OPEN || ($char === Marks::LBRACE && $at + 1 < $length
+                && str_contains(self::BRACED_MARKS, $value[$at + 1]))
+            ) {
                 $this->open[] = new Escape($text, $at);
-            } elseif ($char === ']' || ($char === Marks::RBRACE && $at > 0 && str_contains(self::BRACED_MARKS, $value[$at - 1]))) {
-                $this->closeLast($char === ']' ? '[' : $value[$at - 1]);
+            } elseif ($char === Atom::CLOSE || ($char === Marks::RBRACE && $at > 0 && str_contains(self::BRACED_MARKS, $value[$at - 1]))) {
+                $this->closeLast($char === Atom::CLOSE ? Atom::OPEN : $value[$at - 1]);
             } elseif (
                 isset(Tables::BARE_DELIMITERS[$char])
                 && ($at === 0 || $value[$at - 1] !== Marks::LBRACE || isset($escaped[$at - 1]))
@@ -158,9 +162,9 @@ final class DepthCapStack
         for ($k = count($this->open) - 1; $k >= 0; $k--) {
             $opener = $this->open[$k];
             $value = $opener->node->value ?? '';
-            $isBracket = $value[$opener->at] === '[';
+            $isBracket = $value[$opener->at] === Atom::OPEN;
             if (
-                $mark === '[' ? $isBracket : ($bare
+                $mark === Atom::OPEN ? $isBracket : ($bare
                 ? $value[$opener->at] === $mark
                 : $value[$opener->at] === Marks::LBRACE && ($value[$opener->at + 1] ?? '') === $mark)
             ) {

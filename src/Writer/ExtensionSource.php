@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeEquality;
 
@@ -270,7 +271,7 @@ final class ExtensionSource
      */
     private static function withDefinitions(string $text, array $keys): string
     {
-        if ($keys === [] || !str_contains($text, '[')) {
+        if ($keys === [] || !str_contains($text, Atom::OPEN)) {
             return $text;
         }
         preg_match_all('/\[([^\]]+)\]/', $text, $matches);

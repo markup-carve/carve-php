@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -382,7 +383,7 @@ trait InlineRules2
     {
         foreach ($parts[0] as $k => $start) {
             if (
-                $k > 0 && ($out[$start] ?? '') === '`' && $out[$start - 1] === '`'
+                $k > 0 && ($out[$start] ?? '') === Atom::TICK && $out[$start - 1] === Atom::TICK
                 && !self::escapedTick($nodes, $parts[2][$k - 1], $out, $start - 1)
             ) {
                 return $k - 1;
@@ -408,7 +409,7 @@ trait InlineRules2
             return false;
         }
         $run = 0;
-        while ($at - $run > 0 && $out[$at - $run - 1] === '\\') {
+        while ($at - $run > 0 && $out[$at - $run - 1] === Atom::ESCAPE) {
             $run++;
         }
 
@@ -544,8 +545,8 @@ trait InlineRules2
             return null;
         }
         $prefix = match ($type) {
-            NodeType::Math => $this->read->bool($node, 'display') === true ? '$$' : '$',
-            NodeType::LiteralInline => '!',
+            NodeType::Math => $this->read->bool($node, 'display') === true ? Atom::DISPLAY : Atom::MATH,
+            NodeType::LiteralInline => Atom::LITERAL,
             default => '',
         };
         $spelled = $prefix . $this->w->text->codeSpan($value);
@@ -570,7 +571,7 @@ trait InlineRules2
         $textOffset = 0;
         $probe = clone $c;
         $probe->lineStart = false;
-        $probe->last = 0x60;
+        $probe->last = Atom::TICK_CODE;
         $probe->here = -1;
         $probe->writerState = null;
         $probe->hyphensBefore = 0;

@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -61,8 +62,8 @@ trait WriteWrappedLinkTicks
         }
         $mark = substr($before, -1);
         if (
-            $mark === '' || !ctype_punct($mark) || $mark === '\\' || $mark === '`'
-            || !str_starts_with($after, $mark) || !str_contains($after, '`')
+            $mark === '' || !ctype_punct($mark) || $mark === Atom::ESCAPE || $mark === Atom::TICK
+            || !str_starts_with($after, $mark) || !str_contains($after, Atom::TICK)
         ) {
             return null;
         }
@@ -79,7 +80,7 @@ trait WriteWrappedLinkTicks
             if (!$this->nodeRead->is($child, NodeType::Text)) {
                 continue;
             }
-            if (str_contains($this->nodeRead->string($child, 'value') ?? '', '`')) {
+            if (str_contains($this->nodeRead->string($child, 'value') ?? '', Atom::TICK)) {
                 return true;
             }
         }
@@ -140,13 +141,13 @@ trait WriteWrappedLinkTicks
             $last = $inlines === [] ? null : $inlines[array_key_last($inlines)];
             if (
                 !$this->nodeRead->is($last, NodeType::Text)
-                || !str_ends_with($this->nodeRead->string($last, 'value') ?? '', '`')
+                || !str_ends_with($this->nodeRead->string($last, 'value') ?? '', Atom::TICK)
             ) {
                 return null;
             }
             [$start, $end] = $spans[$path];
             $block = substr($authored->source, $start, $end - $start);
-            $at = strrpos($block, '`');
+            $at = strrpos($block, Atom::TICK);
             if ($at === false || $at !== strlen($block) - 1) {
                 return null;
             }
@@ -206,8 +207,8 @@ trait WriteWrappedLinkTicks
         $start = 0;
         $authoredAt = 0;
         $candidateAt = 0;
-        while (($authoredAt = strpos($authored, '`', $authoredAt)) !== false) {
-            $candidateAt = strpos($candidate, '`', $candidateAt);
+        while (($authoredAt = strpos($authored, Atom::TICK, $authoredAt)) !== false) {
+            $candidateAt = strpos($candidate, Atom::TICK, $candidateAt);
             if ($candidateAt === false) {
                 return null;
             }
@@ -219,7 +220,7 @@ trait WriteWrappedLinkTicks
             $candidateAt++;
         }
 
-        return strpos($candidate, '`', $candidateAt) === false ? $out . substr($authored, $start) : null;
+        return strpos($candidate, Atom::TICK, $candidateAt) === false ? $out . substr($authored, $start) : null;
     }
 
     /**
@@ -228,7 +229,7 @@ trait WriteWrappedLinkTicks
     private function escapedCount(string $text, int $at): int
     {
         $before = $at;
-        while ($before > 0 && $text[$before - 1] === '\\') {
+        while ($before > 0 && $text[$before - 1] === Atom::ESCAPE) {
             $before--;
         }
 

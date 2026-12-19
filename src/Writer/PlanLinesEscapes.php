@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * A cohesive part of the writer line plan.
@@ -74,7 +75,7 @@ trait PlanLinesEscapes
         }
         $shape = $this->lineShape($at);
         if (
-            strlen($shape) < 4 || $shape[0] !== '[' || $shape[2] !== ']'
+            strlen($shape) < 4 || $shape[0] !== Atom::OPEN || $shape[2] !== Atom::CLOSE
             || !str_contains(' xX_/!->?', $shape[1]) || $shape[3] !== ' '
         ) {
             return self::NO_ESCAPE;

@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Heading;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
 
@@ -95,7 +96,7 @@ trait WriteBareSettledGroups
             if (++$braceGroups > 1) {
                 return null;
             }
-            if (strpbrk($group, '[]') !== false || str_contains($group, '{{')) {
+            if (strpbrk($group, Atom::OPEN . Atom::CLOSE) !== false || str_contains($group, '{{')) {
                 return null;
             }
             $written = (new WriteSession())->formatWithDiagnostics($group . "\n", $options);
@@ -222,7 +223,7 @@ trait WriteBareSettledGroups
         }
         $bare = $this->nodeRead->value($inlines[0]);
 
-        return $source === '\\' . $bare && $escapes === ['/children/' . $index . '/children/0' => [0 => true]]
+        return $source === Atom::ESCAPE . $bare && $escapes === ['/children/' . $index . '/children/0' => [0 => true]]
             && LineShapes::div($bare, 0, strlen($bare)) !== null;
     }
 
@@ -336,7 +337,7 @@ trait WriteBareSettledGroups
             if (
                 $within !== null && $within[1] === $range[1]
                 && substr($source, $within[2], $within[3] - $within[2]) === $form
-                && (!$standIn || !str_contains($form, '\\'))
+                && (!$standIn || !str_contains($form, Atom::ESCAPE))
                 && $this->settlesBare($children, $range, $form, $paired)
             ) {
                 $candidates[] = $within;

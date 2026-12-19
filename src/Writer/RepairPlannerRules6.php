@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Json\TreeEquality;
 
 /**
@@ -506,7 +507,7 @@ trait RepairPlannerRules6
         }
         [$path, $value] = $last;
         $openers = [];
-        for ($at = strpos($value, '^['); $at !== false; $at = strpos($value, '^[', $at + 2)) {
+        for ($at = strpos($value, Atom::NOTE); $at !== false; $at = strpos($value, Atom::NOTE, $at + 2)) {
             if (!isset($escapes[$path][$at + 1])) {
                 $openers[] = [$path, $at + 1];
             }
@@ -545,9 +546,9 @@ trait RepairPlannerRules6
             $value = $this->nodeRead->is($child, NodeType::Text) ? $this->nodeRead->string($child, 'value') : null;
             if ($value !== null) {
                 for ($at = 0, $length = strlen($value); $at < $length; $at++) {
-                    if ($value[$at] === '[') {
+                    if ($value[$at] === Atom::OPEN) {
                         $open[] = [$atPath, $at];
-                    } elseif ($value[$at] === ']' && $open !== []) {
+                    } elseif ($value[$at] === Atom::CLOSE && $open !== []) {
                         array_pop($open);
                     }
                 }

@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * The escapes of a text node (C2-W-088 to C2-W-099), decided from the contexts of `data/escape-contexts.json` before the
@@ -150,14 +151,14 @@ class Text
      *
      * @var string
      */
-    protected const RUN_CHARACTERS = '!+-.<=>()';
+    protected const RUN_CHARACTERS = Atom::RUN_CHARS;
 
     /**
      * C2-I-092: the characters of a name and the dots that join its runs.
      *
      * @var string
      */
-    protected const NAME = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.';
+    protected const NAME = Tables::SIGIL_MENTION_CHARS . Atom::JOINER;
 
     /**
      * Characters that take a backslash wherever they stand in text: a backtick run and the two quotes smart typography
@@ -165,7 +166,7 @@ class Text
      *
      * @var string
      */
-    protected const ALWAYS = '`"\'';
+    protected const ALWAYS = Atom::TICK . Atom::QUOTES;
 
     /**
      * The inline nodes written between backticks.
@@ -203,5 +204,5 @@ class Text
     /**
      * @var string
      */
-    public const DECIDED = '!"#$%\'(*+-./:<=>@[\\]^`{|}';
+    public const DECIDED = Atom::DECIDED;
 }

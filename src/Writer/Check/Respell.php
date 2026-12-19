@@ -9,6 +9,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * The respelling of a node that did not read back (C2-W-088, C2-W-125), a port of carve-js write-check.ts:
@@ -241,7 +242,7 @@ final class Respell
     private static function stopsCodeSpan(string $step, Escape $escape): bool
     {
         return in_array($step, ['escapeAcrossCloser', 'contentConstruct', 'escapeInside'], true)
-            && (($escape->node->value ?? '')[$escape->at] ?? '') === '`';
+            && (($escape->node->value ?? '')[$escape->at] ?? '') === Atom::TICK;
     }
 
     private function braceAtContentEnd(Node $node): bool
@@ -324,7 +325,8 @@ final class Respell
         }
         $first = $e->children()[0] ?? null;
 
-        return $first?->kind === NodeType::Text && str_starts_with($first->value ?? '', '^') && !$this->c->compare()->isEscaped($first, 0)
+        return $first?->kind === NodeType::Text && str_starts_with($first->value ?? '', Atom::CARET)
+            && !$this->c->compare()->isEscaped($first, 0)
             && $this->c->compare()->escapeAt($first, 0);
     }
 
@@ -335,7 +337,7 @@ final class Respell
     {
         $form = $link->string('refForm');
 
-        return ($form === 'collapsed' || $form === 'shortcut') && str_starts_with($link->string('key') ?? '', '^');
+        return ($form === 'collapsed' || $form === 'shortcut') && str_starts_with($link->string('key') ?? '', Atom::CARET);
     }
 
     /**
@@ -375,7 +377,7 @@ final class Respell
                 continue;
             }
             $value = $text->value ?? '';
-            for ($at = strpos($value, '^['); $at !== false; $at = strpos($value, '^[', $at + 1)) {
+            for ($at = strpos($value, Atom::NOTE); $at !== false; $at = strpos($value, Atom::NOTE, $at + 1)) {
                 if (!$this->c->compare()->isEscaped($text, $at) && !$this->c->compare()->isEscaped($text, $at + 1)) {
                     $asked = $this->c->compare()->escapeAt($text, $at + 1) || $asked;
                 }
@@ -435,10 +437,10 @@ final class Respell
             $value = $text->value ?? '';
             for ($at = 0, $length = strlen($value); $at < $length; $at++) {
                 $char = $value[$at];
-                if (($char !== '[' && $char !== ']') || $this->c->compare()->isEscaped($text, $at)) {
+                if (($char !== Atom::OPEN && $char !== Atom::CLOSE) || $this->c->compare()->isEscaped($text, $at)) {
                     continue;
                 }
-                if ($char === '[') {
+                if ($char === Atom::OPEN) {
                     $open[] = [$text, $at];
                 } else {
                     array_pop($open);
@@ -460,7 +462,7 @@ final class Respell
         if ($owner === null || $mark === null || !$e->hasChildren()) {
             return false;
         }
-        if ($mark === ']' && isset(Compare::BRACKETED[$owner->type])) {
+        if ($mark === Atom::CLOSE && isset(Compare::BRACKETED[$owner->type])) {
             return false;
         }
         // C2-W-069, C2-W-093: a paired owner whose delimiter pairs in the content takes the braced form, as in `closedEarly`.
@@ -475,7 +477,7 @@ final class Respell
         }
 
         return $this->c->compare()->escapeCloser($e->children(), 0, 0, $mark)
-            || ($mark === ']' && $this->c->compare()->escapeMark($e->children(), 0, 0, '['));
+            || ($mark === Atom::CLOSE && $this->c->compare()->escapeMark($e->children(), 0, 0, Atom::OPEN));
     }
 
     /**
@@ -544,7 +546,7 @@ final class Respell
     {
         $e = $es[$i];
         $w = $this->c->w;
-        if ($e->kind !== NodeType::InlineExtension || !str_starts_with($w->spell->inlines($w, [$e], $this->c->flags), ':')) {
+        if ($e->kind !== NodeType::InlineExtension || !str_starts_with($w->spell->inlines($w, [$e], $this->c->flags), Atom::COLON)) {
             return false;
         }
         $at = $i - 1;
@@ -554,7 +556,7 @@ final class Respell
         $text = $at >= 0 ? Compare::lastText($es[$at]) : null;
         $value = $text === null ? '' : ($text->value ?? '');
 
-        return $text !== null && str_ends_with($value, ':') && $this->c->compare()->escapeAt($text, strlen($value) - 1);
+        return $text !== null && str_ends_with($value, Atom::COLON) && $this->c->compare()->escapeAt($text, strlen($value) - 1);
     }
 
     /**
@@ -562,7 +564,7 @@ final class Respell
      */
     private function escapeNameSigil(?Node $text, Node $e): bool
     {
-        if ($text === null || !str_starts_with($this->c->w->spell->inlines($this->c->w, [$e], $this->c->flags), '[')) {
+        if ($text === null || !str_starts_with($this->c->w->spell->inlines($this->c->w, [$e], $this->c->flags), Atom::OPEN)) {
             return false;
         }
         $value = $text->value ?? '';
@@ -570,7 +572,7 @@ final class Respell
             return false;
         }
         $start = strlen($value);
-        while ($start > 0 && Smart::isExtensionNameChar($value[$start - 1])) {
+        while ($start > 0 && str_contains(Tables::SIGIL_INLINE_EXTENSION_REST, $value[$start - 1])) {
             $start--;
         }
         // C2-I-094: the name starts with a letter or `_`.
@@ -579,8 +581,8 @@ final class Respell
             $start++;
         }
 
-        return $start < strlen($value) && $start > 0 && $value[$start - 1] === ':'
-            && ($start < 2 || $value[$start - 2] !== ':') && $this->c->compare()->escapeAt($text, $start - 1);
+        return $start < strlen($value) && $start > 0 && $value[$start - 1] === Atom::COLON
+            && ($start < 2 || $value[$start - 2] !== Atom::COLON) && $this->c->compare()->escapeAt($text, $start - 1);
     }
 
     /**
@@ -591,7 +593,7 @@ final class Respell
         $mark = Compare::CLOSING_MARKS[$e->type] ?? null;
         $first = $e->children()[0] ?? null;
 
-        return $mark !== null && $mark !== ']' && $first?->kind === NodeType::Text && str_starts_with($first->value ?? '', $mark)
+        return $mark !== null && $mark !== Atom::CLOSE && $first?->kind === NodeType::Text && str_starts_with($first->value ?? '', $mark)
             && $this->c->compare()->escapeAt($first, 0);
     }
 

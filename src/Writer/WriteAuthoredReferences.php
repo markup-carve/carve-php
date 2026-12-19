@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Json\TreeEquality;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
@@ -760,7 +761,7 @@ trait WriteAuthoredReferences
         $treePrint = $this->trimmedPrint($tree, $layout, $options);
         // Like carve-js's all-reference trial, keep the direct verbatim write where it reads back. A tree-form escape
         // records a round's canonical choice, which a new bare write could drop even if both forms read back.
-        if (!str_contains($source, '\\')) {
+        if (!str_contains($source, Atom::ESCAPE)) {
             $direct = $this->bareSource($tree, $layout, $options, []);
             if ($this->readsBack($direct, $treePrint, $options)) {
                 return new WriteResult($direct, []);

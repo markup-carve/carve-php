@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockOutline;
 use MarkupCarve\Carve\Block\OutlineSink;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * C2-W-161: the writer spells no plus form. A text `+` its lines leave where a plus attaches takes the backslash
@@ -306,7 +307,7 @@ final class PlusFree
         }
         $eol = strpos($source, "\n", $at);
         $line = substr($source, $at, ($eol === false ? strlen($source) : $eol) - $at);
-        if (!ctype_punct($c) || ($c === '\\' && ctype_punct($next)) || ($c === '-' && $next === '\\')) {
+        if (!ctype_punct($c) || ($c === Atom::ESCAPE && ctype_punct($next)) || ($c === '-' && $next === Atom::ESCAPE)) {
             return -1;
         }
         if ($c === '|' && !str_contains(substr($line, 1), '|')) {

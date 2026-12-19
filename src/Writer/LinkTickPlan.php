@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * Chooses tick repairs around a source-backed link.
@@ -98,7 +99,7 @@ final class LinkTickPlan
     {
         $first = $this->read->childList($link)[0] ?? null;
 
-        return $first instanceof ReadonlyText ? strspn($this->read->value($first), '`') : 0;
+        return $first instanceof ReadonlyText ? strspn($this->read->value($first), Atom::TICK) : 0;
     }
 
     /**
@@ -113,7 +114,7 @@ final class LinkTickPlan
             if ($node instanceof Link) {
                 return false;
             }
-            if ($node instanceof ReadonlyText && str_contains($this->read->value($node), '`')) {
+            if ($node instanceof ReadonlyText && str_contains($this->read->value($node), Atom::TICK)) {
                 return true;
             }
         }

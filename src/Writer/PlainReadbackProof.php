@@ -29,6 +29,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\ListNodeMarkerBullet;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use ReflectionClass;
 use ReflectionProperty;
 
@@ -257,7 +258,8 @@ final class PlainReadbackProof
         ) {
             $label = $this->inlines($node->children);
 
-            return $label === null || trim($label) !== $label ? null : '[' . $label . '](' . $node->href . ')';
+            return $label === null || trim($label) !== $label ? null : Atom::OPEN
+                . $label . Atom::CLOSE . Atom::TAIL . $node->href . Atom::TAIL_END;
         }
 
         return null;

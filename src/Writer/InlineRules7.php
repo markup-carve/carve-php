@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
@@ -65,7 +66,7 @@ trait InlineRules7
         $walk = ['followed' => [], 'last' => null];
         $this->pairWalk($nodes, $path, $open, $nested, $paired, $labels, $notes, $deepest, $walk);
         foreach ($walk['followed'] as [$key, $offset, $close, $value]) {
-            $literal = $value[$close + 1] === '['
+            $literal = $value[$close + 1] === Atom::OPEN
                 ? self::blankLabel($value, $close + 2, $key === $walk['last'])
                 : !$braces;
             if ($literal) {
@@ -228,12 +229,13 @@ trait InlineRules7
         array &$walk,
     ): void {
         // Only brackets act; the text between them is skipped whole.
-        for ($i = strcspn($value, '[]'), $n = strlen($value); $i < $n; $i += 1 + strcspn($value, '[]', $i + 1)) {
-            if ($value[$i] === '[') {
+        $brackets = Atom::OPEN . Atom::CLOSE;
+        for ($i = strcspn($value, $brackets), $n = strlen($value); $i < $n; $i += 1 + strcspn($value, $brackets, $i + 1)) {
+            if ($value[$i] === Atom::OPEN) {
                 $open[] = [$key, $i];
                 $nested[] = false;
                 $deepest = max($deepest, count($open));
-            } elseif ($value[$i] === ']' && $open !== []) {
+            } elseif ($value[$i] === Atom::CLOSE && $open !== []) {
                 [$other, $offset] = array_pop($open);
                 $inner = array_pop($nested) === true;
                 if ($nested !== []) {
@@ -263,20 +265,20 @@ trait InlineRules7
      */
     private static function pairForms(string $value, int $open, int $close, array $labels, bool $notes): int
     {
-        if ($notes && (($value[$open + 1] ?? '') === '^' || ($open > 0 && $value[$open - 1] === '^'))) {
+        if ($notes && (($value[$open + 1] ?? '') === Atom::CARET || ($open > 0 && $value[$open - 1] === Atom::CARET))) {
             return self::FORMED_PAIR;
         }
         if ($labels !== [] && isset($labels[Chars::fold(substr($value, $open + 1, $close - $open - 1))])) {
             return self::FORMED_PAIR;
         }
         $next = $value[$close + 1] ?? '';
-        if ($next === '(') {
+        if ($next === Atom::TAIL) {
             return self::FORMED_PAIR;
         }
         // C2-I-072, C2-I-075: a label glued to the pair forms a reference, resolved or not; the `]` that closes it may
         // be written after this text. C2-I-078: a label that starts with a caret or an at-sign is none, and the pair is
         // tested as a shortcut. C2-I-064: a brace glued to the pair may open its attribute block.
-        if ($next === Marks::LBRACE || ($next === '[' && !in_array($value[$close + 2] ?? '', ['^', '@'], true))) {
+        if ($next === Marks::LBRACE || ($next === Atom::OPEN && !in_array($value[$close + 2] ?? '', [Atom::CARET, '@'], true))) {
             return self::FOLLOWED_PAIR;
         }
 
@@ -314,7 +316,7 @@ trait InlineRules7
             $this->noteDepth === 0 && !isset($this->caseEightLinks[$path]) && !isset($this->w->caseEightLinks[$path])
             && !$this->keyIsContent($node)
             && $this->leadsWithCaretText($children)
-            && str_starts_with($this->w->repairTrace?->decode($inner)['source'] ?? $inner, '^')
+            && str_starts_with($this->w->repairTrace?->decode($inner)['source'] ?? $inner, Atom::CARET)
         ) {
             $inner = '\\' . $inner;
         }
@@ -382,16 +384,16 @@ trait InlineRules7
     private static function scanTextNote(string $value, int &$depth, bool &$closers): void
     {
         $n = strlen($value);
-        for ($i = strcspn($value, '^[]'); $i < $n; $i += 1 + strcspn($value, '^[]', $i + 1)) {
-            if ($depth === 0 && $value[$i] === '^' && ($value[$i + 1] ?? '') === '[') {
+        for ($i = strcspn($value, Atom::NOTE . Atom::CLOSE); $i < $n; $i += 1 + strcspn($value, Atom::NOTE . Atom::CLOSE, $i + 1)) {
+            if ($depth === 0 && $value[$i] === Atom::CARET && ($value[$i + 1] ?? '') === Atom::OPEN) {
                 $depth = 1;
                 $closers = false;
                 $i++;
-            } elseif ($depth > 0 && $value[$i] === '[') {
+            } elseif ($depth > 0 && $value[$i] === Atom::OPEN) {
                 $depth++;
-            } elseif ($depth === 1 && $value[$i] === ']') {
+            } elseif ($depth === 1 && $value[$i] === Atom::CLOSE) {
                 $closers = true;
-            } elseif ($depth > 1 && $value[$i] === ']') {
+            } elseif ($depth > 1 && $value[$i] === Atom::CLOSE) {
                 $depth--;
             }
         }
@@ -408,7 +410,7 @@ trait InlineRules7
         $only = count($children) === 1 ? $children[0] : null;
 
         return $node instanceof Link && $only instanceof ReadonlyText
-            && $this->read->string($only, 'value') === '^';
+            && $this->read->string($only, 'value') === Atom::CARET;
     }
 
     /**
@@ -464,7 +466,7 @@ trait InlineRules7
         $key = $this->read->string($node, 'key');
 
         return in_array($this->read->string($node, 'refForm'), ['collapsed', 'shortcut'], true) && $key !== null
-            && str_starts_with($key, '^');
+            && str_starts_with($key, Atom::CARET);
     }
 
     /**
@@ -540,7 +542,7 @@ trait InlineRules7
                 continue;
             }
             // A backslash the writer left bare before a letter takes one where the key holds an escaped backslash.
-            $escape = ($key[$k] ?? '') === '\\' && ($key[$k + 1] ?? '') === $ch && Text::isPunct($ch);
+            $escape = ($key[$k] ?? '') === Atom::ESCAPE && ($key[$k + 1] ?? '') === $ch && Text::isPunct($ch);
             if (!$escape && ($key[$k] ?? '') !== $ch) {
                 return null;
             }
@@ -566,14 +568,14 @@ trait InlineRules7
     private static function escapePair(string $content, int $at, string $key, int $k): ?string
     {
         $next = $content[$at + 1] ?? '';
-        if ($content[$at] !== '\\' || $next === '') {
+        if ($content[$at] !== Atom::ESCAPE || $next === '') {
             return null;
         }
-        if (substr($key, $k, 2) === '\\' . $next) {
+        if (substr($key, $k, 2) === Atom::ESCAPE . $next) {
             return '\\' . $next;
         }
 
-        return $next !== '\\' && ($key[$k] ?? '') === $next && Text::isPunct($next) ? $next : null;
+        return $next !== Atom::ESCAPE && ($key[$k] ?? '') === $next && Text::isPunct($next) ? $next : null;
     }
 
     /**

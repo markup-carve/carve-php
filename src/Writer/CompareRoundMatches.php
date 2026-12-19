@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Check\Compare;
 
 /**
@@ -97,7 +98,7 @@ trait CompareRoundMatches
         // C2-W-125, case one: the content's last brace reads with the owner's closing mark as a braced opener, so the
         // owner reads on; that repairs the tree's own node and gives no kind (C2-W-088).
         $mark = self::closer($owner);
-        if ($mark === '' || $mark === ']' || $at !== strlen($value) - 1 || $value[$at] !== Marks::LBRACE) {
+        if ($mark === '' || $mark === Atom::CLOSE || $at !== strlen($value) - 1 || $value[$at] !== Marks::LBRACE) {
             $this->constructOpener($value, $other, $path, $at);
         } elseif (isset($this->asks[$path][$at])) {
             $this->cut = true;
@@ -252,12 +253,12 @@ trait CompareRoundMatches
         }
         // C2-W-125, case one: a brace of the content that reads as a braced opener with the mark behind it reads on.
         // The span is the tree's own node (C2-W-088), so the backslash gives no kind, and the parse behind it asks nothing.
-        if ($mark !== '' && $mark !== ']' && $this->askOpeningBrace($node, $path, $mark)) {
+        if ($mark !== '' && $mark !== Atom::CLOSE && $this->askOpeningBrace($node, $path, $mark)) {
             $this->cut = true;
 
             return;
         }
-        if ($mark !== '' && ($this->askMark($node, $path, $mark) || ($mark === ']' && $this->askMark($node, $path, '[')))) {
+        if ($mark !== '' && ($this->askMark($node, $path, $mark) || ($mark === Atom::CLOSE && $this->askMark($node, $path, Atom::OPEN)))) {
             return;
         }
         $last = $this->lastText($node, $path);
@@ -382,7 +383,7 @@ trait CompareRoundMatches
      */
     private static function doubled(string $value, int $at): bool
     {
-        if ($value[$at] !== '\\') {
+        if ($value[$at] !== Atom::ESCAPE) {
             return false;
         }
         $next = $value[$at + 1] ?? '';
@@ -436,7 +437,7 @@ trait CompareRoundMatches
         $cell = null;
         while ($bytes > 0 && $at < $length) {
             $char = $value[$at];
-            $always = $char === '\\'
+            $always = $char === Atom::ESCAPE
                 ? $at + 1 < $length && ($value[$at + 1] === ' ' || $value[$at + 1] === "\n" || Text::isPunct($value[$at + 1]))
                 : $char === '|' && ($cell ??= $this->inCell($path));
             $bytes -= 1 + (isset($this->escapes[$path][$at]) || $always ? 1 : 0);

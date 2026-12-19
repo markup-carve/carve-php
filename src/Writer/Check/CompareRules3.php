@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterTables;
 
 /**
@@ -27,7 +28,7 @@ trait CompareRules3
         $source = $this->c->source;
         $value = $node->value ?? '';
         $run = $at;
-        while (($value[$run] ?? '') === '`') {
+        while (($value[$run] ?? '') === Atom::TICK) {
             $run++;
         }
         if ($source === null) {
@@ -39,15 +40,15 @@ trait CompareRules3
             return;
         }
         $from = $index[0][$a->start] ?? strlen($source);
-        $start = strpos($source, '`', min($from, strlen($source)));
+        $start = strpos($source, Atom::TICK, min($from, strlen($source)));
         if ($start === false) {
             return;
         }
         $end = $start + $run - $at;
-        while ($start < $end && ($source[$start] ?? '') === '`') {
+        while ($start < $end && ($source[$start] ?? '') === Atom::TICK) {
             $start++;
         }
-        if ($start !== $end || ($source[$end] ?? '') === '`' || $index[1] >= $end) {
+        if ($start !== $end || ($source[$end] ?? '') === Atom::TICK || $index[1] >= $end) {
             return;
         }
         for ($k = $at + 1; $k < $run; $k++) {
@@ -69,7 +70,7 @@ trait CompareRules3
         }
         $offsets = [];
         foreach ($this->c->chains as [$node, $at, $a]) {
-            if (isset($placed[spl_object_id($node)][$at]) && ($node->value ?? '')[$at] === '`' && $a->start !== null) {
+            if (isset($placed[spl_object_id($node)][$at]) && ($node->value ?? '')[$at] === Atom::TICK && $a->start !== null) {
                 $offsets[] = $a->start;
             }
         }
@@ -78,7 +79,7 @@ trait CompareRules3
             if (!isset($placed[spl_object_id($node)][$at])) {
                 continue;
             }
-            if (($node->value ?? '')[$at] === '`') {
+            if (($node->value ?? '')[$at] === Atom::TICK) {
                 $this->escapeBackticks($node, $at, $a, $index);
             } else {
                 $this->escapeBrackets($node, $at, $a);
@@ -125,7 +126,7 @@ trait CompareRules3
             $node = $nodes[$at];
             if ($node->kind !== NodeType::Text) {
                 // C2-A-175: ruby pair text takes the escapes of a bracket, not those of a paired mark.
-                $content = $mark === '[' || $mark === ']' ? $node->writtenInlines() : $node->children();
+                $content = $mark === Atom::OPEN || $mark === Atom::CLOSE ? $node->writtenInlines() : $node->children();
                 if ($this->escapeMark($content, 0, 0, $mark)) {
                     return true;
                 }
@@ -323,7 +324,7 @@ trait CompareRules3
 
     private function differingCharacter(Node $e, string $other, Cursor $at, int $k): void
     {
-        if (($other[$at->aj + $k] ?? '') !== '\\' || !$this->escapeNoteReference($e, $at->vi + $k)) {
+        if (($other[$at->aj + $k] ?? '') !== Atom::ESCAPE || !$this->escapeNoteReference($e, $at->vi + $k)) {
             $this->c->losses[] = [$e, 'value'];
         }
     }
@@ -337,11 +338,11 @@ trait CompareRules3
         $open = -1;
         for ($at = 0; $at < $to; $at++) {
             $code = $value[$at] ?? '';
-            if ($code === '\\') {
+            if ($code === Atom::ESCAPE) {
                 $at++;
-            } elseif ($code === ']') {
+            } elseif ($code === Atom::CLOSE) {
                 $open = -1;
-            } elseif ($open < 0 && $code === '[' && ($value[$at + 1] ?? '') === '^' && !$this->isEscaped($node, $at)) {
+            } elseif ($open < 0 && $code === Atom::OPEN && ($value[$at + 1] ?? '') === Atom::CARET && !$this->isEscaped($node, $at)) {
                 $open = $at;
             }
         }
@@ -606,7 +607,7 @@ trait CompareRules3
         $spelled = $this->c->w->spell->inlines($this->c->w, [$es[$at->i]], $this->c->flags);
         // An escape in the node is one character of the text, so the two do not compare by length.
         if (
-            $a?->kind !== NodeType::Text || str_contains($spelled, '\\')
+            $a?->kind !== NodeType::Text || str_contains($spelled, Atom::ESCAPE)
             || substr($a->value ?? '', $at->aj, strlen($spelled)) !== $spelled
         ) {
             return false;

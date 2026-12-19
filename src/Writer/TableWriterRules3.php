@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TableBuilder;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * @phpstan-import-type DecodedValue from \MarkupCarve\Carve\Writer\WriteSession
@@ -40,7 +41,7 @@ trait TableWriterRules3
     {
         foreach ($lines as $segments) {
             $line = '|' . implode('|', $segments) . '|';
-            if (str_contains($line, '`') && count(TableBuilder::split($line, 0, strlen($line))['seps'] ?? []) !== count($segments)) {
+            if (str_contains($line, Atom::TICK) && count(TableBuilder::split($line, 0, strlen($line))['seps'] ?? []) !== count($segments)) {
                 return true;
             }
         }
@@ -55,7 +56,7 @@ trait TableWriterRules3
      */
     private function titleTicks(Node $node): bool
     {
-        if (str_contains($this->w->read->string($node, 'tooltip') ?? '', '`')) {
+        if (str_contains($this->w->read->string($node, 'tooltip') ?? '', Atom::TICK)) {
             return true;
         }
         foreach ($this->w->read->childList($node) as $child) {
@@ -106,7 +107,7 @@ trait TableWriterRules3
         foreach ($cells as $at => $char) {
             $next = $this->cellInlines($nodes[$at + 1] ?? null)[0] ?? null;
             $text = $next instanceof ReadonlyText;
-            if (!ctype_alnum($char) && !($char === '`' && $text)) {
+            if (!ctype_alnum($char) && !($char === Atom::TICK && $text)) {
                 return false;
             }
         }
@@ -159,7 +160,7 @@ trait TableWriterRules3
         if ($this->w->read->isAny($node, self::KINDS_CODE_MATH_LITERAL_INLINE_RAW_INLINE)) {
             return true;
         }
-        if (str_contains($this->w->read->value($node), '`')) {
+        if (str_contains($this->w->read->value($node), Atom::TICK)) {
             return true;
         }
         foreach ($this->w->read->childList($node) as $child) {

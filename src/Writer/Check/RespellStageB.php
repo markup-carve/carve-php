@@ -9,6 +9,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * C2-W-125 in the C2-W-088 Stage B candidate: the first applicable of the nine ordered rows places the backslash for a
@@ -261,7 +262,7 @@ trait RespellStageB
     {
         $owner = $this->c->owner;
         $mark = $owner === null ? null : (Compare::CLOSING_MARKS[$owner->type] ?? null);
-        if ($mark === null || $mark === ']' || $root === $owner) {
+        if ($mark === null || $mark === Atom::CLOSE || $root === $owner) {
             return false;
         }
         foreach ($this->textsIn([$root]) as $text) {
@@ -417,7 +418,7 @@ trait RespellStageB
             return $value !== '' && preg_match('/^[\p{L}\p{N}\p{M}_.\-]/u', $value) === 1;
         }
 
-        return isset(['code' => 1, 'literal_inline' => 1, 'math' => 1][$node->type]) && str_starts_with($value, '`');
+        return isset(['code' => 1, 'literal_inline' => 1, 'math' => 1][$node->type]) && str_starts_with($value, Atom::TICK);
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * Internal engine type.
@@ -181,7 +182,7 @@ final class Chain
                 return;
             }
         }
-        if ((($escape->node->value ?? '')[$escape->at] ?? '') !== '[') {
+        if ((($escape->node->value ?? '')[$escape->at] ?? '') !== Atom::OPEN) {
             $this->last = null;
         } elseif ($before === null || $this->last === null) {
             $this->last = $escape;
@@ -448,10 +449,10 @@ final class Chain
             $value = $text->value ?? '';
             for ($i = ($text === $escape->node ? $escape->at : strlen($value)) - 1; $i >= 0; $i--) {
                 $char = $value[$i];
-                if (($char !== '[' && $char !== ']') || isset($escaped[$i])) {
+                if (($char !== Atom::OPEN && $char !== Atom::CLOSE) || isset($escaped[$i])) {
                     continue;
                 }
-                if ($char === ']') {
+                if ($char === Atom::CLOSE) {
                     $depth++;
                 } elseif ($depth > 0) {
                     $depth--;

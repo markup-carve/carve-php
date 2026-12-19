@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use Closure;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -387,7 +388,7 @@ trait RespellCrossings
         if (isset(self::PAIRED_MARKS[$type])) {
             return substr($spelled, strlen($spelled) - intdiv(strlen($spelled) - strlen($content), 2));
         }
-        $start = $type === 'inline_footnote' ? 2 : (strpos($spelled, '[') === false ? 0 : (int)strpos($spelled, '[') + 1);
+        $start = $type === 'inline_footnote' ? 2 : (strpos($spelled, Atom::OPEN) === false ? 0 : (int)strpos($spelled, Atom::OPEN) + 1);
 
         return $start > 0 && substr($spelled, $start, strlen($content)) === $content ? substr($spelled, $start + strlen($content)) : null;
     }
@@ -422,9 +423,9 @@ trait RespellCrossings
             if (str_contains('`<{$:', $char)) {
                 return true;
             }
-            if ($char === '[') {
+            if ($char === Atom::OPEN) {
                 $brackets++;
-            } elseif ($char === ']' && $brackets > 0) {
+            } elseif ($char === Atom::CLOSE && $brackets > 0) {
                 $brackets--;
             }
         }

@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Block\TableBuilder;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * @internal
@@ -342,7 +343,7 @@ trait TextFormatRules5
      */
     protected static function tickBeforeBreak(string $value): ?bool
     {
-        $tick = strpos($value, '`');
+        $tick = strpos($value, Atom::TICK);
         if ($tick === false) {
             return false;
         }
@@ -368,8 +369,8 @@ trait TextFormatRules5
         $format = $this->read->string($node, 'format');
 
         return match ($type) {
-            NodeType::Math => ($this->read->bool($node, 'display') === true ? '$$' : '$'),
-            NodeType::LiteralInline => '!',
+            NodeType::Math => ($this->read->bool($node, 'display') === true ? Atom::DISPLAY : Atom::MATH),
+            NodeType::LiteralInline => Atom::LITERAL,
             default => '',
         } . Inline::codeSpan($code) . ($type === NodeType::RawInline && is_string($format) ? '{=' . $format . '}' : '');
     }
@@ -411,7 +412,7 @@ trait TextFormatRules5
         $len = strlen($line);
 
         return match ($value[0]) {
-            ':', '%', '`' => LineShapes::isFenceLine($line, 0, $len),
+            ':', '%', Atom::TICK => LineShapes::isFenceLine($line, 0, $len),
             '*' => self::starLine($value),
             '{' => $eol && $first && self::braceLine($value, $attaches),
             '|' => !$eol || TableBuilder::split($line, 0, $len) !== null,
@@ -437,7 +438,7 @@ trait TextFormatRules5
             $node = $c->flatNodes[$k] ?? null;
             $display = $type === NodeType::Math
                 && (($node instanceof Math && $node->display)
-                    || str_starts_with($c->flatAtoms[$k] ?? '', '$$'));
+                    || str_starts_with($c->flatAtoms[$k] ?? '', Atom::DISPLAY));
             if (!$display && !in_array($type, self::KINDS_IMAGE_COMMENT_SOFT_BREAK_HARD_BREAK, true)) {
                 return false;
             }

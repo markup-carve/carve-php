@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Layout\Layout;
 
 /**
@@ -20,9 +21,7 @@ use MarkupCarve\Carve\Layout\Layout;
 trait WriteCheckInitialization
 {
     /**
-     * The fields whose values a write does not spell as nodes.
-     *
-     * @var array<string>
+     * @var array<string> Fields whose values a write does not spell as nodes.
      */
     private const NON_NODE_FIELDS = ['attrs', 'metadata', 'data', 'pos', 'segments'];
 
@@ -479,7 +478,7 @@ trait WriteCheckInitialization
             $parsed !== null && $result->diagnostics === [] && !$undecided && !$risk
             && !str_contains($parsed, '\\{') && !str_contains($result->source, '\\{')
             && (
-                ($parsed === $result->source && !str_contains($parsed, '\\') && $this->stablePlainParagraph($tree, $parsed))
+                ($parsed === $result->source && !str_contains($parsed, Atom::ESCAPE) && $this->stablePlainParagraph($tree, $parsed))
                 || $this->onlyLineCaretEscapes($parsed, $result->source)
             )
         ) {
@@ -668,29 +667,29 @@ trait WriteCheckInitialization
      */
     private function hasBracketCapRisk(string $source): bool
     {
-        if (substr_count($source, '[') < Tables::INLINE_DEPTH) {
+        if (substr_count($source, Atom::OPEN) < Tables::INLINE_DEPTH) {
             return false;
         }
         // Inline content ends at a blank line, so the cap needs that many brackets inside one block.
         $blocks = preg_split('/\n[ \t]*\n/', $source) ?: [$source];
-        if (max(array_map(static fn (string $block): int => substr_count($block, '['), $blocks)) < Tables::INLINE_DEPTH) {
+        if (max(array_map(static fn (string $block): int => substr_count($block, Atom::OPEN), $blocks)) < Tables::INLINE_DEPTH) {
             return false;
         }
         $depth = 0;
-        $codeClosers = str_contains($source, '`') ? $this->codeSpanClosers($source) : [];
+        $codeClosers = str_contains($source, Atom::TICK) ? $this->codeSpanClosers($source) : [];
         for ($at = 0, $length = strlen($source); $at < $length;) {
-            $at += strcspn($source, '[]\\`', $at);
+            $at += strcspn($source, Atom::OPEN . Atom::CLOSE . Atom::ESCAPE . Atom::TICK, $at);
             if ($at >= $length) {
                 break;
             }
             $char = $source[$at++];
-            if ($char === '\\') {
+            if ($char === Atom::ESCAPE) {
                 $at++;
 
                 continue;
             }
-            if ($char === '`') {
-                $width = strspn($source, '`', $at - 1);
+            if ($char === Atom::TICK) {
+                $width = strspn($source, Atom::TICK, $at - 1);
                 $at += $width - 1;
                 $close = $codeClosers[$at - $width] ?? null;
                 if ($close !== null && strcspn($source, "\n", $at, $close - $at) < $close - $at) {
@@ -701,14 +700,14 @@ trait WriteCheckInitialization
 
                 continue;
             }
-            if ($char === '[') {
+            if ($char === Atom::OPEN) {
                 if (++$depth >= Tables::INLINE_DEPTH) {
                     return true;
                 }
 
                 continue;
             }
-            if ($char === ']' && $depth > 0) {
+            if ($char === Atom::CLOSE && $depth > 0) {
                 $depth--;
             }
         }
@@ -727,8 +726,8 @@ trait WriteCheckInitialization
         $closers = [];
         foreach (preg_split('/\n[ \t]*\n/', $source, -1, PREG_SPLIT_OFFSET_CAPTURE) ?: [] as [$block, $offset]) {
             $runs = [];
-            for ($at = strpos($block, '`'); $at !== false; $at = strpos($block, '`', $at + $run)) {
-                $run = strspn($block, '`', $at);
+            for ($at = strpos($block, Atom::TICK); $at !== false; $at = strpos($block, Atom::TICK, $at + $run)) {
+                $run = strspn($block, Atom::TICK, $at);
                 $runs[] = [$at, $run];
             }
             $next = [];
@@ -748,7 +747,7 @@ trait WriteCheckInitialization
     {
         if (
             $parsed !== null && $result->diagnostics === []
-            && (str_contains($parsed, '^[') || str_contains($parsed, '[^'))
+            && (str_contains($parsed, Atom::NOTE) || str_contains($parsed, Atom::REFERENCE))
             && !str_contains($parsed, '\\[') && !str_contains($parsed, '\\]')
             && $this->onlyAddedEscapes($parsed, $result->source, '[](!^')
             && substr_count($result->source, '\\^ ') === substr_count($parsed, '\\^ ')
@@ -764,7 +763,7 @@ trait WriteCheckInitialization
      */
     private function hasNoteOpener(?string $parsed): bool
     {
-        return $parsed !== null && (str_contains($parsed, '^[') || str_contains($parsed, '[^'));
+        return $parsed !== null && (str_contains($parsed, Atom::NOTE) || str_contains($parsed, Atom::REFERENCE));
     }
 
     /**

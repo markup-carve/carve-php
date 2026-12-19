@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * @internal
@@ -109,14 +110,14 @@ trait CompareRules5
         }
         $want = $expected->value ?? '';
         $have = $actual->value ?? '';
-        if (!str_contains($want, ']') && str_contains($have, ']')) {
+        if (!str_contains($want, Atom::CLOSE) && str_contains($have, Atom::CLOSE)) {
             if (!$this->repairBracketBeforeComment($es, $at)) {
                 $this->repairBraceBeforeComment($es, $at);
             }
 
             return;
         }
-        if (!str_contains($want, ']') || str_contains($have, ']')) {
+        if (!str_contains($want, Atom::CLOSE) || str_contains($have, Atom::CLOSE)) {
             return;
         }
         $before = $es[$at - 1] ?? null;
@@ -143,13 +144,13 @@ trait CompareRules5
         if ($before?->kind !== NodeType::Text || !str_contains($value, '[{*{*')) {
             return false;
         }
-        $open = strrpos($value, '[');
+        $open = strrpos($value, Atom::OPEN);
         if (str_contains(substr($value, $open === false ? 0 : $open), '{*')) {
             return false;
         }
         $last = strlen($value) - 1;
 
-        return ($value[$last] === ']' || $value[$last] === '^') && $this->escapeAt($before, $last);
+        return ($value[$last] === Atom::CLOSE || $value[$last] === Atom::CARET) && $this->escapeAt($before, $last);
     }
 
     /**
@@ -159,9 +160,9 @@ trait CompareRules5
     {
         $open = [];
         for ($index = 0, $length = strlen($value); $index < $length; $index++) {
-            if ($value[$index] === '[') {
+            if ($value[$index] === Atom::OPEN) {
                 $open[] = $index;
-            } elseif ($value[$index] === ']' && $open !== []) {
+            } elseif ($value[$index] === Atom::CLOSE && $open !== []) {
                 array_pop($open);
             }
         }

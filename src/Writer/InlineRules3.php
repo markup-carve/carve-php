@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
  * @internal
@@ -74,8 +75,8 @@ trait InlineRules3
             return null;
         }
         $prefix = match ($type) {
-            NodeType::Math => $this->read->bool($node, 'display') === true ? '$$' : '$',
-            NodeType::LiteralInline => '!',
+            NodeType::Math => $this->read->bool($node, 'display') === true ? Atom::DISPLAY : Atom::MATH,
+            NodeType::LiteralInline => Atom::LITERAL,
             default => '',
         };
 

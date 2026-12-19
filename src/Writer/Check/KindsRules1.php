@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterTables;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -405,7 +406,7 @@ trait KindsRules1
     {
         $next = $block->leaves[$index + $step] ?? null;
         if ($next !== null && $next->text === null && $next->backslash && $step > 0) {
-            return 0x5C;
+            return Atom::ESCAPE_CODE;
         }
         // C2-I-011: a written no-break space is whitespace for the delimiter before it.
         if ($next !== null && $next->space && $step > 0) {

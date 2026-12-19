@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\UnicodeTables;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
 /**
@@ -40,7 +42,7 @@ final class PlanSigil
 
     private static function nameCharacter(int $code): bool
     {
-        return PlanCharacterClasses::contains($code, PlanCharacterClasses::MENTION);
+        return PlanCharacterClasses::contains($code, Tables::SIGIL_MENTION_CHARS);
     }
 
     private static function asciiLetter(int $code): bool
@@ -50,7 +52,7 @@ final class PlanSigil
 
     private function innerDot(int $at, int $start): bool
     {
-        return $this->code($at) === 46 && $at !== $start && $this->code($at - 1) !== 46
+        return $this->code($at) === Atom::JOINER_CODE && $at !== $start && $this->code($at - 1) !== Atom::JOINER_CODE
             && self::nameCharacter($this->code($at + 1));
     }
 
@@ -59,7 +61,7 @@ final class PlanSigil
         $end = $start;
         while (
             ($this->leaf->kinds[$end] ?? null) === PlanLeaf::TEXT
-            && (self::nameCharacter($this->code($end)) || $this->code($end) === 46)
+            && (self::nameCharacter($this->code($end)) || $this->code($end) === Atom::JOINER_CODE)
         ) {
             $end++;
         }
@@ -89,7 +91,7 @@ final class PlanSigil
         for ($count = count($this->leaf->codes); $end < $count; $end++) {
             $value = $this->leaf->codes[$end];
             if ($this->leaf->kinds[$end] !== PlanLeaf::TEXT) {
-                if (self::nameCharacter($value) || $value === 46) {
+                if (self::nameCharacter($value) || $value === Atom::JOINER_CODE) {
                     return self::UNKNOWN;
                 }
 
@@ -101,17 +103,17 @@ final class PlanSigil
                 break;
             }
         }
-        while ($end > $start && ($this->code($end - 1) === 45 || $this->code($end - 1) === 46)) {
+        while ($end > $start && PlanCharacterClasses::contains($this->code($end - 1), Atom::NAME_TRIM)) {
             $end--;
         }
 
         return $end > $start && $letters ? self::NAME : self::NO_NAME;
     }
 
-    private function textRunEnd(int $at, int $mask): int
+    private function textRunEnd(int $at, string $characters): int
     {
         $end = $at;
-        while (PlanCharacterClasses::contains($this->code($end), $mask)) {
+        while (PlanCharacterClasses::contains($this->code($end), $characters)) {
             if (($this->leaf->kinds[$end] ?? null) !== PlanLeaf::TEXT) {
                 return -1;
             }
@@ -124,28 +126,29 @@ final class PlanSigil
     public function colonName(int $at): int
     {
         $first = $this->code($at + 1);
-        if (PlanCharacterClasses::contains($first, PlanCharacterClasses::EXTENSION_FIRST)) {
-            $end = $this->textRunEnd($at + 2, PlanCharacterClasses::EXTENSION_REST);
-            if ($end < 0 || ($this->code($end) === 91 && ($this->leaf->kinds[$end] ?? null) !== PlanLeaf::TEXT)) {
+        if (PlanCharacterClasses::contains($first, Tables::SIGIL_INLINE_EXTENSION_FIRST)) {
+            $end = $this->textRunEnd($at + 2, Tables::SIGIL_INLINE_EXTENSION_REST);
+            if ($end < 0 || ($this->code($end) === Atom::EXTENSION_TAIL_CODE && ($this->leaf->kinds[$end] ?? null) !== PlanLeaf::TEXT)) {
                 return self::UNKNOWN;
             }
-            if ($this->code($end) === 91) {
+            if ($this->code($end) === Atom::EXTENSION_TAIL_CODE) {
                 $this->leaf->extensions[$end] = $at;
 
                 return self::NO_NAME;
             }
         }
-        if (!PlanCharacterClasses::contains($first, PlanCharacterClasses::SYMBOL_FIRST)) {
+        if (!PlanCharacterClasses::contains($first, Tables::SIGIL_SYMBOL_FIRST)) {
             return self::NO_NAME;
         }
         if (($this->leaf->kinds[$at + 1] ?? null) !== PlanLeaf::TEXT) {
             return self::UNKNOWN;
         }
-        $end = $this->textRunEnd($at + 2, PlanCharacterClasses::SYMBOL_REST);
+        $end = $this->textRunEnd($at + 2, Tables::SIGIL_SYMBOL_REST);
         if ($end < 0) {
             return self::UNKNOWN;
         }
 
-        return $this->code($end) === 58 && $this->code($end - 1) !== 45 ? self::NAME : self::NO_NAME;
+        return $this->code($end) === Atom::SYMBOL_END_CODE
+            && !PlanCharacterClasses::contains($this->code($end - 1), Atom::SYMBOL_TRIM) ? self::NAME : self::NO_NAME;
     }
 }
