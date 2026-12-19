@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\TestCase;
 
@@ -54,5 +55,20 @@ final class TypedLeadBoundaryTest extends TestCase
             self::assertCount(1, $result->diagnostics);
             self::assertStringEndsWith("<p>—yaml</p>\n<p>visible</p>", Carve::render($result->source));
         }
+    }
+
+    public function testPreviewUsesTheRegisteredExtensionFallback(): void
+    {
+        $options = Opts::of(['extensions' => ['carve.wiki']]);
+        $paragraph = Carve::parse(':wiki[x]', $options)->children[0];
+        self::assertInstanceOf(Paragraph::class, $paragraph);
+        $wiki = $paragraph->children[0];
+        self::assertInstanceOf(InlineExtension::class, $wiki);
+        $dash = new SmartPunctuation(SmartPunctuationKind::EmDash, '---', '—');
+        $lead = new Paragraph([$dash, new Text('ya'), $wiki->withFallback([new Text('ml')])]);
+        $list = Carve::parse('- # H')->children[0];
+        $result = Carve::writeWithDiagnostics(new Document([$list, $lead]), $options);
+        self::assertSame("- = H\n---yaml\n", $result->source);
+        self::assertSame(['structure-unspellable'], $result->codes());
     }
 }

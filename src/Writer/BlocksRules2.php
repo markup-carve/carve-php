@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\SnippetUse;
+use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Snippet\Syntax;
@@ -81,11 +82,39 @@ trait BlocksRules2
         if (!$first instanceof SmartPunctuation || $read->source($first) !== '---') {
             return false;
         }
-        // C2-W-154 depends on the written line, including extension fallbacks. Keep preview losses local.
-        $preview = new Blocks(new State($this->w->facts, false, $this->w->normalize));
+
+        return $this->typedLeads[spl_object_id($node)] ??= $this->previewTypedLead($node);
+    }
+
+    /**
+     * C2-W-154 depends on the first written line. A soft break ends the probe and a hard break
+     * adds a backslash, which cannot end a format name.
+     */
+    private function previewTypedLead(Node $node): bool
+    {
+        $line = [];
+        foreach ($this->w->read->childList($node) as $child) {
+            $kind = $this->w->read->kind($child);
+            if ($kind === NodeType::SoftBreak) {
+                break;
+            }
+            if ($kind === NodeType::HardBreak) {
+                return false;
+            }
+            $line[] = $child;
+        }
+        $name = $line[1] ?? null;
+        if (count($line) === 2 && $name instanceof ReadonlyText && $name->attrs === null && $name->lang === null) {
+            return $this->typedFirstLine('---' . $name->value);
+        }
+        // Keep losses local while resolving extension fallbacks and references as in this document.
+        $state = new State($this->w->facts, false, $this->w->normalize);
+        $state->extensions = $this->w->extensions;
+        $state->labels = $this->w->labels;
+        $state->abbreviations = $this->w->abbreviations;
+        $preview = new Blocks($state);
         $preview->blockDepth = 1;
-        $context = $preview->context($children, true);
-        $text = $preview->inline->content($children, '/children', $context, -1);
+        $text = $preview->inline->content($line, '/children', $preview->context($line, true), -1);
 
         return $this->typedFirstLine($text);
     }

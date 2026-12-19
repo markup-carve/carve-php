@@ -78,6 +78,11 @@ final class Blocks
     private Inline $inline;
 
     /**
+     * @var array<int, bool> First-line decisions by paragraph within this write.
+     */
+    private array $typedLeads = [];
+
+    /**
      * @var \MarkupCarve\Carve\Ast\Node|null The block written above the current top-level block.
      */
     private ?Node $above = null;
