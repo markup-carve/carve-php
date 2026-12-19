@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TableBuilder;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Json\TreeDecoder;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\TableGrid;
@@ -310,7 +311,7 @@ trait TableWriterRules2
                 }
                 $lines[] = $this->commentLine($item, $path . '/children/' . $at);
                 if ($last && $at === $lastAt) {
-                    $lines[] = new TableLine('+', [' ']);
+                    $lines[] = new TableLine(Shape::CONTINUE, [' ']);
                 }
 
                 continue;
@@ -372,7 +373,7 @@ trait TableWriterRules2
         }
         $value = rtrim(str_replace("\n", ' ', $this->w->read->value($comment)), " \t");
 
-        return $value === '' ? '%%' : '%% ' . $value;
+        return $value === '' ? Shape::LINE_COMMENT : Shape::LINE_COMMENT . ' ' . $value;
     }
 
     /**
@@ -425,9 +426,9 @@ trait TableWriterRules2
         }
         $tail = $this->rowAttributes($row, $path);
         $lines = [];
-        $lines[] = new TableLine('|', $first, $tail);
+        $lines[] = new TableLine(Shape::PIPE, $first, $tail);
         foreach (self::continuedSegments($first, $continued, $height) as $segments) {
-            $lines[] = new TableLine('+', $segments);
+            $lines[] = new TableLine(Shape::CONTINUE, $segments);
         }
 
         return $lines;
@@ -532,7 +533,7 @@ trait TableWriterRules2
     {
         $found = [];
         foreach ($lines as $segments) {
-            $line = '|' . implode('|', $segments) . '|';
+            $line = Shape::PIPE . implode(Shape::PIPE, $segments) . Shape::PIPE;
             $split = TableBuilder::split($line, 0, strlen($line));
             $kept = array_flip($split['seps'] ?? []);
             $pipe = 0;

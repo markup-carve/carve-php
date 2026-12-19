@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\Node\Math;
 use MarkupCarve\Carve\Ast\Node\SmartPunctuation;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 
 /**
@@ -65,9 +66,9 @@ trait CompareSessionOpeners
         if ($type !== NodeType::ListItem) {
             return 0;
         }
-        $digits = strspn($source, '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', $start);
+        $digits = strspn($source, Shape::ALNUM, $start);
 
-        return $digits > 0 && in_array($source[$start + $digits] ?? '', ['.', ')'], true) ? $digits : 0;
+        return $digits > 0 && isset(Shape::ORDERED[$source[$start + $digits] ?? '']) ? $digits : 0;
     }
 
     /**

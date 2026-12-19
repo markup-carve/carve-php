@@ -9,6 +9,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\ImageLine;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Snippet\Syntax;
@@ -116,7 +117,7 @@ final class PlanLines
     private function heading(int $at, int $code): int
     {
         $end = $this->runEnd($at, $code);
-        if ($end - $at > 6) {
+        if ($end - $at > Shape::HEADING_MAX) {
             return self::NO_ESCAPE;
         }
         if ($this->code($end) === 32) {
@@ -132,11 +133,11 @@ final class PlanLines
     private function digits(int $at): int
     {
         $end = $at;
-        while ($this->code($end) >= 48 && $this->code($end) <= 57) {
+        while (PlanCharacterClasses::contains($this->code($end), Shape::DIGITS)) {
             $end++;
         }
         $mark = $this->code($end);
-        if ($end - $at > 9 || ($mark !== 46 && $mark !== 41)) {
+        if ($end - $at > Shape::DECIMAL_MAX || !isset(Shape::ORDERED_CODES[$mark])) {
             return self::NO_ESCAPE;
         }
         if ($this->code($end + 1) === Marks::LBRACE_CODE) {
@@ -158,19 +159,19 @@ final class PlanLines
     private function anyLine(int $at, int $code): int
     {
         $end = $this->runEnd($at, $code);
-        if ($code === 96) {
-            return $end - $at >= 3 && !$this->tickBehind($end) ? $at : self::NO_ESCAPE;
+        if ($code === Shape::TICK_CODE) {
+            return $end - $at >= Shape::CODE_MIN && !$this->tickBehind($end) ? $at : self::NO_ESCAPE;
         }
-        if ($code === 58) {
-            return $end - $at < 3 ? self::NO_ESCAPE : $this->divLine($at, $end);
+        if ($code === Shape::COLON_CODE) {
+            return $end - $at < Shape::DIV_MIN ? self::NO_ESCAPE : $this->divLine($at, $end);
         }
-        if ($code === 37) {
-            return $end - $at < 3 ? self::NO_ESCAPE : $this->fence($at, $end);
+        if ($code === Shape::PERCENT_CODE) {
+            return $end - $at < Shape::COMMENT_MIN ? self::NO_ESCAPE : $this->fence($at, $end);
         }
-        if ($code === 42) {
-            return $end - $at >= 3 && $this->restIsBlank($end) ? $at : self::NO_ESCAPE;
+        if ($code === Shape::STAR_CODE) {
+            return $end - $at >= Shape::BREAK_MIN && $this->restIsBlank($end) ? $at : self::NO_ESCAPE;
         }
-        if ($code === 124) {
+        if ($code === Shape::PIPE_CODE) {
             return $this->pipeLine($at);
         }
 
@@ -180,7 +181,7 @@ final class PlanLines
     private function tickBehind(int $at): bool
     {
         for (; !self::lineEnd($this->code($at)); $at++) {
-            if ($this->code($at) === 96) {
+            if ($this->code($at) === Shape::TICK_CODE) {
                 return true;
             }
         }
@@ -236,7 +237,7 @@ final class PlanLines
         }
         $next = $this->code($content + 1);
 
-        return $this->code($content) === 46 && self::blank($next) ? self::NO_ESCAPE : $at;
+        return $this->code($content) === Shape::DOT_CODE && self::blank($next) ? self::NO_ESCAPE : $at;
     }
 
     private function markerBlock(int $at): int
@@ -246,12 +247,12 @@ final class PlanLines
 
     private function hyphenLine(int $at): int
     {
-        $end = $this->runEnd($at, 45);
-        $fence = $this->place['documentStart'] && $end - $at === 3;
-        if ($end - $at >= 3 && !$fence && $this->hasContentBehind($end - 1, true)) {
+        $end = $this->runEnd($at, Shape::HYPHEN_CODE);
+        $fence = $this->place['documentStart'] && $end - $at === Shape::FRONT_LENGTH;
+        if ($end - $at >= Shape::FRONT_LENGTH && !$fence && $this->hasContentBehind($end - 1, true)) {
             return self::NO_ESCAPE;
         }
-        if ($end - $at < 3 || !$this->place['documentStart']) {
+        if ($end - $at < Shape::FRONT_LENGTH || !$this->place['documentStart']) {
             return $this->bullet($at);
         }
         for ($unit = $at; $unit < $end; $unit++) {
@@ -266,18 +267,18 @@ final class PlanLines
     private function pipeLine(int $at): int
     {
         $close = $at + 1;
-        while (!self::lineEnd($this->code($close)) && $this->code($close) !== 124) {
+        while (!self::lineEnd($this->code($close)) && $this->code($close) !== Shape::PIPE_CODE) {
             $close++;
         }
-        if ($this->code($close) !== 124) {
+        if ($this->code($close) !== Shape::PIPE_CODE) {
             return self::NO_ESCAPE;
         }
-        if ($this->lineEndsWith($at, 124)) {
+        if ($this->lineEndsWith($at, Shape::PIPE_CODE)) {
             return $this->leaf->kinds[$this->lastOfLine($at)] === PlanLeaf::TEXT ? $at : self::UNDECIDED;
         }
         $last = $at;
         for ($unit = $at + 1, $length = count($this->leaf->codes); $unit < $length && $this->leaf->codes[$unit] !== 10; $unit++) {
-            if ($this->leaf->codes[$unit] === 124) {
+            if ($this->leaf->codes[$unit] === Shape::PIPE_CODE) {
                 $last = $unit;
             }
         }
@@ -302,7 +303,8 @@ final class PlanLines
         }
         $value = $this->code($unit);
 
-        return self::lineEnd($value) || ($unit > $blanks && $value === 37 && $this->code($unit + 1) === 37);
+        return self::lineEnd($value) || ($unit > $blanks && $value === Shape::PERCENT_CODE
+            && $this->code($unit + 1) === Shape::PERCENT_CODE);
     }
 
     private function braceBlocksEnd(int $at): int
@@ -340,37 +342,37 @@ final class PlanLines
 
     private function percent(int $at): int
     {
-        return $this->code($at + 1) === 37 ? $at : self::NO_ESCAPE;
+        return $this->code($at + 1) === Shape::PERCENT_CODE ? $at : self::NO_ESCAPE;
     }
 
     private function firstLine(int $at): int
     {
         $value = $this->code($at);
-        if ($value === 35 || $value === 61) {
+        if (isset(Shape::HEADING_CODES[$value])) {
             return $this->heading($at, $value);
         }
-        if ($value >= 48 && $value <= 57) {
+        if (PlanCharacterClasses::contains($value, Shape::DIGITS)) {
             return $this->digits($at);
         }
 
         return match ($value) {
-            62 => $this->quoteMark($at),
-            45 => $this->hyphenLine($at),
-            42 => $this->runEnd($at, 42) - $at >= 3
-                ? $this->anyLine($at, 42) : $this->starLine($at),
-            46 => $this->bareDot($at),
-            58 => $this->colon($at),
+            Shape::QUOTE_CODE => $this->quoteMark($at),
+            Shape::HYPHEN_CODE => $this->hyphenLine($at),
+            Shape::STAR_CODE => $this->runEnd($at, Shape::STAR_CODE) - $at >= Shape::BREAK_MIN
+                ? $this->anyLine($at, Shape::STAR_CODE) : $this->starLine($at),
+            Shape::DOT_CODE => $this->bareDot($at),
+            Shape::COLON_CODE => $this->colon($at),
             default => $this->otherLine($at, $value, true),
         };
     }
 
     private function colon(int $at): int
     {
-        $end = $this->runEnd($at, 58);
-        if ($end - $at >= 3) {
+        $end = $this->runEnd($at, Shape::COLON_CODE);
+        if ($end - $at >= Shape::DIV_MIN) {
             return $this->divLine($at, $end);
         }
-        if ($end - $at === 2) {
+        if ($end - $at === Shape::TERM_LENGTH) {
             return $this->twoColons($at, $end);
         }
         if (!self::blank($this->code($end)) && !self::lineEnd($this->code($end))) {
@@ -400,12 +402,12 @@ final class PlanLines
 
     private function laterColon(int $at): int
     {
-        $run = $this->runEnd($at, 58) - $at;
-        if ($this->place['term'] && $run < 3) {
+        $run = $this->runEnd($at, Shape::COLON_CODE) - $at;
+        if ($this->place['term'] && $run < Shape::DIV_MIN) {
             return self::NO_ESCAPE;
         }
 
-        return $this->place['inItem'] && $run === 2 ? self::NO_ESCAPE : $this->colon($at);
+        return $this->place['inItem'] && $run === Shape::TERM_LENGTH ? self::NO_ESCAPE : $this->colon($at);
     }
 
     private function laterLine(int $at): int
@@ -414,16 +416,16 @@ final class PlanLines
         if ($value === Marks::LBRACE_CODE) {
             return self::NO_ESCAPE;
         }
-        if ($this->place['inDescriptionList'] && $value === 58) {
+        if ($this->place['inDescriptionList'] && $value === Shape::COLON_CODE) {
             return $this->laterColon($at);
         }
-        if ($this->place['inItem'] && $value >= 48 && $value <= 57) {
+        if ($this->place['inItem'] && PlanCharacterClasses::contains($value, Shape::DIGITS)) {
             return $value === 49 && $this->code($at + 1) < 48 ? $this->digits($at) : self::NO_ESCAPE;
         }
-        if ($this->place['inItem'] && ($value === 45 || $value === 42 || $value === 46)) {
+        if ($this->place['inItem'] && ($value === Shape::HYPHEN_CODE || $value === Shape::STAR_CODE || $value === Shape::DOT_CODE)) {
             return $this->firstLine($at);
         }
-        if ($value === 42 && $this->runEnd($at, 42) - $at < 3) {
+        if ($value === Shape::STAR_CODE && $this->runEnd($at, Shape::STAR_CODE) - $at < Shape::BREAK_MIN) {
             return self::NO_ESCAPE;
         }
         if (!$this->place['inItem'] && self::letter($value)) {
@@ -436,12 +438,12 @@ final class PlanLines
     private function otherLine(int $at, int $value, bool $first): int
     {
         return match ($value) {
-            96, 58, 42, 124 => $this->anyLine($at, $value),
-            37 => $this->percent($at),
+            Shape::TICK_CODE, Shape::COLON_CODE, Shape::STAR_CODE, Shape::PIPE_CODE => $this->anyLine($at, $value),
+            Shape::PERCENT_CODE => $this->percent($at),
             32, 9 => self::UNDECIDED,
-            91 => $this->bracketLine($at, $first),
+            Atom::OPEN_CODE => $this->bracketLine($at, $first),
             Marks::LBRACE_CODE => $this->braceLine($at, $first),
-            94 => $this->caption($at, $first),
+            Shape::CAPTION_CODE => $this->caption($at, $first),
             default => $this->letterMarker($at),
         };
     }
@@ -466,7 +468,7 @@ final class PlanLines
                 return self::UNDECIDED;
             }
         }
-        if ($this->code($unit + 1) !== 33) {
+        if ($this->code($unit + 1) !== Atom::IMAGE_CODE) {
             return self::NO_ESCAPE;
         }
         $above = $this->leaf->text($unit + 1, $at - 1);
@@ -521,7 +523,7 @@ final class PlanLines
             return self::UNDECIDED;
         }
         if (!LineShapes::attributeLine($line, 0, strlen($line), new Attrs())) {
-            return str_starts_with($line, '{{') || self::mayTakeEscape($line)
+            return str_starts_with($line, Shape::INCLUDE_OPEN) || self::mayTakeEscape($line)
                 ? self::UNDECIDED : self::NO_ESCAPE;
         }
         $below = $at + strlen($line) + 1;

@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 
@@ -592,9 +593,9 @@ trait InlineRules2
                 $break = strpos($value, "\n");
                 $fragment = $break === false ? $value : substr($value, 0, $break);
                 $spelled = $this->w->text->escape($fragment, $probe, $break === false ? -1 : 10);
-                $pipe = strrpos($fragment, '|');
+                $pipe = strrpos($fragment, Shape::PIPE);
                 if ($pipe !== false) {
-                    $c->lineAfterSpanPipeSource = strlen($c->lineAfterSpan) + (int)strrpos($spelled, '|');
+                    $c->lineAfterSpanPipeSource = strlen($c->lineAfterSpan) + (int)strrpos($spelled, Shape::PIPE);
                     $c->lineAfterSpanPipeText = $textOffset + $pipe;
                 }
                 $textOffset += strlen($value);

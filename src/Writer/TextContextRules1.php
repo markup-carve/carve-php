@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
@@ -255,7 +256,7 @@ trait TextContextRules1
             if ($byte === Atom::COLON_CODE && Text::copyInnerColons($value, $i, $prev, $marks, $lineOpener, $c, $out)) {
                 continue;
             }
-            $own = ($i === $c->escapeFollowingPipeAt && $ch === '|') || isset($c->pairEscapes[$i]) || isset($c->behindMarker[$i])
+            $own = ($i === $c->escapeFollowingPipeAt && $ch === Shape::PIPE) || isset($c->pairEscapes[$i]) || isset($c->behindMarker[$i])
                 || isset($liveTicks[$i]) || ($i === 0 && $ownedLineStart)
                 || ($ch === '#' && $this->captionTexts !== null && $this->captionMark($c, $after));
             $c->gluedBrace = false;

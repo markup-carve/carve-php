@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
@@ -58,7 +59,7 @@ trait BlocksRules4
     {
         $this->attributeLine($node, $path, $prefix);
         $lines = $this->valueLines($node, $path);
-        $run = str_repeat('`', max(3, $this->longestBareRun($lines, '`') + 1));
+        $run = str_repeat(Shape::TICK, max(Shape::CODE_MIN, $this->longestBareRun($lines, Shape::TICK) + 1));
         $info = $this->fenceInfo($node, $path);
         $inner = $this->bodyPrefix($prefix, $lines);
         $this->w->emit($prefix, $run . $info);
@@ -209,12 +210,12 @@ trait BlocksRules4
             if ($kept !== $value) {
                 $this->w->lose($path, 'comment', 'value');
             }
-            $this->w->emit($prefix, $kept === '' ? '%%' : '%% ' . $kept);
+            $this->w->emit($prefix, $kept === '' ? Shape::LINE_COMMENT : Shape::LINE_COMMENT . ' ' . $kept);
 
             return;
         }
         $lines = $value === '' ? [] : explode("\n", $value);
-        $run = str_repeat('%', max(3, $this->longestBareRun($lines, '%') + 1));
+        $run = str_repeat(Shape::PERCENT, max(Shape::COMMENT_MIN, $this->longestBareRun($lines, Shape::PERCENT) + 1));
         $inner = $this->bodyPrefix($prefix, $lines);
         $this->w->emit($prefix, $run);
         $this->verbatim($lines, $inner);
@@ -255,18 +256,18 @@ trait BlocksRules4
             $this->w->lose($path, 'frontmatter', null);
         }
         $lines = $this->valueLines($node, $path);
-        if (in_array('---', $lines, true)) {
+        if (in_array(Shape::FRONT, $lines, true)) {
             $this->w->lose($path, 'frontmatter', 'value');
         }
         // C2-B-232: only the first child of the document may use the bare opener; a later block names its format.
         $leading = !$this->w->laterGroup && $path === '/children/0'
             && !$read->has($node, 'attrs') && !$read->has($node, 'lang');
         $this->attributeLine($node, $path, $prefix);
-        $this->w->emit($prefix, $format === 'yaml' && $leading ? '---' : '---' . $format);
+        $this->w->emit($prefix, $format === 'yaml' && $leading ? Shape::FRONT : Shape::FRONT . $format);
         foreach ($lines as $line) {
             $this->w->lines[] = $prefix . $line;
         }
-        $this->w->emit($prefix, '---');
+        $this->w->emit($prefix, Shape::FRONT);
     }
 
     /**
@@ -325,7 +326,7 @@ trait BlocksRules4
         $key = $read->string($node, 'key') ?? '';
         // C2-I-078: a label that starts with a caret opens a footnote definition; the space folds away.
         $label = (str_starts_with($key, Atom::CARET) ? ' ' : '') . Inline::definitionLabel($key);
-        $line = '[' . $label . ']:' . $sep . $written . $title;
+        $line = Atom::OPEN . $label . Shape::DEFINITION_SUFFIX . $sep . $written . $title;
         $plain = preg_match(self::PLAIN_KEY, $key) === 1
             && preg_match('~^[A-Za-z0-9/._:?#@!$&+,;=-]+$~', $href) === 1
             && (!$read->has($node, 'tooltip') || ($tooltipText !== null && preg_match(self::PLAIN_TEXT, $tooltipText) === 1));
@@ -410,7 +411,7 @@ trait BlocksRules4
         $raw = $read->string($node, 'expansion') ?? '';
         $expansion = rtrim(str_replace("\n", ' ', $raw), " \t");
         $key = $read->string($node, 'key') ?? '';
-        $line = '*[' . $key . ']: ' . $expansion;
+        $line = Shape::ABBREVIATION . $key . Shape::DEFINITION_SUFFIX . ' ' . $expansion;
         if ($expansion !== $raw || $expansion === '') {
             $this->w->lose($path, 'abbreviation_def', 'expansion');
         } elseif (preg_match('/^[A-Za-z0-9]+$/', $key) !== 1 || preg_match(self::PLAIN_TEXT, $expansion) !== 1) {
@@ -530,7 +531,7 @@ trait BlocksRules4
     {
         $this->attributeLine($node, $path, $prefix);
         $key = $this->w->read->string($node, 'key') ?? '';
-        $mark = '[^' . Inline::definitionLabel($key) . ']: ';
+        $mark = Atom::REFERENCE . Inline::definitionLabel($key) . Shape::DEFINITION_SUFFIX . ' ';
         if (!$this->blankKey($node, $path) && preg_match(self::PLAIN_KEY, $key) !== 1) {
             $this->readDefinitionBack($node, $path, $mark . 'x');
         }
@@ -591,7 +592,7 @@ trait BlocksRules4
                 if ($at > 0 && !$tight) {
                     $this->w->emit($prefix, '');
                 }
-                $this->listItem($item, $path . '/children/' . $at, $prefix, $markers[$at] ?? '-', $tight);
+                $this->listItem($item, $path . '/children/' . $at, $prefix, $markers[$at] ?? Shape::HYPHEN, $tight);
             }
         } finally {
             $this->untrackedDepth--;

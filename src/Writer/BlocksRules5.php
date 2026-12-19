@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Extension\Standard;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
@@ -49,12 +50,12 @@ trait BlocksRules5
         // C2-W-051: the attributes of an item are glued to its marker.
         $head = $marker . BraceBlock::of($node);
         // C2-W-025, C2-B-040: an uppercase marker with a dot takes two spaces.
-        $gap = strlen($marker) >= 2 && str_ends_with($marker, '.') && ctype_upper($marker[0]) ? '  ' : ' ';
+        $gap = strlen($marker) >= 2 && str_ends_with($marker, Shape::DOT) && ctype_upper($marker[0]) ? '  ' : ' ';
         $task = $this->w->read->isTask($node);
         $box = $task ? '[' . ($this->w->read->taskMark($node) ?? ' ') . '] ' : '';
         $this->w->boxLead = !$task ? ($this->w->lead ?? $prefix) . $head . $gap : null;
         // C2-B-043: a bare dot right behind a bare dot opens no list, so a list first in this body takes numbers.
-        $this->w->bareDotLead = $marker === '.' && !$task ? ($this->w->lead ?? $prefix) . $head . $gap : null;
+        $this->w->bareDotLead = $marker === Shape::DOT && !$task ? ($this->w->lead ?? $prefix) . $head . $gap : null;
         $this->looseListItemDepth += (int)!$tight;
         try {
             $this->body($node, $path, $prefix, $head . $gap . $box, strlen($marker) + strlen($gap), $tight);
@@ -130,7 +131,7 @@ trait BlocksRules5
                 continue;
             }
             $below = $this->runsBelow($child, $path . '/children/' . $at);
-            $longest = max($longest, $this->hasColonRun($child, $path . '/children/' . $at) ? max(3, $below + 1) : $below);
+            $longest = max($longest, $this->hasColonRun($child, $path . '/children/' . $at) ? max(Shape::DIV_MIN, $below + 1) : $below);
         }
 
         return $this->longestRunByPath[$path] = $longest;
@@ -187,7 +188,7 @@ trait BlocksRules5
      */
     private function fenced(Node $node, string $path, string $prefix, string $opener, bool $blankWhenEmpty, Closure $write): void
     {
-        $run = str_repeat(':', max(3, $this->runsBelow($node, $path) + 1));
+        $run = str_repeat(Shape::COLON, max(Shape::DIV_MIN, $this->runsBelow($node, $path) + 1));
         $this->w->emit($prefix, $run . $opener);
         $mark = count($this->w->lines);
         $this->fencedAncestors++;
@@ -227,7 +228,7 @@ trait BlocksRules5
         if ($this->w->entry($path)?->fenced === true) {
             $this->fenced($node, $path, $prefix, ' >', false, fn () => $this->blocks($children, $path . '/children', $prefix));
         } elseif ($children === []) {
-            $this->w->emit($prefix, '>');
+            $this->w->emit($prefix, Shape::QUOTE);
         } else {
             $this->w->lead = ($this->w->lead ?? $prefix) . '> ';
             $this->w->leadSkip = strlen($this->w->lead) - strlen($prefix) - 2;
@@ -513,9 +514,9 @@ trait BlocksRules5
                 $text = $this->inline->content($inlines, $path . '/children/' . $at . '/children', $c, -1);
                 // C2-B-123: bare, a line of three or more colons closes the line block. C2-W-090 escapes its first
                 // colon, also behind the spaces that C2-B-130 keeps as content (carve#6944); a tab there has no spelling.
-                if (preg_match('/^[ \t]*:{3,}[ \t]*$/', $text) === 1) {
+                if (preg_match('/^[ \t]*' . Shape::COLON . '{' . Shape::DIV_MIN . ',}[ \t]*$/', $text) === 1) {
                     $lead = strspn($text, ' ');
-                    if ($text[$lead] === ':') {
+                    if ($text[$lead] === Shape::COLON) {
                         $text = substr($text, 0, $lead) . '\\' . substr($text, $lead);
                     } else {
                         $this->w->lose($path . '/children/' . $at . '/children/0', 'text', null);
@@ -603,7 +604,7 @@ trait BlocksRules5
         if ($kept !== $value) {
             $this->w->lose($path, 'comment', 'value');
         }
-        $this->w->emit('', $kept === '' ? '%%' : '%% ' . $kept);
+        $this->w->emit('', $kept === '' ? Shape::LINE_COMMENT : Shape::LINE_COMMENT . ' ' . $kept);
     }
 
     /**

@@ -17,16 +17,6 @@ final class TableWriter
     use TableWriterRules3;
     use TableWriterRules4;
 
-    /**
-     * @var array<string, string>
-     */
-    private const ALIGN_MARKS = ['left' => '<', 'right' => '>', 'center' => '~'];
-
-    /**
-     * @var array<string, string>
-     */
-    private const VALIGN_MARKS = ['top' => '^', 'middle' => '~', 'bottom' => 'v'];
-
     private TableShape $shape;
 
     /**

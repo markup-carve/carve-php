@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\Counter;
@@ -371,12 +372,12 @@ trait WriteUnspelledGroupChecks
      */
     private function markerLike(string $value): bool
     {
-        $word = strcspn($value, ' .,');
+        $word = strcspn($value, ' ' . Shape::DOT . ',');
         if ($word === strlen($value) || $value[$word] === ' ') {
             return false;
         }
 
-        return $word === 1 || strspn($value, '0123456789', 0, $word) === $word || strspn($value, 'ivxlcdmIVXLCDM', 0, $word) === $word;
+        return $word === 1 || strspn($value, Shape::DIGITS, 0, $word) === $word || strspn($value, Shape::ROMAN, 0, $word) === $word;
     }
 
     /**

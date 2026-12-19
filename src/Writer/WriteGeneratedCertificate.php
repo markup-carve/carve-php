@@ -22,6 +22,7 @@ use MarkupCarve\Carve\Ast\Node\TableColumn;
 use MarkupCarve\Carve\Ast\Node\TableHead;
 use MarkupCarve\Carve\Ast\Node\TableRow;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Layout\Layout;
 
@@ -250,8 +251,8 @@ trait WriteGeneratedCertificate
             || str_contains($value, '--')
             || str_contains($value, '...')
             || preg_match('/[A-Za-z0-9]::[A-Za-z0-9]/', $value) === 1
-            || (str_contains($value, ':::') && substr_count($value, ':') > 3)
-            || preg_match('/\A(?:[-*] |\d+[.)] )/', $value) === 1;
+            || (str_contains($value, Shape::DIV_FENCE) && substr_count($value, Shape::COLON) > Shape::DIV_MIN)
+            || preg_match('/\A(?:[' . Shape::BULLET_CLASS . '] |\d+[' . Shape::ORDERED_CLASS . '] )/', $value) === 1;
     }
 
     /**

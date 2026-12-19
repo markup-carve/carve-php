@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
@@ -398,7 +399,7 @@ trait PassesStageB
      */
     private function escapeCommentText(Check $check, array $group): void
     {
-        if (!str_contains($check->source ?? '', '%%')) {
+        if (!str_contains($check->source ?? '', Shape::LINE_COMMENT)) {
             return;
         }
         foreach (self::groupNodes($group) as $node) {
@@ -406,7 +407,11 @@ trait PassesStageB
                 continue;
             }
             $value = $node->value ?? '';
-            for ($at = strpos($value, '%%'); $at !== false; $at = strpos($value, '%%', $at + 2)) {
+            for (
+                $at = strpos($value, Shape::LINE_COMMENT);
+                $at !== false;
+                $at = strpos($value, Shape::LINE_COMMENT, $at + strlen(Shape::LINE_COMMENT))
+            ) {
                 if ($at > 0 && ($value[$at - 1] === ' ' || $value[$at - 1] === "\t") && !$this->escapedAt($value, $at)) {
                     $check->escapes[] = new Escape($node, $at);
                 }

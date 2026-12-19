@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Layout\LayoutNode;
 
 /**
@@ -535,7 +536,7 @@ final class State
         $lines = explode("\n", $text);
         foreach ($lines as $at => $line) {
             // C2-W-059, C2-B-138: a comment-only line stands at the column of the leaf that holds it.
-            $this->emit($at === 0 || str_starts_with($line, '%%') ? $prefix : $prefix . $indent, $line);
+            $this->emit($at === 0 || str_starts_with($line, Shape::LINE_COMMENT) ? $prefix : $prefix . $indent, $line);
         }
     }
 }

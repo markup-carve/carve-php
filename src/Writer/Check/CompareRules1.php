@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
@@ -259,11 +260,6 @@ trait CompareRules1
         return $char !== '' && strlen($char) === 1 && ctype_punct($char);
     }
 
-    private static function isAsciiAlphanumeric(string $char): bool
-    {
-        return $char !== '' && strlen($char) === 1 && ctype_alnum($char);
-    }
-
     /**
      * The offsets at which a line that reads as a block opener can be made text, best first (C2-W-092).
      * C2-W-099: of a hyphen run the second hyphen. An ordered marker is escaped at its delimiter,
@@ -278,12 +274,8 @@ trait CompareRules1
             $offsets[] = 1;
         }
         $offsets[] = 0;
-        $end = 0;
-        $valueLength = strlen($value);
-        while ($end < $valueLength && self::isAsciiAlphanumeric($value[$end])) {
-            $end++;
-        }
-        if ($end > 0 && in_array($value[$end] ?? '', ['.', ')'], true)) {
+        $end = strspn($value, Shape::ALNUM);
+        if ($end > 0 && isset(Shape::ORDERED[$value[$end] ?? ''])) {
             $offsets[] = $end;
         }
 

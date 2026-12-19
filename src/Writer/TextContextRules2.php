@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
@@ -70,7 +71,7 @@ trait TextContextRules2
             Atom::ESCAPE => $after === -1 || $after === 10 || $after === 32 || ($after >= 0 && $after < 0x80 && Text::isPunct(chr($after))),
             Atom::CLOSE => $c->inBracket,
             // C2-W-098
-            '|' => $c->inCell,
+            Shape::PIPE => $c->inCell,
             Marks::RBRACE => false,
             Atom::HYPHEN => $this->hyphen($value, $i, $c, $next),
             Atom::DOT => $this->dot($value, $i, $c),

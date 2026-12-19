@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Ast\Node\SnippetUse;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Snippet\Syntax;
 
 /**
@@ -79,7 +80,7 @@ trait BlocksRules2
         $read = $this->w->read;
         $children = $read->childList($node);
         $first = $children[0] ?? null;
-        if (!$first instanceof SmartPunctuation || $read->source($first) !== '---') {
+        if (!$first instanceof SmartPunctuation || $read->source($first) !== Shape::FRONT) {
             return false;
         }
 
@@ -105,7 +106,7 @@ trait BlocksRules2
         }
         $name = $line[1] ?? null;
         if (count($line) === 2 && $name instanceof ReadonlyText && $name->attrs === null && $name->lang === null) {
-            return $this->typedFirstLine('---' . $name->value);
+            return $this->typedFirstLine(Shape::FRONT . $name->value);
         }
         // Keep losses local while resolving extension fallbacks and references as in this document.
         $state = new State($this->w->facts, false, $this->w->normalize);
@@ -451,7 +452,7 @@ trait BlocksRules2
             NodeType::AbbreviationDef => $this->abbreviationDefinition($node, $path, $prefix),
             NodeType::SnippetDefinition => $this->snippetDefinition($node, $path, $prefix),
             NodeType::SnippetUse => $this->snippetUseLine($node, $prefix),
-            NodeType::DefinitionTerm => $this->textLeaf($node, $path, $prefix, ':: ', '   '),
+            NodeType::DefinitionTerm => $this->textLeaf($node, $path, $prefix, Shape::TERM . ' ', '   '),
             NodeType::Table => $this->table($node, $path, $prefix),
             default => null,
         };
@@ -589,12 +590,12 @@ trait BlocksRules2
         $c->untrackedDepth = $this->untrackedDepth;
         $c->hasFencedAncestor = $this->fencedAncestors > 0;
         $c->fenceRun = $this->fenceRun;
-        $c->inQuote = str_contains($prefix, '>');
+        $c->inQuote = str_contains($prefix, Shape::QUOTE);
         $c->indentedLines = $prefix !== '' && ($prefix[0] === ' ' || $prefix[0] === "\t");
         $c->afterDescriptions = $this->w->afterDescriptions;
         $c->boxLead = $this->w->lead !== null && $this->w->lead === $this->w->boxLead;
         $c->owner = $prefix === '' && $this->blockDepth === 1 ? 'top'
-            : (str_ends_with($prefix, '> ') || str_ends_with($prefix, '>') ? 'quote' : $this->bodyOwner);
+            : (str_ends_with($prefix, Shape::QUOTE . ' ') || str_ends_with($prefix, Shape::QUOTE) ? 'quote' : $this->bodyOwner);
         $c->writerState = $this->w;
 
         return $c;
@@ -675,7 +676,7 @@ trait BlocksRules2
         $first = $children[0] ?? null;
         if (
             (!$first instanceof Node) || !$first instanceof SmartPunctuation
-            || $this->w->read->source($first) !== '---' || preg_match('#^/children/\d+$#', $path) !== 1
+            || $this->w->read->source($first) !== Shape::FRONT || preg_match('#^/children/\d+$#', $path) !== 1
         ) {
             return false;
         }

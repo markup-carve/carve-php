@@ -11,6 +11,7 @@ use MarkupCarve\Carve\AttributeParser;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterTables;
@@ -57,8 +58,8 @@ trait TextFormatRules1
     {
         $line = rtrim($c->openedLine ?? '', " \t");
 
-        return $c->owner === 'fenced' && !$c->inQuote && !$c->bareBreaks && $c->fenceRun >= 3 && strlen($line) >= $c->fenceRun
-            && strspn($line, ':') === strlen($line);
+        return $c->owner === 'fenced' && !$c->inQuote && !$c->bareBreaks && $c->fenceRun >= Shape::DIV_MIN && strlen($line) >= $c->fenceRun
+            && strspn($line, Shape::COLON) === strlen($line);
     }
 
     protected static function afterByte(string $value, int $i, int $n, int $next): int
@@ -91,7 +92,7 @@ trait TextFormatRules1
         for ($at = $i; $at <= $last; $at++) {
             $c->escapedAt[$at] = false;
         }
-        $out .= str_repeat(':', $last - $i + 1);
+        $out .= str_repeat(Shape::COLON, $last - $i + 1);
         $i = $last;
 
         return true;
@@ -224,7 +225,7 @@ trait TextFormatRules1
      */
     protected static function taskBox(string $value, int $i): bool
     {
-        return preg_match('~\G\[[ xX_/!\->?]\](?:$|[ \t])~', $value, $m, 0, $i) === 1;
+        return preg_match('~\G\[(.)\](?:$|[ \t])~', $value, $m, 0, $i) === 1 && isset(Tables::TASK_MARKS[$m[1]]);
     }
 
     /**
@@ -285,10 +286,10 @@ trait TextFormatRules1
         if (isset($c->kinds['line' . $first])) {
             return $first === '-' && ($value[1] ?? '') === '-' ? 1 : 0;
         }
-        $at = strspn($value, '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ');
+        $at = strspn($value, Shape::ALNUM);
         $delimiter = $value[$at] ?? '';
 
-        return $at > 0 && $at <= 9 && $delimiter !== '' && str_contains(WriterTables::ORDERED_DELIMITERS, $delimiter)
+        return $at > 0 && $at <= Shape::MARKER_MAX && $delimiter !== '' && str_contains(WriterTables::ORDERED_DELIMITERS, $delimiter)
             && isset($c->kinds['line' . $delimiter]) ? $at : -1;
     }
 

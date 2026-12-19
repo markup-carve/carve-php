@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
@@ -72,7 +73,10 @@ final class BraceBlock
         for ($i = 0; $i < $n; $i++) {
             $c = $value[$i];
             $next = $i + 1 < $n ? $value[$i + 1] : '"';
-            if ($c === '"' || ($c === Atom::ESCAPE && Text::isPunct($next)) || ($pipes && $c === '|') || ($ticks && $c === Atom::TICK)) {
+            if (
+                $c === '"' || ($c === Atom::ESCAPE && Text::isPunct($next)) || ($pipes
+                && $c === Shape::PIPE) || ($ticks && $c === Atom::TICK)
+            ) {
                 $out .= '\\';
             }
             $out .= $c;

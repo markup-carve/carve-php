@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Block\IncludeShape;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Resolve\PlainText;
 
 /**
@@ -23,7 +24,7 @@ final class IncludeDirective
      */
     public function text(array $fields, ?array $spelling = null): string
     {
-        $parts = ['{{', $this->path(PlainText::str($fields['path'] ?? ''))];
+        $parts = [Shape::INCLUDE_OPEN, $this->path(PlainText::str($fields['path'] ?? ''))];
         $section = $fields['section'] ?? null;
         if (is_string($section)) {
             $parts[] = '#' . $section;
@@ -45,7 +46,7 @@ final class IncludeDirective
                 $parts[] = $invalid;
             }
         }
-        $parts[] = '}}';
+        $parts[] = Shape::INCLUDE_CLOSE;
 
         return implode(' ', $parts);
     }
@@ -73,7 +74,7 @@ final class IncludeDirective
      */
     private function spells(string $name, string $spelled, mixed $value): bool
     {
-        $line = '{{ x @' . $name . ':' . $spelled . ' }}';
+        $line = Shape::INCLUDE_OPEN . ' x @' . $name . ':' . $spelled . ' ' . Shape::INCLUDE_CLOSE;
         $read = IncludeShape::parse($line, 0, strlen($line));
 
         return is_array($read['options'] ?? null) && array_key_exists($name, $read['options']) && $read['options'][$name] === $value;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Blocks;
 
@@ -562,11 +563,11 @@ trait CompareRules6
             return $node !== null && $node->kind !== NodeType::Text;
         }
         // A pipe needs another pipe to close a row (C2-B-166); one pipe opens no block.
-        if ($value[0] === '|' && strpos($value, '|', 1) === false) {
+        if ($value[0] === Shape::PIPE && strpos($value, Shape::PIPE, 1) === false) {
             return false;
         }
 
-        return !self::isAsciiAlphanumeric($value[0]) || count(self::openerOffsets($value)) > 1;
+        return !str_contains(Shape::ALNUM, $value[0]) || count(self::openerOffsets($value)) > 1;
     }
 
     /**
@@ -574,16 +575,14 @@ trait CompareRules6
      */
     private static function nestedOpener(string $value, int $at): int
     {
+        if ($at >= strlen($value)) {
+            return $at;
+        }
         if (substr($value, $at, 2) === '--') {
             return $at + 1;
         }
-        $end = $at;
-        $valueLength = strlen($value);
-        while ($end < $valueLength && self::isAsciiAlphanumeric($value[$end])) {
-            $end++;
-        }
 
-        return $end;
+        return $at + strspn($value, Shape::ALNUM, $at);
     }
 
     /**

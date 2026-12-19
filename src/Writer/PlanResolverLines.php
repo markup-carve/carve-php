@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
@@ -315,8 +316,7 @@ trait PlanResolverLines
 
     private static function asciiAlphanumeric(int $value): bool
     {
-        return ($value >= 48 && $value <= 57) || ($value >= 65 && $value <= 90)
-            || ($value >= 97 && $value <= 122);
+        return PlanCharacterClasses::contains($value, Shape::ALNUM);
     }
 
     private function opensBlock(int $at): bool
@@ -331,7 +331,7 @@ trait PlanResolverLines
         if (self::asciiAlphanumeric($first)) {
             return $this->orderedMarker($at);
         }
-        if ($first === 46) {
+        if ($first === Shape::DOT_CODE) {
             return self::space($this->code($at + 1));
         }
         if (!self::lineTrigger($first)) {
@@ -343,18 +343,18 @@ trait PlanResolverLines
 
     private static function lineTrigger(int $value): bool
     {
-        return str_contains('#%*+-:=>[^`{|}', self::ascii($value));
+        return str_contains(Shape::PROBE . Marks::RBRACE, self::ascii($value));
     }
 
     private function orderedMarker(int $at): bool
     {
         $end = $at;
-        while ($end - $at < 10 && self::asciiAlphanumeric($this->code($end))) {
+        while ($end - $at <= Shape::MARKER_MAX && self::asciiAlphanumeric($this->code($end))) {
             $end++;
         }
         $after = $this->code($end);
 
-        return ($after === 46 || $after === 41) && self::space($this->code($end + 1));
+        return isset(Shape::ORDERED_CODES[$after]) && self::space($this->code($end + 1));
     }
 
     private function lineEndsWith(int $at, int $value): bool
@@ -375,13 +375,16 @@ trait PlanResolverLines
     {
         $next = $this->code($at + 1);
 
+        if (isset(Shape::HEADING_CODES[$first])) {
+            return self::space($this->code($at + $this->runLength($at, $first)));
+        }
+
         return match ($first) {
-            35, 61 => self::space($this->code($at + $this->runLength($at, $first))),
-            62, 94 => self::space($next),
-            42 => self::space($next) || $next === 42 || $next === Atom::OPEN_CODE,
-            58 => self::space($next) || $next === 58,
-            Atom::TICK_CODE => $next === Atom::TICK_CODE,
-            37 => $next === 37,
+            Shape::QUOTE_CODE, Shape::CAPTION_CODE => self::space($next),
+            Shape::STAR_CODE => self::space($next) || $next === Shape::STAR_CODE || $next === Atom::OPEN_CODE,
+            Shape::COLON_CODE => self::space($next) || $next === Shape::COLON_CODE,
+            Shape::TICK_CODE => $next === Shape::TICK_CODE,
+            Shape::PERCENT_CODE => $next === Shape::PERCENT_CODE,
             Marks::LBRACE_CODE => !$this->nextIs($at, '*+,-/^~=') && $this->lineEndsWith($at, Marks::RBRACE_CODE),
             Atom::OPEN_CODE => $this->definitionShape($at),
             default => true,
@@ -391,7 +394,7 @@ trait PlanResolverLines
     private function definitionShape(int $at): bool
     {
         for ($unit = $at, $length = count($this->leaf->codes); $unit < $length && $this->leaf->codes[$unit] !== 10; $unit++) {
-            if ($this->leaf->codes[$unit] === Atom::CLOSE_CODE && $this->code($unit + 1) === 58) {
+            if ($this->leaf->codes[$unit] === Atom::CLOSE_CODE && $this->code($unit + 1) === Shape::DEFINITION_END_CODE) {
                 return true;
             }
         }
@@ -409,25 +412,25 @@ trait PlanResolverLines
         if ($first < 0 || $first === 10 || $first === 9) {
             return true;
         }
-        if ($first === 37 && $this->code($at + 1) === 37 && $this->code($at + 2) === 37) {
+        if ($first === Shape::PERCENT_CODE && $this->runLength($at, $first) >= Shape::COMMENT_MIN) {
             return true;
         }
-        if ($first !== 58) {
+        if ($first !== Shape::COLON_CODE) {
             return false;
         }
-        $end = $this->runLength($at, 58) + $at;
+        $end = $this->runLength($at, Shape::COLON_CODE) + $at;
         $rest = $end;
         while (in_array($this->code($rest), [32, 9], true)) {
             $rest++;
         }
 
-        return $end - $at >= 3 && in_array($this->code($rest), [-1, 10], true);
+        return $end - $at >= Shape::DIV_MIN && in_array($this->code($rest), [-1, 10], true);
     }
 
     private function caretLine(): bool
     {
         if (
-            $this->code(0) !== 94 || ($this->leaf->kinds[0] ?? null) !== PlanLeaf::TEXT
+            $this->code(0) !== Shape::CAPTION_CODE || ($this->leaf->kinds[0] ?? null) !== PlanLeaf::TEXT
             || $this->code(1) !== 32
         ) {
             return false;

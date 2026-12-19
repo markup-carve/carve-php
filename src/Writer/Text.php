@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
@@ -144,7 +145,7 @@ class Text
      *
      * @var string
      */
-    protected const LINE_OPENERS = '#=>^|+:%-*.[{`~$!<';
+    protected const LINE_OPENERS = Shape::FIRST . '~<';
 
     /**
      * The characters a smart punctuation run goes on with (C2-I-104 to C2-I-117).

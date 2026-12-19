@@ -7,7 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Generated\WriterInline as Atom;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Layout\SourceFormat;
 
 /**
@@ -216,15 +216,15 @@ trait TableWriterRules4
             $body[] = implode($separator, $out);
         }
         $lines = explode("\n", implode("\n", $body));
-        $run = 3;
+        $run = Shape::CODE_MIN;
         foreach ($lines as $line) {
             $trimmed = ltrim($line, " \t");
-            $n = strspn($trimmed, Atom::TICK);
+            $n = strspn($trimmed, Shape::TICK);
             if ($n >= $run && trim(substr($trimmed, $n)) === '') {
                 $run = $n + 1;
             }
         }
-        $fence = str_repeat('`', $run);
+        $fence = str_repeat(Shape::TICK, $run);
         $this->w->emit($prefix, $fence . $format->value);
         if ($body !== []) {
             foreach ($lines as $line) {

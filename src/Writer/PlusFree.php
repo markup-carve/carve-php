@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\BlockOutline;
 use MarkupCarve\Carve\Block\OutlineSink;
+use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
@@ -21,11 +23,6 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
 final class PlusFree
 {
     /**
-     * @var string
-     */
-    private const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-
-    /**
      * A line that could hold a plus form: a lone `+`, after a marker or at column 0.
      *
      * @var string
@@ -37,8 +34,9 @@ final class PlusFree
      *
      * @var string
      */
-    private const ESCAPED_MARKER = '/(?:^|[ \t])(?:[0-9]{1,9}|[A-Za-z]|[IVXLCDMivxlcdm]{2,9})?\K\\\\'
-        . '(?=[-*.)](?:\{[^\n]*\})?[ \t]+(?:\[.\][ \t]+)?\+[ \t]*$)/m';
+    private const ESCAPED_MARKER = '/(?:^|[ \t])(?:[' . Shape::DIGITS . ']{1,' . Shape::DECIMAL_MAX
+        . '}|[' . Tables::CHARS_LETTER_OR_ROMAN_NUMBER . ']|[' . Shape::ROMAN . ']{2,' . Shape::LETTER_MAX . '})?\K\\\\'
+        . '(?=[' . Shape::MARKER_CLASS . '](?:\{[^\n]*\})?[ \t]+(?:\[.\][ \t]+)?\+[ \t]*$)/m';
 
     /**
      * Inline nodes that are text in any spelling, so a backslash cannot expose them.
@@ -301,16 +299,16 @@ final class PlusFree
         $c = $source[$at];
         $next = $source[$at + 1] ?? '';
         if (ctype_alnum($c)) {
-            $end = $at + strspn($source, self::ALNUM, $at);
+            $end = $at + strspn($source, Shape::ALNUM, $at);
 
-            return ($source[$end] ?? '') === '.' || ($source[$end] ?? '') === ')' ? $end : -1;
+            return isset(Shape::ORDERED[$source[$end] ?? '']) ? $end : -1;
         }
         $eol = strpos($source, "\n", $at);
         $line = substr($source, $at, ($eol === false ? strlen($source) : $eol) - $at);
         if (!ctype_punct($c) || ($c === Atom::ESCAPE && ctype_punct($next)) || ($c === '-' && $next === Atom::ESCAPE)) {
             return -1;
         }
-        if ($c === '|' && !str_contains(substr($line, 1), '|')) {
+        if ($c === Shape::PIPE && !str_contains(substr($line, 1), Shape::PIPE)) {
             return -1;
         }
 

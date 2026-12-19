@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Json\TreeEquality;
@@ -46,7 +47,7 @@ final class ExtensionSource
      */
     public static function divParts(string $written): array
     {
-        $run = strspn($written, ':');
+        $run = strspn($written, Shape::COLON);
         $end = (int)strpos($written, "\n");
         $body = substr($written, $end + 1, -$run - 1);
 
@@ -70,7 +71,7 @@ final class ExtensionSource
         if ($form !== 'div') {
             return ' ' . BraceBlock::quoted($title);
         }
-        $opener = '::: "' . $title . '"';
+        $opener = Shape::DIV_FENCE . ' "' . $title . '"';
         $end = strlen($opener);
         $read = str_contains($title, "\n") ? null : LineShapes::div($opener, 0, $end);
 
@@ -308,7 +309,7 @@ final class ExtensionSource
         preg_match_all('/[A-Za-z0-9]+/', $text, $words);
         $definitions = "\n";
         foreach (array_intersect_key($abbreviations, array_flip($words[0])) as $key => $expansion) {
-            $definitions .= "\n*[" . $key . ']: ' . $expansion . "\n";
+            $definitions .= "\n" . Shape::ABBREVIATION . $key . Shape::DEFINITION_SUFFIX . ' ' . $expansion . "\n";
         }
 
         return $definitions;

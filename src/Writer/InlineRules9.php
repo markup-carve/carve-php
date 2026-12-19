@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
@@ -180,7 +181,7 @@ trait InlineRules9
         // space a node spells before it (the `\ ` of a non-breaking space) does not count.
         $lead = $c->last === -1 || $c->last === 10 ? '' : ' ';
 
-        return $lead . ($kept === '' ? '%%' : '%% ' . str_replace("\n", ' ', $kept));
+        return $lead . ($kept === '' ? Shape::LINE_COMMENT : Shape::LINE_COMMENT . ' ' . str_replace("\n", ' ', $kept));
     }
 
     /**

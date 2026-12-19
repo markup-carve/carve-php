@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
 /**
@@ -116,7 +117,7 @@ final class RepairTrace
         for ($at = 0; $at < $bodyLength; $at++) {
             $char = $value[$at];
             // C2-W-098: in a cell every pipe takes a backslash; that is its spelling, not an escape of the rounds.
-            $asked = isset($this->escapes[$path][$from + $at]) || ($inCell && $char === '|') || isset($pairs[$at]);
+            $asked = isset($this->escapes[$path][$from + $at]) || ($inCell && $char === Shape::PIPE) || isset($pairs[$at]);
             if ($asked) {
                 $out .= '\\';
                 $escaped[$at] = true;
@@ -152,9 +153,9 @@ final class RepairTrace
     {
         $own = [];
         $bodyLength = strlen(rtrim($value, "\r\n"));
-        $marks = $inCell ? '\\|' : '\\';
+        $marks = $inCell ? Atom::ESCAPE . Shape::PIPE : Atom::ESCAPE;
         for ($at = strcspn($value, $marks); $at < $bodyLength; $at += 1 + strcspn($value, $marks, $at + 1)) {
-            if ($value[$at] === '|' || self::doubled($value, $at, $bodyLength, $next)) {
+            if ($value[$at] === Shape::PIPE || self::doubled($value, $at, $bodyLength, $next)) {
                 $own[$at] = true;
             }
         }

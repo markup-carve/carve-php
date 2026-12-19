@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\UnicodeTables;
+use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Inline\Chars;
@@ -543,7 +544,7 @@ trait TextFormatRules4
      */
     protected function caretLineMark(string $line, Context $c): ?int
     {
-        if ($line[0] !== '^') {
+        if ($line[0] !== Shape::CAPTION) {
             return null;
         }
         if (
