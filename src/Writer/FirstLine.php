@@ -93,7 +93,7 @@ final class FirstLine
         }
         // C2-W-088: protecting a definition here could hide block openers on later lines.
         // Ask for group verification, retaining local protection for a conservative recovery.
-        if ($context !== null && $line[0] === '[') {
+        if ($context !== null && ($line[0] === '[' || $snippet)) {
             $context->undecided = true;
         }
         // C2-B-236: a node that goes on past the first line leaves no children to test it with, and a backslash on the
