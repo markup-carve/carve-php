@@ -39,7 +39,9 @@ final class WriterSyntaxGenerator
         if (!is_array($value)) {
             return "    public const $name = " . var_export($value, true) . ";\n\n";
         }
-        $out = "    public const $name = [\n";
+        $keyType = get_debug_type(array_key_first($value));
+        $itemType = get_debug_type(reset($value));
+        $out = "    /** @var array<$keyType, $itemType> */\n    public const $name = [\n";
         foreach ($value as $key => $item) {
             $out .= '        ' . var_export($key, true) . ' => ' . var_export($item, true) . ",\n";
         }

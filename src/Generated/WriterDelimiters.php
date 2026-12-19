@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Inline\Chars;
  */
 final class WriterDelimiters
 {
+    /** @var array<string, string> */
     public const BARE = [
         'emphasis' => '/',
         'strong' => '*',
@@ -20,11 +21,13 @@ final class WriterDelimiters
 
     public const BARE_MARKS = '/*';
 
+    /** @var array<int, bool> */
     public const BARE_CODES = [
         47 => true,
         42 => true,
     ];
 
+    /** @var array<string, bool> */
     public const NODES = [
         'strong' => true,
         'insert' => true,
@@ -37,6 +40,7 @@ final class WriterDelimiters
         'strike' => true,
     ];
 
+    /** @var array<string, string> */
     public const BRACED_ONLY = [
         'insert' => '+',
         'subscript' => ',',
@@ -51,6 +55,7 @@ final class WriterDelimiters
 
     public const MARKS = '*+,-/=^_~';
 
+    /** @var array<int, int> */
     public const MARK_INDEX = [
         42 => 0,
         43 => 1,
@@ -63,6 +68,7 @@ final class WriterDelimiters
         126 => 8,
     ];
 
+    /** @var array<int, int> */
     public const BARE_CLASS = [
         4 => 9,
         0 => 10,
