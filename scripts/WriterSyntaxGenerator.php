@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/WriterSyntaxRow.php';
+
 /**
  * Compile the reader's position rules into writer lookups. Keep the planner's
  * numeric indices stable by sorting the marks, independently of JSON row order.
@@ -12,7 +14,7 @@ final class WriterSyntaxGenerator
     {
     }
 
-    private function data(string $name): stdClass
+    private function data(string $name): WriterSyntaxRow
     {
         $json = file_get_contents($this->dir . '/' . $name . '.json');
         $data = json_decode((string)$json, false, 512, JSON_THROW_ON_ERROR);
@@ -20,7 +22,7 @@ final class WriterSyntaxGenerator
             throw new UnexpectedValueException($name . ' must be an object');
         }
 
-        return $data;
+        return new WriterSyntaxRow($data, $name);
     }
 
     private function header(string $class): string
@@ -40,7 +42,7 @@ final class WriterSyntaxGenerator
             return "    public const $name = " . var_export($value, true) . ";\n\n";
         }
         $keyType = get_debug_type(array_key_first($value));
-        $itemType = get_debug_type(reset($value));
+        $itemType = reset($value) === true ? 'true' : get_debug_type(reset($value));
         $out = "    /** @var array<$keyType, $itemType> */\n    public const $name = [\n";
         foreach ($value as $key => $item) {
             $out .= '        ' . var_export($key, true) . ' => ' . var_export($item, true) . ",\n";
@@ -53,24 +55,36 @@ final class WriterSyntaxGenerator
     {
         $bare = $braced = [];
         $boundary = null;
-        foreach ($this->data('inline-delimiters')->delimiters as $row) {
-            if ($row->text_when_followed_by !== ['combining_mark', 'variation_selector', 'zero_width_joiner']) {
+        foreach ($this->data('inline-delimiters')->rows('delimiters') as $row) {
+            if ($row->strings('text_when_followed_by') !== ['combining_mark', 'variation_selector', 'zero_width_joiner']) {
                 throw new UnexpectedValueException('Delimiter glue rules differ from Chars::isGlue');
             }
-            if ($row->form === 'bare') {
-                if ($row->fails_when !== ['own_mark_between_two_word_characters_inside']) {
+            $form = $row->text('form');
+            $node = $row->text('node');
+            $mark = $row->text('mark');
+            if (strlen($mark) !== 1) {
+                throw new UnexpectedValueException('The writer requires single-byte delimiter marks');
+            }
+            if ($form === 'bare') {
+                if ($row->strings('fails_when') !== ['own_mark_between_two_word_characters_inside']) {
                     throw new UnexpectedValueException('Unexpected word-internal delimiter rule');
                 }
-                $bare[$row->node] = $row->mark;
-                $tests = $this->boundary('canOpen', $row->can_open) . $this->boundary('canClose', $row->can_close);
-                if (($boundary !== null && $tests !== $boundary) || $row->max_run !== 1) {
+                $bare[$node] = $mark;
+                $tests = $this->boundary('canOpen', $row->child('can_open')) . $this->boundary('canClose', $row->child('can_close'));
+                if (($boundary !== null && $tests !== $boundary) || $row->integer('max_run') !== 1) {
                     throw new UnexpectedValueException('Bare marks must share single-mark flanking rules');
                 }
                 $boundary = $tests;
+            } elseif ($form === 'braced') {
+                $braced[$node] = $mark;
             } else {
-                $braced[$row->node] = $row->mark;
+                throw new UnexpectedValueException("Unsupported delimiter form $form");
             }
         }
+        if ($boundary === null || array_diff_assoc($bare, $braced)) {
+            throw new UnexpectedValueException('Bare delimiters need matching braced forms');
+        }
+        ksort($bare, SORT_STRING);
         asort($braced, SORT_STRING);
         $indices = array_flip(array_values($braced));
         $classes = $codes = [];
@@ -96,33 +110,31 @@ final class WriterSyntaxGenerator
 
     private function braces(): string
     {
-        $comments = [];
-        $openers = $closers = [];
-        foreach ($this->data('inline-braces')->order as $row) {
-            $openers[$row->name] = $row->opener;
-            if (isset($row->closer)) {
-                $closers[$row->name] = $row->closer;
-                $comments[$row->name] = $row->opener[1];
-            }
+        $braces = $this->data('inline-braces');
+        $comment = $braces->named('order', 'braced_comment')->text('opener');
+        $editorial = $braces->named('order', 'editorial_comment');
+        $opener = $editorial->text('opener');
+        if (strlen($comment) !== 2 || strlen($opener) !== 2) {
+            throw new UnexpectedValueException('Invalid inline comment opener');
         }
-        $block = $this->data('attribute-block')->block;
+        $block = $this->data('attribute-block')->child('block');
 
-        return $this->constant('LBRACE', $block->opener)
-            . $this->constant('RBRACE', $block->closer)
-            . $this->constant('LBRACE_CODE', ord($block->opener))
-            . $this->constant('RBRACE_CODE', ord($block->closer))
-            . $this->constant('COMMENT_OPEN', $openers['braced_comment'])
-            . $this->constant('EDITORIAL_OPEN', $openers['editorial_comment'])
-            . $this->constant('EDITORIAL_CLOSE', $closers['editorial_comment'])
-            . $this->constant('COMMENTS', implode('', $comments))
-            . $this->constant('COMMENT', $comments['braced_comment'])
-            . $this->constant('EDITORIAL', $comments['editorial_comment']);
+        return $this->constant('LBRACE', $block->text('opener'))
+            . $this->constant('RBRACE', $block->text('closer'))
+            . $this->constant('LBRACE_CODE', ord($block->text('opener')))
+            . $this->constant('RBRACE_CODE', ord($block->text('closer')))
+            . $this->constant('COMMENT_OPEN', $comment)
+            . $this->constant('EDITORIAL_OPEN', $opener)
+            . $this->constant('EDITORIAL_CLOSE', $editorial->text('closer'))
+            . $this->constant('COMMENTS', $comment[1] . $opener[1])
+            . $this->constant('COMMENT', $comment[1])
+            . $this->constant('EDITORIAL', $opener[1]);
     }
 
-    private function boundary(string $name, stdClass $condition): string
+    private function boundary(string $name, WriterSyntaxRow $condition): string
     {
-        $left = $this->test($condition->before, 'before');
-        $right = $this->test($condition->after, 'after');
+        $left = $this->test($condition->text('before'), 'before');
+        $right = $this->test($condition->text('after'), 'after');
 
         return "    public static function $name(int \$before, int \$after): bool\n    {\n"
             . "        return $left && $right;\n    }\n\n";

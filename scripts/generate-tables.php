@@ -18,14 +18,14 @@ require_once $root . '/scripts/WriterTableGenerator.php';
 require_once $root . '/scripts/WriterSyntaxGenerator.php';
 require_once $root . '/scripts/LintRuleGenerator.php';
 
-$syntax = new WriterSyntaxGenerator($root . '/spec/data');
+$writerSyntax = new WriterSyntaxGenerator($root . '/spec/data');
 $lintFiles = LintRuleGenerator::generateFiles($root . '/spec/data');
 $files = [
     $target => TableGenerator::generate($root . '/spec/data'),
     $root . '/src/Generated/UnicodeTables.php' => TableGenerator::generateUnicode($root . '/spec/data'),
     $root . '/src/Generated/ImportTables.php' => ImportTableGenerator::generate($root . '/spec/data'),
     $root . '/src/Generated/WriterTables.php' => WriterTableGenerator::generate($root . '/spec/data'),
-    $root . '/src/Generated/WriterDelimiters.php' => $syntax->delimiters(),
+    $root . '/src/Generated/WriterDelimiters.php' => $writerSyntax->delimiters(),
     ...array_combine(
         array_map(static fn (string $path): string => $root . '/' . $path, array_keys($lintFiles)),
         array_values($lintFiles),

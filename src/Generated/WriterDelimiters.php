@@ -21,13 +21,13 @@ final class WriterDelimiters
 
     public const BARE_MARKS = '/*';
 
-    /** @var array<int, bool> */
+    /** @var array<int, true> */
     public const BARE_CODES = [
         47 => true,
         42 => true,
     ];
 
-    /** @var array<string, bool> */
+    /** @var array<string, true> */
     public const NODES = [
         'strong' => true,
         'insert' => true,
