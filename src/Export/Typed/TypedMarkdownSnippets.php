@@ -297,7 +297,7 @@ final class TypedMarkdownSnippets
         $changed = false;
         foreach ($list as $node) {
             if ($node instanceof SnippetUse) {
-                array_push($out, ...($this->strip ? [] : ($this->captions->fallback($node) ?? $this->inlineUse($node))));
+                array_push($out, ...($this->strip ? [] : $this->inlineUse($node)));
                 $changed = true;
 
                 continue;
@@ -562,12 +562,12 @@ final class TypedMarkdownSnippets
     private function rareBlock(Node&BlockContent $node): Node&BlockContent
     {
         if ($node instanceof IncludeNode) {
-            $this->captions->pair($node);
+            $this->captions->pair($node, $this->origins, $this->claimedFence(...));
             $children = $node->children === null ? null : $this->blocks($node->children);
             $authored = $node;
             $node = $children === $node->children ? $node : $node->withChildren($children);
 
-            $node = $node->caption === null ? $node : $node->withCaption($this->caption($node->caption));
+            $node = $this->captions->fallback($node, $this->caption(...));
             if ($node !== $authored) {
                 $this->copyFiles->rebuilt($authored, $node);
             }
@@ -648,7 +648,7 @@ final class TypedMarkdownSnippets
             $source = $this->captions->source($use);
             $this->refusals[] = new TypedSnippetRefusal($this->refusal, $placed[0], $source, $this->authoredUse($use));
         }
-        $this->captions->remember($use, $placed, $copy === null);
+        $this->captions->remember($use, $placed, $copy === null, $this->origins, $this->copyFiles);
         if ($copy === null || $copy->attrs !== null || $copy->wrapped) {
             $this->standIns->set($placed[0], $this->standIns->of($use));
         }
@@ -670,8 +670,10 @@ final class TypedMarkdownSnippets
             $this->hold($placed, $copy, $use, false);
         }
         if ($copy === null) {
-            $this->refusals[] = new TypedSnippetRefusal($this->refusal, $placed, $use, $this->authoredUse($use));
+            $source = $this->captions->source($use);
+            $this->refusals[] = new TypedSnippetRefusal($this->refusal, $placed, $source, $this->authoredUse($use));
         }
+        $this->captions->remember($use, [$placed], $copy === null, $this->origins, $this->copyFiles);
         $this->standIns->set($placed, $this->standIns->of($use));
 
         return $placed;

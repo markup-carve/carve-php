@@ -57,6 +57,40 @@ final class SnippetsTest extends TestCase
         }
     }
 
+    public function testCaptionCopiesShareTheUsePositionButOnlyTheChildResolves(): void
+    {
+        $source = "{\$x}: A[^p]\n\n{{ file.js @code }}\n^ {{ \$x }}\n\n[^p]: note\n";
+        $options = Opts::of(['includes' => self::files(['file.js' => "x\n"])]);
+        $view = Carve::renderView($source, $options);
+        $include = json_decode($view->json(), true, flags: JSON_THROW_ON_ERROR)['children'][1];
+        $fallback = $include['caption']['children'][0]['children'][1];
+        $rendered = $include['children'][0]['caption']['children'][0]['children'][1];
+        self::assertArrayNotHasKey('number', $fallback);
+        self::assertSame(1, $rendered['number']);
+        self::assertSame(35, $fallback['origin']['use']['startOffset']);
+        self::assertSame($fallback['origin'], $rendered['origin']);
+    }
+
+    public function testClaimedFenceCaptionReportsAtTheDirective(): void
+    {
+        $source = "{{ file.js @code:math }}\n^ {{ \$missing }}\n";
+        $options = Opts::of(['includes' => self::files(['file.js' => "x\n"]), 'extensions' => ['carve.mathBlock']]);
+        $result = Carve::renderWithDiagnostics($source, $options);
+        self::assertSame(['snippet-unresolved', 'extension-fallback-rendered'], self::codes($result->diagnostics));
+        self::assertSame(27, $result->diagnostics[0]->range?->startOffset);
+        self::assertNull($result->diagnostics[0]->file);
+    }
+
+    public function testRepeatedUseObjectOutsideTheFallbackStillReports(): void
+    {
+        $options = Opts::of(['includes' => self::files(['file.js' => "x\n"])]);
+        $doc = Carve::parse("{{ file.js @code }}\n^ {{ \$missing }}\n", $options);
+        $use = $doc->children[0]->caption->children[0]->children[0];
+        $tree = $doc->withChildren([...$doc->children, new Paragraph([new Text('also '), $use])]);
+        $result = Carve::renderWithDocumentTransforms($tree, [self::append()]);
+        self::assertSame(['snippet-unresolved', 'snippet-unresolved'], self::codes($result->diagnostics));
+    }
+
     public function testC2N097VisitsHeadingsInCaptionSlots(): void
     {
         $json = <<<'JSON'

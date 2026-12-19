@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Snippet;
 
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Extension\ClaimedFence;
 use MarkupCarve\Carve\Extension\Extensions;
 use MarkupCarve\Carve\Node;
 
@@ -15,10 +16,15 @@ use MarkupCarve\Carve\Node;
  */
 final class CaptionUses
 {
+    /**
+     * @var array<int, array<\MarkupCarve\Carve\Node>>
+     */
+    private array $fallbacks = [];
+
     public function pair(Node $include): void
     {
         $source = $include->caption();
-        $copy = ($include->children[0] ?? null)?->caption();
+        $copy = isset($include->children[0]) ? ClaimedFence::caption($include->children[0]) : null;
         if ($source !== null && $copy !== null) {
             $this->matchUses($source, $copy);
         }
@@ -26,33 +32,44 @@ final class CaptionUses
 
     private function matchUses(Node $source, Node $copy): void
     {
-        foreach ($copy->children ?? [] as $i => $child) {
-            $original = $source->children[$i] ?? null;
-            if ($original === null || $original->kind !== $child->kind) {
-                continue;
-            }
-            if ($child->kind !== NodeType::SnippetUse) {
-                $this->matchUses($original, $child);
-            } elseif ($child->f['name'] === $original->f['name']) {
-                $child->layout['snippetAuthoredUse'] = $original;
-                $child->layout['captionParent'] = $source;
+        if ($source->kind !== $copy->kind) {
+            return;
+        }
+        if ($copy->kind === NodeType::SnippetUse && $source->f['name'] === $copy->f['name']) {
+            $copy->layout['snippetAuthoredUse'] = $source;
+            $copy->layout['captionUses'] = $this;
+
+            return;
+        }
+        $originals = $this->nodes($source);
+        foreach ($this->nodes($copy) as $i => $child) {
+            if (isset($originals[$i])) {
+                $this->matchUses($originals[$i], $child);
             }
         }
     }
 
     /**
+     * @return list<\MarkupCarve\Carve\Node>
+     */
+    private function nodes(Node $parent): array
+    {
+        $children = [];
+        Expander::eachList($parent, function (array $nodes) use (&$children): void {
+            array_push($children, ...$nodes);
+        });
+
+        return $children;
+    }
+
+    /**
      * @param \MarkupCarve\Carve\Node $use
-     * @param int $at
      * @param array<\MarkupCarve\Carve\Node> $placed
      */
-    public function mirror(Node $use, int $at, array $placed): void
+    public function remember(Node $use, array $placed): void
     {
-        $parent = $use->layout['captionParent'];
         $original = $use->layout['snippetAuthoredUse'];
-        if (
-            !$parent instanceof Node || $parent->children === null || !$original instanceof Node
-            || ($parent->children[$at] ?? null) !== $original
-        ) {
+        if (!$original instanceof Node) {
             return;
         }
         $fallback = [];
@@ -65,6 +82,26 @@ final class CaptionUses
             $copy->layout[Placement::REPLACES] = $original;
             $fallback[] = $copy;
         }
-        array_splice($parent->children, $at, 1, $fallback);
+        $this->fallbacks[spl_object_id($original)] = $fallback;
+    }
+
+    public function mirror(?Node $source): void
+    {
+        if ($source === null || $this->fallbacks === []) {
+            return;
+        }
+        Expander::eachList($source, function (array &$nodes): void {
+            $out = [];
+            foreach ($nodes as $node) {
+                $placed = $this->fallbacks[spl_object_id($node)] ?? null;
+                if ($placed !== null) {
+                    array_push($out, ...$placed);
+                } else {
+                    $this->mirror($node);
+                    $out[] = $node;
+                }
+            }
+            $nodes = $out;
+        });
     }
 }

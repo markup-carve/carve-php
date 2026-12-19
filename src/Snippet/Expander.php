@@ -378,15 +378,19 @@ final class Expander
      * @param \MarkupCarve\Carve\Node $node
      * @param callable $visit
      * @param bool $children Whether `children` is one of the lists.
+     * @param bool $skipCaption Skip the fallback of an expanded include.
      *
      * @return void
      */
-    public static function eachList(Node $node, callable $visit, bool $children = true): void
+    public static function eachList(Node $node, callable $visit, bool $children = true, bool $skipCaption = false): void
     {
         if ($children && $node->children !== null && $node->children !== []) {
             $visit($node->children);
         }
         foreach ($node->f as $key => $value) {
+            if ($skipCaption && $key === 'caption') {
+                continue;
+            }
             if (isset(Walk::OPAQUE[$key]) || !is_array($value) && !$value instanceof Node) {
                 continue;
             }
@@ -578,8 +582,8 @@ final class Expander
             $node = $list[$at];
             if ($node->kind === NodeType::SnippetUse) {
                 $length = $this->expandUse($list, $at, $node);
-                if (isset($node->layout['captionParent'])) {
-                    (new CaptionUses())->mirror($node, $at, array_slice($list, $at, $length));
+                if (($node->layout['captionUses'] ?? null) instanceof CaptionUses) {
+                    $node->layout['captionUses']->remember($node, array_slice($list, $at, $length));
                 }
                 $end += $length - 1;
                 $at += $length;
@@ -597,17 +601,12 @@ final class Expander
 
     private function walkNode(Node $node): void
     {
-        if ($node->kind === NodeType::IncludeNode && $node->caption() !== null) {
-            (new CaptionUses())->pair($node);
-        }
-        if ($node->kind === NodeType::IncludeNode && $node->children !== null) {
-            $this->walkRange($node->children, 0, count($node->children));
-
-            return;
-        }
+        $captions = $node->kind === NodeType::IncludeNode && $node->children !== null ? new CaptionUses() : null;
+        $captions?->pair($node);
         self::eachList($node, function (array &$nodes): void {
             $this->walkRange($nodes, 0, count($nodes));
-        });
+        }, skipCaption: $captions !== null);
+        $captions?->mirror($node->caption());
     }
 
     /**
