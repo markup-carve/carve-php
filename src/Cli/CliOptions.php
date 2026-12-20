@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Extension\NodeRenderer;
 use MarkupCarve\Carve\Extension\StandardChoice;
 use MarkupCarve\Carve\Generated\OptionArrays;
 use MarkupCarve\Carve\Include\ResolverBridge;
+use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Option\Adapter;
 use MarkupCarve\Carve\Option\CodeBlockRenderer;
 use MarkupCarve\Carve\Option\HeadingIds;
@@ -151,7 +152,7 @@ final class CliOptions
             throw new CarveOptionError('rules', 'not a map');
         }
         foreach ($rules as $name => $value) {
-            if (!RuleState::accepts((string)$name) || !is_string($value) || RuleState::tryFrom($value) === null) {
+            if (!Linter::acceptsRule((string)$name) || !is_string($value) || RuleState::tryFrom($value) === null) {
                 throw new CarveOptionError('rules', 'invalid rule ' . $name);
             }
         }

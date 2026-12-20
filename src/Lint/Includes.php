@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Diagnostics\IncludeSite;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\EngineOptions as Options;
+use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedTree;
@@ -73,6 +74,7 @@ final class Includes
         $parsed = $visit->parse($source, $includes);
         $snippets = new SnippetTree($parsed->tree);
         $losing = self::losingSnippets($snippets, $parsed->diagnostics);
+        $rules = $options['rules'] ?? [];
         $used = $snippets->usedNames();
         if ($used !== []) {
             $visit->references->useFootnotes(SnippetFootnotes::used($parsed->tree));
@@ -84,7 +86,10 @@ final class Includes
         $visit->out = [...array_filter($parsed->diagnostics, $visit->inLintedPart(...)), ...$visit->out];
         $own = array_filter($own, $visit->references->kept(...));
         // C2-N-096: a definition one file of the expansion uses is used, and one that loses to an earlier one takes no hint.
-        $kept = static function (Diagnostic $entry) use ($losing, $used): bool {
+        $kept = static function (Diagnostic $entry) use ($losing, $used, $rules): bool {
+            if (is_array($rules) && ($rules[$entry->code->value] ?? null) === 'off') {
+                return false;
+            }
             if ($entry->code->value !== 'unused-snippet') {
                 return true;
             }
@@ -123,7 +128,8 @@ final class Includes
         $parse = new TypedParse(
             $opts,
             keepDiagnostic: !is_array($rules) || $rules === [] ? null
-                : static fn (Diagnostic $entry): bool => ($rules[$entry->code->value] ?? null) !== 'off',
+                : static fn (Diagnostic $entry): bool => !isset(Tables::INCLUDE_CAUSE_CODES[$entry->code->value])
+                    || ($rules[$entry->code->value] ?? null) !== 'off',
         );
 
         return $parse->parse($source, true);

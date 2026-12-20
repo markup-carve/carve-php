@@ -29,4 +29,15 @@ final class ParseRulesTest extends TestCase
     {
         self::assertSame([], Carve::lint('{{ a.crv }}', Opts::of(['rules' => ['include-no-resolver' => 'off']])));
     }
+
+    public function testDisabledDuplicateStillIdentifiesTheLosingDefinition(): void
+    {
+        $options = Opts::of([
+            'rules' => ['duplicate-snippet' => 'off'],
+            'includes' => static fn (): array => ['id' => 'c.crv', 'text' => '{$x}: B'],
+        ]);
+        $entries = Carve::lint('{$x}: A' . "\n\n{{ c.crv }}\n", $options);
+        self::assertCount(1, $entries);
+        self::assertSame('unused-snippet', $entries[0]->code->value);
+    }
 }
