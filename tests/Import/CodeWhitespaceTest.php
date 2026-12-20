@@ -43,6 +43,27 @@ final class CodeWhitespaceTest extends TestCase
         self::assertSame(['field-unspellable'], $result->codes());
     }
 
+    public function testBreakProbeIsNotChargedTwice(): void
+    {
+        $result = Carve::importDocument("<p>Some text <code>a\n b\n***\nc</code> trailing text</p>");
+        self::assertSame("Some text `a  b ***\nc` trailing text\n", $result->source);
+        self::assertSame(['field-unspellable'], $result->codes());
+    }
+
+    public function testConsecutiveJoinedRowsStayInsideCode(): void
+    {
+        $result = Carve::importDocument("<p><code>a\n|x\n|z\n y|\n|k\n q|\nb</code></p>");
+        self::assertSame("`a\n|x |z  y| |k  q| b`\n", $result->source);
+        self::assertSame(['field-unspellable'], $result->codes());
+    }
+
+    public function testAdjacentMarkersAfterIndentation(): void
+    {
+        $result = Carve::importDocument("<p><code>a\n b\n***\n***\nc</code></p>");
+        self::assertSame("`a  b\n*** ***\nc`\n", $result->source);
+        self::assertSame(['field-unspellable'], $result->codes());
+    }
+
     public function testReadableBreaksRemain(): void
     {
         $result = Carve::importDocument("<p><code>a\n b\nc\t\nd</code></p>");
