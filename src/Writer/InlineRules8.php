@@ -464,21 +464,47 @@ trait InlineRules8
                 return $value;
             }
 
-            return $this->spellableSpanValue($path, $node, $c, $value);
+            if ($this->w->text->importing && $node->type() === NodeType::Code) {
+                $repaired = $this->repairImportedCodeEdges($value);
+                if ($repaired !== $value) {
+                    $this->w->lose($path, $kind, 'value');
+                    $value = $repaired;
+                }
+            }
+
+            return $this->spellableSpanValue($path, $kind, $c, $value);
         }
         $this->w->lose($path, $kind, 'value');
 
         return str_replace("\n", ' ', $value);
     }
 
-    private function spellableSpanValue(string $path, Node $node, Context $c, string $value): string
+    /**
+     * C2-I-002, C2-W-117: join unreadable edges before checking the resulting lines for block openers.
+     * Blank lines lose the span itself (C2-W-124), so leave that loss to the structural check.
+     */
+    private function repairImportedCodeEdges(string $value): string
     {
-        $kind = Kinds::name($node);
+        if (!self::losesLineEdges($value) || preg_match('/\n[ \t]*\n/', $value) === 1) {
+            return $value;
+        }
+        $parts = explode("\n", $value);
+        $result = $parts[0];
+        $count = count($parts);
+        for ($i = 1; $i < $count; $i++) {
+            $separator = self::losesLineEdges($parts[$i - 1] . "\n" . $parts[$i]) ? ' ' : "\n";
+            $result .= $separator . $parts[$i];
+        }
+
+        return $result;
+    }
+
+    private function spellableSpanValue(string $path, string $kind, Context $c, string $value): string
+    {
         $lines = array_slice(explode("\n", $this->w->text->codeSpan($value)), 1);
         $parts = explode("\n", $value);
         $separators = array_fill(0, count($parts) - 1, "\n");
         $last = count($lines) - 1;
-        $repairEdges = $node->type() === NodeType::Code;
         foreach ($lines as $at => $line) {
             $unsafe = false;
             if (str_starts_with(ltrim($line, " \t"), Shape::LINE_COMMENT)) {
@@ -494,7 +520,6 @@ trait InlineRules8
             } elseif (trim($line, " \t") === '') {
                 // C2-W-124: a blank line ends the paragraph, so the span itself does not read back.
                 $this->w->lose($path, $kind, null);
-                $repairEdges = false;
 
                 break;
             } elseif ($this->w->text->opensBlock($line, $c)) {
@@ -515,18 +540,16 @@ trait InlineRules8
             for ($following = $at + 1; $following < $separatorCount && $separators[$following] === ' '; $following++) {
                 $nextLine .= ' ' . $parts[$following + 1];
             }
-            if (!$this->w->text->opensBlock($nextLine . $run, $c)) {
+            // Only the final continuation carries the closing run. Appending it to an
+            // interior line can disguise a table row formed by a whitespace repair.
+            $suffix = $following === $separatorCount || !$this->w->text->importing ? $run : '';
+            if (!$this->w->text->opensBlock($nextLine . $suffix, $c)) {
                 $separators[$at] = "\n";
             }
         }
 
         $spelling = $parts[0];
         foreach ($separators as $at => $separator) {
-            // C2-I-002, C2-W-117: replace only breaks that strip code whitespace.
-            if ($repairEdges && self::losesLineEdges($parts[$at] . "\n" . $parts[$at + 1])) {
-                $this->w->lose($path, $kind, 'value');
-                $separator = ' ';
-            }
             $spelling .= $separator . $parts[$at + 1];
         }
 

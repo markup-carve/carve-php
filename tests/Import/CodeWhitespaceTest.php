@@ -22,6 +22,13 @@ final class CodeWhitespaceTest extends TestCase
         self::assertSame(['/children/0/children/4/value'], $losses);
     }
 
+    public function testJoinedLinesDoNotOpenATable(): void
+    {
+        $result = Carve::importDocument("<p><code>a\n|x\n y|\nz</code></p>");
+        self::assertSame("`a |x  y|\nz`\n", $result->source);
+        self::assertSame(['field-unspellable'], $result->codes());
+    }
+
     public function testReadableBreaksRemain(): void
     {
         $result = Carve::importDocument("<p><code>a\n b\nc\t\nd</code></p>");

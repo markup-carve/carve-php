@@ -138,7 +138,7 @@ final class TextWriteContext extends Text
         return $this->altReadback ??= new AltReadbackCache();
     }
 
-    public function __construct()
+    public function __construct(public readonly bool $importing = false)
     {
         parent::__construct();
         $this->group = new GroupWrite();
