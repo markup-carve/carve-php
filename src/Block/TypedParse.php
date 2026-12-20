@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Block;
 
+use Closure;
 use LogicException;
 use MarkupCarve\Carve\Ast\DistinctNodes;
 use MarkupCarve\Carve\Ast\Node\Document;
@@ -47,6 +48,7 @@ final readonly class TypedParse
      *   resolve touched.
      * @param \MarkupCarve\Carve\Extension\ClaimLog|null $claimLog Receives the transform calls of a claim pass that
      *   completed.
+     * @param (\Closure(\MarkupCarve\Carve\Diagnostics\Diagnostic): bool)|null $keepDiagnostic Selection before the include cap.
      */
     public function __construct(
         private Options $options,
@@ -54,6 +56,7 @@ final readonly class TypedParse
         private bool $claimPositions = false,
         private SlotCopies $slotCopies = SlotCopies::Refused,
         private ?ClaimLog $claimLog = null,
+        private ?Closure $keepDiagnostic = null,
     ) {
     }
 
@@ -226,7 +229,7 @@ final readonly class TypedParse
                 gc_enable();
             }
         }
-        [$entries, $suppressed] = Cap::apply($entries, $this->options, false);
+        [$entries, $suppressed] = Cap::apply($this->selected($entries), $this->options, false);
         TypedSources::remember(
             $doc,
             $positions ? $source : null,
@@ -380,5 +383,19 @@ final readonly class TypedParse
 
         // The engine resolves once, after the claims: a node outside the views keeps no result of the parse's resolve.
         return (new TypedResultWriter($resolution, new ResolveResults(columns: false)))->document($claimed);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function selected(array $entries): array
+    {
+        if ($this->keepDiagnostic === null) {
+            return $entries;
+        }
+
+        return array_values(array_filter($entries, $this->keepDiagnostic));
     }
 }

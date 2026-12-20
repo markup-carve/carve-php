@@ -700,7 +700,7 @@ final readonly class Options extends OptionSelection
             if (!$state instanceof RuleState) {
                 throw new CarveOptionError('rules', 'a rule is on or off');
             }
-            if (!isset(Tables::LINT_CATALOG[$name])) {
+            if (!RuleState::accepts((string)$name)) {
                 throw new CarveOptionError('rules', 'invalid rule ' . $name);
             }
             $out[(string)$name] = $state;

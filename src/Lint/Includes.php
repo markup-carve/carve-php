@@ -119,7 +119,12 @@ final class Includes
         };
         $engineOptions = ['includes' => $config] + array_intersect_key($this->options, ['extensions' => true, 'headingIds' => true]);
         $opts = Options::from($engineOptions, ['parse', 'resolve']);
-        $parse = new TypedParse($opts);
+        $rules = $this->options['rules'] ?? [];
+        $parse = new TypedParse(
+            $opts,
+            keepDiagnostic: !is_array($rules) || $rules === [] ? null
+                : static fn (Diagnostic $entry): bool => ($rules[$entry->code->value] ?? null) !== 'off',
+        );
 
         return $parse->parse($source, true);
     }

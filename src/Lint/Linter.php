@@ -190,10 +190,14 @@ final class Linter
     {
         $parseOptions = array_intersect_key($options, ['extensions' => true, 'headingIds' => true]);
 
+        $rules = $options['rules'] ?? [];
+
         return new TypedParse(
             Options::from($parseOptions, ['parse', 'resolve']),
             claimPositions: true,
             slotCopies: SlotCopies::Resolved,
+            keepDiagnostic: !is_array($rules) || $rules === [] ? null
+                : static fn (Diagnostic $entry): bool => ($rules[$entry->code->value] ?? null) !== 'off',
         );
     }
 
