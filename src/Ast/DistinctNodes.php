@@ -110,7 +110,7 @@ final class DistinctNodes
         return $items;
     }
 
-    private function copy(Node $node): Node
+    public function copy(Node $node): Node
     {
         return (new ChildListRewriter($this->cloned(...)))->rewrite($this->fresh($node));
     }

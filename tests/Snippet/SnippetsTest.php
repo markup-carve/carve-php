@@ -26,6 +26,71 @@ use PHPUnit\Framework\TestCase;
  */
 final class SnippetsTest extends TestCase
 {
+    public function testCodeIncludeCaptionReportsOnlyTheAuthoredUse(): void
+    {
+        $source = "{{ file.js @code:js }}\n^ {{ \$missing }}\n";
+        $options = Opts::of(['includes' => self::files(['file.js' => "x\n"])]);
+        $result = Carve::renderWithDiagnostics($source, $options);
+        self::assertSame(
+            "<figure>\n  <pre><code class=\"language-js\">x\n</code></pre>\n  <figcaption>{{ \$missing }}</figcaption>\n</figure>",
+            $result->html,
+        );
+        foreach ([$result, Carve::renderWithDocumentTransforms($source, [self::append()], $options)] as $render) {
+            self::assertSame(['snippet-unresolved'], self::codes($render->diagnostics));
+            $loss = $render->diagnostics[0];
+            self::assertNull($loss->file);
+            self::assertSame('/children/0/caption/children/0/children/0', $loss->path);
+            self::assertSame(25, $loss->range?->startOffset);
+            self::assertSame(39, $loss->range->endOffset);
+        }
+    }
+
+    public function testCopiedCaptionKeepsDistinctRefusalsInTheIncludingFile(): void
+    {
+        $source = "{{ file.js @code }}\n^ *{{ \$bad }}* and {{ \$bad }}\n";
+        $options = Opts::of(['includes' => self::files(['a.crv' => $source, 'file.js' => "x\n"])]);
+        $result = Carve::renderWithDiagnostics("{{ a.crv }}\n", $options);
+        self::assertSame(['snippet-unresolved', 'snippet-unresolved'], self::codes($result->diagnostics));
+        foreach ($result->diagnostics as $i => $loss) {
+            self::assertSame('a.crv', $loss->file);
+            self::assertSame([23, 39][$i], $loss->range?->startOffset);
+        }
+    }
+
+    public function testCaptionCopiesShareTheUsePositionButOnlyTheChildResolves(): void
+    {
+        $source = "{\$x}: A[^p]\n\n{{ file.js @code }}\n^ {{ \$x }}\n\n[^p]: note\n";
+        $options = Opts::of(['includes' => self::files(['file.js' => "x\n"])]);
+        $view = Carve::renderView($source, $options);
+        $include = json_decode($view->json(), true, flags: JSON_THROW_ON_ERROR)['children'][1];
+        $fallback = $include['caption']['children'][0]['children'][1];
+        $rendered = $include['children'][0]['caption']['children'][0]['children'][1];
+        self::assertArrayNotHasKey('number', $fallback);
+        self::assertSame(1, $rendered['number']);
+        self::assertSame(35, $fallback['origin']['use']['startOffset']);
+        self::assertSame($fallback['origin'], $rendered['origin']);
+    }
+
+    public function testClaimedFenceCaptionReportsAtTheDirective(): void
+    {
+        $source = "{{ file.js @code:math }}\n^ {{ \$missing }}\n";
+        $options = Opts::of(['includes' => self::files(['file.js' => "x\n"]), 'extensions' => ['carve.mathBlock']]);
+        $result = Carve::renderWithDiagnostics($source, $options);
+        self::assertSame(['snippet-unresolved', 'extension-fallback-rendered'], self::codes($result->diagnostics));
+        self::assertSame(27, $result->diagnostics[0]->range?->startOffset);
+        self::assertNull($result->diagnostics[0]->file);
+    }
+
+    public function testRepeatedUseObjectOutsideTheFallbackStillReports(): void
+    {
+        $options = Opts::of(['includes' => self::files(['file.js' => "x\n"])]);
+        $doc = Carve::parse("{{ file.js @code }}\n^ {{ \$missing }}\n", $options);
+        $use = $doc->children[0]->caption->children[0]->children[0];
+        $tree = $doc->withChildren([...$doc->children, new Paragraph([new Text('also '), $use])]);
+        $result = Carve::renderWithDocumentTransforms($tree, [self::append()]);
+        self::assertSame(['snippet-unresolved', 'snippet-unresolved'], self::codes($result->diagnostics));
+    }
+
     public function testC2N097VisitsHeadingsInCaptionSlots(): void
     {
         $json = <<<'JSON'
