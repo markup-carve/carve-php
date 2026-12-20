@@ -308,7 +308,7 @@ trait InlineRules4
             $points = $c->inCell ? ($this->w->wrapPoints[$path] ?? null) : null;
             $c->here = $points === null ? $c->flatAt[$path] ?? -1 : -1;
             $c->textPath = $path;
-            $out = $points === null ? $this->text($nodes, $at, $c, $next) : $this->wrapped($node, $points, $c, $next);
+            $out = $points === null ? $this->text($nodes, $at, $c, $next) : $this->wrapped($node, $points, $c, $next, $before);
             $c->here = -1;
             if ($points === null) {
                 $c->runLog[] = new RunEntry($path, $out, $this->textPrefix, $c->escapedAt, $this->textValue, $c->escapeKinds);
@@ -584,15 +584,17 @@ trait InlineRules4
      * @param array<int> $points
      * @param \MarkupCarve\Carve\Writer\Context $c
      * @param int $next
+     * @param \MarkupCarve\Carve\Ast\Node|null $before
      *
      * @return string
      */
-    private function wrapped(Node $node, array $points, Context $c, int $next): string
+    private function wrapped(Node $node, array $points, Context $c, int $next, ?Node $before): string
     {
         $value = $this->read->value($node);
         $out = '';
         $from = 0;
         $at = $c->flatAt[$c->textPath] ?? -1;
+        $boundary = $before === null ? null : $this->read->pairBoundary($before)[1];
         sort($points);
         foreach ($points as $point) {
             if ($point < $from || $point > strlen($value)) {
@@ -602,13 +604,14 @@ trait InlineRules4
             $c->here = $at >= 0 ? $at + $from : -1;
             $c->fragmentFrom = $from;
             // C2-W-146: each fragment is a content of its own (C2-B-223) and takes the pair escapes too.
-            $out .= $this->w->text->escapePairs($piece, $c, 10) . "\n";
+            $out .= $this->w->text->escapePairs($piece, $c, 10, $boundary) . "\n";
+            $boundary = null;
             $c->last = 10;
             $from = $point;
         }
         $c->here = $at >= 0 ? $at + $from : -1;
         $c->fragmentFrom = $from;
-        $out .= $this->w->text->escapePairs(substr($value, $from), $c, $next);
+        $out .= $this->w->text->escapePairs(substr($value, $from), $c, $next, $boundary);
         $c->fragmentFrom = 0;
 
         return $out;
