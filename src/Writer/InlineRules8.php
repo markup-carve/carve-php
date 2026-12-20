@@ -464,8 +464,9 @@ trait InlineRules8
                 return $value;
             }
 
-            if ($this->w->text->importing && $node->type() === NodeType::Code) {
-                $repaired = $this->repairImportedCodeEdges($value);
+            if ($this->w->text->importing && $node->type() === NodeType::Code && self::losesLineEdges($value)) {
+                $value = $this->spellableSpanValue($path, $kind, $c, $value);
+                $repaired = $this->repairImportedCodeEdges($value, $c);
                 if ($repaired !== $value) {
                     $this->w->lose($path, $kind, 'value');
                     $value = $repaired;
@@ -480,20 +481,40 @@ trait InlineRules8
     }
 
     /**
-     * C2-I-002, C2-W-117: join unreadable edges before checking the resulting lines for block openers.
+     * C2-I-002, C2-W-117: join unreadable edges after the original block and comment repairs.
      * Blank lines lose the span itself (C2-W-124), so leave that loss to the structural check.
      */
-    private function repairImportedCodeEdges(string $value): string
+    private function repairImportedCodeEdges(string $value, Context $c): string
     {
-        if (!self::losesLineEdges($value) || preg_match('/\n[ \t]*\n/', $value) === 1) {
+        if (preg_match('/\n[ \t]*\n/', $value) === 1) {
             return $value;
         }
         $parts = explode("\n", $value);
-        $result = $parts[0];
+        $joined = $parts[0];
         $count = count($parts);
         for ($i = 1; $i < $count; $i++) {
             $separator = self::losesLineEdges($parts[$i - 1] . "\n" . $parts[$i]) ? ' ' : "\n";
-            $result .= $separator . $parts[$i];
+            $joined .= $separator . $parts[$i];
+        }
+
+        // A join can turn a continuation into a block opener. Check each resulting
+        // line once, without rebuilding the suffix for every consecutive opener.
+        $lines = explode("\n", $joined);
+        $last = count($lines) - 1;
+        $result = $lines[0];
+        for ($i = 1; $i <= $last; $i++) {
+            $line = $lines[$i];
+            $unsafe = $i < $last && ($this->w->text->opensBlock($line, $c) || $this->mayInterruptOrdered($line, $c));
+            if ($unsafe && !str_starts_with($line, Shape::LINE_COMMENT)) {
+                $combined = $line . ' ' . $lines[$i + 1];
+                if (!$this->w->text->opensBlock($combined, $c) && !$this->mayInterruptOrdered($combined, $c)) {
+                    $result .= "\n" . $combined;
+                    $i++;
+
+                    continue;
+                }
+            }
+            $result .= ($unsafe ? ' ' : "\n") . $line;
         }
 
         return $result;
@@ -540,10 +561,7 @@ trait InlineRules8
             for ($following = $at + 1; $following < $separatorCount && $separators[$following] === ' '; $following++) {
                 $nextLine .= ' ' . $parts[$following + 1];
             }
-            // Only the final continuation carries the closing run. Appending it to an
-            // interior line can disguise a table row formed by a whitespace repair.
-            $suffix = $following === $separatorCount || !$this->w->text->importing ? $run : '';
-            if (!$this->w->text->opensBlock($nextLine . $suffix, $c)) {
+            if (!$this->w->text->opensBlock($nextLine . $run, $c)) {
                 $separators[$at] = "\n";
             }
         }

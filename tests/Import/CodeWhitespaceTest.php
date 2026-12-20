@@ -25,7 +25,21 @@ final class CodeWhitespaceTest extends TestCase
     public function testJoinedLinesDoNotOpenATable(): void
     {
         $result = Carve::importDocument("<p><code>a\n|x\n y|\nz</code></p>");
-        self::assertSame("`a |x  y|\nz`\n", $result->source);
+        self::assertSame("`a\n|x  y| z`\n", $result->source);
+        self::assertSame(['field-unspellable'], $result->codes());
+    }
+
+    public function testJoinedContinuationBeforeAnExternalPipe(): void
+    {
+        $result = Carve::importDocument("<p><code>a\n|x\n y</code>|</p>");
+        self::assertSame("`a\n|x  y`\\|\n", $result->source);
+        self::assertSame(['field-unspellable'], $result->codes());
+    }
+
+    public function testJoinedCommentDoesNotBecomeARow(): void
+    {
+        $result = Carve::importDocument("<p><code>a\n|x\n y\n%% z|\nb</code></p>");
+        self::assertSame("`a\n|x  y %% z| b`\n", $result->source);
         self::assertSame(['field-unspellable'], $result->codes());
     }
 
