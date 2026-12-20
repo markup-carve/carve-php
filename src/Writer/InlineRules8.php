@@ -464,19 +464,21 @@ trait InlineRules8
                 return $value;
             }
 
-            return $this->spellableSpanValue($path, $kind, $c, $value);
+            return $this->spellableSpanValue($path, $node, $c, $value);
         }
         $this->w->lose($path, $kind, 'value');
 
         return str_replace("\n", ' ', $value);
     }
 
-    private function spellableSpanValue(string $path, string $kind, Context $c, string $value): string
+    private function spellableSpanValue(string $path, Node $node, Context $c, string $value): string
     {
+        $kind = Kinds::name($node);
         $lines = array_slice(explode("\n", $this->w->text->codeSpan($value)), 1);
         $parts = explode("\n", $value);
         $separators = array_fill(0, count($parts) - 1, "\n");
         $last = count($lines) - 1;
+        $repairEdges = $node->type() === NodeType::Code;
         foreach ($lines as $at => $line) {
             $unsafe = false;
             if (str_starts_with(ltrim($line, " \t"), Shape::LINE_COMMENT)) {
@@ -492,6 +494,7 @@ trait InlineRules8
             } elseif (trim($line, " \t") === '') {
                 // C2-W-124: a blank line ends the paragraph, so the span itself does not read back.
                 $this->w->lose($path, $kind, null);
+                $repairEdges = false;
 
                 break;
             } elseif ($this->w->text->opensBlock($line, $c)) {
@@ -519,6 +522,11 @@ trait InlineRules8
 
         $spelling = $parts[0];
         foreach ($separators as $at => $separator) {
+            // C2-I-002, C2-W-117: replace only breaks that strip code whitespace.
+            if ($repairEdges && self::losesLineEdges($parts[$at] . "\n" . $parts[$at + 1])) {
+                $this->w->lose($path, $kind, 'value');
+                $separator = ' ';
+            }
             $spelling .= $separator . $parts[$at + 1];
         }
 

@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Import;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+final class CodeWhitespaceTest extends TestCase
+{
+    public function testIndentedCodeAfterFootnoteText(): void
+    {
+        $result = Carve::importDocument("<p>a[^n]\r\r[^n]: x\r\r  <code>\r  y\r  </code>\r—yaml\rk: v\r—\r</p>");
+        self::assertSame("a\\[^n]\n\\[^n]: x\n`   y   `\n—yaml\nk: v\n—\n", $result->source);
+        $losses = [];
+        foreach ($result->diagnostics as $entry) {
+            if ($entry->code->value === 'field-unspellable') {
+                $losses[] = $entry->path;
+            }
+        }
+        self::assertSame(['/children/0/children/4/value'], $losses);
+    }
+
+    public function testReadableBreaksRemain(): void
+    {
+        $result = Carve::importDocument("<p><code>a\n b\nc\t\nd</code></p>");
+        self::assertSame("`a  b\nc\t d`\n", $result->source);
+    }
+}
