@@ -351,6 +351,10 @@ trait ParseSessionClosers
             }
             $f->end = $n > 0 ? $f->spans[$n - 1] : $openerEnd;
             if ($f->kind === Frame::LINE_BLOCK) {
+                // Lazy comments belong to their line but have no ordinary body span (C2-A-154).
+                foreach ($f->lazyLineComments as $comments) {
+                    $f->end = max($f->end, $comments[array_key_last($comments)][1]);
+                }
                 // An open nested comment is a child, even though its lines are absent from line-block spans.
                 foreach ($f->hiddenComments as $comment) {
                     $f->end = max($f->end, $comment->end);

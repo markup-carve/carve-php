@@ -464,11 +464,86 @@ trait InlineRules8
                 return $value;
             }
 
+            if ($this->w->text->importing && $node->type() === NodeType::Code && self::losesLineEdges($value)) {
+                $repaired = $this->repairImportedCodeEdges($value, $c);
+                if ($repaired !== $value) {
+                    $this->w->lose($path, $kind, 'value');
+                    $value = $repaired;
+                }
+            }
+
             return $this->spellableSpanValue($path, $kind, $c, $value);
         }
         $this->w->lose($path, $kind, 'value');
 
         return str_replace("\n", ' ', $value);
+    }
+
+    /**
+     * C2-I-002, C2-W-117: keep the code node and replace unreadable breaks.
+     * Blank lines lose the span itself (C2-W-124), so leave that loss to the structural check.
+     */
+    private function repairImportedCodeEdges(string $value, Context $c): string
+    {
+        if (preg_match('/\n[ \t]*\n/', $value) === 1) {
+            return $value;
+        }
+        $parts = explode("\n", $value);
+        $joined = $parts[0];
+        $last = count($parts) - 1;
+        $openers = [];
+        for ($i = 1; $i <= $last; $i++) {
+            $line = $parts[$i];
+            if (self::losesLineEdges($parts[$i - 1] . "\n" . $line) || str_starts_with($line, Shape::LINE_COMMENT)) {
+                $joined .= ' ' . $line;
+
+                continue;
+            }
+            $start = $i;
+            while ($i < $last && ($openers[$parts[$i]] ??= $this->interruptsImportedCode($parts[$i], $c))) {
+                $i++;
+            }
+            if ($start === $i) {
+                $joined .= "\n" . $line;
+
+                continue;
+            }
+            // Adjacent openers may cease to interrupt when they share one line.
+            $run = implode(' ', array_slice($parts, $start, $i - $start));
+            $interrupts = $i === $start + 1 || $this->interruptsImportedCode($run . Atom::TICK, $c);
+            $joined .= ($interrupts ? ' ' : "\n") . $run;
+            $i--;
+        }
+
+        return $this->joinCompletedRows($joined);
+    }
+
+    private function interruptsImportedCode(string $line, Context $c): bool
+    {
+        return $this->mayInterruptOrdered($line, $c) || $this->w->text->opensBlock($line, $c);
+    }
+
+    /**
+     * A join can complete a pipe row on the preceding line. Fold adjacent
+     * completed rows together and keep the first safe suffix on that line.
+     * Each fragment is examined once, even in a long chain of rows.
+     */
+    private function joinCompletedRows(string $joined): string
+    {
+        $lines = explode("\n", $joined);
+        $last = count($lines) - 1;
+        $result = $lines[0];
+        $pending = false;
+        for ($i = 1; $i <= $last; $i++) {
+            $line = $lines[$i];
+            $row = $i < $last && str_starts_with($line, Shape::PIPE)
+                && TableBuilder::split($line, 0, strlen($line)) !== null;
+            $join = $pending || ($row && $i > 1 && str_starts_with($lines[$i - 1], Shape::PIPE));
+            $result .= ($join ? ' ' : "\n") . $line;
+            $pending = $row;
+        }
+
+        return $result;
     }
 
     private function spellableSpanValue(string $path, string $kind, Context $c, string $value): string
