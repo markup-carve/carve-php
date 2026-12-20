@@ -678,9 +678,4 @@ final class Linter
 
         return null;
     }
-
-    public static function acceptsRule(string $code): bool
-    {
-        return isset(Tables::LINT_CATALOG[$code]) || (Tables::DIAGNOSTICS[$code][1] ?? null) === 'parse';
-    }
 }

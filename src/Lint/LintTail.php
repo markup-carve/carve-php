@@ -135,7 +135,7 @@ trait LintTail
             throw new CarveOptionError('rules', 'not a map');
         }
         foreach ($rules as $name => $value) {
-            if (!Linter::acceptsRule((string)$name) || !is_string($value) || RuleState::tryFrom($value) === null) {
+            if (!(new RuleCatalog())->accepts((string)$name) || !is_string($value) || RuleState::tryFrom($value) === null) {
                 throw new CarveOptionError('rules', 'invalid rule ' . $name);
             }
         }
