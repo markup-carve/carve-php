@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
+use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -146,6 +148,7 @@ trait InlineRules3
         ) {
             $after = Marks::LBRACE_CODE;
         }
+        $after = $this->lineEdge($nodes, $at, $c, $after, $next);
         $retry = $type === NodeType::Text && isset(self::PAIRED[$followingType->value ?? ''])
             && str_ends_with($this->read->value($node), Marks::LBRACE);
         $snapshot = null;
@@ -165,6 +168,78 @@ trait InlineRules3
         $redo = $snapshot === null ? null : [strlen($out), strlen($part), $snapshot];
 
         return $part;
+    }
+
+    /**
+     * An empty text contributes no following byte. A run of empty siblings is visited only
+     * from the preceding CR and its space, so checking the line boundary stays linear.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $next
+     * @param int $after
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $at
+     */
+    private function lineEdge(array $nodes, int $at, Context $c, int $after, int $next): int
+    {
+        $node = $nodes[$at];
+        // A terminal hard break is always an explicit backslash, including in a bare-break block.
+        if ($next === -1 && $this->terminalHardBreak($nodes, $at + 1, $c)) {
+            return Atom::ESCAPE_CODE;
+        }
+        $space = $node instanceof NonBreakingSpace;
+        if (!$space && !($after === -1 && $node instanceof ReadonlyText && str_ends_with(rtrim($node->value, " \t"), "\r"))) {
+            return $after;
+        }
+        $index = $at + 1;
+        $following = $nodes[$index] ?? null;
+        if ($space) {
+            $index++;
+        }
+        $beyond = $nodes[$index] ?? null;
+        while ($beyond instanceof ReadonlyText && $beyond->value === '' && BraceBlock::of($beyond) === '') {
+            $beyond = $nodes[++$index] ?? null;
+        }
+        if ($space) {
+            return $this->spaceAtLineEnd($following, $beyond, $c, $next) ? -1 : $after;
+        }
+
+        if ($c->inCell && $beyond instanceof SoftBreak) {
+            return 32;
+        }
+        if ($next === -1 && $this->terminalHardBreak($nodes, $index, $c)) {
+            return Atom::ESCAPE_CODE;
+        }
+        if ($beyond instanceof ReadonlyText && $beyond->value === '') {
+            return Marks::LBRACE_CODE;
+        }
+
+        return $beyond === null ? $next : $this->first($beyond, $c);
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     */
+    private function terminalHardBreak(array $nodes, int $at, Context $c): bool
+    {
+        return $c->bareBreaks && $at + 1 === count($nodes) && $nodes[$at] instanceof HardBreak;
+    }
+
+    /**
+     * C2-W-016, C2-W-022: if LF consumes the only character after a space escape, the space
+     * is already at the line boundary. A closing pipe or inline delimiter keeps the CR inside.
+     */
+    private function spaceAtLineEnd(?Node $following, ?Node $beyond, Context $c, int $next): bool
+    {
+        if ($c->inCell || !$following instanceof ReadonlyText || $following->attrs !== null || $following->lang !== null) {
+            return false;
+        }
+        $end = $beyond instanceof SoftBreak ? 10 : $next;
+
+        return ($beyond === null || $beyond instanceof SoftBreak) && ($end === -1 || $end === 10)
+            && $this->trimLineEnd($following->value, $c, $end) === "\r";
     }
 
     /**

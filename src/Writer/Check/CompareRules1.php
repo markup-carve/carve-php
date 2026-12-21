@@ -196,6 +196,10 @@ trait CompareRules1
      */
     public function differingField(Node $e, Node $a): ?string
     {
+        // Columns are a field of the table even when both lists are nonempty node slots.
+        if ($e->kind === NodeType::Table && count($e->slot('columns') ?? []) !== count($a->slot('columns') ?? [])) {
+            return 'columns';
+        }
         foreach ($e->fieldMap() as $name => $field) {
             $name = (string)$name;
             $value = $name === 'attrs' ? $this->writtenAttrs($e) : $field;

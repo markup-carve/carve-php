@@ -75,14 +75,17 @@ trait WriteUnspelledGroupChecks
      * The diagnostics of the losses `Check\Passes` logged.
      *
      * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $losses
+     * @param array<string, array<int>> $removed
      *
      * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private function lossDiagnostics(array $losses): array
+    private function lossDiagnostics(array $losses, array $removed = []): array
     {
+        $paths = $removed === [] ? null : new SuppliedLossPaths($removed);
         $diagnostics = [];
         foreach ($losses as [$node, $field]) {
             $type = $node->type;
+            $path = $paths?->of($node->path) ?? $node->path;
             $diagnostics[] = $field === null
                 ? new Diagnostic(
                     new RecordCode(
@@ -91,7 +94,7 @@ trait WriteUnspelledGroupChecks
                     Severity::Warning,
                     Channel::RenderLoss,
                     "Carve source cannot spell a $type node here",
-                    $node->path,
+                    $path,
                 )
                 : new Diagnostic(
                     new RecordCode(
@@ -102,7 +105,7 @@ trait WriteUnspelledGroupChecks
                     $field === 'key' ? "Carve source cannot spell the field key of a $type node here"
                         : "Carve source cannot spell the $field field of a $type node here",
                     // The field is a step of the path only where the node holds it.
-                    array_key_exists($field, $node->fieldMap()) ? $node->path . '/' . $field : $node->path,
+                    array_key_exists($field, $node->fieldMap()) || $node->hasSlot($field) ? $path . '/' . $field : $path,
                 );
         }
 
@@ -705,6 +708,7 @@ trait WriteUnspelledGroupChecks
      *   is written first.
      * @param string|null $authored
      * @param array{int|null, int|null} $span
+     * @param bool $recoverGroups
      *
      * @return list<string>|null
      */
@@ -716,6 +720,7 @@ trait WriteUnspelledGroupChecks
         array $at,
         ?string $authored,
         array $span,
+        bool $recoverGroups,
     ): ?array {
         [$index, $bytes, $lead] = $at;
         $chars = $w->shared->chars;
@@ -726,6 +731,11 @@ trait WriteUnspelledGroupChecks
         }
         $w->passes()->writeGroup($document, $group, $lead);
         $lines = $this->deferredKindRescue($w, $group, $lead, $authored, $span);
+        if ($recoverGroups && $lines !== null) {
+            $w->lines = $lines;
+            $w->lossLog = [];
+            $w->lost = [];
+        }
         $memo->record($key, $w, $chars, $rewritten);
 
         return $lines;

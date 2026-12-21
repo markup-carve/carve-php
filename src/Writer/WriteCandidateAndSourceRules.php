@@ -501,6 +501,7 @@ trait WriteCandidateAndSourceRules
         ), true);
         $w->repairTrace = $trace;
         $w->authoredSource = $layout?->source !== null;
+        $w->authoredLayout = $layout;
         $w->sourceMatchesTree = $this->sourceMatchesLayout($layout);
         $keepRanges = $this->takeKeepRanges();
         $w->recordGroups = $this->recordsGroups($keepRanges);
@@ -536,7 +537,7 @@ trait WriteCandidateAndSourceRules
 
     private function sourceMatchesLayout(?Layout $layout): bool
     {
-        return $this->sourceForWrite !== null && $this->sourceForWrite === $layout?->bytes();
+        return $this->sourceForWrite !== null && $this->sourceForWrite === $this->text->layoutBytes($layout);
     }
 
     private function finishDocument(State $w, ?Node $lastBlock): void

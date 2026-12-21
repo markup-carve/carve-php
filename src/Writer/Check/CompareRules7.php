@@ -201,13 +201,21 @@ trait CompareRules7
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param bool $absorbed
+     * @param int $skipped
      */
-    private function compareInOrder(array $es, array $as, bool $absorbed): bool
+    private function compareInOrder(array $es, array $as, bool $absorbed, int &$skipped): bool
     {
         $read = 0;
         $esCount = count($es);
         $asCount = count($as);
         for ($at = 0; $at < $esCount && $read < $asCount; $at++) {
+            // C2-W-016. A CR-only paragraph reads as a blank line. The next sibling owns the next read block.
+            if ($esCount - $at > $asCount - $read && $this->blankAfterLineEnding($es[$at])) {
+                $this->missingBlock($es[$at]);
+                $skipped++;
+
+                continue;
+            }
             // A lost block that reads as the last block of the one above is reported once.
             $takes = $at === count($es) - 1
                 ? $absorbed
@@ -216,6 +224,10 @@ trait CompareRules7
                 if ($as[$read - 1]->kind !== NodeType::Paragraph) {
                     $this->repairOpenedLine($es[$at]->children(), $es[$at], $as[$read - 1]);
                 }
+
+                // C2-W-117. A block can change kind without moving the following blocks.
+                // Verify the rows of later tables even if the changed opener stops this block pass.
+                $this->compareAlignedTables($es, $as, $at + 1, $read);
 
                 return $this->resumeLeafLine($es[$at], $as, $read - 1);
             }
@@ -229,6 +241,45 @@ trait CompareRules7
         }
 
         return true;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $parsed
+     * @param int $at
+     * @param int $read
+     */
+    private function compareAlignedTables(array $expected, array $parsed, int $at, int $read): void
+    {
+        $end = count($expected);
+        $available = count($parsed);
+        for (; $at < $end && $read < $available; $at++) {
+            if ($end - $at > $available - $read && $this->blankAfterLineEnding($expected[$at])) {
+                continue;
+            }
+            $other = $parsed[$read++];
+            $block = $expected[$at];
+            if ($block->kind !== $other->kind) {
+                continue;
+            }
+            if ($block->kind === NodeType::Table) {
+                $this->compareBlock($block, $other);
+            } elseif ($block->hasChildren() && $other->hasChildren()) {
+                $this->compareAlignedTables($block->children(), $other->children(), 0, 0);
+            }
+        }
+    }
+
+    private function blankAfterLineEnding(Node $block): bool
+    {
+        if ($block->kind !== NodeType::Paragraph || count($block->children()) !== 1) {
+            return false;
+        }
+        $text = $block->children()[0];
+
+        return $text->kind === NodeType::Text && $text->value === "\r"
+            && $text->field('attrs') === null && $text->field('lang') === null
+            && $block->field('attrs') === null && $block->field('lang') === null;
     }
 
     /**
@@ -259,10 +310,12 @@ trait CompareRules7
     public function compareBlocks(array $es, array $as, Node $owner, bool $absorbed = false): void
     {
         $before = $this->c->changes();
-        if (!$this->compareInOrder($es, $as, $absorbed)) {
+        $skipped = 0;
+        if (!$this->compareInOrder($es, $as, $absorbed, $skipped)) {
             return;
         }
-        if (count($es) === count($as) || $this->c->changes() > $before) {
+        $matched = count($as) + $skipped;
+        if (count($es) === $matched || $this->c->changes() > $before) {
             return;
         }
         // What a lost block was written as has its own count of blocks.
@@ -271,11 +324,11 @@ trait CompareRules7
                 return;
             }
         }
-        if ($absorbed && count($es) < count($as)) {
+        if ($absorbed && count($es) < $matched) {
             return;
         }
         // A line of a line block that reads as its closer ends the block (C2-B-123).
-        $missing = $es[count($as)] ?? null;
+        $missing = $es[$matched] ?? null;
         // The blocks below differ in number, so a line of one of them may have opened a block (C2-W-092).
         $this->c->misaligned = true;
         if ($owner->kind === NodeType::LineBlock && $missing !== null) {

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use Closure;
+use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Layout\LayoutEncoding;
 
 /**
  * Per-call text escape records and read-back caches.
@@ -55,6 +57,27 @@ final class TextWriteContext extends Text
         } finally {
             $this->leadMemo = $outer;
         }
+    }
+
+    public ?AuthoredDelimitedRows $authoredRows = null;
+
+    private ?string $encodedSource = null;
+
+    private ?string $decodedSource = null;
+
+    // Remapping a layout to a repair group retains the same source, even across marked writes.
+
+    public function layoutBytes(?Layout $layout): ?string
+    {
+        if ($layout?->encoding !== LayoutEncoding::Base64) {
+            return $layout?->source;
+        }
+        if ($this->encodedSource !== $layout->source) {
+            $this->encodedSource = $layout->source;
+            $this->decodedSource = $layout->bytes();
+        }
+
+        return $this->decodedSource;
     }
 
     public readonly GroupWrite $group;

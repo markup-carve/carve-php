@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
 
 /**
@@ -156,6 +158,13 @@ final class State
      * Whether the layout carries the sidecar's source, which the authored-block fallback of C2-W-088 reads.
      */
     public bool $authoredSource = false;
+
+    public ?Layout $authoredLayout = null;
+
+    public function authoredBytes(): ?string
+    {
+        return $this->text->layoutBytes($this->authoredLayout);
+    }
 
     /**
      * The formatter parsed this exact source for the tree now being written.
@@ -450,7 +459,8 @@ final class State
             while (isset($this->starts[$at]) && $this->starts[$at][0] <= $i) {
                 $owner = $this->starts[$at++];
             }
-            if ($owner !== null && str_ends_with($line, "\r") && !$this->lostUnder($owner[1])) {
+            // A table's other fields can be lost independently of its row endings.
+            if ($owner !== null && str_ends_with($line, "\r") && ($owner[2] === NodeType::Table->value || !$this->lostUnder($owner[1]))) {
                 $this->lose($owner[1], $owner[2], 'value');
             }
         }

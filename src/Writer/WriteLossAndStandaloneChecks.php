@@ -19,6 +19,8 @@ use MarkupCarve\Carve\Writer\Check\TextLintEscapes;
  */
 trait WriteLossAndStandaloneChecks
 {
+    use WriteLineEndLosses;
+
     /**
      * A local loss can coexist with further losses found by the Stage B read-back (C2-W-117).
      * Keep the round's ordered report when it preserves the local spelling.
@@ -31,6 +33,18 @@ trait WriteLossAndStandaloneChecks
      */
     private function localLossReadback(Node $tree, ?Layout $layout, array $options, WriteResult $local, ?string $parsed): ?WriteResult
     {
+        // A CR absorbed by LF can change the parent or disappear with its block (C2-W-016, C2-W-124).
+        // The group comparison can also recover a quoted cell from its authored table (C2-W-088).
+        if ($this->needsLineEndReadback($tree, $local, $parsed === null)) {
+            $removed = [];
+            $trimmed = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed);
+            $layout = LineEndBlanks::remapLayout($layout, $removed);
+            $losses = [];
+            [$candidate, , $refused] = $this->passesRepair($trimmed, $layout, $options, $losses, recoverGroups: true);
+            if (!$refused) {
+                return $this->lineEndLosses($tree, $local, new WriteResult($candidate, $this->lossDiagnostics($losses, $removed)));
+            }
+        }
         if ($parsed !== null || $local->diagnostics === [] || !$this->comparableShape($tree) || !$this->hasCellLineComment($tree)) {
             return null;
         }

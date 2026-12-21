@@ -314,8 +314,8 @@ trait InlineRules4
                 $c->runLog[] = new RunEntry($path, $out, $this->textPrefix, $c->escapedAt, $this->textValue, $c->escapeKinds);
             }
             // C2-W-016: a CR at the end of a line is part of the line ending.
-            if (str_ends_with($out, "\r")) {
-                $this->reportTrailingCr($path, $next, $c->inCell);
+            if (str_ends_with($out, "\r") && BraceBlock::of($node) === '') {
+                $out = $this->trailingCr($out, $path, $next, $c, $before);
             }
             if ($node instanceof Text && ($node->attrs !== null || $node->lang !== null)) {
                 $out .= $this->attributeBlock($node, $type, $path, $c);
@@ -388,12 +388,17 @@ trait InlineRules4
         }
     }
 
-    private function reportTrailingCr(string $path, int $next, bool $inCell): void
+    private function trailingCr(string $out, string $path, int $next, Context $c, ?Node $before): string
     {
         // A pipe cell has a closing space and pipe after its last inline unit.
-        if ($next === 10 || ($next === -1 && !$inCell)) {
+        if ($next === 10 || ($next === -1 && !$c->inCell)) {
             $this->w->lose($path, 'text', 'value');
+            if (!$c->inCell && $out === "\r" && $before instanceof NonBreakingSpace) {
+                return '';
+            }
         }
+
+        return $out;
     }
 
     /**

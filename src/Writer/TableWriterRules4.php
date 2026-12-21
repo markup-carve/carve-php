@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Layout\SourceFormat;
  */
 trait TableWriterRules4
 {
+    use BareFenceRuns;
+
     /**
      * C2-W-067, C2-W-117: the first node in the cell whose line feed has no spelling loses it: a text its value, a break
      * itself.
@@ -205,26 +207,23 @@ trait TableWriterRules4
         $body = [];
         $all = array_merge(...array_column($this->shape->groups($node), 1));
         $last = count($all) - 1;
+        $protected = null;
         foreach ($all as $r => $row) {
             $cells = $this->w->read->childList($row);
             $out = [];
-            foreach ($cells as $cell) {
+            foreach ($cells as $index => $cell) {
                 $value = $this->shape->plainCell($cell) ?? '';
-                $quote = strpbrk($value, $separator . "\"\n\r") !== false || ($value === '' && count($cells) === 1 && $r === $last);
+                $quote = strpbrk($value, $separator . "\"\n") !== false || ($value === '' && count($cells) === 1 && $r === $last);
+                if (!$quote && $index === count($cells) - 1 && str_ends_with($value, "\r")) {
+                    $protected ??= $this->protectedRowEnds($path);
+                    $quote = ($protected[$r] ?? null) === $value;
+                }
                 $out[] = $quote ? '"' . str_replace('"', '""', $value) . '"' : $value;
             }
             $body[] = implode($separator, $out);
         }
         $lines = explode("\n", implode("\n", $body));
-        $run = Shape::CODE_MIN;
-        foreach ($lines as $line) {
-            $trimmed = ltrim($line, " \t");
-            $n = strspn($trimmed, Shape::TICK);
-            if ($n >= $run && trim(substr($trimmed, $n)) === '') {
-                $run = $n + 1;
-            }
-        }
-        $fence = str_repeat(Shape::TICK, $run);
+        $fence = str_repeat(Shape::TICK, max(Shape::CODE_MIN, $this->longestBareRun($lines, Shape::TICK) + 1));
         $this->w->emit($prefix, $fence . $format->value);
         if ($body !== []) {
             foreach ($lines as $line) {
@@ -232,5 +231,27 @@ trait TableWriterRules4
             }
         }
         $this->w->emit($prefix, $fence);
+    }
+
+    /**
+     * C2-W-088: keep a quoted final field when removing its quotes would turn its CR into a line ending.
+     * Match logical records so multiline fields and edits in other columns cannot move the protection.
+     *
+     * @return array<int, string>
+     */
+    private function protectedRowEnds(string $path): array
+    {
+        $entry = $this->w->entry($path);
+        $source = $this->w->authoredBytes();
+        if ($source === null || $entry?->startOffset === null || $entry->endOffset === null) {
+            return [];
+        }
+        $rows = $this->w->text->authoredRows;
+        if ($rows === null || $rows->source !== $source) {
+            $rows = new AuthoredDelimitedRows($source, $this->w->compare, $this->w->read);
+            $this->w->text->authoredRows = $rows;
+        }
+
+        return $rows->endings($entry->startOffset);
     }
 }
