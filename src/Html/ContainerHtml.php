@@ -35,18 +35,10 @@ trait ContainerHtml
      */
     private function div(Node $node, int $depth): string
     {
-        $structural = [];
-        if ($this->o->roundtrip && !isset($node->f['attrs']) && !isset($node->f['lang']) && !isset($node->f['dir'])) {
-            $structural[] = ['data-carve-div', null];
-        }
         $children = array_merge($this->titleAndLabel($node, $depth + 1, null), $this->blocks($node->children ?? [], $depth + 1));
+        $attrs = $this->attrs($node, style: ['align' => true]);
 
-        return $this->container(
-            '<div' . $this->attrs($node, [], [], $structural, [], ['align' => true]) . '>',
-            '</div>',
-            $children,
-            $depth,
-        );
+        return $this->container($this->aw->divOpen($attrs), '</div>', $children, $depth);
     }
 
     /**

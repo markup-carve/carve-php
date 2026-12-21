@@ -59,12 +59,9 @@ final class TypedContainers
             $this->titleAndLabel($node->title, $node->groupLabel, $depth + 1),
             $this->r->blocks($node->children, $depth + 1),
         );
-        // C2-H-112: a div with nothing of its own is marked so it reads back as one.
-        $structural = $this->r->o->roundtrip && $node->attrs === null && $node->lang === null && $node->dir === null
-            ? [['data-carve-div', null]] : [];
-        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir, $structural, ['align' => true], $this->r->line($node->pos));
+        $attrs = $this->r->attrs($node->attrs, $node->lang, $node->dir, style: ['align' => true], line: $this->r->line($node->pos));
 
-        return $this->r->container('<div' . $attrs . '>', '</div>', $children, $depth);
+        return $this->r->container($this->aw->divOpen($attrs), '</div>', $children, $depth);
     }
 
     /**
