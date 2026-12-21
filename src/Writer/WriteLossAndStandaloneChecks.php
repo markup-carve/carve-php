@@ -42,7 +42,7 @@ trait WriteLossAndStandaloneChecks
             $losses = [];
             [$candidate, , $refused] = $this->passesRepair($trimmed, $layout, $options, $losses, recoverGroups: true);
             if (!$refused) {
-                return $this->lineEndLosses($tree, $local, new WriteResult($candidate, $this->lossDiagnostics($losses)));
+                return $this->lineEndLosses($tree, $local, new WriteResult($candidate, $this->lossDiagnostics($losses, $removed)));
             }
         }
         if ($parsed !== null || $local->diagnostics === [] || !$this->comparableShape($tree) || !$this->hasCellLineComment($tree)) {

@@ -177,9 +177,13 @@ trait InlineRules3
      */
     private function spaceAtLineEnd(?Node $following, ?Node $beyond, Context $c, int $next): bool
     {
-        return !$c->inCell && $following instanceof ReadonlyText && $following->value === "\r"
-            && $following->attrs === null && $following->lang === null
-            && ($beyond instanceof SoftBreak || ($beyond === null && ($next === -1 || $next === 10)));
+        if ($c->inCell || !$following instanceof ReadonlyText || $following->attrs !== null || $following->lang !== null) {
+            return false;
+        }
+        $end = $beyond instanceof SoftBreak ? 10 : $next;
+
+        return ($beyond === null || $beyond instanceof SoftBreak) && ($end === -1 || $end === 10)
+            && $this->trimLineEnd($following->value, $c, $end) === "\r";
     }
 
     /**

@@ -12,39 +12,6 @@ use MarkupCarve\Carve\Writer\Check\WriterState;
 trait WriteAuthoredLeafLines
 {
     /**
-     * C2-W-066, C2-W-088: match each written row that ends in an unprotected CR to an authored quoted row.
-     * The caller verifies the candidate against the whole group before accepting it.
-     *
-     * @return list<string>|null
-     */
-    private function quotedRowLines(WriterState $w, string $authored): ?array
-    {
-        $rows = [];
-        foreach (explode("\n", $authored) as $line) {
-            if (str_ends_with($line, "\r\"") || str_ends_with($line, "\r")) {
-                $rows[] = $line;
-            }
-        }
-        $lines = $w->lines;
-        $index = 0;
-        $changed = false;
-        foreach ($lines as $at => $line) {
-            // An already quoted field, e.g. one containing a separator, consumes its own record too.
-            if (str_ends_with($line, "\r\"")) {
-                $index++;
-            } elseif (str_ends_with($line, "\r")) {
-                $record = $rows[$index++] ?? '';
-                if (str_ends_with($record, "\r\"")) {
-                    $lines[$at] = $record;
-                    $changed = true;
-                }
-            }
-        }
-
-        return $changed ? $lines : null;
-    }
-
-    /**
      * The lines of a written group with each of its leaf blocks in its authored spelling, which the authored group
      * fallback compares its lines with (carve-js `authoredGroupReadsBack` after `authoredReadsBack`); null where a
      * read gives no block spans.

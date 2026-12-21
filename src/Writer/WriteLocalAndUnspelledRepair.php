@@ -519,16 +519,6 @@ trait WriteLocalAndUnspelledRepair
             return null;
         }
         $text = str_replace("\r\n", "\n", substr($authored, $start, $end - $start));
-        // Try only the protected rows first. This keeps the canonical fences even for an unclosed input.
-        if (str_contains($text, "\r\"")) {
-            $restored = $this->quotedRowLines($w, $text);
-            if ($restored !== null) {
-                $read = Compare::parseChunk($w, ($first ? '' : "\n") . implode("\n", $restored) . "\n");
-                if ($w->roundState()->groupEqual($group, $read->children())) {
-                    return $restored;
-                }
-            }
-        }
         // C2-W-016: a CR at a line end has no writer spelling, even in an authored fallback.
         if (preg_match('/\r[ \t]*(?:\n|$)/', $text) === 1) {
             return null;

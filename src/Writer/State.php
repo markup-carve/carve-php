@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
+use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
 
 /**
@@ -157,6 +158,8 @@ final class State
      * Whether the layout carries the sidecar's source, which the authored-block fallback of C2-W-088 reads.
      */
     public bool $authoredSource = false;
+
+    public ?Layout $authoredLayout = null;
 
     /**
      * The formatter parsed this exact source for the tree now being written.

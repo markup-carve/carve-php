@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Block\TypedDelimitedRecords;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Layout\SourceFormat;
 
@@ -207,12 +208,17 @@ trait TableWriterRules4
         $body = [];
         $all = array_merge(...array_column($this->shape->groups($node), 1));
         $last = count($all) - 1;
+        $protected = null;
         foreach ($all as $r => $row) {
             $cells = $this->w->read->childList($row);
             $out = [];
-            foreach ($cells as $cell) {
+            foreach ($cells as $index => $cell) {
                 $value = $this->shape->plainCell($cell) ?? '';
                 $quote = strpbrk($value, $separator . "\"\n") !== false || ($value === '' && count($cells) === 1 && $r === $last);
+                if (!$quote && $index === count($cells) - 1 && str_ends_with($value, "\r")) {
+                    $protected ??= $this->protectedRowEnds($path, $separator);
+                    $quote = isset($protected[$r]) && str_ends_with($protected[$r], '"' . $value . '"');
+                }
                 $out[] = $quote ? '"' . str_replace('"', '""', $value) . '"' : $value;
             }
             $body[] = implode($separator, $out);
@@ -226,5 +232,39 @@ trait TableWriterRules4
             }
         }
         $this->w->emit($prefix, $fence);
+    }
+
+    /**
+     * C2-W-088: keep a quoted final field when removing its quotes would turn its CR into a line ending.
+     * Match logical records so multiline fields and edits in other columns cannot move the protection.
+     *
+     * @return array<int, string>
+     */
+    private function protectedRowEnds(string $path, string $separator): array
+    {
+        $entry = $this->w->entry($path);
+        $source = $this->w->authoredLayout?->bytes();
+        if ($source === null || $entry?->startOffset === null || $entry->endOffset === null) {
+            return [];
+        }
+        $table = substr($source, $entry->startOffset, $entry->endOffset - $entry->startOffset);
+        if (!str_contains($table, "\r\"") || !preg_match('/`{3,}[^\n]*\n/', $table, $open, PREG_OFFSET_CAPTURE)) {
+            return [];
+        }
+        $body = str_replace("\r\n", "\n", substr($table, $open[0][1] + strlen($open[0][0])));
+        $lines = explode("\n", $body);
+        $line = 0;
+        $ends = [];
+        foreach ((new TypedDelimitedRecords($body, $separator))->rows() as $row => $fields) {
+            foreach ($fields as $field) {
+                $line += substr_count($field, "\n");
+            }
+            if (isset($lines[$line]) && str_ends_with($lines[$line], "\r\"")) {
+                $ends[$row] = $lines[$line];
+            }
+            $line++;
+        }
+
+        return $ends;
     }
 }

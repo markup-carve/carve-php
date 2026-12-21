@@ -75,14 +75,16 @@ trait WriteUnspelledGroupChecks
      * The diagnostics of the losses `Check\Passes` logged.
      *
      * @param list<array{\MarkupCarve\Carve\Writer\Check\Node, string|null}> $losses
+     * @param array<string, array<int>> $removed
      *
      * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private function lossDiagnostics(array $losses): array
+    private function lossDiagnostics(array $losses, array $removed = []): array
     {
         $diagnostics = [];
         foreach ($losses as [$node, $field]) {
             $type = $node->type;
+            $path = LineEndBlanks::suppliedPath($node->path, $removed);
             $diagnostics[] = $field === null
                 ? new Diagnostic(
                     new RecordCode(
@@ -91,7 +93,7 @@ trait WriteUnspelledGroupChecks
                     Severity::Warning,
                     Channel::RenderLoss,
                     "Carve source cannot spell a $type node here",
-                    $node->path,
+                    $path,
                 )
                 : new Diagnostic(
                     new RecordCode(
@@ -102,7 +104,7 @@ trait WriteUnspelledGroupChecks
                     $field === 'key' ? "Carve source cannot spell the field key of a $type node here"
                         : "Carve source cannot spell the $field field of a $type node here",
                     // The field is a step of the path only where the node holds it.
-                    array_key_exists($field, $node->fieldMap()) || $node->hasSlot($field) ? $node->path . '/' . $field : $node->path,
+                    array_key_exists($field, $node->fieldMap()) || $node->hasSlot($field) ? $path . '/' . $field : $path,
                 );
         }
 

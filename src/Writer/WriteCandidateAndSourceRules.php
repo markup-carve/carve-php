@@ -501,6 +501,7 @@ trait WriteCandidateAndSourceRules
         ), true);
         $w->repairTrace = $trace;
         $w->authoredSource = $layout?->source !== null;
+        $w->authoredLayout = $layout;
         $w->sourceMatchesTree = $this->sourceMatchesLayout($layout);
         $keepRanges = $this->takeKeepRanges();
         $w->recordGroups = $this->recordsGroups($keepRanges);
