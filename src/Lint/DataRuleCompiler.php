@@ -42,7 +42,9 @@ final readonly class DataRuleCompiler
                 $rule['when'] = $rule['when'] ?? null;
                 $over = (string)$rule['over'];
                 $rule['pre'] = $this->prefilter($rule['when'], $over);
-                $rule['early'] = $this->earlyTerms($rule['when'], $over);
+                // The tag scanner handles the full line once. Its only necessary early test is a literal opener.
+                $rule['early'] = $rule['id'] === 'bare-html-tag'
+                    ? [['contains', 'text', '<']] : $this->earlyTerms($rule['when'], $over);
                 $rule['key'] = $over . ' ' . $rule['id'];
                 if ($rule['id'] === 'list-marker-below-content-column') {
                     $rule['let'] = $this->portOpenListLet($rule['let'] ?? null);

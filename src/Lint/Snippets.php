@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Layout\SourceLines;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Snippet\Syntax;
@@ -200,18 +201,22 @@ final class Snippets
     private static function definitionId(Position $paragraph, string $source): ?array
     {
         $start = $paragraph->startOffset;
-        if (($start > 0 && $source[$start - 1] !== "\n") || ($source[$start] ?? '') !== '{') {
+        if (($source[$start] ?? '') !== '{') {
+            return null;
+        }
+        $lines = new SourceLines($source);
+        if ($start !== 0 && $source[$start - 1] !== "\n" && !($start === 3 && str_starts_with($source, "\u{FEFF}"))) {
             return null;
         }
         $lineAttrs = new Attrs();
-        $end = self::lineEnd($source, $start);
+        $end = $lines->lineEnd($start);
         while (substr($source, $start, 2) !== '{$' && LineShapes::attributeLine($source, $start, $end, $lineAttrs)) {
             $next = strpos($source, "\n", $start);
             if ($next === false || $next + 1 >= $paragraph->endOffset) {
                 return null;
             }
             $start = $next + 1;
-            $end = self::lineEnd($source, $start);
+            $end = $lines->lineEnd($start);
         }
         if (substr($source, $start, 2) !== '{$') {
             return null;
@@ -226,13 +231,5 @@ final class Snippets
         }
 
         return [$start, $value];
-    }
-
-    private static function lineEnd(string $source, int $start): int
-    {
-        $end = strpos($source, "\n", $start);
-        $end = $end === false ? strlen($source) : $end;
-
-        return $end > $start && $source[$end - 1] === "\r" ? $end - 1 : $end;
     }
 }

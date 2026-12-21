@@ -15,6 +15,18 @@ use MarkupCarve\Carve\Generated\WriterPositions as Position;
 final class PairRanges
 {
     /**
+     * C2-W-147 names the vertical tab itself. PCRE's vertical whitespace class includes line separators too.
+     *
+     * @var string
+     */
+    private const SPACE = '[\p{Zs}\t\n\r\f\x0B]';
+
+    /**
+     * @var string
+     */
+    private const EDGE = '/^' . self::SPACE . '|' . self::SPACE . '$/u';
+
+    /**
      * A comparison or arrow operator's equals sign cannot delimit a legacy highlight pair.
      */
     public static function eligibleHighlight(string $text, int $at): bool
@@ -97,7 +109,7 @@ final class PairRanges
     {
         $inside = substr($text, $start + 1, $end - $start - 1);
         if (
-            self::escapedAt($text, $start) || preg_match('/^[\p{Zs}\t\n\r\f\v]|[\p{Zs}\t\n\r\f\v]$/u', $inside) === 1
+            self::escapedAt($text, $start) || preg_match(self::EDGE, $inside) === 1
             || $inside[0] === $mark || $inside[strlen($inside) - 1] === $mark
         ) {
             return false;
@@ -118,19 +130,27 @@ final class PairRanges
         if (!str_starts_with($id, 'deprecated-bare-')) {
             return true;
         }
+
+        return !self::joined($text, $at + strlen($mark), $id) && self::allowsOpener($text, $mark, $at);
+    }
+
+    /**
+     * C2-W-147 strict opener neighbors, shared with the data rule scan.
+     */
+    public static function allowsOpener(string $text, string $mark, int $at): bool
+    {
         $after = $at + strlen($mark);
 
-        return !self::joined($text, $after, $id)
-            && !self::escapedAt($text, $at)
+        return !self::escapedAt($text, $at)
             && !($at > 0 && $text[$at - 1] === $mark[0])
             && $after < strlen($text)
-            && !self::startsWith($text, $after, '[\p{Zs}\t\n\r\f\v]')
+            && !self::startsWith($text, $after, self::SPACE)
             && $text[$after] !== $mark[0]
             && (strlen($mark) === 2 || !self::endsWith($text, $at, '[\p{L}\p{N}]'));
     }
 
     /**
-     * Whether `/CLASS$/u` matches `substr($text, 0, $at)`, read on the last characters only: the whole prefix made
+     * Whether `/CLASS$/u` matches `substr($text, 0, $at)`, read on the last character only: the whole prefix made
      * each test linear, and the pair search quadratic. `\z`, not `$`: PCRE `$` also matches before a final line feed.
      *
      * @param string $text
@@ -141,8 +161,11 @@ final class PairRanges
      */
     private static function endsWith(string $text, int $at, string $class): bool
     {
-        $from = max(0, $at - 8);
-        while ($from > 0 && (ord($text[$from]) & 0xC0) === 0x80) {
+        if ($at === 0) {
+            return false;
+        }
+        $from = $at - 1;
+        while ($from > 0 && $at - $from < 4 && (ord($text[$from]) & 0xC0) === 0x80) {
             $from--;
         }
 
@@ -239,8 +262,7 @@ final class PairRanges
     private static function validPair(string $text, string $mark, string $id, int $start, int $end): bool
     {
         $inside = substr($text, $start + strlen($mark), $end - $start - strlen($mark));
-        $edge = '/^[\p{Zs}\t\n\r\f\v]|[\p{Zs}\t\n\r\f\v]$/u';
-        if (self::escapedAt($text, $start) || $inside === '' || preg_match($edge, $inside) === 1) {
+        if (self::escapedAt($text, $start) || $inside === '' || preg_match(self::EDGE, $inside) === 1) {
             return false;
         }
         if ($inside[0] === $mark[0] || $inside[strlen($inside) - 1] === $mark[0]) {
@@ -265,7 +287,11 @@ final class PairRanges
      */
     private static function joined(string $text, int $at, string $id): bool
     {
-        return str_starts_with($id, 'deprecated-bare-')
-            && preg_match('/^[\p{M}\x{200D}\x{FE00}-\x{FE0F}\x{E0100}-\x{E01EF}]/u', substr($text, $at, 4)) === 1;
+        return str_starts_with($id, 'deprecated-bare-') && self::joinedAt($text, $at);
+    }
+
+    public static function joinedAt(string $text, int $at): bool
+    {
+        return self::startsWith($text, $at, '[\p{M}\x{200D}\x{FE00}-\x{FE0F}\x{E0100}-\x{E01EF}]');
     }
 }

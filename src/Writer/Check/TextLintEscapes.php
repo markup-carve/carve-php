@@ -80,7 +80,7 @@ final class TextLintEscapes
     public function possible(string $source): bool
     {
         return $this->pairContext($source) || preg_match(
-            '%</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:/?>|[\s\x80-\xff])|[*/_~=]\{|~~~|:::\S|(?:(?:~~?|[_=])[a-zA-Z0-9\x80-\xff]++ ++){2}'
+            '%</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:/?>|[\s\x80-\xff])|[*/_~=]\{|~~~|:::[^ \t\n]|(?:(?:~~?|[_=])[a-zA-Z0-9\x80-\xff]++ ++){2}'
             . '|(?<!\])\{(?!(?:(?<=\A\{)|(?<=\n\n\{))#[a-zA-Z0-9._:-]++\}\n=++ )[.#_a-zA-Z]'
             . '|\*[a-zA-Z0-9_][^*\n\x60{<!\\\\\x25]*+(?:$|[^*])'
             . '|(?<![^\s(\[{\x80-\xff])(?<!\]\()/[a-zA-Z0-9_][^/\n\x60{<!\\\\\x25]*+(?:$|[^/])'

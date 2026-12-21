@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Lint;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -19,8 +20,20 @@ final class UnicodeWhitespaceOpenerTest extends TestCase
             'narrow no-break space' => ["\u{202F}", 9],
             'no-break space' => ["\u{00A0}", 8],
             'em space' => ["\u{2003}", 9],
-            'byte order mark' => ["\u{FEFF}", 9],
         ];
+    }
+
+    public function testRetainedByteOrderMarkIsTextOnEitherSide(): void
+    {
+        $source = "\\[a]: \u{FEFF}/u more\n\n[a][]";
+        self::assertNotContains('unclosed-inline-emphasis', array_map(
+            static fn (Diagnostic $finding): string => $finding->code->value,
+            Carve::lint($source),
+        ));
+        self::assertSame([], Carve::lint("a\u{FEFF}*x"));
+        $finding = Carve::lint("/a\u{FEFF}")[0];
+        self::assertSame('unclosed-inline-emphasis', $finding->code->value);
+        self::assertSame([0, 1], [$finding->range?->startOffset, $finding->range?->endOffset]);
     }
 
     public function testNextLineIsNotEcmaWhitespace(): void

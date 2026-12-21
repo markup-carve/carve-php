@@ -7,10 +7,10 @@ namespace MarkupCarve\Carve\Block;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Findings;
 use MarkupCarve\Carve\Diagnostics\ParseMessages;
+use MarkupCarve\Carve\Layout\SourceLines;
 use MarkupCarve\Carve\Node;
 use function array_slice;
 use function count;
-use function strlen;
 
 /**
  * The direct shape: the block pass builds the tree nodes as it goes.
@@ -221,11 +221,7 @@ final class TreeSink implements Sink
             $end = $from >= 0 ? $from + 1 : -1;
             $start = $from;
             if ($code === 'fence-title-syntax') {
-                $end = strpos($this->s, "\n", $from);
-                $end = $end === false ? strlen($this->s) : $end;
-                if ($end > $from && $this->s[$end - 1] === "\r") {
-                    $end--;
-                }
+                $end = (new SourceLines($this->s))->lineEnd($from);
                 // C2-B-122: the finding starts at the further words; only a tab glued to a code fence run is itself reported.
                 if ($node->kind !== NodeType::CodeBlock || $this->s[$from] !== "\t" || ($this->s[$from - 1] ?? '') !== '`') {
                     $start += strspn($this->s, " \t", $from, $end - $from);

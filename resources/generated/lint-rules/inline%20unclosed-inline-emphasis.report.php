@@ -343,7 +343,7 @@ return function (): array {
         if (!is_string($a)) {
             return false;
         }
-        $pattern ??= self::pattern('^/[A-Za-z0-9_]+[.!?,;:]*\\s*$', '');
+        $pattern ??= self::pattern('^/[A-Za-z0-9_]+[.!?,;:]*\\s*$', '', true);
         if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
             return false;
         }

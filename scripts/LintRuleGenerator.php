@@ -620,13 +620,31 @@ BODY;
         return $start . '        return $this->binaryValue(' . var_export($op, true) . ', $a, $b, ' . $literal . ', $record);';
     }
 
+    /**
+     * C2-W-139: use the catalog's separators where the ECMAScript whitespace class also admits U+FEFF.
+     */
+    private function matchPattern(string $pattern): string
+    {
+        return match ($this->rule) {
+            'line block-marker-as-text' => str_replace('\\S', '[^ \\t]', $pattern),
+            // Match the UTF-8 bytes of NBSP even when the rest of the subject is malformed.
+            'inline glob-shaped-strong' => str_replace('[,\\s]', '(?:[, \\t\\n]|\\xC2\\xA0)', $pattern),
+            // A tag starts at '<'. No backtracking into a run without it can find an earlier tag.
+            'line bare-html-tag' => str_replace('^(?:[^<]|', '^(?:[^<]++|', $pattern),
+            default => $pattern,
+        };
+    }
+
     /** @param array<mixed> $arg */
     private function matchBody(array $arg, string $start): string
     {
         $flags = is_string($arg[2] ?? null) ? $arg[2] : '';
         if (is_string($arg[1])) {
-            $pattern = var_export($arg[1], true);
+            $pattern = var_export($this->matchPattern($arg[1]), true);
             $flagCode = var_export($flags, true);
+            if ($this->rule === 'inline unclosed-inline-emphasis' && str_contains($arg[1], '\\s')) {
+                $flagCode .= ', true';
+            }
             $text = var_export($arg[0], true);
 
             $guard = is_array($arg[0]) && !array_is_list($arg[0])
