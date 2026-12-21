@@ -91,33 +91,54 @@ final class NodeRulesB
         if ($line === null || $range === null) {
             return;
         }
-        $before = substr($c->source, $line->start, max(0, $range[0] - $line->start));
-        $open = strrpos($before, '[');
-        if ($open === false || strpos($before, ']', $open) !== false || !self::isReferenceLabelOpener($before, $open)) {
-            return;
+        if (self::commentHidesLabelClose($line->text, $range[0] - $line->start)) {
+            $c->report('comment-in-reference-label', $range[0], $range[1], $path);
         }
-        $c->report('comment-in-reference-label', $range[0], $range[1], $path);
     }
 
-    private static function isReferenceLabelOpener(string $before, int $open): bool
+    /**
+     * C2-I-076 and C2-I-077 require an unescaped closer in the comment itself.
+     */
+    private static function commentHidesLabelClose(string $line, int $comment): bool
     {
-        if (self::escaped($before, $open)) {
-            return false;
-        }
-        // An unescaped `^[` starts an inline footnote, not a reference label.
-        if (($before[$open - 1] ?? '') === '^' && !self::escaped($before, $open - 1)) {
-            return false;
-        }
-        // C2-I-072, C2-I-087: only the bracket glued behind a pair (a full reference) or a `[^` holds a label; any other
-        // bracket is link text, and a shortcut has no separate label.
-        if (($before[$open - 1] ?? '') !== ']' && ($before[$open + 1] ?? '') !== '^') {
-            return false;
-        }
-        if (($before[$open - 1] ?? '') === ']' && self::escaped($before, $open - 1)) {
-            return false;
+        $at = $comment;
+        while (($at = strpos($line, ']', $at)) !== false) {
+            if (!self::escaped($line, $at)) {
+                return self::inReferenceLabel($line, $comment);
+            }
+            $at++;
         }
 
-        return true;
+        return false;
+    }
+
+    /**
+     * Track whether each unmatched bracket opens an inline note. Only an ordinary
+     * pair can introduce a full reference, and notes cannot nest (C2-I-072, C2-I-087).
+     */
+    private static function inReferenceLabel(string $line, int $comment): bool
+    {
+        $notes = [];
+        $pairEnd = -1;
+        $full = $footnote = false;
+        for ($at = 0; $at < $comment; $at++) {
+            $at += strcspn($line, '[]', $at, $comment - $at);
+            if ($at === $comment || self::escaped($line, $at)) {
+                continue;
+            }
+            if ($line[$at] === ']') {
+                $pairEnd = array_pop($notes) === false ? $at : -1;
+                $full = $footnote = false;
+
+                continue;
+            }
+            $note = $at > 0 && $line[$at - 1] === '^' && !self::escaped($line, $at - 1);
+            $notes[] = $note;
+            $full = $pairEnd >= 0 && $pairEnd === $at - 1;
+            $footnote = $line[$at + 1] === '^';
+        }
+
+        return $full || ($footnote && !in_array(true, $notes, true));
     }
 
     /**
