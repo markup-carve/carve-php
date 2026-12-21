@@ -315,7 +315,7 @@ trait InlineRules4
             }
             // C2-W-016: a CR at the end of a line is part of the line ending.
             if (str_ends_with($out, "\r") && BraceBlock::of($node) === '') {
-                $out = $this->trailingCr($out, $path, $next, $c->inCell, $before);
+                $out = $this->trailingCr($out, $path, $next, $c, $before, isset($nodes[$at + 1]));
             }
             if ($node instanceof Text && ($node->attrs !== null || $node->lang !== null)) {
                 $out .= $this->attributeBlock($node, $type, $path, $c);
@@ -388,12 +388,12 @@ trait InlineRules4
         }
     }
 
-    private function trailingCr(string $out, string $path, int $next, bool $inCell, ?Node $before): string
+    private function trailingCr(string $out, string $path, int $next, Context $c, ?Node $before, bool $hasFollowing): string
     {
         // A pipe cell has a closing space and pipe after its last inline unit.
-        if ($next === 10 || ($next === -1 && !$inCell)) {
+        if ($next === 10 || ($next === -1 && !$c->inCell && !$hasFollowing)) {
             $this->w->lose($path, 'text', 'value');
-            if (!$inCell && $out === "\r" && $before instanceof NonBreakingSpace) {
+            if (!$c->inCell && $out === "\r" && $before instanceof NonBreakingSpace) {
                 return '';
             }
         }
