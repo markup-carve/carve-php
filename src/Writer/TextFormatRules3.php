@@ -545,7 +545,7 @@ trait TextFormatRules3
     }
 
     /**
-     * C2-W-095: `<=`, and `<--` or `<-->` but not a longer hyphen run (C2-I-115), or the `<` opens an atom.
+     * C2-W-095: a short or long arrow can continue into the spelling of the next atom (C2-I-115).
      *
      * @param string $value
      * @param int $i
@@ -557,14 +557,15 @@ trait TextFormatRules3
      */
     protected static function angle(string $value, int $i, int $after, int $next, Context $c): bool
     {
-        if ($after === Atom::EQUALS_CODE) {
-            return true;
-        }
-        if ($after === Atom::HYPHEN_CODE) {
-            $arrow = Tables::SMART_SOURCES['leftwards_arrow'];
-            $ahead = self::ahead($value, $i, strlen($arrow) + 1, $c, $next);
+        if ($after === Atom::HYPHEN_CODE || $after === Atom::EQUALS_CODE) {
+            // The angle would absorb a dash or a right arrow. Even an overlong shaft would turn the dashes into text.
+            if ($c->nextSmart && $i + 1 === strlen($value)) {
+                return true;
+            }
+            $bars = self::ahead($value, $i + 1, Atom::ARROW_MAX + 1, $c, $next);
+            $length = strspn($bars, chr($after));
 
-            return str_starts_with($ahead, $arrow) && ($ahead[strlen($arrow)] ?? '') !== Atom::HYPHEN;
+            return $length >= Atom::DASH_MIN && $length <= Atom::ARROW_MAX;
         }
 
         return ($after === Atom::XREF_CODES[1] || ($after >= 0 && $after < 0x80

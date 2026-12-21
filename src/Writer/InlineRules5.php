@@ -65,12 +65,7 @@ trait InlineRules5
         if (!$c->inCell && str_contains($value, "\n")) {
             $this->w->lose($c->textPath, 'text', 'value');
         }
-        // C2-W-022: no space or tab of text stands at the end of a line.
-        if ($next === 10 && !$c->bareBreaks) {
-            $value = rtrim($value, " \t");
-        } elseif ($next === -1 && !$c->openEnd) {
-            $value = rtrim($value, " \t");
-        }
+        $value = $this->trimLineEnd($value, $c, $next);
         $prefix = ($before !== null || $c->last === Atom::CLOSE_CODE) && !isset($c->markTexts[$c->textPath])
             ? $this->textPrefixAfter($value, $c, $nodes, $at) : '';
 
@@ -81,6 +76,7 @@ trait InlineRules5
         }
         $this->textPrefix = strlen($prefix);
         $this->textValue = $value;
+        $c->nextSmart = ($nodes[$at + 1] ?? null) instanceof SmartPunctuation;
 
         $label = $this->w->labelEscapes[$c->textPath] ?? [];
         if ($this->w->planMode) {
@@ -100,7 +96,21 @@ trait InlineRules5
             $this->w->labelProbe[$c->textPath] = LeafExtension::escapedOffsets($value, $written);
         }
 
+        $c->nextSmart = false;
+
         return $prefix . $written;
+    }
+
+    /**
+     * C2-W-022: no space or tab of text stands at the end of a line.
+     */
+    private function trimLineEnd(string $value, Context $c, int $next): string
+    {
+        if (($next === 10 && !$c->bareBreaks) || ($next === -1 && !$c->openEnd)) {
+            return rtrim($value, " \t");
+        }
+
+        return $value;
     }
 
     /**
