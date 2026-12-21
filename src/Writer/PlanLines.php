@@ -336,12 +336,12 @@ final class PlanLines
         while (($text[$block] ?? '') === Marks::LBRACE) {
             $next = AttributeParser::read($text, $block, strlen($text), new Attrs());
             if ($next < 0) {
-                return $block === 0 ? self::NO_ESCAPE : $at + $block;
+                break;
             }
             $block = $next;
         }
 
-        return $at + $block;
+        return $block === 0 ? self::NO_ESCAPE : $at + $this->leaf->prefixUnits($text, $block);
     }
 
     private function percent(int $at): int

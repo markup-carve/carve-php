@@ -303,22 +303,34 @@ trait PlanResolverAtoms
         if ($this->literal($at)) {
             return -1;
         }
-        $end = $at + 1;
-        $closes = false;
-        for (
-            $length = count($this->leaf->codes); $end < $length && $end - $at < self::LONGEST_BLOCK
-            && $this->leaf->codes[$end] !== 10; $end++
-        ) {
-            $closes = $closes || $this->leaf->codes[$end] === Marks::RBRACE_CODE;
+        // A quoted value can contain a brace. Keep the last possible close for the reader.
+        $end = -1;
+        $limit = min(count($this->leaf->codes), $at + self::LONGEST_BLOCK);
+        for ($unit = $at + 1; $unit < $limit; $unit++) {
+            $code = $this->leaf->codes[$unit];
+            if ($code === 10) {
+                break;
+            }
+            if ($code === Marks::RBRACE_CODE) {
+                $end = $unit + 1;
+            }
         }
-        if (!$closes) {
+        if ($end < 0) {
             return -1;
         }
         $text = $this->writtenText($at, $end);
-        $block = AttributeParser::read($text, 0, strlen($text), new Attrs());
-        if ($block < 0) {
+        $bytes = AttributeParser::read($text, 0, strlen($text), new Attrs());
+        if ($bytes < 0) {
             return -1;
         }
+        if ($bytes === strlen($text)) {
+            return $end;
+        }
+        $block = $this->leaf->prefixUnits($text, $bytes);
+        if (!str_contains($text, '\\')) {
+            return $at + $block;
+        }
+        // A planned backslash occupies a written unit but has no unit of its own in the leaf.
         $unit = $at;
         for ($offset = 0; $offset < $block; $unit++) {
             $offset += ($this->escaped[$unit] ?? 0) === 0 ? 1 : 2;

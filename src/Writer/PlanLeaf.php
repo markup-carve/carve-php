@@ -336,6 +336,14 @@ final class PlanLeaf
         $this->notes = null;
     }
 
+    /**
+     * Convert a reader's UTF-8 byte offset to the number of UTF-16 units in the written prefix.
+     */
+    public function prefixUnits(string $text, int $bytes): int
+    {
+        return intdiv(strlen(mb_convert_encoding(substr($text, 0, $bytes), 'UTF-16LE', 'UTF-8')), 2);
+    }
+
     public function text(int $from = 0, ?int $to = null): string
     {
         $length = ($to ?? count($this->codes)) - $from;
