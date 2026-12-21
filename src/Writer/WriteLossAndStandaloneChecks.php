@@ -77,7 +77,7 @@ trait WriteLossAndStandaloneChecks
         try {
             $written ??= $this->writeChecked($tree, $layout, $options);
             // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
-            $lint = new TextLintEscapes();
+            $lint = new TextLintEscapes(($options['alignTables'] ?? false) === true);
             if ($lint->possible($written->source)) {
                 $read = $this->compare->read($written->source, $options);
                 if ($lint->needsRound($written->source, $read)) {

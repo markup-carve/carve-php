@@ -22,6 +22,10 @@ final class TextLintEscapes
      */
     private array $paragraphs = [];
 
+    public function __construct(private readonly bool $alignTables = false)
+    {
+    }
+
     public function paragraph(string $path): void
     {
         $this->paragraphs[$path] = true;
@@ -45,10 +49,10 @@ final class TextLintEscapes
     public function possible(string $source): bool
     {
         return $this->pairContext($source) || preg_match(
-            '%</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:/?>|[\s\x80-\xff])|[*/_~=]\{|~~~|:::\S'
+            '%</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:/?>|[\s\x80-\xff])|[*/_~=]\{|~~~|:::\S|[_~=][a-zA-Z0-9]++ ++[_~=][a-zA-Z0-9]++ '
             . '|(?<!\])\{(?!(?:(?<=\A\{)|(?<=\n\n\{))#[a-zA-Z0-9._:-]++\}\n=++ )[.#_a-zA-Z]'
             . '|\*[a-zA-Z0-9_][^*\n\x60{<!\\\\\x25]*+(?:$|[^*])'
-            . '|(?:^|[\s(\[{\x80-\xff])(?<!\]\()/[a-zA-Z0-9_][^/\n\x60{<!\\\\\x25]*+(?:$|[^/])'
+            . '|(?<![^\s(\[{\x80-\xff])(?<!\]\()/[a-zA-Z0-9_][^/\n\x60{<!\\\\\x25]*+(?:$|[^/])'
             . '|\|[^|\n]++$|\\\\\|$%m',
             $source,
         ) !== 0;
@@ -59,6 +63,11 @@ final class TextLintEscapes
      */
     public function sameSpelling(string $before, string $after): bool
     {
+        // With C2-W-068 enabled the added backslash can widen a whole column.
+        if ($this->alignTables) {
+            $before = preg_replace('% ++(?=\\|)%', '', $before) ?? $before;
+            $after = preg_replace('% ++(?=\\|)%', '', $after) ?? $after;
+        }
         // Each pair spells one literal backslash. Only an odd final backslash can be a lint escape.
         $marks = '%\\\\\\\\(*SKIP)(*F)|\\\\(?=[*/_~={|<:^])%';
 
@@ -117,7 +126,7 @@ final class TextLintEscapes
     private function pairContext(string $source): bool
     {
         // A non-plain tail can defer a chain of pair requests even without a text finding.
-        if (preg_match('%(?:\\\\?(?:~~?|_|=)[a-zA-Z0-9]++ ++){2}%', $source)) {
+        if (str_contains($source, '\\') && preg_match('%(?:\\\\?(?:~~?|_|=)[a-zA-Z0-9]++ ++){2}%', $source)) {
             return true;
         }
 
@@ -182,24 +191,25 @@ final class TextLintEscapes
      */
     private function sharedClosers(array $asked): array
     {
+        $word = '(?:[a-zA-Z0-9]++|</?[a-zA-Z][a-zA-Z0-9_:-]*+/?>)';
         foreach ($asked as $escape) {
             $value = $escape->node->value ?? '';
             $at = $escape->at;
             if ($at > 0 && $value[$at - 1] !== ' ') {
                 continue;
             }
-            if (!preg_match('%\G(~~|~|_|=)[a-zA-Z0-9]++ ++%', $value, $match, 0, $at)) {
+            if (!preg_match('%\G(~~|~|_|=)' . $word . ' ++%', $value, $match, 0, $at)) {
                 continue;
             }
             $mark = $match[1];
             $size = strlen($mark);
             $next = $at + strlen($match[0]);
-            $pattern = '%\G' . $mark . '[a-zA-Z0-9]++ ++%';
-            while (preg_match($pattern, $value, $word, 0, $next)) {
+            $pattern = '%\G' . $mark . $word . ' ++%';
+            while (preg_match($pattern, $value, $nextWord, 0, $next)) {
                 for ($i = 0; $i < $size; $i++) {
                     $asked[] = new Escape($escape->node, $next + $i);
                 }
-                $next += strlen($word[0]);
+                $next += strlen($nextWord[0]);
             }
         }
 
@@ -233,7 +243,7 @@ final class TextLintEscapes
                 return $places + $openers;
             }
         }
-        if (preg_match('%\n[^\n{]*+\{[^\n<]*+<%', $source)) {
+        if (preg_match('%\n[^\n]*\{[.#_a-zA-Z][^{}\n<]*+<%', $source)) {
             return $places;
         }
         $end = -1;
@@ -299,7 +309,10 @@ final class TextLintEscapes
     private function independentTags(string $source, int $at): bool
     {
         $prefix = substr($source, 0, $at);
-        if (str_contains($prefix, '{') || preg_match('%</?[a-zA-Z][a-zA-Z0-9_:-]*+[ \t]++[^<>\s][^<>\n]*+$%D', $prefix)) {
+        if (preg_match('%\{[.#_a-zA-Z][^{}]*+$%D', $prefix)) {
+            return false;
+        }
+        if (preg_match('%</?[a-zA-Z][a-zA-Z0-9_:-]*+[ \t]++[^<>\s][^<>\n]*+$%D', $prefix)) {
             return false;
         }
         if (str_contains($source, '=') && preg_match('%[^\s=]=</?[a-zA-Z][^>]*>[^\s]*=%', $source)) {
@@ -328,7 +341,8 @@ final class TextLintEscapes
             return [];
         }
         $paragraph = $this->paragraphOf($paths[$owner]);
-        if ($paragraph === null) {
+        // Only direct paragraph text can be repaired here. A collapsed link also uses its label as the key.
+        if ($paragraph === null || dirname($paths[$owner], 2) !== $paragraph) {
             return [];
         }
         $boundary = false;
@@ -342,7 +356,7 @@ final class TextLintEscapes
             if (!$boundary || !isset($text[$i]) || ($text[$i] >> 32) === $owner || ($text[$i] & 0xFFFFFFFF) === 0) {
                 break;
             }
-            if (!str_starts_with($paths[$text[$i] >> 32], $paragraph . '/')) {
+            if (dirname($paths[$text[$i] >> 32], 2) !== $paragraph) {
                 break;
             }
             if (preg_match('%\G[ \t][*/][a-zA-Z0-9_]%', $source, $match, 0, $i - 1) !== 1) {

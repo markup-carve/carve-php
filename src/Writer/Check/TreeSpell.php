@@ -11,6 +11,7 @@ use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Context;
 use MarkupCarve\Carve\Writer\Inline;
+use MarkupCarve\Carve\Writer\QuotedBraceCursor;
 use MarkupCarve\Carve\Writer\RepairTrace;
 use MarkupCarve\Carve\Writer\State;
 use MarkupCarve\Carve\Writer\Text;
@@ -287,7 +288,7 @@ final class TreeSpell implements Spell
         $count = count($escapes);
         $next = $w->firstEscapeFrom($node, $from);
         $rest = $bytes;
-        $cursor = [0, false, ''];
+        $cursor = null;
         $valueLength = strlen($value);
         for ($at = $from; $rest > 0 && $at < $valueLength; $at++) {
             $asked = false;
@@ -313,7 +314,7 @@ final class TreeSpell implements Spell
         $offsets = array_flip($w->escapesOf($node));
         $value = $node->value ?? '';
         if (str_contains($value, Atom::ESCAPE) || (($flags & self::IN_CELL) !== 0 && str_contains($value, Shape::PIPE))) {
-            $cursor = [0, false, ''];
+            $cursor = null;
             $valueLength = strlen($value);
             for ($at = 0; $at < $valueLength; $at++) {
                 if (self::alwaysEscaped($value, $at, $flags, $cursor)) {
@@ -335,9 +336,9 @@ final class TreeSpell implements Spell
      * @param string $value
      * @param int $at
      * @param int $flags
-     * @param array{int, bool, string} $cursor The scan of `inQuotedBrace`: its offset, inside a brace, the open quote.
+     * @param \MarkupCarve\Carve\Writer\QuotedBraceCursor|null $cursor
      */
-    private static function alwaysEscaped(string $value, int $at, int $flags, array &$cursor): bool
+    private static function alwaysEscaped(string $value, int $at, int $flags, ?QuotedBraceCursor &$cursor): bool
     {
         $char = $value[$at];
         if ($char === Shape::PIPE) {
@@ -348,40 +349,7 @@ final class TreeSpell implements Spell
         }
         $next = $value[$at + 1];
 
-        return ($next === ' ' || Compare::isAsciiPunctuation($next)) && !self::inQuotedBrace($value, $at, $cursor);
-    }
-
-    /**
-     * C2-I-033: a quoted brace value is opaque, including its backslashes (carve-js `inQuotedBrace`).
-     *
-     * @param string $value
-     * @param int $at
-     * @param array{int, bool, string} $cursor
-     */
-    private static function inQuotedBrace(string $value, int $at, array &$cursor): bool
-    {
-        while ($cursor[0] < $at) {
-            $char = $value[$cursor[0]];
-            if ($cursor[2] !== '') {
-                if ($char === Atom::ESCAPE) {
-                    $cursor[0] += 2;
-
-                    continue;
-                }
-                if ($char === $cursor[2]) {
-                    $cursor[2] = '';
-                }
-            } elseif ($char === Marks::LBRACE) {
-                $cursor[1] = true;
-            } elseif ($char === Marks::RBRACE) {
-                $cursor[1] = false;
-            } elseif ($cursor[1] && isset(Marks::ATTRIBUTE_QUOTES[$char])) {
-                $cursor[2] = $char;
-            }
-            $cursor[0]++;
-        }
-
-        return $cursor[2] !== '';
+        return ($next === ' ' || Compare::isAsciiPunctuation($next)) && !($cursor ??= new QuotedBraceCursor())->contains($value, $at);
     }
 
     /**

@@ -55,6 +55,8 @@ final class TextLintEscapes8355Test extends TestCase
             'code between tags' => ['<a> `<b>` <c>', '\<a> `<b>` \<c>'],
             'protected incomplete tag' => ['![<a y](u) <b> <c>', '![<a y](u) \<b> <c>'],
             'literal slash pair' => [str_repeat('\\', 2) . '<a>', str_repeat('\\', 3) . '<a>'],
+            'collapsed reference label' => ['a *a [x *b][]', 'a *a [x *b][]'],
+            'collapsed reference slash' => ['a /a [x /b][]', 'a /a [x /b][]'],
             'protected title' => ['[x](/url "<u>") <b>', '[x](/url "<u>") <b>'],
             'unicode' => ['> - 🚀 <i> and </i>', '> - 🚀 \<i> and \</i>'],
             'space in tag' => ["<a\u{a0}b>", "\\<a\u{a0}b>"],
@@ -122,6 +124,33 @@ final class TextLintEscapes8355Test extends TestCase
         $this->assertSame("ok\n\n\\<i>\n", Carve::write($separate));
     }
 
+    public function testOpaqueAttributeBackslashesKeepPairsFromBlockingATag(): void
+    {
+        foreach (['_', '~', '=', '**', '~~'] as $mark) {
+            $input = '<b> {k="\\' . $mark . 'a' . $mark . '"}';
+            $this->checkSpelling($input, '\\' . $input);
+        }
+    }
+
+    public function testJoinedCellsWithoutSourcePositionsDoNotRequestPairs(): void
+    {
+        foreach (['_', '~', '='] as $mark) {
+            $input = '| {k="' . $mark . 'x' . $mark . '"} |' . "\n+ b |\n| <i> |\n";
+            $expected = str_replace('<i>', '\<i>', $input);
+            $this->assertSame($expected, Carve::format($input));
+            $this->assertSame($expected, Carve::format($expected));
+            $this->assertSame(Carve::render($input), Carve::render($expected));
+        }
+    }
+
+    public function testColumnPaddingFollowsLintEscapes(): void
+    {
+        $options = Opts::of(['alignTables' => true]);
+        $expected = "| \\<i> |\n| abc  |\n";
+        $this->assertSame($expected, Carve::format("| <i> |\n| abc |", $options));
+        $this->assertSame($expected, Carve::format($expected, $options));
+    }
+
     public function testLongRunsExposeOnlyTheNextWritableMark(): void
     {
         $this->checkSpelling('"' . str_repeat('<i>', 65) . '"', '"' . str_repeat('\<i>', 65) . '"');
@@ -138,6 +167,8 @@ final class TextLintEscapes8355Test extends TestCase
         foreach ([':', '<', '~'] as $tail) {
             $this->checkSpelling(str_repeat('_a ', 65) . 'z_ ' . $tail, str_repeat('\_a ', 65) . 'z_ ' . $tail);
         }
+        $this->checkSpelling('[x]{.c} ' . str_repeat('<i>', 320), '[x]{.c} ' . str_repeat('\<i>', 320));
+        $this->checkSpelling(str_repeat('=<a> ', 65) . 'x=<b>', str_repeat('\=\<a> ', 65) . 'x=\<b>');
         $this->checkSpelling(str_repeat('<i>', 80), str_repeat('\<i>', 80));
         $this->checkSpelling(str_repeat('<a ', 100) . '<b>', str_repeat('\<a ', 100) . '\<b>');
         $this->checkSpelling(trim(str_repeat('[x](u) *x ', 80)), trim(str_repeat('[x](u) \*x ', 80)));

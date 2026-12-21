@@ -297,10 +297,15 @@ final class TreeGroupWriter implements GroupWriter
         foreach ($group as $at => $node) {
             self::noteTexts($node, "/children/{$at}", $texts);
         }
+        // Joined cell text has no contiguous source position. The lint pair rules skip that text.
+        $cells = [];
+        if ($w->stageB && $w->parsed !== null && $group[0]->kind === NodeType::Table) {
+            self::noteTexts($w->parsed, '', $cells);
+        }
         $found = [];
         foreach (Text::treePairOpeners($tree, $escapes) as $path => $offsets) {
             $text = $texts[$path] ?? null;
-            if ($text === null) {
+            if ($text === null || (isset($cells[$path]) && !isset($cells[$path]->readonly()->pos))) {
                 continue;
             }
             foreach (array_keys($offsets) as $offset) {

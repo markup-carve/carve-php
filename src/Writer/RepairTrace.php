@@ -116,6 +116,7 @@ final class RepairTrace
             $this->textNodes[] = $path;
             $out .= $this->marker . 's' . $nodeId . "\x02";
         }
+        $quotes = null;
         for ($at = 0; $at < $bodyLength; $at++) {
             $char = $value[$at];
             // C2-W-098: in a cell every pipe takes a backslash; that is its spelling, not an escape of the rounds.
@@ -127,7 +128,10 @@ final class RepairTrace
             // C2-W-097: a literal backslash is written as two before ASCII punctuation, a space or a line end, also where
             // the next character is another node's; that is its spelling, not an escape of the rounds. An asked escape
             // of the backslash is that second backslash (carve-js `doubleLastBackslash`).
-            if ($char === Atom::ESCAPE && !$asked && !$quoted && self::doubled($value, $at, $bodyLength, $next)) {
+            if (
+                $char === Atom::ESCAPE && !$asked && !$quoted && self::doubled($value, $at, $bodyLength, $next)
+                && !($quotes ??= new QuotedBraceCursor())->contains($value, $at)
+            ) {
                 $out .= '\\';
                 $escaped[$at] = true;
             }

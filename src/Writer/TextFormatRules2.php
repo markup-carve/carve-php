@@ -426,10 +426,13 @@ trait TextFormatRules2
         }
         $out = '';
         $escaped = [];
+        $quotes = null;
         $n = strlen(rtrim($value, "\r\n"));
         for ($i = 0; $i < $n; $i++) {
             // An escape and the doubled literal backslash are placed apart, as bareText() places them.
-            $count = (int)isset($offsets[$i]) + (int)($value[$i] === Atom::ESCAPE && $i + 1 < $n && self::isPunct($value[$i + 1]));
+            $double = $value[$i] === Atom::ESCAPE && $i + 1 < $n && self::isPunct($value[$i + 1])
+                && !($quotes ??= new QuotedBraceCursor())->contains($value, $i);
+            $count = (int)isset($offsets[$i]) + (int)$double;
             if ($count > 0) {
                 $out .= str_repeat('\\', $count);
                 $escaped[$i] = $count;
