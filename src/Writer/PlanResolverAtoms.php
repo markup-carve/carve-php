@@ -303,15 +303,19 @@ trait PlanResolverAtoms
         if ($this->literal($at)) {
             return -1;
         }
-        $end = $at + 1;
-        $closes = false;
-        for (
-            $length = count($this->leaf->codes); $end < $length && $end - $at < self::LONGEST_BLOCK
-            && $this->leaf->codes[$end] !== 10; $end++
-        ) {
-            $closes = $closes || $this->leaf->codes[$end] === Marks::RBRACE_CODE;
+        // A quoted value can contain a brace. Keep the last possible close for the reader.
+        $end = -1;
+        $limit = min(count($this->leaf->codes), $at + self::LONGEST_BLOCK);
+        for ($unit = $at + 1; $unit < $limit; $unit++) {
+            $code = $this->leaf->codes[$unit];
+            if ($code === 10) {
+                break;
+            }
+            if ($code === Marks::RBRACE_CODE) {
+                $end = $unit + 1;
+            }
         }
-        if (!$closes) {
+        if ($end < 0) {
             return -1;
         }
         $text = $this->writtenText($at, $end);

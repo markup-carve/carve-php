@@ -52,7 +52,7 @@ final class AttributeBlockUnits7608Test extends TestCase
     {
         $plan = new Plan();
         $leaf = new PlanLeaf($plan->read);
-        $leaf->pushText('x{k=é🌍}next', '/text');
+        $leaf->pushText('x{k=é🌍}next}', '/text');
         PlanResolver::analyze($leaf, $plan, Plan::AFTER_MARK, 0, null, false, false);
 
         // The astral character occupies two units. The following text starts at unit 8.
