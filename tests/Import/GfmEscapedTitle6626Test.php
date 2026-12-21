@@ -17,7 +17,7 @@ final class GfmEscapedTitle6626Test extends TestCase
     public static function sources(): array
     {
         return [
-            'ticket reproduction' => ["[t]: /u \"C:\\dir\\\"\n\n[t]\n", "\\[t]: /u \\\"C:\\dir\\\"\n\n[t]\n"],
+            'ticket reproduction' => ["[t]: /u \"C:\\dir\\\"\n\n[t]\n", "\\[t]: \\/u \\\"C:\\dir\\\"\n\n[t]\n"],
         ];
     }
 
@@ -30,10 +30,10 @@ final class GfmEscapedTitle6626Test extends TestCase
 
     public function testValidTitlesAndNestedTextKeepTheirExistingSpelling(): void
     {
-        self::assertSame("> [x]: /u \"title\"\n", Carve::format("> \\[x]: /u \"title\"\n"));
-        self::assertSame("\\[x]: /u \"title\"\n", Carve::format("\\[x]: /u \"title\"\n"));
-        self::assertSame("[z] [x]: /u \\\"title\"\n", Carve::format("[z] [x]: /u \\\"title\"\n"));
+        self::assertSame("> [x]: \\/u \"title\"\n", Carve::format("> \\[x]: /u \"title\"\n"));
+        self::assertSame("\\[x]: \\/u \"title\"\n", Carve::format("\\[x]: /u \"title\"\n"));
+        self::assertSame("[z] [x]: \\/u \\\"title\"\n", Carve::format("[z] [x]: /u \\\"title\"\n"));
         self::assertSame("[x]:/u \\\"title\"\n", Carve::format("[x]:/u \\\"title\"\n"));
-        self::assertSame("[x]:\t/u \\\"title\"\n", Carve::format("[x]:\t/u \\\"title\"\n"));
+        self::assertSame("[x]:\t\\/u \\\"title\"\n", Carve::format("[x]:\t/u \\\"title\"\n"));
     }
 }

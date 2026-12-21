@@ -71,7 +71,7 @@ final class Port01GfmBatch5Test extends TestCase
             'x\\+y\\+z@bar.example.com' => "[x+y+z@bar.example.com](mailto:x+y+z@bar.example.com)\n",
             'a_a\\+@a_b.cd' => "[a_a+\\@a_b.cd](mailto:a_a+@a_b.cd)\n",
             '[x a\\+@b.cd](/u)' => "[x a+\\@b.cd](/u)\n",
-            '/a\\+b@c.de' => "/a+b@c.de\n",
+            '/a\\+b@c.de' => "\\/a+b@c.de\n",
             '<a\\#@b.cd>' => "<a#\\@b.cd>\n",
             'a\\.b\\+c@x.com' => "a.b+c@x.com\n",
         ];

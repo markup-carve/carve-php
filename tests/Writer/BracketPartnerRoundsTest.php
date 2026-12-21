@@ -22,9 +22,9 @@ final class BracketPartnerRoundsTest extends TestCase
     public static function windows(): array
     {
         return [
-            'n = 365' => [365, '7316e81054d81388'],
-            'n = 503' => [503, '817860b37c7a46c2'],
-            'n = 2,400' => [2_400, 'c2e396bf0e359c8a'],
+            'n = 365' => [365, 'bfe1b7a74c70d607'],
+            'n = 503' => [503, 'dcabe463fe30f2fe'],
+            'n = 2,400' => [2_400, 'ebc4110e03182a9a'],
         ];
     }
 

@@ -13,7 +13,7 @@ final class DjotNestedTaskRaw6464Test extends TestCase
     public function testUnderIndentedLineAfterMarkerLineRawFenceBelongsToTask(): void
     {
         $input = "- [ ] - [x] : ``` =html\n            <b>x</b>\n            ```\n";
-        $expected = "- [ ] - [x] :: %%\n            : ```=html\n\n              ```\n\n        <b>x</b>\n";
+        $expected = "- [ ] - [x] :: %%\n            : ```=html\n\n              ```\n\n        \\<b>x\\</b>\n";
 
         $result = Carve::importDocument($input, ...Opts::import(['from' => 'djot']));
 

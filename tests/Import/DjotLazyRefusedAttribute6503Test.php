@@ -16,14 +16,14 @@ final class DjotLazyRefusedAttribute6503Test extends TestCase
      */
     public static function lines(): iterable
     {
-        yield 'description' => [": term\n\n  para\n{.é}\n", ":: term\n: para\n  {.é}\n"];
-        yield 'nested list' => [": t\n\n  - li\n{.é}\n", ":: t\n: - li\n    {.é}\n"];
-        yield 'quote' => ["> : t\n>\n>   para\n> {.é}\n", "> :: t\n> : para\n>   {.é}\n"];
-        yield 'item' => ["- : t\n\n    para\n  {.é}\n", "- :: t\n  : para\n    {.é}\n"];
+        yield 'description' => [": term\n\n  para\n{.é}\n", ":: term\n: para\n  \\{.é}\n"];
+        yield 'nested list' => [": t\n\n  - li\n{.é}\n", ":: t\n: - li\n    \\{.é}\n"];
+        yield 'quote' => ["> : t\n>\n>   para\n> {.é}\n", "> :: t\n> : para\n>   \\{.é}\n"];
+        yield 'item' => ["- : t\n\n    para\n  {.é}\n", "- :: t\n  : para\n    \\{.é}\n"];
 
         yield 'valid group ends the paragraph' => [
             "- outer\n\n  - inner\n  {.c}\n{.é}\n",
-            "- outer\n  - inner\n\n{.é}\n",
+            "- outer\n  - inner\n\n\\{.é}\n",
         ];
 
         yield 'unclosed comment starts outside' => [
@@ -33,12 +33,12 @@ final class DjotLazyRefusedAttribute6503Test extends TestCase
 
         yield 'unclosed group stays in lazy quote' => [
             "> foo\n{.a\nx\n",
-            "> foo\n> {.a\n> x\n",
+            "> foo\n> \\{.a\n> x\n",
         ];
 
         yield 'quote ends before a following group opener' => [
             "> : t\n>\n>   para\n{.é}\n{.a\n}\n",
-            "> :: t\n> : para\n>   {.é}\n\n{.a\n}\n",
+            "> :: t\n> : para\n>   \\{.é}\n\n\\{.a\n}\n",
         ];
     }
 

@@ -24,7 +24,7 @@ final class GroupReadBackTest extends TestCase
     /**
      * @var string
      */
-    private const BLOCK_FORM = "1. x\n   [t](u)\n   \\_u_\n   [r]: /u\n   [t][r]\n   #\n";
+    private const BLOCK_FORM = "1. x\n   [t](u)\n   \\_u_\n   [r]: \\/u\n   [t][r]\n   #\n";
 
     public function testTicketDocumentKeepsItsForm(): void
     {

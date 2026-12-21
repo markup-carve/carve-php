@@ -6,6 +6,8 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Severity;
+use MarkupCarve\Carve\Extension\FencedRender;
+use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -64,6 +66,27 @@ final class TextLintEscapes8355Test extends TestCase
     public function testContext(string $input, string $expected): void
     {
         $this->checkSpelling($input, $expected);
+    }
+
+    public function testLongRunsExposeOnlyTheNextWritableMark(): void
+    {
+        $this->checkSpelling(str_repeat('<i>', 80), str_repeat('\<i>', 80));
+        $this->checkSpelling(str_repeat('<a ', 100) . '<b>', str_repeat('\<a ', 100) . '\<b>');
+        $this->checkSpelling(trim(str_repeat('[x](u) *x ', 80)), trim(str_repeat('[x](u) \*x ', 80)));
+        $this->checkSpelling(trim(str_repeat('=<i>foo= ', 80)), trim(str_repeat('\=\<i>foo= ', 80)));
+        $this->checkSpelling('<a> <b>' . "\n" . '{#z}{k=<i>}', '\<a> <b>' . "\n" . '{#z}{k=\<i>}');
+        $this->checkSpelling('[x](u "<a y") <b> <c>', '[x](u "<a y") \<b> <c>');
+    }
+
+    public function testClaimedFenceKeepsTheSameTitleWithOrWithoutTheRegistry(): void
+    {
+        $options = Opts::of(['extensions' => [FencedRender::mermaid()]]);
+        $input = "```mermaid \"**{v}x**\"\nx\n```\n";
+        $expected = "```mermaid \"\\*\\*{v}x**\"\nx\n```\n";
+        $this->assertSame($expected, Carve::format($input, $options));
+        $this->assertSame($expected, Carve::write(Carve::parse($input, $options)));
+        $this->assertSame($expected, Carve::format($expected, $options));
+        $this->assertSame(Carve::render($input, $options), Carve::render($expected, $options));
     }
 
     private function checkSpelling(string $input, string $expected): void

@@ -19,8 +19,8 @@ final class DjotGenerated6606Test extends TestCase
 
     public function testQuotedBraceInRefusedAttributeRunKeepsItsQuotePair(): void
     {
-        $this->assertSame("{k=“}” \\#a%b} [text]{#x}\n", self::fromDjot("{k=\"}\" #a%b} text{#x}\n"));
-        $this->assertSame("{key=“}” \\#a%b}\n", self::fromDjot("{key=\"}\" #a%b}\n"));
+        $this->assertSame("\\{k=“}” \\#a%b} [text]{#x}\n", self::fromDjot("{k=\"}\" #a%b} text{#x}\n"));
+        $this->assertSame("\\{key=“}” \\#a%b}\n", self::fromDjot("{key=\"}\" #a%b}\n"));
         $this->assertSame("{\\#a%b x=”\n", self::fromDjot("{#a%b x=\"}\n"));
     }
 

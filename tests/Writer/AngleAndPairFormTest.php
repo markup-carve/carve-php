@@ -31,10 +31,10 @@ final class AngleAndPairFormTest extends TestCase
 
         return [
             'angle around no url' => [[$t('a <a.b/c> b')], "a <a.b/c> b\n"],
-            'angle around a word' => [[$t('<ab>')], "<ab>\n"],
+            'angle around a word' => [[$t('<ab>')], "\\<ab>\n"],
             'angle with no closer at the end' => [[$t('<a')], "<a\n"],
-            'angle before a space' => [[$t('<a b>')], "<a b>\n"],
-            'angle slash with no hash' => [[$t('</a>')], "</a>\n"],
+            'angle before a space' => [[$t('<a b>')], "\\<a b>\n"],
+            'angle slash with no hash' => [[$t('</a>')], "\\</a>\n"],
             'angle before an arrow tail' => [[$t('<-x>')], "<-x>\n"],
             'angle around a url' => [[$t('<http://x>')], "\\<http://x>\n"],
             'angle around an email' => [[$t('<a@b.cd>')], "\\<a@b.cd>\n"],
@@ -46,7 +46,7 @@ final class AngleAndPairFormTest extends TestCase
             'angle in link text with an email body' => [[$link($t('<a@b')), $t('.c>')], "[<a@b](x).c>\n"],
             'angle in link text with a cross-reference' => [[$em($link($t('-</#'))), $t('/>')], "{/[-\\<\\/#](x)/}/>\n"],
             'angle before code' => [[$t('<a'), ['type' => 'code', 'value' => 'x'], $t('>')], "<a`x`>\n"],
-            'angle in emphasis before its closer' => [[$em($t('<a')), $t('>')], "/<a/>\n"],
+            'angle in emphasis before its closer' => [[$em($t('<a')), $t('>')], "/\\<a/>\n"],
             'slash in link text' => [[$em($t('e '), $link($t('a/b')), $t(' f'))], "/e [a/b](x) f/\n"],
             'star in link text' => [[$strong($t('a '), $link($t('b@c*')), $t(' d'))], "*a [b@c*](x) d*\n"],
             'slash in span text' => [

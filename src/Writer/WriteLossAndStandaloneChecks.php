@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Lint\Linter;
@@ -103,22 +107,49 @@ trait WriteLossAndStandaloneChecks
      */
     private function checkedTextEscapes(Node $tree, ?Layout $layout, array $options, WriteResult $written): WriteResult
     {
-        if ($written->diagnostics !== [] || !(new TextLintEscapes())->possible($written->source)) {
+        $lint = new TextLintEscapes();
+        if ($written->diagnostics !== [] || !$lint->possible($written->source)) {
             return $written;
         }
         $read = $this->compare->read($written->source, $options);
-        if ((new Linter())->writerFindings($written->source, $read) === []) {
+        if (!$lint->titlePairs($written->source) && (new Linter())->writerFindings($written->source, $read) === []) {
             return $written;
+        }
+        if (!isset($options['extensions']) && $tree instanceof Document && $tree->extensions !== null) {
+            $tree = $this->fenceFallbacks($tree);
         }
         [$candidate, $lost] = $this->passesRepair($tree, $layout, $options);
         if (
-            $lost || $candidate === $written->source
-            || !$this->readsBack($candidate, $this->trimmedPrint($tree, $layout, $options), $options)
+            $lost || $candidate === $written->source || !$lint->sameSpelling($written->source, $candidate)
+            || !$this->readsBack($candidate, $this->compare->print($read), $options)
         ) {
             return $written;
         }
 
         return new WriteResult($candidate, []);
+    }
+
+    /**
+     * Without the extension registry a claimed fence reads as its code fallback. Only a matching title is writable.
+     */
+    private function fenceFallbacks(Document $tree): Document
+    {
+        $children = $tree->children;
+        foreach ($children as $at => $block) {
+            if (!$block instanceof BlockExtension || $this->nodeRead->sourceForm($block) !== 'fence') {
+                continue;
+            }
+            $fallback = $block->fallback[0] ?? null;
+            if (!$fallback instanceof CodeBlock || count($fallback->title ?? []) !== 1) {
+                continue;
+            }
+            $text = $fallback->title[0];
+            if ($text instanceof ReadonlyText && $text->value === $this->nodeRead->sourceTitle($block)) {
+                $children[$at] = $fallback;
+            }
+        }
+
+        return $tree->withChildren($children);
     }
 
     private function firstUndecided(): bool
