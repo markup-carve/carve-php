@@ -76,6 +76,9 @@ final class SmartReadBack
      */
     private function check(array $children, string $source, string $path, string $type, State $w): void
     {
+        if (str_starts_with($source, "\u{FEFF}")) {
+            $source = "\n" . $source;
+        }
         $w->chargeRepair($path, 'smart-run', $source);
         $linkKeys = [];
         $abbreviations = [];

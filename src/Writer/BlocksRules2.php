@@ -218,7 +218,7 @@ trait BlocksRules2
             return true;
         }
         if (!$this->isOpenContainer($node)) {
-            return $type === NodeType::BlockQuote;
+            return $type === NodeType::BlockQuote && !($this->fencedQuotes[spl_object_id($node)] ?? false);
         }
         $children = $read->childList($node);
         $last = end($children);

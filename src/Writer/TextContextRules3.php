@@ -324,7 +324,13 @@ trait TextContextRules3
 
             return $this->lineStartMark($line . ' ', $c, 0) >= 0;
         }
+        // A verbatim continuation cannot take a caption or inherit a block opened in the preceding text.
+        if (!$first && $line[0] === Shape::CAPTION) {
+            return false;
+        }
         $c = clone $context;
+        $c->prevOpenedLine = null;
+        $c->lineTail = null;
         $c->lineStart = true;
         $c->last = $first ? -1 : 10;
 

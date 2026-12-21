@@ -580,8 +580,8 @@ trait BlocksRules1
     /**
      * How the block a list, footnote or description ends on treats a column-0 line directly below it: `lazy` where
      * the line would continue it (C2-B-024) or a blank line before its final comment lines still separates it
-     * (C2-B-137, C2-W-005), `closed` where the line closes it (C2-B-026), or `unknown`. A caption is a label and takes
-     * no unindented line (C2-B-234).
+     * (C2-B-137, C2-W-005), `closed` where the line closes it (C2-B-026), or `unknown` for an empty container.
+     * A caption takes no unindented line (C2-B-234).
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
      *
@@ -591,6 +591,9 @@ trait BlocksRules1
     {
         $read = $this->w->read;
         $type = $read->kind($node);
+        if ($type === NodeType::BlockQuote && ($this->fencedQuotes[spl_object_id($node)] ?? false)) {
+            return 'closed';
+        }
         if ($type !== null && ($type === NodeType::BlockQuote || in_array($type, Position::OPEN_CONTAINER_KINDS, true))) {
             $children = array_values($read->childList($node));
             if ($children === []) {
@@ -603,19 +606,7 @@ trait BlocksRules1
             return 'lazy';
         }
 
-        return in_array($type, [
-            NodeType::CodeBlock,
-            NodeType::RawBlock,
-            NodeType::Comment,
-            NodeType::Div,
-            NodeType::Admonition,
-            NodeType::Directive,
-            NodeType::LineBlock,
-            NodeType::Table,
-            NodeType::Heading,
-            NodeType::DefinitionTerm,
-        ], true)
-            ? 'closed' : 'unknown';
+        return 'closed';
     }
 
     /**

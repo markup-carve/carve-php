@@ -116,8 +116,7 @@ trait TextFormatRules5
      */
     protected function nestedOpeners(string $line, int $mark, Context $c): array
     {
-        $c->writerState?->chargeRepair($c->textPath, 'nested-opener', $line . "\n");
-        $starts = $this->lineStarts($line);
+        $starts = $this->lineStarts($line, $c);
         $own = [];
         foreach (array_keys($starts) as $at) {
             if ($at <= $mark) {
@@ -142,12 +141,13 @@ trait TextFormatRules5
     /**
      * @return array<int, true>
      */
-    private function lineStarts(string $line): array
+    private function lineStarts(string $line, Context $c): array
     {
         $starts = $this->keptLineStarts[$line] ?? null;
         if ($starts !== null) {
             return $starts;
         }
+        $c->writerState?->chargeRepair($c->textPath, 'nested-opener', $line . "\n");
         $starts = [];
         self::blockStarts((new ReadbackParse())->tree($line . "\n", true), strlen($line), $starts, new NodeRead());
         if (strlen($line) > self::LINE_STARTS_LINE_BYTES) {

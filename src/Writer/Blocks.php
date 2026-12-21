@@ -51,6 +51,11 @@ final class Blocks
     private Inline $inline;
 
     /**
+     * @var array<int, bool> Quote forms already emitted in this block sequence.
+     */
+    private array $fencedQuotes = [];
+
+    /**
      * @var array<int, bool> First-line decisions by paragraph within this write.
      */
     private array $typedLeads = [];
