@@ -599,7 +599,7 @@ final class DataRules
     {
         return match ($rule) {
             'block-marker-as-text' => str_contains($record->text, '~~~') || str_contains($record->text, '{')
-                || preg_match('/:{3,}\S/', $record->text) === 1,
+                || preg_match('/:::[^ \t\n]/', $record->text) === 1,
             'html-comment-renders-as-text' => str_contains($record->text, '<!--'),
             'region-marker-renders-as-text' => stripos($record->text, 'region') !== false,
             'definition-in-container' => str_contains($record->text, '[') || str_contains($record->text, '{$'),
@@ -1234,11 +1234,6 @@ final class DataRules
         return $slashes % 2 === 1;
     }
 
-    private static function joinedAt(string $text, int $at): bool
-    {
-        return preg_match('/^[\p{M}\x{200D}\x{FE00}-\x{FE0F}\x{E0100}-\x{E01EF}]/u', substr($text, $at, 5)) === 1;
-    }
-
     /**
      * @return \Generator<array<string, array{0: int, 1: int}>>
      */
@@ -1260,7 +1255,7 @@ final class DataRules
             [, $beforeStart] = self::charBefore($text, $start);
             if (
                 ($highlight && !PairRanges::eligibleHighlight($source, $offset + $start))
-                || ($strict && (self::joinedAt($text, $start + $width) || !PairRanges::allowsOpener($text, $mark, $start)))
+                || ($strict && (PairRanges::joinedAt($text, $start + $width) || !PairRanges::allowsOpener($text, $mark, $start)))
             ) {
                 $at = $start + $width;
 
@@ -1273,7 +1268,7 @@ final class DataRules
                 if (
                     preg_match('/^[\p{Zs}\t\n\r]$/u', $prior) !== 1
                     && !self::escapedAt($text, $end)
-                    && (!$strict || !self::joinedAt($text, $end + $width))
+                    && (!$strict || !PairRanges::joinedAt($text, $end + $width))
                     && (!$highlight || PairRanges::eligibleHighlight($source, $offset + $end))
                 ) {
                     break;

@@ -287,7 +287,11 @@ final class PairRanges
      */
     private static function joined(string $text, int $at, string $id): bool
     {
-        return str_starts_with($id, 'deprecated-bare-')
-            && preg_match('/^[\p{M}\x{200D}\x{FE00}-\x{FE0F}\x{E0100}-\x{E01EF}]/u', substr($text, $at, 4)) === 1;
+        return str_starts_with($id, 'deprecated-bare-') && self::joinedAt($text, $at);
+    }
+
+    public static function joinedAt(string $text, int $at): bool
+    {
+        return self::startsWith($text, $at, '[\p{M}\x{200D}\x{FE00}-\x{FE0F}\x{E0100}-\x{E01EF}]');
     }
 }
