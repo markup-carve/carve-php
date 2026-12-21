@@ -54,16 +54,24 @@ final class TextLintEscapes
         $this->paragraphs[$path] = true;
     }
 
+    /**
+     * @var array<string, string> Direct inline link paths mapped to their paragraph.
+     */
+    private array $labels = [];
+
+    public function independentLabel(string $path): void
+    {
+        $paragraph = dirname($path, 2);
+        if (isset($this->paragraphs[$paragraph])) {
+            $this->labels[$path] = $paragraph;
+        }
+    }
+
     private function paragraphOf(string $path): ?string
     {
-        while ($path !== '/' && $path !== '.') {
-            if (isset($this->paragraphs[$path])) {
-                return $path;
-            }
-            $path = dirname($path);
-        }
+        $owner = dirname($path, 2);
 
-        return null;
+        return isset($this->paragraphs[$owner]) ? $owner : ($this->labels[$owner] ?? null);
     }
 
     /**
@@ -398,7 +406,7 @@ final class TextLintEscapes
         $comment = '<!--(?:(?!-->)[^\n\r\x{2028}\x{2029}])*+-->';
         $tag = RegexDialect::pattern(
             '\G<' . $name . '(?:(?!\n)\s[^<>\n]*+)?/?>'
-            . '(?:[^<{\n]++|\{[^<>{}\n]*+\}|' . $comparison . '|' . $comment . ')*+',
+            . '(?:[^<{\n]++|\{(?![.#_a-zA-Z])|\{[^<>{}\n]*+\}|' . $comparison . '|' . $comment . ')*+',
             'u',
         );
         for ($next = $at; preg_match($tag, $source, $match, 0, $next) === 1; $next += strlen($match[0])) {
@@ -410,7 +418,8 @@ final class TextLintEscapes
 
         // Masking a tag can also complete an earlier tag whose attribute list it interrupted.
         $before = substr($source, $line, $at - $line);
-        if (preg_match('%(?:</?[a-zA-Z][a-zA-Z0-9_:-]*+[ \t]++)++$%D', $before, $prefix, PREG_OFFSET_CAPTURE)) {
+        $chain = RegexDialect::pattern('(?:</?[a-zA-Z][a-zA-Z0-9_:-]*+\s++)++\z', 'u');
+        if (preg_match($chain, $before, $prefix, PREG_OFFSET_CAPTURE)) {
             for ($i = $line + $prefix[0][1]; $i < $at; $i++) {
                 if ($source[$i] !== '<') {
                     continue;
@@ -435,8 +444,9 @@ final class TextLintEscapes
             return false;
         }
         // A chain of simple openers can also hide a tag that starts in a protected value.
-        $start = '</?[a-zA-Z][a-zA-Z0-9_:-]*+[ \t]++';
-        if (preg_match('%' . $start . '[^<>\s][^<>\n]*+(?:' . $start . ')*+$%D', $prefix)) {
+        $start = '</?[a-zA-Z][a-zA-Z0-9_:-]*+\s++';
+        $interrupted = RegexDialect::pattern($start . '[^<>\s][^<>\n]*+(?:' . $start . ')*+\z', 'u');
+        if (preg_match($interrupted, $prefix)) {
             return false;
         }
         // A newly exposed highlight must settle before a later tag that can turn an operator into a symbol.
@@ -469,8 +479,7 @@ final class TextLintEscapes
             return [];
         }
         $paragraph = $this->paragraphOf($paths[$owner]);
-        // Only direct paragraph text can be repaired here. A collapsed link also uses its label as the key.
-        if ($paragraph === null || dirname($paths[$owner], 2) !== $paragraph) {
+        if ($paragraph === null) {
             return [];
         }
         $boundary = false;
@@ -485,7 +494,7 @@ final class TextLintEscapes
             if (!$boundary || !isset($text[$i]) || ($text[$i] >> 32) === $owner || ($text[$i] & 0xFFFFFFFF) === 0) {
                 break;
             }
-            if (dirname($paths[$text[$i] >> 32], 2) !== $paragraph) {
+            if ($this->paragraphOf($paths[$text[$i] >> 32]) !== $paragraph) {
                 break;
             }
             if (preg_match('%\G[ \t][*/][a-zA-Z0-9_]%', $source, $match, 0, $i - 1) !== 1) {

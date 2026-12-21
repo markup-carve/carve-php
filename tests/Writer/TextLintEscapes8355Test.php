@@ -269,6 +269,17 @@ final class TextLintEscapes8355Test extends TestCase
         }
     }
 
+    public function testIndependentRunsAndInterruptedTags(): void
+    {
+        foreach (['[a *x](u) ' => '[a \*x](u) ', '<i> { ' => '\<i> { '] as $unit => $escaped) {
+            $this->checkSpelling(trim(str_repeat($unit, 160)), trim(str_repeat($escaped, 160)));
+        }
+        foreach (["\u{00A0}", "\u{FEFF}"] as $space) {
+            $title = '[x](u "<a' . $space . 'y") ';
+            $this->checkSpelling($title . '<b> <c>', $title . '\<b> <c>');
+        }
+    }
+
     public function testColumnPaddingFollowsLintEscapes(): void
     {
         $options = Opts::of(['alignTables' => true]);

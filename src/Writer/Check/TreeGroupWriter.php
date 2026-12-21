@@ -416,6 +416,8 @@ final class TreeGroupWriter implements GroupWriter
             && in_array($node->string('refForm'), [RefForm::Collapsed->value, RefForm::Shortcut->value], true)
         ) {
             $lint->reference($path);
+        } elseif ($node->kind === NodeType::Link) {
+            $lint?->independentLabel($path);
         }
         if ($node->kind === NodeType::Text) {
             $texts[$path] = $node;
