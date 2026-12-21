@@ -307,6 +307,7 @@ trait PassesStageBLosses
      */
     private function finishStageBLint(array $group, bool $first): void
     {
+        $this->w->lintChecked = true;
         $marks = implode("\n", $this->w->lines);
         $table = count($group) === 1 && $group[0]->kind === NodeType::Table;
         $pairMark = preg_match($table ? Position::TABLE_PAIR_PATTERN : Position::PAIR_PATTERN, $marks) === 1;
@@ -353,6 +354,9 @@ trait PassesStageBLosses
         if ($this->applyLintRounds($group, $first, $pairMark, $caret, $text, true) || $saved === null || $this->w->exhausted()) {
             return;
         }
+        if (!$text->batched) {
+            return;
+        }
         // A later failure can invalidate an earlier batch. Replay the original request order up to that failure.
         $this->restore($saved);
         $this->applyLintRounds($group, $first, $pairMark, $caret, $text, false);
@@ -386,7 +390,7 @@ trait PassesStageBLosses
             if ($asked === []) {
                 return true;
             }
-            if (!$this->tryLintEscapes($group, $first, $asked)) {
+            if (!$this->tryLintEscapes($group, $first, $asked, $text?->direct)) {
                 return false;
             }
         }
@@ -398,16 +402,23 @@ trait PassesStageBLosses
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $asked
+     * @param \MarkupCarve\Carve\Writer\Check\LintTextRanges|null $direct
      */
-    private function tryLintEscapes(array $group, bool $first, array $asked): bool
+    private function tryLintEscapes(array $group, bool $first, array $asked, ?LintTextRanges $direct): bool
     {
         $saved = $this->save();
         $this->w->roundState()->addEscapes($asked);
-        $this->rewrite($group);
+        $lines = $direct?->insert(implode("\n", $saved->lines), $asked);
+        if ($lines === null) {
+            $this->rewrite($group);
+        } else {
+            $this->w->lines = $lines;
+            $this->w->shared->rewritten += strlen(implode("\n", $lines)) + 1;
+        }
         if (!$this->withinBudget($group)) {
             return false;
         }
-        if ($this->w->lines !== $saved->lines && $this->stageBReadsBack($group, $first)) {
+        if ($this->w->lines !== $saved->lines && $this->stageBReadsBack($group, $first, $direct)) {
             return true;
         }
         $this->restore($saved);

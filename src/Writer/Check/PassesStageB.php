@@ -130,11 +130,15 @@ trait PassesStageB
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
+     * @param \MarkupCarve\Carve\Writer\Check\LintTextRanges|null $direct
      */
-    private function stageBReadsBack(array $group, bool $first): bool
+    private function stageBReadsBack(array $group, bool $first, ?LintTextRanges $direct = null): bool
     {
         $source = $this->stageBSource($first);
         $this->w->parsed = Compare::parseChunk($this->w, $source);
+        if ($direct?->changedStructure($this->w->parsed)) {
+            return false;
+        }
         $equal = $this->w->roundState()->groupEqual($group, $this->w->parsed->children());
         if ($equal) {
             $this->w->verifiedStageBSource = $source;

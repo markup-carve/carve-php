@@ -352,18 +352,13 @@ final class DataModel
         if ($c->needsInlineAttributeFacts) {
             (new InlineSourceFacts($c))->populate($this->lines);
         }
+        // Writer rules use inline and line records only. No block, neighbor, table or rendered id lookups.
+        if ($c->writerRangesOnly) {
+            return;
+        }
         $this->linkLineRecords($holders);
         $this->markTableLines($rows, $pipeTables);
-        $needBounds = str_contains($c->source, ':::');
-        if (!$needBounds) {
-            foreach ($this->lines as $line) {
-                if ($line->path === '') {
-                    $needBounds = true;
-
-                    break;
-                }
-            }
-        }
+        $needBounds = $c->needsBlockBounds($this->lines);
         $this->buildNodes($needBounds);
         if ($needBounds) {
             $this->markColonContainers();
@@ -549,7 +544,10 @@ final class DataModel
             if ($type === 'table' || $type === 'table_row') {
                 $this->walkRows($item, $rows, $pipeTables);
             }
-            if ($type === 'heading' || $type === 'link' || $type === 'figure_group' || self::field($item->node, 'attrs') !== null) {
+            if (
+                !$c->writerRangesOnly
+                && ($type === 'heading' || $type === 'link' || $type === 'figure_group' || self::field($item->node, 'attrs') !== null)
+            ) {
                 $this->walkIds($item, $seenIds, $numberedPanels, $fragments);
             }
             if ($this->textRuns) {

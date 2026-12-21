@@ -129,6 +129,9 @@ final class Context
      */
     public ?Document $renderable = null;
 
+    // Only the five writer rules run, and the caller consumes their byte ranges.
+    public bool $writerRangesOnly = false;
+
     /**
      * @var array<string, array<string, array<int, int>>> The braced openers a closer pairs with, by leaf block and text node;
      *   see `NodeRulesB::bracedSpanAsText`.
@@ -171,6 +174,23 @@ final class Context
         $this->lines[] = new Line(substr($source, $start), $start, strlen($source), $number);
         $this->lineStarts[] = $start;
         $this->layout = new Layout($source);
+    }
+
+    /**
+     * @param list<\stdClass> $lines
+     */
+    public function needsBlockBounds(array $lines): bool
+    {
+        if (str_contains($this->source, ':::')) {
+            return true;
+        }
+        foreach ($lines as $line) {
+            if ($line->path === '') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

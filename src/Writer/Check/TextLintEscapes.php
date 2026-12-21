@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer\Check;
 
+use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Lint\RegexDialect;
+use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
@@ -44,6 +47,11 @@ final class TextLintEscapes
 
         return false;
     }
+
+    // A retry in request order can differ only after an expanded batch.
+    public bool $batched = false;
+
+    public ?LintTextRanges $direct = null;
 
     public function __construct(private readonly bool $alignTables = false)
     {
@@ -163,6 +171,45 @@ final class TextLintEscapes
         return $out . substr($source, $at);
     }
 
+    /**
+     * With the exact parsed spelling, only punctuation in writable text can receive an escape.
+     * Keep the document check for cross-node pairs, colon markers and extension slots.
+     */
+    public function mayNeedRound(string $source, ?AstNode $original, NodeRead $reader): bool
+    {
+        if (!$this->possible($source)) {
+            return false;
+        }
+        if ($original === null || $this->pairContext($source) || preg_match('%:::\S%', $source)) {
+            return true;
+        }
+        $pending = [$original];
+        while (($node = array_pop($pending)) !== null) {
+            if ($node instanceof ReadonlyText) {
+                if (preg_match('%[*/<~{|]|[_=](?:\{|\\z)%', $node->value)) {
+                    return true;
+                }
+
+                continue;
+            }
+            foreach ($reader->walkedValues($node) as $slot) {
+                if ($slot instanceof AstNode) {
+                    $pending[] = $slot;
+                } elseif (is_array($slot)) {
+                    foreach ($slot as $child) {
+                        if ($child instanceof AstNode) {
+                            $pending[] = $child;
+                        }
+                    }
+                } else {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public function needsRound(string $source, Document $read): bool
     {
         return $this->pairContext($source) || (new Linter())->writerFindings($source, $read) !== [];
@@ -198,6 +245,7 @@ final class TextLintEscapes
      */
     public function together(WriterState $w, bool $first, array $group, array $asked, bool $batch): array
     {
+        $this->direct = null;
         $tree = $w->parsed?->readonly();
         $writer = $w->groupWriter;
         if (!$tree instanceof Document || !$writer instanceof TreeGroupWriter) {
@@ -216,18 +264,51 @@ final class TextLintEscapes
         }
         // An attribute warning can remove the pair's closer in this very round.
         if ($batch && $asked !== [] && !$this->removesCloser($source, $places)) {
+            $count = count($asked);
             $asked = $this->sharedClosers($w, $asked);
+            $this->batched = $this->batched || count($asked) !== $count;
         }
         if ($places === []) {
             return $asked;
         }
+        $visible = $masked === null ? $source : substr($masked, strlen($prefix));
+
+        return $this->addRequests($writer, $w, $group, $asked, $source, $places, $batchText ? $visible : null);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\TreeGroupWriter $writer
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $asked
+     * @param string $source
+     * @param array<int, true> $places
+     * @param string|null $visible
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    private function addRequests(
+        TreeGroupWriter $writer,
+        WriterState $w,
+        array $group,
+        array $asked,
+        string $source,
+        array $places,
+        ?string $visible,
+    ): array {
         $seen = [];
         foreach ($asked as $escape) {
             $seen[spl_object_id($escape->node)][$escape->at] = true;
         }
         $places = $this->independentPrefix($source, $places, $asked === []);
-        $visible = $masked === null ? $source : substr($masked, strlen($prefix));
-        foreach ($writer->textEscapes($w, $group, $source, $places, $batchText ? $visible : null) as $escape) {
+        $this->batched = $this->batched || $visible !== null;
+        $direct = new LintTextRanges();
+        $found = $visible !== null ? null : $direct->locate($w, $group, $source, $places);
+        if ($found !== null) {
+            $this->direct = $direct;
+        }
+        $found ??= $writer->textEscapes($w, $group, $source, $places, $visible);
+        foreach ($found as $escape) {
             if (!isset($seen[spl_object_id($escape->node)][$escape->at])) {
                 $asked[] = $escape;
             }

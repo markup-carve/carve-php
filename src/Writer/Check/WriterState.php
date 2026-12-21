@@ -73,6 +73,8 @@ final class WriterState
      */
     public ?string $verifiedStageBSource = null;
 
+    public bool $lintChecked = false;
+
     /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Node> The text nodes of `escapes`, by id.
      */
