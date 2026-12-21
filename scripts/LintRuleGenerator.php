@@ -642,6 +642,9 @@ BODY;
         if (is_string($arg[1])) {
             $pattern = var_export($this->matchPattern($arg[1]), true);
             $flagCode = var_export($flags, true);
+            if ($this->rule === 'inline unclosed-inline-emphasis' && str_contains($arg[1], '\\s')) {
+                $flagCode .= ', true';
+            }
             $text = var_export($arg[0], true);
 
             $guard = is_array($arg[0]) && !array_is_list($arg[0])

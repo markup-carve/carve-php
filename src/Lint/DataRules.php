@@ -1021,7 +1021,8 @@ final class DataRules
         if ($pattern === AttributeBlockScanner::SOURCE) {
             $matches = (new AttributeBlockScanner($value))->matchAll();
         } else {
-            self::matchAll(self::pattern($pattern), $value, $matches);
+            $emphasis = $rule['id'] === 'unclosed-inline-emphasis';
+            self::matchAll(self::pattern($pattern, '', $emphasis), $value, $matches);
         }
         $predicateGroups = $this->groups;
         $predicateBase = $this->base;
@@ -1186,9 +1187,9 @@ final class DataRules
         return substr($pattern, 0, $end) . '(?#no-jit)' . substr($pattern, $end);
     }
 
-    public static function pattern(string $source, string $flags = ''): string
+    public static function pattern(string $source, string $flags = '', bool $emphasis = false): string
     {
-        return RegexDialect::pattern($source, $flags);
+        return RegexDialect::pattern($source, $flags, $emphasis);
     }
 
     /**
