@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\AttributeMemo;
+use MarkupCarve\Carve\AttributeParser;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 
@@ -16,7 +19,9 @@ final class QuotedBraceCursor
 {
     private int $offset = 0;
 
-    private bool $brace = false;
+    private int $end = -1;
+
+    private ?AttributeMemo $memo = null;
 
     private string $quote = '';
 
@@ -33,11 +38,17 @@ final class QuotedBraceCursor
                 if ($char === $this->quote) {
                     $this->quote = '';
                 }
-            } elseif ($char === Marks::LBRACE) {
-                $this->brace = true;
-            } elseif ($char === Marks::RBRACE) {
-                $this->brace = false;
-            } elseif ($this->brace && isset(Marks::ATTRIBUTE_QUOTES[$char])) {
+            } elseif ($char === Marks::LBRACE && $this->offset >= $this->end) {
+                // A literal brace followed by a quote starts no opaque value. Use the same grammar as the reader.
+                $this->end = AttributeParser::read(
+                    $value,
+                    $this->offset,
+                    strlen($value),
+                    new Attrs(),
+                    false,
+                    $this->memo ??= new AttributeMemo(),
+                );
+            } elseif ($this->offset < $this->end && isset(Marks::ATTRIBUTE_QUOTES[$char])) {
                 $this->quote = $char;
             }
             $this->offset++;

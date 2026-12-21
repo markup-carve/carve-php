@@ -23,20 +23,20 @@ final class TextLintEscapes
     private array $paragraphs = [];
 
     /**
-     * @var array<string, string> A direct link label belongs to its surrounding inline list.
+     * @var array<string, string> Inline spans and direct link labels share an owner. Reference keys stay separate.
      */
-    private array $labels = [];
+    private array $owners = [];
 
-    public function label(string $path): void
+    public function inlineOwner(string $path): void
     {
-        $this->labels[$path . '/children'] = dirname($path);
+        $this->owners[$path . '/children'] = $this->tagOwner($path);
     }
 
     private function tagOwner(string $path): string
     {
         $parent = dirname($path);
 
-        return $this->labels[$parent] ?? $parent;
+        return $this->owners[$parent] ?? $parent;
     }
 
     public function __construct(private readonly bool $alignTables = false)
@@ -171,19 +171,20 @@ final class TextLintEscapes
         if (!$tree instanceof Document || !$writer instanceof TreeGroupWriter) {
             return $asked;
         }
-        if ($batch) {
-            $asked = $this->sharedClosers($w, $asked);
-        }
         $source = implode("\n", $w->lines) . "\n";
         $prefix = $first ? '' : "\n";
         $places = [];
         // Pair and caret escapes can change the next set of text findings, or make its readback fail.
-        $batch = $batch && $asked === [];
-        $masked = $batch && str_contains($source, '<') ? '' : null;
+        $batchText = $batch && $asked === [];
+        $masked = $batchText && str_contains($source, '<') ? '' : null;
         foreach ((new Linter())->writerFindings($prefix . $source, $tree, $masked) as $entry) {
             if ($entry->range !== null) {
                 $places[$entry->range->startOffset - strlen($prefix)] = true;
             }
+        }
+        // An attribute warning can remove the pair's closer in this very round.
+        if ($batch && $asked !== [] && !$this->removesCloser($source, $places)) {
+            $asked = $this->sharedClosers($w, $asked);
         }
         if ($places === []) {
             return $asked;
@@ -193,13 +194,28 @@ final class TextLintEscapes
             $seen[spl_object_id($escape->node)][$escape->at] = true;
         }
         $visible = $masked === null ? $source : substr($masked, strlen($prefix));
-        foreach ($writer->textEscapes($w, $group, $source, $places, $batch ? $visible : null) as $escape) {
+        foreach ($writer->textEscapes($w, $group, $source, $places, $batchText ? $visible : null) as $escape) {
             if (!isset($seen[spl_object_id($escape->node)][$escape->at])) {
                 $asked[] = $escape;
             }
         }
 
         return $asked;
+    }
+
+    /**
+     * @param string $source
+     * @param array<int, true> $places
+     */
+    private function removesCloser(string $source, array $places): bool
+    {
+        foreach ($places as $at => $found) {
+            if (str_contains('_~=*', $source[$at]) && ($source[$at + 1] ?? '') === '{') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -341,6 +357,10 @@ final class TextLintEscapes
             return false;
         }
         if (preg_match('%</?[a-zA-Z][a-zA-Z0-9_:-]*+[ \t]++[^<>\s][^<>\n]*+$%D', $prefix)) {
+            return false;
+        }
+        // A newly exposed highlight must settle before a later tag that can turn an operator into a symbol.
+        if (str_contains($source, '=<') && preg_match('%[<>!]=<|\{%', $source)) {
             return false;
         }
         if (str_contains($source, '=') && preg_match('%[^\s=]=</?[a-zA-Z][^>]*>[^\s]*=%', $source)) {

@@ -61,6 +61,8 @@ final class TextLintEscapes8355Test extends TestCase
                 ":: =a =<tag> end=\n: foo\n\n<u>",
                 ":: \\=a =<tag> end=\n: foo\n\n\\<u>",
             ],
+            'the same round removes the closer' => ['_a _b end_{v}', '\_a _b end\_{v}'],
+            'highlight before a failed tag' => ['=<i> <x> a= <=<b>', '\=\<i> \<x> a= <=<b>'],
             'protected title' => ['[x](/url "<u>") <b>', '[x](/url "<u>") <b>'],
             'unicode' => ['> - 🚀 <i> and </i>', '> - 🚀 \<i> and \</i>'],
             'space in tag' => ["<a\u{a0}b>", "\\<a\u{a0}b>"],
@@ -179,9 +181,21 @@ final class TextLintEscapes8355Test extends TestCase
         );
     }
 
-    public function testSuccessiveTagsAcrossDirectLinkLabels(): void
+    public function testEscapedQuotesDoNotProtectOrdinaryMarks(): void
     {
-        foreach (['[<i>](u) ', '<i>{x}', "<a\u{a0}b>"] as $unit) {
+        $text = '{\\"' . str_repeat('\\', 4) . '!';
+        $this->checkSpelling($text, $text);
+        foreach (['_', '~', '='] as $mark) {
+            $input = '| {\\"} ' . $mark . 'y' . $mark . " |\n+ more |\n";
+            $expected = '| {\\"} \\' . $mark . 'y' . $mark . " |\n+ more |\n";
+            $this->assertSame($expected, Carve::format($input));
+            $this->assertSame($expected, Carve::format($expected));
+        }
+    }
+
+    public function testSuccessiveTagsAcrossInlineOwners(): void
+    {
+        foreach (['[<i>](u) ', '*<i>* ', '/<i>/ ', '<i>{x}', "<a\u{a0}b>"] as $unit) {
             $source = trim(str_repeat($unit, 200));
             $this->checkSpelling($source, str_replace('<', '\<', $source));
         }
