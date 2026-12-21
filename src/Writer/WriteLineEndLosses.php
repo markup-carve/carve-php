@@ -16,14 +16,21 @@ trait WriteLineEndLosses
      * A marker left without any body already has an exact loss in carriageReturnLosses().
      * Comparing the whole group there would report the enclosing list instead.
      */
-    private function needsLineEndReadback(Node $tree, WriteResult $local): bool
+    private function needsLineEndReadback(Node $tree, WriteResult $local, bool $supplied): bool
     {
         if ($local->diagnostics === [] || !str_contains($local->source, "\r\n")) {
             return false;
         }
         foreach ($local->diagnostics as $entry) {
             $path = (string)$entry->path;
-            if (str_ends_with($path, '/value') && $this->emptyMarkerOwner($tree, substr($path, 0, -6)) === null) {
+            if (!str_ends_with($path, '/value')) {
+                continue;
+            }
+            $owner = substr($path, 0, -6);
+            if (
+                $supplied ? $this->nodeRead->is($this->nodeAt($tree, $owner), NodeType::Table)
+                : $this->emptyMarkerOwner($tree, $owner) === null
+            ) {
                 return true;
             }
         }
@@ -115,7 +122,7 @@ trait WriteLineEndLosses
         if (str_ends_with($path, '/value')) {
             // The local line check can assign a provisional value loss to the enclosing table or figure.
             $node = $this->nodeAt($tree, substr($path, 0, -6));
-            if (!str_ends_with($this->nodeRead->value($node), "\r")) {
+            if ($node === null || !property_exists($node, 'value')) {
                 return false;
             }
         }

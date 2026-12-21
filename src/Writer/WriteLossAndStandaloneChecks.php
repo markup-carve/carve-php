@@ -35,7 +35,7 @@ trait WriteLossAndStandaloneChecks
     {
         // A CR absorbed by LF can change the parent or disappear with its block (C2-W-016, C2-W-124).
         // The group comparison can also recover a quoted cell from its authored table (C2-W-088).
-        if (($parsed !== null || $layout !== null) && $this->needsLineEndReadback($tree, $local)) {
+        if ($this->needsLineEndReadback($tree, $local, $parsed === null)) {
             $removed = [];
             $trimmed = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed);
             $layout = LineEndBlanks::remapLayout($layout, $removed);

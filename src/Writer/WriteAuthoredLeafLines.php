@@ -21,19 +21,27 @@ trait WriteAuthoredLeafLines
     {
         $rows = [];
         foreach (explode("\n", $authored) as $line) {
-            if (str_ends_with($line, "\r\"")) {
+            if (str_ends_with($line, "\r\"") || str_ends_with($line, "\r")) {
                 $rows[] = $line;
             }
         }
         $lines = $w->lines;
         $index = 0;
+        $changed = false;
         foreach ($lines as $at => $line) {
-            if (str_ends_with($line, "\r") && isset($rows[$index])) {
-                $lines[$at] = $rows[$index++];
+            // An already quoted field, e.g. one containing a separator, consumes its own record too.
+            if (str_ends_with($line, "\r\"")) {
+                $index++;
+            } elseif (str_ends_with($line, "\r")) {
+                $record = $rows[$index++] ?? '';
+                if (str_ends_with($record, "\r\"")) {
+                    $lines[$at] = $record;
+                    $changed = true;
+                }
             }
         }
 
-        return $index > 0 ? $lines : null;
+        return $changed ? $lines : null;
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
@@ -450,7 +451,8 @@ final class State
             while (isset($this->starts[$at]) && $this->starts[$at][0] <= $i) {
                 $owner = $this->starts[$at++];
             }
-            if ($owner !== null && str_ends_with($line, "\r") && !$this->lostUnder($owner[1])) {
+            // A table's other fields can be lost independently of its row endings.
+            if ($owner !== null && str_ends_with($line, "\r") && ($owner[2] === NodeType::Table->value || !$this->lostUnder($owner[1]))) {
                 $this->lose($owner[1], $owner[2], 'value');
             }
         }
