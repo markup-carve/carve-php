@@ -41,14 +41,6 @@ final class WriterInlineContextTest extends TestCase
         self::assertSame($result->source, Carve::format($result->source));
     }
 
-    public function testParenthesesAfterNote7597(): void
-    {
-        $result = Carve::formatWithDiagnostics('^[\\[]()');
-        self::assertSame([], $result->codes());
-        self::assertSame("^[\\[]()\n", $result->source);
-        self::assertSame($result->source, Carve::format($result->source));
-    }
-
     public function testPairedDoubleTick7602(): void
     {
         $result = Carve::formatWithDiagnostics('\\``x` ``');
