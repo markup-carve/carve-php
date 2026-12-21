@@ -161,11 +161,9 @@ final class State
 
     public ?Layout $authoredLayout = null;
 
-    private ?string $decodedSource = null;
-
     public function authoredBytes(): ?string
     {
-        return $this->decodedSource ??= $this->authoredLayout?->bytes();
+        return $this->text->layoutBytes($this->authoredLayout);
     }
 
     /**

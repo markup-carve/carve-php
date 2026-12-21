@@ -537,7 +537,7 @@ trait WriteCandidateAndSourceRules
 
     private function sourceMatchesLayout(?Layout $layout): bool
     {
-        return $this->sourceForWrite !== null && $this->sourceForWrite === $layout?->bytes();
+        return $this->sourceForWrite !== null && $this->sourceForWrite === $this->text->layoutBytes($layout);
     }
 
     private function finishDocument(State $w, ?Node $lastBlock): void

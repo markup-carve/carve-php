@@ -183,7 +183,7 @@ trait InlineRules3
     {
         $node = $nodes[$at];
         $space = $node instanceof NonBreakingSpace;
-        if (!$space && !($after === -1 && $node instanceof ReadonlyText && str_ends_with($node->value, "\r"))) {
+        if (!$space && !($after === -1 && $node instanceof ReadonlyText && str_ends_with(rtrim($node->value, " \t"), "\r"))) {
             return $after;
         }
         $index = $at + 1;

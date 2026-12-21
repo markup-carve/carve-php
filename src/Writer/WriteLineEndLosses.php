@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
@@ -67,16 +69,20 @@ trait WriteLineEndLosses
         }
         $entries = [];
         $lost = [];
+        $displaced = $this->displacedLineTexts($tree, $affected);
         foreach ($rounds->diagnostics as $entry) {
             $path = (string)$entry->path;
             // A disappearing block can shift a surviving sibling onto a different comparison path.
             if (!$this->affectedLineLoss($path, $affected, $tables)) {
                 continue;
             }
-            $entries[$path] = $entry;
             if ($entry->code->value === 'structure-unspellable') {
+                if (isset($displaced[$path])) {
+                    continue;
+                }
                 $lost[$path] = true;
             }
+            $entries[$path] = $entry;
         }
         $merged = array_values($entries);
         foreach ($local->diagnostics as $entry) {
@@ -88,6 +94,41 @@ trait WriteLineEndLosses
         }
 
         return new WriteResult($rounds->source, EntryOrder::sort($tree, $merged));
+    }
+
+    /**
+     * C2-W-016, C2-W-124. A paragraph containing only CR disappears. Subsequent
+     * paragraphs in the same list of siblings move up, but their text still owns its value loss.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param array<string, true> $affected
+     *
+     * @return array<string, true>
+     */
+    private function displacedLineTexts(Node $tree, array $affected): array
+    {
+        $missing = [];
+        $displaced = [];
+        foreach ($affected as $path => $_) {
+            if (!str_ends_with($path, '/children/0/value')) {
+                continue;
+            }
+            $owner = substr($path, 0, -6);
+            $paragraph = dirname($owner, 2);
+            $node = $this->nodeAt($tree, $paragraph);
+            if (!$node instanceof Paragraph || count($node->children) !== 1 || !$node->children[0] instanceof Text) {
+                continue;
+            }
+            $siblings = dirname($paragraph);
+            if (isset($missing[$siblings])) {
+                $displaced[$owner] = true;
+            }
+            if ($node->children[0]->value === "\r" && BraceBlock::of($node) === '') {
+                $missing[$siblings] = true;
+            }
+        }
+
+        return $displaced;
     }
 
     private function lineLossContainer(Node $tree, string $owner): ?string
