@@ -56,6 +56,11 @@ final class TextLintEscapes8355Test extends TestCase
             'comment hides tag end' => ['<a> <b %% x>', '\<a> <b %% x>'],
             'code hides tag end' => ['<a> <b `>`', '\<a> <b `>`'],
             'code between tags' => ['<a> `<b>` <c>', '\<a> `<b>` \<c>'],
+            'protected tag behind several openers' => [
+                '[x](u "<a y") <a <a> <b>',
+                '[x](u "<a y") \<a \<a> <b>',
+            ],
+            'combining mark joins the second delimiter' => ["_a _\u{0301}b z_ <a>", "\\_a _\u{0301}b z_ \\<a>"],
             'protected incomplete tag' => ['![<a y](u) <b> <c>', '![<a y](u) \<b> <c>'],
             'literal slash pair' => [str_repeat('\\', 2) . '<a>', str_repeat('\\', 3) . '<a>'],
             'collapsed reference label' => ['a *a [x *b][]', 'a *a [x *b][]'],
@@ -277,6 +282,7 @@ final class TextLintEscapes8355Test extends TestCase
         foreach ([':', '<', '~'] as $tail) {
             $this->checkSpelling(str_repeat('_a ', 65) . 'z_ ' . $tail, str_repeat('\_a ', 65) . 'z_ ' . $tail);
         }
+        $this->checkSpelling(trim(str_repeat('<i> < 3 [x](u) ', 80)), trim(str_repeat('\<i> < 3 [x](u) ', 80)));
         $this->checkSpelling('[x]{.c} ' . str_repeat('<i>', 320), '[x]{.c} ' . str_repeat('\<i>', 320));
         $this->checkSpelling(str_repeat('=<a> ', 65) . 'x=<b>', str_repeat('\=\<a> ', 65) . 'x=\<b>');
         $this->checkSpelling(str_repeat('<i>', 80), str_repeat('\<i>', 80));

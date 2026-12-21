@@ -259,7 +259,7 @@ final class TextLintEscapes
                 continue;
             }
             // A tag name may contain an underscore that closes a pair. Only highlights can consume the tag.
-            $word = '[\p{L}\p{M}\p{N}]++';
+            $word = '[\p{L}\p{N}][\p{L}\p{M}\p{N}]*+';
             if ($value[$at] === '=') {
                 $word = '(?:' . $word . '|</?[a-zA-Z][a-zA-Z0-9_:-]*+/?>)';
             }
@@ -347,8 +347,11 @@ final class TextLintEscapes
     {
         $places = [];
         $owner = $text[$at] >> 32;
-        $tag = '%\G</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:[^\S\n][^<>\n]*+)?/?>'
-            . '(?:[^<{\n]++|\{[^<>{}\n]*+\})*+%u';
+        $name = '/?[a-zA-Z][a-zA-Z0-9_:-]*+';
+        // A comparison cannot start a tag. Stop at a possible name or comment, even if it is incomplete.
+        $comparison = '<(?!' . $name . '(?:/?>|\s)|!)';
+        $tag = '%\G<' . $name . '(?:[^\S\n][^<>\n]*+)?/?>'
+            . '(?:[^<{\n]++|\{[^<>{}\n]*+\}|' . $comparison . ')*+%u';
         for ($next = $at; preg_match($tag, $source, $match, 0, $next) === 1; $next += strlen($match[0])) {
             if (!isset($text[$next]) || $this->inReference($paths[$text[$next] >> 32])) {
                 break;
@@ -382,7 +385,9 @@ final class TextLintEscapes
         if (preg_match('%\{[.#_a-zA-Z][^{}]*+$%D', $prefix)) {
             return false;
         }
-        if (preg_match('%</?[a-zA-Z][a-zA-Z0-9_:-]*+[ \t]++[^<>\s][^<>\n]*+$%D', $prefix)) {
+        // A chain of simple openers can also hide a tag that starts in a protected value.
+        $start = '</?[a-zA-Z][a-zA-Z0-9_:-]*+[ \t]++';
+        if (preg_match('%' . $start . '[^<>\s][^<>\n]*+(?:' . $start . ')*+$%D', $prefix)) {
             return false;
         }
         // A newly exposed highlight must settle before a later tag that can turn an operator into a symbol.
