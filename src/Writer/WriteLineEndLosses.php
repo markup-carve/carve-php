@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 
 /**
  * @internal
@@ -51,7 +52,7 @@ trait WriteLineEndLosses
         $imageWarnings = [];
         foreach ($local->diagnostics as $entry) {
             $path = (string)$entry->path;
-            if (in_array($entry->code->value, ['image-alt-unknown', 'image-src-unknown'], true)) {
+            if (in_array($entry->knownCode(), [DiagnosticCode::ImageAltUnknown, DiagnosticCode::ImageSrcUnknown], true)) {
                 $imageWarnings[$path] = true;
             }
             if (!str_ends_with($path, '/value')) {
@@ -76,13 +77,13 @@ trait WriteLineEndLosses
         foreach ($rounds->diagnostics as $entry) {
             $path = (string)$entry->path;
             // C2-W-011 gives an unknown image field its own code instead of a generic field loss.
-            if (isset($imageWarnings[$path]) && $entry->code->value === 'field-unspellable') {
+            if (isset($imageWarnings[$path]) && $entry->knownCode() === DiagnosticCode::FieldUnspellable) {
                 continue;
             }
-            if (!$this->affectedLineLoss($path, $affected, $tables)) {
+            if (!$this->affectedLineLoss($path, $affected, $tables) && !$this->insideCell($tree, $path)) {
                 continue;
             }
-            if ($entry->code->value === 'structure-unspellable') {
+            if ($entry->knownCode() === DiagnosticCode::StructureUnspellable) {
                 $lost[$path] = true;
             }
             $merged[] = $entry;
@@ -97,6 +98,23 @@ trait WriteLineEndLosses
         }
 
         return new WriteResult($rounds->source, EntryOrder::sort($tree, $merged));
+    }
+
+    private function insideCell(Node $tree, string $path): bool
+    {
+        // A line comment can consume later siblings even when its own value needed no trimming.
+        $node = $tree;
+        foreach (array_slice(explode('/', $path), 1) as $step) {
+            $node = $this->nodeRead->step($node, $step);
+            if ($node === null) {
+                break;
+            }
+            if ($node instanceof Node && $node->type() === NodeType::CellParagraph) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function vanishingParagraph(Node $node): bool

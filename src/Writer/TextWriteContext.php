@@ -59,6 +59,8 @@ final class TextWriteContext extends Text
         }
     }
 
+    public ?AuthoredDelimitedRows $authoredRows = null;
+
     private ?string $encodedSource = null;
 
     private ?string $decodedSource = null;

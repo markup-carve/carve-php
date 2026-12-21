@@ -7,10 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
-use MarkupCarve\Carve\Block\TypedDelimitedRecords;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Layout\SourceFormat;
-use MarkupCarve\Carve\Utf8;
 
 /**
  * @internal
@@ -217,7 +215,7 @@ trait TableWriterRules4
                 $value = $this->shape->plainCell($cell) ?? '';
                 $quote = strpbrk($value, $separator . "\"\n") !== false || ($value === '' && count($cells) === 1 && $r === $last);
                 if (!$quote && $index === count($cells) - 1 && str_ends_with($value, "\r")) {
-                    $protected ??= $this->protectedRowEnds($path, $separator);
+                    $protected ??= $this->protectedRowEnds($path);
                     $quote = isset($protected[$r]) && str_ends_with($protected[$r], '"' . $value . '"');
                 }
                 $out[] = $quote ? '"' . str_replace('"', '""', $value) . '"' : $value;
@@ -241,35 +239,19 @@ trait TableWriterRules4
      *
      * @return array<int, string>
      */
-    private function protectedRowEnds(string $path, string $separator): array
+    private function protectedRowEnds(string $path): array
     {
         $entry = $this->w->entry($path);
         $source = $this->w->authoredBytes();
         if ($source === null || $entry?->startOffset === null || $entry->endOffset === null) {
             return [];
         }
-        $table = substr($source, $entry->startOffset, $entry->endOffset - $entry->startOffset);
-        if (!str_contains($table, "\r\"") || !preg_match('/^([ \t>]*+)`{3,}[^\n]*\n/m', $table, $open, PREG_OFFSET_CAPTURE)) {
-            return [];
-        }
-        $body = str_replace("\r\n", "\n", substr($table, $open[0][1] + strlen($open[0][0])));
-        // A quote at the start of a field must be seen at the start of the field even inside a container.
-        $opener = $entry->startOffset + $open[0][1] + strlen($open[1][0]);
-        $indent = new DelimitedIndent($source, $opener);
-        $lines = array_map($indent->strip(...), explode("\n", $body));
-        $body = implode("\n", $lines);
-        $line = 0;
-        $ends = [];
-        foreach ((new TypedDelimitedRecords($body, $separator))->rows() as $row => $fields) {
-            foreach ($fields as $field) {
-                $line += substr_count($field, "\n");
-            }
-            if (isset($lines[$line]) && str_ends_with($lines[$line], "\r\"")) {
-                $ends[$row] = Utf8::repairIfNeeded($lines[$line]);
-            }
-            $line++;
+        $rows = $this->w->text->authoredRows;
+        if ($rows === null || $rows->source !== $source) {
+            $rows = new AuthoredDelimitedRows($source, $this->w->compare, $this->w->read);
+            $this->w->text->authoredRows = $rows;
         }
 
-        return $ends;
+        return $rows->endings($entry->startOffset);
     }
 }
