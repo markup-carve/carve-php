@@ -80,7 +80,7 @@ final class Includes
         $visit->walkReferences($tree, '', '', '', [self::scope(self::kids($tree), '')]);
         $visit->walk($tree, '');
         // C2-N-086: an entry of the expanded parse counts only inside the part of its file that was linted.
-        $visit->out = [...array_filter($parsed->diagnostics, $visit->inLintedPart(...)), ...$visit->out];
+        $visit->out = [...$visit->parseFindings($parsed), ...$visit->out];
         $own = array_filter($own, $visit->references->kept(...));
         // C2-N-096: a definition one file of the expansion uses is used, and one that loses to an earlier one takes no hint.
         $kept = static function (Diagnostic $entry) use ($losing, $used): bool {
@@ -341,6 +341,32 @@ final class Includes
         foreach (Linter::lintSource($part[0], $this->options) as $entry) {
             $this->keep($node, $text, $part, $entry, $path, $chain);
         }
+    }
+
+    /**
+     * C2-N-087 keeps the first selected visit to each file position and rule.
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    private function parseFindings(ParseResult $parsed): array
+    {
+        $out = [];
+        $seen = [];
+        foreach ($parsed->diagnostics as $entry) {
+            if (!$this->inLintedPart($entry)) {
+                continue;
+            }
+            if ($entry->file !== null && $entry->range !== null) {
+                $key = $entry->file . "\0" . $entry->range->startOffset . "\0" . $entry->code->value;
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+            }
+            $out[] = $entry;
+        }
+
+        return $out;
     }
 
     /**
