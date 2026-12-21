@@ -257,7 +257,8 @@ final class TextLintEscapes
         $double = [];
         foreach ($asked as $escape) {
             if (substr($escape->node->value ?? '', $escape->at, 2) === '~~') {
-                $double[spl_object_id($escape->node)] = true;
+                $id = spl_object_id($escape->node);
+                $double[$id] = ($double[$id] ?? 0) + 1;
             }
         }
         foreach ($asked as $escape) {
@@ -275,7 +276,8 @@ final class TextLintEscapes
                 continue;
             }
             $mark = $match[1];
-            if ($mark === '~' && isset($double[spl_object_id($escape->node)])) {
+            // Only a lone double-tilde request can safely advance its entire run in one step.
+            if ($mark[0] === '~' && ($double[spl_object_id($escape->node)] ?? 0) >= strlen($mark)) {
                 continue;
             }
             $size = strlen($mark);
@@ -394,7 +396,7 @@ final class TextLintEscapes
     private function independentTags(string $source, int $at): bool
     {
         $prefix = substr($source, 0, $at);
-        if (preg_match('%\{[.#_a-zA-Z][^{}]*+$%D', $prefix)) {
+        if (strpos($source, '}', $at) !== false && preg_match('%\{[.#_a-zA-Z][^{}]*+$%D', $prefix)) {
             return false;
         }
         // A chain of simple openers can also hide a tag that starts in a protected value.
@@ -438,7 +440,8 @@ final class TextLintEscapes
         }
         $boundary = false;
         for ($i = $at - 1; $i > 0; $i--) {
-            if (!isset($text[$i])) {
+            // A soft break splits the writer's text nodes but belongs to the same lint run.
+            if (!isset($text[$i]) && str_contains('[]`*/', $source[$i])) {
                 $boundary = true;
             }
             if ($source[$i] !== $source[$at]) {
