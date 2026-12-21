@@ -84,6 +84,17 @@ final class PairChainTagRuns7563Test extends TestCase
         $this->assertSame($written . "\n", Carve::format($written));
     }
 
+    public function testRejectedTagBatchKeepsTheOrderedSpelling(): void
+    {
+        // Competing marks keep the rounds ordered, so a later failed readback has no batch to replay.
+        $input = str_repeat('_a! <b> ', 50) . '_a! end_ {k="<i>"} (_';
+        $output = Carve::format($input);
+
+        $this->assertSame($output, Carve::format($output));
+        $this->assertSame(Carve::render($input), Carve::render($output));
+        $this->assertSame(50, substr_count($output, '\\<b>'));
+    }
+
     #[DataProvider('gluedEquals')]
     public function testEqualsGluedToPunctuationKeepsTheOrderedRounds(string $input, string $written): void
     {

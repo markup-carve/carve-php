@@ -257,7 +257,7 @@ final class TextLintEscapes
         // Pair and caret escapes can change the next set of text findings, or make its readback fail. A run of
         // simple tags does not depend on them, so it is still batched next to pair requests (carve-php#7563).
         $tagRuns = $asked !== [];
-        $batchText = $batch && (!$tagRuns || str_contains($source, '<'));
+        $batchText = $batch && (!$tagRuns || (str_contains($source, '<') && !$this->competingMarks($source)));
         $masked = $batchText && str_contains($source, '<') ? '' : null;
         foreach ((new Linter())->writerFindings($prefix . $source, $tree, $masked) as $entry) {
             if ($entry->range !== null) {
@@ -305,13 +305,16 @@ final class TextLintEscapes
             $seen[spl_object_id($escape->node)][$escape->at] = true;
         }
         $places = $this->independentPrefix($source, $places, $asked === []);
-        $this->batched = $this->batched || $visible !== null;
+        // Next to pair requests a round only counts as batched once its tag run grew.
+        $this->batched = $this->batched || ($visible !== null && !$tagRuns);
         $direct = new LintTextRanges();
         $found = $visible !== null ? null : $direct->locate($w, $group, $source, $places);
         if ($found !== null) {
             $this->direct = $direct;
         }
-        $found ??= $writer->textEscapes($w, $group, $source, $places, $visible, $tagRuns);
+        $expanded = false;
+        $found ??= $writer->textEscapes($w, $group, $source, $places, $visible, $tagRuns, $expanded);
+        $this->batched = $this->batched || $expanded;
         foreach ($found as $escape) {
             if (!isset($seen[spl_object_id($escape->node)][$escape->at])) {
                 $asked[] = $escape;
@@ -453,11 +456,6 @@ final class TextLintEscapes
                 return $places + $openers;
             }
         }
-        // A pair mark after punctuation, a symbol, another mark or a non-ASCII space can both open and close. Which
-        // partner it takes depends on the order of the tag escapes across the whole text run, so those rounds stay ordered.
-        if ($tagRuns && preg_match('%([^ \t\n\p{L}\p{N}\\\\])(?!\1)[=_~*]%u', $source) === 1) {
-            return $places;
-        }
         $end = -1;
         ksort($places);
         foreach (array_keys($places) as $at) {
@@ -527,6 +525,15 @@ final class TextLintEscapes
         }
 
         return $places;
+    }
+
+    /**
+     * A pair mark after punctuation, a symbol, another mark or a non-ASCII space can both open and close. Which partner
+     * it takes depends on the order of the tag escapes across the whole text run, so those rounds stay ordered.
+     */
+    private function competingMarks(string $source): bool
+    {
+        return preg_match('%([^ \t\n\p{L}\p{N}\\\\])(?!\1)[=_~*]%u', $source) === 1;
     }
 
     /**
