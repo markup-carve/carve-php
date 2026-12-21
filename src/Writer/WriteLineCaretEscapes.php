@@ -12,7 +12,7 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
 trait WriteLineCaretEscapes
 {
     /**
-     * Whether the local candidate differs from the parsed source only by escapes before caret-space text.
+     * Whether the local candidate differs from the parsed source only by escapes before caret-space text at line starts.
      */
     private function onlyLineCaretEscapes(string $source, string $written): bool
     {
@@ -32,6 +32,10 @@ trait WriteLineCaretEscapes
                 continue;
             }
             if ($written[$out] !== Atom::ESCAPE || substr($source, $at, 2) !== '^ ') {
+                return false;
+            }
+            // A prefix may be container syntax or literal text. Leave that distinction to the full repair pass.
+            if ($at > 0 && $source[$at - 1] !== "\n") {
                 return false;
             }
             $added = true;
