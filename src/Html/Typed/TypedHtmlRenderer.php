@@ -628,7 +628,7 @@ final class TypedHtmlRenderer
 
                 continue;
             }
-            $body->append($this->block($child, $depth + 1), $this->leadParagraph($child));
+            $this->figures->quoteChild($body, $child, $depth);
         }
 
         return $body->render($open);

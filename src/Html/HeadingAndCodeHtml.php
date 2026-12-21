@@ -141,7 +141,14 @@ trait HeadingAndCodeHtml
                 continue;
             }
             $paragraph = self::paragraphLike($child) && !self::hasFigureCaption($child) && !$this->bareImage($child);
-            $body->append($this->block($child, $depth + 1), $paragraph);
+            if ($paragraph && $this->state->longDescriptions) {
+                $body->described(
+                    $this->paragraph($child, $depth + 1, false),
+                    fn (bool $compact): ?string => $this->withLongDescriptions(null, $child, $compact ? $depth : $depth + 1),
+                );
+            } else {
+                $body->append($this->block($child, $depth + 1), $paragraph);
+            }
         }
 
         return $body->render($open);

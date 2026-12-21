@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\LineOptions;
+use MarkupCarve\Carve\Html\QuoteBody;
 
 /**
  * Figures, captions, block images and long descriptions from readonly nodes (C2-H-062 to C2-H-065, C2-H-080).
@@ -31,6 +32,27 @@ final class TypedFigures
 {
     public function __construct(private TypedHtmlRenderer $r, private TypedInlineRenderer $inline, private AttrWriter $aw)
     {
+    }
+
+    public function quoteChild(QuoteBody $body, BlockContent $child, int $depth): void
+    {
+        if (!$this->r->leadParagraph($child)) {
+            $body->append($this->r->block($child, $depth + 1), false);
+
+            return;
+        }
+        $from = count($this->inline->longImages);
+        $html = $this->r->lead($child, $depth + 1, false);
+        if (count($this->inline->longImages) === $from) {
+            $body->append($html, true);
+
+            return;
+        }
+        $images = array_slice($this->inline->longImages, $from);
+        $body->described(
+            $html,
+            fn (bool $compact): ?string => $this->withLongDescriptions(null, $images, $compact ? $depth : $depth + 1),
+        );
     }
 
     /**

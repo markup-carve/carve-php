@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\EngineOptions;
+use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options;
 use PHPUnit\Framework\TestCase;
@@ -31,5 +33,22 @@ final class QuoteVisibilityTest extends TestCase
         $expected = "<blockquote>\n  <p>x</p>\n  <p>y</p>\n</blockquote>";
         self::assertSame($expected, Carve::render($source, $options));
         self::assertSame($expected, Carve::render(Carve::parse($source), $options));
+    }
+
+    public function testLongDescriptionFollowsTheEnclosingBlock(): void
+    {
+        $image = '<p>a <img src="i" alt="x" longdesc="/d"></p>';
+        $paragraph = '<p>a <img src="i" alt="x"></p>';
+        $description = '<p><a href="/d">/d</a></p>';
+        $cases = [
+            '' => "<blockquote>{$paragraph}</blockquote>\n{$description}",
+            '<p>y</p>' => "<blockquote>\n  {$paragraph}\n  {$description}\n  <p>y</p>\n</blockquote>",
+        ];
+        foreach ($cases as $sibling => $expected) {
+            $tree = Carve::importDocument('<blockquote>' . $image . $sibling . '</blockquote>')->tree;
+            self::assertSame($expected, Carve::render($tree));
+            $renderer = new TypedHtmlRenderer(EngineOptions::from([], ['parse', 'resolve', 'render']));
+            self::assertSame($expected, $renderer->render($tree));
+        }
     }
 }
