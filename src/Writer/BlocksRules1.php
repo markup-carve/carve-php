@@ -251,7 +251,7 @@ trait BlocksRules1
             $paragraph = $nodes[$next];
             if (
                 $at === null
-                || !$this->indentedAbove($node, $paragraph, $path . '/' . $next)
+                || !$this->indentedAbove($node, $paragraph, $path . '/' . $next, $path . '/' . $at)
             ) {
                 continue;
             }
@@ -564,34 +564,42 @@ trait BlocksRules1
      * @param \MarkupCarve\Carve\Ast\Node $before
      * @param \MarkupCarve\Carve\Ast\Node $node
      * @param string $path
+     * @param string $beforePath
      *
      * @return bool
      */
-    private function indentedAbove(Node $before, Node $node, string $path): bool
+    private function indentedAbove(Node $before, Node $node, string $path, string $beforePath): bool
     {
         $read = $this->w->read;
 
         return $read->isAny($before, self::KINDS_LIST_DEFINITION_LIST)
             && $node instanceof Paragraph
             && preg_match('#^/children/\d+$#', $path) === 1 && BraceBlock::of($node) === ''
-            && $this->listEnd($before) === 'lazy' && $this->opensWithTypedLead($node);
+            && $this->listEnd($before, $beforePath) === 'lazy' && $this->opensWithTypedLead($node);
     }
 
     /**
      * How the block a list, footnote or description ends on treats a column-0 line directly below it: `lazy` where
      * the line would continue it (C2-B-024) or a blank line before its final comment lines still separates it
-     * (C2-B-137, C2-W-005), `closed` where the line closes it (C2-B-026), or `unknown` for an empty container.
+     * (C2-B-137, C2-W-005), `closed` where the line closes it (C2-B-026), or `unknown` for a fallback or empty container.
      * A caption takes no unindented line (C2-B-234).
      *
      * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string|null $path
      *
      * @return string
      */
-    private function listEnd(Node $node): string
+    private function listEnd(Node $node, ?string $path = null): string
     {
         $read = $this->w->read;
         $type = $read->kind($node);
-        if ($type === NodeType::BlockQuote && ($this->fencedQuotes[spl_object_id($node)] ?? false)) {
+        if ($type === NodeType::BlockExtension && $read->sourceBody($node) === null) {
+            $fallback = $read->nodes($node, 'fallback') ?? [];
+            $last = array_key_last($fallback);
+
+            return $last === null ? 'unknown' : $this->listEnd($fallback[$last], $path === null ? null : $path . '/fallback/' . $last);
+        }
+        if ($type === NodeType::BlockQuote && $this->fencedQuote($node, $path)) {
             return 'closed';
         }
         if ($type !== null && ($type === NodeType::BlockQuote || in_array($type, Position::OPEN_CONTAINER_KINDS, true))) {
@@ -600,13 +608,25 @@ trait BlocksRules1
                 return $type === NodeType::BlockQuote ? 'closed' : 'unknown';
             }
 
-            return $this->containerEnd($type, $children);
+            return $this->containerEnd($type, $children, $path);
         }
         if ($type === NodeType::Paragraph || ($type === NodeType::Comment && $read->form($node) === 'line')) {
             return 'lazy';
         }
 
-        return 'closed';
+        return $type !== null && (isset(self::LEAF_KINDS[$type->value]) || in_array($type, self::KINDS_BLOCK_QUOTE_DIV_AND_4, true))
+            ? 'closed' : 'unknown';
+    }
+
+    /**
+     * Planning sees the layout path before the writer records the emitted quote form.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string|null $path
+     */
+    private function fencedQuote(Node $node, ?string $path): bool
+    {
+        return $path === null ? ($this->fencedQuotes[spl_object_id($node)] ?? false) : $this->w->entry($path)?->fenced === true;
     }
 
     /**
@@ -615,10 +635,11 @@ trait BlocksRules1
      *
      * @param \MarkupCarve\Carve\Ast\NodeType $type
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
+     * @param string|null $path
      *
      * @return string
      */
-    private function containerEnd(NodeType $type, array $children): string
+    private function containerEnd(NodeType $type, array $children, ?string $path): string
     {
         $last = count($children) - 1;
         while ($last >= 0 && $this->isCommentLine($children[$last])) {
@@ -636,6 +657,6 @@ trait BlocksRules1
             }
         }
 
-        return $this->listEnd($children[$last]);
+        return $this->listEnd($children[$last], $path === null ? null : $path . '/children/' . $last);
     }
 }

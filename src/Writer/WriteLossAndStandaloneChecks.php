@@ -249,8 +249,22 @@ trait WriteLossAndStandaloneChecks
         bool $risk,
     ): ?WriteResult {
         if ($result->diagnostics !== [] && ($this->lossTarget === null || $this->lossTarget[0] !== $tree)) {
-            return $parsed !== null && $layout?->source !== null
-                ? $this->recoverLocalLoss($tree, $layout, $options, $result) : $result;
+            if ($layout?->source === null || !$this->recoverableLoss($result)) {
+                return $result;
+            }
+            $previous = $this->authoredGroupForm;
+            try {
+                $losses = [];
+                [$candidate, , $refused, $authored] = $this->passesRepair($tree, $layout, $options, $losses, recoverGroups: true);
+            } finally {
+                $this->authoredGroupForm = $previous;
+            }
+            $form = $authored ?? $candidate;
+            if (!$refused && $this->readsBack($form, $this->trimmedPrint($tree, $layout, $options), $options)) {
+                return new WriteResult($form, []);
+            }
+
+            return $result;
         }
         $alone = $risk && $groups !== null ? $this->checkedAlone($tree, $layout, $options, $result->source, $groups) : null;
         if ($alone !== null && ($alone === $parsed || $this->readsBack($alone, $this->trimmedPrint($tree, $layout, $options), $options))) {
@@ -264,31 +278,11 @@ trait WriteLossAndStandaloneChecks
      * C2-W-088 checks the whole group before accepting a loss from an isolated leaf.
      * Keep the local finding if a group refused repair or the restored source changes the tree.
      *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param \MarkupCarve\Carve\Layout\Layout $layout
-     * @param array<string, DecodedValue> $options
      * @param \MarkupCarve\Carve\Writer\WriteResult $local
      */
-    private function recoverLocalLoss(Node $tree, Layout $layout, array $options, WriteResult $local): WriteResult
+    private function recoverableLoss(WriteResult $local): bool
     {
-        foreach ($local->codes() as $code) {
-            if (!in_array($code, ['field-unspellable', 'structure-unspellable'], true)) {
-                return $local;
-            }
-        }
-        $previous = $this->authoredGroupForm;
-        try {
-            $losses = [];
-            [$candidate, , $refused, $authored] = $this->passesRepair($tree, $layout, $options, $losses, recoverGroups: true);
-        } finally {
-            $this->authoredGroupForm = $previous;
-        }
-        $form = $authored ?? $candidate;
-        if (!$refused && $this->readsBack($form, $this->trimmedPrint($tree, $layout, $options), $options)) {
-            return new WriteResult($form, []);
-        }
-
-        return $local;
+        return array_diff($local->codes(), ['field-unspellable', 'structure-unspellable']) === [];
     }
 
     /**

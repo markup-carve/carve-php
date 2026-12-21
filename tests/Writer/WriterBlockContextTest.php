@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\ListNode;
 use MarkupCarve\Carve\Carve;
 use PHPUnit\Framework\TestCase;
 
@@ -127,5 +130,30 @@ final class WriterBlockContextTest extends TestCase
         self::assertSame([], $result->codes());
         self::assertSame("\n\u{FEFF}--.\n", $result->source);
         self::assertSame($result->source, Carve::format($result->source));
+    }
+
+    public function testSourceBackedImageLabel7571(): void
+    {
+        $parsed = Carve::parseWithLayout("![][\nb]");
+        $result = Carve::writeWithDiagnostics($parsed->tree, null, $parsed->layout);
+        self::assertSame([], $result->codes());
+        self::assertSame("![][\nb]\n", $result->source);
+    }
+
+    public function testTypedLeadAfterFencedQuote7573(): void
+    {
+        $source = "- ::: >\n  a\n  :::\n---l\n";
+        self::assertSame($source, Carve::format($source));
+    }
+
+    public function testTypedLeadAfterFallbackParagraph7573(): void
+    {
+        $list = Carve::parse('- item')->children[0];
+        self::assertInstanceOf(ListNode::class, $list);
+        $extension = new BlockExtension([], 'example.item', Carve::parse('fallback')->children, '1');
+        $item = $list->children[0]->withChildren([$extension]);
+        $document = new Document([$list->withChildren([$item]), Carve::parse(' ---yaml')->children[0]]);
+        $result = Carve::writeWithDiagnostics($document);
+        self::assertCount(2, Carve::parse($result->source)->children);
     }
 }
