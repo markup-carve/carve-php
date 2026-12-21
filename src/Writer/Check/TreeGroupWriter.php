@@ -341,7 +341,7 @@ final class TreeGroupWriter implements GroupWriter
         $options = $this->groupOptions($w, $group, $forms);
         $trace = $this->writer->markedCandidate($tree, $layout, $options, $escapes, $source);
         if ($visible !== null) {
-            $places = $lint->consecutive($visible, $trace['text'], $places, $trace['paths']);
+            $places = $lint->consecutive($visible, $trace['text'], $places, $trace['paths'], $source);
         }
         $asked = [];
         foreach ($places as $at => $_) {

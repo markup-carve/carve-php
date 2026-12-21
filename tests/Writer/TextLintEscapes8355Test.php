@@ -67,6 +67,11 @@ final class TextLintEscapes8355Test extends TestCase
             'BOM is tag whitespace' => ["<i> <a\u{FEFF}b>", "\\<i> \\<a\u{FEFF}b>"],
             'soft break keeps the lint run' => ["a *foo\na *bar", "a *foo\na \\*bar"],
             'overlapping tilde runs' => ['~~a ~~b z~~ ~a ~~b ~~z~~', '\~\~a \~\~b z~~ \~a \~\~b \~\~z~~'],
+            'escaped mark stays in its text run' => [
+                'a *a *{v} /x/ *b /x/ *c <i>',
+                'a *a \*{v} /x/ \*b /x/ \*c \<i>',
+            ],
+            'doubled angle before a comment' => ['<a> <<!-- ![<b>](x) --> <c>', '\<a> <<!-- ![<b>](x) --> <c>'],
             'protected incomplete tag' => ['![<a y](u) <b> <c>', '![<a y](u) \<b> <c>'],
             'literal slash pair' => [str_repeat('\\', 2) . '<a>', str_repeat('\\', 3) . '<a>'],
             'collapsed reference label' => ['a *a [x *b][]', 'a *a [x *b][]'],
@@ -294,6 +299,8 @@ final class TextLintEscapes8355Test extends TestCase
         $this->checkSpelling(str_repeat('<i>', 80) . "\ntext {x < 3", str_repeat('\<i>', 80) . "\ntext {x < 3");
         $this->checkSpelling(str_repeat('~~é ', 65) . 'end~~', str_repeat('\~\~é ', 65) . 'end~~');
         $this->checkSpelling('x {foo ' . trim(str_repeat('<i> [x](a) ', 80)), 'x {foo ' . trim(str_repeat('\<i> [x](a) ', 80)));
+        $this->checkSpelling(str_repeat('<i>', 80) . ' {k="<i>"}', str_repeat('\<i>', 80) . ' {k="<i>"}');
+        $this->checkSpelling(str_repeat('<i>', 80) . ' {k=x} =<a>', str_repeat('\<i>', 80) . ' {k=x} =\<a>');
         $this->checkSpelling('[x]{.c} ' . str_repeat('<i>', 320), '[x]{.c} ' . str_repeat('\<i>', 320));
         $this->checkSpelling(str_repeat('=<a> ', 65) . 'x=<b>', str_repeat('\=\<a> ', 65) . 'x=\<b>');
         $this->checkSpelling(str_repeat('<i>', 80), str_repeat('\<i>', 80));

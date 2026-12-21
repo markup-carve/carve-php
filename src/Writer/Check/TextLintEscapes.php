@@ -217,6 +217,7 @@ final class TextLintEscapes
         foreach ($asked as $escape) {
             $seen[spl_object_id($escape->node)][$escape->at] = true;
         }
+        $places = $this->independentPrefix($source, $places, $asked === []);
         $visible = $masked === null ? $source : substr($masked, strlen($prefix));
         foreach ($writer->textEscapes($w, $group, $source, $places, $batchText ? $visible : null) as $escape) {
             if (!isset($seen[spl_object_id($escape->node)][$escape->at])) {
@@ -225,6 +226,38 @@ final class TextLintEscapes
         }
 
         return $asked;
+    }
+
+    /**
+     * A standalone sequence of simple tags at the start of plain prose has no competing delimited text.
+     * Each escape exposes the next tag without changing a pair or the syntax of the suffix. Keep this
+     * independent prefix together even when a rejected suffix requires replaying the other requests.
+     *
+     * @param string $source
+     * @param array<int, true> $places
+     * @param bool $onlyText
+     *
+     * @return array<int, true>
+     */
+    private function independentPrefix(string $source, array $places, bool $onlyText): array
+    {
+        if (!$onlyText || count($places) !== 1 || substr_count($source, "\n") !== 1) {
+            return $places;
+        }
+        $at = array_key_first($places);
+        if ($source[$at] !== '<' || !preg_match('%\A[\p{L}\p{N} \t]*+\z%u', substr($source, 0, $at))) {
+            return $places;
+        }
+        if (preg_match('%\G(?:</?[a-zA-Z][a-zA-Z0-9:-]*+/?>)++(?=[ \t\n])%', $source, $run, 0, $at)) {
+            $end = $at + strlen($run[0]);
+            for ($i = $at + 1; $i < $end; $i++) {
+                if ($source[$i] === '<') {
+                    $places[$i] = true;
+                }
+            }
+        }
+
+        return $places;
     }
 
     /**
@@ -306,10 +339,11 @@ final class TextLintEscapes
      * @param array<int, int> $text Packed text offsets from the marked write.
      * @param array<int, true> $places
      * @param array<int, string> $paths
+     * @param string $spelling The actual delimiters include already escaped markers in the same text run.
      *
      * @return array<int, true>
      */
-    public function consecutive(string $source, array $text, array $places, array $paths): array
+    public function consecutive(string $source, array $text, array $places, array $paths, string $spelling): array
     {
         if (count($places) <= 2) {
             $openers = [];
@@ -319,7 +353,7 @@ final class TextLintEscapes
 
                     break;
                 }
-                $openers += $this->precedingOpeners($source, $text, $at, $paths);
+                $openers += $this->precedingOpeners($spelling, $text, $at, $paths);
             }
             if ($openers !== []) {
                 return $places + $openers;
@@ -359,7 +393,8 @@ final class TextLintEscapes
         $owner = $text[$at] >> 32;
         $name = '/?[a-zA-Z][a-zA-Z0-9_:-]*+';
         // A comparison cannot start a tag. Stop at a possible name or comment, even if it is incomplete.
-        $comparison = '<(?!' . $name . '(?:/?>|\s)|!--)';
+        // With doubled angle brackets the lint rule can consume both before it encounters a comment.
+        $comparison = '<(?!' . $name . '(?:/?>|\s)|<?!--)';
         $comment = '<!--(?:(?!-->)[^\n\r\x{2028}\x{2029}])*+-->';
         $tag = RegexDialect::pattern(
             '\G<' . $name . '(?:(?!\n)\s[^<>\n]*+)?/?>'
