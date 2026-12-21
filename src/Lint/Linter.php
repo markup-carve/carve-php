@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Node\Frontmatter;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableColumn;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Block\LayoutEntries;
@@ -634,7 +635,7 @@ final class Linter
         $opaque = in_array($type, ['code_block', 'raw_block', 'frontmatter', 'comment_block'], true);
         $leaf = $paragraph || $type === 'heading' || $type === 'line';
         // C2-W-157: a standalone line comment owns the line. An inline comment keeps its block's path.
-        if ($type === 'comment') {
+        if ($type === NodeType::Comment->value) {
             $line = $c->lines[$pos->startLine - 1] ?? null;
             if ($line !== null && $line->path === '') {
                 $line->path = $path;
