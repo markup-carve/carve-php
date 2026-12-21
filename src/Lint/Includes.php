@@ -17,6 +17,7 @@ use MarkupCarve\Carve\EngineOptions as Options;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\LintResult;
 use MarkupCarve\Carve\ParseResult;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 
@@ -64,10 +65,8 @@ final class Includes
      * @param mixed $includes
      * @param array<string, mixed> $options
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $own The findings of the source itself, reconciled with the expansion.
-     *
-     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function lint(string $source, mixed $includes, array $options, array $own = []): array
+    public static function lint(string $source, mixed $includes, array $options, array $own = []): LintResult
     {
         $visit = new self($options);
         $parsed = $visit->parse($source, $includes);
@@ -93,7 +92,10 @@ final class Includes
             return !isset($losing[($entry->file ?? '') . "\0" . ($entry->range->startOffset ?? -1)]) && !isset($used[$name[1] ?? '']);
         };
 
-        return [...array_filter($own, $kept), ...array_filter($visit->out, $kept)];
+        return new LintResult(
+            [...array_filter($own, $kept), ...array_filter($visit->out, $kept)],
+            $parsed->suppressedDiagnostics,
+        );
     }
 
     /**

@@ -183,6 +183,7 @@ final class PublicSurface
         'MarkupCarve\Carve\Ast\Value\NodeSlots' => 'tree',
         'MarkupCarve\Carve\Ast\Value\Position' => 'tree',
         'MarkupCarve\Carve\Ast\Value\SnippetDefinitionAttrs' => 'tree',
+        'MarkupCarve\Carve\LintResult' => 'result',
         'MarkupCarve\Carve\PreparedLint' => 'result',
         'MarkupCarve\Carve\Options' => 'entry',
         'MarkupCarve\Carve\Option\Adapter' => 'entry',

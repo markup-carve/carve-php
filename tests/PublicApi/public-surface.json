@@ -5684,6 +5684,7 @@
             "importDocument(string $input, ?MarkupCarve\\Carve\\Option\\PhpImport $host = NULL): MarkupCarve\\Carve\\Import\\ImportResult",
             "includeDependencies(MarkupCarve\\Carve\\Ast\\Node\\Document|string $input, bool $ranges = false): array",
             "lint(MarkupCarve\\Carve\\PreparedLint|string $source): array",
+            "lintWithDiagnostics(MarkupCarve\\Carve\\PreparedLint|string $source): MarkupCarve\\Carve\\LintResult",
             "mergeTree(MarkupCarve\\Carve\\Ast\\Node\\Document $base, MarkupCarve\\Carve\\Ast\\Node\\Document $ours, MarkupCarve\\Carve\\Ast\\Node\\Document $theirs): MarkupCarve\\Carve\\Merge\\MergeResult",
             "parse(string $source, bool $positions = true): MarkupCarve\\Carve\\Ast\\Node\\Document",
             "parseWithDiagnostics(string $source, bool $positions = true): MarkupCarve\\Carve\\ParseResult",
@@ -8610,6 +8611,31 @@
         "properties": [
             "readonly string $name",
             "readonly string $value"
+        ]
+    },
+    "MarkupCarve\\Carve\\LintResult": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "parent": null,
+        "interfaces": [
+            "JsonSerializable"
+        ],
+        "traits": [
+            "MarkupCarve\\Carve\\Diagnostics\\DiagnosticsJson"
+        ],
+        "backing": null,
+        "constants": [],
+        "methods": [
+            "__construct(array $diagnostics, int $suppressedDiagnostics = 0)",
+            "codes(): array",
+            "jsonSerialize(): array"
+        ],
+        "properties": [
+            "readonly array $diagnostics",
+            "readonly int $suppressedDiagnostics"
         ]
     },
     "MarkupCarve\\Carve\\Merge\\CarveMergeError": {

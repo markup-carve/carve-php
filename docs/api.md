@@ -70,6 +70,7 @@ Class. An engine with reusable, validated options: every call of `Carve` (C2-T-0
 - `format(string $source, ?Layout $layout = null): string`
 - `formatWithDiagnostics(string $source, ?Layout $layout = null): WriteResult`
 - `lint(PreparedLint|string $source): array`: The lint diagnostics in source order.
+- `lintWithDiagnostics(PreparedLint|string $source): LintResult`: `lint()` with the number of include failures the cap held back (C2-T-024) beside the findings.
 - `prepareLint(string $source): PreparedLint`
 - `smartTypographyTree(Document $document, string $locale = 'en'): Document`: C2-T-061 (staged): `Carve::smartTypographyTree()` with the engine's `extensions`.
 - `importDocument(string $input, ?PhpImport $host = null): ImportResult`
@@ -2417,6 +2418,15 @@ Class. One end of an annotation range: the node at `path` and a UTF-8 byte `offs
 - `jsonSerialize(): array`
 
 ## Results
+
+### `MarkupCarve\Carve\LintResult`
+
+Class. The entries of a lint run in source order, from the parse and the lint channels.
+
+Fields: `array $diagnostics`, `int $suppressedDiagnostics`.
+
+- `jsonSerialize(): array`: The JSON shape of the result (C2-T-005).
+- `codes(): array`
 
 ### `MarkupCarve\Carve\PreparedLint`
 
