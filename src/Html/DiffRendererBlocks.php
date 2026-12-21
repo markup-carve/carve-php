@@ -657,9 +657,6 @@ trait DiffRendererBlocks
         if ($step['kind'] === 'same' && $this->markup->inert($before) === $this->markup->inert($after)) {
             return $after;
         }
-        if ($a === null || $b === null) {
-            return $after;
-        }
 
         return $this->pairedDefinition($a, $b, $before, $after);
     }

@@ -121,7 +121,7 @@ final class DiffProfileBlocks
         }
         $next = $item->withChildren($children);
         $label = $item instanceof ListItem ? $this->renderer->taskLabels->written($item) : null;
-        if ($label !== null && $next instanceof ListItem) {
+        if ($label !== null) {
             $this->renderer->taskLabels->give($next, $label);
         }
 
