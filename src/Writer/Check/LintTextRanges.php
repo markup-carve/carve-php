@@ -43,10 +43,12 @@ final class LintTextRanges
         if (($candidate['source'] ?? null) !== $source || !is_array($candidate['ranges'] ?? null)) {
             return null;
         }
+        /** @var array<string, array{int, int}> $ranges */
+        $ranges = $candidate['ranges'];
         $wanted = array_keys($places);
         rsort($wanted, SORT_NUMERIC);
         foreach ($group as $index => $node) {
-            $this->visit($node, "/children/{$index}", $source, $candidate['ranges'], $wanted);
+            $this->visit($node, "/children/{$index}", $source, $ranges, $wanted);
         }
         if ($wanted !== []) {
             return null;

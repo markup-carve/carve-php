@@ -177,7 +177,7 @@ final class Context
     }
 
     /**
-     * @param list<\stdClass> $lines
+     * @param list<\MarkupCarve\Carve\Lint\LineRecord> $lines
      */
     public function needsBlockBounds(array $lines): bool
     {

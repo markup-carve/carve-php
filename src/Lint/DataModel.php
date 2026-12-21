@@ -165,7 +165,7 @@ final class DataModel
     public const INLINE_PARENTS = Node::INLINE_PARENTS;
 
     /**
-     * @var list<\stdClass>
+     * @var list<\MarkupCarve\Carve\Lint\LineRecord>
      */
     public array $lines = [];
 

@@ -383,6 +383,10 @@ trait PassesStageBLosses
             $initial = $pairMark && $pairs < self::MAX_PAIR_ROUNDS ? $this->w->pairEscapes($group) : [];
             if ($initial !== []) {
                 $pairs++;
+                // The enclosing write may still settle pairs on the coalesced readback.
+                if ($pairs === self::MAX_PAIR_ROUNDS) {
+                    $this->w->lintChecked = false;
+                }
             }
             array_push($initial, ...$caret);
             $caret = [];

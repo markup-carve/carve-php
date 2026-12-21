@@ -180,7 +180,7 @@ final class TextLintEscapes
         if (!$this->possible($source)) {
             return false;
         }
-        if ($original === null || $this->pairContext($source) || preg_match('%:::\S%', $source)) {
+        if ($original === null || $this->pairContext($source) || preg_match('%:::[^ \t\n]%', $source)) {
             return true;
         }
         $pending = [$original];
