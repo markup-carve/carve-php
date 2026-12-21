@@ -39,4 +39,12 @@ final class LineEndReadbackTest extends TestCase
             array_column($result->diagnostics, 'path'),
         );
     }
+
+    public function testImageBecomesBlockAfterSeparateLineDisappears(): void
+    {
+        $result = Carve::formatWithDiagnostics("![]()\n\r");
+        $this->assertSame("![]()\n\r\n", $result->source);
+        $this->assertSame(['field-unspellable', 'field-unspellable'], $result->codes());
+        $this->assertSame(['/children/0', '/children/0/children/2/value'], array_column($result->diagnostics, 'path'));
+    }
 }
