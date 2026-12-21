@@ -526,6 +526,17 @@ final class Profile
         return array_values(array_filter($this->degradedTexts($node), static fn (string $text): bool => $text !== ''));
     }
 
+    public function hasDegradedText(Node $node): bool
+    {
+        foreach ($this->degradedTexts($node) as $text) {
+            if ($text !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Escaped paragraph contents of a degraded block.
      *

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
@@ -133,7 +134,7 @@ trait HeadingAndCodeHtml
     {
         $open = '<blockquote' . $this->attrs($node) . '>';
         $visible = $this->visibleOf(iterator_to_array($this->documentBlocks($node->children ?? []), false));
-        $body = new QuoteBody($this->state->pad($depth));
+        $body = new QuoteBody($this->state->pad($depth), fn (): bool => $this->singleQuoteChild($visible, $depth + 1));
         foreach ($visible as $child) {
             if ($this->profile !== null && !$this->profile->allowsBlock($child, $depth + 1)) {
                 $body->degraded($this->profile->degradedParagraphs($child));
@@ -141,17 +142,33 @@ trait HeadingAndCodeHtml
                 continue;
             }
             $paragraph = self::paragraphLike($child) && !self::hasFigureCaption($child) && !$this->bareImage($child);
-            if ($paragraph && $this->state->longDescriptions) {
-                $body->described(
-                    $this->paragraph($child, $depth + 1, false),
-                    fn (bool $compact): ?string => $this->withLongDescriptions(null, $child, $compact ? $depth : $depth + 1),
-                );
-            } else {
-                $body->append($this->block($child, $depth + 1), $paragraph);
-            }
+            $body->append($this->block($child, $depth + 1, $paragraph ? $body : null), $paragraph);
         }
 
         return $body->render($open);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Node> $visible
+     * @param int $depth
+     */
+    private function singleQuoteChild(array $visible, int $depth): bool
+    {
+        $count = 0;
+        foreach ($visible as $child) {
+            if ($this->profile !== null && !$this->profile->allowsBlock($child, $depth)) {
+                if (!$this->profile->hasDegradedText($child)) {
+                    continue;
+                }
+            } elseif ($child->type === NodeType::RawBlock->value && ($child->f['format'] ?? '') !== 'html') {
+                continue;
+            }
+            if (++$count > 1) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

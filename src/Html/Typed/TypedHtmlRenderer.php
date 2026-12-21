@@ -412,20 +412,20 @@ final class TypedHtmlRenderer
         return $out;
     }
 
-    public function block(BlockContent $node, int $depth): ?string
+    public function block(BlockContent $node, int $depth, ?QuoteBody $quote = null): ?string
     {
         if (!$this->log->tracking) {
-            return $this->blockContent($node, $depth);
+            return $this->blockContent($node, $depth, $quote);
         }
         $previous = $this->log->currentTyped;
         $this->log->currentTyped = $node instanceof TypedNode ? $node : null;
-        $html = $this->blockContent($node, $depth);
+        $html = $this->blockContent($node, $depth, $quote);
         $this->log->currentTyped = $previous;
 
         return $html;
     }
 
-    private function blockContent(BlockContent $node, int $depth): ?string
+    private function blockContent(BlockContent $node, int $depth, ?QuoteBody $quote): ?string
     {
         if ($this->degrade !== null && $this->inline->profile?->degrades($node) === true) {
             return $this->degrade->block($node, $depth);
@@ -433,7 +433,7 @@ final class TypedHtmlRenderer
 
         return match (true) {
             $node instanceof Paragraph => $node->caption === null
-                ? $this->paragraphBlock($node, $depth) : $this->figures->captioned($node, $depth),
+                ? $this->paragraphBlock($node, $depth, $quote) : $this->figures->captioned($node, $depth),
             $node instanceof Heading => $this->heading($node, $depth, false),
             $node instanceof ListNode => $this->list($node, $depth),
             $node instanceof CodeBlock => $node->caption === null
@@ -473,13 +473,22 @@ final class TypedHtmlRenderer
     /**
      * A paragraph at its place among blocks, followed by the long descriptions of the images it wrote (C2-H-080).
      */
-    public function paragraphBlock(Paragraph $node, int $depth): ?string
+    public function paragraphBlock(Paragraph $node, int $depth, ?QuoteBody $quote = null): ?string
     {
         $from = count($this->inline->longImages);
         $html = $this->paragraph($node, $depth, false);
 
-        return count($this->inline->longImages) === $from
-            ? $html : $this->figures->withLongDescriptions($html, array_slice($this->inline->longImages, $from), $depth);
+        if (count($this->inline->longImages) === $from) {
+            return $html;
+        }
+        $images = array_slice($this->inline->longImages, $from);
+        if ($quote !== null && $quote->compact()) {
+            $quote->after = $this->figures->withLongDescriptions(null, $images, $depth - 1);
+
+            return $html;
+        }
+
+        return $this->figures->withLongDescriptions($html, $images, $depth);
     }
 
     /**
@@ -621,17 +630,8 @@ final class TypedHtmlRenderer
     {
         $open = '<blockquote' . $this->attrs($node->attrs, $node->lang, $node->dir, line: $this->line($node->pos)) . '>';
         $visible = $this->visibleOf($this->expanded($node->children));
-        $body = new QuoteBody($this->pad($depth));
-        foreach ($visible as $child) {
-            if ($this->degrade?->degrades($child) === true) {
-                $body->degraded($this->degrade->paragraphs($child));
 
-                continue;
-            }
-            $this->figures->quoteChild($body, $child, $depth);
-        }
-
-        return $body->render($open);
+        return $this->figures->quoteBody($visible, $depth, $open);
     }
 
     /**

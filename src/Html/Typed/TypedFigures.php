@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Ast\Node\FigureGroup;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -34,25 +35,47 @@ final class TypedFigures
     {
     }
 
-    public function quoteChild(QuoteBody $body, BlockContent $child, int $depth): void
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $visible
+     * @param int $depth
+     * @param string $open
+     */
+    public function quoteBody(array $visible, int $depth, string $open): string
     {
-        if (!$this->r->leadParagraph($child)) {
-            $body->append($this->r->block($child, $depth + 1), false);
+        $body = new QuoteBody($this->r->pad($depth), fn (): bool => $this->singleChild($visible));
+        foreach ($visible as $child) {
+            if ($this->r->degrade?->degrades($child) === true) {
+                $body->degraded($this->r->degrade->paragraphs($child));
 
-            return;
+                continue;
+            }
+            $paragraph = $this->r->leadParagraph($child);
+            $body->append($this->r->block($child, $depth + 1, $paragraph ? $body : null), $paragraph);
         }
-        $from = count($this->inline->longImages);
-        $html = $this->r->lead($child, $depth + 1, false);
-        if (count($this->inline->longImages) === $from) {
-            $body->append($html, true);
 
-            return;
+        return $body->render($open);
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $visible
+     */
+    private function singleChild(array $visible): bool
+    {
+        $count = 0;
+        foreach ($visible as $child) {
+            if ($this->r->degrade?->degrades($child) === true) {
+                if (!$this->r->degrade->hasText($child)) {
+                    continue;
+                }
+            } elseif ($child instanceof RawBlock && $child->format !== 'html') {
+                continue;
+            }
+            if (++$count > 1) {
+                return false;
+            }
         }
-        $images = array_slice($this->inline->longImages, $from);
-        $body->described(
-            $html,
-            fn (bool $compact): ?string => $this->withLongDescriptions(null, $images, $compact ? $depth : $depth + 1),
-        );
+
+        return true;
     }
 
     /**

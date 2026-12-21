@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Html;
 
+use MarkupCarve\Carve\Ast\Node\BlockQuote;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Image;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
@@ -50,5 +56,33 @@ final class QuoteVisibilityTest extends TestCase
             $renderer = new TypedHtmlRenderer(EngineOptions::from([], ['parse', 'resolve', 'render']));
             self::assertSame($expected, $renderer->render($tree));
         }
+    }
+
+    public function testParagraphOwnsItsDiagnostics(): void
+    {
+        $source = "> {data-carve-raw=html}\n> a\n>\n> b\n";
+        foreach ([$source, Carve::parse($source)] as $input) {
+            $result = Carve::renderWithDiagnostics($input);
+            self::assertSame(['carrier-attribute-dropped'], $result->codes());
+            self::assertSame('/children/0/children/0', $result->diagnostics[0]->path);
+        }
+    }
+
+    public function testLongDescriptionsRenderInDocumentOrder(): void
+    {
+        $paragraphs = [];
+        foreach (['one', 'two'] as $name) {
+            $image = new Image(src: $name, alt: $name, longDescription: [new CodeBlock($name . "\n")]);
+            $paragraphs[] = new Paragraph([new Text('See '), $image]);
+        }
+        $tree = new Document([new BlockQuote($paragraphs)]);
+        $seen = [];
+        $options = new Options(codeBlockRenderer: function (CodeBlock $block, string $html) use (&$seen): string {
+            $seen[] = $block->value;
+
+            return $html;
+        });
+        Carve::render($tree, $options);
+        self::assertSame(["one\n", "two\n"], $seen);
     }
 }

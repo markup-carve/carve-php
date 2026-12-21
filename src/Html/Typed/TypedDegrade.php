@@ -108,6 +108,17 @@ final class TypedDegrade
         return array_values(array_filter($this->texts($node), static fn (string $text): bool => $text !== ''));
     }
 
+    public function hasText(BlockContent $node): bool
+    {
+        foreach ($this->texts($node) as $text) {
+            if ($text !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Whether the profile degrades `$node`.
      */

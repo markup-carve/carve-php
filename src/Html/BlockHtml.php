@@ -165,14 +165,22 @@ trait BlockHtml
     /**
      * @param \MarkupCarve\Carve\Node $node
      * @param int $depth
+     * @param \MarkupCarve\Carve\Html\QuoteBody|null $quote
      *
      * @return string|null Null when the block renders nothing.
      */
-    public function block(Node $node, int $depth): ?string
+    public function block(Node $node, int $depth, ?QuoteBody $quote = null): ?string
     {
         $previous = $this->log->currentNode;
         $this->log->currentNode = $node;
         try {
+            if ($quote !== null && $this->state->longDescriptions && $quote->compact()) {
+                $html = $this->paragraph($node, $depth, false);
+                $quote->after = $this->withLongDescriptions(null, $node, $depth - 1);
+
+                return $html;
+            }
+
             return $this->blockContent($node, $depth);
         } finally {
             $this->log->currentNode = $previous;
