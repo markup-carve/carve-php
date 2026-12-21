@@ -632,7 +632,7 @@ final class Linter
     {
         $paragraph = $type === 'paragraph' || $type === 'caption' || $type === 'definition_term';
         $opaque = in_array($type, ['code_block', 'raw_block', 'frontmatter', 'comment_block'], true);
-        $leaf = $paragraph || $type === 'heading' || $type === 'line';
+        $leaf = $paragraph || $type === 'heading' || $type === 'line' || $type === 'comment';
         if (!$leaf && !$opaque) {
             return;
         }
