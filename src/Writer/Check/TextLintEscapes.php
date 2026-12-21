@@ -8,6 +8,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Lint\Linter;
+use MarkupCarve\Carve\Lint\RegexDialect;
 use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
@@ -71,7 +72,7 @@ final class TextLintEscapes
     public function possible(string $source): bool
     {
         return $this->pairContext($source) || preg_match(
-            '%</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:/?>|[\s\x80-\xff])|[*/_~=]\{|~~~|:::\S|(?:~~?|[_=])[a-zA-Z0-9]++ ++(?:~~?|[_=])[a-zA-Z0-9]++ '
+            '%</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:/?>|[\s\x80-\xff])|[*/_~=]\{|~~~|:::\S|(?:(?:~~?|[_=])[a-zA-Z0-9\x80-\xff]++ ++){2}'
             . '|(?<!\])\{(?!(?:(?<=\A\{)|(?<=\n\n\{))#[a-zA-Z0-9._:-]++\}\n=++ )[.#_a-zA-Z]'
             . '|\*[a-zA-Z0-9_][^*\n\x60{<!\\\\\x25]*+(?:$|[^*])'
             . '|(?<![^\s(\[{\x80-\xff])(?<!\]\()/[a-zA-Z0-9_][^/\n\x60{<!\\\\\x25]*+(?:$|[^/])'
@@ -170,7 +171,7 @@ final class TextLintEscapes
             return true;
         }
         // A non-plain tail can defer a chain of pair requests even without a text finding.
-        if (str_contains($source, '\\') && preg_match('%(?:\\\\?(?:~~?|_|=)[a-zA-Z0-9]++ ++){2}%', $source)) {
+        if (str_contains($source, '\\') && preg_match('%(?:(?:\\\\?~\\\\?~|\\\\?[_=~])[a-zA-Z0-9\x80-\xff]++ ++){2}%', $source)) {
             return true;
         }
 
@@ -322,9 +323,6 @@ final class TextLintEscapes
                 return $places + $openers;
             }
         }
-        if (preg_match('%\n[^\n]*\{[.#_a-zA-Z][^{}\n<]*+<%', $source)) {
-            return $places;
-        }
         $end = -1;
         ksort($places);
         foreach (array_keys($places) as $at) {
@@ -361,8 +359,11 @@ final class TextLintEscapes
         // A comparison cannot start a tag. Stop at a possible name or comment, even if it is incomplete.
         $comparison = '<(?!' . $name . '(?:/?>|\s)|!--)';
         $comment = '<!--(?:(?!-->)[^\n\r\x{2028}\x{2029}])*+-->';
-        $tag = '%\G<' . $name . '(?:[^\S\n][^<>\n]*+)?/?>'
-            . '(?:[^<{\n]++|\{[^<>{}\n]*+\}|' . $comparison . '|' . $comment . ')*+%u';
+        $tag = RegexDialect::pattern(
+            '\G<' . $name . '(?:(?!\n)\s[^<>\n]*+)?/?>'
+            . '(?:[^<{\n]++|\{[^<>{}\n]*+\}|' . $comparison . '|' . $comment . ')*+',
+            'u',
+        );
         for ($next = $at; preg_match($tag, $source, $match, 0, $next) === 1; $next += strlen($match[0])) {
             if (!isset($text[$next]) || $this->inReference($paths[$text[$next] >> 32])) {
                 break;
@@ -437,7 +438,7 @@ final class TextLintEscapes
         }
         $boundary = false;
         for ($i = $at - 1; $i > 0; $i--) {
-            if (!isset($text[$i]) && str_contains('[]`*', $source[$i])) {
+            if (!isset($text[$i])) {
                 $boundary = true;
             }
             if ($source[$i] !== $source[$at]) {
