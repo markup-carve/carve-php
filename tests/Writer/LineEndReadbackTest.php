@@ -66,4 +66,14 @@ final class LineEndReadbackTest extends TestCase
         $this->assertSame(['field-unspellable'], $result->codes());
         $this->assertSame('/children/0/caption/children/0/children/0/value', $result->diagnostics[0]->path);
     }
+
+    public function testSnippetNeedsContentAfterReadback(): void
+    {
+        $input = '{$v}: ' . "\r";
+        $result = Carve::formatWithDiagnostics($input);
+        $this->assertSame($input . "\n", $result->source);
+        $this->assertSame(['structure-unspellable'], $result->codes());
+        $this->assertSame('/children/0', $result->diagnostics[0]->path);
+        $this->assertSame(['field-unspellable'], Carve::formatWithDiagnostics($input . "\r")->codes());
+    }
 }
