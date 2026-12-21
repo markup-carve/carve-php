@@ -627,6 +627,7 @@ BODY;
     {
         return match ($this->rule) {
             'line block-marker-as-text' => str_replace('\\S', '[^ \\t]', $pattern),
+            'inline glob-shaped-strong' => str_replace('[,\\s]', '[, \\t\\n\\u{00A0}]', $pattern),
             default => $pattern,
         };
     }

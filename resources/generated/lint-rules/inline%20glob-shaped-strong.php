@@ -31,7 +31,7 @@ return function (): array {
         if (!is_string($a)) {
             return false;
         }
-        $pattern ??= self::pattern('[,\\s]\\*$', '');
+        $pattern ??= self::pattern('[, \\t\\n\\u{00A0}]\\*$', '');
         if (self::matchOne($pattern, $a, $parts, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL) !== 1) {
             return false;
         }
