@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\NodeType;
 
 /**
  * @internal
@@ -36,21 +37,31 @@ trait WriteLineEndLosses
      */
     private function lineEndLosses(Node $tree, WriteResult $local, WriteResult $rounds): WriteResult
     {
-        $markers = [];
+        $affected = [];
+        $tables = [];
         foreach ($local->diagnostics as $entry) {
             $path = (string)$entry->path;
-            if (str_ends_with($path, '/value') && $this->emptyMarkerOwner($tree, substr($path, 0, -6)) !== null) {
-                while (($slash = strrpos($path, '/')) !== false) {
-                    $path = substr($path, 0, $slash);
-                    $markers[$path] = true;
-                }
+            if (!str_ends_with($path, '/value')) {
+                continue;
+            }
+            $owner = substr($path, 0, -6);
+            if ($this->emptyMarkerOwner($tree, $owner) !== null) {
+                continue;
+            }
+            if ($this->nodeRead->is($this->nodeAt($tree, $owner), NodeType::Table)) {
+                $tables[$owner] = true;
+            }
+            while (($slash = strrpos($path, '/')) !== false) {
+                $affected[$path] = true;
+                $path = substr($path, 0, $slash);
             }
         }
         $entries = [];
         $lost = [];
         foreach ($rounds->diagnostics as $entry) {
             $path = (string)$entry->path;
-            if ($path === '' || isset($markers[$path])) {
+            // A disappearing block can shift a surviving sibling onto a different comparison path.
+            if (!$this->affectedLineLoss($path, $affected, $tables)) {
                 continue;
             }
             $entries[$path] = $entry;
@@ -58,15 +69,40 @@ trait WriteLineEndLosses
                 $lost[$path] = true;
             }
         }
+        $merged = array_values($entries);
         foreach ($local->diagnostics as $entry) {
             $path = (string)$entry->path;
             if (isset($entries[$path]) || !$this->independentLineLoss($tree, $path, $lost)) {
                 continue;
             }
-            $entries[$path] = $entry;
+            $merged[] = $entry;
         }
 
-        return new WriteResult($rounds->source, EntryOrder::sort($tree, array_values($entries)));
+        return new WriteResult($rounds->source, EntryOrder::sort($tree, $merged));
+    }
+
+    /**
+     * @param string $path
+     * @param array<string, true> $affected
+     * @param array<string, true> $tables
+     */
+    private function affectedLineLoss(string $path, array $affected, array $tables): bool
+    {
+        if (isset($affected[$path])) {
+            return true;
+        }
+        $slash = strrpos($path, '/');
+        if ($slash !== false && !ctype_digit(substr($path, $slash + 1)) && isset($affected[substr($path, 0, $slash)])) {
+            return true;
+        }
+        while (($slash = strrpos($path, '/')) !== false) {
+            $path = substr($path, 0, $slash);
+            if (isset($tables[$path])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

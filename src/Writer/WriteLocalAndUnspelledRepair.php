@@ -519,20 +519,22 @@ trait WriteLocalAndUnspelledRepair
             return null;
         }
         $text = str_replace("\r\n", "\n", substr($authored, $start, $end - $start));
+        // Try only the protected rows first. This keeps the canonical fences even for an unclosed input.
+        if (str_contains($text, "\r\"")) {
+            $restored = $this->quotedRowLines($w, $text);
+            if ($restored !== null) {
+                $read = Compare::parseChunk($w, ($first ? '' : "\n") . implode("\n", $restored) . "\n");
+                if ($w->roundState()->groupEqual($group, $read->children())) {
+                    return $restored;
+                }
+            }
+        }
         // C2-W-016: a CR at a line end has no writer spelling, even in an authored fallback.
         if (preg_match('/\r[ \t]*(?:\n|$)/', $text) === 1) {
             return null;
         }
         $written = $this->authoredLeafLines($w, $text) ?? $w->lines;
         $lines = explode("\n", preg_replace('/\n$/', '', $text) ?? $text);
-        // A recovered body can need its generated closer even though EOF also closed the input (C2-W-033).
-        $closer = $written[array_key_last($written)] ?? '';
-        if (
-            count($written) === count($lines) + 1 && preg_match('/`{3,}\z/', $closer) === 1
-            && str_ends_with($written[count($written) - 2], "\r")
-        ) {
-            $lines[] = $closer;
-        }
         $same = count($lines) === count($written);
         foreach ($lines as $at => $line) {
             $lines[$at] = $this->authoredLine($line, $same ? $written[$at] : null);
