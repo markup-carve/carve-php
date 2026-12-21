@@ -442,12 +442,12 @@ trait PassesStageBLosses
     private function batchCaretLines(array $caret): ?array
     {
         $candidate = $this->w->groupCandidate;
-        if ($candidate === null || !is_array($candidate['ranges'] ?? null) || !isset($candidate['source'])) {
+        if ($candidate === null) {
             return null;
         }
         $source = implode("\n", $this->w->lines);
         $recorded = $candidate['source'];
-        if (!is_string($recorded) || ($recorded !== $source && $recorded !== $source . "\n")) {
+        if ($recorded !== $source && $recorded !== $source . "\n") {
             return null;
         }
         $places = [];
@@ -458,7 +458,7 @@ trait PassesStageBLosses
             $index = (int)$match[1] - $this->w->groupFirst;
             $path = '/children/' . $index . $match[2];
             $range = $candidate['ranges'][$path] ?? null;
-            if ($index < 0 || !is_array($range) || !is_int($range[0] ?? null)) {
+            if ($index < 0 || $range === null) {
                 return null;
             }
             $at = $range[0];

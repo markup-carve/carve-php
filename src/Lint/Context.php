@@ -177,23 +177,6 @@ final class Context
     }
 
     /**
-     * @param list<\MarkupCarve\Carve\Lint\LineRecord> $lines
-     */
-    public function needsBlockBounds(array $lines): bool
-    {
-        if (str_contains($this->source, ':::')) {
-            return true;
-        }
-        foreach ($lines as $line) {
-            if ($line->path === '') {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
      * Keeps the lint's parse for `$renderable` when the source can hold a fragment link.
      */
     public function keepRenderable(Document $document): void
