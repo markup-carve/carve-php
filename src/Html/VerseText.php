@@ -30,9 +30,9 @@ final class VerseText
         $lead = $lead && $i === 0;
         if (strpos($value, "\t") === false) {
             // Without a tab a run's width is its length: every space beside another space is a no-break space.
-            $out = (string)preg_replace('/ (?= )|(?<= ) /', '&nbsp;', Escape::text($value));
+            $out = (string)preg_replace('/ (?= )|(?<= ) /', "\u{00A0}", $value);
 
-            return $lead && $out[0] === ' ' ? '&nbsp;' . substr($out, 1) : $out;
+            return Escape::text($lead && $out[0] === ' ' ? "\u{00A0}" . substr($out, 1) : $out);
         }
         $out = $i > 0 ? Escape::text(substr($value, 0, $i)) : '';
         // One column per code point; plain ASCII skips the count.
