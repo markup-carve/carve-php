@@ -21,4 +21,14 @@ final class InlineExtensionViewTest extends TestCase
         self::assertSame(10, $entries[0]->range->endOffset);
         self::assertSame([], Carve::lint(":term[[^x]]\n\n[^x]: note", $options));
     }
+
+    public function testNamedSlotReportsAnUnattachedAttributeAtItsSource(): void
+    {
+        $entries = Carve::lint(':term[{x}]', Opts::of(['extensions' => ['carve.term']]));
+        self::assertCount(1, $entries);
+        self::assertSame('unattached-inline-attribute', $entries[0]->code->value);
+        self::assertSame('/children/0/children/0', $entries[0]->path);
+        self::assertSame(6, $entries[0]->range->startOffset);
+        self::assertSame(9, $entries[0]->range->endOffset);
+    }
 }
