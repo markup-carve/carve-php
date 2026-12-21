@@ -252,6 +252,13 @@ final class TextLintEscapes
      */
     private function sharedClosers(WriterState $w, array $asked): array
     {
+        // A double tilde opener can also be the closer of a single tilde pair in this round.
+        $double = [];
+        foreach ($asked as $escape) {
+            if (substr($escape->node->value ?? '', $escape->at, 2) === '~~') {
+                $double[spl_object_id($escape->node)] = true;
+            }
+        }
         foreach ($asked as $escape) {
             $value = $escape->node->value ?? '';
             $at = $escape->at;
@@ -267,6 +274,9 @@ final class TextLintEscapes
                 continue;
             }
             $mark = $match[1];
+            if ($mark === '~' && isset($double[spl_object_id($escape->node)])) {
+                continue;
+            }
             $size = strlen($mark);
             $next = $at + strlen($match[0]);
             $pattern = '%\G' . $mark . $word . ' ++%u';
@@ -349,9 +359,10 @@ final class TextLintEscapes
         $owner = $text[$at] >> 32;
         $name = '/?[a-zA-Z][a-zA-Z0-9_:-]*+';
         // A comparison cannot start a tag. Stop at a possible name or comment, even if it is incomplete.
-        $comparison = '<(?!' . $name . '(?:/?>|\s)|!)';
+        $comparison = '<(?!' . $name . '(?:/?>|\s)|!--)';
+        $comment = '<!--(?:(?!-->)[^\n\r\x{2028}\x{2029}])*+-->';
         $tag = '%\G<' . $name . '(?:[^\S\n][^<>\n]*+)?/?>'
-            . '(?:[^<{\n]++|\{[^<>{}\n]*+\}|' . $comparison . ')*+%u';
+            . '(?:[^<{\n]++|\{[^<>{}\n]*+\}|' . $comparison . '|' . $comment . ')*+%u';
         for ($next = $at; preg_match($tag, $source, $match, 0, $next) === 1; $next += strlen($match[0])) {
             if (!isset($text[$next]) || $this->inReference($paths[$text[$next] >> 32])) {
                 break;

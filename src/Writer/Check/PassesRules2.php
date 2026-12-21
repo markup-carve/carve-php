@@ -274,6 +274,7 @@ trait PassesRules2
         $this->w->lines = $trial->lines;
         $this->w->starts = $trial->starts;
         $this->w->groupCandidate = $trial->groupCandidate;
+        $this->w->groupFragments = $trial->groupFragments;
         $this->w->groupBare = $trial->groupBare;
         $this->w->rollBackLosses($reported);
 

@@ -14,7 +14,6 @@ use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\Layout;
-use MarkupCarve\Carve\Writer\CellPairFragments;
 use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\PlanSession;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
@@ -75,6 +74,7 @@ final class TreeGroupWriter implements GroupWriter
             $this->writer = new WriteSession($w->text, $w->compare);
         }
         $w->groupCandidate = null;
+        $w->groupFragments = null;
         $w->groupBare = null;
         $w->treeGroupState()->loseWritten($group);
         $w->treeGroupState()->escapeBacktickKinds($group);
@@ -99,6 +99,7 @@ final class TreeGroupWriter implements GroupWriter
             $glued = $this->writer->text->group->take();
         }
         $w->groupCandidate = $candidate;
+        $w->groupFragments = $candidate['fragments'] ?? null;
         $glued = $this->rememberGlue($key, $glued, $options);
         if ($glued !== []) {
             $w->treeGroupState()->glue($group, $glued);
@@ -300,9 +301,7 @@ final class TreeGroupWriter implements GroupWriter
             self::noteTexts($node, "/children/{$at}", $texts);
         }
         $found = [];
-        $points = $w->groupCandidate['fragments'] ?? null;
-        $fragments = $points instanceof CellPairFragments ? $points : null;
-        foreach (Text::treePairOpeners($tree, $escapes, $fragments) as $path => $offsets) {
+        foreach (Text::treePairOpeners($tree, $escapes, $w->groupFragments) as $path => $offsets) {
             $text = $texts[$path] ?? null;
             if ($text === null) {
                 continue;

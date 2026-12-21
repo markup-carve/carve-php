@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use LogicException;
+use MarkupCarve\Carve\Writer\CellPairFragments;
 use MarkupCarve\Carve\Writer\CompareSession;
 use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\TextWriteContext;
@@ -96,6 +97,8 @@ final class WriterState
      * @var array<string, mixed>|null
      */
     public ?array $groupCandidate = null;
+
+    public ?CellPairFragments $groupFragments = null;
 
     /**
      * The bare write of a lone paragraph group that took no branch of a group write, with the writer, the inputs and
