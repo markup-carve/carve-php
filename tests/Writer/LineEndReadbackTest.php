@@ -47,4 +47,15 @@ final class LineEndReadbackTest extends TestCase
         $this->assertSame(['field-unspellable', 'field-unspellable'], $result->codes());
         $this->assertSame(['/children/0', '/children/0/children/2/value'], array_column($result->diagnostics, 'path'));
     }
+
+    public function testAttributeLineLosesItsHost(): void
+    {
+        $result = Carve::formatWithDiagnostics("{x}\n\r");
+        $this->assertSame("{x}\n\r\n", $result->source);
+        $this->assertSame(['field-unspellable', 'field-unspellable'], $result->codes());
+        $this->assertSame(['/children/0/attrs', '/children/0/children/0/value'], array_column($result->diagnostics, 'path'));
+
+        $list = Carve::formatWithDiagnostics("> - {x}\n> - \r");
+        $this->assertSame(['/children/0/children/0/children/1/children/0/children/0'], array_column($list->diagnostics, 'path'));
+    }
 }
