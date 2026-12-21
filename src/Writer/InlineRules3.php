@@ -147,9 +147,7 @@ trait InlineRules3
         ) {
             $after = Marks::LBRACE_CODE;
         }
-        if ($node instanceof NonBreakingSpace && $this->spaceAtLineEnd($following, $nodes[$at + 2] ?? null, $c, $next)) {
-            $after = -1;
-        }
+        $after = $this->lineEdge($nodes, $at, $c, $after, $next);
         $retry = $type === NodeType::Text && isset(self::PAIRED[$followingType->value ?? ''])
             && str_ends_with($this->read->value($node), Marks::LBRACE);
         $snapshot = null;
@@ -169,6 +167,39 @@ trait InlineRules3
         $redo = $snapshot === null ? null : [strlen($out), strlen($part), $snapshot];
 
         return $part;
+    }
+
+    /**
+     * An empty text contributes no following byte. A run of empty siblings is visited only
+     * from the preceding CR and its space, so checking the line boundary stays linear.
+     *
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $next
+     * @param int $after
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     * @param int $at
+     */
+    private function lineEdge(array $nodes, int $at, Context $c, int $after, int $next): int
+    {
+        $node = $nodes[$at];
+        $space = $node instanceof NonBreakingSpace;
+        if (!$space && !($after === -1 && $node instanceof ReadonlyText && str_ends_with($node->value, "\r"))) {
+            return $after;
+        }
+        $index = $at + 1;
+        $following = $nodes[$index] ?? null;
+        if ($space) {
+            $index++;
+        }
+        $beyond = $nodes[$index] ?? null;
+        while ($beyond instanceof ReadonlyText && $beyond->value === '' && BraceBlock::of($beyond) === '') {
+            $beyond = $nodes[++$index] ?? null;
+        }
+        if ($space) {
+            return $this->spaceAtLineEnd($following, $beyond, $c, $next) ? -1 : $after;
+        }
+
+        return $beyond === null ? $next : $this->first($beyond, $c);
     }
 
     /**

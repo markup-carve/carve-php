@@ -8,9 +8,9 @@ use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\TypedDelimitedRecords;
-use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Layout\SourceFormat;
+use MarkupCarve\Carve\Utf8;
 
 /**
  * @internal
@@ -254,14 +254,10 @@ trait TableWriterRules4
         }
         $body = str_replace("\r\n", "\n", substr($table, $open[0][1] + strlen($open[0][0])));
         // A quote at the start of a field must be seen at the start of the field even inside a container.
-        $prefix = $open[1][0];
-        $lines = explode("\n", $body);
-        if ($prefix !== '') {
-            foreach ($lines as $index => $line) {
-                $lines[$index] = $this->recordLine($line, $prefix);
-            }
-            $body = implode("\n", $lines);
-        }
+        $opener = $entry->startOffset + $open[0][1] + strlen($open[1][0]);
+        $indent = new DelimitedIndent($source, $opener);
+        $lines = array_map($indent->strip(...), explode("\n", $body));
+        $body = implode("\n", $lines);
         $line = 0;
         $ends = [];
         foreach ((new TypedDelimitedRecords($body, $separator))->rows() as $row => $fields) {
@@ -269,44 +265,11 @@ trait TableWriterRules4
                 $line += substr_count($field, "\n");
             }
             if (isset($lines[$line]) && str_ends_with($lines[$line], "\r\"")) {
-                $ends[$row] = $lines[$line];
+                $ends[$row] = Utf8::repairIfNeeded($lines[$line]);
             }
             $line++;
         }
 
         return $ends;
-    }
-
-    // C2-B-029. Strip up to the opener's indentation, without splitting a tab stop.
-    private function recordLine(string $line, string $prefix): string
-    {
-        $at = 0;
-        $column = 0;
-        $target = 0;
-        for ($i = 0, $n = strlen($prefix); $i < $n; $i++) {
-            $target += $prefix[$i] === "\t" ? Tables::TAB_STOP - $target % Tables::TAB_STOP : 1;
-            if ($prefix[$i] === '>') {
-                $at += strspn($line, " \t", $at);
-                if (($line[$at] ?? '') !== '>') {
-                    return $line;
-                }
-                $at++;
-                $column = $target;
-            }
-        }
-        while ($column < $target && isset($line[$at])) {
-            $next = match ($line[$at]) {
-                ' ' => $column + 1,
-                "\t" => $column + Tables::TAB_STOP - $column % Tables::TAB_STOP,
-                default => $target + 1,
-            };
-            if ($next > $target) {
-                break;
-            }
-            $column = $next;
-            $at++;
-        }
-
-        return substr($line, $at);
     }
 }
