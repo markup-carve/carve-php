@@ -15,6 +15,10 @@ use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Layout\LayoutNode;
 use MarkupCarve\Carve\Layout\LayoutWrap;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Test\Support\ReadonlyTree;
+use MarkupCarve\Carve\Writer\Check\TreeGroupWriter;
+use MarkupCarve\Carve\Writer\Check\TreeSpell;
+use MarkupCarve\Carve\Writer\Check\WriterState;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -278,6 +282,26 @@ final class TextLintEscapes8355Test extends TestCase
             $title = '[x](u "<a' . $space . 'y") ';
             $this->checkSpelling($title . '<b> <c>', $title . '\<b> <c>');
         }
+    }
+
+    public function testBracedSpanSeparatesOpenersAndCommentPrefixConsumesAngle(): void
+    {
+        $this->checkSpelling(trim(str_repeat('a *hello {=hi=} ', 160)), trim(str_repeat('a \*hello {=hi=} ', 160)));
+        $this->checkSpelling('<a> <!<b> <c>', '\<a> <!<b> \<c>');
+        $this->checkSpelling('<a> <!-<b>', '\<a> <!-<b>');
+    }
+
+    public function testExhaustedLintRepairRefusesTheGroup(): void
+    {
+        $document = ReadonlyTree::written(new Document([new Paragraph([new Text('<a> {x <b>')])], '3.0'));
+        $writer = new WriterState(new TreeSpell());
+        $writer->groupWriter = new TreeGroupWriter();
+        $writer->shared->limit = 12;
+        $writer->passes()->writeGroup($document, $document->children(), true);
+
+        $this->assertTrue($writer->exhausted());
+        $this->assertTrue($writer->refused());
+        $this->assertSame($document->children()[0], $writer->lossLog[0][0]);
     }
 
     public function testColumnPaddingFollowsLintEscapes(): void

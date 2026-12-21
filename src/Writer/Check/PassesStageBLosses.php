@@ -322,7 +322,11 @@ trait PassesStageBLosses
             if ($lines !== null) {
                 $original = $this->w->lines;
                 $this->w->lines = $lines;
-                if ($this->stageBReadsBack($group, $first)) {
+                $readsBack = $this->stageBReadsBack($group, $first);
+                if (!$this->withinBudget($group)) {
+                    return;
+                }
+                if ($readsBack) {
                     $this->w->roundState()->addEscapes($caret);
 
                     return;
@@ -371,7 +375,7 @@ trait PassesStageBLosses
         bool $batch,
     ): bool {
         $pairs = 0;
-        while (!$this->w->exhausted()) {
+        while ($this->withinBudget($group)) {
             $initial = $pairMark && $pairs < self::MAX_PAIR_ROUNDS ? $this->w->pairEscapes($group) : [];
             if ($initial !== []) {
                 $pairs++;
@@ -387,7 +391,7 @@ trait PassesStageBLosses
             }
         }
 
-        return true;
+        return false;
     }
 
     /**
@@ -397,16 +401,17 @@ trait PassesStageBLosses
      */
     private function tryLintEscapes(array $group, bool $first, array $asked): bool
     {
-        if ($this->w->exhausted()) {
-            return false;
-        }
         $saved = $this->save();
         $this->w->roundState()->addEscapes($asked);
         $this->rewrite($group);
+        if (!$this->withinBudget($group)) {
+            return false;
+        }
         if ($this->w->lines !== $saved->lines && $this->stageBReadsBack($group, $first)) {
             return true;
         }
         $this->restore($saved);
+        $this->withinBudget($group);
 
         return false;
     }

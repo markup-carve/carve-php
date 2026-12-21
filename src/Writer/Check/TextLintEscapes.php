@@ -402,7 +402,7 @@ final class TextLintEscapes
         $name = '/?[a-zA-Z][a-zA-Z0-9_:-]*+';
         // A comparison cannot start a tag. Stop at a possible name or comment, even if it is incomplete.
         // With doubled angle brackets the lint rule can consume both before it encounters a comment.
-        $comparison = '<(?!' . $name . '(?:/?>|\s)|<?!--)';
+        $comparison = '<(?!' . $name . '(?:/?>|\s)|<?!)';
         $comment = '<!--(?:(?!-->)[^\n\r\x{2028}\x{2029}])*+-->';
         $tag = RegexDialect::pattern(
             '\G<' . $name . '(?:(?!\n)\s[^<>\n]*+)?/?>'
@@ -485,7 +485,7 @@ final class TextLintEscapes
         $boundary = false;
         for ($i = $at - 1; $i > 0; $i--) {
             // A soft break splits the writer's text nodes but belongs to the same lint run.
-            if (!isset($text[$i]) && str_contains('[]`*/', $source[$i])) {
+            if (!isset($text[$i]) && str_contains('[]{}`*/', $source[$i])) {
                 $boundary = true;
             }
             if ($source[$i] !== $source[$at]) {
