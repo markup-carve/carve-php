@@ -61,6 +61,35 @@ final class TextLintEscapes
         return preg_replace($marks, '', rtrim($before, "\n")) === preg_replace($marks, '', rtrim($after, "\n"));
     }
 
+    /**
+     * A loss elsewhere in the retry must not undo the checked escape of an independent block. Accept
+     * only backslash changes in corresponding block spans. The caller verifies the assembled document.
+     */
+    public function merge(string $source, Document $read, string $retry, Document $after): string
+    {
+        if (count($read->children) !== count($after->children)) {
+            return $source;
+        }
+        $out = '';
+        $at = 0;
+        foreach ($read->children as $index => $block) {
+            $before = $block->pos ?? null;
+            $next = $after->children[$index]->pos ?? null;
+            if ($before === null || $next === null || $before->startOffset < $at) {
+                continue;
+            }
+            $original = substr($source, $before->startOffset, $before->endOffset - $before->startOffset);
+            $proposed = substr($retry, $next->startOffset, $next->endOffset - $next->startOffset);
+            if ($original === $proposed || !$this->sameSpelling($original, $proposed)) {
+                continue;
+            }
+            $out .= substr($source, $at, $before->startOffset - $at) . $proposed;
+            $at = $before->endOffset;
+        }
+
+        return $out . substr($source, $at);
+    }
+
     public function needsRound(string $source, Document $read): bool
     {
         return $this->pairContext($source) || (new Linter())->writerFindings($source, $read) !== [];
@@ -81,17 +110,20 @@ final class TextLintEscapes
      * @param bool $first
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $asked
+     * @param bool $batch
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
-    public function together(WriterState $w, bool $first, array $group, array $asked): array
+    public function together(WriterState $w, bool $first, array $group, array $asked, bool $batch): array
     {
         $tree = $w->parsed?->readonly();
         $writer = $w->groupWriter;
         if (!$tree instanceof Document || !$writer instanceof TreeGroupWriter) {
             return $asked;
         }
-        $asked = $this->sharedClosers($asked);
+        if ($batch) {
+            $asked = $this->sharedClosers($asked);
+        }
         $source = implode("\n", $w->lines) . "\n";
         $prefix = $first ? '' : "\n";
         $places = [];
@@ -107,7 +139,7 @@ final class TextLintEscapes
         foreach ($asked as $escape) {
             $seen[spl_object_id($escape->node)][$escape->at] = true;
         }
-        foreach ($writer->textEscapes($w, $group, $source, $places) as $escape) {
+        foreach ($writer->textEscapes($w, $group, $source, $places, $batch) as $escape) {
             if (!isset($seen[spl_object_id($escape->node)][$escape->at])) {
                 $asked[] = $escape;
             }
@@ -204,7 +236,7 @@ final class TextLintEscapes
     {
         $places = [];
         $owner = $text[$at] >> 32;
-        $tag = '%\G</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:[ \t][^<>\n]*+)?/?>[^<>\n\x60{\[\\\\\x25]*+%';
+        $tag = '%\G</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:[ \t][^<>\n]*+)?/?>[^<>\n\x60{\\\\\x25]*+%';
         for ($next = $at; preg_match($tag, $source, $match, 0, $next) === 1; $next += strlen($match[0])) {
             if (!isset($text[$next]) || dirname($paths[$text[$next] >> 32]) !== dirname($paths[$owner])) {
                 break;
@@ -231,7 +263,7 @@ final class TextLintEscapes
     private function independentTags(string $source, int $at): bool
     {
         $prefix = substr($source, 0, $at);
-        if (strpbrk($prefix, '{"') !== false) {
+        if (str_contains($prefix, '{') || (str_contains($prefix, '"') && str_contains($prefix, '<'))) {
             return false;
         }
         if (str_contains($source, '=') && preg_match('%[^\s=]=</?[a-zA-Z][^>]*>[^\s]*=%', $source)) {

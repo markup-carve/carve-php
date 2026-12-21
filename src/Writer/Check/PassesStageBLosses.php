@@ -330,28 +330,66 @@ trait PassesStageBLosses
                 $this->w->lines = $original;
             }
         }
-        for ($round = 0; $round < self::MAX_PAIR_ROUNDS; $round++) {
-            $asked = $pairMark ? $this->w->pairEscapes($group) : [];
-            if ($round === 0) {
-                array_push($asked, ...$caret);
+        $this->lintRounds($group, $first, $pairMark, $caret, $checkText ? $textLint : null);
+    }
+
+    /**
+     * Pair requests retain their pair-round cap. New text positions consume the document repair budget,
+     * including retries of a rejected batch, and must advance the spelling on every successful write.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param bool $pairMark
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $caret
+     * @param \MarkupCarve\Carve\Writer\Check\TextLintEscapes|null $text
+     */
+    private function lintRounds(array $group, bool $first, bool $pairMark, array $caret, ?TextLintEscapes $text): void
+    {
+        $pairs = 0;
+        while (!$this->w->exhausted()) {
+            $initial = $pairMark ? $this->w->pairEscapes($group) : [];
+            if ($initial !== [] && $pairs++ >= self::MAX_PAIR_ROUNDS) {
+                return;
             }
-            if ($checkText) {
-                $asked = $textLint->together($this->w, $first, $group, $asked);
-            }
+            array_push($initial, ...$caret);
+            $caret = [];
+            $asked = $text?->together($this->w, $first, $group, $initial, true) ?? $initial;
             if ($asked === []) {
                 return;
             }
-            $saved = $this->save();
-            $this->w->roundState()->addEscapes($asked);
-            $this->resetLines();
-            $this->w->writeGroup($group);
-            if ($this->stageBReadsBack($group, $first)) {
+            if ($this->tryLintEscapes($group, $first, $asked)) {
                 continue;
             }
-            $this->restore($saved);
-
-            return;
+            if ($text === null) {
+                return;
+            }
+            // Only the reported positions belong to this round. A later, speculative position can fail alone.
+            $exact = $text->together($this->w, $first, $group, $initial, false);
+            if (count($exact) === count($asked) || !$this->tryLintEscapes($group, $first, $exact)) {
+                return;
+            }
         }
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $asked
+     */
+    private function tryLintEscapes(array $group, bool $first, array $asked): bool
+    {
+        if ($this->w->exhausted()) {
+            return false;
+        }
+        $saved = $this->save();
+        $this->w->roundState()->addEscapes($asked);
+        $this->rewrite($group);
+        if ($this->w->lines !== $saved->lines && $this->stageBReadsBack($group, $first)) {
+            return true;
+        }
+        $this->restore($saved);
+
+        return false;
     }
 
     /**

@@ -320,10 +320,11 @@ final class TreeGroupWriter implements GroupWriter
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param string $source
      * @param array<int, true> $places Group byte offsets.
+     * @param bool $batch
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
-    public function textEscapes(WriterState $w, array $group, string $source, array $places): array
+    public function textEscapes(WriterState $w, array $group, string $source, array $places, bool $batch): array
     {
         [$tree, $escapes, $forms] = $this->document($w, $group);
         $lint = new TextLintEscapes();
@@ -336,7 +337,9 @@ final class TreeGroupWriter implements GroupWriter
         $layout = $this->layoutFor($map);
         $options = $this->groupOptions($w, $group, $forms);
         $trace = $this->writer->markedCandidate($tree, $layout, $options, $escapes, $source);
-        $places = $lint->consecutive($source, $trace['text'], $places, $trace['paths']);
+        if ($batch) {
+            $places = $lint->consecutive($source, $trace['text'], $places, $trace['paths']);
+        }
         $asked = [];
         foreach ($places as $at => $_) {
             $code = $trace['text'][$at] ?? null;

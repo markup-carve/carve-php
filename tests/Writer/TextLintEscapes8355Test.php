@@ -67,6 +67,11 @@ final class TextLintEscapes8355Test extends TestCase
             'mask' => ['*one `*`', '\*one `*`'],
             'last mark' => ['*one *two', '*one \*two'],
             'group rollback' => ['{#z} _word_', '{#z} _word_'],
+            'later tag changes punctuation' => ['<b>=<b>', '\<b>=<b>'],
+            'unrelated table spelling' => [
+                "<i>\n\n|= {k=\"a\\|b\"} x |",
+                "\\<i>\n\n|= {k=\"a\\|b\"} x |",
+            ],
             'caret rollback' => ["{#z} text\n^ cap", "{#z} text\n^ cap"],
             'successive rounds' => ['_word_ <b> ~{v}', '\_word_ \<b> \~{v}'],
             'highlight boundary' => ['{==<i>foo= bar=}', '{==\<i>foo= bar=}'],
@@ -94,6 +99,8 @@ final class TextLintEscapes8355Test extends TestCase
 
     public function testLongRunsExposeOnlyTheNextWritableMark(): void
     {
+        $this->checkSpelling('"' . str_repeat('<i>', 65) . '"', '"' . str_repeat('\<i>', 65) . '"');
+        $this->checkSpelling(trim(str_repeat('[x](u) <i> ', 65)), trim(str_repeat('[x](u) \<i> ', 65)));
         $this->checkSpelling(trim(str_repeat('<i> & ', 65)), trim(str_repeat('\<i> & ', 65)));
         $this->checkSpelling(trim(str_repeat('[x](u) *foo! ', 65)), trim(str_repeat('[x](u) \*foo! ', 65)));
         $this->checkSpelling(str_repeat('<a href="x">', 70), str_repeat('\<a href="x">', 70));
