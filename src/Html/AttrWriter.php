@@ -121,6 +121,18 @@ final class AttrWriter
     }
 
     /**
+     * C2-H-114: only a div with no attributes left after filtering and source line generation needs a carrier.
+     */
+    public function divOpen(string $attributes): string
+    {
+        if ($this->o->roundtrip && $attributes === '') {
+            $attributes = self::join([['data-carve-div', null]], $this->o->xhtml);
+        }
+
+        return '<div' . $attributes . '>';
+    }
+
+    /**
      * @param array<array{0: string, 1: string|null}> $structural Written first, in order; a null value is a presence attribute.
      * @param string|null $id Null takes the authored id; the empty string writes none.
      * @param \MarkupCarve\Carve\Attrs|null $attrs The authored attributes.
