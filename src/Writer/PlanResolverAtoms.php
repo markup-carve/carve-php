@@ -315,10 +315,18 @@ trait PlanResolverAtoms
             return -1;
         }
         $text = $this->writtenText($at, $end);
-        $block = AttributeParser::read($text, 0, strlen($text), new Attrs());
-        if ($block < 0) {
+        $bytes = AttributeParser::read($text, 0, strlen($text), new Attrs());
+        if ($bytes < 0) {
             return -1;
         }
+        if ($bytes === strlen($text)) {
+            return $end;
+        }
+        $block = $this->leaf->prefixUnits($text, $bytes);
+        if (!str_contains($text, '\\')) {
+            return $at + $block;
+        }
+        // A planned backslash occupies a written unit but has no unit of its own in the leaf.
         $unit = $at;
         for ($offset = 0; $offset < $block; $unit++) {
             $offset += ($this->escaped[$unit] ?? 0) === 0 ? 1 : 2;
