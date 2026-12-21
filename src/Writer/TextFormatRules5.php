@@ -182,7 +182,8 @@ trait TextFormatRules5
             if ($type !== NodeType::Paragraph) {
                 $starts[$start] = true;
             }
-            if (!$read->holdsInlines($type)) {
+            // The table opener protects the whole row. Cell content does not open a block on this line.
+            if ($type !== NodeType::Table && !$read->holdsInlines($type)) {
                 self::blockStarts($child, $length, $starts, $read);
             }
         }
