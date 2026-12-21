@@ -33,4 +33,10 @@ final class RepairContextTest extends TestCase
     {
         $this->assertStable("*[a]: x\n:::details\na\n:::\n\\\"", "*[a]: x\n\n::: details\na\n:::\n\n\\\"\n", 'carve.details');
     }
+
+    public function testTermWithAnAbbreviationAllowsSiblingEscapes(): void
+    {
+        $this->assertStable("*[x]: y\n\n^ a :term[x]", "*[x]: y\n\n\\^ a :term[x]\n", 'carve.term');
+        $this->assertStable("*[x]: y\n\n{x :term[x]", "*[x]: y\n\n\\{x :term[x]\n", 'carve.term');
+    }
 }
