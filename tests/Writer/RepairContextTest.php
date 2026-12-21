@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\TestCase;
+
+final class RepairContextTest extends TestCase
+{
+    private function assertStable(string $input, string $expected, ?string $extension = null): void
+    {
+        $options = $extension === null ? null : Opts::of(['extensions' => [$extension]]);
+        $result = Carve::formatWithDiagnostics($input, $options);
+        self::assertSame($expected, $result->source);
+        self::assertSame($expected, Carve::format($result->source, $options));
+        self::assertNotContains('writer-refused', $result->codes());
+    }
+
+    public function testCaptionRepairKeepsTheLeadingBlank(): void
+    {
+        $this->assertStable(" ---\n---\n# x\n^ x", "\n---\n---\n# x\n\\^ x\n");
+    }
+}

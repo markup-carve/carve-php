@@ -425,12 +425,14 @@ trait WriteLocalAndUnspelledRepair
             );
             $groupNodes = array_slice($nodes, $first, $last - $first + 1);
             $span = [$blockSpans["/children/{$first}"][0] ?? null, $blockSpans["/children/{$last}"][1] ?? null];
+            // The whole-document write already guarded line one against frontmatter and a leading BOM.
+            $w->blankFirst = !$written && $start === 1 && $bare[0] === "\n";
             $authoredLines = $this->passGroup(
                 $groupMemo,
                 $w,
                 $document,
                 $groupNodes,
-                [$first, $end - $start, !$written],
+                [$first, $end - $start, !$written && !$w->blankFirst],
                 $authored,
                 $span,
                 $recoverGroups,
