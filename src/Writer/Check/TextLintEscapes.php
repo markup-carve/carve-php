@@ -97,6 +97,23 @@ final class TextLintEscapes
     }
 
     /**
+     * @var array<int, int> Original top-level index for each surviving block.
+     */
+    private array $original = [];
+
+    /**
+     * @param array<int, array{int, int, int, int, bool}> $groups
+     */
+    public function survivingBlocks(array $groups): void
+    {
+        foreach ($groups as [$first, $last]) {
+            for ($block = $first; $block <= $last; $block++) {
+                $this->original[] = $block;
+            }
+        }
+    }
+
+    /**
      * A loss elsewhere in the retry must not undo the checked escape of an independent block. Accept
      * only backslash changes in corresponding block spans. The caller verifies the assembled document.
      */
@@ -116,7 +133,8 @@ final class TextLintEscapes
         $out = '';
         $at = 0;
         foreach ($read->children as $index => $block) {
-            if (isset($unspellable["/children/{$index}"])) {
+            $owner = $this->original[$index] ?? $index;
+            if (isset($unspellable["/children/{$owner}"])) {
                 continue;
             }
             $before = $block->pos ?? null;
@@ -241,14 +259,17 @@ final class TextLintEscapes
                 continue;
             }
             // A tag name may contain an underscore that closes a pair. Only highlights can consume the tag.
-            $word = $value[$at] === '=' ? '(?:[a-zA-Z0-9]++|</?[a-zA-Z][a-zA-Z0-9_:-]*+/?>)' : '[a-zA-Z0-9]++';
-            if (!preg_match('%\G(~~|~|_|=)' . $word . ' ++%', $value, $match, 0, $at)) {
+            $word = '[\p{L}\p{M}\p{N}]++';
+            if ($value[$at] === '=') {
+                $word = '(?:' . $word . '|</?[a-zA-Z][a-zA-Z0-9_:-]*+/?>)';
+            }
+            if (!preg_match('%\G(~~|~|_|=)' . $word . ' ++%u', $value, $match, 0, $at)) {
                 continue;
             }
             $mark = $match[1];
             $size = strlen($mark);
             $next = $at + strlen($match[0]);
-            $pattern = '%\G' . $mark . $word . ' ++%';
+            $pattern = '%\G' . $mark . $word . ' ++%u';
             while (preg_match($pattern, $value, $nextWord, 0, $next)) {
                 // C2-W-146 tests the spelling, so an equals before a tag opens only once the tag is escaped.
                 if ($mark === '=' && $value[$next + 1] === '<' && !$w->hasEscape($escape->node, $next + 1)) {

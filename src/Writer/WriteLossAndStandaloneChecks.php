@@ -81,6 +81,9 @@ trait WriteLossAndStandaloneChecks
             if ($lint->possible($written->source)) {
                 $read = $this->compare->read($written->source, $options);
                 if ($lint->needsRound($written->source, $read)) {
+                    if ($written->diagnostics !== [] && ($this->localRanges[0] ?? null) === $written->source) {
+                        $lint->survivingBlocks($this->localRanges[1] ?? []);
+                    }
                     // The verified spelling already includes C2-W-151 trimming and extension fallbacks.
                     [$candidate, $lost] = $this->passesRepair($read, $layout, $options);
                     if ($lost || $written->diagnostics !== [] || !$lint->sameSpelling($written->source, $candidate)) {

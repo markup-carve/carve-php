@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Test\Writer;
 
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
@@ -66,6 +67,11 @@ final class TextLintEscapes8355Test extends TestCase
             'the same round removes the closer' => ['_a _b end_{v}', '\_a _b end\_{v}'],
             'highlight before a failed tag' => ['=<i> <x> a= <=<b>', '\=\<i> \<x> a= <=<b>'],
             'tag contains the closer' => ['_<a_> _b c', '\_\<a_> _b c'],
+            'later tag stops a pair' => ['_a _b end_ <a> {k="<i>"}', '\_a _b end_ \<a> {k="<i>"}'],
+            'earlier emphasis survives a failed tag' => [
+                '<a> <b> {k="<i>"} *a [x](u) *b',
+                '\<a> \<b> {k="<i>"} \*a [x](u) \*b',
+            ],
             'protected title' => ['[x](/url "<u>") <b>', '[x](/url "<u>") <b>'],
             'unicode' => ['> - 🚀 <i> and </i>', '> - 🚀 \<i> and \</i>'],
             'space in tag' => ["<a\u{a0}b>", "\\<a\u{a0}b>"],
@@ -215,6 +221,28 @@ final class TextLintEscapes8355Test extends TestCase
     {
         $this->checkSpelling(str_repeat('| <i> ', 160) . '|', str_repeat('| \<i> ', 160) . '|');
         $this->checkSpelling(trim(str_repeat('<i> > ', 160)), trim(str_repeat('\<i> > ', 160)));
+    }
+
+    public function testLossPathsFollowTheSuppliedBlocks(): void
+    {
+        $lost = new Paragraph([new Text(' ')]);
+        $tag = new Paragraph([new Text('<i>')]);
+        $definition = new LinkReferenceDefinition(key: 'a b', namespace: 'link', href: '/a b');
+        $result = Carve::writeWithDiagnostics(new Document([$lost, $tag, $definition], '3.0'));
+        $this->assertSame("\\<i>\n\n[a b]: /a b\n", $result->source);
+        $this->assertSame('/children/0', $result->diagnostics[0]->path);
+        $this->assertSame('/children/2', $result->diagnostics[1]->path);
+    }
+
+    public function testLongPairRunsDoNotPreventIndependentTags(): void
+    {
+        $this->checkSpelling(
+            str_repeat('_é ', 80) . 'end_ ' . str_repeat('<a>', 80),
+            str_repeat('\_é ', 80) . 'end_ ' . str_repeat('\<a>', 80),
+        );
+        $labels = trim(str_repeat('[<i>][x] ', 160));
+        $this->assertSame($labels . "\n", Carve::format($labels));
+        $this->assertSame(str_replace('<', '\<', $labels) . "\n", Carve::write(Carve::parse($labels)));
     }
 
     public function testSuccessiveTagsAcrossInlineOwners(): void

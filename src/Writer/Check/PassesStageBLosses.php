@@ -345,30 +345,49 @@ trait PassesStageBLosses
      */
     private function lintRounds(array $group, bool $first, bool $pairMark, array $caret, ?TextLintEscapes $text): void
     {
+        $saved = $text === null ? null : $this->save();
+        if ($this->applyLintRounds($group, $first, $pairMark, $caret, $text, true) || $saved === null || $this->w->exhausted()) {
+            return;
+        }
+        // A later failure can invalidate an earlier batch. Replay the original request order up to that failure.
+        $this->restore($saved);
+        $this->applyLintRounds($group, $first, $pairMark, $caret, $text, false);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param bool $pairMark
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $caret
+     * @param \MarkupCarve\Carve\Writer\Check\TextLintEscapes|null $text
+     * @param bool $batch
+     */
+    private function applyLintRounds(
+        array $group,
+        bool $first,
+        bool $pairMark,
+        array $caret,
+        ?TextLintEscapes $text,
+        bool $batch,
+    ): bool {
         $pairs = 0;
         while (!$this->w->exhausted()) {
-            $initial = $pairMark ? $this->w->pairEscapes($group) : [];
-            if ($initial !== [] && $pairs++ >= self::MAX_PAIR_ROUNDS) {
-                return;
+            $initial = $pairMark && $pairs < self::MAX_PAIR_ROUNDS ? $this->w->pairEscapes($group) : [];
+            if ($initial !== []) {
+                $pairs++;
             }
             array_push($initial, ...$caret);
             $caret = [];
-            $asked = $text?->together($this->w, $first, $group, $initial, true) ?? $initial;
+            $asked = $text?->together($this->w, $first, $group, $initial, $batch) ?? $initial;
             if ($asked === []) {
-                return;
+                return true;
             }
-            if ($this->tryLintEscapes($group, $first, $asked)) {
-                continue;
-            }
-            if ($text === null) {
-                return;
-            }
-            // Only the reported positions belong to this round. A later, speculative position can fail alone.
-            $exact = $text->together($this->w, $first, $group, $initial, false);
-            if (count($exact) === count($asked) || !$this->tryLintEscapes($group, $first, $exact)) {
-                return;
+            if (!$this->tryLintEscapes($group, $first, $asked)) {
+                return false;
             }
         }
+
+        return true;
     }
 
     /**

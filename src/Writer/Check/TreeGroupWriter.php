@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -411,7 +412,10 @@ final class TreeGroupWriter implements GroupWriter
         if ($node->kind === NodeType::Paragraph) {
             $lint?->paragraph($path);
         }
-        if ($lint !== null && $node->kind === NodeType::Link && $node->string('key') !== null) {
+        if (
+            $lint !== null && $node->kind === NodeType::Link
+            && in_array($node->string('refForm'), [RefForm::Collapsed->value, RefForm::Shortcut->value], true)
+        ) {
             $lint->reference($path);
         }
         if ($node->kind === NodeType::Text) {
