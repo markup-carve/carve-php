@@ -159,7 +159,7 @@ trait HeadingAndCodeHtml
      */
     private function quoteView(Node $child, int $depth): array|bool
     {
-        if (!self::visible($child)) {
+        if (!self::visible($child) || $this->emptyAfterProfile($child)) {
             return false;
         }
         if ($this->profile !== null && !$this->profile->allowsBlock($child, $depth)) {

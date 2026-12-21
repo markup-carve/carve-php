@@ -175,9 +175,6 @@ final class RenderState
      */
     public array $descriptions = [];
 
-    // A document without long descriptions needs no collection in its paragraphs.
-    public bool $longDescriptions = false;
-
     // Comments require the C2-H-069 inline line check.
     public bool $comments = false;
 
@@ -331,7 +328,6 @@ final class RenderState
         $this->marks = $facts->noteMarks;
         $this->titled = $facts->titled;
         $this->taken = $facts->taken;
-        $this->longDescriptions = $facts->longDescriptions;
         $this->comments = $facts->comments;
         $this->tableGrids = $facts->tableGrids;
         foreach ($this->marks as $i) {
@@ -505,8 +501,6 @@ final class RenderState
             $this->noteMark($node, $i);
         } elseif ($type === 'heading') {
             $this->headingTarget($node);
-        } elseif ($type === 'image' && is_array($f['longDescription'] ?? null)) {
-            $this->longDescriptions = true;
         } elseif ($type === 'comment') {
             $this->comments = true;
         }

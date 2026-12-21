@@ -75,7 +75,7 @@ final class TypedHtmlRenderer
 
     private TypedTableRenderer $tables;
 
-    private TypedFigures $figures;
+    public TypedFigures $figures;
 
     private TypedTaskItems $tasks;
 
@@ -482,8 +482,8 @@ final class TypedHtmlRenderer
             return $html;
         }
         $images = array_slice($this->inline->longImages, $from);
-        if ($quote !== null && $quote->compact()) {
-            $quote->after = $this->figures->withLongDescriptions(null, $images, $depth - 1);
+        if ($quote !== null) {
+            $quote->describe($depth, fn (int $at): ?string => $this->figures->withLongDescriptions(null, $images, $at));
 
             return $html;
         }

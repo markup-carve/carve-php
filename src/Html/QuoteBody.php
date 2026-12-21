@@ -20,7 +20,9 @@ final class QuoteBody
 
     private bool $paragraph = false;
 
-    public ?string $after = null;
+    private ?string $after = null;
+
+    private ?string $inside = null;
 
     /**
      * @var (\Closure(): bool)|null
@@ -83,9 +85,20 @@ final class QuoteBody
         return true;
     }
 
-    public function compact(): bool
+    /**
+     * Render in place to preserve callback order. A sibling renderer can still fail and fall back to
+     * nothing, so keep the description separate from the paragraph when counting the emitted blocks.
+     *
+     * @param int $depth
+     * @param \Closure(int): ?string $write
+     */
+    public function describe(int $depth, Closure $write): void
     {
-        return $this->lines === [] && $this->single !== null && ($this->single)();
+        if ($this->lines === [] && $this->single !== null && ($this->single)()) {
+            $this->after = $write($depth - 1);
+        } else {
+            $this->inside = $write($depth);
+        }
     }
 
     public function append(?string $html, bool $paragraph): void
@@ -93,6 +106,10 @@ final class QuoteBody
         if ($html !== null) {
             $this->lines[] = $html;
             $this->paragraph = $paragraph;
+        }
+        if ($this->inside !== null) {
+            $this->lines[] = $this->inside;
+            $this->inside = null;
         }
     }
 

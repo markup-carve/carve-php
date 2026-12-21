@@ -13,20 +13,24 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\InlineFootnote;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\RawBlock;
+use MarkupCarve\Carve\Ast\Node\RawInline;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\EngineOptions;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Snippet\Expander;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class QuoteVisibilityTest extends TestCase
 {
@@ -189,6 +193,73 @@ final class QuoteVisibilityTest extends TestCase
             $tree = new Document([new BlockQuote([$paragraph, $extension])], extensions: [$declaration]);
             self::assertSame($expected, Carve::render($tree));
             self::assertSame($expected, Engine::renderWithDiagnostics(TypedSources::input($tree))->html);
+        }
+    }
+
+    public function testAnInnerDescriptionRemainsABlockWhenTheNextRendererFails(): void
+    {
+        $declaration = new DocumentExtensionsItem('shop.card', false, '1', []);
+        $extension = new BlockExtension([], 'shop.card', [], '1');
+        $definition = new ExtensionDefinition('shop.card', '1', renderer: fn (): never => throw new RuntimeException('failed'));
+        $options = new Options(extensions: [$definition]);
+        $paragraph = $this->describedParagraph();
+        $expected = "<blockquote>\n  " . '<p>x<img src="i" alt="x"></p>' . "\n  <p>description</p>\n</blockquote>";
+        foreach ([[$paragraph, $extension], [$extension, $paragraph]] as $children) {
+            $tree = new Document([new BlockQuote($children)], extensions: [$declaration]);
+            self::assertSame($expected, Carve::render($tree, $options));
+            self::assertSame($expected, Engine::renderWithDiagnostics(TypedSources::input($tree), $options)->html);
+        }
+    }
+
+    public function testTheOnlyDescriptionCanComeFromAFailedRenderersFallback(): void
+    {
+        $declaration = new DocumentExtensionsItem('shop.card', false, '1', []);
+        $description = new Paragraph([new Text('visible')]);
+        $image = new Image(src: 'shown', alt: 'y', longDescription: [$description]);
+        $extension = new InlineExtension([], 'shop.card', '1', fallback: [$image]);
+        $definition = new ExtensionDefinition('shop.card', '1', renderer: fn (): never => throw new RuntimeException('failed'));
+        $options = new Options(profile: RenderProfile::Article, extensions: [$definition]);
+        $quote = new BlockQuote([new Paragraph([new Text('x'), $extension])]);
+        $tree = new Document([$quote], extensions: [$declaration]);
+        $expected = '<blockquote><p>x<img src="shown" alt="y"></p></blockquote>' . "\n<p>visible</p>";
+        self::assertSame($expected, Carve::render($tree, $options));
+        self::assertSame($expected, Engine::renderWithDiagnostics(TypedSources::input($tree), $options)->html);
+    }
+
+    public function testTheFootnoteDescriptionFollowsTheImageInTheNote(): void
+    {
+        $image = new Image(src: 'i', alt: 'x', longDescription: [new Paragraph([new Text('description')])]);
+        $paragraph = new Paragraph([new Text('a '), new InlineFootnote([$image])]);
+        $doc = new Document([new BlockQuote([$paragraph])]);
+        foreach ([Carve::render($doc), Engine::renderWithDiagnostics(TypedSources::input($doc))->html] as $html) {
+            self::assertSame(1, substr_count($html, '<p>description</p>'));
+            self::assertStringContainsString("</a></p>\n      <p>description</p>\n    </li>", $html);
+        }
+    }
+
+    public function testSilentParagraphInAnExpandedFallback(): void
+    {
+        $paragraph = new Paragraph([new RawInline('latex', '')]);
+        $include = new IncludeNode('a', file: 'a', children: [$paragraph]);
+        $declaration = new DocumentExtensionsItem('shop.card', false, '1', []);
+        $extension = new BlockExtension([], 'shop.card', [$include], '1');
+        $tree = new Document([new BlockQuote([$this->describedParagraph(), $extension])], extensions: [$declaration]);
+        $options = new Options(profile: RenderProfile::Article);
+        $expected = '<blockquote><p>x<img src="i" alt="x"></p></blockquote>' . "\n<p>description</p>";
+        self::assertSame($expected, Carve::render($tree, $options));
+        self::assertSame($expected, Engine::renderWithDiagnostics(TypedSources::input($tree), $options)->html);
+    }
+
+    public function testEmptyIncludesDoNotAddDescriptionLines(): void
+    {
+        $include = new IncludeNode('a', file: 'a', children: []);
+        $expected = '<blockquote><p>x<img src="i" alt="x"></p></blockquote>';
+        foreach ([[], [new Paragraph([new Text('description')])]] as $body) {
+            $image = new Image(src: 'i', alt: 'x', longDescription: [$include, ...$body]);
+            $tree = new Document([new BlockQuote([new Paragraph([new Text('x'), $image])])]);
+            $html = $expected . ($body === [] ? '' : "\n<p>description</p>");
+            self::assertSame($html, Carve::render($tree));
+            self::assertSame($html, Engine::renderWithDiagnostics(TypedSources::input($tree))->html);
         }
     }
 }

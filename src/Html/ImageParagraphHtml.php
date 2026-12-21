@@ -232,7 +232,7 @@ trait ImageParagraphHtml
      *
      * @return string|null
      */
-    private function withLongDescriptions(?string $html, int $from, int $depth): ?string
+    public function withLongDescriptions(?string $html, int $from, int $depth): ?string
     {
         $extra = [];
         foreach (array_slice($this->state->descriptions, $from) as $blocks) {

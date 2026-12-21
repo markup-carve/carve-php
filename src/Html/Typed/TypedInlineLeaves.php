@@ -311,9 +311,6 @@ trait TypedInlineLeaves
                 : Escape::text('[^' . $node->key . ']' . AttributeText::of($this->attrsOf($node->attrs), $node->lang));
         }
         $noteId = $notes->noteIds[$number];
-        if ($node instanceof InlineFootnote) {
-            $this->collectLongImages($node->children);
-        }
         $structural = [['id', $id], ['href', '#' . $noteId], ['role', 'doc-noteref']];
         if ($this->o->roundtrip && $node instanceof FootnoteRef) {
             $structural[] = ['data-carve-footnote-label', $node->key];
@@ -455,21 +452,6 @@ trait TypedInlineLeaves
         };
 
         return $out . Escape::text(AttributeText::of($this->attrsOf($node->attrs), $node->lang));
-    }
-
-    /**
-     * The images with long descriptions inside an inline footnote, whose content the mark does not write.
-     *
-     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
-     */
-    private function collectLongImages(array $nodes): void
-    {
-        foreach ($nodes as $node) {
-            if ($node instanceof Image && $node->longDescription !== null) {
-                $this->longImages[] = $node;
-            }
-            $this->collectLongImages($node instanceof InlineFootnote ? $node->children : $this->plain->children($node));
-        }
     }
 
     /**

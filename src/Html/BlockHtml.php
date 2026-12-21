@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\TypedNodeMap;
@@ -95,7 +96,18 @@ trait BlockHtml
         if (isset($this->state->silenced[$node])) {
             return true;
         }
-        if ($this->profile === null || $node->type !== 'paragraph' || isset($node->f['caption'])) {
+        if (!$this->emptyAfterProfile($node)) {
+            return false;
+        }
+        $this->block($node, 0);
+        $this->state->silenced[$node] = true;
+
+        return true;
+    }
+
+    private function emptyAfterProfile(Node $node): bool
+    {
+        if ($this->profile === null || $node->kind !== NodeType::Paragraph || isset($node->f['caption'])) {
             return false;
         }
         $kids = $node->children ?? [];
@@ -103,17 +115,12 @@ trait BlockHtml
         foreach (InlineRenderer::dropCommentLineBreaks($kids, false, $this->profile) as $kid) {
             if ($this->inline->writesNothing($kid)) {
                 $empty = true;
-            } elseif ($kid->type !== 'comment') {
+            } elseif ($kid->kind !== NodeType::Comment) {
                 return false;
             }
         }
-        if (!$empty) {
-            return false;
-        }
-        $this->block($node, 0);
-        $this->state->silenced[$node] = true;
 
-        return true;
+        return $empty;
     }
 
     /**
@@ -174,7 +181,7 @@ trait BlockHtml
         $previous = $this->log->currentNode;
         $this->log->currentNode = $node;
         try {
-            if ($quote !== null && $this->state->longDescriptions) {
+            if ($quote !== null && $node->kind === NodeType::Paragraph) {
                 return $this->paragraphBlock($node, $depth, $quote);
             }
 
@@ -219,16 +226,13 @@ trait BlockHtml
      */
     private function paragraphBlock(Node $node, int $depth, ?QuoteBody $quote = null): ?string
     {
-        if (!$this->state->longDescriptions) {
-            return $this->paragraph($node, $depth, false);
-        }
         $from = count($this->state->descriptions);
         $html = $this->paragraph($node, $depth, false);
         if ($from === count($this->state->descriptions)) {
             return $html;
         }
-        if ($quote !== null && $quote->compact()) {
-            $quote->after = $this->withLongDescriptions(null, $from, $depth - 1);
+        if ($quote !== null) {
+            $quote->describe($depth, fn (int $at): ?string => $this->withLongDescriptions(null, $from, $at));
 
             return $html;
         }

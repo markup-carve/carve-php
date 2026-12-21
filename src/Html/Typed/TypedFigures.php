@@ -100,12 +100,8 @@ final class TypedFigures
                 continue;
             }
             $seen[spl_object_id($image)] = true;
-            foreach ($image->longDescription ?? [] as $block) {
-                $written = $block instanceof BlockContent ? $this->r->block($block, $depth) : null;
-                if ($written !== null) {
-                    $extra[] = $written;
-                }
-            }
+            $blocks = array_filter($image->longDescription ?? [], static fn (object $node): bool => $node instanceof BlockContent);
+            array_push($extra, ...$this->r->blocks($blocks, $depth));
         }
         if ($extra === []) {
             return $html;

@@ -72,9 +72,16 @@ final class NoteRenderer
         $pad = $this->r->state->pad($depth);
         $lines = [];
         if ($note->type === 'inline_footnote') {
+            $from = count($this->r->state->descriptions);
             $kids = $note->children ?? [];
             $content = self::commentsAndBreaks($kids) ? '' : $this->r->inline->leaf($kids, $depth + 2);
             $lines[] = $pad . '  <p>' . $content . $back . '</p>';
+            if ($from < count($this->r->state->descriptions)) {
+                $description = $this->r->withLongDescriptions(null, $from, $depth + 1);
+                if ($description !== null) {
+                    $lines[] = $description;
+                }
+            }
         } else {
             $lines = $this->blocks($note->children ?? [], $depth, $back);
         }
