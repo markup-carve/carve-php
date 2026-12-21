@@ -23,4 +23,9 @@ final class RepairContextTest extends TestCase
     {
         $this->assertStable(" ---\n---\n# x\n^ x", "\n---\n---\n# x\n\\^ x\n");
     }
+
+    public function testDefinitionShapedContinuationGetsItsLintEscape(): void
+    {
+        $this->assertStable(" ---\n---\n[a]: *x", "\n---\n---\n[a]: \\*x\n");
+    }
 }
