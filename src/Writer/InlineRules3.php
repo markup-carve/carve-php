@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\HardBreak;
 use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
@@ -182,6 +183,10 @@ trait InlineRules3
     private function lineEdge(array $nodes, int $at, Context $c, int $after, int $next): int
     {
         $node = $nodes[$at];
+        // A terminal hard break is always an explicit backslash, including in a bare-break block.
+        if ($this->terminalHardBreak($nodes, $at + 1, $c)) {
+            return Atom::ESCAPE_CODE;
+        }
         $space = $node instanceof NonBreakingSpace;
         if (!$space && !($after === -1 && $node instanceof ReadonlyText && str_ends_with(rtrim($node->value, " \t"), "\r"))) {
             return $after;
@@ -199,11 +204,24 @@ trait InlineRules3
             return $this->spaceAtLineEnd($following, $beyond, $c, $next) ? -1 : $after;
         }
 
+        if ($this->terminalHardBreak($nodes, $index, $c)) {
+            return Atom::ESCAPE_CODE;
+        }
         if ($beyond instanceof ReadonlyText && $beyond->value === '') {
             return Marks::LBRACE_CODE;
         }
 
         return $beyond === null ? $next : $this->first($beyond, $c);
+    }
+
+    /**
+     * @param array<int, \MarkupCarve\Carve\Ast\Node> $nodes
+     * @param int $at
+     * @param \MarkupCarve\Carve\Writer\Context $c
+     */
+    private function terminalHardBreak(array $nodes, int $at, Context $c): bool
+    {
+        return $c->bareBreaks && $at + 1 === count($nodes) && $nodes[$at] instanceof HardBreak;
     }
 
     /**

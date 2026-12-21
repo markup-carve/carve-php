@@ -225,6 +225,10 @@ trait CompareRules7
                     $this->repairOpenedLine($es[$at]->children(), $es[$at], $as[$read - 1]);
                 }
 
+                // C2-W-117. A block can change kind without moving the following blocks.
+                // Verify the rows of later tables even if the changed opener stops this block pass.
+                $this->compareAlignedTables($es, $as, $at + 1, $read);
+
                 return $this->resumeLeafLine($es[$at], $as, $read - 1);
             }
             $this->resumeEndedLeaf($es[$at], $as, $read - 1);
@@ -237,6 +241,25 @@ trait CompareRules7
         }
 
         return true;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $expected
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $parsed
+     * @param int $at
+     * @param int $read
+     */
+    private function compareAlignedTables(array $expected, array $parsed, int $at, int $read): void
+    {
+        $end = count($expected);
+        if ($end - $at !== count($parsed) - $read) {
+            return;
+        }
+        for (; $at < $end; $at++, $read++) {
+            if ($expected[$at]->kind === NodeType::Table && $parsed[$read]->kind === NodeType::Table) {
+                $this->compareBlock($expected[$at], $parsed[$read]);
+            }
+        }
     }
 
     private function blankAfterLineEnding(Node $block): bool

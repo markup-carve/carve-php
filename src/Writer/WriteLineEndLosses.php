@@ -47,29 +47,17 @@ trait WriteLineEndLosses
      */
     private function lineEndLosses(Node $tree, WriteResult $local, WriteResult $rounds): WriteResult
     {
-        $affected = [];
-        $tables = [];
         $imageWarnings = [];
+        $markerAncestors = [];
         foreach ($local->diagnostics as $entry) {
             $path = (string)$entry->path;
+            if (str_ends_with($path, '/value') && $this->emptyMarkerOwner($tree, substr($path, 0, -6)) !== null) {
+                for ($at = substr($path, 0, -6); $at !== ''; $at = substr($at, 0, (int)strrpos($at, '/'))) {
+                    $markerAncestors[$at] = true;
+                }
+            }
             if (in_array($entry->knownCode(), [DiagnosticCode::ImageAltUnknown, DiagnosticCode::ImageSrcUnknown], true)) {
                 $imageWarnings[$path] = true;
-            }
-            if (!str_ends_with($path, '/value')) {
-                continue;
-            }
-            $owner = substr($path, 0, -6);
-            if ($this->emptyMarkerOwner($tree, $owner) !== null) {
-                continue;
-            }
-            // The row comparison also detects independent sibling losses inside a pipe cell.
-            $container = $this->lineLossContainer($tree, $owner);
-            if ($container !== null) {
-                $tables[$container] = true;
-            }
-            while (($slash = strrpos($path, '/')) !== false) {
-                $affected[$path] = true;
-                $path = substr($path, 0, $slash);
             }
         }
         $merged = [];
@@ -80,7 +68,7 @@ trait WriteLineEndLosses
             if (isset($imageWarnings[$path]) && $entry->knownCode() === DiagnosticCode::FieldUnspellable) {
                 continue;
             }
-            if (!$this->affectedLineLoss($path, $affected, $tables) && !$this->insideCell($tree, $path)) {
+            if ($path === '' || isset($markerAncestors[$path])) {
                 continue;
             }
             if ($entry->knownCode() === DiagnosticCode::StructureUnspellable) {
@@ -98,23 +86,6 @@ trait WriteLineEndLosses
         }
 
         return new WriteResult($rounds->source, EntryOrder::sort($tree, $merged));
-    }
-
-    private function insideCell(Node $tree, string $path): bool
-    {
-        // A line comment can consume later siblings even when its own value needed no trimming.
-        $node = $tree;
-        foreach (array_slice(explode('/', $path), 1) as $step) {
-            $node = $this->nodeRead->step($node, $step);
-            if ($node === null) {
-                break;
-            }
-            if ($node instanceof Node && $node->type() === NodeType::CellParagraph) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private function vanishingParagraph(Node $node): bool
@@ -160,43 +131,6 @@ trait WriteLineEndLosses
         $text = $this->nodeAt($node, $first);
 
         return $text instanceof Text && $text->value === "\r";
-    }
-
-    private function lineLossContainer(Node $tree, string $owner): ?string
-    {
-        if ($this->nodeRead->is($this->nodeAt($tree, $owner), NodeType::Table)) {
-            return $owner;
-        }
-        $parent = dirname($owner, 2);
-        if ($this->nodeRead->is($this->nodeAt($tree, $parent), NodeType::CellParagraph)) {
-            return $parent;
-        }
-
-        return null;
-    }
-
-    /**
-     * @param string $path
-     * @param array<string, true> $affected
-     * @param array<string, true> $tables
-     */
-    private function affectedLineLoss(string $path, array $affected, array $tables): bool
-    {
-        if (isset($affected[$path])) {
-            return true;
-        }
-        $slash = strrpos($path, '/');
-        if ($slash !== false && !ctype_digit(substr($path, $slash + 1)) && isset($affected[substr($path, 0, $slash)])) {
-            return true;
-        }
-        while (($slash = strrpos($path, '/')) !== false) {
-            $path = substr($path, 0, $slash);
-            if (isset($tables[$path])) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
