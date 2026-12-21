@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Lint;
+
+use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Opts;
+use PHPUnit\Framework\TestCase;
+
+final class InlineExtensionViewTest extends TestCase
+{
+    public function testNamedSlotReportsTheUnresolvedReferenceOnce(): void
+    {
+        $options = Opts::of(['extensions' => ['carve.term']]);
+        $entries = Carve::lint(':term[[^x]]', $options);
+        self::assertCount(1, $entries);
+        self::assertSame('unresolved-footnote', $entries[0]->code->value);
+        self::assertSame('/children/0/children/0/slots/text/0', $entries[0]->path);
+        self::assertSame(6, $entries[0]->range->startOffset);
+        self::assertSame(10, $entries[0]->range->endOffset);
+        self::assertSame([], Carve::lint(":term[[^x]]\n\n[^x]: note", $options));
+    }
+}

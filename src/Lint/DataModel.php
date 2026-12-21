@@ -782,7 +782,7 @@ final class DataModel
         } elseif ($parentHolder === null) {
             $this->blockWalked[$item->path] = $item;
         }
-        if (Support::kids($item->node) !== []) {
+        if (Support::kids($item->node) !== [] || isset($item->node->slots)) {
             if (isset(self::INLINE_HOLDERS[$type])) {
                 // One shared array per holder type; there is one entry per path below a holder.
                 $holderOf[$type] ??= ['type' => $type, 'inline' => isset(self::INLINE_LEAVES[$type])];
