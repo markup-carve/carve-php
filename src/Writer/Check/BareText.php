@@ -24,7 +24,7 @@ final class BareText
     public array $leaves = [];
 
     /**
-     * @var list<string> The code spans of the tree, as `start:end`.
+     * @var array<int, int> End offset of each code span by its opening byte.
      */
     public array $spans = [];
 

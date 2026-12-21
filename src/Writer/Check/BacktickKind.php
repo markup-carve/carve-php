@@ -33,7 +33,7 @@ final class BacktickKind
             return;
         }
         $found = $this->bareSpans($bare);
-        if ($bare->gluedBefore === [] && array_diff($found, $bare->spans) === []) {
+        if ($bare->gluedBefore === [] && array_diff_assoc($found, $bare->spans) === []) {
             return;
         }
         // Only a span that starts in text reports the backtick kind. An opener on a node takes its own repair.
@@ -58,13 +58,12 @@ final class BacktickKind
 
     /**
      * @param \MarkupCarve\Carve\Writer\Check\BareText $bare
-     * @param list<string> $spans
+     * @param array<int, int> $spans
      */
     private function opensInText(BareText $bare, array $spans): bool
     {
-        foreach ($spans as $span) {
-            [$start] = explode(':', $span, 2);
-            if ($bare->fromText[(int)$start] === '1') {
+        foreach ($spans as $start => $end) {
+            if ($bare->fromText[$start] === '1') {
                 return true;
             }
         }
@@ -95,7 +94,7 @@ final class BacktickKind
             } elseif (isset(Position::TICK_NODES[$node->type]) && is_string($node->value)) {
                 $spelled = Inline::codeSpan($node->value);
                 $start = strlen($bare->text);
-                $bare->spans[] = $start . ':' . ($start + strlen($spelled));
+                $bare->spans[$start] = $start + strlen($spelled);
                 $bare->add($node->kind === NodeType::RawInline ? "{$spelled}\x01" : $spelled, false);
             } elseif ($node->isBreak()) {
                 $bare->add("\n", false);
@@ -109,11 +108,11 @@ final class BacktickKind
     }
 
     /**
-     * The code spans that bare text forms by its backtick runs (C2-I-015), as `start:end`.
+     * The code spans that bare text forms by its backtick runs (C2-I-015), by opening byte.
      *
      * @param \MarkupCarve\Carve\Writer\Check\BareText $bare
      *
-     * @return list<string>
+     * @return array<int, int>
      */
     private function bareSpans(BareText $bare): array
     {
@@ -151,7 +150,7 @@ final class BacktickKind
             if ($start === $end || $close < 0) {
                 continue;
             }
-            $spans[] = $start . ':' . $runs[$close][1];
+            $spans[$start] = $runs[$close][1];
             $open = $close;
         }
 

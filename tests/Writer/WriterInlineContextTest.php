@@ -109,4 +109,23 @@ final class WriterInlineContextTest extends TestCase
     {
         self::assertSame("![a\\[^]()\n", Carve::format('![a[^]()'));
     }
+
+    public function testStopAtUnmappedNoteLink7625(): void
+    {
+        $source = "^[\\][^][u][^]()]\n";
+        self::assertSame($source, Carve::format($source));
+    }
+
+    public function testSpanCaretInNote7625(): void
+    {
+        $source = "^[\\][^]{.x}]\n";
+        self::assertSame($source, Carve::format($source));
+    }
+
+    public function testResyncAtNoteLinkEnd7625(): void
+    {
+        $source = "^[\\[[^\\]](u)!*a*[^][]]\n\n[u]: u\n";
+        $expected = "^[\\[[\\^\\]](u)!*a*[^][]]\n\n[u]: u\n";
+        self::assertSame($expected, Carve::format($source));
+    }
 }

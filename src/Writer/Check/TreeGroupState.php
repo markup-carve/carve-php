@@ -170,8 +170,14 @@ final class TreeGroupState
      */
     public function placeMappedCaret(Node $node, ?Node $before): void
     {
-        if ($this->caretLeads($node, $before)) {
+        if ($node->kind === NodeType::Link && $this->caretLeads($node, $before)) {
             $this->placeEscape($node->children()[0], 0);
+        }
+        if ($node->kind !== NodeType::InlineFootnote) {
+            $children = $node->children();
+            foreach ($children as $at => $child) {
+                $this->placeMappedCaret($child, $children[$at - 1] ?? null);
+            }
         }
     }
 
