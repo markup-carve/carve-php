@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Import\ImportResult;
 use MarkupCarve\Carve\Json\AnnotationRanges;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Merge\MergeResult;
 use MarkupCarve\Carve\Option\OptionDefault;
 use MarkupCarve\Carve\Option\PhpImport;
@@ -105,6 +106,16 @@ final readonly class CarveEngine
         return $source instanceof PreparedLint
             ? Carve::lint($source)
             : Carve::lint($source, $this->options);
+    }
+
+    /**
+     * `lint()` with the number of include failures the cap held back (C2-T-024) beside the findings.
+     */
+    public function lintWithDiagnostics(PreparedLint|string $source): LintResult
+    {
+        return $source instanceof PreparedLint
+            ? Linter::lintWithDiagnostics($source)
+            : Linter::lintWithDiagnostics($source, $this->options);
     }
 
     public function prepareLint(string $source): PreparedLint

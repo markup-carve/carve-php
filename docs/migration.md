@@ -149,6 +149,20 @@ $prepared = Carve::prepareLint("See [x][].\n", $options); // lint one document r
 $again = Carve::lint($prepared);
 ```
 
+`rules` takes lint rules only. A parser code such as `include-not-found` throws `CarveOptionError`, and lint always
+reports it. A run keeps the first 100 include failures (C2-T-024). `CarveEngine::lintWithDiagnostics()` returns a
+`LintResult` with the findings in `diagnostics` and the number of failures past that cap in `suppressedDiagnostics`:
+
+```php
+use MarkupCarve\Carve\CarveEngine;
+use MarkupCarve\Carve\Option\Includes;
+use MarkupCarve\Carve\Options;
+
+$engine = new CarveEngine(new Options(includes: new Includes(static fn (): array => ['error' => 'not-found'])));
+$result = $engine->lintWithDiagnostics(str_repeat("{{ gone.crv }}\n\n", 101));
+$dropped = $result->suppressedDiagnostics; // 1
+```
+
 ### 8. Import HTML, Markdown or Djot
 
 ```php
@@ -312,7 +326,7 @@ $first = $engine->render("Text.\n");
 $second = $engine->render("More text.\n");
 ```
 
-It offers every call of `Carve` that takes options, without the options argument: `parse()`,
+Besides `lintWithDiagnostics()`, it offers every call of `Carve` that takes options, without the options argument: `parse()`,
 `parseWithDiagnostics()`, `parseWithLayout()`, `createEditorSession()`, `render()`, `renderWithDiagnostics()`,
 `renderWithDocumentTransforms()`, `renderView()`, `renderDiff()`, `write()`,
 `writeWithDiagnostics()`, `writeTo()`, `format()`, `formatWithDiagnostics()`, `lint()`, `prepareLint()`,

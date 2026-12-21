@@ -17,7 +17,6 @@ use MarkupCarve\Carve\Extension\Name;
 use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Import\HtmlAlignmentClasses;
-use MarkupCarve\Carve\Lint\RuleCatalog;
 use MarkupCarve\Carve\Option\Adapter;
 use MarkupCarve\Carve\Option\ClosureCodeBlockRenderer;
 use MarkupCarve\Carve\Option\CodeBlockRenderer;
@@ -701,7 +700,7 @@ final readonly class Options extends OptionSelection
             if (!$state instanceof RuleState) {
                 throw new CarveOptionError('rules', 'a rule is on or off');
             }
-            if (!(new RuleCatalog())->accepts((string)$name)) {
+            if (!isset(Tables::LINT_CATALOG[$name])) {
                 throw new CarveOptionError('rules', 'invalid rule ' . $name);
             }
             $out[(string)$name] = $state;

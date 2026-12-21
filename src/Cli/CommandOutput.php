@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Cli;
 
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\CarveEngine;
 use MarkupCarve\Carve\Diagnostics\Channel;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Diagnostics\Severity;
@@ -195,8 +196,9 @@ trait CommandOutput
             $source = $fixed;
         }
         $ignore = (array)($parsed['values']['ignore'] ?? []);
+        $result = (new CarveEngine((new CliOptions($lint, CliOptions::LINT))->options))->lintWithDiagnostics($source);
         $entries = array_values(array_filter(
-            Carve::lint($source, (new CliOptions($lint, CliOptions::LINT))->options),
+            $result->diagnostics,
             static fn (Diagnostic $d): bool => !in_array($d->file ?? $display, $ignore, true) && !in_array($display, $ignore, true),
         ));
         $failed = array_filter(
@@ -209,6 +211,7 @@ trait CommandOutput
             $entries,
             (bool)($parsed['values']['json'] ?? false) || (bool)($parsed['values']['llms'] ?? false),
             $fix && !($parsed['values']['write'] ?? false) ? $err : $out,
+            $result->suppressedDiagnostics,
         );
 
         return [$failed ? 1 : 0, $report];
@@ -587,10 +590,11 @@ trait CommandOutput
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $entries
      * @param bool $json
      * @param resource $out
+     * @param int $suppressed The entries a cap held back (C2-T-021).
      *
      * @return array<string, mixed>|null
      */
-    private static function report(array $entry, array $entries, bool $json, $out): ?array
+    private static function report(array $entry, array $entries, bool $json, $out, int $suppressed = 0): ?array
     {
         [$display, $source, $root] = $entry;
         $rows = [];
@@ -633,7 +637,7 @@ trait CommandOutput
 ");
         }
 
-        return $json ? ['file' => $display, 'diagnostics' => $rows, 'suppressed' => 0] : null;
+        return $json ? ['file' => $display, 'diagnostics' => $rows, 'suppressed' => $suppressed] : null;
     }
 
     /**

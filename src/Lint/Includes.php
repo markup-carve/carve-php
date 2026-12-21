@@ -14,10 +14,10 @@ use MarkupCarve\Carve\Diagnostics\IncludeSite;
 use MarkupCarve\Carve\Diagnostics\OffsetRange;
 use MarkupCarve\Carve\Diagnostics\RecordCode;
 use MarkupCarve\Carve\EngineOptions as Options;
-use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Include\Selection;
 use MarkupCarve\Carve\Json\TreeEncoder;
 use MarkupCarve\Carve\Json\TypedTree;
+use MarkupCarve\Carve\LintResult;
 use MarkupCarve\Carve\ParseResult;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 
@@ -65,16 +65,13 @@ final class Includes
      * @param mixed $includes
      * @param array<string, mixed> $options
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $own The findings of the source itself, reconciled with the expansion.
-     *
-     * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function lint(string $source, mixed $includes, array $options, array $own = []): array
+    public static function lint(string $source, mixed $includes, array $options, array $own = []): LintResult
     {
         $visit = new self($options);
         $parsed = $visit->parse($source, $includes);
         $snippets = new SnippetTree($parsed->tree);
         $losing = self::losingSnippets($snippets, $parsed->diagnostics);
-        $rules = $options['rules'] ?? [];
         $used = $snippets->usedNames();
         if ($used !== []) {
             $visit->references->useFootnotes(SnippetFootnotes::used($parsed->tree));
@@ -86,10 +83,7 @@ final class Includes
         $visit->out = [...array_filter($parsed->diagnostics, $visit->inLintedPart(...)), ...$visit->out];
         $own = array_filter($own, $visit->references->kept(...));
         // C2-N-096: a definition one file of the expansion uses is used, and one that loses to an earlier one takes no hint.
-        $kept = static function (Diagnostic $entry) use ($losing, $used, $rules): bool {
-            if (is_array($rules) && ($rules[$entry->code->value] ?? null) === 'off') {
-                return false;
-            }
+        $kept = static function (Diagnostic $entry) use ($losing, $used): bool {
             if ($entry->code->value !== 'unused-snippet') {
                 return true;
             }
@@ -98,7 +92,10 @@ final class Includes
             return !isset($losing[($entry->file ?? '') . "\0" . ($entry->range->startOffset ?? -1)]) && !isset($used[$name[1] ?? '']);
         };
 
-        return [...array_filter($own, $kept), ...array_filter($visit->out, $kept)];
+        return new LintResult(
+            [...array_filter($own, $kept), ...array_filter($visit->out, $kept)],
+            $parsed->suppressedDiagnostics,
+        );
     }
 
     /**
@@ -124,13 +121,7 @@ final class Includes
         };
         $engineOptions = ['includes' => $config] + array_intersect_key($this->options, ['extensions' => true, 'headingIds' => true]);
         $opts = Options::from($engineOptions, ['parse', 'resolve']);
-        $rules = $this->options['rules'] ?? [];
-        $parse = new TypedParse(
-            $opts,
-            keepDiagnostic: !is_array($rules) || $rules === [] ? null
-                : static fn (Diagnostic $entry): bool => !isset(Tables::INCLUDE_CAUSE_CODES[$entry->code->value])
-                    || ($rules[$entry->code->value] ?? null) !== 'off',
-        );
+        $parse = new TypedParse($opts);
 
         return $parse->parse($source, true);
     }

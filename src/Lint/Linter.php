@@ -31,6 +31,7 @@ use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\LayoutResult;
+use MarkupCarve\Carve\LintResult;
 use MarkupCarve\Carve\Option\LintRule;
 use MarkupCarve\Carve\Option\Platform;
 use MarkupCarve\Carve\Option\RuleState;
@@ -136,11 +137,20 @@ final class Linter
      * @param \MarkupCarve\Carve\PreparedLint|string $source
      * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
      *
-     * @throws \MarkupCarve\Carve\CarveOptionError
-     *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
     public static function lint(PreparedLint|string $source, TypedOptions|array $options = []): array
+    {
+        return self::lintWithDiagnostics($source, $options)->diagnostics;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\PreparedLint|string $source
+     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
+     */
+    public static function lintWithDiagnostics(PreparedLint|string $source, TypedOptions|array $options = []): LintResult
     {
         if ($options instanceof TypedOptions) {
             (new OptionsConverter($options))->assertFor(['parse', 'resolve', 'lint']);
@@ -156,20 +166,25 @@ final class Linter
             $source = $source->source;
         }
         self::validate($options);
-        $parseDiagnostics = [];
-        $own = self::lintSource($source, $options, $parseDiagnostics, $prepared);
+        $parse = null;
+        $own = self::lintSource($source, $options, $parse, $prepared);
         // A second parse is needed only when an include opener can exist.
         if (!isset($options['includes']) || !str_contains($source, '{{ ')) {
             if (isset($options['includes'])) {
                 Includes::validate($options['includes']);
             }
 
-            return (new EntryOrder())->sort(array_merge($own, $parseDiagnostics));
+            return new LintResult(
+                (new EntryOrder())->sort(array_merge($own, $parse->diagnostics ?? [])),
+                $parse->suppressedDiagnostics ?? 0,
+            );
         }
         $rest = $options;
         unset($rest['includes']);
 
-        return (new EntryOrder())->sort(Includes::lint($source, $options['includes'], $rest, $own));
+        $expanded = Includes::lint($source, $options['includes'], $rest, $own);
+
+        return new LintResult((new EntryOrder())->sort($expanded->diagnostics), $expanded->suppressedDiagnostics);
     }
 
     public static function prepare(string $source, TypedOptions $typedOptions): PreparedLint
@@ -190,14 +205,10 @@ final class Linter
     {
         $parseOptions = array_intersect_key($options, ['extensions' => true, 'headingIds' => true]);
 
-        $rules = $options['rules'] ?? [];
-
         return new TypedParse(
             Options::from($parseOptions, ['parse', 'resolve']),
             claimPositions: true,
             slotCopies: SlotCopies::Resolved,
-            keepDiagnostic: !is_array($rules) || $rules === [] ? null
-                : static fn (Diagnostic $entry): bool => ($rules[$entry->code->value] ?? null) !== 'off',
         );
     }
 
@@ -225,7 +236,7 @@ final class Linter
     /**
      * @param string $source
      * @param array<string, mixed> $options Without `includes`.
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $parseDiagnostics Set to the diagnostics of the parse.
+     * @param \MarkupCarve\Carve\LintResult|null $parse Set to the entries of the parse and the count its cap held back.
      * @param \MarkupCarve\Carve\LayoutResult|null $prepared
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
@@ -233,14 +244,14 @@ final class Linter
     public static function lintSource(
         string $source,
         array $options,
-        array &$parseDiagnostics = [],
+        ?LintResult &$parse = null,
         ?LayoutResult $prepared = null,
     ): array {
         // A lint run builds no cycles, so the collector would only rescan the growing tree.
         $gc = gc_enabled();
         gc_disable();
         try {
-            return self::lintRun($source, $options, $parseDiagnostics, $prepared);
+            return self::lintRun($source, $options, $parse, $prepared);
         } finally {
             if ($gc) {
                 gc_enable();
@@ -269,23 +280,25 @@ final class Linter
     }
 
     /**
+     * @param-out \MarkupCarve\Carve\LintResult $parse
+     *
      * @param string $source
      * @param array<string, mixed> $options
-     * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $parseDiagnostics
+     * @param \MarkupCarve\Carve\LintResult|null $parse
      * @param \MarkupCarve\Carve\LayoutResult|null $prepared
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    private static function lintRun(string $source, array $options, array &$parseDiagnostics, ?LayoutResult $prepared): array
+    private static function lintRun(string $source, array $options, ?LintResult &$parse, ?LayoutResult $prepared): array
     {
         // The entries are read as arrays: decoding them into layout nodes only to serialize them again costs a parse
         // about a tenth of its time (carve-php#7243).
         $parsed = $prepared ?? self::typedParse($options)->withLayoutEntries($source);
         // A refused extension transform is a render loss, not a lint finding (carve-js lints the same way).
-        $parseDiagnostics = array_values(array_filter(
+        $parse = new LintResult(array_values(array_filter(
             $parsed->diagnostics,
             static fn (Diagnostic $d): bool => $d->channel !== Channel::RenderLoss,
-        ));
+        )), $parsed->suppressedDiagnostics);
         $document = $parsed->tree;
         $options['upgrade'] = ($options['upgrade'] ?? false) === true || self::declaresBelow02($document);
         $layoutNodes = $parsed instanceof LayoutEntries ? $parsed->record['nodes'] : (new LayoutDecoder())->entries($parsed->layout);

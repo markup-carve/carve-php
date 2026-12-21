@@ -25,6 +25,7 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Test\Support\FuzzGenerator;
 use MarkupCarve\Carve\Test\Support\FuzzProperties;
 
@@ -411,7 +412,7 @@ function scale(array $opts): int
         'html' => static fn (string $s) => Engine::toHtml($s),
         'json' => static fn (string $s) => Engine::render(Engine::decodeTree(Engine::toJson($s))),
         'fmt' => static fn (string $s) => Engine::format($s),
-        'lint' => static fn (string $s) => Engine::lint($s),
+        'lint' => static fn (string $s) => Linter::lint($s),
         'markdown' => static fn (string $s) => Engine::writeTo('markdown', Engine::parse($s)),
         'import-html' => static fn (string $s) => Engine::importHtml(Engine::toHtml($s)),
         'import-md' => static fn (string $s) => Engine::importDocument($s, ['from' => 'markdown']),
