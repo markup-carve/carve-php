@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
-use MarkupCarve\Carve\Layout\Layout;
-
 /**
  * C2-B-223. Each fragment of a continued cell is a separate pair scan. Only the outer ends touch siblings.
  *
@@ -14,17 +12,14 @@ use MarkupCarve\Carve\Layout\Layout;
 final class CellPairFragments
 {
     /**
-     * @var array<string, list<int>>
+     * @var array<string, array<int>>
      */
-    private array $points = [];
+    private readonly array $points;
 
-    public function __construct(Layout $layout)
+    public function __construct(State $state)
     {
-        foreach ($layout->nodes as $node) {
-            foreach ($node->wraps ?? [] as $wrap) {
-                $this->points[$wrap->path][] = $wrap->offset;
-            }
-        }
+        // C2-L-035. Only the points accepted by the table writer split the group's pair scans.
+        $this->points = $state->wrapPoints;
     }
 
     /**

@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
  */
 final class RepairTrace
 {
+    public ?CellPairFragments $fragments = null;
+
     /**
      * @var array<int, int> Each punctuation character as `owner()` reads it: its text node and offset in one integer.
      */
@@ -67,6 +69,13 @@ final class RepairTrace
         private string $marker = '',
         private bool $punctuation = true,
     ) {
+    }
+
+    public function recordFragments(State $state): void
+    {
+        if ($state->wrapPoints !== []) {
+            $this->fragments = new CellPairFragments($state);
+        }
     }
 
     /**

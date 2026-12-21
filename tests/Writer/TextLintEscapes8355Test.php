@@ -11,6 +11,8 @@ use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Extension\FencedRender;
+use MarkupCarve\Carve\Layout\LayoutNode;
+use MarkupCarve\Carve\Layout\LayoutWrap;
 use MarkupCarve\Carve\Test\Support\Opts;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -63,6 +65,7 @@ final class TextLintEscapes8355Test extends TestCase
             ],
             'the same round removes the closer' => ['_a _b end_{v}', '\_a _b end\_{v}'],
             'highlight before a failed tag' => ['=<i> <x> a= <=<b>', '\=\<i> \<x> a= <=<b>'],
+            'tag contains the closer' => ['_<a_> _b c', '\_\<a_> _b c'],
             'protected title' => ['[x](/url "<u>") <b>', '[x](/url "<u>") <b>'],
             'unicode' => ['> - 🚀 <i> and </i>', '> - 🚀 \<i> and \</i>'],
             'space in tag' => ["<a\u{a0}b>", "\\<a\u{a0}b>"],
@@ -191,6 +194,27 @@ final class TextLintEscapes8355Test extends TestCase
             $this->assertSame($expected, Carve::format($input));
             $this->assertSame($expected, Carve::format($expected));
         }
+    }
+
+    public function testRejectedWrapDoesNotSplitThePair(): void
+    {
+        $parsed = Carve::parseWithLayout("| _x |\n+ y_ |\n| <i> |\n");
+        $nodes = $parsed->layout->nodes;
+        foreach ($nodes as $i => $node) {
+            $wrap = $node->wraps[0] ?? null;
+            if ($wrap !== null) {
+                $nodes[$i] = new LayoutNode($node->path, wraps: [new LayoutWrap(2, $wrap->path, $wrap->offset)]);
+            }
+        }
+        $out = Carve::write($parsed->tree, null, $parsed->layout->withNodes($nodes));
+        $this->assertSame("| \\_x y_ |\n+ |\n| \\<i> |\n", $out);
+        $this->assertSame($out, Carve::format($out));
+    }
+
+    public function testSuccessiveTagsInSeparateCells(): void
+    {
+        $this->checkSpelling(str_repeat('| <i> ', 160) . '|', str_repeat('| \<i> ', 160) . '|');
+        $this->checkSpelling(trim(str_repeat('<i> > ', 160)), trim(str_repeat('\<i> > ', 160)));
     }
 
     public function testSuccessiveTagsAcrossInlineOwners(): void

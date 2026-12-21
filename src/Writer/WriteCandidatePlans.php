@@ -115,6 +115,7 @@ trait WriteCandidatePlans
      *     nodes: array<int, array{string, string, int, int}>,
      *     ranges: array<string, array{int, int}>,
      *     compactNodes?: string,
+     *     fragments?: \MarkupCarve\Carve\Writer\CellPairFragments,
      *     nodeTypes?: list<string>
      * }
      */
@@ -131,7 +132,12 @@ trait WriteCandidatePlans
         $trace = new RepairTrace($escapes, true, $marker, false);
         $result = $this->writeInternal($tree, $layout, $options, $trace);
 
-        return RepairAlignment::onto($trace->decode($result->source), $bare);
+        $candidate = RepairAlignment::onto($trace->decode($result->source), $bare);
+        if ($trace->fragments !== null) {
+            $candidate['fragments'] = $trace->fragments;
+        }
+
+        return $candidate;
     }
 
     /**

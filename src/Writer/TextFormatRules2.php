@@ -12,7 +12,6 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
-use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Lint\PairRanges;
 
 /**
@@ -363,13 +362,12 @@ trait TextFormatRules2
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, array<int, true>> $escapes
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param \MarkupCarve\Carve\Writer\CellPairFragments|null $fragments
      *
      * @return array<string, array<int, true>>
      */
-    public static function treePairOpeners(Node $tree, array $escapes, ?Layout $layout = null): array
+    public static function treePairOpeners(Node $tree, array $escapes, ?CellPairFragments $fragments = null): array
     {
-        $fragments = $layout !== null ? new CellPairFragments($layout) : null;
         $read = new NodeRead();
         $asked = [];
         $pending = [['', $tree]];

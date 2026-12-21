@@ -6,7 +6,6 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\BlockContent;
-use MarkupCarve\Carve\Ast\InlineNode;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -14,6 +13,7 @@ use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\CellPairFragments;
 use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\PlanSession;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
@@ -298,16 +298,10 @@ final class TreeGroupWriter implements GroupWriter
         foreach ($group as $at => $node) {
             self::noteTexts($node, "/children/{$at}", $texts);
         }
-        $layout = null;
-        if ($this->layout !== null && count($w->lines) > 1 && str_contains(implode("\n", $w->lines), '|')) {
-            $map = [];
-            foreach ($group as $at => $node) {
-                $map[$w->groupFirst + $at] = $at;
-            }
-            $layout = $this->layoutFor($map);
-        }
         $found = [];
-        foreach (Text::treePairOpeners($tree, $escapes, $layout) as $path => $offsets) {
+        $points = $w->groupCandidate['fragments'] ?? null;
+        $fragments = $points instanceof CellPairFragments ? $points : null;
+        foreach (Text::treePairOpeners($tree, $escapes, $fragments) as $path => $offsets) {
             $text = $texts[$path] ?? null;
             if ($text === null) {
                 continue;
@@ -417,11 +411,8 @@ final class TreeGroupWriter implements GroupWriter
         if ($node->kind === NodeType::Paragraph) {
             $lint?->paragraph($path);
         }
-        if (
-            $lint !== null && $node->kind !== NodeType::Text && $node->readonly() instanceof InlineNode
-            && ($node->kind !== NodeType::Link || $node->string('key') === null)
-        ) {
-            $lint->inlineOwner($path);
+        if ($lint !== null && $node->kind === NodeType::Link && $node->string('key') !== null) {
+            $lint->reference($path);
         }
         if ($node->kind === NodeType::Text) {
             $texts[$path] = $node;

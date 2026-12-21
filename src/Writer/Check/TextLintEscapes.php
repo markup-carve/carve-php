@@ -23,20 +23,25 @@ final class TextLintEscapes
     private array $paragraphs = [];
 
     /**
-     * @var array<string, string> Inline spans and direct link labels share an owner. Reference keys stay separate.
+     * @var array<string, true> A reference label may also determine a key, so its marks are not independent.
      */
-    private array $owners = [];
+    private array $references = [];
 
-    public function inlineOwner(string $path): void
+    public function reference(string $path): void
     {
-        $this->owners[$path . '/children'] = $this->tagOwner($path);
+        $this->references[$path] = true;
     }
 
-    private function tagOwner(string $path): string
+    private function inReference(string $path): bool
     {
-        $parent = dirname($path);
+        while ($this->references !== [] && $path !== '/' && $path !== '.') {
+            if (isset($this->references[$path])) {
+                return true;
+            }
+            $path = dirname($path);
+        }
 
-        return $this->owners[$parent] ?? $parent;
+        return false;
     }
 
     public function __construct(private readonly bool $alignTables = false)
@@ -229,13 +234,14 @@ final class TextLintEscapes
      */
     private function sharedClosers(WriterState $w, array $asked): array
     {
-        $word = '(?:[a-zA-Z0-9]++|</?[a-zA-Z][a-zA-Z0-9_:-]*+/?>)';
         foreach ($asked as $escape) {
             $value = $escape->node->value ?? '';
             $at = $escape->at;
             if ($at > 0 && $value[$at - 1] !== ' ') {
                 continue;
             }
+            // A tag name may contain an underscore that closes a pair. Only highlights can consume the tag.
+            $word = $value[$at] === '=' ? '(?:[a-zA-Z0-9]++|</?[a-zA-Z][a-zA-Z0-9_:-]*+/?>)' : '[a-zA-Z0-9]++';
             if (!preg_match('%\G(~~|~|_|=)' . $word . ' ++%', $value, $match, 0, $at)) {
                 continue;
             }
@@ -320,11 +326,10 @@ final class TextLintEscapes
     {
         $places = [];
         $owner = $text[$at] >> 32;
-        $parent = $this->tagOwner($paths[$owner]);
-        $tag = '%\G</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:[^\S\n][^<>\n]*+)?/?>[^<>\n{]*+'
-            . '(?:\{[a-zA-Z0-9_.:#-]++\}[^<>\n{]*+)*+%u';
+        $tag = '%\G</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:[^\S\n][^<>\n]*+)?/?>'
+            . '(?:[^<{\n]++|\{[^<>{}\n]*+\})*+%u';
         for ($next = $at; preg_match($tag, $source, $match, 0, $next) === 1; $next += strlen($match[0])) {
-            if (!isset($text[$next]) || $this->tagOwner($paths[$text[$next] >> 32]) !== $parent) {
+            if (!isset($text[$next]) || $this->inReference($paths[$text[$next] >> 32])) {
                 break;
             }
             $places[$next] = true;
