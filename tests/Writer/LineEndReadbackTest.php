@@ -76,4 +76,18 @@ final class LineEndReadbackTest extends TestCase
         $this->assertSame('/children/0', $result->diagnostics[0]->path);
         $this->assertSame(['field-unspellable'], Carve::formatWithDiagnostics($input . "\r")->codes());
     }
+
+    public function testEscapedSpaceBecomesTerminal(): void
+    {
+        foreach (["\\ \r", "\\ \r\r\n"] as $source) {
+            $result = Carve::formatWithDiagnostics($source);
+            $this->assertSame("\u{00A0}\n", $result->source);
+            $this->assertSame(['structure-unspellable', 'field-unspellable'], $result->codes());
+            $this->assertSame(
+                ['/children/0/children/0', '/children/0/children/1/value'],
+                array_column($result->diagnostics, 'path'),
+            );
+        }
+        $this->assertSame("a\\ \rb\n", Carve::format("a\\ \rb"));
+    }
 }

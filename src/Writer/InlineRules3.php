@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Code;
 use MarkupCarve\Carve\Ast\Node\Comment;
+use MarkupCarve\Carve\Ast\Node\NonBreakingSpace;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -146,6 +147,9 @@ trait InlineRules3
         ) {
             $after = Marks::LBRACE_CODE;
         }
+        if ($node instanceof NonBreakingSpace && $this->spaceAtLineEnd($following, $nodes[$at + 2] ?? null, $c, $next)) {
+            $after = -1;
+        }
         $retry = $type === NodeType::Text && isset(self::PAIRED[$followingType->value ?? ''])
             && str_ends_with($this->read->value($node), Marks::LBRACE);
         $snapshot = null;
@@ -165,6 +169,17 @@ trait InlineRules3
         $redo = $snapshot === null ? null : [strlen($out), strlen($part), $snapshot];
 
         return $part;
+    }
+
+    /**
+     * C2-W-016, C2-W-022: if LF consumes the only character after a space escape, the space
+     * is already at the line boundary. A closing pipe or inline delimiter keeps the CR inside.
+     */
+    private function spaceAtLineEnd(?Node $following, ?Node $beyond, Context $c, int $next): bool
+    {
+        return !$c->inCell && $following instanceof ReadonlyText && $following->value === "\r"
+            && $following->attrs === null && $following->lang === null
+            && ($beyond instanceof SoftBreak || ($beyond === null && ($next === -1 || $next === 10)));
     }
 
     /**
