@@ -91,25 +91,19 @@ final class NodeRulesB
         if ($line === null || $range === null) {
             return;
         }
-        if (self::commentHidesLabelClose($line->text, $range[0] - $line->start)) {
-            $c->report('comment-in-reference-label', $range[0], $range[1], $path);
-        }
-    }
-
-    /**
-     * C2-I-076 and C2-I-077 require an unescaped closer in the comment itself.
-     */
-    private static function commentHidesLabelClose(string $line, int $comment): bool
-    {
+        // C2-I-076 and C2-I-077 require an unescaped closer in the comment itself.
+        $comment = $range[0] - $line->start;
         $at = $comment;
-        while (($at = strpos($line, ']', $at)) !== false) {
-            if (!self::escaped($line, $at)) {
-                return self::inReferenceLabel($line, $comment);
+        while (($at = strpos($line->text, ']', $at)) !== false) {
+            if (!self::escaped($line->text, $at)) {
+                if (self::inReferenceLabel($line->text, $comment)) {
+                    $c->report('comment-in-reference-label', $range[0], $range[1], $path);
+                }
+
+                return;
             }
             $at++;
         }
-
-        return false;
     }
 
     /**
