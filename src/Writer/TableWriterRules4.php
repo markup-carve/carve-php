@@ -243,16 +243,26 @@ trait TableWriterRules4
     private function protectedRowEnds(string $path, string $separator): array
     {
         $entry = $this->w->entry($path);
-        $source = $this->w->authoredLayout?->bytes();
+        $source = $this->w->authoredBytes();
         if ($source === null || $entry?->startOffset === null || $entry->endOffset === null) {
             return [];
         }
         $table = substr($source, $entry->startOffset, $entry->endOffset - $entry->startOffset);
-        if (!str_contains($table, "\r\"") || !preg_match('/`{3,}[^\n]*\n/', $table, $open, PREG_OFFSET_CAPTURE)) {
+        if (!str_contains($table, "\r\"") || !preg_match('/^([ \t>]*+)`{3,}[^\n]*\n/m', $table, $open, PREG_OFFSET_CAPTURE)) {
             return [];
         }
         $body = str_replace("\r\n", "\n", substr($table, $open[0][1] + strlen($open[0][0])));
+        // A quote at the start of a field must be seen at the start of the field even inside a container.
+        $prefix = $open[1][0];
         $lines = explode("\n", $body);
+        if ($prefix !== '') {
+            foreach ($lines as $index => $line) {
+                if (str_starts_with($line, $prefix)) {
+                    $lines[$index] = substr($line, strlen($prefix));
+                }
+            }
+            $body = implode("\n", $lines);
+        }
         $line = 0;
         $ends = [];
         foreach ((new TypedDelimitedRecords($body, $separator))->rows() as $row => $fields) {

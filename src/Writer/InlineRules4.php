@@ -393,7 +393,7 @@ trait InlineRules4
         // A pipe cell has a closing space and pipe after its last inline unit.
         if ($next === 10 || ($next === -1 && !$inCell)) {
             $this->w->lose($path, 'text', 'value');
-            if ($out === "\r" && $before instanceof NonBreakingSpace) {
+            if (!$inCell && $out === "\r" && $before instanceof NonBreakingSpace) {
                 return '';
             }
         }

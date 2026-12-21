@@ -55,8 +55,10 @@ trait WriteLineEndLosses
             if ($this->emptyMarkerOwner($tree, $owner) !== null) {
                 continue;
             }
-            if ($this->nodeRead->is($this->nodeAt($tree, $owner), NodeType::Table)) {
-                $tables[$owner] = true;
+            // The row comparison also detects independent sibling losses inside a pipe cell.
+            $container = $this->lineLossContainer($tree, $owner);
+            if ($container !== null) {
+                $tables[$container] = true;
             }
             while (($slash = strrpos($path, '/')) !== false) {
                 $affected[$path] = true;
@@ -86,6 +88,19 @@ trait WriteLineEndLosses
         }
 
         return new WriteResult($rounds->source, EntryOrder::sort($tree, $merged));
+    }
+
+    private function lineLossContainer(Node $tree, string $owner): ?string
+    {
+        if ($this->nodeRead->is($this->nodeAt($tree, $owner), NodeType::Table)) {
+            return $owner;
+        }
+        $parent = dirname($owner, 2);
+        if ($this->nodeRead->is($this->nodeAt($tree, $parent), NodeType::CellParagraph)) {
+            return $parent;
+        }
+
+        return null;
     }
 
     /**
