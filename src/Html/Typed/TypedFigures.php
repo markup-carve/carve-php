@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Caption;
@@ -16,11 +17,13 @@ use MarkupCarve\Carve\Ast\Node\FigureGroup;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\IncludeNode;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\LineOptions;
+use MarkupCarve\Carve\Html\QuoteBody;
 
 /**
  * Figures, captions, block images and long descriptions from readonly nodes (C2-H-062 to C2-H-065, C2-H-080).
@@ -31,6 +34,54 @@ final class TypedFigures
 {
     public function __construct(private TypedHtmlRenderer $r, private TypedInlineRenderer $inline, private AttrWriter $aw)
     {
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $visible
+     * @param int $depth
+     * @param string $open
+     */
+    public function quoteBody(array $visible, int $depth, string $open): string
+    {
+        $body = new QuoteBody($this->r->pad($depth));
+
+        return $body->render($open, $depth, $visible, $this->writeQuoteChild(...), $this->quoteView(...));
+    }
+
+    private function writeQuoteChild(QuoteBody $body, BlockContent $child, int $depth): void
+    {
+        if ($this->r->degrade?->degrades($child) === true) {
+            $body->degraded($this->r->degrade->paragraphs($child));
+
+            return;
+        }
+        $paragraph = $this->r->leadParagraph($child);
+        $body->append($this->r->block($child, $depth, $paragraph ? $body : null), $paragraph);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Ast\BlockContent $child
+     * @param int $depth
+     *
+     * @return array<\MarkupCarve\Carve\Ast\BlockContent>|bool
+     */
+    private function quoteView(BlockContent $child, int $depth): array|bool
+    {
+        if (!$this->r->visible($child)) {
+            return false;
+        }
+        if ($this->r->degrade?->degrades($child) === true) {
+            return $this->r->degrade->hasText($child);
+        }
+        if ($child instanceof RawBlock) {
+            return $child->format === 'html';
+        }
+        if (!$child instanceof BlockExtension || $this->r->extensions()->view->renderer($child) !== null) {
+            return true;
+        }
+
+        return $this->aw->hasWrapper($this->inline->attrsOf($child->attrs), $child->lang, $child->dir?->value)
+            ? true : $this->r->expanded($child->fallback);
     }
 
     /**
@@ -50,12 +101,8 @@ final class TypedFigures
                 continue;
             }
             $seen[spl_object_id($image)] = true;
-            foreach ($image->longDescription ?? [] as $block) {
-                $written = $block instanceof BlockContent ? $this->r->block($block, $depth) : null;
-                if ($written !== null) {
-                    $extra[] = $written;
-                }
-            }
+            $blocks = array_filter($image->longDescription ?? [], static fn (Node $node): bool => $node instanceof BlockContent);
+            array_push($extra, ...$this->r->blocks($blocks, $depth));
         }
         if ($extra === []) {
             return $html;

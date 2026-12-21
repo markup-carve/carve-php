@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Resolve\Walk;
 
 /**
  * HTML rendering methods for the mutable tree.
@@ -133,25 +135,46 @@ trait HeadingAndCodeHtml
     {
         $open = '<blockquote' . $this->attrs($node) . '>';
         $visible = $this->visibleOf(iterator_to_array($this->documentBlocks($node->children ?? []), false));
-        if (
-            count($visible) === 1 && self::paragraphLike($visible[0]) && !self::hasFigureCaption($visible[0])
-            && $this->allowed($visible[0], $depth + 1)
-            && !$this->bareImage($visible[0])
-        ) {
-            $p = $this->paragraph($visible[0], 0, false);
-            if ($p !== null) {
-                return $this->state->pad($depth) . $open . $p . '</blockquote>';
-            }
-        }
-        $texts = count($visible) === 1 ? $this->degradedLead($visible, $depth + 1) : null;
-        if ($texts !== null && count($texts[0]) === 1) {
-            return $this->state->pad($depth) . $open . '<p>' . $texts[0][0] . '</p></blockquote>';
-        }
-        if ($texts !== null) {
-            return $this->container($open, '</blockquote>', self::paragraphLines($texts[0], $depth + 1), $depth);
-        }
+        $body = new QuoteBody($this->state->pad($depth));
 
-        return $this->container($open, '</blockquote>', $this->blocks($node->children ?? [], $depth + 1), $depth);
+        return $body->render($open, $depth, $visible, $this->writeQuoteChild(...), $this->quoteView(...));
+    }
+
+    private function writeQuoteChild(QuoteBody $body, Node $child, int $depth): void
+    {
+        if ($this->profile !== null && !$this->profile->allowsBlock($child, $depth)) {
+            $body->degraded($this->profile->degradedParagraphs($child));
+
+            return;
+        }
+        $paragraph = self::paragraphLike($child) && !self::hasFigureCaption($child) && !$this->bareImage($child);
+        $body->append($this->block($child, $depth, $paragraph ? $body : null), $paragraph);
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Node $child
+     * @param int $depth
+     *
+     * @return list<\MarkupCarve\Carve\Node>|bool
+     */
+    private function quoteView(Node $child, int $depth): array|bool
+    {
+        if (!self::visible($child) || $this->emptyAfterProfile($child)) {
+            return false;
+        }
+        if ($this->profile !== null && !$this->profile->allowsBlock($child, $depth)) {
+            return $this->profile->hasDegradedText($child);
+        }
+        if ($child->kind === NodeType::RawBlock) {
+            return ($child->f['format'] ?? '') === 'html';
+        }
+        if ($child->kind !== NodeType::BlockExtension || isset($this->o->rendered[Walk::key($child)])) {
+            return true;
+        }
+        $lang = $child->f['lang'] ?? null;
+
+        return $this->aw->hasWrapper($child->attrs(), is_string($lang) ? $lang : null, AttrWriter::dirOf($child))
+            ? true : iterator_to_array($this->documentBlocks($child->fallbackNodes()), false);
     }
 
     /**

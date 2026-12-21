@@ -237,9 +237,16 @@ final class TypedExtensionRenderer implements HostServices
      */
     private function blocks(array $nodes, int $depth = 0): string
     {
-        $blocks = $this->r->blocks(array_values(array_filter($nodes, static fn (object $n): bool => $n instanceof BlockContent)), $depth);
+        $outer = $this->inline->longImages;
+        $this->inline->longImages = [];
+        try {
+            $content = array_filter($nodes, static fn (BlockContent|InlineContent|TypedNode $node): bool => $node instanceof BlockContent);
+            $blocks = $this->r->blocks(array_values($content), $depth);
 
-        return implode("\n", $depth === 0 ? $blocks : array_filter($blocks, static fn (string $block): bool => $block !== ''));
+            return implode("\n", $depth === 0 ? $blocks : array_filter($blocks, static fn (string $block): bool => $block !== ''));
+        } finally {
+            $this->inline->longImages = $outer;
+        }
     }
 
     /**

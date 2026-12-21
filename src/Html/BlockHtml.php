@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Html;
 
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\CarveOptionError;
 use MarkupCarve\Carve\Json\TypedNodeMap;
@@ -95,7 +96,18 @@ trait BlockHtml
         if (isset($this->state->silenced[$node])) {
             return true;
         }
-        if ($this->profile === null || $node->type !== 'paragraph' || isset($node->f['caption'])) {
+        if (!$this->emptyAfterProfile($node)) {
+            return false;
+        }
+        $this->block($node, 0);
+        $this->state->silenced[$node] = true;
+
+        return true;
+    }
+
+    private function emptyAfterProfile(Node $node): bool
+    {
+        if ($this->profile === null || $node->kind !== NodeType::Paragraph || isset($node->f['caption'])) {
             return false;
         }
         $kids = $node->children ?? [];
@@ -103,17 +115,12 @@ trait BlockHtml
         foreach (InlineRenderer::dropCommentLineBreaks($kids, false, $this->profile) as $kid) {
             if ($this->inline->writesNothing($kid)) {
                 $empty = true;
-            } elseif ($kid->type !== 'comment') {
+            } elseif ($kid->kind !== NodeType::Comment) {
                 return false;
             }
         }
-        if (!$empty) {
-            return false;
-        }
-        $this->block($node, 0);
-        $this->state->silenced[$node] = true;
 
-        return true;
+        return $empty;
     }
 
     /**
@@ -165,14 +172,19 @@ trait BlockHtml
     /**
      * @param \MarkupCarve\Carve\Node $node
      * @param int $depth
+     * @param \MarkupCarve\Carve\Html\QuoteBody|null $quote
      *
      * @return string|null Null when the block renders nothing.
      */
-    public function block(Node $node, int $depth): ?string
+    public function block(Node $node, int $depth, ?QuoteBody $quote = null): ?string
     {
         $previous = $this->log->currentNode;
         $this->log->currentNode = $node;
         try {
+            if ($quote !== null && $node->kind === NodeType::Paragraph) {
+                return $this->paragraphBlock($node, $depth, $quote);
+            }
+
             return $this->blockContent($node, $depth);
         } finally {
             $this->log->currentNode = $previous;
@@ -208,14 +220,24 @@ trait BlockHtml
     /**
      * @param \MarkupCarve\Carve\Node $node
      * @param int $depth
+     * @param \MarkupCarve\Carve\Html\QuoteBody|null $quote
      *
      * @return string|null
      */
-    private function paragraphBlock(Node $node, int $depth): ?string
+    private function paragraphBlock(Node $node, int $depth, ?QuoteBody $quote = null): ?string
     {
+        $from = count($this->state->descriptions);
         $html = $this->paragraph($node, $depth, false);
+        if ($from === count($this->state->descriptions)) {
+            return $html;
+        }
+        if ($quote !== null) {
+            $quote->describe($depth, fn (int $at): ?string => $this->withLongDescriptions(null, $from, $at));
 
-        return $this->state->longDescriptions ? $this->withLongDescriptions($html, $node, $depth) : $html;
+            return $html;
+        }
+
+        return $this->withLongDescriptions($html, $from, $depth);
     }
 
     /**

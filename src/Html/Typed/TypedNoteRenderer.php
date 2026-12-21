@@ -90,8 +90,16 @@ final class TypedNoteRenderer
         $back = $this->backlinks($notes->backlinks[$number] ?? []);
         $pad = $this->r->pad($depth);
         if ($note instanceof InlineFootnote) {
+            $from = count($this->inline->longImages);
             $content = $this->commentsAndBreaks($note->children) ? '' : $this->inline->inlines($note->children);
             $lines = [$pad . '  <p>' . $content . $back . '</p>'];
+            if ($from < count($this->inline->longImages)) {
+                $images = $this->inline->takeLongImages($from);
+                $description = $this->r->figures->withLongDescriptions(null, $images, $depth + 1);
+                if ($description !== null) {
+                    $lines[] = $description;
+                }
+            }
         } else {
             $lines = $this->noteBlocks($note->children, $depth, $back);
         }

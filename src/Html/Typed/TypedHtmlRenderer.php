@@ -47,6 +47,7 @@ use MarkupCarve\Carve\Extension\ClaimScan;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\HeadingShift;
+use MarkupCarve\Carve\Html\QuoteBody;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Option\Adapter;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -74,7 +75,7 @@ final class TypedHtmlRenderer
 
     private TypedTableRenderer $tables;
 
-    private TypedFigures $figures;
+    public TypedFigures $figures;
 
     private TypedTaskItems $tasks;
 
@@ -411,20 +412,20 @@ final class TypedHtmlRenderer
         return $out;
     }
 
-    public function block(BlockContent $node, int $depth): ?string
+    public function block(BlockContent $node, int $depth, ?QuoteBody $quote = null): ?string
     {
         if (!$this->log->tracking) {
-            return $this->blockContent($node, $depth);
+            return $this->blockContent($node, $depth, $quote);
         }
         $previous = $this->log->currentTyped;
         $this->log->currentTyped = $node instanceof TypedNode ? $node : null;
-        $html = $this->blockContent($node, $depth);
+        $html = $this->blockContent($node, $depth, $quote);
         $this->log->currentTyped = $previous;
 
         return $html;
     }
 
-    private function blockContent(BlockContent $node, int $depth): ?string
+    private function blockContent(BlockContent $node, int $depth, ?QuoteBody $quote): ?string
     {
         if ($this->degrade !== null && $this->inline->profile?->degrades($node) === true) {
             return $this->degrade->block($node, $depth);
@@ -432,7 +433,7 @@ final class TypedHtmlRenderer
 
         return match (true) {
             $node instanceof Paragraph => $node->caption === null
-                ? $this->paragraphBlock($node, $depth) : $this->figures->captioned($node, $depth),
+                ? $this->paragraphBlock($node, $depth, $quote) : $this->figures->captioned($node, $depth),
             $node instanceof Heading => $this->heading($node, $depth, false),
             $node instanceof ListNode => $this->list($node, $depth),
             $node instanceof CodeBlock => $node->caption === null
@@ -472,13 +473,22 @@ final class TypedHtmlRenderer
     /**
      * A paragraph at its place among blocks, followed by the long descriptions of the images it wrote (C2-H-080).
      */
-    public function paragraphBlock(Paragraph $node, int $depth): ?string
+    public function paragraphBlock(Paragraph $node, int $depth, ?QuoteBody $quote = null): ?string
     {
         $from = count($this->inline->longImages);
         $html = $this->paragraph($node, $depth, false);
 
-        return count($this->inline->longImages) === $from
-            ? $html : $this->figures->withLongDescriptions($html, array_slice($this->inline->longImages, $from), $depth);
+        if (count($this->inline->longImages) === $from) {
+            return $html;
+        }
+        $images = $this->inline->takeLongImages($from);
+        if ($quote !== null) {
+            $quote->describe($depth, fn (int $at): ?string => $this->figures->withLongDescriptions(null, $images, $at));
+
+            return $html;
+        }
+
+        return $this->figures->withLongDescriptions($html, $images, $depth);
     }
 
     /**
@@ -620,19 +630,8 @@ final class TypedHtmlRenderer
     {
         $open = '<blockquote' . $this->attrs($node->attrs, $node->lang, $node->dir, line: $this->line($node->pos)) . '>';
         $visible = $this->visibleOf($this->expanded($node->children));
-        // C2-N-077: a degraded include is reported as degraded, not as an unresolved directive.
-        $degraded = count($visible) === 1 && $this->degrade?->degrades($visible[0]) === true;
-        if (count($visible) === 1 && !($degraded && $visible[0] instanceof IncludeNode) && $this->leadParagraph($visible[0])) {
-            $p = $this->lead($visible[0], 0, false);
-            if ($p !== null) {
-                return $this->pad($depth) . $open . $p . '</blockquote>';
-            }
-        }
-        if ($degraded) {
-            return $this->degrade->quote($open, $visible[0], $depth);
-        }
 
-        return $this->container($open, '</blockquote>', $this->blocks($node->children, $depth + 1), $depth);
+        return $this->figures->quoteBody($visible, $depth, $open);
     }
 
     /**

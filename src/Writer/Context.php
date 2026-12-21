@@ -354,6 +354,11 @@ final class Context
     public int $here = -1;
 
     /**
+     * The next sibling can supply a smart run even inside a mark, where there is no flat offset.
+     */
+    public string $nextSmart = '';
+
+    /**
      * @var array<int, bool> Whether each character of the text being escaped took a backslash, so far.
      */
     public array $escapedAt = [];

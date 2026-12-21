@@ -35,6 +35,14 @@ final class RenderState
      */
     private array $pads = [];
 
+    public function recordDescription(Node $node): void
+    {
+        $long = $node->f['longDescription'] ?? null;
+        if (is_array($long)) {
+            $this->descriptions[] = PlainText::nodes($long);
+        }
+    }
+
     /**
      * C2-X-048: the next generated id `<prefix>-<n>` whose ids with each of `$suffixes` no id in use takes.
      *
@@ -160,8 +168,12 @@ final class RenderState
 
     public ?Node $placingDirective = null;
 
-    // Images with long descriptions need a paragraph search.
-    public bool $longDescriptions = false;
+    /**
+     * Descriptions of images actually written by the inline renderer, in document order.
+     *
+     * @var list<array<\MarkupCarve\Carve\Node>>
+     */
+    public array $descriptions = [];
 
     // Comments require the C2-H-069 inline line check.
     public bool $comments = false;
@@ -316,7 +328,6 @@ final class RenderState
         $this->marks = $facts->noteMarks;
         $this->titled = $facts->titled;
         $this->taken = $facts->taken;
-        $this->longDescriptions = $facts->longDescriptions;
         $this->comments = $facts->comments;
         $this->tableGrids = $facts->tableGrids;
         foreach ($this->marks as $i) {
@@ -490,8 +501,6 @@ final class RenderState
             $this->noteMark($node, $i);
         } elseif ($type === 'heading') {
             $this->headingTarget($node);
-        } elseif ($type === 'image' && is_array($f['longDescription'] ?? null)) {
-            $this->longDescriptions = true;
         } elseif ($type === 'comment') {
             $this->comments = true;
         }

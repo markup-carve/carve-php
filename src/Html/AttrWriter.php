@@ -121,6 +121,19 @@ final class AttrWriter
     }
 
     /**
+     * C2-X-052: measure the emitted wrapper without reporting its attribute losses twice.
+     */
+    public function hasWrapper(?Attrs $attrs, ?string $lang, ?string $dir): bool
+    {
+        if ($attrs === null && $lang === null && $dir === null) {
+            return false;
+        }
+        $probe = new self($this->o, new RenderLog());
+
+        return $probe->build([], null, $attrs, $lang, dir: $dir) !== '';
+    }
+
+    /**
      * C2-H-114: only a div with no attributes left after filtering and source line generation needs a carrier.
      */
     public function divOpen(string $attributes): string

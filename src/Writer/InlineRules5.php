@@ -65,12 +65,7 @@ trait InlineRules5
         if (!$c->inCell && str_contains($value, "\n")) {
             $this->w->lose($c->textPath, 'text', 'value');
         }
-        // C2-W-022: no space or tab of text stands at the end of a line.
-        if ($next === 10 && !$c->bareBreaks) {
-            $value = rtrim($value, " \t");
-        } elseif ($next === -1 && !$c->openEnd) {
-            $value = rtrim($value, " \t");
-        }
+        $value = $this->trimLineEnd($value, $c, $next);
         $prefix = ($before !== null || $c->last === Atom::CLOSE_CODE) && !isset($c->markTexts[$c->textPath])
             ? $this->textPrefixAfter($value, $c, $nodes, $at) : '';
 
@@ -81,6 +76,8 @@ trait InlineRules5
         }
         $this->textPrefix = strlen($prefix);
         $this->textValue = $value;
+        $following = $nodes[$at + 1] ?? null;
+        $c->nextSmart = $following instanceof SmartPunctuation ? $following->source : '';
 
         $label = $this->w->labelEscapes[$c->textPath] ?? [];
         if ($this->w->planMode) {
@@ -100,7 +97,21 @@ trait InlineRules5
             $this->w->labelProbe[$c->textPath] = LeafExtension::escapedOffsets($value, $written);
         }
 
+        $c->nextSmart = '';
+
         return $prefix . $written;
+    }
+
+    /**
+     * C2-W-022: no space or tab of text stands at the end of a line.
+     */
+    private function trimLineEnd(string $value, Context $c, int $next): string
+    {
+        if (($next === 10 && !$c->bareBreaks) || ($next === -1 && !$c->openEnd)) {
+            return rtrim($value, " \t");
+        }
+
+        return $value;
     }
 
     /**
@@ -143,7 +154,7 @@ trait InlineRules5
         }
         $prefix .= $this->smartClosingAngle($value, $c, $before instanceof SmartPunctuation ? $before : null);
         // C2-W-094: a parenthesis glued behind a closing bracket would read as a link tail, unless that bracket ends a
-        // full or collapsed reference, a footnote reference or an inline footnote with no bracket inside, which take no
+        // full or collapsed reference, a footnote reference or an inline footnote with no unmatched opener, which take no
         // tail (C2-I-066, C2-I-072).
         if ($c->last === Atom::CLOSE_CODE && str_starts_with($value, Atom::TAIL) && $this->tailCanFollow($before) && self::tailCloses($c)) {
             $prefix .= '\\(';
@@ -177,7 +188,7 @@ trait InlineRules5
     /**
      * Whether a link tail can follow the closing bracket that ends the written form of `$before`.
      */
-    private function tailCanFollow(mixed $before): bool
+    private function tailCanFollow(?Node $before): bool
     {
         if (!$before instanceof Node) {
             return true;
@@ -186,11 +197,23 @@ trait InlineRules5
         return match ($this->read->kind($before)) {
             // C2-I-066: the bracket of an inline extension is no link text, so no tail follows it.
             NodeType::FootnoteRef, NodeType::InlineExtension => false,
-            // Bare, a bracket inside the note pairs with its closer, and the tail makes a link of that pair.
-            NodeType::InlineFootnote => $this->read->textHolds($before, Atom::OPEN),
+            NodeType::InlineFootnote => $this->noteTakesTail($before),
             NodeType::Link, NodeType::Image => !$this->read->has($before, 'key') || $this->read->string($before, 'refForm') === 'shortcut',
             default => true,
         };
+    }
+
+    /**
+     * C2-I-089, C2-W-094: only an unmatched text opener can take the note's closer and form a link with the tail.
+     */
+    private function noteTakesTail(Node $note): bool
+    {
+        $open = $nested = $paired = [];
+        $deepest = 0;
+        $walk = ['followed' => [], 'last' => null];
+        $this->pairWalk($this->read->childList($note), '', $open, $nested, $paired, [], false, $deepest, $walk);
+
+        return $open !== [];
     }
 
     /**

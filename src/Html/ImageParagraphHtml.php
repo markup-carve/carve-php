@@ -8,7 +8,6 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Option\SoftBreak;
-use MarkupCarve\Carve\Resolve\PlainText;
 use MarkupCarve\Carve\Snippet\Expander as SnippetExpander;
 
 /**
@@ -228,27 +227,20 @@ trait ImageParagraphHtml
      * C2-H-080: the `longDescription` blocks of the images in a block follow the block.
      *
      * @param string|null $html
-     * @param \MarkupCarve\Carve\Node $block
+     * @param int $from
      * @param int $depth
      *
      * @return string|null
      */
-    private function withLongDescriptions(?string $html, Node $block, int $depth): ?string
+    public function withLongDescriptions(?string $html, int $from, int $depth): ?string
     {
-        if (!$this->state->longDescriptions) {
-            return $html;
-        }
         $extra = [];
-        $stack = array_reverse($block->children ?? []);
-        while ($stack !== []) {
-            $node = array_pop($stack);
-            $long = $node->f['longDescription'] ?? null;
-            if ($node->type === 'image' && is_array($long)) {
-                $extra = array_merge($extra, $this->blocks(PlainText::nodes($long), $depth));
-            }
-            foreach (array_reverse($node->children ?? []) as $kid) {
-                $stack[] = $kid;
-            }
+        $pending = array_slice($this->state->descriptions, $from);
+        for ($remaining = count($pending); $remaining > 0; --$remaining) {
+            array_pop($this->state->descriptions);
+        }
+        foreach ($pending as $blocks) {
+            array_push($extra, ...$this->blocks($blocks, $depth));
         }
         if ($extra === []) {
             return $html;

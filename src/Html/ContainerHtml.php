@@ -319,11 +319,17 @@ trait ContainerHtml
      */
     private function hostBlocks(array $nodes, int $depth = 0): string
     {
-        if ($depth === 0) {
-            return implode("\n", $this->blocks($nodes, 0));
-        }
+        $outer = $this->state->descriptions;
+        $this->state->descriptions = [];
+        try {
+            if ($depth === 0) {
+                return implode("\n", $this->blocks($nodes, 0));
+            }
 
-        return implode("\n", array_filter($this->blocks($nodes, $depth), static fn (string $block): bool => $block !== ''));
+            return implode("\n", array_filter($this->blocks($nodes, $depth), static fn (string $block): bool => $block !== ''));
+        } finally {
+            $this->state->descriptions = $outer;
+        }
     }
 
     /**
