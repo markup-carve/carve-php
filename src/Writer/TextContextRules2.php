@@ -68,7 +68,7 @@ trait TextContextRules2
             Atom::OPEN => $this->bracket($value, $i, $c),
             Marks::LBRACE => $this->braceOrUse($value, $i, $c, $after, $this->markEscaped($value, $i, $c, $next)),
             // C2-W-097: a backslash before ASCII punctuation, a space or a line end.
-            Atom::ESCAPE => $after === -1 || $after === 10 || $after === 32 || ($after >= 0 && $after < 0x80 && Text::isPunct(chr($after))),
+            Atom::ESCAPE => RepairTrace::doubled($value, $i, $next, $c->inCell),
             Atom::CLOSE => $c->inBracket,
             // C2-W-098
             Shape::PIPE => $c->inCell,

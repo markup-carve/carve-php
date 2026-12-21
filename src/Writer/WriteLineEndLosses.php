@@ -48,8 +48,12 @@ trait WriteLineEndLosses
     {
         $affected = [];
         $tables = [];
+        $imageWarnings = [];
         foreach ($local->diagnostics as $entry) {
             $path = (string)$entry->path;
+            if (in_array($entry->code->value, ['image-alt-unknown', 'image-src-unknown'], true)) {
+                $imageWarnings[$path] = true;
+            }
             if (!str_ends_with($path, '/value')) {
                 continue;
             }
@@ -67,23 +71,26 @@ trait WriteLineEndLosses
                 $path = substr($path, 0, $slash);
             }
         }
-        $entries = [];
+        $merged = [];
         $lost = [];
         foreach ($rounds->diagnostics as $entry) {
             $path = (string)$entry->path;
-            // A disappearing block can shift a surviving sibling onto a different comparison path.
+            // C2-W-011 gives an unknown image field its own code instead of a generic field loss.
+            if (isset($imageWarnings[$path]) && $entry->code->value === 'field-unspellable') {
+                continue;
+            }
             if (!$this->affectedLineLoss($path, $affected, $tables)) {
                 continue;
             }
             if ($entry->code->value === 'structure-unspellable') {
                 $lost[$path] = true;
             }
-            $entries[$path] = $entry;
+            $merged[] = $entry;
         }
-        $merged = array_values($entries);
+        // Distinct warnings may share a path. The final uniqueLosses() removes exact duplicates.
         foreach ($local->diagnostics as $entry) {
             $path = (string)$entry->path;
-            if (isset($entries[$path]) || !$this->independentLineLoss($tree, $path, $lost)) {
+            if (!$this->independentLineLoss($tree, $path, $lost)) {
                 continue;
             }
             $merged[] = $entry;
@@ -184,7 +191,7 @@ trait WriteLineEndLosses
         if (str_ends_with($path, '/value')) {
             // The local line check can assign a provisional value loss to the enclosing table or figure.
             $node = $this->nodeAt($tree, substr($path, 0, -6));
-            if ($node === null || !property_exists($node, 'value')) {
+            if ($this->nodeRead->string($node, 'value') === null) {
                 return false;
             }
         }

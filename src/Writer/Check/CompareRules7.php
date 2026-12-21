@@ -201,8 +201,9 @@ trait CompareRules7
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param bool $absorbed
+     * @param int $skipped
      */
-    private function compareInOrder(array $es, array $as, bool $absorbed): bool
+    private function compareInOrder(array $es, array $as, bool $absorbed, int &$skipped): bool
     {
         $read = 0;
         $esCount = count($es);
@@ -211,6 +212,7 @@ trait CompareRules7
             // C2-W-016. A CR-only paragraph reads as a blank line. The next sibling owns the next read block.
             if ($esCount - $at > $asCount - $read && $this->blankAfterLineEnding($es[$at])) {
                 $this->missingBlock($es[$at]);
+                $skipped++;
 
                 continue;
             }
@@ -277,10 +279,12 @@ trait CompareRules7
     public function compareBlocks(array $es, array $as, Node $owner, bool $absorbed = false): void
     {
         $before = $this->c->changes();
-        if (!$this->compareInOrder($es, $as, $absorbed)) {
+        $skipped = 0;
+        if (!$this->compareInOrder($es, $as, $absorbed, $skipped)) {
             return;
         }
-        if (count($es) === count($as) || $this->c->changes() > $before) {
+        $matched = count($as) + $skipped;
+        if (count($es) === $matched || $this->c->changes() > $before) {
             return;
         }
         // What a lost block was written as has its own count of blocks.
@@ -289,11 +293,11 @@ trait CompareRules7
                 return;
             }
         }
-        if ($absorbed && count($es) < count($as)) {
+        if ($absorbed && count($es) < $matched) {
             return;
         }
         // A line of a line block that reads as its closer ends the block (C2-B-123).
-        $missing = $es[count($as)] ?? null;
+        $missing = $es[$matched] ?? null;
         // The blocks below differ in number, so a line of one of them may have opened a block (C2-W-092).
         $this->c->misaligned = true;
         if ($owner->kind === NodeType::LineBlock && $missing !== null) {

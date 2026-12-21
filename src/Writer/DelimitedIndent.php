@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Block\LineShapes;
+use MarkupCarve\Carve\Block\Markers;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Utf8;
 
@@ -26,18 +27,16 @@ final readonly class DelimitedIndent
         $from = $lf === false ? (str_starts_with($source, "\u{FEFF}") ? 3 : 0) : $lf + 1;
         $quotes = $column = $after = 0;
         for ($i = $from; $i < $opener; $i++) {
-            // Definition labels can contain quote markers. Use the same character width as the reader.
-            if ($source[$i] === '[') {
-                $definition = LineShapes::footnoteDef($source, $i, $opener + 1);
-                if ($definition !== null) {
-                    while ($i < $definition['content']) {
-                        $column++;
-                        $i += Utf8::unitLength($source, $i);
-                    }
-                    $i--;
-
-                    continue;
+            // The marker grammar owns its labels, attributes and task box, including embedded quote bytes.
+            $end = $this->markerEnd($source, $i, $opener + 1);
+            if ($end > $i) {
+                while ($i < $end) {
+                    $column++;
+                    $i += Utf8::unitLength($source, $i);
                 }
+                $i--;
+
+                continue;
             }
             $column += $source[$i] === "\t" ? Tables::TAB_STOP - $column % Tables::TAB_STOP : 1;
             if ($source[$i] === '>') {
@@ -48,6 +47,18 @@ final readonly class DelimitedIndent
         $this->quotes = $quotes;
         // The quote marker consumes its following space. Additional indent is relative to that base.
         $this->indent = max(0, $column - $after - ($quotes === 0 ? 0 : 1));
+    }
+
+    private function markerEnd(string $source, int $at, int $end): int
+    {
+        if ($source[$at] === '[') {
+            return LineShapes::footnoteDef($source, $at, $end)['content'] ?? $at;
+        }
+        if (Markers::quickReject($source, $at, $end)) {
+            return $at;
+        }
+
+        return Markers::read($source, $at, $end)?->content ?? $at;
     }
 
     public function strip(string $line): string
