@@ -17,7 +17,7 @@ final class InlineExtensionViewTest extends TestCase
         self::assertCount(1, $entries);
         self::assertSame('unresolved-footnote', $entries[0]->code->value);
         self::assertSame('/children/0/children/0/slots/text/0', $entries[0]->path);
-        self::assertSame(6, $entries[0]->range->startOffset);
+        self::assertSame(6, $entries[0]->range?->startOffset);
         self::assertSame(10, $entries[0]->range->endOffset);
         self::assertSame([], Carve::lint(":term[[^x]]\n\n[^x]: note", $options));
     }
@@ -28,7 +28,15 @@ final class InlineExtensionViewTest extends TestCase
         self::assertCount(1, $entries);
         self::assertSame('unattached-inline-attribute', $entries[0]->code->value);
         self::assertSame('/children/0/children/0', $entries[0]->path);
-        self::assertSame(6, $entries[0]->range->startOffset);
+        self::assertSame(6, $entries[0]->range?->startOffset);
         self::assertSame(9, $entries[0]->range->endOffset);
+    }
+
+    public function testTextRunEndsBeforeTheFallbackStarts(): void
+    {
+        $options = Opts::of(['extensions' => ['carve.spoiler']]);
+        foreach ([' ', "\t"] as $space) {
+            self::assertSame([], Carve::lint(":spoiler[x[k]{$space}]\n\n[k]: /xxx\n", $options));
+        }
     }
 }

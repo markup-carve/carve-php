@@ -563,19 +563,11 @@ final class DataModel
                 $this->walkInline($item, $parentHolder, $holderOf);
             }
         }
-        $this->emitTextRuns($runs);
+        (new TextRunEmitter($this->context))->emit($runs, $this->mightUseInline, $this->onInline);
         unset($runs, $openRuns, $childCounts, $item, $node);
         $this->holderByPath = [];
 
         return [$rows, $pipeTables, $fragments, $seenIds];
-    }
-
-    /**
-     * @phpstan-param list<\MarkupCarve\Carve\Lint\TextRunRecord> $runs
-     */
-    private function emitTextRuns(array $runs): void
-    {
-        (new TextRunEmitter($this->context))->emit($runs, $this->mightUseInline, $this->onInline);
     }
 
     /**
@@ -702,6 +694,10 @@ final class DataModel
         $parentType = $c->nodeTypes[$item->parent] ?? 'document';
         if ($titled || isset(self::INLINE_PARENTS[$parentType])) {
             $key = $item->parent;
+            // The first child of a new slot or fallback starts its own run under the same parent.
+            if ($item->index !== 0 && str_ends_with($item->path, '/0')) {
+                unset($openRuns[$key], $pendingRuns[$key]);
+            }
             $open = $openRuns[$key] ?? null;
             $pending = $pendingRuns[$key] ?? null;
             if ($item->startLine > 0) {

@@ -25,6 +25,7 @@ final class RepeatedIncludeFindingTest extends TestCase
         self::assertSame('include-not-found', $entries[0]->code->value);
         self::assertSame('a', $entries[0]->file);
         self::assertSame('/children/0/children/0', $entries[0]->path);
-        self::assertSame(0, $entries[0]->includedBy[0]->range->startOffset);
+        $first = $entries[0]->includedBy[0] ?? null;
+        self::assertSame(0, $first?->range?->startOffset);
     }
 }

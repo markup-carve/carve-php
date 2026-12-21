@@ -13,6 +13,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\Frontmatter;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Table;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\TableColumn;
@@ -538,6 +539,20 @@ final class Linter
                 $slots = $node->slots ?? null;
                 foreach ($slots instanceof NodeSlots ? $slots->items : [] as $name => $value) {
                     self::collect($value, $path . '/slots/' . $name, $out);
+                }
+
+                continue;
+            }
+            if ($node instanceof InlineExtension && $suffix === '/fallback') {
+                // C2-X-032. A shared node represents one source occurrence in both views.
+                $represented = [];
+                foreach ($out as [$child]) {
+                    $represented[spl_object_id($child)] = true;
+                }
+                foreach ($node->fallback ?? [] as $index => $child) {
+                    if ($child instanceof AstNode && !isset($represented[spl_object_id($child)])) {
+                        $out[] = [$child, $path . $suffix . '/' . $index];
+                    }
                 }
 
                 continue;
