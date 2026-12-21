@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
@@ -118,7 +119,7 @@ final class ExtensionSource
         $source = is_array($node['source'] ?? null) ? $node['source'] : [];
         $form = self::str($source, 'form');
         $keys = $state === null ? [] : $state->labels;
-        $probe = self::withDefinitions($text, $keys) . self::abbreviationsOf($text, $state === null ? [] : $state->abbreviations);
+        $probe = self::withDefinitions($text, $keys, $state) . self::abbreviationsOf($text, $state === null ? [] : $state->abbreviations);
         $state?->chargeRepair($path, 'extension-core', $probe);
         $core = self::parse($probe, [], $state);
         $claimed = $form === 'inline' ? self::onlyInline($core) : self::only($core);
@@ -174,7 +175,9 @@ final class ExtensionSource
     {
         $children = is_array($node['children'] ?? null) ? $node['children'] : [];
         if ($title === '' || self::isPlainTitle($title)) {
-            return Writer::writeBlocks($children, ['linkKeys' => $keys]) === $body;
+            $core = ['type' => NodeType::Div, 'children' => $children];
+
+            return self::divParts(Writer::writeBlocks([$core], ['linkKeys' => $keys]))[1] === $body;
         }
         $core = ['type' => NodeType::Div, 'title' => $node['title'] ?? [], 'children' => $children];
 
@@ -261,15 +264,16 @@ final class ExtensionSource
      *
      * @param string $text
      * @param array<string, true> $keys
+     * @param \MarkupCarve\Carve\Writer\State|null $state
      *
      * @return string
      */
-    private static function withDefinitions(string $text, array $keys): string
+    private static function withDefinitions(string $text, array $keys, ?State $state): string
     {
         if ($keys === [] || !str_contains($text, Atom::OPEN)) {
             return $text;
         }
-        preg_match_all('/\[([^\]]+)\]/', $text, $matches);
+        preg_match_all('/\[([^\[\]]+)\]/', $text, $matches);
         $possible = [];
         foreach ($matches[1] as $label) {
             $possible[Chars::fold($label)] = true;
@@ -281,7 +285,9 @@ final class ExtensionSource
         }
         $text .= "\n";
         foreach (array_keys($needed) as $key) {
-            $text .= "\n[" . $key . "]: /\n";
+            $definition = $state?->extensionDefinitions[$key] ?? null;
+            $text .= $definition === null ? "\n[" . $key . "]: /\n"
+                : "\n" . Writer::writeWithDiagnostics(new Document([$definition]))->source;
         }
 
         return $text;

@@ -182,6 +182,11 @@ final class State
     public array $labels = [];
 
     /**
+     * @var array<string, \MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition>
+     */
+    public array $extensionDefinitions = [];
+
+    /**
      * @var array<string, true> Paths of fences written without their closer (C2-W-123).
      */
     public array $openFences = [];
