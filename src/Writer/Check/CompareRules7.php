@@ -252,13 +252,15 @@ trait CompareRules7
     private function compareAlignedTables(array $expected, array $parsed, int $at, int $read): void
     {
         $end = count($expected);
-        if ($end - $at !== count($parsed) - $read) {
-            return;
-        }
-        for (; $at < $end; $at++, $read++) {
+        $available = count($parsed);
+        for (; $at < $end && $read < $available; $at++) {
+            if ($end - $at > $available - $read && $this->blankAfterLineEnding($expected[$at])) {
+                continue;
+            }
             if ($expected[$at]->kind === NodeType::Table && $parsed[$read]->kind === NodeType::Table) {
                 $this->compareBlock($expected[$at], $parsed[$read]);
             }
+            $read++;
         }
     }
 

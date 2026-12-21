@@ -216,7 +216,7 @@ trait TableWriterRules4
                 $quote = strpbrk($value, $separator . "\"\n") !== false || ($value === '' && count($cells) === 1 && $r === $last);
                 if (!$quote && $index === count($cells) - 1 && str_ends_with($value, "\r")) {
                     $protected ??= $this->protectedRowEnds($path);
-                    $quote = isset($protected[$r]) && str_ends_with($protected[$r], '"' . $value . '"');
+                    $quote = ($protected[$r] ?? null) === $value;
                 }
                 $out[] = $quote ? '"' . str_replace('"', '""', $value) . '"' : $value;
             }

@@ -184,7 +184,7 @@ trait InlineRules3
     {
         $node = $nodes[$at];
         // A terminal hard break is always an explicit backslash, including in a bare-break block.
-        if ($this->terminalHardBreak($nodes, $at + 1, $c)) {
+        if ($next === -1 && $this->terminalHardBreak($nodes, $at + 1, $c)) {
             return Atom::ESCAPE_CODE;
         }
         $space = $node instanceof NonBreakingSpace;
@@ -204,7 +204,7 @@ trait InlineRules3
             return $this->spaceAtLineEnd($following, $beyond, $c, $next) ? -1 : $after;
         }
 
-        if ($this->terminalHardBreak($nodes, $index, $c)) {
+        if ($next === -1 && $this->terminalHardBreak($nodes, $index, $c)) {
             return Atom::ESCAPE_CODE;
         }
         if ($beyond instanceof ReadonlyText && $beyond->value === '') {

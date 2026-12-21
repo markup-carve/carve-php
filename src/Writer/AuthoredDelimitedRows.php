@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node\Table;
-use MarkupCarve\Carve\Utf8;
 
 /**
  * C2-W-088. Index the source once for the call, using the reader's record boundaries.
@@ -52,11 +51,13 @@ final class AuthoredDelimitedRows
         $record = 0;
         foreach ($shape->groups($table) as [, $rows]) {
             foreach ($rows as $row) {
+                $last = '';
                 foreach ($read->childList($row) as $cell) {
-                    $line += substr_count($shape->plainCell($cell) ?? '', "\n");
+                    $last = $shape->plainCell($cell) ?? '';
+                    $line += substr_count($last, "\n");
                 }
                 if (isset($lines[$line]) && str_ends_with($lines[$line], "\r\"")) {
-                    $this->ends[$pos->startOffset][$record] = Utf8::repairIfNeeded($lines[$line]);
+                    $this->ends[$pos->startOffset][$record] = $last;
                 }
                 $line++;
                 $record++;
