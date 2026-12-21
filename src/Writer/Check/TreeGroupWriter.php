@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use LogicException;
 use MarkupCarve\Carve\Ast\BlockContent;
+use MarkupCarve\Carve\Ast\Enum\RefForm;
 use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
@@ -73,6 +74,7 @@ final class TreeGroupWriter implements GroupWriter
             $this->writer = new WriteSession($w->text, $w->compare);
         }
         $w->groupCandidate = null;
+        $w->groupFragments = null;
         $w->groupBare = null;
         $w->treeGroupState()->loseWritten($group);
         $w->treeGroupState()->escapeBacktickKinds($group);
@@ -97,6 +99,7 @@ final class TreeGroupWriter implements GroupWriter
             $glued = $this->writer->text->group->take();
         }
         $w->groupCandidate = $candidate;
+        $w->groupFragments = $candidate['fragments'] ?? null;
         $glued = $this->rememberGlue($key, $glued, $options);
         if ($glued !== []) {
             $w->treeGroupState()->glue($group, $glued);
@@ -298,7 +301,7 @@ final class TreeGroupWriter implements GroupWriter
             self::noteTexts($node, "/children/{$at}", $texts);
         }
         $found = [];
-        foreach (Text::treePairOpeners($tree, $escapes) as $path => $offsets) {
+        foreach (Text::treePairOpeners($tree, $escapes, $w->groupFragments) as $path => $offsets) {
             $text = $texts[$path] ?? null;
             if ($text === null) {
                 continue;
@@ -311,6 +314,50 @@ final class TreeGroupWriter implements GroupWriter
         }
 
         return $found;
+    }
+
+    /**
+     * Map only punctuation written by bareText. In particular a span closer before attributes has no text entry.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param string $source
+     * @param array<int, true> $places Group byte offsets.
+     * @param string|null $visible The lint projection when independent findings can be batched.
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    public function textEscapes(WriterState $w, array $group, string $source, array $places, ?string $visible): array
+    {
+        [$tree, $escapes, $forms] = $this->document($w, $group);
+        $lint = new TextLintEscapes();
+        $texts = [];
+        $map = [];
+        foreach ($group as $at => $node) {
+            self::noteTexts($node, "/children/{$at}", $texts, $lint);
+            $map[$w->groupFirst + $at] = $at;
+        }
+        $layout = $this->layoutFor($map);
+        $options = $this->groupOptions($w, $group, $forms);
+        $trace = $this->writer->markedCandidate($tree, $layout, $options, $escapes, $source);
+        if ($visible !== null) {
+            $places = $lint->consecutive($visible, $trace['text'], $places, $trace['paths'], $source);
+        }
+        $asked = [];
+        foreach ($places as $at => $_) {
+            $code = $trace['text'][$at] ?? null;
+            if ($code === null) {
+                continue;
+            }
+            $path = $trace['paths'][$code >> 32];
+            $offset = $code & 0xFFFFFFFF;
+            $text = $texts[$path] ?? null;
+            if ($text !== null && !isset($escapes[$path][$offset]) && ($text->value[$offset] ?? null) === $source[$at]) {
+                $asked[] = new Escape($text, $offset);
+            }
+        }
+
+        return $asked;
     }
 
     /**
@@ -357,16 +404,28 @@ final class TreeGroupWriter implements GroupWriter
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
      * @param string $path
      * @param array<string, \MarkupCarve\Carve\Writer\Check\Node> $texts
+     * @param \MarkupCarve\Carve\Writer\Check\TextLintEscapes|null $lint
      */
-    public static function noteTexts(Node $node, string $path, array &$texts): void
+    public static function noteTexts(Node $node, string $path, array &$texts, ?TextLintEscapes $lint = null): void
     {
+        if ($node->kind === NodeType::Paragraph) {
+            $lint?->paragraph($path);
+        }
+        if (
+            $lint !== null && $node->kind === NodeType::Link
+            && in_array($node->string('refForm'), [RefForm::Collapsed->value, RefForm::Shortcut->value], true)
+        ) {
+            $lint->reference($path);
+        } elseif ($node->kind === NodeType::Link) {
+            $lint?->independentLabel($path);
+        }
         if ($node->kind === NodeType::Text) {
             $texts[$path] = $node;
         }
         foreach ($node->slotLists() as $name => $list) {
             foreach ($list as $at => $child) {
                 $own = $child->path === "{$node->path}/{$name}" ? "{$path}/{$name}" : "{$path}/{$name}/{$at}";
-                self::noteTexts($child, $own, $texts);
+                self::noteTexts($child, $own, $texts, $lint);
             }
         }
     }

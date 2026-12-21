@@ -35,7 +35,7 @@ final class BbcodeLiteralStructure7706Test extends TestCase
             new PhpImport(ImportFormat::Bbcode),
         );
 
-        $this->assertSame("\\[b]\\[color=red]x\\[/color]\n", $result->source);
+        $this->assertSame("\\[b]\\[color=red]x\\[\\/color]\n", $result->source);
         $this->assertSame([], $result->diagnostics);
     }
 

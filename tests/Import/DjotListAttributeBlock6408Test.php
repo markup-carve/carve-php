@@ -28,12 +28,12 @@ final class DjotListAttributeBlock6408Test extends TestCase
             'nested' => ["- o\n\n  - a\n  {.c\n   .d}\n  para\n", "- o\n  - a\n\n  {.c .d}\n  para\n"],
             'in-div' => ["::: d\n- a\n{.c\n .d}\npara\n:::\n", "::: d\n- a\n\n{.c .d}\npara\n:::\n"],
             'second-item' => ["- a\n- b\n{.c\n .d}\npara\n", "- a\n- b\n\n{.c .d}\npara\n"],
-            'lazy-text-stays' => ["- a\n{.c d\n .d}\npara\n", "- a\n  {.c d\n  .d}\n  para\n"],
-            'refused-run-is-text' => ["- a\n{.c\n text}\npara\n", "- a\n\n{.c\ntext}\npara\n"],
-            'refused-run-at-top' => ["x\n\n{.c\n text}\npara\n", "x\n\n{.c\ntext}\npara\n"],
-            'refused-percent' => ["x\n\n{.c\n .d%}\npara\n", "x\n\n{.c\n.d%}\npara\n"],
+            'lazy-text-stays' => ["- a\n{.c d\n .d}\npara\n", "- a\n  \\{.c d\n  .d}\n  para\n"],
+            'refused-run-is-text' => ["- a\n{.c\n text}\npara\n", "- a\n\n\\{.c\ntext}\npara\n"],
+            'refused-run-at-top' => ["x\n\n{.c\n text}\npara\n", "x\n\n\\{.c\ntext}\npara\n"],
+            'refused-percent' => ["x\n\n{.c\n .d%}\npara\n", "x\n\n\\{.c\n.d%}\npara\n"],
             'unindented-in-fence' => ["- a\n\n  ```\n{.c\n .d}\n  ```\nend\n", "- a\n\n  ```\n  ```\n\n{.c .d}\n```\nend\n```\n"],
-            'missing-value-stays' => ["- a\n{k=\n .d}\npara\n", "- a\n  {k=\n  .d}\n  para\n"],
+            'missing-value-stays' => ["- a\n{k=\n .d}\npara\n", "- a\n  \\{k=\n  .d}\n  para\n"],
         ];
     }
 

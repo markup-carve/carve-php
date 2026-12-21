@@ -29,7 +29,7 @@ final class WriterSuppliedTreeEscapeTest extends TestCase
             // A brace at a line start that opens nothing in the bare text.
             'attribute-looking lines' => ["{.a}\n{.b}\n\npara", "{.a}\n{.b}\n\npara"],
             'braced comment opener' => ["{% a\n%% b\n%}c", "{% a\n%% b\n%}c"],
-            'brace inside a strong line' => ["*a\n{_x y*", "*a\n{_x y*"],
+            'brace inside a strong line' => ["*a\n{_x y*", "*a\n\\{_x y*"],
             'braced underline after text' => ['a {_k=v_} b and {_a_}', 'a {\_k=v_} b and {_a_}'],
             // A delimiter whose pair a comment breaks.
             'strong broken by a comment' => ['*a*{%%}a*', '*a*{%%}a*'],

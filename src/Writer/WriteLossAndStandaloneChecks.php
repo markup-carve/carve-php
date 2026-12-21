@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\Check\TextLintEscapes;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -66,14 +67,34 @@ trait WriteLossAndStandaloneChecks
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult|null $written A checked group before caching its standalone form.
      */
-    private function writeLossChecked(Node $tree, ?Layout $layout, array $options): WriteResult
+    private function writeLossChecked(Node $tree, ?Layout $layout, array $options, ?WriteResult $written = null): WriteResult
     {
         $parsed = $this->parsedSource;
         $outer = $this->firstUndecided;
         $this->firstUndecided = null;
         try {
-            $written = $this->writeChecked($tree, $layout, $options);
+            $written ??= $this->writeChecked($tree, $layout, $options);
+            // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
+            $lint = new TextLintEscapes(($options['alignTables'] ?? false) === true);
+            if ($lint->possible($written->source)) {
+                $read = $this->compare->read($written->source, $options);
+                if ($lint->needsRound($written->source, $read)) {
+                    if ($written->diagnostics !== [] && ($this->localRanges[0] ?? null) === $written->source) {
+                        $lint->survivingBlocks($this->localRanges[1] ?? []);
+                    }
+                    // The verified spelling already includes C2-W-151 trimming and extension fallbacks.
+                    [$candidate, $lost] = $this->passesRepair($read, $layout, $options);
+                    if ($lost || $written->diagnostics !== [] || !$lint->sameSpelling($written->source, $candidate)) {
+                        $retry = $this->compare->read($candidate, $options);
+                        $candidate = $lint->merge($written, $read, $candidate, $retry);
+                    }
+                    if ($candidate !== $written->source && $this->readsBack($candidate, $this->compare->print($read), $options)) {
+                        $written = new WriteResult($candidate, $written->diagnostics);
+                    }
+                }
+            }
             $undecided = $this->firstUndecided();
         } finally {
             $this->firstUndecided = $outer;
@@ -305,8 +326,10 @@ trait WriteLossAndStandaloneChecks
                     [$local, $ranges] = $captures[0] ?? ['', null];
                     $text = $ranges === null || count($ranges) !== 1 ? null
                         : substr($local, $ranges[0][2], $ranges[0][3] - $ranges[0][2]);
-                    $forms[$key] = $text === null ? null
+                    $form = $text === null ? null
                         : $this->aloneForm($sub, $subLayout, $options, $text, 0, true, [$texts[$at], $verbatim]);
+                    $forms[$key] = $form === null ? null
+                        : rtrim($this->writeLossChecked($sub, $subLayout, $options, new WriteResult($form . "\n", []))->source, "\n");
                 }
                 if ($forms[$key] === null) {
                     return null;

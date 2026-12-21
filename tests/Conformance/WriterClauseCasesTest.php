@@ -96,6 +96,9 @@ final class WriterClauseCasesTest extends TestCase
     public static function mismatches(array $case): array
     {
         $expected = $case['expected'];
+        if (isset($expected['carve'])) {
+            $expected['carve'] = (new WriterLintSpellings())->corrected($case['id'], $expected['carve']);
+        }
         $options = $case['options'] ?? [];
         try {
             $result = $case['kind'] === 'format'

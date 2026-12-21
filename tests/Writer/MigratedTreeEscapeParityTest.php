@@ -30,7 +30,7 @@ final class MigratedTreeEscapeParityTest extends TestCase
             'recipes.md attributed include' => ["{.scroll style=\"--carve-scroll-lines: 20\"}\n\\{{ src/example.js \\@code:js }}\n"],
             '719-2 star after a soft break' => ["{*{/\\*/\n/\\*/}*}\n"],
             '735-3 include braces in strong' => ["*before {{ data/p2.csv \\@lines:2-1 }} after*\n"],
-            '776-4 brace behind an underline' => ["{_*a*{t=_} b/\\{t=c_}} b/{t=c_}\n"],
+            '776-4 brace behind an underline' => ["{_*a*{t=_} b/\\{t=c_}} b\\/{t=c_}\n"],
             '780-11 braced opener in highlight text' => ["={_a=\\{c} b_}\n"],
             '831 include braces before a backtick' => ["*{{ `\\@lines:1 }}ter*\n"],
             '854-2 quoted code include' => ["> \\{{ a \\@code:a,b }}\n"],
@@ -39,7 +39,7 @@ final class MigratedTreeEscapeParityTest extends TestCase
             'brace before an escaped sigil in strong' => ["*{{\\@code:js*\n"],
             'brace block with an escaped mention' => ["*a {b \\@x} c*\n"],
             'brace block with an escaped emoji name' => ["*a { b \\:x\\: } c*\n"],
-            'brace swallowing the underline closer' => ["{_a b/\\{t=c_}} b/{t=c_}\n"],
+            'brace swallowing the underline closer' => ["{_a b/\\{t=c_}} b\\/{t=c_}\n"],
         ];
     }
 

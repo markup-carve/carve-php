@@ -39,7 +39,7 @@ final class AuthoredDestinations7461Test extends TestCase
             'an autolink' => ["<https://a.b/[x]ü>\n", "<https://a.b/[x]ü>\n"],
             'an email autolink' => ["<a@b.c>\n", "<a@b.c>\n"],
             'an address without a dot' => ["<a@b>\n", "[a@b](mailto:a@b)\n"],
-            'a URL template' => ["<https://a.b/{id}>\n", "[https://a.b/{id}](https://a.b/{id})\n"],
+            'a URL template' => ["<https://a.b/{id}>\n", "[https://a.b\\/{id}](https://a.b/{id})\n"],
             'a decoded space in an autolink' => ["<https://x/a&#32;b>\n", "[https://x/a b](https://x/a%20b)\n"],
             'a destination named like the carve-js mark' => [$decodesToMark, "[a](/ü) [b](carveauthoreddestination0)\n"],
         ];

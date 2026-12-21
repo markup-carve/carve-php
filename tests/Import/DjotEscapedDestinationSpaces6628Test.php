@@ -38,7 +38,7 @@ final class DjotEscapedDestinationSpaces6628Test extends TestCase
     {
         $input = "[t][r]\n\n[r]: /u\\ b\n";
 
-        self::assertSame("[t][r]\n\n\\[r]: /u\u{A0}b\n", Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
+        self::assertSame("[t][r]\n\n\\[r]: \\/u\u{A0}b\n", Carve::importDocument($input, ...Opts::import(['from' => 'djot']))->source);
     }
 
     public function testAnchorWarningUsesCorrectedDestination(): void

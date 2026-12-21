@@ -38,7 +38,7 @@ final class BacktickKindRoundsTest extends TestCase
                 [$text('a'), $break, $text('``` '), ['type' => 'code', 'value' => 'z']],
                 "a\n``` `z`\n",
             ],
-            'a pipe line into emphasis' => [[$text('a'), $break, $text('| ```'), $span('emphasis', 'b')], "a\n| ```/b/\n"],
+            'a pipe line into emphasis' => [[$text('a'), $break, $text('| ```'), $span('emphasis', 'b')], "a\n\\| ```/b/\n"],
             'a pipe line closed behind emphasis' => [
                 [$text('a'), $break, $text('| '), $span('emphasis', 'b'), $text(' |')],
                 "a\n\\| /b/ |\n",

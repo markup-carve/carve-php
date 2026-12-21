@@ -362,10 +362,11 @@ trait TextFormatRules2
      *
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param array<string, array<int, true>> $escapes
+     * @param \MarkupCarve\Carve\Writer\CellPairFragments|null $fragments
      *
      * @return array<string, array<int, true>>
      */
-    public static function treePairOpeners(Node $tree, array $escapes): array
+    public static function treePairOpeners(Node $tree, array $escapes, ?CellPairFragments $fragments = null): array
     {
         $read = new NodeRead();
         $asked = [];
@@ -383,25 +384,23 @@ trait TextFormatRules2
                     continue;
                 }
                 $run = [];
-                $before = '';
+                $edge = $node->type() === NodeType::Highlight ? Position::PAIR_EDGE : '';
+                $before = $edge;
                 foreach ([...$list, null] as $at => $child) {
                     $child = $child instanceof Node ? $child : null;
                     $childPath = $path . '/' . $key . '/' . $at;
-                    $type = $child instanceof ReadonlyText ? NodeType::Text
-                        : ($child instanceof ReadonlySoftBreak ? NodeType::SoftBreak : null);
-                    $value = $child instanceof ReadonlyText ? $child->value : null;
-                    if ($value !== null) {
-                        $run[] = self::spelledEntry($childPath, $value, $escapes[$childPath] ?? []);
+                    if ($child instanceof ReadonlyText) {
+                        $run[] = self::spelledEntry($childPath, $child->value, $escapes[$childPath] ?? []);
 
                         continue;
                     }
-                    if ($type === NodeType::SoftBreak) {
+                    if ($child instanceof ReadonlySoftBreak) {
                         $run[] = new RunEntry($childPath, "\n", 1, [], '');
 
                         continue;
                     }
                     [$first, $last] = $read->pairBoundary($child);
-                    self::askRunPairs($run, $asked, $before, $first);
+                    self::askRunPairs($run, $asked, $before, $child === null ? $edge : $first, $fragments);
                     $run = [];
                     $before = $last;
                     if ($child !== null) {
@@ -428,10 +427,13 @@ trait TextFormatRules2
         }
         $out = '';
         $escaped = [];
+        $quotes = null;
         $n = strlen(rtrim($value, "\r\n"));
         for ($i = 0; $i < $n; $i++) {
             // An escape and the doubled literal backslash are placed apart, as bareText() places them.
-            $count = (int)isset($offsets[$i]) + (int)($value[$i] === Atom::ESCAPE && $i + 1 < $n && self::isPunct($value[$i + 1]));
+            $double = $value[$i] === Atom::ESCAPE && $i + 1 < $n && self::isPunct($value[$i + 1])
+                && !($quotes ??= new QuotedBraceCursor())->contains($value, $i);
+            $count = (int)isset($offsets[$i]) + (int)$double;
             if ($count > 0) {
                 $out .= str_repeat('\\', $count);
                 $escaped[$i] = $count;
@@ -449,16 +451,27 @@ trait TextFormatRules2
      * @param array<string, array<int, true>> $asked
      * @param string $before The preceding inline node's last written character.
      * @param string $after The following inline node's first written character.
+     * @param \MarkupCarve\Carve\Writer\CellPairFragments|null $fragments
      */
-    protected static function askRunPairs(array $run, array &$asked, string $before = '', string $after = ''): void
-    {
+    protected static function askRunPairs(
+        array $run,
+        array &$asked,
+        string $before = '',
+        string $after = '',
+        ?CellPairFragments $fragments = null,
+    ): void {
         $texts = array_values(array_filter($run, static fn (RunEntry $entry): bool => $entry->value !== ''));
         if ($texts === []) {
             return;
         }
-        $found = count($run) === 1
-            ? [$texts[0]->path => self::pairOpeners($texts[0]->out, $texts[0]->escaped, $texts[0]->value, -1, $before, $after)]
-            : self::runPairOpeners($run, $before, $after);
+        if (count($run) === 1) {
+            $entry = $texts[0];
+            $positions = $fragments?->openers($entry, $before, $after)
+                ?? self::pairOpeners($entry->out, $entry->escaped, $entry->value, -1, $before, $after);
+            $found = [$entry->path => $positions];
+        } else {
+            $found = self::runPairOpeners($run, $before, $after);
+        }
         foreach ($found as $path => $offsets) {
             foreach ($offsets as $i => $on) {
                 if ($on) {
@@ -573,7 +586,7 @@ trait TextFormatRules2
      *
      * @return array<int, bool> The offsets of `$value` that the pair rules ask a backslash for.
      */
-    protected static function pairOpeners(
+    public static function pairOpeners(
         string $out,
         array $escaped,
         string $value,

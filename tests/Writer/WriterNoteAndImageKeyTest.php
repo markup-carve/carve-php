@@ -19,7 +19,7 @@ final class WriterNoteAndImageKeyTest extends TestCase
     public static function leadingNotes(): array
     {
         return [
-            'span after a bang' => ["*s ![^[n]%% c]{.k}\n"],
+            'span after a bang' => ["\\*s ![^[n]%% c]{.k}\n"],
             'span' => ["[^[n] x]{.k}\n"],
             'link' => ["[^[n] x](/u)\n"],
         ];

@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
  */
 final class RepairTrace
 {
+    public ?CellPairFragments $fragments = null;
+
     /**
      * @var array<int, int> Each punctuation character as `owner()` reads it: its text node and offset in one integer.
      */
@@ -69,6 +71,13 @@ final class RepairTrace
     ) {
     }
 
+    public function recordFragments(State $state): void
+    {
+        if ($state->wrapPoints !== []) {
+            $this->fragments = new CellPairFragments($state);
+        }
+    }
+
     /**
      * Adds an escape that every write of the rounds places, whatever the rounds asked for.
      */
@@ -91,6 +100,7 @@ final class RepairTrace
      * @param bool $inCell
      * @param array<int, mixed> $pairs The C2-W-146 pair escapes of the text, by offset in `$value`.
      * @param array<int, bool> $escaped Set to whether a backslash was written before each offset of `$value`.
+     * @param bool $quoted A directly spelled fence title keeps backslashes before spaces.
      */
     public function bareText(
         string $value,
@@ -100,6 +110,7 @@ final class RepairTrace
         bool $inCell = false,
         array $pairs = [],
         array &$escaped = [],
+        bool $quoted = false,
     ): string {
         $out = '';
         $escaped = [];
@@ -114,6 +125,7 @@ final class RepairTrace
             $this->textNodes[] = $path;
             $out .= $this->marker . 's' . $nodeId . "\x02";
         }
+        $quotes = null;
         for ($at = 0; $at < $bodyLength; $at++) {
             $char = $value[$at];
             // C2-W-098: in a cell every pipe takes a backslash; that is its spelling, not an escape of the rounds.
@@ -125,7 +137,10 @@ final class RepairTrace
             // C2-W-097: a literal backslash is written as two before ASCII punctuation, a space or a line end, also where
             // the next character is another node's; that is its spelling, not an escape of the rounds. An asked escape
             // of the backslash is that second backslash (carve-js `doubleLastBackslash`).
-            if ($char === Atom::ESCAPE && !$asked && self::doubled($value, $at, $bodyLength, $next)) {
+            if (
+                $char === Atom::ESCAPE && !$asked && !$quoted && self::doubled($value, $at, $bodyLength, $next)
+                && !($quotes ??= new QuotedBraceCursor())->contains($value, $at)
+            ) {
                 $out .= '\\';
                 $escaped[$at] = true;
             }

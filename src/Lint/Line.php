@@ -11,6 +11,11 @@ namespace MarkupCarve\Carve\Lint;
  */
 final class Line
 {
+    /**
+     * The line projection used by the lint rules, with opaque and escaped bytes masked in place.
+     */
+    public ?string $masked = null;
+
     public function __construct(
         public string $text,
         public int $start,

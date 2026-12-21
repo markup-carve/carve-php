@@ -25,14 +25,14 @@ final class WriterUnplacedEscapeTest extends TestCase
             'slash text around a strong, word behind' => ['/*a/b c*/x', '/*a/b c*/x'],
             'star text around an emphasis holding a star' => ['*/a*b c/*', '*/a*b c/*'],
             'star text beside a braced strong' => ['*{*a*b*}x*z', '*{*a*b*}x*z'],
-            'star text beside a braced strong, spaced' => ['*{*a*b*} *z', '*{*a*b*} *z'],
+            'star text beside a braced strong, spaced' => ['*{*a*b*} *z', '*{*a*b*} \*z'],
             'emphasis whose last star closes a strong mark' => ['}*/a*b\*/ c*{*z', '}*/a*b*/ c*{*z'],
             'slash text before a strong that only opens one' => ['x* /©*/x*.*z', 'x* /©*/x*.*z'],
             // C2-W-069, C2-I-049: a mark glued before the closer of its span makes a run.
             'braced strong holding a starred word' => ['{**a**}', '{**a**}'],
             'braced strong holding a symbol' => ['/[x/*\*©\**', '/[x/{**©**}'],
             'braced emphasis holding a slashed word' => ['{/\/a\//}', '{//a//}'],
-            'star text before a braced strong of a star' => ['*{***}*z *z', '*{***}*z *z'],
+            'star text before a braced strong of a star' => ['*{***}*z *z', '*{***}*z \*z'],
             // C2-W-069: an opener inside a nested span is dropped when that span closes.
             'strong around an emphasis opening a star' => ['*/*a/*', '*/*a/*'],
             // C2-W-088: each block opener behind the marker of another block takes its own escape.

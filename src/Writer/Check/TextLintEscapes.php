@@ -1,0 +1,510 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Writer\Check;
+
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Lint\Linter;
+use MarkupCarve\Carve\Lint\RegexDialect;
+use MarkupCarve\Carve\Writer\WriteResult;
+
+/**
+ * C2-W-146. The lint ranges refer to the current spelling, including the blank line before a later group.
+ *
+ * @internal
+ */
+final class TextLintEscapes
+{
+    /**
+     * @var array<string, true>
+     */
+    private array $paragraphs = [];
+
+    /**
+     * @var array<string, true> A reference label may also determine a key, so its marks are not independent.
+     */
+    private array $references = [];
+
+    public function reference(string $path): void
+    {
+        $this->references[$path] = true;
+    }
+
+    private function inReference(string $path): bool
+    {
+        while ($this->references !== [] && $path !== '/' && $path !== '.') {
+            if (isset($this->references[$path])) {
+                return true;
+            }
+            $path = dirname($path);
+        }
+
+        return false;
+    }
+
+    public function __construct(private readonly bool $alignTables = false)
+    {
+    }
+
+    public function paragraph(string $path): void
+    {
+        $this->paragraphs[$path] = true;
+    }
+
+    /**
+     * @var array<string, string> Direct inline link paths mapped to their paragraph.
+     */
+    private array $labels = [];
+
+    public function independentLabel(string $path): void
+    {
+        $paragraph = dirname($path, 2);
+        if (isset($this->paragraphs[$paragraph])) {
+            $this->labels[$path] = $paragraph;
+        }
+    }
+
+    private function paragraphOf(string $path): ?string
+    {
+        $owner = dirname($path, 2);
+
+        return isset($this->paragraphs[$owner]) ? $owner : ($this->labels[$owner] ?? null);
+    }
+
+    /**
+     * Necessary source marks only. The lint model decides the owner, masking and actual finding.
+     */
+    public function possible(string $source): bool
+    {
+        return $this->pairContext($source) || preg_match(
+            '%</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:/?>|[\s\x80-\xff])|[*/_~=]\{|~~~|:::\S|(?:(?:~~?|[_=])[a-zA-Z0-9\x80-\xff]++ ++){2}'
+            . '|(?<!\])\{(?!(?:(?<=\A\{)|(?<=\n\n\{))#[a-zA-Z0-9._:-]++\}\n=++ )[.#_a-zA-Z]'
+            . '|\*[a-zA-Z0-9_][^*\n\x60{<!\\\\\x25]*+(?:$|[^*])'
+            . '|(?<![^\s(\[{\x80-\xff])(?<!\]\()/[a-zA-Z0-9_][^/\n\x60{<!\\\\\x25]*+(?:$|[^/])'
+            . '|\|[^|\n]++$|\\\\\|$%m',
+            $source,
+        ) !== 0;
+    }
+
+    /**
+     * A shortcut may already have settled a different structural repair. Only accept changes to lint escapes.
+     */
+    public function sameSpelling(string $before, string $after): bool
+    {
+        // With C2-W-068 enabled the added backslash can widen a whole column.
+        if ($this->alignTables) {
+            $before = preg_replace('% ++(?=\\|)%', '', $before) ?? $before;
+            $after = preg_replace('% ++(?=\\|)%', '', $after) ?? $after;
+        }
+        // Each pair spells one literal backslash. Only an odd final backslash can be a lint escape.
+        $marks = '%\\\\\\\\(*SKIP)(*F)|\\\\(?=[*/_~={|<:^])%';
+
+        return preg_replace($marks, '', rtrim($before, "\n")) === preg_replace($marks, '', rtrim($after, "\n"));
+    }
+
+    /**
+     * @var array<int, int> Original top-level index for each surviving block.
+     */
+    private array $original = [];
+
+    /**
+     * @param array<int, array{int, int, int, int, bool}> $groups
+     */
+    public function survivingBlocks(array $groups): void
+    {
+        foreach ($groups as [$first, $last]) {
+            for ($block = $first; $block <= $last; $block++) {
+                $this->original[] = $block;
+            }
+        }
+    }
+
+    /**
+     * A loss elsewhere in the retry must not undo the checked escape of an independent block. Accept
+     * only backslash changes in corresponding block spans. The caller verifies the assembled document.
+     */
+    public function merge(WriteResult $written, Document $read, string $retry, Document $after): string
+    {
+        $source = $written->source;
+        if (count($read->children) !== count($after->children)) {
+            return $source;
+        }
+        // A definition that became a paragraph on readback has no author text at the new positions.
+        $unspellable = [];
+        foreach ($written->diagnostics as $diagnostic) {
+            if ($diagnostic->knownCode() === DiagnosticCode::StructureUnspellable && $diagnostic->path !== null) {
+                $unspellable[$diagnostic->path] = true;
+            }
+        }
+        $out = '';
+        $at = 0;
+        foreach ($read->children as $index => $block) {
+            $owner = $this->original[$index] ?? $index;
+            if (isset($unspellable["/children/{$owner}"])) {
+                continue;
+            }
+            $before = $block->pos ?? null;
+            $next = $after->children[$index]->pos ?? null;
+            if (!$before instanceof Position || !$next instanceof Position || $before->startOffset < $at) {
+                continue;
+            }
+            $original = substr($source, $before->startOffset, $before->endOffset - $before->startOffset);
+            $proposed = substr($retry, $next->startOffset, $next->endOffset - $next->startOffset);
+            if ($original === $proposed || !$this->sameSpelling($original, $proposed)) {
+                continue;
+            }
+            $out .= substr($source, $at, $before->startOffset - $at) . $proposed;
+            $at = $before->endOffset;
+        }
+
+        return $out . substr($source, $at);
+    }
+
+    public function needsRound(string $source, Document $read): bool
+    {
+        return $this->pairContext($source) || (new Linter())->writerFindings($source, $read) !== [];
+    }
+
+    /**
+     * A shortcut can hide a simultaneous request by escaping the underscore after an opener.
+     * A quoted fence title can also need a pair escape even if no text warning remains.
+     */
+    private function pairContext(string $source): bool
+    {
+        // A settled joined value can hide a pair that appears only on a continuation line.
+        if (str_contains($source, '|') && str_contains($source, '+') && preg_match('%\n[ \t>]*\+[^\n]*[_~=*]%', $source)) {
+            return true;
+        }
+        // A non-plain tail can defer a chain of pair requests even without a text finding.
+        if (str_contains($source, '\\') && preg_match('%(?:(?:\\\\?~\\\\?~|\\\\?[_=~])[a-zA-Z0-9\x80-\xff]++ ++){2}%', $source)) {
+            return true;
+        }
+
+        return str_contains($source, '```') && preg_match('%```[^"\n]*+"[^"\n]*[_~=*][^"\n]*+"%', $source) === 1
+            || str_contains($source, '\\_') && preg_match('%[*/]\\\\_%', $source) === 1;
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param bool $first
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $asked
+     * @param bool $batch
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    public function together(WriterState $w, bool $first, array $group, array $asked, bool $batch): array
+    {
+        $tree = $w->parsed?->readonly();
+        $writer = $w->groupWriter;
+        if (!$tree instanceof Document || !$writer instanceof TreeGroupWriter) {
+            return $asked;
+        }
+        $source = implode("\n", $w->lines) . "\n";
+        $prefix = $first ? '' : "\n";
+        $places = [];
+        // Pair and caret escapes can change the next set of text findings, or make its readback fail.
+        $batchText = $batch && $asked === [];
+        $masked = $batchText && str_contains($source, '<') ? '' : null;
+        foreach ((new Linter())->writerFindings($prefix . $source, $tree, $masked) as $entry) {
+            if ($entry->range !== null) {
+                $places[$entry->range->startOffset - strlen($prefix)] = true;
+            }
+        }
+        // An attribute warning can remove the pair's closer in this very round.
+        if ($batch && $asked !== [] && !$this->removesCloser($source, $places)) {
+            $asked = $this->sharedClosers($w, $asked);
+        }
+        if ($places === []) {
+            return $asked;
+        }
+        $seen = [];
+        foreach ($asked as $escape) {
+            $seen[spl_object_id($escape->node)][$escape->at] = true;
+        }
+        $places = $this->independentPrefix($source, $places, $asked === []);
+        $visible = $masked === null ? $source : substr($masked, strlen($prefix));
+        foreach ($writer->textEscapes($w, $group, $source, $places, $batchText ? $visible : null) as $escape) {
+            if (!isset($seen[spl_object_id($escape->node)][$escape->at])) {
+                $asked[] = $escape;
+            }
+        }
+
+        return $asked;
+    }
+
+    /**
+     * A standalone sequence of simple tags at the start of plain prose has no competing delimited text.
+     * Each escape exposes the next tag without changing a pair or the syntax of the suffix. Keep this
+     * independent prefix together even when a rejected suffix requires replaying the other requests.
+     *
+     * @param string $source
+     * @param array<int, true> $places
+     * @param bool $onlyText
+     *
+     * @return array<int, true>
+     */
+    private function independentPrefix(string $source, array $places, bool $onlyText): array
+    {
+        if (!$onlyText || count($places) !== 1 || substr_count($source, "\n") !== 1) {
+            return $places;
+        }
+        $at = array_key_first($places);
+        if ($source[$at] !== '<' || !preg_match('%\A[\p{L}\p{N} \t]*+\z%u', substr($source, 0, $at))) {
+            return $places;
+        }
+        if (preg_match('%\G(?:</?[a-zA-Z][a-zA-Z0-9:-]*+/?>)++(?=[ \t\n])%', $source, $run, 0, $at)) {
+            $end = $at + strlen($run[0]);
+            for ($i = $at + 1; $i < $end; $i++) {
+                if ($source[$i] === '<') {
+                    $places[$i] = true;
+                }
+            }
+        }
+
+        return $places;
+    }
+
+    /**
+     * @param string $source
+     * @param array<int, true> $places
+     */
+    private function removesCloser(string $source, array $places): bool
+    {
+        foreach ($places as $at => $found) {
+            if (str_contains('_~=*', $source[$at]) && ($source[$at + 1] ?? '') === '{') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * A sequence of word openers separated by spaces shares the reported pair's closer. No intervening
+     * mark can close the pair, so removing each opener would expose the next one in the same text run.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $asked
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    private function sharedClosers(WriterState $w, array $asked): array
+    {
+        // A double tilde opener can also be the closer of a single tilde pair in this round.
+        $double = [];
+        foreach ($asked as $escape) {
+            if (substr($escape->node->value ?? '', $escape->at, 2) === '~~') {
+                $id = spl_object_id($escape->node);
+                $double[$id] = ($double[$id] ?? 0) + 1;
+            }
+        }
+        foreach ($asked as $escape) {
+            $value = $escape->node->value ?? '';
+            $at = $escape->at;
+            if ($at > 0 && $value[$at - 1] !== ' ') {
+                continue;
+            }
+            // A tag name may contain an underscore that closes a pair. Only highlights can consume the tag.
+            $word = '[\p{L}\p{N}][\p{L}\p{M}\p{N}]*+';
+            if ($value[$at] === '=') {
+                $word = '(?:' . $word . '|</?[a-zA-Z][a-zA-Z0-9_:-]*+/?>)';
+            }
+            if (!preg_match('%\G(~~|~|_|=)' . $word . ' ++%u', $value, $match, 0, $at)) {
+                continue;
+            }
+            $mark = $match[1];
+            // Only a lone double-tilde request can safely advance its entire run in one step.
+            if ($mark[0] === '~' && ($double[spl_object_id($escape->node)] ?? 0) >= strlen($mark)) {
+                continue;
+            }
+            $size = strlen($mark);
+            $next = $at + strlen($match[0]);
+            $pattern = '%\G' . $mark . $word . ' ++%u';
+            while (preg_match($pattern, $value, $nextWord, 0, $next)) {
+                // C2-W-146 tests the spelling, so an equals before a tag opens only once the tag is escaped.
+                if ($mark === '=' && $value[$next + 1] === '<' && !$w->hasEscape($escape->node, $next + 1)) {
+                    break;
+                }
+                for ($i = 0; $i < $size; $i++) {
+                    $asked[] = new Escape($escape->node, $next + $i);
+                }
+                $next += strlen($nextWord[0]);
+            }
+        }
+
+        return $asked;
+    }
+
+    /**
+     * A line reports its first tag. In a continuous run of plain text each simple tag exposes the next one.
+     * Stop at a change of syntax or owner. Other simultaneous findings still need their own readback round.
+     *
+     * @param string $source
+     * @param array<int, int> $text Packed text offsets from the marked write.
+     * @param array<int, true> $places
+     * @param array<int, string> $paths
+     * @param string $spelling The actual delimiters include already escaped markers in the same text run.
+     *
+     * @return array<int, true>
+     */
+    public function consecutive(string $source, array $text, array $places, array $paths, string $spelling): array
+    {
+        if (count($places) <= 2) {
+            $openers = [];
+            foreach ($places as $at => $found) {
+                if (!isset($text[$at]) || !str_contains('*/', $source[$at])) {
+                    $openers = [];
+
+                    break;
+                }
+                $openers += $this->precedingOpeners($spelling, $text, $at, $paths);
+            }
+            if ($openers !== []) {
+                return $places + $openers;
+            }
+        }
+        $end = -1;
+        ksort($places);
+        foreach (array_keys($places) as $at) {
+            if (!isset($text[$at]) || $source[$at] !== '<' || $at <= $end) {
+                continue;
+            }
+            $line = $at;
+            while ($line > 0 && $source[$line - 1] !== "\n") {
+                $line--;
+            }
+            $end = strpos($source, "\n", $at) ?: strlen($source);
+            if ($this->independentTags(substr($source, $line, $end - $line), $at - $line)) {
+                $places += $this->tags($source, $text, $line, $at, $paths);
+            }
+        }
+
+        return $places;
+    }
+
+    /**
+     * @param string $source
+     * @param array<int, int> $text
+     * @param int $line
+     * @param int $at
+     * @param array<int, string> $paths
+     *
+     * @return array<int, true>
+     */
+    private function tags(string $source, array $text, int $line, int $at, array $paths): array
+    {
+        $places = [];
+        $owner = $text[$at] >> 32;
+        $name = '/?[a-zA-Z][a-zA-Z0-9_:-]*+';
+        // A comparison cannot start a tag. Stop at a possible name or comment, even if it is incomplete.
+        // With doubled angle brackets the lint rule can consume both before it encounters a comment.
+        $comparison = '<(?!' . $name . '(?:/?>|\s)|<?!)';
+        $comment = '<!--(?:(?!-->)[^\n\r\x{2028}\x{2029}])*+-->';
+        $tag = RegexDialect::pattern(
+            '\G<' . $name . '(?:(?!\n)\s[^<>\n]*+)?/?>'
+            . '(?:[^<{\n]++|\{(?![.#_a-zA-Z])|\{[^<>{}\n]*+\}|' . $comparison . '|' . $comment . ')*+',
+            'u',
+        );
+        for ($next = $at; preg_match($tag, $source, $match, 0, $next) === 1; $next += strlen($match[0])) {
+            if (!isset($text[$next]) || $this->inReference($paths[$text[$next] >> 32])) {
+                break;
+            }
+            $places[$next] = true;
+        }
+
+        // Masking a tag can also complete an earlier tag whose attribute list it interrupted.
+        $before = substr($source, $line, $at - $line);
+        $chain = RegexDialect::pattern('(?:</?[a-zA-Z][a-zA-Z0-9_:-]*+\s++)++\z', 'u');
+        if (preg_match($chain, $before, $prefix, PREG_OFFSET_CAPTURE)) {
+            for ($i = $line + $prefix[0][1]; $i < $at; $i++) {
+                if ($source[$i] !== '<') {
+                    continue;
+                }
+                if (!isset($text[$i]) || ($text[$i] >> 32) !== $owner) {
+                    return [];
+                }
+                $places[$i] = true;
+            }
+        }
+
+        return $places;
+    }
+
+    /**
+     * An earlier incomplete tag, a pending attribute or competing highlight partners can change the next round.
+     */
+    private function independentTags(string $source, int $at): bool
+    {
+        $prefix = substr($source, 0, $at);
+        if (strpos($source, '}', $at) !== false && preg_match('%\{[.#_a-zA-Z][^{}]*+$%D', $prefix)) {
+            return false;
+        }
+        // A chain of simple openers can also hide a tag that starts in a protected value.
+        $start = '</?[a-zA-Z][a-zA-Z0-9_:-]*+\s++';
+        $interrupted = RegexDialect::pattern($start . '[^<>\s][^<>\n]*+(?:' . $start . ')*+\z', 'u');
+        if (preg_match($interrupted, $prefix)) {
+            return false;
+        }
+        // A newly exposed highlight must settle before a later tag that can turn an operator into a symbol.
+        if (str_contains($source, '=<') && preg_match('%[<>!]=<|\{%', $source)) {
+            return false;
+        }
+        if (str_contains($source, '=') && preg_match('%[^\s=]=</?[a-zA-Z][^>]*>[^\s]*=%', $source)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Only the last delimiter of a run can be unclosed. A backslash masks it for an earlier run on the line,
+     * but it still counts as a later delimiter for its own run. Stop at an intervening non-opener.
+     *
+     * @param string $source
+     * @param array<int, int> $text
+     * @param int $at
+     * @param array<int, string> $paths
+     *
+     * @return array<int, true>
+     */
+    private function precedingOpeners(string $source, array $text, int $at, array $paths): array
+    {
+        $places = [];
+        $owner = $text[$at] >> 32;
+        if (strpos($source, $source[$at], $at + 1) !== false) {
+            return [];
+        }
+        $paragraph = $this->paragraphOf($paths[$owner]);
+        if ($paragraph === null) {
+            return [];
+        }
+        $boundary = false;
+        for ($i = $at - 1; $i > 0; $i--) {
+            // A soft break splits the writer's text nodes but belongs to the same lint run.
+            if (!isset($text[$i]) && str_contains('[]{}`*/', $source[$i])) {
+                $boundary = true;
+            }
+            if ($source[$i] !== $source[$at]) {
+                continue;
+            }
+            if (!$boundary || !isset($text[$i]) || ($text[$i] >> 32) === $owner || ($text[$i] & 0xFFFFFFFF) === 0) {
+                break;
+            }
+            if ($this->paragraphOf($paths[$text[$i] >> 32]) !== $paragraph) {
+                break;
+            }
+            if (preg_match('%\G[ \t][*/][a-zA-Z0-9_]%', $source, $match, 0, $i - 1) !== 1) {
+                break;
+            }
+            $places[$i] = true;
+            $owner = $text[$i] >> 32;
+            $boundary = false;
+        }
+
+        return $places;
+    }
+}

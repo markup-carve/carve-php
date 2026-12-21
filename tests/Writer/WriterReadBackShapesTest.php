@@ -50,7 +50,7 @@ final class WriterReadBackShapesTest extends TestCase
             'pair behind a full reference' => ['[\[][l][m]', '[\[][l][m]'],
             'pair behind a collapsed reference' => ['[\[][][m]', '[\[][][m]'],
             // #5750: a backtick inside a literal attribute block.
-            'fence before a literal block with a backtick' => ['\- ```x*b*{k="`"}`', '\- ```x*b*{k="`"}`'],
+            'fence before a literal block with a backtick' => ['\- ```x*b*{k="`"}`', '\- ```x*b\*{k="`"}`'],
             'literal block in a strong with a backtick' => ['*{+!/[b{k="`"}`-]/', '*{+!/[b{k="`"}`-]/'],
             'escaped brace behind a code span' => ['`=} +}=}`\{k=`}', '`=} +}=}`\{k=`}'],
             // #5751: a leading delimiter of a content pairs with a later one.

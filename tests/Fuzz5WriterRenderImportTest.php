@@ -51,7 +51,7 @@ final class Fuzz5WriterRenderImportTest extends TestCase
             self::assertSame($written[$source] ?? $source, Carve::format($source));
         }
         self::assertSame("[^1]\\: n\nx\n", Carve::format(" [^1]: n\nx\n"));
-        self::assertSame("| a |\\\nx\n", Carve::format("\\| a |\\\nx\n"));
+        self::assertSame("\\| a |\\\nx\n", Carve::format("\\| a |\\\nx\n"));
     }
 
     public function testHardBreakBlockLineThatWouldCloseItKeepsItsEscape(): void

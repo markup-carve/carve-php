@@ -50,7 +50,7 @@ final class DjotItemAttributeLine6496Test extends TestCase
             ],
             'invalid group in a description' => [
                 ": term\n\n  {.é}\n",
-                ":: term\n: {.é}\n",
+                ":: term\n: \\{.é}\n",
                 [],
             ],
             'attribute line between item lines' => [

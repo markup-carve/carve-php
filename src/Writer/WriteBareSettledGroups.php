@@ -14,6 +14,7 @@ use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Check\Node;
 use MarkupCarve\Carve\Writer\Check\SpanMarkRows;
+use MarkupCarve\Carve\Writer\Check\TextLintEscapes;
 
 /**
  * C2-W-088: the groups of the bare form that the Stage B passes leave as they are, so the passes skip them.
@@ -383,7 +384,7 @@ trait WriteBareSettledGroups
      */
     private function settlesBare(array $children, array $range, string $form, array $paired): bool
     {
-        if (str_contains($form, '^')) {
+        if (str_contains($form, '^') || (new TextLintEscapes())->possible($form)) {
             return false;
         }
         for ($i = $range[0]; $i <= $range[1]; $i++) {

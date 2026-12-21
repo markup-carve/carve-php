@@ -311,16 +311,22 @@ trait PassesStageBLosses
         $table = count($group) === 1 && $group[0]->kind === NodeType::Table;
         $pairMark = preg_match($table ? Position::TABLE_PAIR_PATTERN : Position::PAIR_PATTERN, $marks) === 1;
         $hasCaret = str_contains($marks, Atom::CARET);
-        if (!$pairMark && !$hasCaret) {
+        $textLint = new TextLintEscapes();
+        $checkText = $textLint->possible($marks);
+        if (!$pairMark && !$hasCaret && !$checkText) {
             return;
         }
         $caret = $hasCaret ? $this->missingCaretEscapes($group) : [];
-        if ($caret !== [] && (!$pairMark || $this->w->pairEscapes($group) === [])) {
+        if (!$checkText && $caret !== [] && (!$pairMark || $this->w->pairEscapes($group) === [])) {
             $lines = $this->batchCaretLines($caret);
             if ($lines !== null) {
                 $original = $this->w->lines;
                 $this->w->lines = $lines;
-                if ($this->stageBReadsBack($group, $first)) {
+                $readsBack = $this->stageBReadsBack($group, $first);
+                if (!$this->withinBudget($group)) {
+                    return;
+                }
+                if ($readsBack) {
                     $this->w->roundState()->addEscapes($caret);
 
                     return;
@@ -328,25 +334,86 @@ trait PassesStageBLosses
                 $this->w->lines = $original;
             }
         }
-        for ($round = 0; $round < self::MAX_PAIR_ROUNDS; $round++) {
-            $asked = $pairMark ? $this->w->pairEscapes($group) : [];
-            if ($round === 0) {
-                array_push($asked, ...$caret);
-            }
-            if ($asked === []) {
-                return;
-            }
-            $saved = $this->save();
-            $this->w->roundState()->addEscapes($asked);
-            $this->resetLines();
-            $this->w->writeGroup($group);
-            if ($this->stageBReadsBack($group, $first)) {
-                continue;
-            }
-            $this->restore($saved);
+        $this->lintRounds($group, $first, $pairMark, $caret, $checkText ? $textLint : null);
+    }
 
+    /**
+     * Pair requests retain their pair-round cap. New text positions consume the document repair budget,
+     * including retries of a rejected batch, and must advance the spelling on every successful write.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param bool $pairMark
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $caret
+     * @param \MarkupCarve\Carve\Writer\Check\TextLintEscapes|null $text
+     */
+    private function lintRounds(array $group, bool $first, bool $pairMark, array $caret, ?TextLintEscapes $text): void
+    {
+        $saved = $text === null ? null : $this->save();
+        if ($this->applyLintRounds($group, $first, $pairMark, $caret, $text, true) || $saved === null || $this->w->exhausted()) {
             return;
         }
+        // A later failure can invalidate an earlier batch. Replay the original request order up to that failure.
+        $this->restore($saved);
+        $this->applyLintRounds($group, $first, $pairMark, $caret, $text, false);
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param bool $pairMark
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $caret
+     * @param \MarkupCarve\Carve\Writer\Check\TextLintEscapes|null $text
+     * @param bool $batch
+     */
+    private function applyLintRounds(
+        array $group,
+        bool $first,
+        bool $pairMark,
+        array $caret,
+        ?TextLintEscapes $text,
+        bool $batch,
+    ): bool {
+        $pairs = 0;
+        while ($this->withinBudget($group)) {
+            $initial = $pairMark && $pairs < self::MAX_PAIR_ROUNDS ? $this->w->pairEscapes($group) : [];
+            if ($initial !== []) {
+                $pairs++;
+            }
+            array_push($initial, ...$caret);
+            $caret = [];
+            $asked = $text?->together($this->w, $first, $group, $initial, $batch) ?? $initial;
+            if ($asked === []) {
+                return true;
+            }
+            if (!$this->tryLintEscapes($group, $first, $asked)) {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $asked
+     */
+    private function tryLintEscapes(array $group, bool $first, array $asked): bool
+    {
+        $saved = $this->save();
+        $this->w->roundState()->addEscapes($asked);
+        $this->rewrite($group);
+        if (!$this->withinBudget($group)) {
+            return false;
+        }
+        if ($this->w->lines !== $saved->lines && $this->stageBReadsBack($group, $first)) {
+            return true;
+        }
+        $this->restore($saved);
+        $this->withinBudget($group);
+
+        return false;
     }
 
     /**
