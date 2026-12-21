@@ -528,12 +528,12 @@ final class TextLintEscapes
     }
 
     /**
-     * A pair mark after punctuation, a symbol, another mark or a non-ASCII space can both open and close. Which partner
-     * it takes depends on the order of the tag escapes across the whole text run, so those rounds stay ordered.
+     * A pair mark after punctuation, a symbol, another mark, a literal backslash or a non-ASCII space can both open and
+     * close. Which partner it takes depends on the order of the tag escapes across the whole text run, so those rounds stay ordered.
      */
     private function competingMarks(string $source): bool
     {
-        return preg_match('%([^ \t\n\p{L}\p{N}\\\\])(?!\1)[=_~*]%u', $source) === 1;
+        return preg_match('%(?<!\\\\)(?:\\\\\\\\)++[=_~*]|([^ \\t\\n\\p{L}\\p{N}\\\\])(?!\\1)[=_~*]%u', $source) === 1;
     }
 
     /**
