@@ -37,6 +37,16 @@ final class WriterCharacterBoundariesTest extends TestCase
         }
     }
 
+    public function testDelimitedFenceWithTrailingContent(): void
+    {
+        foreach (['csv', 'tsv'] as $format) {
+            $open = "{table}\n```" . $format . "\n";
+            $this->assertSame($open . "```\v\n```\n", Carve::format($open . "```\v"));
+            $this->assertStable($open . "  ````\v \n```");
+            $this->assertStable("{table}\n````" . $format . "\n  ``` \n````");
+        }
+    }
+
     private function assertStable(string $input): void
     {
         $first = Carve::formatWithDiagnostics($input);

@@ -15,6 +15,8 @@ use MarkupCarve\Carve\Layout\SourceFormat;
  */
 trait TableWriterRules4
 {
+    use BareFenceRuns;
+
     /**
      * C2-W-067, C2-W-117: the first node in the cell whose line feed has no spelling loses it: a text its value, a break
      * itself.
@@ -216,15 +218,7 @@ trait TableWriterRules4
             $body[] = implode($separator, $out);
         }
         $lines = explode("\n", implode("\n", $body));
-        $run = Shape::CODE_MIN;
-        foreach ($lines as $line) {
-            $trimmed = ltrim($line, " \t");
-            $n = strspn($trimmed, Shape::TICK);
-            if ($n >= $run && trim(substr($trimmed, $n)) === '') {
-                $run = $n + 1;
-            }
-        }
-        $fence = str_repeat(Shape::TICK, $run);
+        $fence = str_repeat(Shape::TICK, max(Shape::CODE_MIN, $this->longestBareRun($lines, Shape::TICK) + 1));
         $this->w->emit($prefix, $fence . $format->value);
         if ($body !== []) {
             foreach ($lines as $line) {
