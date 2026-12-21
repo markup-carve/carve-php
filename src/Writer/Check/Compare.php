@@ -21,6 +21,7 @@ use MarkupCarve\Carve\Generated\WriterPositions as Position;
  *     containers: array<int, array{int, int}>,
  *     firstDiv: int,
  *     lineBlockLines: array<int, true>,
+ *     lineOffsets: array<int, int>,
  * }
  *
  * @internal

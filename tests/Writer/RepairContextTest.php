@@ -39,4 +39,9 @@ final class RepairContextTest extends TestCase
         $this->assertStable("*[x]: y\n\n^ a :term[x]", "*[x]: y\n\n\\^ a :term[x]\n", 'carve.term');
         $this->assertStable("*[x]: y\n\n{x :term[x]", "*[x]: y\n\n\\{x :term[x]\n", 'carve.term');
     }
+
+    public function testFootnotePrefixUsesUnicodeColumns(): void
+    {
+        $this->assertStable("[^é]: +\n- b", "[^é]: +\n  \\- b\n");
+    }
 }

@@ -506,9 +506,13 @@ trait CompareRules6
             return;
         }
         $line = $block->line - $offset;
+        // The marked writer and nested opener scans use byte offsets.
+        $column = $block->start !== null && isset($starts['lineOffsets'][$line])
+            ? $block->start - $starts['lineOffsets'][$line]
+            : $block->column - 1;
         if ($block->kind === NodeType::Paragraph) {
-            $starts['containers'][$line] = [$container, $block->column - 1];
-            $starts['paragraphs'][$line * WriterState::PLACE_COLUMNS + $block->column - 1] = true;
+            $starts['containers'][$line] = [$container, $column];
+            $starts['paragraphs'][$line * WriterState::PLACE_COLUMNS + $column] = true;
 
             return;
         }
@@ -517,7 +521,7 @@ trait CompareRules6
 
             return;
         }
-        $starts['columns'][$line][$block->column - 1] = true;
+        $starts['columns'][$line][$column] = true;
         if ($block->kind === NodeType::Div) {
             $starts['firstDiv'] = min($starts['firstDiv'], $line);
         }
