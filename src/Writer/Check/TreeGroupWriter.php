@@ -297,15 +297,18 @@ final class TreeGroupWriter implements GroupWriter
         foreach ($group as $at => $node) {
             self::noteTexts($node, "/children/{$at}", $texts);
         }
-        // Joined cell text has no contiguous source position. The lint pair rules skip that text.
-        $cells = [];
-        if ($w->stageB && $w->parsed !== null && $group[0]->kind === NodeType::Table) {
-            self::noteTexts($w->parsed, '', $cells);
+        $layout = null;
+        if ($this->layout !== null && count($w->lines) > 1 && str_contains(implode("\n", $w->lines), '|')) {
+            $map = [];
+            foreach ($group as $at => $node) {
+                $map[$w->groupFirst + $at] = $at;
+            }
+            $layout = $this->layoutFor($map);
         }
         $found = [];
-        foreach (Text::treePairOpeners($tree, $escapes) as $path => $offsets) {
+        foreach (Text::treePairOpeners($tree, $escapes, $layout) as $path => $offsets) {
             $text = $texts[$path] ?? null;
-            if ($text === null || (isset($cells[$path]) && !isset($cells[$path]->readonly()->pos))) {
+            if ($text === null) {
                 continue;
             }
             foreach (array_keys($offsets) as $offset) {
@@ -412,6 +415,9 @@ final class TreeGroupWriter implements GroupWriter
     {
         if ($node->kind === NodeType::Paragraph) {
             $lint?->paragraph($path);
+        }
+        if ($node->kind === NodeType::Link && $node->string('key') === null) {
+            $lint?->label($path);
         }
         if ($node->kind === NodeType::Text) {
             $texts[$path] = $node;

@@ -57,6 +57,10 @@ final class TextLintEscapes8355Test extends TestCase
             'literal slash pair' => [str_repeat('\\', 2) . '<a>', str_repeat('\\', 3) . '<a>'],
             'collapsed reference label' => ['a *a [x *b][]', 'a *a [x *b][]'],
             'collapsed reference slash' => ['a /a [x /b][]', 'a /a [x /b][]'],
+            'ineligible highlight in a term' => [
+                ":: =a =<tag> end=\n: foo\n\n<u>",
+                ":: \\=a =<tag> end=\n: foo\n\n\\<u>",
+            ],
             'protected title' => ['[x](/url "<u>") <b>', '[x](/url "<u>") <b>'],
             'unicode' => ['> - 🚀 <i> and </i>', '> - 🚀 \<i> and \</i>'],
             'space in tag' => ["<a\u{a0}b>", "\\<a\u{a0}b>"],
@@ -140,6 +144,46 @@ final class TextLintEscapes8355Test extends TestCase
             $this->assertSame($expected, Carve::format($input));
             $this->assertSame($expected, Carve::format($expected));
             $this->assertSame(Carve::render($input), Carve::render($expected));
+        }
+    }
+
+    public function testPositionedAndContinuedCellsUseTheSameRound(): void
+    {
+        $joined = "|~s~ a | b |\n+ cont |\n| - | - |\n";
+        $this->assertSame("| \\~s~ a | b |\n+ cont | |\n| - | - |\n", Carve::format($joined));
+        foreach (['> ', '> > '] as $prefix) {
+            $input = $prefix . '| {k="_x_"} |' . "\n{$prefix}+ b |\n{$prefix}| <i> |\n";
+            $expected = str_replace('<i>', '\<i>', $input);
+            $this->assertSame($expected, Carve::format($input));
+            $this->assertSame($expected, Carve::format($expected));
+        }
+    }
+
+    public function testPairScanningRestartsAtCellWraps(): void
+    {
+        $this->assertSame("| _x |\n+ (\\_foo_) |\n", Carve::format("| _x |\n+ (_foo_) |"));
+        foreach (['_', '~', '=', '~~', '**'] as $mark) {
+            $input = "| {$mark}a |\n+ b{$mark} |\n";
+            $this->assertSame($input, Carve::format($input));
+        }
+        foreach (['_', '~', '=', '~~'] as $mark) {
+            $input = '| ' . str_repeat($mark . 'a ', 80) . "z{$mark} |\n+ more |\n";
+            $escaped = str_repeat('\\' . $mark[0], strlen($mark));
+            $expected = '| ' . str_repeat($escaped . 'a ', 80) . "z{$mark} |\n+ more |\n";
+            $this->assertSame($expected, Carve::format($input));
+            $this->assertSame($expected, Carve::format($expected));
+        }
+        $this->assertSame(
+            "| \\_a \\_b_ |\n+ more |\n| \\<i> |\n",
+            Carve::format("| _a _b_ |\n+ more |\n| <i> |"),
+        );
+    }
+
+    public function testSuccessiveTagsAcrossDirectLinkLabels(): void
+    {
+        foreach (['[<i>](u) ', '<i>{x}', "<a\u{a0}b>"] as $unit) {
+            $source = trim(str_repeat($unit, 200));
+            $this->checkSpelling($source, str_replace('<', '\<', $source));
         }
     }
 

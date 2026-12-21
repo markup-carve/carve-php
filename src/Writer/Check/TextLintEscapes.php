@@ -22,6 +22,23 @@ final class TextLintEscapes
      */
     private array $paragraphs = [];
 
+    /**
+     * @var array<string, string> A direct link label belongs to its surrounding inline list.
+     */
+    private array $labels = [];
+
+    public function label(string $path): void
+    {
+        $this->labels[$path . '/children'] = dirname($path);
+    }
+
+    private function tagOwner(string $path): string
+    {
+        $parent = dirname($path);
+
+        return $this->labels[$parent] ?? $parent;
+    }
+
     public function __construct(private readonly bool $alignTables = false)
     {
     }
@@ -49,7 +66,7 @@ final class TextLintEscapes
     public function possible(string $source): bool
     {
         return $this->pairContext($source) || preg_match(
-            '%</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:/?>|[\s\x80-\xff])|[*/_~=]\{|~~~|:::\S|[_~=][a-zA-Z0-9]++ ++[_~=][a-zA-Z0-9]++ '
+            '%</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:/?>|[\s\x80-\xff])|[*/_~=]\{|~~~|:::\S|(?:~~?|[_=])[a-zA-Z0-9]++ ++(?:~~?|[_=])[a-zA-Z0-9]++ '
             . '|(?<!\])\{(?!(?:(?<=\A\{)|(?<=\n\n\{))#[a-zA-Z0-9._:-]++\}\n=++ )[.#_a-zA-Z]'
             . '|\*[a-zA-Z0-9_][^*\n\x60{<!\\\\\x25]*+(?:$|[^*])'
             . '|(?<![^\s(\[{\x80-\xff])(?<!\]\()/[a-zA-Z0-9_][^/\n\x60{<!\\\\\x25]*+(?:$|[^/])'
@@ -125,6 +142,10 @@ final class TextLintEscapes
      */
     private function pairContext(string $source): bool
     {
+        // A settled joined value can hide a pair that appears only on a continuation line.
+        if (str_contains($source, '|') && str_contains($source, '+') && preg_match('%\n[ \t>]*\+[^\n]*[_~=*]%', $source)) {
+            return true;
+        }
         // A non-plain tail can defer a chain of pair requests even without a text finding.
         if (str_contains($source, '\\') && preg_match('%(?:\\\\?(?:~~?|_|=)[a-zA-Z0-9]++ ++){2}%', $source)) {
             return true;
@@ -151,7 +172,7 @@ final class TextLintEscapes
             return $asked;
         }
         if ($batch) {
-            $asked = $this->sharedClosers($asked);
+            $asked = $this->sharedClosers($w, $asked);
         }
         $source = implode("\n", $w->lines) . "\n";
         $prefix = $first ? '' : "\n";
@@ -185,11 +206,12 @@ final class TextLintEscapes
      * A sequence of word openers separated by spaces shares the reported pair's closer. No intervening
      * mark can close the pair, so removing each opener would expose the next one in the same text run.
      *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $asked
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
-    private function sharedClosers(array $asked): array
+    private function sharedClosers(WriterState $w, array $asked): array
     {
         $word = '(?:[a-zA-Z0-9]++|</?[a-zA-Z][a-zA-Z0-9_:-]*+/?>)';
         foreach ($asked as $escape) {
@@ -206,6 +228,10 @@ final class TextLintEscapes
             $next = $at + strlen($match[0]);
             $pattern = '%\G' . $mark . $word . ' ++%';
             while (preg_match($pattern, $value, $nextWord, 0, $next)) {
+                // C2-W-146 tests the spelling, so an equals before a tag opens only once the tag is escaped.
+                if ($mark === '=' && $value[$next + 1] === '<' && !$w->hasEscape($escape->node, $next + 1)) {
+                    break;
+                }
                 for ($i = 0; $i < $size; $i++) {
                     $asked[] = new Escape($escape->node, $next + $i);
                 }
@@ -278,9 +304,11 @@ final class TextLintEscapes
     {
         $places = [];
         $owner = $text[$at] >> 32;
-        $tag = '%\G</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:[ \t][^<>\n]*+)?/?>[^<>\n{]*+%';
+        $parent = $this->tagOwner($paths[$owner]);
+        $tag = '%\G</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:[^\S\n][^<>\n]*+)?/?>[^<>\n{]*+'
+            . '(?:\{[a-zA-Z0-9_.:#-]++\}[^<>\n{]*+)*+%u';
         for ($next = $at; preg_match($tag, $source, $match, 0, $next) === 1; $next += strlen($match[0])) {
-            if (!isset($text[$next]) || dirname($paths[$text[$next] >> 32]) !== dirname($paths[$owner])) {
+            if (!isset($text[$next]) || $this->tagOwner($paths[$text[$next] >> 32]) !== $parent) {
                 break;
             }
             $places[$next] = true;

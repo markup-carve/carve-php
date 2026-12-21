@@ -14,7 +14,6 @@ use MarkupCarve\Carve\Writer\Inline;
 use MarkupCarve\Carve\Writer\QuotedBraceCursor;
 use MarkupCarve\Carve\Writer\RepairTrace;
 use MarkupCarve\Carve\Writer\State;
-use MarkupCarve\Carve\Writer\Text;
 
 /**
  * `Spell` over the PHP inline writer: the nodes are written as one inline list of a paragraph, with the escapes of the
@@ -135,22 +134,8 @@ final class TreeSpell implements Spell
             return strlen($value) + ($size <= 1 ? $size : count(array_flip($recorded)));
         }
 
-        // The traced text writer doubles a literal backslash before punctuation even inside a quoted brace value.
-        // Merge those positions with requested escapes and cell pipes, which can name the same byte.
-        $offsets = array_fill_keys($w->escapesOf($node), true);
-        $length = strlen($value);
-        $marks = Atom::ESCAPE . Shape::PIPE;
-        for ($at = strcspn($value, $marks); $at < $length; $at += 1 + strcspn($value, $marks, $at + 1)) {
-            if ($value[$at] === Shape::PIPE) {
-                if (($flags & self::IN_CELL) !== 0) {
-                    $offsets[$at] = true;
-                }
-            } elseif ($at + 1 < $length && ($value[$at + 1] === ' ' || Text::isPunct($value[$at + 1]))) {
-                $offsets[$at] = true;
-            }
-        }
-
-        return $length + count($offsets);
+        // Count the same positions as the traced write, including quoted brace values and cell pipes.
+        return strlen($value) + count($this->escapeOffsets($w, $node, $flags));
     }
 
     private static function inlineKey(WriterState $w, Node $root, int $flags): string
