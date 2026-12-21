@@ -5,10 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\BlockExtension;
-use MarkupCarve\Carve\Ast\Node\CodeBlock;
-use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\TextLintEscapes;
@@ -85,9 +81,8 @@ trait WriteLossAndStandaloneChecks
             if ($written->diagnostics === [] && $lint->possible($written->source)) {
                 $read = $this->compare->read($written->source, $options);
                 if ($lint->needsRound($written->source, $read)) {
-                    $target = !isset($options['extensions']) && $tree instanceof Document && $tree->extensions !== null
-                        ? $this->fenceFallbacks($tree) : $tree;
-                    [$candidate, $lost] = $this->passesRepair($target, $layout, $options);
+                    // The verified spelling already includes C2-W-151 trimming and extension fallbacks.
+                    [$candidate, $lost] = $this->passesRepair($read, $layout, $options);
                     if (
                         !$lost && $candidate !== $written->source && $lint->sameSpelling($written->source, $candidate)
                         && $this->readsBack($candidate, $this->compare->print($read), $options)
@@ -109,36 +104,6 @@ trait WriteLossAndStandaloneChecks
         }
 
         return $this->withLossTarget($tree, $layout, $options, $parsed, $written) ?? $written;
-    }
-
-    /**
-     * Without the extension registry a claimed fence reads as its code fallback. Only a matching title is writable.
-     */
-    private function fenceFallbacks(Node $tree): Node
-    {
-        if ($tree instanceof BlockExtension && $this->nodeRead->sourceForm($tree) === 'fence') {
-            $fallback = $tree->fallback[0] ?? null;
-            if ($fallback instanceof CodeBlock) {
-                $title = $this->nodeRead->sourceTitle($tree);
-                $parts = $fallback->title ?? [];
-                if ($parts === [] && $title === null) {
-                    return $fallback;
-                }
-                if (count($parts) === 1 && $parts[0] instanceof ReadonlyText && $parts[0]->value === $title) {
-                    return $fallback;
-                }
-            }
-
-            return $tree;
-        }
-        $children = $this->nodeRead->childList($tree);
-        $changed = false;
-        foreach ($children as $at => $child) {
-            $children[$at] = $this->fenceFallbacks($child);
-            $changed = $changed || $children[$at] !== $child;
-        }
-
-        return $changed ? $this->nodeRead->withChildren($tree, $children) : $tree;
     }
 
     private function firstUndecided(): bool

@@ -122,10 +122,10 @@ trait BlocksRules4
     {
         $trace = $this->w->repairTrace;
         $quoted = substr(BraceBlock::quoted($title), 1, -1);
-        if ($trace !== null && $quoted === $title && !str_contains($title, '\\ ')) {
+        if ($trace !== null && $quoted === $title) {
             $parts = $this->w->read->nodes($node, 'title') ?? [];
             if (count($parts) === 1 && $parts[0] instanceof ReadonlyText && $parts[0]->value === $title) {
-                return $trace->bareText($title, $path . '/title/0', ord('"'));
+                return $trace->bareText($title, $path . '/title/0', ord('"'), quoted: true);
             }
         }
 

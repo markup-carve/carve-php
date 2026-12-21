@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Extension\FencedRender;
@@ -52,6 +55,10 @@ final class TextLintEscapes8355Test extends TestCase
             'simultaneous opener and pair' => ['/_x_ q', '\/\_x_ q'],
             'different list items' => ["- a /x\n- [x](u) /y foo", "- a /x\n- [x](u) \\/y foo"],
             'heading and paragraph' => ["= a *x\n[x](u) *y foo", "= a *x\n\n[x](u) \\*y foo"],
+            'backslash before a space in a title' => [
+                "``` \"a \\ b ~{v}\"\ncode\n```",
+                "``` \"a \\ b \\~{v}\"\ncode\n```",
+            ],
             'literal title backslash' => [
                 "``` \"C:\\temp ~{v}\"\ncode\n```",
                 "``` \"C:\\temp \\~{v}\"\ncode\n```",
@@ -77,8 +84,18 @@ final class TextLintEscapes8355Test extends TestCase
         $this->checkSpelling($input, $expected);
     }
 
+    public function testTrimmedTextDoesNotPreventTheLintRound(): void
+    {
+        $single = new Document([new Paragraph([new Text('<i> ')])], '3.0');
+        $this->assertSame("\\<i>\n", Carve::write($single));
+        $separate = new Document([new Paragraph([new Text('ok ')]), new Paragraph([new Text('<i>')])], '3.0');
+        $this->assertSame("ok\n\n\\<i>\n", Carve::write($separate));
+    }
+
     public function testLongRunsExposeOnlyTheNextWritableMark(): void
     {
+        $this->checkSpelling(trim(str_repeat('<i> & ', 65)), trim(str_repeat('\<i> & ', 65)));
+        $this->checkSpelling(trim(str_repeat('[x](u) *foo! ', 65)), trim(str_repeat('[x](u) \*foo! ', 65)));
         $this->checkSpelling(str_repeat('<a href="x">', 70), str_repeat('\<a href="x">', 70));
         $this->checkSpelling(
             str_repeat('<i>', 65) . "\n" . str_repeat('<u>', 65),
@@ -130,6 +147,7 @@ final class TextLintEscapes8355Test extends TestCase
             [
                 "> ```mermaid \"**{v}x**\"\n> x\n> ```\n",
                 "- ```mermaid \"**{v}x**\"\n  x\n  ```\n",
+                "{.a}\n```mermaid \"**{v}x**\"\nx\n```\n\n<i>\n",
                 "```mermaid\nx\n```\n\n<i>\n",
             ] as $input
         ) {

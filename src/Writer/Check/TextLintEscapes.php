@@ -204,7 +204,7 @@ final class TextLintEscapes
     {
         $places = [];
         $owner = $text[$at] >> 32;
-        $tag = '%\G</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:[ \t][^<>\n]*+)?/?>[a-zA-Z0-9 \t.,:;=!?-]*+%';
+        $tag = '%\G</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:[ \t][^<>\n]*+)?/?>[^<>\n\x60{\[\\\\\x25]*+%';
         for ($next = $at; preg_match($tag, $source, $match, 0, $next) === 1; $next += strlen($match[0])) {
             if (!isset($text[$next]) || dirname($paths[$text[$next] >> 32]) !== dirname($paths[$owner])) {
                 break;
@@ -263,12 +263,9 @@ final class TextLintEscapes
         if ($paragraph === null) {
             return [];
         }
-        $crossed = false;
         $boundary = false;
         for ($i = $at - 1; $i > 0; $i--) {
-            if ($source[$i] === "\n") {
-                $crossed = true;
-            } elseif (!isset($text[$i]) && str_contains('[]`*', $source[$i])) {
+            if (!isset($text[$i]) && str_contains('[]`*', $source[$i])) {
                 $boundary = true;
             }
             if ($source[$i] !== $source[$at]) {
@@ -280,13 +277,12 @@ final class TextLintEscapes
             if (!str_starts_with($paths[$text[$i] >> 32], $paragraph . '/')) {
                 break;
             }
-            $pattern = $crossed ? '%\G[ \t][*/][a-zA-Z0-9_]++(?=\n)%' : '%\G[ \t][*/][a-zA-Z0-9_]++(?=[ \t])%';
-            if (preg_match($pattern, $source, $match, 0, $i - 1) !== 1) {
+            if (preg_match('%\G[ \t][*/][a-zA-Z0-9_]%', $source, $match, 0, $i - 1) !== 1) {
                 break;
             }
             $places[$i] = true;
             $owner = $text[$i] >> 32;
-            $crossed = $boundary = false;
+            $boundary = false;
         }
 
         return $places;

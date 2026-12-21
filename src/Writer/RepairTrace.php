@@ -91,6 +91,7 @@ final class RepairTrace
      * @param bool $inCell
      * @param array<int, mixed> $pairs The C2-W-146 pair escapes of the text, by offset in `$value`.
      * @param array<int, bool> $escaped Set to whether a backslash was written before each offset of `$value`.
+     * @param bool $quoted A directly spelled fence title keeps backslashes before spaces.
      */
     public function bareText(
         string $value,
@@ -100,6 +101,7 @@ final class RepairTrace
         bool $inCell = false,
         array $pairs = [],
         array &$escaped = [],
+        bool $quoted = false,
     ): string {
         $out = '';
         $escaped = [];
@@ -125,7 +127,7 @@ final class RepairTrace
             // C2-W-097: a literal backslash is written as two before ASCII punctuation, a space or a line end, also where
             // the next character is another node's; that is its spelling, not an escape of the rounds. An asked escape
             // of the backslash is that second backslash (carve-js `doubleLastBackslash`).
-            if ($char === Atom::ESCAPE && !$asked && self::doubled($value, $at, $bodyLength, $next)) {
+            if ($char === Atom::ESCAPE && !$asked && !$quoted && self::doubled($value, $at, $bodyLength, $next)) {
                 $out .= '\\';
                 $escaped[$at] = true;
             }
