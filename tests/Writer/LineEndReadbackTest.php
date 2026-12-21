@@ -58,4 +58,12 @@ final class LineEndReadbackTest extends TestCase
         $list = Carve::formatWithDiagnostics("> - {x}\n> - \r");
         $this->assertSame(['/children/0/children/0/children/1/children/0/children/0'], array_column($list->diagnostics, 'path'));
     }
+
+    public function testCaptionLossBelongsToCaptionText(): void
+    {
+        $result = Carve::formatWithDiagnostics(":::figure\nx\n:::\n^ a\r");
+        $this->assertSame("::: figure\nx\n:::\n^ a\r\n", $result->source);
+        $this->assertSame(['field-unspellable'], $result->codes());
+        $this->assertSame('/children/0/caption/children/0/children/0/value', $result->diagnostics[0]->path);
+    }
 }
