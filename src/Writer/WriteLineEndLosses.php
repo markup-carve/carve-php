@@ -15,7 +15,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 trait WriteLineEndLosses
 {
     /**
-     * A marker left without any body already has an exact loss in carriageReturnLosses().
+     * A marker left without a body already has an exact loss in carriageReturnLosses().
      * Comparing the whole group there would report the enclosing list instead.
      */
     private function needsLineEndReadback(Node $tree, WriteResult $local, bool $supplied): bool
@@ -69,7 +69,6 @@ trait WriteLineEndLosses
         }
         $entries = [];
         $lost = [];
-        $displaced = $this->displacedLineTexts($tree, $affected);
         foreach ($rounds->diagnostics as $entry) {
             $path = (string)$entry->path;
             // A disappearing block can shift a surviving sibling onto a different comparison path.
@@ -77,9 +76,6 @@ trait WriteLineEndLosses
                 continue;
             }
             if ($entry->code->value === 'structure-unspellable') {
-                if (isset($displaced[$path])) {
-                    continue;
-                }
                 $lost[$path] = true;
             }
             $entries[$path] = $entry;
@@ -96,39 +92,49 @@ trait WriteLineEndLosses
         return new WriteResult($rounds->source, EntryOrder::sort($tree, $merged));
     }
 
-    /**
-     * C2-W-016, C2-W-124. A paragraph containing only CR disappears. Subsequent
-     * paragraphs in the same list of siblings move up, but their text still owns its value loss.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param array<string, true> $affected
-     *
-     * @return array<string, true>
-     */
-    private function displacedLineTexts(Node $tree, array $affected): array
+    private function vanishingParagraph(Node $node): bool
     {
-        $missing = [];
-        $displaced = [];
-        foreach ($affected as $path => $_) {
-            if (!str_ends_with($path, '/children/0/value')) {
-                continue;
-            }
-            $owner = substr($path, 0, -6);
-            $paragraph = dirname($owner, 2);
-            $node = $this->nodeAt($tree, $paragraph);
-            if (!$node instanceof Paragraph || count($node->children) !== 1 || !$node->children[0] instanceof Text) {
-                continue;
-            }
-            $siblings = dirname($paragraph);
-            if (isset($missing[$siblings])) {
-                $displaced[$owner] = true;
-            }
-            if ($node->children[0]->value === "\r" && BraceBlock::of($node) === '') {
-                $missing[$siblings] = true;
-            }
-        }
+        return $node instanceof Paragraph && count($node->children) === 1 && $node->children[0] instanceof Text
+            && $node->children[0]->value === "\r" && BraceBlock::of($node) === '' && BraceBlock::of($node->children[0]) === '';
+    }
 
-        return $displaced;
+    /**
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param string $path
+     * @param array<string, bool> $lost
+     */
+    private function lostParagraphBody(Node $node, string $path, array $lost): bool
+    {
+        $first = $path . '/children/0';
+
+        return ($this->nodeRead->isPlainEmptyParagraph($node) && ($lost[$first] ?? false))
+            || ((isset($lost[$first . '/value']) || ($lost[$first] ?? false)) && $this->vanishingParagraph($node));
+    }
+
+    /**
+     * C2-W-124. Losing the first marker's only text can turn a list into a paragraph.
+     * The marker loss already names that text. Do not report its wrapper a second time.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $node
+     * @param \MarkupCarve\Carve\Ast\Node|null $read
+     * @param string $path
+     * @param array<string, bool> $lost
+     */
+    private function reportedBlockLoss(Node $node, ?Node $read, string $path, array $lost): bool
+    {
+        if ($lost[$path] ?? false) {
+            return true;
+        }
+        if (!$read instanceof Paragraph || $node->type() !== NodeType::ListNode) {
+            return false;
+        }
+        $first = '/children/0/children/0/children/0';
+        if (!($lost[$path . $first] ?? false)) {
+            return false;
+        }
+        $text = $this->nodeAt($node, $first);
+
+        return $text instanceof Text && $text->value === "\r";
     }
 
     private function lineLossContainer(Node $tree, string $owner): ?string

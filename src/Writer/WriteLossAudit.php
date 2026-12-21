@@ -552,7 +552,7 @@ trait WriteLossAudit
         State $w,
         bool $detectExtra,
     ): void {
-        if ($lost[$path] ?? false) {
+        if ($this->reportedBlockLoss($expected, $read, $path, $lost)) {
             return;
         }
         $type = Kinds::of($expected);
@@ -631,7 +631,7 @@ trait WriteLossAudit
             $childPath = $path . '/children/' . $at;
             if (
                 !($lost[$childPath] ?? false)
-                && !($this->nodeRead->isPlainEmptyParagraph($child) && ($lost[$childPath . '/children/0'] ?? false))
+                && !$this->lostParagraphBody($child, $childPath, $lost)
             ) {
                 $kept[$childPath] = $child;
             }

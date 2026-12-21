@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Writer;
 
+use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Utf8;
 
 /**
  * C2-B-029. A layout span may start at the opener, after its physical container markers.
@@ -24,6 +26,19 @@ final readonly class DelimitedIndent
         $from = $lf === false ? (str_starts_with($source, "\u{FEFF}") ? 3 : 0) : $lf + 1;
         $quotes = $column = $after = 0;
         for ($i = $from; $i < $opener; $i++) {
+            // Definition labels can contain quote markers. Use the same character width as the reader.
+            if ($source[$i] === '[') {
+                $definition = LineShapes::footnoteDef($source, $i, $opener + 1);
+                if ($definition !== null) {
+                    while ($i < $definition['content']) {
+                        $column++;
+                        $i += Utf8::unitLength($source, $i);
+                    }
+                    $i--;
+
+                    continue;
+                }
+            }
             $column += $source[$i] === "\t" ? Tables::TAB_STOP - $column % Tables::TAB_STOP : 1;
             if ($source[$i] === '>') {
                 $quotes++;

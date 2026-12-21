@@ -208,6 +208,12 @@ trait CompareRules7
         $esCount = count($es);
         $asCount = count($as);
         for ($at = 0; $at < $esCount && $read < $asCount; $at++) {
+            // C2-W-016. A CR-only paragraph reads as a blank line. The next sibling owns the next read block.
+            if ($esCount - $at > $asCount - $read && $this->blankAfterLineEnding($es[$at])) {
+                $this->missingBlock($es[$at]);
+
+                continue;
+            }
             // A lost block that reads as the last block of the one above is reported once.
             $takes = $at === count($es) - 1
                 ? $absorbed
@@ -229,6 +235,18 @@ trait CompareRules7
         }
 
         return true;
+    }
+
+    private function blankAfterLineEnding(Node $block): bool
+    {
+        if ($block->kind !== NodeType::Paragraph || count($block->children()) !== 1) {
+            return false;
+        }
+        $text = $block->children()[0];
+
+        return $text->kind === NodeType::Text && $text->value === "\r"
+            && $text->field('attrs') === null && $text->field('lang') === null
+            && $block->field('attrs') === null && $block->field('lang') === null;
     }
 
     /**

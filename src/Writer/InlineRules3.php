@@ -199,6 +199,10 @@ trait InlineRules3
             return $this->spaceAtLineEnd($following, $beyond, $c, $next) ? -1 : $after;
         }
 
+        if ($beyond instanceof ReadonlyText && $beyond->value === '') {
+            return Marks::LBRACE_CODE;
+        }
+
         return $beyond === null ? $next : $this->first($beyond, $c);
     }
 
