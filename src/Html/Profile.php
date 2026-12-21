@@ -528,13 +528,13 @@ final class Profile
 
     public function hasDegradedText(Node $node): bool
     {
-        foreach ($this->degradedTexts($node) as $text) {
-            if ($text !== '') {
-                return true;
-            }
+        $previous = $this->measuring;
+        $this->measuring = true;
+        try {
+            return array_diff($this->degradedTexts($node), ['']) !== [];
+        } finally {
+            $this->measuring = $previous;
         }
-
-        return false;
     }
 
     /**

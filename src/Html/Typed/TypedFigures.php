@@ -67,7 +67,7 @@ final class TypedFigures
                 if (!$this->r->degrade->hasText($child)) {
                     continue;
                 }
-            } elseif ($child instanceof RawBlock && $child->format !== 'html') {
+            } elseif (!$this->writesQuoteChild($child)) {
                 continue;
             }
             if (++$count > 1) {
@@ -76,6 +76,26 @@ final class TypedFigures
         }
 
         return true;
+    }
+
+    private function writesQuoteChild(BlockContent $child): bool
+    {
+        if ($child instanceof RawBlock) {
+            return $child->format === 'html';
+        }
+        if (!$child instanceof BlockExtension || $this->r->extensions()->view->renderer($child) !== null) {
+            return true;
+        }
+        if ($child->attrs !== null || $child->lang !== null || $child->dir !== null) {
+            return true;
+        }
+        foreach ($child->fallback as $block) {
+            if ($this->r->visible($block) && $this->writesQuoteChild($block)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

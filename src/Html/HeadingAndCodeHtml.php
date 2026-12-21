@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Node;
 use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Resolve\Walk;
 
 /**
  * HTML rendering methods for the mutable tree.
@@ -160,7 +161,7 @@ trait HeadingAndCodeHtml
                 if (!$this->profile->hasDegradedText($child)) {
                     continue;
                 }
-            } elseif ($child->type === NodeType::RawBlock->value && ($child->f['format'] ?? '') !== 'html') {
+            } elseif (!$this->writesQuoteChild($child)) {
                 continue;
             }
             if (++$count > 1) {
@@ -180,6 +181,26 @@ trait HeadingAndCodeHtml
     private function allowed(Node $node, int $depth): bool
     {
         return $this->profile === null || $this->profile->allowsBlock($node, $depth);
+    }
+
+    private function writesQuoteChild(Node $child): bool
+    {
+        if ($child->type === NodeType::RawBlock->value) {
+            return ($child->f['format'] ?? '') === 'html';
+        }
+        if ($child->type !== NodeType::BlockExtension->value || isset($this->o->rendered[Walk::key($child)])) {
+            return true;
+        }
+        if ($child->attrs() !== null || isset($child->f['lang']) || isset($child->f['dir'])) {
+            return true;
+        }
+        foreach (PlainText::nodes($child->f['fallback'] ?? []) as $block) {
+            if (self::visible($block) && $this->writesQuoteChild($block)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

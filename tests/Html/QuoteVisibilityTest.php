@@ -4,17 +4,24 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Html;
 
+use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
+use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
+use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Option\RenderProfile;
 use MarkupCarve\Carve\Options;
+use MarkupCarve\Carve\Snippet\Expander;
 use PHPUnit\Framework\TestCase;
 
 final class QuoteVisibilityTest extends TestCase
@@ -84,5 +91,51 @@ final class QuoteVisibilityTest extends TestCase
         });
         Carve::render($tree, $options);
         self::assertSame(["one\n", "two\n"], $seen);
+    }
+
+    private function describedParagraph(): Paragraph
+    {
+        $description = new Paragraph([new Text('description')]);
+        $image = new Image(src: 'i', alt: 'x', longDescription: [$description]);
+
+        return new Paragraph([new Text('x'), $image]);
+    }
+
+    public function testAnEmptyFallbackDoesNotEncloseTheDescription(): void
+    {
+        $paragraph = $this->describedParagraph();
+        $empty = new BlockExtension([], 'shop.card', [], '1');
+        $declaration = new DocumentExtensionsItem('shop.card', false, '1', []);
+        $expected = '<blockquote><p>x<img src="i" alt="x"></p></blockquote>' . "\n<p>description</p>";
+        foreach ([[$paragraph, $empty], [$empty, $paragraph]] as $children) {
+            $tree = new Document([new BlockQuote($children)], extensions: [$declaration]);
+            self::assertSame($expected, Carve::render($tree));
+            self::assertSame($expected, Engine::renderWithDiagnostics(TypedSources::input($tree))->html);
+        }
+    }
+
+    public function testADegradedImageDoesNotLeaveItsDescriptionBehind(): void
+    {
+        $comment = new Comment(CommentForm::Line, 'note');
+        $tree = new Document([new BlockQuote([$this->describedParagraph(), $comment])]);
+        $options = new Options(profile: RenderProfile::Comment);
+        $expected = '<blockquote><p>x[img: x]</p></blockquote>';
+        self::assertSame($expected, Carve::render($tree, $options));
+        self::assertSame($expected, Carve::renderWithDiagnostics($tree, $options)->html);
+    }
+
+    public function testQuoteMeasurementDoesNotConsumeDerivedText(): void
+    {
+        $tree = Carve::parse("{#h}\n= ABC\n\n> x\n> | </#h> |\n");
+        $tree = $tree->withChildren([...$tree->children, $this->describedParagraph()]);
+        $options = new Options(profile: RenderProfile::Comment);
+        Expander::$testLimits = ['derivedTextBytes' => 3];
+        try {
+            $result = Engine::renderWithDiagnostics(TypedSources::input($tree), $options);
+        } finally {
+            Expander::$testLimits = null;
+        }
+        self::assertStringContainsString('<p>ABC</p>', $result->html);
+        self::assertNotContains('derived-text-budget', $result->codes());
     }
 }

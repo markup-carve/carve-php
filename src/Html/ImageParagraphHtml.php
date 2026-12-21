@@ -243,7 +243,7 @@ trait ImageParagraphHtml
         while ($stack !== []) {
             $node = array_pop($stack);
             $long = $node->f['longDescription'] ?? null;
-            if ($node->type === 'image' && is_array($long)) {
+            if ($node->type === NodeType::Image->value && is_array($long) && $this->profile?->allowsInline($node) !== false) {
                 $extra = array_merge($extra, $this->blocks(PlainText::nodes($long), $depth));
             }
             foreach (array_reverse($node->children ?? []) as $kid) {
