@@ -308,15 +308,23 @@ trait ParseSessionMarkers
     {
         $item = new Frame(Frame::ITEM, $j);
         $item->markerCol = $c - $this->base;
-        $item->contentCol = $item->markerCol + self::width($this->source, $j, $m->box);
+        $boxCol = $c + self::width($this->source, $j, $m->box);
+        $item->contentCol = $boxCol - $this->base;
         $item->task = $m->task;
         $item->attrs = $m->attrs;
         $item->end = $m->end;
         $list->items++;
         $this->push($item);
-        $content = $m->content;
+        // The task box and its required space occupy four columns (C2-B-046).
+        // Further padding advances from the absolute column, including tab stops.
+        $taskWidth = $m->task === null ? 0 : 4;
+        $content = $m->box + $taskWidth;
+        $col = $boxCol + $taskWidth;
+        if ($content < $m->content) {
+            $this->skipWs($content, $col);
+        }
         $this->i = $content;
-        $this->col = $c + self::width($this->source, $j, $content);
+        $this->col = $col;
         if ($content < $this->le && $this->source[$content] === '+' && $this->markerPlus($content)) {
             return;
         }
