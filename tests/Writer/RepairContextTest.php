@@ -28,4 +28,9 @@ final class RepairContextTest extends TestCase
     {
         $this->assertStable(" ---\n---\n[a]: *x", "\n---\n---\n[a]: \\*x\n");
     }
+
+    public function testDetailsKeepTheDocumentAbbreviation(): void
+    {
+        $this->assertStable("*[a]: x\n:::details\na\n:::\n\\\"", "*[a]: x\n\n::: details\na\n:::\n\n\\\"\n", 'carve.details');
+    }
 }

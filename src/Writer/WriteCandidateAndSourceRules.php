@@ -507,6 +507,11 @@ trait WriteCandidateAndSourceRules
         $w->recordGroups = $this->recordsGroups($keepRanges);
         $w->extensions = is_array($options['extensions'] ?? null) ? $options['extensions'] : [];
         $w->labels = $this->linkKeys($options);
+        $scope = $options['__groupScope'] ?? null;
+        if ($scope instanceof ReadbackScope) {
+            $w->abbreviations = $scope->abbreviations;
+            $w->labels += $scope->linkKeys;
+        }
         $children = $this->nodeRead->childList($tree);
         $this->collect($children, $w);
         if ($tree instanceof Document) {
