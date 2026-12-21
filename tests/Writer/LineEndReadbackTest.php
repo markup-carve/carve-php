@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\TestCase;
+
+final class LineEndReadbackTest extends TestCase
+{
+    public function testCarriageReturnAtRowEnd(): void
+    {
+        foreach (['csv', 'tsv'] as $format) {
+            $open = "{table}\n```" . $format . "\n";
+            $quoted = $open . "\"x\r\"\n```\n";
+            $this->assertSame($quoted, Carve::format($quoted));
+            $result = Carve::formatWithDiagnostics($open . "x\r");
+            $this->assertSame($open . "x\r\n```\n", $result->source);
+            $this->assertSame(['unclosed-code-fence', 'field-unspellable'], $result->codes());
+            $this->assertSame(str_repeat('/children/0', 6) . '/value', $result->diagnostics[1]->path);
+        }
+    }
+
+    public function testCarriageReturnExposesClosingFence(): void
+    {
+        $result = Carve::formatWithDiagnostics("{table}\n```csv\n```\r");
+        $this->assertSame(
+            ['/children/0', '/children/0/columns', '/children/0/children/0'],
+            array_column($result->diagnostics, 'path'),
+        );
+    }
+
+    public function testIndependentTextLosses(): void
+    {
+        $result = Carve::formatWithDiagnostics("\r\r\n\r");
+        $this->assertSame(
+            ['/children/0/children/0/value', '/children/0/children/2/value'],
+            array_column($result->diagnostics, 'path'),
+        );
+    }
+}

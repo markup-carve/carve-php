@@ -102,7 +102,7 @@ trait WriteUnspelledGroupChecks
                     $field === 'key' ? "Carve source cannot spell the field key of a $type node here"
                         : "Carve source cannot spell the $field field of a $type node here",
                     // The field is a step of the path only where the node holds it.
-                    array_key_exists($field, $node->fieldMap()) ? $node->path . '/' . $field : $node->path,
+                    array_key_exists($field, $node->fieldMap()) || $node->hasSlot($field) ? $node->path . '/' . $field : $node->path,
                 );
         }
 

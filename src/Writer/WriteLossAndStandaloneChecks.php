@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\TextLintEscapes;
@@ -31,12 +32,80 @@ trait WriteLossAndStandaloneChecks
      */
     private function localLossReadback(Node $tree, ?Layout $layout, array $options, WriteResult $local, ?string $parsed): ?WriteResult
     {
+        // A CR absorbed by LF can change the parent or disappear with its block (C2-W-016, C2-W-124).
+        // The group comparison can also recover a quoted cell from its authored table (C2-W-088).
+        if ($parsed !== null && $local->diagnostics !== [] && $this->needsLineEndReadback($tree, $local)) {
+            $losses = [];
+            [$candidate, , $refused, $authored] = $this->passesRepair($tree, $layout, $options, $losses);
+            if ($authored !== null) {
+                return new WriteResult($authored, []);
+            }
+            if (!$refused && $losses !== []) {
+                // A changed leaf can create a second block. The document itself still exists.
+                $losses = array_values(array_filter($losses, static fn ($loss): bool => $loss[0]->kind !== NodeType::Document));
+
+                return $this->lineEndLosses($tree, $local, new WriteResult($candidate, $this->lossDiagnostics($losses)));
+            }
+        }
         if ($parsed !== null || $local->diagnostics === [] || !$this->comparableShape($tree) || !$this->hasCellLineComment($tree)) {
             return null;
         }
         $rounds = $this->passesResult($tree, $layout, $options, null);
 
         return $rounds instanceof WriteResult && $rounds->source === $local->source ? $rounds : null;
+    }
+
+    /**
+     * A marker left without any body already has an exact loss in carriageReturnLosses().
+     * Comparing the whole group there would report the enclosing list instead.
+     */
+    private function needsLineEndReadback(Node $tree, WriteResult $local): bool
+    {
+        if (!str_contains($local->source, "\r\n")) {
+            return false;
+        }
+        foreach ($local->diagnostics as $entry) {
+            $path = (string)$entry->path;
+            if (str_ends_with($path, '/value') && $this->emptyMarkerOwner($tree, substr($path, 0, -6)) === null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * A comparison can stop at the first missing child. Keep each independently lost CR text value
+     * unless the comparison reports the loss of the containing node itself (C2-W-117, C2-W-124).
+     */
+    private function lineEndLosses(Node $tree, WriteResult $local, WriteResult $rounds): WriteResult
+    {
+        $entries = $rounds->diagnostics;
+        $covered = [];
+        foreach ($entries as $entry) {
+            if ($entry->code->value === 'structure-unspellable' || str_ends_with((string)$entry->path, '/value')) {
+                $covered[(string)$entry->path] = true;
+            }
+        }
+        foreach ($local->diagnostics as $entry) {
+            $path = (string)$entry->path;
+            if (!str_ends_with($path, '/value') || isset($covered[$path])) {
+                continue;
+            }
+            $owner = substr($path, 0, -6);
+            $node = $this->nodeAt($tree, $owner);
+            if (!$node instanceof Text || !str_ends_with($node->value, "\r")) {
+                continue;
+            }
+            while ($owner !== '' && !isset($covered[$owner])) {
+                $owner = substr($owner, 0, (int)strrpos($owner, '/'));
+            }
+            if (!isset($covered[$owner])) {
+                $entries[] = $entry;
+            }
+        }
+
+        return new WriteResult($rounds->source, EntryOrder::sort($tree, $entries));
     }
 
     private function hasCellLineComment(Node $tree): bool
