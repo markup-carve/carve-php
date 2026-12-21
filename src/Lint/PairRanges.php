@@ -150,7 +150,7 @@ final class PairRanges
     }
 
     /**
-     * Whether `/CLASS$/u` matches `substr($text, 0, $at)`, read on the last characters only: the whole prefix made
+     * Whether `/CLASS$/u` matches `substr($text, 0, $at)`, read on the last character only: the whole prefix made
      * each test linear, and the pair search quadratic. `\z`, not `$`: PCRE `$` also matches before a final line feed.
      *
      * @param string $text
@@ -161,8 +161,11 @@ final class PairRanges
      */
     private static function endsWith(string $text, int $at, string $class): bool
     {
-        $from = max(0, $at - 8);
-        while ($from > 0 && (ord($text[$from]) & 0xC0) === 0x80) {
+        if ($at === 0) {
+            return false;
+        }
+        $from = $at - 1;
+        while ($from > 0 && $at - $from < 4 && (ord($text[$from]) & 0xC0) === 0x80) {
             $from--;
         }
 

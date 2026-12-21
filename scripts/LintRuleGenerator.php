@@ -627,7 +627,8 @@ BODY;
     {
         return match ($this->rule) {
             'line block-marker-as-text' => str_replace('\\S', '[^ \\t]', $pattern),
-            'inline glob-shaped-strong' => str_replace('[,\\s]', '[, \\t\\n\\u{00A0}]', $pattern),
+            // Match the UTF-8 bytes of NBSP even when the rest of the subject is malformed.
+            'inline glob-shaped-strong' => str_replace('[,\\s]', '(?:[, \\t\\n]|\\xC2\\xA0)', $pattern),
             // A tag starts at '<'. No backtracking into a run without it can find an earlier tag.
             'line bare-html-tag' => str_replace('^(?:[^<]|', '^(?:[^<]++|', $pattern),
             default => $pattern,
