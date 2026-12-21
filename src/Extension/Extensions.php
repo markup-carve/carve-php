@@ -540,7 +540,10 @@ final class Extensions
     {
         $title = $div->f['title'] ?? null;
         $text = is_array($title) ? self::plainTitle($title) : null;
-        $core = new Node($div->type, $div->children ?? []);
+        if ($div->kind !== NodeType::Div && (!is_array($title) || $text !== null)) {
+            return self::described(BlockExtensionForm::Div, $name, ($this->body)($div), $text, $div);
+        }
+        $core = new Node(NodeType::Div->value, $div->children ?? []);
         if (is_array($title)) {
             $core->f['title'] = $title;
         }

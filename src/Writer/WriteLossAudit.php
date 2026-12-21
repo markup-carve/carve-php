@@ -8,7 +8,6 @@ use InvalidArgumentException;
 use MarkupCarve\Carve\Ast\AstVersion;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Document;
-use MarkupCarve\Carve\Ast\Node\LinkReferenceDefinition;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\DocumentData;
@@ -278,18 +277,10 @@ trait WriteLossAudit
     {
         [$abbreviations, $labels] = $this->text->blockListScans->definitions($children)
             ?? $this->text->blockListScans->rememberDefinitions($children, (new DefinitionKeys($this->nodeRead))->of($children));
-        foreach ($abbreviations as $key => $expansion) {
-            $w->abbreviations[$key] ??= $expansion;
-        }
+        $w->abbreviations += $abbreviations;
+        $w->labels += $labels;
         if ($labels !== [] && $w->extensions !== []) {
-            foreach ($children as $child) {
-                if ($child instanceof LinkReferenceDefinition) {
-                    $w->extensionDefinitions[$child->key] ??= $child;
-                }
-            }
-        }
-        foreach ($labels as $key => $_) {
-            $w->labels[$key] = true;
+            $w->rememberExtensionDefinitions($children);
         }
     }
 

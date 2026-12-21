@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
-use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Block\LineShapes;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
@@ -46,7 +45,7 @@ final class ExtensionSource
         $end = (int)strpos($written, "\n");
         $body = substr($written, $end + 1, -$run - 1);
 
-        return [substr($written, $run + 2, $end - $run - 3), $body === "\n" ? '' : $body];
+        return [$end > $run ? substr($written, $run + 2, $end - $run - 3) : '', $body === "\n" ? '' : $body];
     }
 
     /**
@@ -154,7 +153,7 @@ final class ExtensionSource
                 && ($node['value'] ?? '') === $body,
             'div' => self::divName($node) === $name && self::isCanonicalDiv($node, self::str($source, 'title'), $body, $keys),
             'inline' => ($node['type'] ?? null) === NodeType::InlineExtension && ($node['name'] ?? '') === $name
-                && self::inlineBody($name, $children) === $body,
+                && self::inlineBody($name, $children, $keys) === $body,
             'leaf' => ($node['type'] ?? null) === NodeType::LeafExtension && ($node['name'] ?? '') === $name
                 && self::leafBody($name, $children) === $body,
             default => false,
@@ -206,14 +205,17 @@ final class ExtensionSource
      *
      * @param string $name
      * @param array<mixed> $children
+     * @param array<string, true> $keys
      *
      * @return string
      */
-    private static function inlineBody(string $name, array $children): string
+    private static function inlineBody(string $name, array $children, array $keys): string
     {
         $core = ['type' => NodeType::InlineExtension, 'name' => $name, 'children' => $children];
 
-        return substr(rtrim(Writer::writeBlocks([['type' => NodeType::Paragraph, 'children' => [$core]]]), "\n"), strlen($name) + 2, -1);
+        $written = Writer::writeBlocks([['type' => NodeType::Paragraph, 'children' => [$core]]], ['linkKeys' => $keys]);
+
+        return substr(rtrim($written, "\n"), strlen($name) + 2, -1);
     }
 
     /**
@@ -273,21 +275,38 @@ final class ExtensionSource
         if ($keys === [] || !str_contains($text, Atom::OPEN)) {
             return $text;
         }
-        preg_match_all('/\[([^\[\]]+)\]/', $text, $matches);
-        $possible = [];
-        foreach ($matches[1] as $label) {
-            $possible[Chars::fold($label)] = true;
+        $needed = [];
+        $start = null;
+        $length = strlen($text);
+        for ($at = 0; $at < $length; $at++) {
+            $quoted = $text[$at] === Atom::ESCAPE;
+            if ($quoted && ++$at === $length) {
+                break;
+            }
+            if ($text[$at] === Atom::OPEN && (!$quoted || $start === null)) {
+                $start = $at + 1;
+            } elseif (!$quoted && $text[$at] === Atom::CLOSE && $start !== null) {
+                $key = Chars::fold(substr($text, $start, $at - $start));
+                if (isset($keys[$key])) {
+                    $needed[$key] = true;
+                }
+                $start = null;
+            }
         }
-        // A quoted closing bracket can extend a key past the first closer.
-        $needed = str_contains($text, '\\]') ? $keys : array_intersect_key($keys, $possible);
+        // Literal brackets also need the key that keeps them escaped in the canonical spelling.
+        preg_match_all('/\[([^\[\]]+)\]/', $text, $matches);
+        foreach ($matches[1] as $label) {
+            $key = Chars::fold(rtrim($label, Atom::ESCAPE));
+            if (isset($keys[$key])) {
+                $needed[$key] = true;
+            }
+        }
         if ($needed === []) {
             return $text;
         }
         $text .= "\n";
         foreach (array_keys($needed) as $key) {
-            $definition = $state?->extensionDefinitions[$key] ?? null;
-            $text .= $definition === null ? "\n[" . $key . "]: /\n"
-                : "\n" . Writer::writeWithDiagnostics(new Document([$definition]))->source;
+            $text .= "\n" . ($state?->definitionLine((string)$key) ?? Atom::OPEN . $key . "]: /\n");
         }
 
         return $text;

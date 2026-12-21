@@ -54,4 +54,18 @@ final class WriterExtensionContextTest extends TestCase
         self::assertSame("```img\n```\n^ \\*\\*a**\n", $result->source);
         self::assertSame($result->source, Carve::format($result->source, $options));
     }
+
+    public function testNestedLiteralLabelKeepsItsDefinition7576(): void
+    {
+        $options = Opts::of(['extensions' => ['carve.details', 'carve.spoiler']]);
+        $source = "::: details\n:spoiler[foo \\[k\\] bar]\n:::\n\n[k]: u\n";
+        self::assertSame($source, Carve::format($source, $options));
+    }
+
+    public function testEscapedBracketsInClaimedFence7576(): void
+    {
+        $options = Opts::of(['extensions' => ['carve.imgFence.img']]);
+        $source = "```img\n" . str_repeat('\\[', 8000) . "\n```\n\n[k]: u\n";
+        self::assertSame($source, Carve::format($source, $options));
+    }
 }
