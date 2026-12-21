@@ -56,6 +56,10 @@ final class PairChainTagRuns7563Test extends TestCase
         return [
             'dot before the tag' => ['_a_ =a .=<a> .=b x=<a>', '\\_a_ \\=a .=\\<a> .=b x=\\<a>'],
             'parenthesis before the tag' => ['~a~ ,=b (=<a> .=b (=<a>', '\\~a~ ,\\=b (=\\<a> .=b (=\\<a>'],
+            'dot before a later opener' => ['=a x=<a> =<a> .=b =a=', '\\=a x=\\<a> \\=\\<a> .\\=b \\=a='],
+            'attributes before a later opener' => ['=a x=<a> =<a> {.c} .=b =a=', '\\=a x=\\<a> \\=\\<a> {.c} .\\=b \\=a='],
+            'soft break before the tag' => ["_a_ =a .=<a> .=b\n<i> x=<a>", "\\_a_ \\=a .=\\<a> .=b\n\\<i> x=\\<a>"],
+            'next line before the equals' => ["_a_ =a \u{0085}=<a> .=b x=<a>", "\\_a_ \\=a \u{0085}=\\<a> .=b x=\\<a>"],
         ];
     }
 

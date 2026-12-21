@@ -453,6 +453,11 @@ final class TextLintEscapes
                 return $places + $openers;
             }
         }
+        // A pair mark after punctuation, a symbol or a non-ASCII space can both open and close. Which partner it
+        // takes depends on the order of the tag escapes across the whole text run, so those rounds stay ordered.
+        if ($tagRuns && preg_match('%[^ \t\n\p{L}\p{N}\\\\=_~*][=_~*]%u', $source) === 1) {
+            return $places;
+        }
         $end = -1;
         ksort($places);
         foreach (array_keys($places) as $at) {
@@ -465,11 +470,6 @@ final class TextLintEscapes
             }
             $end = strpos($source, "\n", $at) ?: strlen($source);
             $row = substr($source, $line, $end - $line);
-            // An equals glued to punctuation before a tag can open or close once the tag is escaped. Its partner then
-            // depends on the order of the tag escapes, so the pair requests of each round go first.
-            if ($tagRuns && preg_match('%[^\s\p{L}\p{N}\\\\=]=<%u', $row) === 1) {
-                continue;
-            }
             if ($this->independentTags($row, $at - $line)) {
                 $places += $this->tags($source, $text, $line, $at, $paths);
             } elseif ($tagRuns) {
