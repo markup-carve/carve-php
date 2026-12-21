@@ -47,6 +47,7 @@ use MarkupCarve\Carve\Extension\ClaimScan;
 use MarkupCarve\Carve\Html\AttrWriter;
 use MarkupCarve\Carve\Html\Escape;
 use MarkupCarve\Carve\Html\HeadingShift;
+use MarkupCarve\Carve\Html\QuoteBody;
 use MarkupCarve\Carve\Html\RenderLog;
 use MarkupCarve\Carve\Option\Adapter;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -620,19 +621,17 @@ final class TypedHtmlRenderer
     {
         $open = '<blockquote' . $this->attrs($node->attrs, $node->lang, $node->dir, line: $this->line($node->pos)) . '>';
         $visible = $this->visibleOf($this->expanded($node->children));
-        // C2-N-077: a degraded include is reported as degraded, not as an unresolved directive.
-        $degraded = count($visible) === 1 && $this->degrade?->degrades($visible[0]) === true;
-        if (count($visible) === 1 && !($degraded && $visible[0] instanceof IncludeNode) && $this->leadParagraph($visible[0])) {
-            $p = $this->lead($visible[0], 0, false);
-            if ($p !== null) {
-                return $this->pad($depth) . $open . $p . '</blockquote>';
+        $body = new QuoteBody($this->pad($depth));
+        foreach ($visible as $child) {
+            if ($this->degrade?->degrades($child) === true) {
+                $body->degraded($this->degrade->paragraphs($child));
+
+                continue;
             }
-        }
-        if ($degraded) {
-            return $this->degrade->quote($open, $visible[0], $depth);
+            $body->append($this->block($child, $depth + 1), $this->leadParagraph($child));
         }
 
-        return $this->container($open, '</blockquote>', $this->blocks($node->children, $depth + 1), $depth);
+        return $body->render($open);
     }
 
     /**

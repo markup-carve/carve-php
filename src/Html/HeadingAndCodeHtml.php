@@ -133,25 +133,18 @@ trait HeadingAndCodeHtml
     {
         $open = '<blockquote' . $this->attrs($node) . '>';
         $visible = $this->visibleOf(iterator_to_array($this->documentBlocks($node->children ?? []), false));
-        if (
-            count($visible) === 1 && self::paragraphLike($visible[0]) && !self::hasFigureCaption($visible[0])
-            && $this->allowed($visible[0], $depth + 1)
-            && !$this->bareImage($visible[0])
-        ) {
-            $p = $this->paragraph($visible[0], 0, false);
-            if ($p !== null) {
-                return $this->state->pad($depth) . $open . $p . '</blockquote>';
+        $body = new QuoteBody($this->state->pad($depth));
+        foreach ($visible as $child) {
+            if ($this->profile !== null && !$this->profile->allowsBlock($child, $depth + 1)) {
+                $body->degraded($this->profile->degradedParagraphs($child));
+
+                continue;
             }
-        }
-        $texts = count($visible) === 1 ? $this->degradedLead($visible, $depth + 1) : null;
-        if ($texts !== null && count($texts[0]) === 1) {
-            return $this->state->pad($depth) . $open . '<p>' . $texts[0][0] . '</p></blockquote>';
-        }
-        if ($texts !== null) {
-            return $this->container($open, '</blockquote>', self::paragraphLines($texts[0], $depth + 1), $depth);
+            $paragraph = self::paragraphLike($child) && !self::hasFigureCaption($child) && !$this->bareImage($child);
+            $body->append($this->block($child, $depth + 1), $paragraph);
         }
 
-        return $this->container($open, '</blockquote>', $this->blocks($node->children ?? [], $depth + 1), $depth);
+        return $body->render($open);
     }
 
     /**

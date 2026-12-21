@@ -134,19 +134,6 @@ final class TypedDegrade
     }
 
     /**
-     * C2-H-165: a quote whose one block is degraded writes one paragraph on its line, or the paragraphs it becomes.
-     */
-    public function quote(string $open, BlockContent $only, int $depth): string
-    {
-        $texts = $this->paragraphs($only);
-        if (count($texts) === 1) {
-            return $this->r->pad($depth) . $open . '<p>' . $texts[0] . '</p></blockquote>';
-        }
-
-        return $this->r->container($open, '</blockquote>', $this->lines($texts, $depth + 1), $depth);
-    }
-
-    /**
      * C2-H-039, C2-H-165: a description whose one block is degraded writes one paragraph's text bare on its line, or
      * the paragraphs the block becomes.
      */
