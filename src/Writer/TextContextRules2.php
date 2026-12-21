@@ -511,8 +511,9 @@ trait TextContextRules2
                 || ($after === Atom::EQUALS_CODE && $this->comparisonAlone($value, $i, $prev, $next, $c)),
             Atom::ARROW_RIGHT, Tables::SMART_SOURCES['not_equal'][0] => $after === Atom::EQUALS_CODE
                 && $this->comparisonAlone($value, $i, $prev, $next, $c),
-            Atom::EQUALS => Text::ahead($value, $i + 1, 2, $c, $next) === Atom::EQUALS . Atom::ARROW_RIGHT
-                && !$this->overlongEquals($value, $i),
+            Atom::EQUALS => ($i + 1 === strlen($value) && str_starts_with($c->nextSmart, Atom::EQUALS))
+                || (Text::ahead($value, $i + 1, 2, $c, $next) === Atom::EQUALS . Atom::ARROW_RIGHT
+                    && !$this->overlongEquals($value, $i)),
             Atom::PLUS => $after === Atom::HYPHEN_CODE && $this->plusMinus($value, $i, $c, $next),
             '(' => strtolower(Text::ahead($value, $i, 4, $c, $next)) === Tables::SMART_SOURCES['trademark'],
             // C2-I-023
@@ -525,8 +526,14 @@ trait TextContextRules2
     private function comparisonAlone(string $value, int $i, int $prev, int $next, Context $c): bool
     {
         $after = $i + 2 < strlen($value) ? ord($value[$i + 2]) : $next;
+        if ($after === Atom::ARROW_LEFT_CODE && $this->escapedShaft($value, $i + 2, $next, $c)) {
+            $after = -1;
+        }
         if ($i === 0 && $c->here > 0 && ($c->flat[$c->here - 1] ?? '') === "\0") {
             $prev = -1;
+        }
+        if ($i + 2 === strlen($value) && str_starts_with($c->nextSmart, Atom::EQUALS)) {
+            return false;
         }
         if ($i + 2 === strlen($value) && $c->here >= 0 && ($c->flat[$c->here + strlen($value)] ?? '') === "\0") {
             $after = -1;
@@ -534,6 +541,19 @@ trait TextContextRules2
 
         return ($prev < 0 || $prev >= 128 || !str_contains(Atom::COMPARISON_CHARS, chr($prev)))
             && ($after < 0 || $after >= 128 || !str_contains(Atom::COMPARISON_CHARS, chr($after)));
+    }
+
+    /**
+     * A backslash before a literal angle separates the preceding comparison from its right flank.
+     */
+    private function escapedShaft(string $value, int $angle, int $next, Context $c): bool
+    {
+        if (!isset($value[$angle])) {
+            return false;
+        }
+        $bar = isset($value[$angle + 1]) ? ord($value[$angle + 1]) : $next;
+
+        return ($bar === Atom::HYPHEN_CODE || $bar === Atom::EQUALS_CODE) && Text::angle($value, $angle, $bar, $next, $c);
     }
 
     private function overlongEquals(string $value, int $i): bool

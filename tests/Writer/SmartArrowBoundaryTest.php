@@ -46,6 +46,25 @@ final class SmartArrowBoundaryTest extends TestCase
         }
     }
 
+    public function testEscapingTheAngleAlsoSeparatesThePrecedingComparison(): void
+    {
+        $this->assertSpelling('!=<\\---', '\\!=\\<\\---');
+        $this->assertSpelling('>=<\\--->', '\\>=\\<\\--->');
+    }
+
+    public function testEqualsAtTheBoundaryOfARightArrow(): void
+    {
+        $this->assertSpelling('<\\===>', '\\<\\===>');
+        $this->assertSpelling('x\\===>', 'x\\===>');
+        foreach (['<', 'x'] as $prefix) {
+            $input = $prefix . '\\====>';
+            self::assertSame($input . "\n", Carve::format($input));
+            $written = Carve::writeWithDiagnostics(Carve::parse($input));
+            self::assertSame($prefix . "====>\n", $written->source);
+            self::assertSame(['structure-unspellable'], $written->codes());
+        }
+    }
+
     private function assertSpelling(string $input, string $expected): void
     {
         $formatted = Carve::formatWithDiagnostics($input);
