@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\Frame;
 use MarkupCarve\Carve\Extension\ClaimMoves;
 use MarkupCarve\Carve\Generated\Tables;
+use MarkupCarve\Carve\Layout\SourceLines;
 use MarkupCarve\Carve\Utf8;
 use WeakMap;
 use function strlen;
@@ -686,11 +687,7 @@ final class TypedFindings
         }
         $end = $from + 1;
         if ($note->code === DiagnosticCode::FenceTitleSyntax) {
-            $end = strpos($source, "\n", $from);
-            $end = $end === false ? strlen($source) : $end;
-            if ($end > $from && $source[$end - 1] === "\r") {
-                $end--;
-            }
+            $end = (new SourceLines($source))->lineEnd($from);
             if (
                 !($note->frame->handle instanceof Node && $note->frame->handle->type() === NodeType::CodeBlock)
                 || $source[$from] !== "\t"
