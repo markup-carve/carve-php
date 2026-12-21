@@ -40,10 +40,9 @@ final class LintTextRanges
     public function locate(WriterState $w, array $group, string $source, array $places): ?array
     {
         $candidate = $w->groupCandidate;
-        if (($candidate['source'] ?? null) !== $source || !is_array($candidate['ranges'] ?? null)) {
+        if ($candidate === null || $candidate['source'] !== $source) {
             return null;
         }
-        /** @var array<string, array{int, int}> $ranges */
         $ranges = $candidate['ranges'];
         $wanted = array_keys($places);
         rsort($wanted, SORT_NUMERIC);

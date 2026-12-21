@@ -81,7 +81,7 @@ trait WriteLossAndStandaloneChecks
             // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
             $lint = new TextLintEscapes(($options['alignTables'] ?? false) === true);
             $original = $parsed === $written->source && !isset($options['extensions']) ? $tree : null;
-            if ($this->needsLintCheck($written->source) && $lint->mayNeedRound($written->source, $original, $this->nodeRead)) {
+            if ($this->needsLintCheck($written->source, $parsed) && $lint->mayNeedRound($written->source, $original, $this->nodeRead)) {
                 $read = $this->compare->read($written->source, $options);
                 if ($lint->needsRound($written->source, $read)) {
                     if ($written->diagnostics !== [] && ($this->localRanges[0] ?? null) === $written->source) {
@@ -117,9 +117,9 @@ trait WriteLossAndStandaloneChecks
     // Exact spelling from a complete, lossless group pass in this write.
     private ?string $lintCheckedSource = null;
 
-    private function needsLintCheck(string $source): bool
+    private function needsLintCheck(string $source, ?string $parsed): bool
     {
-        return $this->parsedSource === null || $this->lintCheckedSource !== $source;
+        return $parsed === null || $this->lintCheckedSource !== $source;
     }
 
     private function rememberLintCheck(string $source, bool $checked, bool $lost, bool $refused, bool $authored): void
