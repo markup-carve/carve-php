@@ -6,6 +6,7 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
+use MarkupCarve\Carve\Inline\Chars;
 
 /**
  * C2-W-069, C2-W-070: whether an emphasis or strong node is written braced whatever stands around it (carve-js
@@ -267,7 +268,7 @@ final class PairForm
             $following = $this->after($value, $at + 1);
             if (
                 $previous !== $mark && $previous !== Marks::LBRACE && !$this->isWordCharacter($previous)
-                && !$this->isBoundarySpace($following) && $following !== $mark
+                && !$this->isBoundarySpace($following) && $following !== $mark && !Chars::isGlue(Chars::at($value, $at + 1))
             ) {
                 return true;
             }

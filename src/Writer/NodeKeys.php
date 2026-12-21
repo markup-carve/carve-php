@@ -26,9 +26,15 @@ final class NodeKeys
      */
     private WeakMap $documents;
 
+    /**
+     * @var \WeakMap<\MarkupCarve\Carve\Writer\ReadbackScope, string>
+     */
+    private WeakMap $scopes;
+
     public function __construct()
     {
         $this->documents = new WeakMap();
+        $this->scopes = new WeakMap();
     }
 
     /**
@@ -86,6 +92,11 @@ final class NodeKeys
      */
     private function replaced(array $inputs): array
     {
+        // A group memo reads the same document definitions on every pass.
+        $scope = $inputs['__groupScope'] ?? null;
+        if ($scope instanceof ReadbackScope) {
+            $inputs['__groupScope'] = $this->scopes[$scope] ??= hash('xxh128', serialize($scope), true);
+        }
         $out = [];
         foreach ($inputs as $at => $item) {
             $out[$at] = $item instanceof Node

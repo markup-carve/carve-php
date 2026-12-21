@@ -495,6 +495,10 @@ trait WriteCandidateAndSourceRules
         $w->planMode = $this->planModeFrom($options, $w->plan);
         $w->planEscapes = $this->plannedEscapesFrom($options);
         $w->checkForms = $this->checkFormsFrom($options);
+        $w->caseEightLinks = array_fill_keys(array_filter(
+            is_array($options['__caseEight'] ?? null) ? $options['__caseEight'] : [],
+            is_string(...),
+        ), true);
         $w->repairTrace = $trace;
         $w->authoredSource = $layout?->source !== null;
         $w->authoredLayout = $layout;
@@ -502,8 +506,9 @@ trait WriteCandidateAndSourceRules
         $keepRanges = $this->takeKeepRanges();
         $w->recordGroups = $this->recordsGroups($keepRanges);
         $w->extensions = is_array($options['extensions'] ?? null) ? $options['extensions'] : [];
-        $w->labels = $this->linkKeys($options);
-        $this->applyGroupOptions($w, $options);
+        $scope = $this->definitionScope($options);
+        $w->labels = $scope->linkKeys;
+        $w->abbreviations = $scope->abbreviations;
         $children = $this->nodeRead->childList($tree);
         $this->collect($children, $w);
         if ($tree instanceof Document) {
@@ -553,34 +558,19 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
-     * @param \MarkupCarve\Carve\Writer\State $w
-     * @param array<string, DecodedValue> $options
-     */
-    private function applyGroupOptions(State $w, array $options): void
-    {
-        $w->caseEightLinks = array_fill_keys(array_filter(
-            is_array($options['__caseEight'] ?? null) ? $options['__caseEight'] : [],
-            is_string(...),
-        ), true);
-        $scope = $options['__groupScope'] ?? null;
-        if ($scope instanceof ReadbackScope) {
-            $w->abbreviations = $scope->abbreviations;
-            $w->labels += $scope->linkKeys;
-        }
-    }
-
-    /**
      * C2-W-099: a first block that would read as another tree on line 1 stands below one blank line. A text U+FEFF is
      * a byte order mark only at byte zero, so it stands there too.
      */
     private function blankFirst(string $source, ?Node $first): string
     {
-        $opener = LineShapes::frontmatter($source, 0, (int)strpos($source, "\n")) !== null;
-        if ($opener && !$this->nodeRead->is($first, NodeType::Frontmatter)) {
-            return "\n" . $source;
-        }
+        return $this->needsFirstBlank($source, $first) ? "\n" . $source : $source;
+    }
 
-        return str_starts_with($source, "\u{FEFF}") ? "\n" . $source : $source;
+    private function needsFirstBlank(string $source, ?Node $first): bool
+    {
+        $opener = LineShapes::frontmatter($source, 0, (int)strpos($source, "\n")) !== null;
+
+        return ($opener && !$this->nodeRead->is($first, NodeType::Frontmatter)) || str_starts_with($source, "\u{FEFF}");
     }
 
     /**

@@ -17,7 +17,6 @@ use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\NodeRead;
 use MarkupCarve\Carve\Writer\PlanSession;
-use MarkupCarve\Carve\Writer\ReadbackScope;
 use MarkupCarve\Carve\Writer\ReadonlyInput;
 use MarkupCarve\Carve\Writer\Text;
 use MarkupCarve\Carve\Writer\WriteSession;
@@ -481,9 +480,6 @@ final class TreeGroupWriter implements GroupWriter
         // Child zero in a temporary group is not necessarily child zero in the document (C2-W-052).
         if ($group[0]->path !== '/children/0') {
             $options['__laterGroup'] = true;
-        }
-        if (($options['extensions'] ?? []) !== [] && ($w->abbreviations !== [] || $w->linkKeys !== [])) {
-            $options['__groupScope'] = new ReadbackScope($w->linkKeys, $w->abbreviations, false);
         }
         if ($forms !== []) {
             $options['__checkForms'] = $forms;

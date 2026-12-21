@@ -134,21 +134,20 @@ trait WriteLossAudit
 
     /**
      * @param array<string, mixed> $options
-     *
-     * @return array<string, true>
      */
-    private function linkKeys(array $options): array
+    private function definitionScope(array $options): ReadbackScope
     {
+        if (($options['__groupScope'] ?? null) instanceof ReadbackScope) {
+            return $options['__groupScope'];
+        }
         $keys = [];
-        if (is_array($options['linkKeys'] ?? null)) {
-            foreach ($options['linkKeys'] as $key => $_) {
-                if (is_string($key)) {
-                    $keys[$key] = true;
-                }
+        foreach (is_array($options['linkKeys'] ?? null) ? $options['linkKeys'] : [] as $key => $_) {
+            if (is_string($key)) {
+                $keys[$key] = true;
             }
         }
 
-        return $keys;
+        return new ReadbackScope($keys, [], false);
     }
 
     /**

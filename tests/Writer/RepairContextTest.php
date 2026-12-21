@@ -55,4 +55,17 @@ final class RepairContextTest extends TestCase
     {
         $this->assertStable("*`^`\\*x*<x>\n\nx", "{*`^`*x*}\\<x>\n\nx\n");
     }
+
+    public function testEscapedDashesNoLongerNeedALeadingBlank(): void
+    {
+        $this->assertStable("\\---\n^ x\n", "\\---\n\\^ x\n");
+    }
+
+    public function testJoiningCharactersKeepAnInteriorStarLiteral(): void
+    {
+        foreach (["\u{FE0F}\u{20E3}", "\u{200D}", "\u{0301}"] as $suffix) {
+            $strong = "*a\n*{$suffix} icon*";
+            $this->assertStable($strong . "\n\n^ x", $strong . "\n\n\\^ x\n");
+        }
+    }
 }
