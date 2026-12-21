@@ -135,41 +135,46 @@ trait HeadingAndCodeHtml
     {
         $open = '<blockquote' . $this->attrs($node) . '>';
         $visible = $this->visibleOf(iterator_to_array($this->documentBlocks($node->children ?? []), false));
-        $body = new QuoteBody($this->state->pad($depth), fn (): bool => $this->singleQuoteChild($visible, $depth + 1));
-        foreach ($visible as $child) {
-            if ($this->profile !== null && !$this->profile->allowsBlock($child, $depth + 1)) {
-                $body->degraded($this->profile->degradedParagraphs($child));
+        $body = new QuoteBody($this->state->pad($depth));
 
-                continue;
-            }
-            $paragraph = self::paragraphLike($child) && !self::hasFigureCaption($child) && !$this->bareImage($child);
-            $body->append($this->block($child, $depth + 1, $paragraph ? $body : null), $paragraph);
+        return $body->render($open, $depth, $visible, $this->writeQuoteChild(...), $this->quoteView(...));
+    }
+
+    private function writeQuoteChild(QuoteBody $body, Node $child, int $depth): void
+    {
+        if ($this->profile !== null && !$this->profile->allowsBlock($child, $depth)) {
+            $body->degraded($this->profile->degradedParagraphs($child));
+
+            return;
         }
-
-        return $body->render($open);
+        $paragraph = self::paragraphLike($child) && !self::hasFigureCaption($child) && !$this->bareImage($child);
+        $body->append($this->block($child, $depth, $paragraph ? $body : null), $paragraph);
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Node> $visible
+     * @param \MarkupCarve\Carve\Node $child
      * @param int $depth
+     *
+     * @return list<\MarkupCarve\Carve\Node>|bool
      */
-    private function singleQuoteChild(array $visible, int $depth): bool
+    private function quoteView(Node $child, int $depth): array|bool
     {
-        $count = 0;
-        foreach ($visible as $child) {
-            if ($this->profile !== null && !$this->profile->allowsBlock($child, $depth)) {
-                if (!$this->profile->hasDegradedText($child)) {
-                    continue;
-                }
-            } elseif (!$this->writesQuoteChild($child)) {
-                continue;
-            }
-            if (++$count > 1) {
-                return false;
-            }
+        if (!self::visible($child)) {
+            return false;
         }
+        if ($this->profile !== null && !$this->profile->allowsBlock($child, $depth)) {
+            return $this->profile->hasDegradedText($child);
+        }
+        if ($child->kind === NodeType::RawBlock) {
+            return ($child->f['format'] ?? '') === 'html';
+        }
+        if ($child->kind !== NodeType::BlockExtension || isset($this->o->rendered[Walk::key($child)])) {
+            return true;
+        }
+        $lang = $child->f['lang'] ?? null;
 
-        return true;
+        return $this->aw->hasWrapper($child->attrs(), is_string($lang) ? $lang : null, AttrWriter::dirOf($child))
+            ? true : $child->fallbackNodes();
     }
 
     /**
@@ -181,26 +186,6 @@ trait HeadingAndCodeHtml
     private function allowed(Node $node, int $depth): bool
     {
         return $this->profile === null || $this->profile->allowsBlock($node, $depth);
-    }
-
-    private function writesQuoteChild(Node $child): bool
-    {
-        if ($child->type === NodeType::RawBlock->value) {
-            return ($child->f['format'] ?? '') === 'html';
-        }
-        if ($child->type !== NodeType::BlockExtension->value || isset($this->o->rendered[Walk::key($child)])) {
-            return true;
-        }
-        if ($child->attrs() !== null || isset($child->f['lang']) || isset($child->f['dir'])) {
-            return true;
-        }
-        foreach (PlainText::nodes($child->f['fallback'] ?? []) as $block) {
-            if (self::visible($block) && $this->writesQuoteChild($block)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

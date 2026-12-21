@@ -23,16 +23,69 @@ final class QuoteBody
     public ?string $after = null;
 
     /**
-     * @param string $pad
-     * @param \Closure(): bool $single Check siblings only when a description needs its depth.
+     * @var (\Closure(): bool)|null
      */
-    public function __construct(private readonly string $pad, private readonly Closure $single)
+    private ?Closure $single = null;
+
+    public function __construct(private readonly string $pad)
     {
+    }
+
+    /**
+     * Render in document order. Only an image with a long description needs to know
+     * the layout before all children have rendered.
+     *
+     * @template T of object
+     *
+     * @param string $open
+     * @param int $depth
+     * @param array<T> $visible
+     * @param \Closure(self, T, int): void $write
+     * @param \Closure(T, int): (bool|array<T>) $view
+     */
+    public function render(string $open, int $depth, array $visible, Closure $write, Closure $view): string
+    {
+        $this->single = fn (): bool => $this->singleChild($visible, $depth + 1, $view);
+        foreach ($visible as $child) {
+            $write($this, $child, $depth + 1);
+        }
+        $this->single = null;
+
+        return $this->layout($open);
+    }
+
+    /**
+     * An extension without its own wrapper contributes only its fallback. Inspect those
+     * blocks at the same depth, with the same profile and attribute rules as their owner.
+     *
+     * @template T of object
+     *
+     * @param array<T> $children
+     * @param int $depth
+     * @param \Closure(T, int): (bool|array<T>) $view
+     */
+    private function singleChild(array $children, int $depth, Closure $view): bool
+    {
+        $count = 0;
+        $pending = array_reverse($children);
+        while ($pending !== []) {
+            $child = array_pop($pending);
+            $result = $view($child, $depth);
+            if (is_array($result)) {
+                foreach (array_reverse($result) as $block) {
+                    $pending[] = $block;
+                }
+            } elseif ($result && ++$count > 1) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function compact(): bool
     {
-        return $this->lines === [] && ($this->single)();
+        return $this->lines === [] && $this->single !== null && ($this->single)();
     }
 
     public function append(?string $html, bool $paragraph): void
@@ -53,12 +106,16 @@ final class QuoteBody
         }
     }
 
-    public function render(string $open): string
+    private function layout(string $open): string
     {
         if ($this->paragraph && count($this->lines) === 1) {
             $quote = $this->pad . $open . substr($this->lines[0], strlen($this->pad) + 2) . '</blockquote>';
 
             return $this->after === null ? $quote : $quote . "\n" . $this->after;
+        }
+
+        if ($this->after !== null) {
+            array_splice($this->lines, 1, 0, [$this->after]);
         }
 
         return $this->pad . $open . "\n" . implode("\n", $this->lines) . "\n" . $this->pad . '</blockquote>';

@@ -12,7 +12,9 @@ use MarkupCarve\Carve\Ast\Node\Comment;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Image;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\RawBlock;
 use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Ast\Value\DocumentExtensionsItem;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
@@ -137,5 +139,25 @@ final class QuoteVisibilityTest extends TestCase
         }
         self::assertStringContainsString('<p>ABC</p>', $result->html);
         self::assertNotContains('derived-text-budget', $result->codes());
+    }
+
+    public function testFallbackVisibilityUsesEmittedAttributesAndProfile(): void
+    {
+        $declaration = new DocumentExtensionsItem('shop.card', false, '1', []);
+        $options = new Options(profile: RenderProfile::Article);
+        $dropped = new Attributes(keyValues: [['data-carve-raw', 'html']]);
+        $empty = new BlockExtension([], 'shop.card', [], '1', attrs: $dropped);
+        $degraded = new BlockExtension([], 'shop.card', [new RawBlock('latex', 'a')], '1');
+        $paragraph = '<p>x<img src="i" alt="x"></p>';
+        $cases = [
+            [$empty, "<blockquote>{$paragraph}</blockquote>\n<p>description</p>"],
+            [$degraded, "<blockquote>\n  {$paragraph}\n  <p>description</p>\n  <p>a</p>\n</blockquote>"],
+        ];
+        foreach ($cases as [$extension, $expected]) {
+            $quote = new BlockQuote([$this->describedParagraph(), $extension]);
+            $tree = new Document([$quote], extensions: [$declaration]);
+            self::assertSame($expected, Carve::render($tree, $options));
+            self::assertSame($expected, Engine::renderWithDiagnostics(TypedSources::input($tree), $options)->html);
+        }
     }
 }

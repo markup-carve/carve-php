@@ -42,60 +42,45 @@ final class TypedFigures
      */
     public function quoteBody(array $visible, int $depth, string $open): string
     {
-        $body = new QuoteBody($this->r->pad($depth), fn (): bool => $this->singleChild($visible));
-        foreach ($visible as $child) {
-            if ($this->r->degrade?->degrades($child) === true) {
-                $body->degraded($this->r->degrade->paragraphs($child));
+        $body = new QuoteBody($this->r->pad($depth));
 
-                continue;
-            }
-            $paragraph = $this->r->leadParagraph($child);
-            $body->append($this->r->block($child, $depth + 1, $paragraph ? $body : null), $paragraph);
+        return $body->render($open, $depth, $visible, $this->writeQuoteChild(...), $this->quoteView(...));
+    }
+
+    private function writeQuoteChild(QuoteBody $body, BlockContent $child, int $depth): void
+    {
+        if ($this->r->degrade?->degrades($child) === true) {
+            $body->degraded($this->r->degrade->paragraphs($child));
+
+            return;
         }
-
-        return $body->render($open);
+        $paragraph = $this->r->leadParagraph($child);
+        $body->append($this->r->block($child, $depth, $paragraph ? $body : null), $paragraph);
     }
 
     /**
-     * @param array<\MarkupCarve\Carve\Ast\BlockContent> $visible
+     * @param \MarkupCarve\Carve\Ast\BlockContent $child
+     * @param int $depth
+     *
+     * @return array<\MarkupCarve\Carve\Ast\BlockContent>|bool
      */
-    private function singleChild(array $visible): bool
+    private function quoteView(BlockContent $child, int $depth): array|bool
     {
-        $count = 0;
-        foreach ($visible as $child) {
-            if ($this->r->degrade?->degrades($child) === true) {
-                if (!$this->r->degrade->hasText($child)) {
-                    continue;
-                }
-            } elseif (!$this->writesQuoteChild($child)) {
-                continue;
-            }
-            if (++$count > 1) {
-                return false;
-            }
+        if (!$this->r->visible($child)) {
+            return false;
         }
-
-        return true;
-    }
-
-    private function writesQuoteChild(BlockContent $child): bool
-    {
+        if ($this->r->degrade?->degrades($child) === true) {
+            return $this->r->degrade->hasText($child);
+        }
         if ($child instanceof RawBlock) {
             return $child->format === 'html';
         }
         if (!$child instanceof BlockExtension || $this->r->extensions()->view->renderer($child) !== null) {
             return true;
         }
-        if ($child->attrs !== null || $child->lang !== null || $child->dir !== null) {
-            return true;
-        }
-        foreach ($child->fallback as $block) {
-            if ($this->r->visible($block) && $this->writesQuoteChild($block)) {
-                return true;
-            }
-        }
 
-        return false;
+        return $this->aw->hasWrapper($this->inline->attrsOf($child->attrs), $child->lang, $child->dir?->value)
+            ? true : $child->fallback;
     }
 
     /**
