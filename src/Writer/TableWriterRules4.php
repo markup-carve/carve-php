@@ -210,7 +210,7 @@ trait TableWriterRules4
             $out = [];
             foreach ($cells as $cell) {
                 $value = $this->shape->plainCell($cell) ?? '';
-                $quote = strpbrk($value, $separator . "\"\n\r") !== false || ($value === '' && count($cells) === 1 && $r === $last);
+                $quote = strpbrk($value, $separator . "\"\n") !== false || ($value === '' && count($cells) === 1 && $r === $last);
                 $out[] = $quote ? '"' . str_replace('"', '""', $value) . '"' : $value;
             }
             $body[] = implode($separator, $out);

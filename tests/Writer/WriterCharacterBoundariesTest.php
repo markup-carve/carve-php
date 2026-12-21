@@ -28,6 +28,15 @@ final class WriterCharacterBoundariesTest extends TestCase
         $this->assertSame('<p>[][a]{k="a b"}</p>', Carve::render('[][a]{k="a b"}'));
     }
 
+    public function testBareDelimitedCell(): void
+    {
+        foreach (['csv' => ',', 'tsv' => "\t"] as $format => $separator) {
+            foreach (["\ra", "a\rb", "a\r" . $separator . 'b', '"a' . $separator . 'b"', '"a""b"'] as $row) {
+                $this->assertStable("{table}\n```" . $format . "\n" . $row . "\n```");
+            }
+        }
+    }
+
     private function assertStable(string $input): void
     {
         $first = Carve::formatWithDiagnostics($input);
