@@ -53,9 +53,9 @@ final class RegexDialect
 
     private function compile(string $source, string $flags): string
     {
-        // ECMAScript's whitespace class includes FEFF and excludes NEL and the obsolete Mongolian vowel separator.
+        // C2-B-165, C2-W-139: the initial BOM has already been skipped. A retained FEFF is text.
         $whitespace = '\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}'
-            . '\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}';
+            . '\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}';
         $originalUnicode = str_contains($flags, 'u') || str_contains($source, '\\p{') || str_contains($source, '\\x{');
 
         $escaped = '';
