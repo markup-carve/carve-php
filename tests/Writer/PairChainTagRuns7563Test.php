@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MarkupCarve\Carve\Test\Writer;
+
+use MarkupCarve\Carve\Carve;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * carve-php#7563: tag runs batch next to pair requests, so a long chain settles inside the pair-round cap
+ * (C2-W-146). Expected spellings match carve-js and carve-rs.
+ */
+final class PairChainTagRuns7563Test extends TestCase
+{
+    /**
+     * @return array<string, array{int, string, string}>
+     */
+    public static function chains(): array
+    {
+        $cases = [];
+        foreach ([32, 40] as $count) {
+            $cases["highlight pair, {$count}"] = [$count, 'x =a=', 'x \=a='];
+            $cases["trailing tag, {$count}"] = [$count, 'x =a= <b>', 'x \=a= \<b>'];
+            $cases["glued attributes, {$count}"] = [$count, 'x =a={.c}', 'x =a\={.c}'];
+            $cases["spaced attributes, {$count}"] = [$count, 'x =a= {.c}', 'x \=a= {.c}'];
+        }
+
+        return $cases;
+    }
+
+    #[DataProvider('chains')]
+    public function testChainSettlesEveryOpener(int $count, string $tail, string $written): void
+    {
+        $input = str_repeat('=<b> =x =y=<a> ', $count) . $tail . "\n";
+        $expected = str_repeat('\=\<b> \=x \=y=\<a> ', $count) . $written . "\n";
+
+        $this->assertSame($expected, Carve::format($input));
+        $this->assertSame($expected, Carve::format($expected));
+        $this->assertSame(Carve::render($input), Carve::render($expected));
+    }
+
+    public function testPairRequestsKeepOtherFindingsInTheirOwnRound(): void
+    {
+        // A slash or star finding depends on the pair escapes of the round, so only tags join them.
+        $this->assertSame("\\_z *\\_!_ [x](a) \\*b [x](a) \\*c\n", Carve::format('_z *_!_ [x](a) *b [x](a) *c'));
+        $this->assertSame("a /\\_x_ [x](u) \\/foo bar\n", Carve::format('a /_x_ [x](u) /foo bar'));
+    }
+}

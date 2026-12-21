@@ -254,8 +254,10 @@ final class TextLintEscapes
         $source = implode("\n", $w->lines) . "\n";
         $prefix = $first ? '' : "\n";
         $places = [];
-        // Pair and caret escapes can change the next set of text findings, or make its readback fail.
-        $batchText = $batch && $asked === [];
+        // Pair and caret escapes can change the next set of text findings, or make its readback fail. A run of
+        // simple tags does not depend on them, so it is still batched next to pair requests (carve-php#7563).
+        $tagRuns = $asked !== [];
+        $batchText = $batch && (!$tagRuns || str_contains($source, '<'));
         $masked = $batchText && str_contains($source, '<') ? '' : null;
         foreach ((new Linter())->writerFindings($prefix . $source, $tree, $masked) as $entry) {
             if ($entry->range !== null) {
@@ -273,7 +275,7 @@ final class TextLintEscapes
         }
         $visible = $masked === null ? $source : substr($masked, strlen($prefix));
 
-        return $this->addRequests($writer, $w, $group, $asked, $source, $places, $batchText ? $visible : null);
+        return $this->addRequests($writer, $w, $group, $asked, $source, $places, $batchText ? $visible : null, $tagRuns);
     }
 
     /**
@@ -284,6 +286,7 @@ final class TextLintEscapes
      * @param string $source
      * @param array<int, true> $places
      * @param string|null $visible
+     * @param bool $tagRuns
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
@@ -295,6 +298,7 @@ final class TextLintEscapes
         string $source,
         array $places,
         ?string $visible,
+        bool $tagRuns,
     ): array {
         $seen = [];
         foreach ($asked as $escape) {
@@ -307,7 +311,7 @@ final class TextLintEscapes
         if ($found !== null) {
             $this->direct = $direct;
         }
-        $found ??= $writer->textEscapes($w, $group, $source, $places, $visible);
+        $found ??= $writer->textEscapes($w, $group, $source, $places, $visible, $tagRuns);
         foreach ($found as $escape) {
             if (!isset($seen[spl_object_id($escape->node)][$escape->at])) {
                 $asked[] = $escape;
@@ -429,12 +433,13 @@ final class TextLintEscapes
      * @param array<int, true> $places
      * @param array<int, string> $paths
      * @param string $spelling The actual delimiters include already escaped markers in the same text run.
+     * @param bool $tagRuns Batch only runs of tags, as other findings depend on the pair requests of the round.
      *
      * @return array<int, true>
      */
-    public function consecutive(string $source, array $text, array $places, array $paths, string $spelling): array
+    public function consecutive(string $source, array $text, array $places, array $paths, string $spelling, bool $tagRuns = false): array
     {
-        if (count($places) <= 2) {
+        if (!$tagRuns && count($places) <= 2) {
             $openers = [];
             foreach ($places as $at => $found) {
                 if (!isset($text[$at]) || !str_contains('*/', $source[$at])) {
@@ -461,6 +466,8 @@ final class TextLintEscapes
             $end = strpos($source, "\n", $at) ?: strlen($source);
             if ($this->independentTags(substr($source, $line, $end - $line), $at - $line)) {
                 $places += $this->tags($source, $text, $line, $at, $paths);
+            } elseif ($tagRuns) {
+                $places += $this->tagsBeforeBrace($source, $text, $line, $at, $end, $paths);
             }
         }
 
@@ -509,6 +516,35 @@ final class TextLintEscapes
                     return [];
                 }
                 $places[$i] = true;
+            }
+        }
+
+        return $places;
+    }
+
+    /**
+     * Next to pair requests, a later attribute block only decides the tags behind it. The run before it stays batched.
+     *
+     * @param string $source
+     * @param array<int, int> $text
+     * @param int $line
+     * @param int $at
+     * @param int $end
+     * @param array<int, string> $paths
+     *
+     * @return array<int, true>
+     */
+    private function tagsBeforeBrace(string $source, array $text, int $line, int $at, int $end, array $paths): array
+    {
+        $brace = strpos($source, '{', $at);
+        if ($brace === false || $brace >= $end || !$this->independentTags(substr($source, $line, $brace - $line), $at - $line)) {
+            return [];
+        }
+
+        $places = [];
+        foreach ($this->tags($source, $text, $line, $at, $paths) as $place => $found) {
+            if ($place < $brace) {
+                $places[$place] = $found;
             }
         }
 
