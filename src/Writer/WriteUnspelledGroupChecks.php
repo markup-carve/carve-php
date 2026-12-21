@@ -705,6 +705,7 @@ trait WriteUnspelledGroupChecks
      *   is written first.
      * @param string|null $authored
      * @param array{int|null, int|null} $span
+     * @param bool $recoverGroups
      *
      * @return list<string>|null
      */
@@ -716,6 +717,7 @@ trait WriteUnspelledGroupChecks
         array $at,
         ?string $authored,
         array $span,
+        bool $recoverGroups,
     ): ?array {
         [$index, $bytes, $lead] = $at;
         $chars = $w->shared->chars;
@@ -726,6 +728,11 @@ trait WriteUnspelledGroupChecks
         }
         $w->passes()->writeGroup($document, $group, $lead);
         $lines = $this->deferredKindRescue($w, $group, $lead, $authored, $span);
+        if ($recoverGroups && $lines !== null) {
+            $w->lines = $lines;
+            $w->lossLog = [];
+            $w->lost = [];
+        }
         $memo->record($key, $w, $chars, $rewritten);
 
         return $lines;

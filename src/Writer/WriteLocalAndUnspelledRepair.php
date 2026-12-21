@@ -347,6 +347,7 @@ trait WriteLocalAndUnspelledRepair
      *   group ranges and the groups, by first block, that keep their range in it; the bare write is not made.
      * @param array{string, array<int, array{int, int, int, int, bool}>, bool}|null $localForm The local write, its groups
      *   and whether it recorded every backslash it wrote.
+     * @param bool $recoverGroups Use each verified fallback independently when checking line endings.
      *
      * @return array{string, bool, bool, string|null, bool} The source, whether a group lost a node or field, whether one
      *   refused, the authored fallback, and whether Stage B already verified the exact returned source.
@@ -359,6 +360,7 @@ trait WriteLocalAndUnspelledRepair
         ?array $local = null,
         ?array $form = null,
         ?array $localForm = null,
+        bool $recoverGroups = false,
     ): array {
         $plainWrite = $layout === null && !isset($options['extensions']);
         $ranges = null;
@@ -423,7 +425,16 @@ trait WriteLocalAndUnspelledRepair
             );
             $groupNodes = array_slice($nodes, $first, $last - $first + 1);
             $span = [$blockSpans["/children/{$first}"][0] ?? null, $blockSpans["/children/{$last}"][1] ?? null];
-            $authoredLines = $this->passGroup($groupMemo, $w, $document, $groupNodes, [$first, $end - $start, !$written], $authored, $span);
+            $authoredLines = $this->passGroup(
+                $groupMemo,
+                $w,
+                $document,
+                $groupNodes,
+                [$first, $end - $start, !$written],
+                $authored,
+                $span,
+                $recoverGroups,
+            );
             $verifiedSource = $w->verifiedStageBSource;
             $checked = $checked && $w->lintChecked;
             $charged = $w->shared->chars;
@@ -514,6 +525,14 @@ trait WriteLocalAndUnspelledRepair
         }
         $written = $this->authoredLeafLines($w, $text) ?? $w->lines;
         $lines = explode("\n", preg_replace('/\n$/', '', $text) ?? $text);
+        // A recovered body can need its generated closer even though EOF also closed the input (C2-W-033).
+        $closer = $written[array_key_last($written)] ?? '';
+        if (
+            count($written) === count($lines) + 1 && preg_match('/`{3,}\z/', $closer) === 1
+            && str_ends_with($written[count($written) - 2], "\r")
+        ) {
+            $lines[] = $closer;
+        }
         $same = count($lines) === count($written);
         foreach ($lines as $at => $line) {
             $lines[$at] = $this->authoredLine($line, $same ? $written[$at] : null);
