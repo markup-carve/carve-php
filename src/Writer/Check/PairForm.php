@@ -229,8 +229,7 @@ final class PairForm
     }
 
     /**
-     * C2-W-069: a text of the content holds the node's own mark where it would pair. Marks at the edges of a text are
-     * left to the rounds, which see their neighbors.
+     * C2-W-069 includes an opener at the start of a text after another inline, inside the outer pair.
      */
     private function pairingMark(Node $node, string $mark): bool
     {
@@ -245,7 +244,7 @@ final class PairForm
             if ($next?->kind === NodeType::SmartPunctuation && str_ends_with($value, $mark)) {
                 return true;
             }
-            if ($this->openingTextMark($value, $mark) || $this->splitCloseMark($value, $mark, $children[$index + 1] ?? null)) {
+            if ($this->openingTextMark($value, $mark, $index === 0) || $this->splitCloseMark($value, $mark, $next)) {
                 return true;
             }
             for ($at = strpos($value, $mark . Marks::RBRACE, 1); $at !== false; $at = strpos($value, $mark . Marks::RBRACE, $at + 1)) {
@@ -260,10 +259,10 @@ final class PairForm
         return false;
     }
 
-    private function openingTextMark(string $value, string $mark): bool
+    private function openingTextMark(string $value, string $mark, bool $first): bool
     {
         $length = strlen($value);
-        for ($at = strpos($value, $mark, 1); $at !== false && $at + 1 < $length; $at = strpos($value, $mark, $at + 1)) {
+        for ($at = strpos($value, $mark, $first ? 1 : 0); $at !== false && $at + 1 < $length; $at = strpos($value, $mark, $at + 1)) {
             $previous = $this->before($value, $at);
             $following = $this->after($value, $at + 1);
             if (

@@ -50,4 +50,9 @@ final class RepairContextTest extends TestCase
         $this->assertStable("- ^ x\n %%%\n%%", "- \\^ x\n\n  %%%\n%%\n");
         $this->assertStable("- *x\n %%%\n%%", "- \\*x\n\n  %%%\n%%\n");
     }
+
+    public function testStrongKeepsItsBracesWhenTheTagIsEscaped(): void
+    {
+        $this->assertStable("*`^`\\*x*<x>\n\nx", "{*`^`*x*}\\<x>\n\nx\n");
+    }
 }
