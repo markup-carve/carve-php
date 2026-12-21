@@ -464,10 +464,16 @@ final class TextLintEscapes
                 $line--;
             }
             $end = strpos($source, "\n", $at) ?: strlen($source);
-            if ($this->independentTags(substr($source, $line, $end - $line), $at - $line)) {
+            $row = substr($source, $line, $end - $line);
+            // An equals glued to punctuation before a tag can open or close once the tag is escaped. Its partner then
+            // depends on the order of the tag escapes, so the pair requests of each round go first.
+            if ($tagRuns && preg_match('%[^\s\p{L}\p{N}\\\\=]=<%u', $row) === 1) {
+                continue;
+            }
+            if ($this->independentTags($row, $at - $line)) {
                 $places += $this->tags($source, $text, $line, $at, $paths);
             } elseif ($tagRuns) {
-                $places += $this->tagsBeforeBrace($source, $text, $line, $at, $end, $paths);
+                $places += $this->tagsBeforeBrace($source, $text, $line, $at, $row, $paths);
             }
         }
 
@@ -529,21 +535,20 @@ final class TextLintEscapes
      * @param array<int, int> $text
      * @param int $line
      * @param int $at
-     * @param int $end
+     * @param string $row The line of `$at`.
      * @param array<int, string> $paths
      *
      * @return array<int, true>
      */
-    private function tagsBeforeBrace(string $source, array $text, int $line, int $at, int $end, array $paths): array
+    private function tagsBeforeBrace(string $source, array $text, int $line, int $at, string $row, array $paths): array
     {
-        $brace = strpos($source, '{', $at);
-        if ($brace === false || $brace >= $end || !$this->independentTags(substr($source, $line, $brace - $line), $at - $line)) {
+        $brace = strpos($row, '{', $at - $line);
+        if ($brace === false || !$this->independentTags(substr($row, 0, $brace), $at - $line)) {
             return [];
         }
-
         $places = [];
         foreach ($this->tags($source, $text, $line, $at, $paths) as $place => $found) {
-            if ($place < $brace) {
+            if ($place < $line + $brace) {
                 $places[$place] = $found;
             }
         }

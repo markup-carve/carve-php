@@ -47,4 +47,23 @@ final class PairChainTagRuns7563Test extends TestCase
         $this->assertSame("\\_z *\\_!_ [x](a) \\*b [x](a) \\*c\n", Carve::format('_z *_!_ [x](a) *b [x](a) *c'));
         $this->assertSame("a /\\_x_ [x](u) \\/foo bar\n", Carve::format('a /_x_ [x](u) /foo bar'));
     }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function gluedEquals(): array
+    {
+        return [
+            'dot before the tag' => ['_a_ =a .=<a> .=b x=<a>', '\\_a_ \\=a .=\\<a> .=b x=\\<a>'],
+            'parenthesis before the tag' => ['~a~ ,=b (=<a> .=b (=<a>', '\\~a~ ,\\=b (=\\<a> .=b (=\\<a>'],
+        ];
+    }
+
+    #[DataProvider('gluedEquals')]
+    public function testEqualsGluedToPunctuationKeepsTheOrderedRounds(string $input, string $written): void
+    {
+        // Escaping a later tag first would let its equals partner an earlier opener.
+        $this->assertSame($written . "\n", Carve::format($input));
+        $this->assertSame($written . "\n", Carve::format($written));
+    }
 }
