@@ -4,7 +4,16 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Lint;
 
+use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
+use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node\InlineExtension;
+use MarkupCarve\Carve\Ast\Node\Link;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Extension\Claim;
+use MarkupCarve\Carve\Extension\ClosureTransform;
+use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Matcher;
+use MarkupCarve\Carve\Options;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\TestCase;
 
@@ -38,5 +47,24 @@ final class InlineExtensionViewTest extends TestCase
         foreach ([' ', "\t"] as $space) {
             self::assertSame([], Carve::lint(":spoiler[x[k]{$space}]\n\n[k]: /xxx\n", $options));
         }
+    }
+
+    public function testSharedLinkSeparatesFallbackTextRuns(): void
+    {
+        $extension = new ExtensionDefinition(
+            'test.foo',
+            '1',
+            matcher: new Matcher(InlineExtensionForm::Inline, 'foo'),
+            transform: new ClosureTransform($this->linksOnly(...)),
+        );
+        self::assertSame([], Carve::lint(':foo[x [y](url){#id} z]', new Options(extensions: [$extension])));
+    }
+
+    private function linksOnly(Claim $claim): InlineExtension
+    {
+        $fallback = $claim->fallbackInlines();
+        $links = array_filter($fallback, static fn (InlineContent $node): bool => $node instanceof Link);
+
+        return new InlineExtension(array_values($links), 'test.foo', '1', fallback: $fallback);
     }
 }

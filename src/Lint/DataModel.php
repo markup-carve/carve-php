@@ -39,6 +39,7 @@ use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -175,7 +176,7 @@ final class DataModel
     public array $blocks = [];
 
     /**
-     * @var list<\stdClass> One record per distinct id of the tree, in order of first occurrence (C2-W-150).
+     * @var list<object{id: string, xref: bool, rendered: bool, path: string}&\stdClass> Distinct ids (C2-W-150).
      */
     public array $ids = [];
 
@@ -646,6 +647,7 @@ final class DataModel
                     'type' => 'id',
                     'id' => $id,
                     'owner' => $type,
+                    'path' => $item->path,
                     'index' => count($this->ids),
                     'start' => $item->start,
                     // C2-A-218: a metadata key renders no element.
@@ -693,26 +695,25 @@ final class DataModel
         $c = $this->context;
         $parentType = $c->nodeTypes[$item->parent] ?? 'document';
         if ($titled || isset(self::INLINE_PARENTS[$parentType])) {
-            $key = $item->parent;
-            // The first child of a new slot or fallback starts its own run under the same parent.
-            if ($item->index !== 0 && str_ends_with($item->path, '/0')) {
-                unset($openRuns[$key], $pendingRuns[$key]);
-            }
+            // Shared fallback nodes leave gaps between their original siblings.
+            $extension = $parentType === NodeType::InlineExtension->value;
+            $key = $extension ? dirname($item->path) : $item->parent;
+            $index = $extension ? (int)basename($item->path) : $item->index;
             $open = $openRuns[$key] ?? null;
             $pending = $pendingRuns[$key] ?? null;
             if ($item->startLine > 0) {
-                if ($open !== null && $runs[$open]->next === $item->index) {
+                if ($open !== null && $runs[$open]->next === $index) {
                     $runs[$open]->end = $item->end;
-                    $runs[$open]->next = $item->index + 1;
+                    $runs[$open]->next = $index + 1;
                 } else {
                     $candidate = new TextRunRecord(
                         'text_run',
-                        $key,
+                        $item->parent,
                         $parentType,
                         $parentHolder['type'] ?? $parentType,
-                        $pending !== null && $pending->next === $item->index ? $pending->start : $item->start,
+                        $pending !== null && $pending->next === $index ? $pending->start : $item->start,
                         $item->end,
-                        $item->index + 1,
+                        $index + 1,
                     );
                     if (
                         $this->textRunNeedles !== ''
@@ -731,10 +732,10 @@ final class DataModel
                         unset($pendingRuns[$key]);
                     }
                 }
-            } elseif ($open !== null && $runs[$open]->next === $item->index) {
-                $runs[$open]->next = $item->index + 1;
-            } elseif ($pending !== null && $pending->next === $item->index) {
-                $pending->next = $item->index + 1;
+            } elseif ($open !== null && $runs[$open]->next === $index) {
+                $runs[$open]->next = $index + 1;
+            } elseif ($pending !== null && $pending->next === $index) {
+                $pending->next = $index + 1;
             }
         }
     }
@@ -815,6 +816,7 @@ final class DataModel
                 'type' => 'id',
                 'id' => $id,
                 'owner' => 'html',
+                'path' => '',
                 'index' => count($this->ids),
                 'start' => 0,
                 'rendered' => true,

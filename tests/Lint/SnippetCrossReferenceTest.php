@@ -20,4 +20,14 @@ final class SnippetCrossReferenceTest extends TestCase
             array_map($code, Carve::lint(str_replace('</#a>', '</#A>', $source))),
         );
     }
+
+    public function testOnlyReachedFootnoteHeadingsResolve(): void
+    {
+        $code = static fn (Diagnostic $entry): string => $entry->code->value;
+        $note = "\n\n[^a]: {#x}\n  # H\n";
+        foreach (['</#x>', '{$a}: </#x>'] as $source) {
+            self::assertContains('broken-crossref', array_map($code, Carve::lint($source . $note)));
+            self::assertNotContains('broken-crossref', array_map($code, Carve::lint($source . "\n\nx[^a]" . $note)));
+        }
+    }
 }

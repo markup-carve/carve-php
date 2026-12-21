@@ -6,8 +6,10 @@ namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Footnote;
+use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Resolve\ReferenceTargets;
 use stdClass;
 
@@ -192,7 +194,10 @@ final class DataRunState
         $targets = null;
         foreach ($this->deferredInline as $record) {
             $node = $record->nodeSource ?? null;
-            if ($node instanceof Xref && $node->href === null) {
+            if (
+                $node instanceof Xref && $node->href === null && $record instanceof InlineRecord
+                && $record->leaf === NodeType::SnippetDefinition->value
+            ) {
                 // A definition can lack the href that resolution sets on its expanded copy.
                 $targets ??= $this->referenceTargets($model);
                 $href = $targets->xrefHref($node->key);
@@ -207,13 +212,57 @@ final class DataRunState
     private function referenceTargets(DataModel $model): ReferenceTargets
     {
         $targets = new ReferenceTargets();
+        $hidden = $this->unreachedDefinitions();
         foreach ($model->ids as $record) {
-            if ($record->xref) {
+            if ($record->xref && ($hidden === [] || !$this->insideDefinition($record->path, $hidden))) {
                 $targets->id($record->id);
             }
         }
 
         return $targets;
+    }
+
+    /**
+     * C2-H-087. Only a numbered reference makes the first definition visible.
+     *
+     * @return array<string, true>
+     */
+    private function unreachedDefinitions(): array
+    {
+        if ($this->context->footnoteDefinitions === []) {
+            return [];
+        }
+        $used = [];
+        foreach ($this->context->layout->nodes() as $node) {
+            if ($node instanceof FootnoteRef && $node->number !== null) {
+                $used[$node->key] = true;
+            }
+        }
+        $hidden = [];
+        foreach ($this->context->footnoteDefinitions as [$note, $path]) {
+            if (!isset($used[$note->key])) {
+                $hidden[$path] = true;
+            }
+            unset($used[$note->key]);
+        }
+
+        return $hidden;
+    }
+
+    /**
+     * @param string $path
+     * @param array<string, true> $hidden
+     */
+    private function insideDefinition(string $path, array $hidden): bool
+    {
+        while ($path !== '') {
+            if (isset($hidden[$path])) {
+                return true;
+            }
+            $path = $this->context->layout->parent($path);
+        }
+
+        return false;
     }
 
     public function apply(stdClass $record, string $kind, bool $lookups = false): void
