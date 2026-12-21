@@ -352,7 +352,6 @@ final class DataModel
         if ($c->needsInlineAttributeFacts) {
             (new InlineSourceFacts($c))->populate($this->lines);
         }
-        // Writer rules use inline and line records only. No block, neighbor, table or rendered id lookups.
         if ($c->writerRangesOnly) {
             return;
         }
