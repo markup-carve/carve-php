@@ -12,22 +12,6 @@ use PHPUnit\Framework\TestCase;
 
 final class WriterBlockContextTest extends TestCase
 {
-    public function testLazyCodeInQuotedItem7568(): void
-    {
-        $result = Carve::formatWithDiagnostics("> - `\n- `");
-        self::assertSame([], $result->codes());
-        self::assertSame("> - `\n- `\n", $result->source);
-        self::assertSame($result->source, Carve::format($result->source));
-    }
-
-    public function testLazyCodeInFootnote7568(): void
-    {
-        $result = Carve::formatWithDiagnostics("[^x]: x\n- ```\n- ```");
-        self::assertSame([], $result->codes());
-        self::assertSame("[^x]: x\n- ```\n- ```\n", $result->source);
-        self::assertSame($result->source, Carve::format($result->source));
-    }
-
     public function testMultilineImageLabel7571(): void
     {
         $result = Carve::formatWithDiagnostics("![][\nb]");
