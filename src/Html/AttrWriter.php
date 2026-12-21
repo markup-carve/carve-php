@@ -125,7 +125,11 @@ final class AttrWriter
      */
     public function divOpen(string $attributes): string
     {
-        return $this->o->roundtrip && $attributes === '' ? '<div data-carve-div>' : '<div' . $attributes . '>';
+        if ($this->o->roundtrip && $attributes === '') {
+            $attributes = self::join([['data-carve-div', null]], $this->o->xhtml);
+        }
+
+        return '<div' . $attributes . '>';
     }
 
     /**
