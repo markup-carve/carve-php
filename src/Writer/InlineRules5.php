@@ -197,7 +197,7 @@ trait InlineRules5
         return match ($this->read->kind($before)) {
             // C2-I-066: the bracket of an inline extension is no link text, so no tail follows it.
             NodeType::FootnoteRef, NodeType::InlineExtension => false,
-            NodeType::InlineFootnote => $this->noteTakesTail($before),
+            NodeType::InlineFootnote => !$this->w->text->group->active() && $this->noteTakesTail($before),
             NodeType::Link, NodeType::Image => !$this->read->has($before, 'key') || $this->read->string($before, 'refForm') === 'shortcut',
             default => true,
         };
