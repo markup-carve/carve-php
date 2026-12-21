@@ -35,19 +35,21 @@ takes the text after the first space.
 
 The flags of each command are the rows of the shared catalog `spec/data/cli.json`, plus the engine flags that catalog
 lists for carve-php (C2-T-003): `render --to`, `--color`, `--xhtml` (`-x`) and `--strip-authored-style`, and `import
---directory`, `--math`, `--highlight` and `--abbreviations`. Any other flag is a usage error.
+--directory`, `--math`, `--highlight` and `--abbreviations`. PHP also accepts `--option=NAME=JSON` to set a named option on commands other than `import`. Unknown flags are usage errors.
 
 `lint --llms` writes one summary of the findings of all files instead of one line per finding: the count, then per rule
 its clauses, a fix hint and up to eight `line:column` positions (C2-T-062). It does not change the exit status and
 cannot be combined with `--json` or `--fix`. Every switch `--NAME` also takes the form `--no-NAME`, which turns it off (`--no-sections`, `--no-smart-typography`,
-`--no-raw-html`); the last of the two wins. Common flags: `--json`, `--includes`/`--no-includes`, `--include-root=DIR`, `--rules=JSON`, `--platforms=JSON`,
-`--option=NAME=JSON`. `render` also takes `--soft-break newline|space|br` and `--heading-shift N` (also with `--to markdown`); `render` and `import` take `--allow-loss CODE`
+`--no-raw-html`); the last of the two wins. Common flags: `--json`, `--includes`/`--no-includes`, `--include-root=DIR`, `--report-includes FILE` for the include record, `--rules=JSON` and `--platforms=JSON`.
+
+`ast` takes `--positions`, `--envelope` and `--view parsed|render`. `render` also takes `--id-prefix PREFIX`, `--soft-break newline|space|br` and `--heading-shift N` (also with `--to markdown`); `render` and `import` take `--allow-loss CODE`
 (repeatable) and `--max-render-losses N`. With `--to markdown`, `plain` or `ansi`, `--allow-loss` also takes the export's own
 loss codes, such as `list-style-dropped` and `table-span-flattened`; `--to html` and `import` refuse them. `lint` also takes `--heading-ids=off|keep-case|lower|ascii|ascii-lower|ascii-strict|ascii-strict-lower`
-and `--upgrade`, which turns on the notices about text that 0.1 or Djot read differently (an indented line under a
-heading, a bare `_x_`, `~x~` or `=x=` pair, a 0.1 cell alignment prefix, a GFM separator row, a `---` break, a Djot
-spelling, and the other rows whose catalog default is `upgrade`). They are off for a 0.2 document and on for one whose
-line-1 frontmatter declares `carve: 0.1`.
+and `--upgrade`. This enables rules whose [catalog](../spec/data/lint-rules.json) default is `upgrade`.
+A frontmatter declaration below 0.2 also enables them. Explicit `--rules` settings take precedence (C2-W-156).
+For example, `carve lint --upgrade` reports `deprecated-bare-underline` for `_x_`. Djot rules stay off unless
+selected by id, for example with `--rules='{"djot-emphasis-underscore":"on"}'`.
+
 `render`, `ast`, `lint` and `fmt` take `--extensions=JSON`, a list of standard extension names from the
 [catalog](extensions.md) (`render` uses their standard renderers), and `--extension-options=JSON`, their renderer
 options keyed by name: `carve render --extensions '["carve.tabs"]' --extension-options '{"carve.tabs":{"mode":"aria"}}'`.
