@@ -383,25 +383,23 @@ trait TextFormatRules2
                     continue;
                 }
                 $run = [];
-                $before = '';
+                $edge = $node->type() === NodeType::Highlight ? Position::PAIR_EDGE : '';
+                $before = $edge;
                 foreach ([...$list, null] as $at => $child) {
                     $child = $child instanceof Node ? $child : null;
                     $childPath = $path . '/' . $key . '/' . $at;
-                    $type = $child instanceof ReadonlyText ? NodeType::Text
-                        : ($child instanceof ReadonlySoftBreak ? NodeType::SoftBreak : null);
-                    $value = $child instanceof ReadonlyText ? $child->value : null;
-                    if ($value !== null) {
-                        $run[] = self::spelledEntry($childPath, $value, $escapes[$childPath] ?? []);
+                    if ($child instanceof ReadonlyText) {
+                        $run[] = self::spelledEntry($childPath, $child->value, $escapes[$childPath] ?? []);
 
                         continue;
                     }
-                    if ($type === NodeType::SoftBreak) {
+                    if ($child instanceof ReadonlySoftBreak) {
                         $run[] = new RunEntry($childPath, "\n", 1, [], '');
 
                         continue;
                     }
                     [$first, $last] = $read->pairBoundary($child);
-                    self::askRunPairs($run, $asked, $before, $first);
+                    self::askRunPairs($run, $asked, $before, $child === null ? $edge : $first);
                     $run = [];
                     $before = $last;
                     if ($child !== null) {

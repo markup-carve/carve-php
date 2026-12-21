@@ -110,7 +110,25 @@ trait BlocksRules4
             }
         }
 
-        return $syntax . $this->openerTail($node, $path, $title, $title === null ? '' : substr(BraceBlock::quoted($title), 1, -1));
+        $spelled = $title === null ? '' : $this->fenceTitle($title, $path, $node);
+
+        return $syntax . $this->openerTail($node, $path, $title, $spelled);
+    }
+
+    /**
+     * A quoted title has a writable range only when the spelling identifies its single text node directly.
+     */
+    private function fenceTitle(string $title, string $path, AstNode $node): string
+    {
+        $trace = $this->w->repairTrace;
+        if ($trace !== null && strpbrk($title, '"\\') === false) {
+            $parts = $this->w->read->nodes($node, 'title') ?? [];
+            if (count($parts) === 1 && $parts[0] instanceof ReadonlyText && $parts[0]->value === $title) {
+                return $trace->bareText($title, $path . '/title/0', ord('"'));
+            }
+        }
+
+        return substr(BraceBlock::quoted($title), 1, -1);
     }
 
     /**

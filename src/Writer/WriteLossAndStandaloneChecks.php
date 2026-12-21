@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Writer;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Lint\Linter;
+use MarkupCarve\Carve\Writer\Check\TextLintEscapes;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -74,6 +76,7 @@ trait WriteLossAndStandaloneChecks
         $this->firstUndecided = null;
         try {
             $written = $this->writeChecked($tree, $layout, $options);
+            $written = $this->checkedTextEscapes($tree, $layout, $options, $written);
             $undecided = $this->firstUndecided();
         } finally {
             $this->firstUndecided = $outer;
@@ -87,6 +90,35 @@ trait WriteLossAndStandaloneChecks
         }
 
         return $this->withLossTarget($tree, $layout, $options, $parsed, $written) ?? $written;
+    }
+
+    /**
+     * A shortcut can settle the tree without running Stage B. Where a text rule can apply, use the group's
+     * combined lint round, including its rollback, and verify the assembled spelling in document context.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
+     * @param array<string, DecodedValue> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult $written
+     */
+    private function checkedTextEscapes(Node $tree, ?Layout $layout, array $options, WriteResult $written): WriteResult
+    {
+        if ($written->diagnostics !== [] || !(new TextLintEscapes())->possible($written->source)) {
+            return $written;
+        }
+        $read = $this->compare->read($written->source, $options);
+        if ((new Linter())->writerFindings($written->source, $read) === []) {
+            return $written;
+        }
+        [$candidate, $lost] = $this->passesRepair($tree, $layout, $options);
+        if (
+            $lost || $candidate === $written->source
+            || !$this->readsBack($candidate, $this->trimmedPrint($tree, $layout, $options), $options)
+        ) {
+            return $written;
+        }
+
+        return new WriteResult($candidate, []);
     }
 
     private function firstUndecided(): bool
@@ -317,6 +349,9 @@ trait WriteLossAndStandaloneChecks
             $this->firstUndecided = $outerUndecided;
         }
         $candidate = implode("\n\n", $joined) . "\n";
+        if ((new TextLintEscapes())->possible($candidate)) {
+            return null;
+        }
         if ($candidate === $parsed || $this->readsBack($candidate, $this->trimmedPrint($tree, $layout, $options), $options)) {
             return new WriteResult($candidate, []);
         }

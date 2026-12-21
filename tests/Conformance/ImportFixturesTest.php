@@ -175,6 +175,9 @@ final class ImportFixturesTest extends TestCase
     private function mismatches(array $case, string $from): array
     {
         $expected = self::CORRECTED[$case['id']] ?? $case['expected'];
+        if (isset($expected['carve'])) {
+            $expected['carve'] = (new WriterLintSpellings())->corrected($case['id'], $expected['carve']);
+        }
         if (isset(self::PROVENANCE[$case['id']])) {
             unset($expected['tree']['extensions'], $expected['tree']['data']);
         }

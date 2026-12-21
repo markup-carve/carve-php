@@ -31,6 +31,7 @@ use MarkupCarve\Carve\Generated\OptionsConverter;
 use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Layout\LayoutDecoder;
 use MarkupCarve\Carve\LayoutResult;
+use MarkupCarve\Carve\Option\LintRule;
 use MarkupCarve\Carve\Option\Platform;
 use MarkupCarve\Carve\Option\RuleState;
 use MarkupCarve\Carve\OptionErrorReason;
@@ -87,6 +88,37 @@ final class Linter
         'thematic_break' => true,
         'table_row' => true,
     ];
+
+    /**
+     * C2-W-146 uses the positioned readback. Only the text rules participate, before suppression (C2-W-108).
+     *
+     * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
+     */
+    public function writerFindings(string $source, Document $tree): array
+    {
+        $catalog = array_intersect_key(self::catalog(), [
+            LintRule::BareHtmlTag->value => true,
+            LintRule::BlockMarkerAsText->value => true,
+            LintRule::EmphasisMarkerBeforeAttributes->value => true,
+            LintRule::TableShapedParagraph->value => true,
+            LintRule::UnclosedInlineEmphasis->value => true,
+        ]);
+        $context = new Context($source, [], $catalog);
+        self::measureRoot($tree, $context);
+        $ignored = [];
+        foreach ($context->layout->nodes() as $path => $node) {
+            $type = $node->type()->value;
+            $context->nodeTypes[$path] = $type;
+            $pos = Support::pos($node);
+            if ($pos !== null) {
+                self::placed($node, $type, (string)$path, $pos, $context, $ignored);
+            }
+        }
+        sort($context->leafMask);
+        DataRules::run($context);
+
+        return array_values($context->diagnostics);
+    }
 
     /**
      * @param \MarkupCarve\Carve\PreparedLint|string $source

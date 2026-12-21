@@ -314,6 +314,45 @@ final class TreeGroupWriter implements GroupWriter
     }
 
     /**
+     * Map only punctuation written by bareText. In particular a span closer before attributes has no text entry.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param string $source
+     * @param array<int, true> $places Group byte offsets.
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    public function textEscapes(WriterState $w, array $group, string $source, array $places): array
+    {
+        [$tree, $escapes, $forms] = $this->document($w, $group);
+        $texts = [];
+        $map = [];
+        foreach ($group as $at => $node) {
+            self::noteTexts($node, "/children/{$at}", $texts);
+            $map[$w->groupFirst + $at] = $at;
+        }
+        $layout = $this->layoutFor($map);
+        $options = $this->groupOptions($w, $group, $forms);
+        $trace = $this->writer->markedCandidate($tree, $layout, $options, $escapes, $source);
+        $asked = [];
+        foreach ($places as $at => $_) {
+            $code = $trace['text'][$at] ?? null;
+            if ($code === null) {
+                continue;
+            }
+            $path = $trace['paths'][$code >> 32];
+            $offset = $code & 0xFFFFFFFF;
+            $text = $texts[$path] ?? null;
+            if ($text !== null && !isset($escapes[$path][$offset]) && ($text->value[$offset] ?? null) === $source[$at]) {
+                $asked[] = new Escape($text, $offset);
+            }
+        }
+
+        return $asked;
+    }
+
+    /**
      * The group as a document of its own, with the escapes of `w` by the paths its text nodes take there.
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w

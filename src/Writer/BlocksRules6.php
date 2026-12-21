@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\SoftBreak;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
@@ -111,6 +112,13 @@ trait BlocksRules6
             $this->childrenOnly($node, $path, $prefix);
 
             return false;
+        }
+        if ($form === 'fence' && $title !== '' && $this->w->repairTrace !== null) {
+            $fallback = $read->nodes($node, 'fallback')[0] ?? null;
+            if ($fallback instanceof CodeBlock) {
+                $spelled = $this->fenceTitle($read->sourceTitle($node) ?? '', $path . '/fallback/0', $fallback);
+                $opener = $run . $name . ' "' . $spelled . '"' . $label;
+            }
         }
         $this->attributeLine($node, $path, $prefix);
         $this->w->emit($prefix, $opener);

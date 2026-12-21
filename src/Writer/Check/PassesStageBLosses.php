@@ -311,11 +311,13 @@ trait PassesStageBLosses
         $table = count($group) === 1 && $group[0]->kind === NodeType::Table;
         $pairMark = preg_match($table ? Position::TABLE_PAIR_PATTERN : Position::PAIR_PATTERN, $marks) === 1;
         $hasCaret = str_contains($marks, Atom::CARET);
-        if (!$pairMark && !$hasCaret) {
+        $textLint = new TextLintEscapes();
+        $checkText = $textLint->possible($marks);
+        if (!$pairMark && !$hasCaret && !$checkText) {
             return;
         }
         $caret = $hasCaret ? $this->missingCaretEscapes($group) : [];
-        if ($caret !== [] && (!$pairMark || $this->w->pairEscapes($group) === [])) {
+        if (!$checkText && $caret !== [] && (!$pairMark || $this->w->pairEscapes($group) === [])) {
             $lines = $this->batchCaretLines($caret);
             if ($lines !== null) {
                 $original = $this->w->lines;
@@ -332,6 +334,9 @@ trait PassesStageBLosses
             $asked = $pairMark ? $this->w->pairEscapes($group) : [];
             if ($round === 0) {
                 array_push($asked, ...$caret);
+            }
+            if ($checkText) {
+                $asked = $textLint->together($this->w, $first, $group, $asked);
             }
             if ($asked === []) {
                 return;

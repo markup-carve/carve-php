@@ -74,7 +74,7 @@ final class WriterClausesTest extends TestCase
             'C2-W-069 a bare strong takes its attribute block' => ["{*a*}{.c} and {/b/}{#d}\n", "*a*{.c} and /b/{#d}\n"],
             'C2-W-069 a strong keeps its braced form before later lines' => [
                 "{*a *\"x\"*}\n~s~\n[r]: /i.png\n",
-                "{*a *\"x\"*}\n\\~s~\n[r]: /i.png\n",
+                "{*a *\"x\"*}\n\\~s~\n[r]: \\/i.png\n",
             ],
             'C2-W-069 an emphasis mark before a smart quote stays braced' => [
                 "{/a /'x'/}\ntail\n", "{/a /'x'/}\ntail\n",
