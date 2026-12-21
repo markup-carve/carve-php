@@ -54,7 +54,7 @@ final class BraceBlock
      */
     public static function isUnquoted(string $value): bool
     {
-        return $value !== '' && strpbrk($value, Tables::ATTR_UNQUOTED_VALUE_EXCLUDED . "\n\r") === false;
+        return $value !== '' && strpbrk($value, Tables::ATTR_UNQUOTED_VALUE_EXCLUDED . "\n") === false;
     }
 
     /**
