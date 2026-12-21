@@ -295,13 +295,17 @@ final class TreeGroupWriter implements GroupWriter
      */
     public function pairEscapes(WriterState $w, array $group): array
     {
-        [$tree, $escapes] = self::document($w, $group);
+        [$tree, $escapes] = $this->document($w, $group, false);
+        $pairs = Text::treePairOpeners($tree, $escapes, $w->groupFragments);
+        if ($pairs === []) {
+            return [];
+        }
         $texts = [];
         foreach ($group as $at => $node) {
             self::noteTexts($node, "/children/{$at}", $texts);
         }
         $found = [];
-        foreach (Text::treePairOpeners($tree, $escapes, $w->groupFragments) as $path => $offsets) {
+        foreach ($pairs as $path => $offsets) {
             $text = $texts[$path] ?? null;
             if ($text === null) {
                 continue;
@@ -365,12 +369,13 @@ final class TreeGroupWriter implements GroupWriter
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $collectForms
      *
      * @throws \LogicException For a group node that is no read-back view.
      *
      * @return array{\MarkupCarve\Carve\Ast\Node\Document, array<string, array<int, true>>, array<string, bool>}
      */
-    private function document(WriterState $w, array $group): array
+    private function document(WriterState $w, array $group, bool $collectForms = true): array
     {
         $roots = [];
         $children = [];
@@ -384,7 +389,9 @@ final class TreeGroupWriter implements GroupWriter
                 throw new LogicException('A group block has no readonly node: ' . $node->path);
             }
             $children[] = $child;
-            $w->treeGroupState()->markReadonlyForms($node, "/children/{$at}", [], $forms);
+            if ($collectForms) {
+                $w->treeGroupState()->markReadonlyForms($node, "/children/{$at}", [], $forms);
+            }
         }
         $escapes = [];
         foreach ($w->escapes as $id => $offsets) {

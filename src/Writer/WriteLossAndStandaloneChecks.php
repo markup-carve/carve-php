@@ -72,13 +72,16 @@ trait WriteLossAndStandaloneChecks
     private function writeLossChecked(Node $tree, ?Layout $layout, array $options, ?WriteResult $written = null): WriteResult
     {
         $parsed = $this->parsedSource;
+        $outerLint = $this->lintCheckedSource;
+        $this->lintCheckedSource = null;
         $outer = $this->firstUndecided;
         $this->firstUndecided = null;
         try {
             $written ??= $this->writeChecked($tree, $layout, $options);
             // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
             $lint = new TextLintEscapes(($options['alignTables'] ?? false) === true);
-            if ($lint->possible($written->source)) {
+            $original = $parsed === $written->source && !isset($options['extensions']) ? $tree : null;
+            if ($this->needsLintCheck($written->source, $parsed) && $lint->mayNeedRound($written->source, $original, $this->nodeRead)) {
                 $read = $this->compare->read($written->source, $options);
                 if ($lint->needsRound($written->source, $read)) {
                     if ($written->diagnostics !== [] && ($this->localRanges[0] ?? null) === $written->source) {
@@ -97,6 +100,7 @@ trait WriteLossAndStandaloneChecks
             }
             $undecided = $this->firstUndecided();
         } finally {
+            $this->lintCheckedSource = $outerLint;
             $this->firstUndecided = $outer;
         }
         if ($written->diagnostics === [] || !$undecided || $this->lossTarget !== null) {
@@ -108,6 +112,21 @@ trait WriteLossAndStandaloneChecks
         }
 
         return $this->withLossTarget($tree, $layout, $options, $parsed, $written) ?? $written;
+    }
+
+    // Exact spelling from a complete, lossless group pass in this write.
+    private ?string $lintCheckedSource = null;
+
+    private function needsLintCheck(string $source, ?string $parsed): bool
+    {
+        return $parsed === null || $this->lintCheckedSource !== $source;
+    }
+
+    private function rememberLintCheck(string $source, bool $checked, bool $lost, bool $refused, bool $authored): void
+    {
+        if ($checked && !$lost && !$refused && !$authored) {
+            $this->lintCheckedSource = $source;
+        }
     }
 
     private function firstUndecided(): bool

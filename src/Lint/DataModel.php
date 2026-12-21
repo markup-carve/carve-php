@@ -348,22 +348,15 @@ final class DataModel
         // The line records reuse memory freed by the walk. Large allocator caches can otherwise force a new 2 MB page.
         HeapPages::release();
         $holders = $this->lineHolders();
-        $this->buildLineRecords($holders);
+        $needBounds = $this->buildLineRecords($holders);
         if ($c->needsInlineAttributeFacts) {
             (new InlineSourceFacts($c))->populate($this->lines);
         }
+        if ($c->writerRangesOnly) {
+            return;
+        }
         $this->linkLineRecords($holders);
         $this->markTableLines($rows, $pipeTables);
-        $needBounds = str_contains($c->source, ':::');
-        if (!$needBounds) {
-            foreach ($this->lines as $line) {
-                if ($line->path === '') {
-                    $needBounds = true;
-
-                    break;
-                }
-            }
-        }
         $this->buildNodes($needBounds);
         if ($needBounds) {
             $this->markColonContainers();
@@ -408,9 +401,10 @@ final class DataModel
     /**
      * @phpstan-param array<int, Holder|null> $holders
      */
-    private function buildLineRecords(array $holders): void
+    private function buildLineRecords(array $holders): bool
     {
         $c = $this->context;
+        $needBounds = str_contains($c->source, ':::');
         $count = count($holders);
         for ($i = 0; $i < $count; $i++) {
             $sourceLine = $c->lines[$i];
@@ -460,8 +454,11 @@ final class DataModel
                 shape: self::shape($body),
                 path: $linePath,
             );
+            $needBounds = $needBounds || $record->path === '';
             $this->lines[] = $record;
         }
+
+        return $needBounds;
     }
 
     /**
@@ -549,7 +546,10 @@ final class DataModel
             if ($type === 'table' || $type === 'table_row') {
                 $this->walkRows($item, $rows, $pipeTables);
             }
-            if ($type === 'heading' || $type === 'link' || $type === 'figure_group' || self::field($item->node, 'attrs') !== null) {
+            if (
+                !$c->writerRangesOnly
+                && ($type === 'heading' || $type === 'link' || $type === 'figure_group' || self::field($item->node, 'attrs') !== null)
+            ) {
                 $this->walkIds($item, $seenIds, $numberedPanels, $fragments);
             }
             if ($this->textRuns) {

@@ -307,6 +307,7 @@ trait PassesStageBLosses
      */
     private function finishStageBLint(array $group, bool $first): void
     {
+        $this->w->lintChecked = true;
         $marks = implode("\n", $this->w->lines);
         $table = count($group) === 1 && $group[0]->kind === NodeType::Table;
         $pairMark = preg_match($table ? Position::TABLE_PAIR_PATTERN : Position::PAIR_PATTERN, $marks) === 1;
@@ -353,6 +354,9 @@ trait PassesStageBLosses
         if ($this->applyLintRounds($group, $first, $pairMark, $caret, $text, true) || $saved === null || $this->w->exhausted()) {
             return;
         }
+        if (!$text->batched) {
+            return;
+        }
         // A later failure can invalidate an earlier batch. Replay the original request order up to that failure.
         $this->restore($saved);
         $this->applyLintRounds($group, $first, $pairMark, $caret, $text, false);
@@ -379,6 +383,10 @@ trait PassesStageBLosses
             $initial = $pairMark && $pairs < self::MAX_PAIR_ROUNDS ? $this->w->pairEscapes($group) : [];
             if ($initial !== []) {
                 $pairs++;
+                // The enclosing write may still settle pairs on the coalesced readback.
+                if ($pairs === self::MAX_PAIR_ROUNDS) {
+                    $this->w->lintChecked = false;
+                }
             }
             array_push($initial, ...$caret);
             $caret = [];
@@ -386,7 +394,7 @@ trait PassesStageBLosses
             if ($asked === []) {
                 return true;
             }
-            if (!$this->tryLintEscapes($group, $first, $asked)) {
+            if (!$this->tryLintEscapes($group, $first, $asked, $text?->direct)) {
                 return false;
             }
         }
@@ -398,16 +406,23 @@ trait PassesStageBLosses
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param bool $first
      * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $asked
+     * @param \MarkupCarve\Carve\Writer\Check\LintTextRanges|null $direct
      */
-    private function tryLintEscapes(array $group, bool $first, array $asked): bool
+    private function tryLintEscapes(array $group, bool $first, array $asked, ?LintTextRanges $direct): bool
     {
         $saved = $this->save();
         $this->w->roundState()->addEscapes($asked);
-        $this->rewrite($group);
+        $lines = $direct?->insert(implode("\n", $saved->lines), $asked);
+        if ($lines === null) {
+            $this->rewrite($group);
+        } else {
+            $this->w->lines = $lines;
+            $this->w->shared->rewritten += strlen(implode("\n", $lines)) + 1;
+        }
         if (!$this->withinBudget($group)) {
             return false;
         }
-        if ($this->w->lines !== $saved->lines && $this->stageBReadsBack($group, $first)) {
+        if ($this->w->lines !== $saved->lines && $this->stageBReadsBack($group, $first, $direct)) {
             return true;
         }
         $this->restore($saved);
@@ -427,12 +442,12 @@ trait PassesStageBLosses
     private function batchCaretLines(array $caret): ?array
     {
         $candidate = $this->w->groupCandidate;
-        if ($candidate === null || !is_array($candidate['ranges'] ?? null) || !isset($candidate['source'])) {
+        if ($candidate === null) {
             return null;
         }
         $source = implode("\n", $this->w->lines);
         $recorded = $candidate['source'];
-        if (!is_string($recorded) || ($recorded !== $source && $recorded !== $source . "\n")) {
+        if ($recorded !== $source && $recorded !== $source . "\n") {
             return null;
         }
         $places = [];
@@ -443,7 +458,7 @@ trait PassesStageBLosses
             $index = (int)$match[1] - $this->w->groupFirst;
             $path = '/children/' . $index . $match[2];
             $range = $candidate['ranges'][$path] ?? null;
-            if ($index < 0 || !is_array($range) || !is_int($range[0] ?? null)) {
+            if ($index < 0 || $range === null) {
                 return null;
             }
             $at = $range[0];

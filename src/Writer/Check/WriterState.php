@@ -73,6 +73,8 @@ final class WriterState
      */
     public ?string $verifiedStageBSource = null;
 
+    public bool $lintChecked = false;
+
     /**
      * @var array<int, \MarkupCarve\Carve\Writer\Check\Node> The text nodes of `escapes`, by id.
      */
@@ -94,7 +96,16 @@ final class WriterState
     /**
      * The range trace of the candidate most recently written by `groupWriter`.
      *
-     * @var array<string, mixed>|null
+     * @var array{
+     *     source: string,
+     *     text: array<int, int>,
+     *     paths: array<int, string>,
+     *     nodes: array<int, array{string, string, int, int}>,
+     *     ranges: array<string, array{int, int}>,
+     *     compactNodes?: string,
+     *     fragments?: \MarkupCarve\Carve\Writer\CellPairFragments,
+     *     nodeTypes?: list<string>
+     * }|null
      */
     public ?array $groupCandidate = null;
 

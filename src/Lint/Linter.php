@@ -110,6 +110,7 @@ final class Linter
             LintRule::UnclosedInlineEmphasis->value => true,
         ]);
         $context = new Context($source, [], $catalog);
+        $context->writerRangesOnly = true;
         self::measureRoot($tree, $context);
         $ignored = [];
         foreach ($context->layout->nodes() as $path => $node) {

@@ -129,6 +129,9 @@ final class Context
      */
     public ?Document $renderable = null;
 
+    // Only the five writer rules run, and the caller consumes their byte ranges.
+    public bool $writerRangesOnly = false;
+
     /**
      * @var array<string, array<string, array<int, int>>> The braced openers a closer pairs with, by leaf block and text node;
      *   see `NodeRulesB::bracedSpanAsText`.

@@ -383,6 +383,7 @@ trait WriteLocalAndUnspelledRepair
         $lost = false;
         $refused = false;
         $verifiedSource = null;
+        $checked = true;
         $layoutIndex = $this->layoutIndex($layout);
         $verbatimIndex = $this->layoutIndex($this->verbatimLayout);
         $authored = $this->authoredSource($layout);
@@ -394,6 +395,7 @@ trait WriteLocalAndUnspelledRepair
         $groupMemo = $this->groupPassMemo($plainWrite && $authored === null);
         foreach ($ranges as [$first, $last, $start, $end]) {
             if (isset($settled[$first])) {
+                $checked = false;
                 $joined .= substr($bare, $at, $end - $at);
                 $joinedAuthored .= substr($bare, $at, $end - $at);
                 $at = $end;
@@ -423,6 +425,7 @@ trait WriteLocalAndUnspelledRepair
             $span = [$blockSpans["/children/{$first}"][0] ?? null, $blockSpans["/children/{$last}"][1] ?? null];
             $authoredLines = $this->passGroup($groupMemo, $w, $document, $groupNodes, [$first, $end - $start, !$written], $authored, $span);
             $verifiedSource = $w->verifiedStageBSource;
+            $checked = $checked && $w->lintChecked;
             $charged = $w->shared->chars;
             $rewritten = $w->shared->rewritten;
             $lost = $lost || $w->lost !== [];
@@ -445,6 +448,7 @@ trait WriteLocalAndUnspelledRepair
         $this->authoredGroupForm = $authoredForm ?? $this->authoredGroupForm;
 
         $source = $joined . substr($bare, $at);
+        $this->rememberLintCheck($source, $checked, $lost, $refused, $authoredUsed);
 
         return [$source, $lost, $refused, $authoredForm, $verifiedSource !== null && $source === $verifiedSource && !$authoredUsed];
     }
