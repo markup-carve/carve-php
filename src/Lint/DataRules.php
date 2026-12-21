@@ -488,7 +488,7 @@ final class DataRules
                 break;
             }
         }
-        $state->applyDeferredInline($model);
+        $state->applyDeferredInline();
         foreach ($state->deferredBlocks as $record) {
             $state->apply($record, 'block', true);
         }

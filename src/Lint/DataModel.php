@@ -176,7 +176,7 @@ final class DataModel
     public array $blocks = [];
 
     /**
-     * @var list<object{id: string, xref: bool, rendered: bool, path: string}&\stdClass> Distinct ids (C2-W-150).
+     * @var list<\stdClass> One record per distinct id of the tree, in order of first occurrence (C2-W-150).
      */
     public array $ids = [];
 
@@ -647,7 +647,6 @@ final class DataModel
                     'type' => 'id',
                     'id' => $id,
                     'owner' => $type,
-                    'path' => $item->path,
                     'index' => count($this->ids),
                     'start' => $item->start,
                     // C2-A-218: a metadata key renders no element.
@@ -702,7 +701,7 @@ final class DataModel
             $open = $openRuns[$key] ?? null;
             $pending = $pendingRuns[$key] ?? null;
             if ($item->startLine > 0) {
-                if ($open !== null && $runs[$open]->next === $index) {
+                if ($open !== null && $runs[$open]->precedes($index, $item, $extension)) {
                     $runs[$open]->end = $item->end;
                     $runs[$open]->next = $index + 1;
                 } else {
@@ -711,7 +710,7 @@ final class DataModel
                         $item->parent,
                         $parentType,
                         $parentHolder['type'] ?? $parentType,
-                        $pending !== null && $pending->next === $index ? $pending->start : $item->start,
+                        $pending !== null && $pending->precedes($index, $item, $extension) ? $pending->start : $item->start,
                         $item->end,
                         $index + 1,
                     );
@@ -732,9 +731,9 @@ final class DataModel
                         unset($pendingRuns[$key]);
                     }
                 }
-            } elseif ($open !== null && $runs[$open]->next === $index) {
+            } elseif ($open !== null && $runs[$open]->precedes($index, $item, $extension)) {
                 $runs[$open]->next = $index + 1;
-            } elseif ($pending !== null && $pending->next === $index) {
+            } elseif ($pending !== null && $pending->precedes($index, $item, $extension)) {
                 $pending->next = $index + 1;
             }
         }
@@ -779,7 +778,7 @@ final class DataModel
         } elseif ($parentHolder === null) {
             $this->blockWalked[$item->path] = $item;
         }
-        if (Support::kids($item->node) !== [] || isset($item->node->slots)) {
+        if (Support::kids($item->node) !== [] || ($item->node instanceof InlineExtension && $item->node->slots !== null)) {
             if (isset(self::INLINE_HOLDERS[$type])) {
                 // One shared array per holder type; there is one entry per path below a holder.
                 $holderOf[$type] ??= ['type' => $type, 'inline' => isset(self::INLINE_LEAVES[$type])];
@@ -816,7 +815,6 @@ final class DataModel
                 'type' => 'id',
                 'id' => $id,
                 'owner' => 'html',
-                'path' => '',
                 'index' => count($this->ids),
                 'start' => 0,
                 'rendered' => true,

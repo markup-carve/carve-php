@@ -27,4 +27,10 @@ final class TextRunRecord extends stdClass
         public int $next,
     ) {
     }
+
+    public function precedes(int $index, WalkedNode $item, bool $extension): bool
+    {
+        // A transform can select adjacent entries in a slot from disjoint parts of the source.
+        return $this->next === $index && (!$extension || $this->end === $item->start);
+    }
 }

@@ -30,4 +30,20 @@ final class SnippetCrossReferenceTest extends TestCase
             self::assertNotContains('broken-crossref', array_map($code, Carve::lint($source . "\n\nx[^a]" . $note)));
         }
     }
+
+    public function testSnippetUsesTheHeadingIdAfterExpansion(): void
+    {
+        $source = '{$s}: Here' . "\n\n" . '{$t}: </#A>' . "\n\n" . '{{ $t }}' . "\n\n" . '# A {{ $s }}';
+        $code = static fn (Diagnostic $entry): string => $entry->code->value;
+        self::assertContains('broken-crossref', array_map($code, Carve::lint($source)));
+        $corrected = str_replace('</#A>', '</#A-Here>', $source);
+        self::assertNotContains('broken-crossref', array_map($code, Carve::lint($corrected)));
+    }
+
+    public function testVisibleParagraphDoesNotPromoteAnUnreachedHeadingWithTheSameId(): void
+    {
+        $source = '{$a}: </#x>' . "\n\n" . '{{ $a }}' . "\n\n{#x}\ntext\n\n[^a]: {#x}\n  # H\n";
+        $code = static fn (Diagnostic $entry): string => $entry->code->value;
+        self::assertContains('broken-crossref', array_map($code, Carve::lint($source)));
+    }
 }

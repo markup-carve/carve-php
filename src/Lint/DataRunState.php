@@ -5,11 +5,17 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
-use MarkupCarve\Carve\Ast\Node\FootnoteRef;
 use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Xref;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\EngineOptions;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
+use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
+use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
 use MarkupCarve\Carve\Resolve\ReferenceTargets;
 use stdClass;
 
@@ -189,7 +195,7 @@ final class DataRunState
         return $kept;
     }
 
-    public function applyDeferredInline(DataModel $model): void
+    public function applyDeferredInline(): void
     {
         $targets = null;
         foreach ($this->deferredInline as $record) {
@@ -199,7 +205,7 @@ final class DataRunState
                 && $record->leaf === NodeType::SnippetDefinition->value
             ) {
                 // A definition can lack the href that resolution sets on its expanded copy.
-                $targets ??= $this->referenceTargets($model);
+                $targets ??= $this->referenceTargets();
                 $href = $targets->xrefHref($node->key);
                 if ($href !== null) {
                     $record->nodeSource = $node->withHref($href);
@@ -209,60 +215,28 @@ final class DataRunState
         }
     }
 
-    private function referenceTargets(DataModel $model): ReferenceTargets
+    private function referenceTargets(): ReferenceTargets
     {
         $targets = new ReferenceTargets();
-        $hidden = $this->unreachedDefinitions();
-        foreach ($model->ids as $record) {
-            if ($record->xref && ($hidden === [] || !$this->insideDefinition($record->path, $hidden))) {
-                $targets->id($record->id);
-            }
+        $document = $this->context->layout->node('');
+        if (!$document instanceof Document) {
+            return $targets;
+        }
+        // C2-N-091. Expanding a use can change a heading ID or reach a note that contains a target.
+        $options = array_intersect_key($this->context->options, ['extensions' => true, 'headingIds' => true]);
+        $opts = EngineOptions::from($options, ['parse', 'resolve']);
+        $refs = new TypedMarkdownCopyRefs($document, $opts);
+        $expander = new TypedMarkdownSnippets($document, $refs);
+        $refs->targets = new TypedMarkdownTargets($expander, $document);
+        try {
+            $view = $expander->expand($document);
+            $resolver = new TypedViewResolver($opts, copyFiles: $expander->copyFiles(), export: true);
+            $resolver->resolve($view, $targets);
+        } catch (UnsupportedNode) {
+            // A view the resolver cannot verify supplies no additional targets.
         }
 
         return $targets;
-    }
-
-    /**
-     * C2-H-087. Only a numbered reference makes the first definition visible.
-     *
-     * @return array<string, true>
-     */
-    private function unreachedDefinitions(): array
-    {
-        if ($this->context->footnoteDefinitions === []) {
-            return [];
-        }
-        $used = [];
-        foreach ($this->context->layout->nodes() as $node) {
-            if ($node instanceof FootnoteRef && $node->number !== null) {
-                $used[$node->key] = true;
-            }
-        }
-        $hidden = [];
-        foreach ($this->context->footnoteDefinitions as [$note, $path]) {
-            if (!isset($used[$note->key])) {
-                $hidden[$path] = true;
-            }
-            unset($used[$note->key]);
-        }
-
-        return $hidden;
-    }
-
-    /**
-     * @param string $path
-     * @param array<string, true> $hidden
-     */
-    private function insideDefinition(string $path, array $hidden): bool
-    {
-        while ($path !== '') {
-            if (isset($hidden[$path])) {
-                return true;
-            }
-            $path = $this->context->layout->parent($path);
-        }
-
-        return false;
     }
 
     public function apply(stdClass $record, string $kind, bool $lookups = false): void

@@ -39,6 +39,7 @@ use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\InlineRunner;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Resolve\PlainText;
+use MarkupCarve\Carve\Resolve\ReferenceTargets;
 use MarkupCarve\Carve\Resolve\Resolver;
 use MarkupCarve\Carve\Resolve\Slug;
 use MarkupCarve\Carve\Snippet\Expander;
@@ -233,7 +234,7 @@ final class TypedViewResolver
      *   object twice, a kind the readonly renderer does not write, or a table whose column
      *   alignment no longer follows its head.
      */
-    public function resolve(Document $view): TypedResolution
+    public function resolve(Document $view, ?ReferenceTargets $targets = null): TypedResolution
     {
         $this->extensionView?->declare($view);
         $this->walker = $this->wholeTree ? new NodeWalker($view) : null;
@@ -262,6 +263,7 @@ final class TypedViewResolver
         $this->headingIds($ranges);
         $this->captions($ranges);
         $this->references();
+        $targets?->addIds($this->xrefIds);
 
         return $this->resolution;
     }

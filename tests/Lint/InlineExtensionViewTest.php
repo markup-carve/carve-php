@@ -8,6 +8,8 @@ use MarkupCarve\Carve\Ast\Enum\InlineExtensionForm;
 use MarkupCarve\Carve\Ast\InlineContent;
 use MarkupCarve\Carve\Ast\Node\InlineExtension;
 use MarkupCarve\Carve\Ast\Node\Link;
+use MarkupCarve\Carve\Ast\Node\Text;
+use MarkupCarve\Carve\Ast\Value\NodeSlots;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Extension\Claim;
 use MarkupCarve\Carve\Extension\ClosureTransform;
@@ -66,5 +68,25 @@ final class InlineExtensionViewTest extends TestCase
         $links = array_filter($fallback, static fn (InlineContent $node): bool => $node instanceof Link);
 
         return new InlineExtension(array_values($links), 'test.foo', '1', fallback: $fallback);
+    }
+
+    public function testFilteredSlotKeepsTheGapOccupiedByALink(): void
+    {
+        $extension = new ExtensionDefinition(
+            'test.foo',
+            '1',
+            matcher: new Matcher(InlineExtensionForm::Inline, 'foo'),
+            transform: new ClosureTransform($this->textOnly(...)),
+        );
+        self::assertSame([], Carve::lint(':foo[x [y](url){#id} z]', new Options(extensions: [$extension])));
+    }
+
+    private function textOnly(Claim $claim): InlineExtension
+    {
+        $fallback = $claim->fallbackInlines();
+        $text = array_filter($fallback, static fn (InlineContent $node): bool => $node instanceof Text);
+        $slots = new NodeSlots(['text' => array_values($text)]);
+
+        return new InlineExtension([], 'test.foo', '1', fallback: $fallback, slots: $slots);
     }
 }
