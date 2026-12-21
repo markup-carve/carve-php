@@ -1256,16 +1256,10 @@ final class DataRules
             if ($start === false) {
                 return;
             }
-            [$before, $beforeStart] = self::charBefore($text, $start);
-            [$afterOpen] = self::charAt($text, $start + $width);
+            [, $beforeStart] = self::charBefore($text, $start);
             if (
-                ($highlight && !PairRanges::eligibleHighlight($source, $offset + $start)) || $strict && (
-                    self::joinedAt($text, $start + $width) || self::escapedAt($text, $start)
-                    || ($start > 0 && $text[$start - 1] === $mark[0]) || $afterOpen === ''
-                    || preg_match('/^[\p{Zs}\t\n\r\f\v]$/u', $afterOpen) === 1
-                    || $afterOpen === $mark[0]
-                    || ($width === 1 && preg_match('/^[\p{L}\p{N}]$/u', $before) === 1)
-                )
+                ($highlight && !PairRanges::eligibleHighlight($source, $offset + $start))
+                || ($strict && (self::joinedAt($text, $start + $width) || !PairRanges::allowsOpener($text, $mark, $start)))
             ) {
                 $at = $start + $width;
 

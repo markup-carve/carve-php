@@ -15,6 +15,18 @@ use MarkupCarve\Carve\Generated\WriterPositions as Position;
 final class PairRanges
 {
     /**
+     * C2-W-147 names the vertical tab itself. PCRE's vertical whitespace class includes line separators too.
+     *
+     * @var string
+     */
+    private const SPACE = '[\p{Zs}\t\n\r\f\x0B]';
+
+    /**
+     * @var string
+     */
+    private const EDGE = '/^' . self::SPACE . '|' . self::SPACE . '$/u';
+
+    /**
      * A comparison or arrow operator's equals sign cannot delimit a legacy highlight pair.
      */
     public static function eligibleHighlight(string $text, int $at): bool
@@ -97,7 +109,7 @@ final class PairRanges
     {
         $inside = substr($text, $start + 1, $end - $start - 1);
         if (
-            self::escapedAt($text, $start) || preg_match('/^[\p{Zs}\t\n\r\f\v]|[\p{Zs}\t\n\r\f\v]$/u', $inside) === 1
+            self::escapedAt($text, $start) || preg_match(self::EDGE, $inside) === 1
             || $inside[0] === $mark || $inside[strlen($inside) - 1] === $mark
         ) {
             return false;
@@ -118,13 +130,21 @@ final class PairRanges
         if (!str_starts_with($id, 'deprecated-bare-')) {
             return true;
         }
+
+        return !self::joined($text, $at + strlen($mark), $id) && self::allowsOpener($text, $mark, $at);
+    }
+
+    /**
+     * C2-W-147 strict opener neighbors, shared with the data rule scan.
+     */
+    public static function allowsOpener(string $text, string $mark, int $at): bool
+    {
         $after = $at + strlen($mark);
 
-        return !self::joined($text, $after, $id)
-            && !self::escapedAt($text, $at)
+        return !self::escapedAt($text, $at)
             && !($at > 0 && $text[$at - 1] === $mark[0])
             && $after < strlen($text)
-            && !self::startsWith($text, $after, '[\p{Zs}\t\n\r\f\v]')
+            && !self::startsWith($text, $after, self::SPACE)
             && $text[$after] !== $mark[0]
             && (strlen($mark) === 2 || !self::endsWith($text, $at, '[\p{L}\p{N}]'));
     }
@@ -239,8 +259,7 @@ final class PairRanges
     private static function validPair(string $text, string $mark, string $id, int $start, int $end): bool
     {
         $inside = substr($text, $start + strlen($mark), $end - $start - strlen($mark));
-        $edge = '/^[\p{Zs}\t\n\r\f\v]|[\p{Zs}\t\n\r\f\v]$/u';
-        if (self::escapedAt($text, $start) || $inside === '' || preg_match($edge, $inside) === 1) {
+        if (self::escapedAt($text, $start) || $inside === '' || preg_match(self::EDGE, $inside) === 1) {
             return false;
         }
         if ($inside[0] === $mark[0] || $inside[strlen($inside) - 1] === $mark[0]) {

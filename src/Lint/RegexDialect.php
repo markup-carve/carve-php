@@ -41,16 +41,21 @@ final class RegexDialect
 
     private function translate(string $source, string $flags): string
     {
-        // ECMAScript's whitespace class includes FEFF and excludes NEL and the obsolete Mongolian vowel separator.
-        $whitespace = '\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}'
-            . '\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}';
         $key = $flags . "\0" . $source;
         if (isset($this->patterns[$key])) {
             return $this->patterns[$key];
         }
-        if (str_contains($source, '\\u{')) {
-            $source = str_replace('\\u{', '\\x{', $source);
-        }
+        // ECMAScript \v denotes one vertical tab, while PCRE \v includes Unicode line separators.
+        $source = str_replace(['\\u{', '\\v'], ['\\x{', '\\x0B'], $source);
+
+        return $this->patterns[$key] = $this->compile($source, $flags);
+    }
+
+    private function compile(string $source, string $flags): string
+    {
+        // ECMAScript's whitespace class includes FEFF and excludes NEL and the obsolete Mongolian vowel separator.
+        $whitespace = '\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}'
+            . '\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}';
         $originalUnicode = str_contains($flags, 'u') || str_contains($source, '\\p{') || str_contains($source, '\\x{');
 
         $escaped = '';
@@ -108,6 +113,6 @@ final class RegexDialect
             $this->bytePatterns[$pattern] = '~' . $byteEscaped . '~' . str_replace('u', '', $flags);
         }
 
-        return $this->patterns[$key] = $pattern;
+        return $pattern;
     }
 }
