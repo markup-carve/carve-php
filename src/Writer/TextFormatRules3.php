@@ -559,10 +559,12 @@ trait TextFormatRules3
     {
         if ($after === Atom::HYPHEN_CODE || $after === Atom::EQUALS_CODE) {
             // The angle would absorb a dash or a right arrow. Even an overlong shaft would turn the dashes into text.
-            if ($c->nextSmart && $i + 1 === strlen($value)) {
+            if ($c->nextSmart !== '' && $i + 1 === strlen($value)) {
                 return true;
             }
-            $bars = self::ahead($value, $i + 1, Atom::ARROW_MAX + 1, $c, $next);
+            $bars = $c->here < 0 && $c->nextSmart !== ''
+                ? substr($value, $i + 1, Atom::ARROW_MAX + 1) . $c->nextSmart
+                : self::ahead($value, $i + 1, Atom::ARROW_MAX + 1, $c, $next);
             $length = strspn($bars, chr($after));
 
             return $length >= Atom::DASH_MIN && $length <= Atom::ARROW_MAX;

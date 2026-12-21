@@ -36,6 +36,16 @@ final class SmartArrowBoundaryTest extends TestCase
         }
     }
 
+    public function testComparisonBeforeASplitShaftInsideAMark(): void
+    {
+        foreach (['*', '/'] as $mark) {
+            $source = $mark . '!=<-\\---' . $mark . "\n";
+            $formatted = Carve::formatWithDiagnostics($source);
+            self::assertSame([], $formatted->codes());
+            self::assertSame($source, $formatted->source);
+        }
+    }
+
     private function assertSpelling(string $input, string $expected): void
     {
         $formatted = Carve::formatWithDiagnostics($input);

@@ -356,7 +356,7 @@ final class Context
     /**
      * The next sibling can supply a smart run even inside a mark, where there is no flat offset.
      */
-    public bool $nextSmart = false;
+    public string $nextSmart = '';
 
     /**
      * @var array<int, bool> Whether each character of the text being escaped took a backslash, so far.

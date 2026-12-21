@@ -76,7 +76,8 @@ trait InlineRules5
         }
         $this->textPrefix = strlen($prefix);
         $this->textValue = $value;
-        $c->nextSmart = ($nodes[$at + 1] ?? null) instanceof SmartPunctuation;
+        $following = $nodes[$at + 1] ?? null;
+        $c->nextSmart = $following instanceof SmartPunctuation ? $following->source : '';
 
         $label = $this->w->labelEscapes[$c->textPath] ?? [];
         if ($this->w->planMode) {
@@ -96,7 +97,7 @@ trait InlineRules5
             $this->w->labelProbe[$c->textPath] = LeafExtension::escapedOffsets($value, $written);
         }
 
-        $c->nextSmart = false;
+        $c->nextSmart = '';
 
         return $prefix . $written;
     }
