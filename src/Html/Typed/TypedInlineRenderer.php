@@ -233,7 +233,7 @@ final class TypedInlineRenderer
         }
         // A retry after a comment would run extension callbacks twice and retain both sets of descriptions.
         if ($this->extensionRenderer !== null && $this->hasComment($nodes)) {
-            return $this->withoutCommentLines($nodes, $nested);
+            return count($nodes) === 1 ? '' : $this->withoutCommentLines($nodes, $nested, retry: false);
         }
         $out = '';
         try {

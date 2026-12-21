@@ -102,12 +102,13 @@ trait TypedInlineLeaves
     /**
      * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
      * @param bool $nested
+     * @param bool $retry
      *
      * @throws \MarkupCarve\Carve\Html\Typed\UnsupportedNode
      */
-    public function withoutCommentLines(array $nodes, bool $nested): string
+    public function withoutCommentLines(array $nodes, bool $nested, bool $retry = true): string
     {
-        if ($this->moved !== '' || $this->snippets?->holds($nodes) === true) {
+        if (($retry && $this->moved !== '') || $this->snippets?->holds($nodes) === true) {
             // A note mark the first pass moved behind the link would move twice; a use's copy joins the lines.
             throw new UnsupportedNode();
         }
