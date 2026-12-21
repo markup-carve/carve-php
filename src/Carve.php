@@ -38,7 +38,6 @@ use MarkupCarve\Carve\Json\TypedTreeCheck;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\SidecarReader;
 use MarkupCarve\Carve\Layout\TreeSlots;
-use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Merge\MergeResult;
 use MarkupCarve\Carve\Option\HeadingIds;
 use MarkupCarve\Carve\Option\PhpImport;
@@ -281,10 +280,10 @@ final class Carve
                 throw new CarveOptionError('lint', 'options belong to prepareLint', OptionErrorReason::UnreadOption);
             }
 
-            return Linter::lint($source);
+            return Engine::lint($source);
         }
 
-        return Linter::lint($source, $options ?? TypedOptions::defaults());
+        return Engine::lint($source, $options ?? TypedOptions::defaults());
     }
 
     /**

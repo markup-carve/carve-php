@@ -96,13 +96,11 @@ final class ParseRulesTest extends TestCase
 
     public function testTheCommandLineReportsTheCount(): void
     {
-        $dir = sys_get_temp_dir() . '/carve-lint-cap-' . bin2hex(random_bytes(6));
-        mkdir($dir);
-        $file = $dir . '/a.crv';
-        file_put_contents($file, str_repeat("{{ gone.crv }}\n\n", 103));
-        $command = [PHP_BINARY, dirname(__DIR__, 2) . '/bin/carve', 'lint', '--json', $file];
-        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $command = [PHP_BINARY, dirname(__DIR__, 2) . '/bin/carve', 'lint', '--json'];
+        $process = proc_open($command, [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes);
         self::assertIsResource($process);
+        fwrite($pipes[0], str_repeat("{{ gone.crv }}\n\n", 103));
+        fclose($pipes[0]);
         $report = json_decode((string)stream_get_contents($pipes[1]), true);
         $errors = stream_get_contents($pipes[2]);
         proc_close($process);

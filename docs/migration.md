@@ -155,10 +155,13 @@ reports it. A run keeps the first 100 include failures (C2-T-024). `CarveEngine:
 
 ```php
 use MarkupCarve\Carve\CarveEngine;
+use MarkupCarve\Carve\Include\IncludeFailure;
+use MarkupCarve\Carve\Include\IncludeResponse;
 use MarkupCarve\Carve\Option\Includes;
 use MarkupCarve\Carve\Options;
 
-$engine = new CarveEngine(new Options(includes: new Includes(static fn (): array => ['error' => 'not-found'])));
+$missing = static fn (): IncludeResponse => new IncludeResponse(failure: IncludeFailure::NotFound);
+$engine = new CarveEngine(new Options(includes: new Includes($missing)));
 $result = $engine->lintWithDiagnostics(str_repeat("{{ gone.crv }}\n\n", 101));
 $dropped = $result->suppressedDiagnostics; // 1
 ```

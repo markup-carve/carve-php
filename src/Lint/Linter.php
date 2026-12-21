@@ -136,21 +136,13 @@ final class Linter
     /**
      * @param \MarkupCarve\Carve\PreparedLint|string $source
      * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
+     * @param int $suppressed Set to the number of include failures the cap held back (C2-T-024).
+     *
+     * @throws \MarkupCarve\Carve\CarveOptionError
      *
      * @return array<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public static function lint(PreparedLint|string $source, TypedOptions|array $options = []): array
-    {
-        return self::lintWithDiagnostics($source, $options)->diagnostics;
-    }
-
-    /**
-     * @param \MarkupCarve\Carve\PreparedLint|string $source
-     * @param \MarkupCarve\Carve\Options|array<string, mixed> $options
-     *
-     * @throws \MarkupCarve\Carve\CarveOptionError
-     */
-    public static function lintWithDiagnostics(PreparedLint|string $source, TypedOptions|array $options = []): LintResult
+    public static function lint(PreparedLint|string $source, TypedOptions|array $options = [], int &$suppressed = 0): array
     {
         if ($options instanceof TypedOptions) {
             (new OptionsConverter($options))->assertFor(['parse', 'resolve', 'lint']);
@@ -174,17 +166,17 @@ final class Linter
                 Includes::validate($options['includes']);
             }
 
-            return new LintResult(
-                (new EntryOrder())->sort(array_merge($own, $parse->diagnostics ?? [])),
-                $parse->suppressedDiagnostics ?? 0,
-            );
+            $suppressed = $parse->suppressedDiagnostics ?? 0;
+
+            return (new EntryOrder())->sort(array_merge($own, $parse->diagnostics ?? []));
         }
         $rest = $options;
         unset($rest['includes']);
 
         $expanded = Includes::lint($source, $options['includes'], $rest, $own);
+        $suppressed = $expanded->suppressedDiagnostics;
 
-        return new LintResult((new EntryOrder())->sort($expanded->diagnostics), $expanded->suppressedDiagnostics);
+        return (new EntryOrder())->sort($expanded->diagnostics);
     }
 
     public static function prepare(string $source, TypedOptions $typedOptions): PreparedLint

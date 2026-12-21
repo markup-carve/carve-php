@@ -113,9 +113,10 @@ final readonly class CarveEngine
      */
     public function lintWithDiagnostics(PreparedLint|string $source): LintResult
     {
-        return $source instanceof PreparedLint
-            ? Linter::lintWithDiagnostics($source)
-            : Linter::lintWithDiagnostics($source, $this->options);
+        $suppressed = 0;
+        $diagnostics = Linter::lint($source, $source instanceof PreparedLint ? [] : $this->options, $suppressed);
+
+        return new LintResult($diagnostics, $suppressed);
     }
 
     public function prepareLint(string $source): PreparedLint
