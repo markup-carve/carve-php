@@ -328,11 +328,20 @@ final class TreeGroupWriter implements GroupWriter
      * @param string $source
      * @param array<int, true> $places Group byte offsets.
      * @param string|null $visible The lint projection when independent findings can be batched.
+     * @param bool $tagRuns Whether only runs of tags may be batched.
+     * @param bool $expanded Set to whether the batch added places.
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
-    public function textEscapes(WriterState $w, array $group, string $source, array $places, ?string $visible): array
-    {
+    public function textEscapes(
+        WriterState $w,
+        array $group,
+        string $source,
+        array $places,
+        ?string $visible,
+        bool $tagRuns = false,
+        bool &$expanded = false,
+    ): array {
         [$tree, $escapes, $forms] = $this->document($w, $group);
         $lint = new TextLintEscapes();
         $texts = [];
@@ -345,7 +354,9 @@ final class TreeGroupWriter implements GroupWriter
         $options = $this->groupOptions($w, $group, $forms);
         $trace = $this->writer->markedCandidate($tree, $layout, $options, $escapes, $source);
         if ($visible !== null) {
-            $places = $lint->consecutive($visible, $trace['text'], $places, $trace['paths'], $source);
+            $count = count($places);
+            $places = $lint->consecutive($visible, $trace['text'], $places, $trace['paths'], $source, $tagRuns);
+            $expanded = count($places) > $count;
         }
         $asked = [];
         foreach ($places as $at => $_) {
