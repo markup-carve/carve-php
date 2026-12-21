@@ -12,13 +12,13 @@ use MarkupCarve\Carve\Generated\WriterInline as Atom;
 trait WriteLineCaretEscapes
 {
     /**
-     * Whether the local candidate differs from the parsed source only by escapes before caret-space text at line starts.
+     * Whether the local candidate differs from the parsed source only by escapes before caret-space text.
      */
     private function onlyLineCaretEscapes(string $source, string $written): bool
     {
         $at = 0;
         $out = 0;
-        $added = false;
+        $lineStart = 0;
         $sourceLength = strlen($source);
         $writtenLength = strlen($written);
         if ($writtenLength <= $sourceLength || !str_contains($written, '\\^ ')) {
@@ -26,6 +26,9 @@ trait WriteLineCaretEscapes
         }
         while ($at < $sourceLength && $out < $writtenLength) {
             if ($source[$at] === $written[$out]) {
+                if ($source[$at] === "\n") {
+                    $lineStart = $at + 1;
+                }
                 $at++;
                 $out++;
 
@@ -34,14 +37,19 @@ trait WriteLineCaretEscapes
             if ($written[$out] !== Atom::ESCAPE || substr($source, $at, 2) !== '^ ') {
                 return false;
             }
-            // A prefix may be container syntax or literal text. Leave that distinction to the full repair pass.
-            if ($at > 0 && $source[$at - 1] !== "\n") {
+            // Only indentation and simple container markers can precede a line caret here.
+            // Leave literal text and more complex prefixes to the normal repair pass.
+            if ($at !== $lineStart && !$this->caretContainerPrefix(substr($source, $lineStart, $at - $lineStart))) {
                 return false;
             }
-            $added = true;
             $out++;
         }
 
-        return $added && $at === $sourceLength && $out === $writtenLength;
+        return $at === $sourceLength && $out === $writtenLength;
+    }
+
+    private function caretContainerPrefix(string $prefix): bool
+    {
+        return preg_match('/\A[ \t]*+(?:>[ \t]*+|[-*+][ \t]++)*+\z/', $prefix) === 1;
     }
 }
