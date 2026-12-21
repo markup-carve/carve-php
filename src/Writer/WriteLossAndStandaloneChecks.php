@@ -78,7 +78,7 @@ trait WriteLossAndStandaloneChecks
             $written ??= $this->writeChecked($tree, $layout, $options);
             // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
             $lint = new TextLintEscapes();
-            if ($written->diagnostics === [] && $lint->possible($written->source)) {
+            if ($lint->possible($written->source)) {
                 $read = $this->compare->read($written->source, $options);
                 if ($lint->needsRound($written->source, $read)) {
                     // The verified spelling already includes C2-W-151 trimming and extension fallbacks.
@@ -88,7 +88,7 @@ trait WriteLossAndStandaloneChecks
                         $candidate = $lint->merge($written->source, $read, $candidate, $retry);
                     }
                     if ($candidate !== $written->source && $this->readsBack($candidate, $this->compare->print($read), $options)) {
-                        return new WriteResult($candidate, []);
+                        $written = new WriteResult($candidate, $written->diagnostics);
                     }
                 }
             }

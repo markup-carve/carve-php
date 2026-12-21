@@ -92,9 +92,13 @@ final class Linter
     /**
      * C2-W-146 uses the positioned readback. Only the text rules participate, before suppression (C2-W-108).
      *
+     * @param string $source
+     * @param \MarkupCarve\Carve\Ast\Node\Document $tree
+     * @param string|null $masked Pass a string to receive the same line masks for speculative tag batches.
+     *
      * @return list<\MarkupCarve\Carve\Diagnostics\Diagnostic>
      */
-    public function writerFindings(string $source, Document $tree): array
+    public function writerFindings(string $source, Document $tree, ?string &$masked = null): array
     {
         $catalog = array_intersect_key(self::catalog(), [
             LintRule::BareHtmlTag->value => true,
@@ -116,6 +120,14 @@ final class Linter
         }
         sort($context->leafMask);
         DataRules::run($context);
+        if ($masked !== null) {
+            $masked = '';
+            $at = 0;
+            foreach ($context->lines as $line) {
+                $masked .= substr($source, $at, $line->start - $at) . ($line->masked ?? $line->text);
+                $at = $line->end;
+            }
+        }
 
         return array_values($context->diagnostics);
     }

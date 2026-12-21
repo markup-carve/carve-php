@@ -423,7 +423,7 @@ final class DataModel
                 && $sourceLine->content <= $sourceLine->end
                 ? $sourceLine->content
                 : self::quoteStart($sourceLine, $marks);
-            $masked = $this->masked($sourceLine);
+            $masked = $sourceLine->masked = $this->masked($sourceLine);
             $body = self::trimEnd(substr($masked, $start - $sourceLine->start));
             $rawBody = $masked === $sourceLine->text
                 ? $body : self::trimEnd(substr($sourceLine->text, $start - $sourceLine->start));

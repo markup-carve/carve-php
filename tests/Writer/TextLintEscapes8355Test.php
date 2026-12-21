@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node\CodeBlock;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
@@ -11,6 +12,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Extension\FencedRender;
 use MarkupCarve\Carve\Test\Support\Opts;
+use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -48,6 +50,9 @@ final class TextLintEscapes8355Test extends TestCase
             'ordinary text' => ['Plain words and 2024.', 'Plain words and 2024.'],
             'span closer' => ['*a * b*{.c}', '*a * b*{.c}'],
             'opaque' => ['`<i> *word`', '`<i> *word`'],
+            'comment hides tag end' => ['<a> <b %% x>', '\<a> <b %% x>'],
+            'code hides tag end' => ['<a> <b `>`', '\<a> <b `>`'],
+            'code between tags' => ['<a> `<b>` <c>', '\<a> `<b>` \<c>'],
             'protected title' => ['[x](/url "<u>") <b>', '[x](/url "<u>") <b>'],
             'unicode' => ['> - 🚀 <i> and </i>', '> - 🚀 \<i> and \</i>'],
             'space in tag' => ["<a\u{a0}b>", "\\<a\u{a0}b>"],
@@ -89,6 +94,14 @@ final class TextLintEscapes8355Test extends TestCase
         $this->checkSpelling($input, $expected);
     }
 
+    public function testAnotherBlocksLossDoesNotPreventAnIndependentRepair(): void
+    {
+        $tree = new Document([new Paragraph([new Text('<i>')]), new CodeBlock("code\n", syntax: ';')], '3.0');
+        $written = Writer::writeWithDiagnostics($tree);
+        $this->assertSame("\\<i>\n\n```\ncode\n```\n", $written->source);
+        $this->assertSame(['field-unspellable'], $written->codes());
+    }
+
     public function testTrimmedTextDoesNotPreventTheLintRound(): void
     {
         $single = new Document([new Paragraph([new Text('<i> ')])], '3.0');
@@ -101,6 +114,7 @@ final class TextLintEscapes8355Test extends TestCase
     {
         $this->checkSpelling('"' . str_repeat('<i>', 65) . '"', '"' . str_repeat('\<i>', 65) . '"');
         $this->checkSpelling(trim(str_repeat('[x](u) <i> ', 65)), trim(str_repeat('[x](u) \<i> ', 65)));
+        $this->checkSpelling(trim(str_repeat('<i> `x` ', 200)), trim(str_repeat('\<i> `x` ', 200)));
         $this->checkSpelling(trim(str_repeat('<i> & ', 65)), trim(str_repeat('\<i> & ', 65)));
         $this->checkSpelling(trim(str_repeat('[x](u) *foo! ', 65)), trim(str_repeat('[x](u) \*foo! ', 65)));
         $this->checkSpelling(str_repeat('<a href="x">', 70), str_repeat('\<a href="x">', 70));

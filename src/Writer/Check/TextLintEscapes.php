@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\Node\Document;
+use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Lint\Linter;
 
 /**
@@ -75,7 +76,7 @@ final class TextLintEscapes
         foreach ($read->children as $index => $block) {
             $before = $block->pos ?? null;
             $next = $after->children[$index]->pos ?? null;
-            if ($before === null || $next === null || $before->startOffset < $at) {
+            if (!$before instanceof Position || !$next instanceof Position || $before->startOffset < $at) {
                 continue;
             }
             $original = substr($source, $before->startOffset, $before->endOffset - $before->startOffset);
@@ -127,7 +128,8 @@ final class TextLintEscapes
         $source = implode("\n", $w->lines) . "\n";
         $prefix = $first ? '' : "\n";
         $places = [];
-        foreach ((new Linter())->writerFindings($prefix . $source, $tree) as $entry) {
+        $masked = $batch && str_contains($source, '<') ? '' : null;
+        foreach ((new Linter())->writerFindings($prefix . $source, $tree, $masked) as $entry) {
             if ($entry->range !== null) {
                 $places[$entry->range->startOffset - strlen($prefix)] = true;
             }
@@ -139,7 +141,8 @@ final class TextLintEscapes
         foreach ($asked as $escape) {
             $seen[spl_object_id($escape->node)][$escape->at] = true;
         }
-        foreach ($writer->textEscapes($w, $group, $source, $places, $batch) as $escape) {
+        $visible = $masked === null ? $source : substr($masked, strlen($prefix));
+        foreach ($writer->textEscapes($w, $group, $source, $places, $batch ? $visible : null) as $escape) {
             if (!isset($seen[spl_object_id($escape->node)][$escape->at])) {
                 $asked[] = $escape;
             }
@@ -236,7 +239,7 @@ final class TextLintEscapes
     {
         $places = [];
         $owner = $text[$at] >> 32;
-        $tag = '%\G</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:[ \t][^<>\n]*+)?/?>[^<>\n\x60{\\\\\x25]*+%';
+        $tag = '%\G</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:[ \t][^<>\n]*+)?/?>[^<>\n{]*+%';
         for ($next = $at; preg_match($tag, $source, $match, 0, $next) === 1; $next += strlen($match[0])) {
             if (!isset($text[$next]) || dirname($paths[$text[$next] >> 32]) !== dirname($paths[$owner])) {
                 break;
