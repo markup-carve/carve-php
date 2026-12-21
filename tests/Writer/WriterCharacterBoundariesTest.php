@@ -47,6 +47,13 @@ final class WriterCharacterBoundariesTest extends TestCase
         }
     }
 
+    public function testBackslashBeforeCarriageReturn(): void
+    {
+        $this->assertStable("[\\\r--]");
+        $this->assertStable("[\\\r...]");
+        $this->assertStable("> [a\\\r--]");
+    }
+
     private function assertStable(string $input): void
     {
         $first = Carve::formatWithDiagnostics($input);

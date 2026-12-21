@@ -138,7 +138,7 @@ final class RepairTrace
             // the next character is another node's; that is its spelling, not an escape of the rounds. An asked escape
             // of the backslash is that second backslash (carve-js `doubleLastBackslash`).
             if (
-                $char === Atom::ESCAPE && !$asked && !$quoted && self::doubled($value, $at, $bodyLength, $next)
+                $char === Atom::ESCAPE && !$asked && !$quoted && self::doubled($value, $at, $next)
                 && !($quotes ??= new QuotedBraceCursor())->contains($value, $at)
             ) {
                 $out .= '\\';
@@ -170,7 +170,7 @@ final class RepairTrace
         $bodyLength = strlen(rtrim($value, "\r\n"));
         $marks = $inCell ? Atom::ESCAPE . Shape::PIPE : Atom::ESCAPE;
         for ($at = strcspn($value, $marks); $at < $bodyLength; $at += 1 + strcspn($value, $marks, $at + 1)) {
-            if ($value[$at] === Shape::PIPE || self::doubled($value, $at, $bodyLength, $next)) {
+            if ($value[$at] === Shape::PIPE || self::doubled($value, $at, $next)) {
                 $own[$at] = true;
             }
         }
@@ -181,9 +181,10 @@ final class RepairTrace
     /**
      * Whether the literal backslash at `$at` is written as two (C2-W-097).
      */
-    private static function doubled(string $value, int $at, int $bodyLength, int $next): bool
+    private static function doubled(string $value, int $at, int $next): bool
     {
-        $after = $at + 1 < $bodyLength ? ord($value[$at + 1]) : ($bodyLength < strlen($value) ? 10 : $next);
+        // Trace markers stop before trailing CR and LF. A lone CR is still a neighbor (C2-B-010).
+        $after = isset($value[$at + 1]) ? ord($value[$at + 1]) : $next;
 
         return $after === -1 || $after === 10 || $after === 32 || ($after >= 0 && $after < 0x80 && Text::isPunct(chr($after)));
     }
