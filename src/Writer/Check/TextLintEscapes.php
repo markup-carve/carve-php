@@ -6,7 +6,9 @@ namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Lint\Linter;
+use MarkupCarve\Carve\Writer\WriteResult;
 
 /**
  * C2-W-146. The lint ranges refer to the current spelling, including the blank line before a later group.
@@ -57,7 +59,8 @@ final class TextLintEscapes
      */
     public function sameSpelling(string $before, string $after): bool
     {
-        $marks = '%\\\\(?=[*/_~={|<:^])%';
+        // Each pair spells one literal backslash. Only an odd final backslash can be a lint escape.
+        $marks = '%\\\\\\\\(*SKIP)(*F)|\\\\(?=[*/_~={|<:^])%';
 
         return preg_replace($marks, '', rtrim($before, "\n")) === preg_replace($marks, '', rtrim($after, "\n"));
     }
@@ -66,14 +69,25 @@ final class TextLintEscapes
      * A loss elsewhere in the retry must not undo the checked escape of an independent block. Accept
      * only backslash changes in corresponding block spans. The caller verifies the assembled document.
      */
-    public function merge(string $source, Document $read, string $retry, Document $after): string
+    public function merge(WriteResult $written, Document $read, string $retry, Document $after): string
     {
+        $source = $written->source;
         if (count($read->children) !== count($after->children)) {
             return $source;
+        }
+        // A definition that became a paragraph on readback has no author text at the new positions.
+        $unspellable = [];
+        foreach ($written->diagnostics as $diagnostic) {
+            if ($diagnostic->knownCode() === DiagnosticCode::StructureUnspellable && $diagnostic->path !== null) {
+                $unspellable[$diagnostic->path] = true;
+            }
         }
         $out = '';
         $at = 0;
         foreach ($read->children as $index => $block) {
+            if (isset($unspellable["/children/{$index}"])) {
+                continue;
+            }
             $before = $block->pos ?? null;
             $next = $after->children[$index]->pos ?? null;
             if (!$before instanceof Position || !$next instanceof Position || $before->startOffset < $at) {
@@ -102,6 +116,11 @@ final class TextLintEscapes
      */
     private function pairContext(string $source): bool
     {
+        // A non-plain tail can defer a chain of pair requests even without a text finding.
+        if (preg_match('%(?:\\\\?(?:~~?|_|=)[a-zA-Z0-9]++ ++){2}%', $source)) {
+            return true;
+        }
+
         return str_contains($source, '```') && preg_match('%```[^"\n]*+"[^"\n]*[_~=*][^"\n]*+"%', $source) === 1
             || str_contains($source, '\\_') && preg_match('%[*/]\\\\_%', $source) === 1;
     }
@@ -128,6 +147,8 @@ final class TextLintEscapes
         $source = implode("\n", $w->lines) . "\n";
         $prefix = $first ? '' : "\n";
         $places = [];
+        // Pair and caret escapes can change the next set of text findings, or make its readback fail.
+        $batch = $batch && $asked === [];
         $masked = $batch && str_contains($source, '<') ? '' : null;
         foreach ((new Linter())->writerFindings($prefix . $source, $tree, $masked) as $entry) {
             if ($entry->range !== null) {
@@ -198,10 +219,18 @@ final class TextLintEscapes
      */
     public function consecutive(string $source, array $text, array $places, array $paths): array
     {
-        if (count($places) === 1) {
-            $at = array_key_first($places);
-            if (isset($text[$at]) && ($source[$at] === '*' || $source[$at] === '/')) {
-                return $places + $this->precedingOpeners($source, $text, $at, $paths);
+        if (count($places) <= 2) {
+            $openers = [];
+            foreach ($places as $at => $found) {
+                if (!isset($text[$at]) || !str_contains('*/', $source[$at])) {
+                    $openers = [];
+
+                    break;
+                }
+                $openers += $this->precedingOpeners($source, $text, $at, $paths);
+            }
+            if ($openers !== []) {
+                return $places + $openers;
             }
         }
         if (preg_match('%\n[^\n{]*+\{[^\n<]*+<%', $source)) {
@@ -251,9 +280,13 @@ final class TextLintEscapes
         $before = substr($source, $line, $at - $line);
         if (preg_match('%(?:</?[a-zA-Z][a-zA-Z0-9_:-]*+[ \t]++)++$%D', $before, $prefix, PREG_OFFSET_CAPTURE)) {
             for ($i = $line + $prefix[0][1]; $i < $at; $i++) {
-                if ($source[$i] === '<' && isset($text[$i]) && ($text[$i] >> 32) === $owner) {
-                    $places[$i] = true;
+                if ($source[$i] !== '<') {
+                    continue;
                 }
+                if (!isset($text[$i]) || ($text[$i] >> 32) !== $owner) {
+                    return [];
+                }
+                $places[$i] = true;
             }
         }
 
@@ -266,7 +299,7 @@ final class TextLintEscapes
     private function independentTags(string $source, int $at): bool
     {
         $prefix = substr($source, 0, $at);
-        if (str_contains($prefix, '{') || (str_contains($prefix, '"') && str_contains($prefix, '<'))) {
+        if (str_contains($prefix, '{') || preg_match('%</?[a-zA-Z][a-zA-Z0-9_:-]*+[ \t]++[^<>\s][^<>\n]*+$%D', $prefix)) {
             return false;
         }
         if (str_contains($source, '=') && preg_match('%[^\s=]=</?[a-zA-Z][^>]*>[^\s]*=%', $source)) {

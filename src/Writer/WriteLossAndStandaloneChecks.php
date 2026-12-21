@@ -83,9 +83,9 @@ trait WriteLossAndStandaloneChecks
                 if ($lint->needsRound($written->source, $read)) {
                     // The verified spelling already includes C2-W-151 trimming and extension fallbacks.
                     [$candidate, $lost] = $this->passesRepair($read, $layout, $options);
-                    if ($lost || !$lint->sameSpelling($written->source, $candidate)) {
+                    if ($lost || $written->diagnostics !== [] || !$lint->sameSpelling($written->source, $candidate)) {
                         $retry = $this->compare->read($candidate, $options);
-                        $candidate = $lint->merge($written->source, $read, $candidate, $retry);
+                        $candidate = $lint->merge($written, $read, $candidate, $retry);
                     }
                     if ($candidate !== $written->source && $this->readsBack($candidate, $this->compare->print($read), $options)) {
                         $written = new WriteResult($candidate, $written->diagnostics);

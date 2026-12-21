@@ -53,6 +53,8 @@ final class TextLintEscapes8355Test extends TestCase
             'comment hides tag end' => ['<a> <b %% x>', '\<a> <b %% x>'],
             'code hides tag end' => ['<a> <b `>`', '\<a> <b `>`'],
             'code between tags' => ['<a> `<b>` <c>', '\<a> `<b>` \<c>'],
+            'protected incomplete tag' => ['![<a y](u) <b> <c>', '![<a y](u) \<b> <c>'],
+            'literal slash pair' => [str_repeat('\\', 2) . '<a>', str_repeat('\\', 3) . '<a>'],
             'protected title' => ['[x](/url "<u>") <b>', '[x](/url "<u>") <b>'],
             'unicode' => ['> - 🚀 <i> and </i>', '> - 🚀 \<i> and \</i>'],
             'space in tag' => ["<a\u{a0}b>", "\\<a\u{a0}b>"],
@@ -76,6 +78,16 @@ final class TextLintEscapes8355Test extends TestCase
             'unrelated table spelling' => [
                 "<i>\n\n|= {k=\"a\\|b\"} x |",
                 "\\<i>\n\n|= {k=\"a\\|b\"} x |",
+            ],
+            'later attribute rollback' => [
+                "<i><i><i>\n{#z}{k=~a}\n~~b~~",
+                "\\<i>\\<i><i>\n{#z}{k=\\~a}\n\\~\\~b~~",
+            ],
+            'pairs change the next opener' => ['_z *_!_ [x](a) *b [x](a) *c', '\_z *\_!_ [x](a) \*b [x](a) \*c'],
+            'slash before a repaired pair' => ['a /_x_ [x](u) /foo bar', 'a /\_x_ [x](u) \/foo bar'],
+            'caret and pair change the next tag' => [
+                '^ <a><b> ~~a {k="~~b~~"}',
+                '\^ \<a><b> \~\~a {k="~~b~~"}',
             ],
             'caret rollback' => ["{#z} text\n^ cap", "{#z} text\n^ cap"],
             'successive rounds' => ['_word_ <b> ~{v}', '\_word_ \<b> \~{v}'],
@@ -122,6 +134,10 @@ final class TextLintEscapes8355Test extends TestCase
             str_repeat('<i>', 65) . "\n" . str_repeat('<u>', 65),
             str_repeat('\<i>', 65) . "\n" . str_repeat('\<u>', 65),
         );
+        $this->checkSpelling(trim(str_repeat('[x](u) *a /b x ', 80)), trim(str_repeat('[x](u) \*a \/b x ', 80)));
+        foreach ([':', '<', '~'] as $tail) {
+            $this->checkSpelling(str_repeat('_a ', 65) . 'z_ ' . $tail, str_repeat('\_a ', 65) . 'z_ ' . $tail);
+        }
         $this->checkSpelling(str_repeat('<i>', 80), str_repeat('\<i>', 80));
         $this->checkSpelling(str_repeat('<a ', 100) . '<b>', str_repeat('\<a ', 100) . '\<b>');
         $this->checkSpelling(trim(str_repeat('[x](u) *x ', 80)), trim(str_repeat('[x](u) \*x ', 80)));
