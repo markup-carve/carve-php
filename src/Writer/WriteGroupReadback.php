@@ -40,17 +40,18 @@ trait WriteGroupReadback
      *
      * @param array<int, \MarkupCarve\Carve\Ast\Node> $children
      * @param array<int, array{int, int, int, int, bool}> $groups
-     * @param int $length The bytes of the local write.
+     * @param string $source The bytes of the local write.
      *
      * @return array{array<int, true>, array<int, true>, array<int, int>, array<int, array{int, int}>}|null
      */
-    private function keptGroups(array $children, array $groups, int $length): ?array
+    private function keptGroups(array $children, array $groups, string $source): ?array
     {
         $groupOf = [];
         $keep = [];
         $risky = [];
-        foreach ($groups as $g => [$first, $last, , , $undecided]) {
-            $risk = $undecided;
+        foreach ($groups as $g => [$first, $last, $start, $end, $undecided]) {
+            // An angle escape can be a local guess. Only the group's lint pass can confirm it.
+            $risk = $undecided || str_contains(substr($source, $start, $end - $start), '\\<');
             $plain = true;
             for ($i = $first; $i <= $last; $i++) {
                 $groupOf[$i] = $g;
@@ -67,7 +68,7 @@ trait WriteGroupReadback
         }
         // The check of the kept groups and one read-back of the join cost less than the whole check (two writes and
         // a parse) only while the kept groups are at most two thirds of the source.
-        if ($risky === [] || count($keep) === count($groups) || 3 * $keptBytes > 2 * $length) {
+        if ($risky === [] || count($keep) === count($groups) || 3 * $keptBytes > 2 * strlen($source)) {
             return null;
         }
         $map = [];

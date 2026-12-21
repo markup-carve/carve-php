@@ -71,6 +71,11 @@ final class RepairTrace
     ) {
     }
 
+    /**
+     * @var array<string, array{int, int}> Paragraph line and byte column before any inline markup.
+     */
+    public array $paragraphStarts = [];
+
     public function recordFragments(State $state): void
     {
         if ($state->wrapPoints !== []) {

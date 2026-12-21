@@ -103,6 +103,7 @@ final class WriterState
      *     nodes: array<int, array{string, string, int, int}>,
      *     ranges: array<string, array{int, int}>,
      *     compactNodes?: string,
+     *     paragraphStarts?: array<string, array{int, int}>,
      *     fragments?: \MarkupCarve\Carve\Writer\CellPairFragments,
      *     nodeTypes?: list<string>
      * }|null

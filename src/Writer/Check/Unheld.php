@@ -265,7 +265,10 @@ final class Unheld
             }
             // C2-A-175: as in carve-js `mapWritten`, ruby pair text is no text of the map.
             foreach ($node->kind === NodeType::Ruby ? [] : $node->slotLists() as $children) {
-                foreach ($this->mappedChildren($children, $ranges, $rebase, $spelling) as $child) {
+                foreach ($this->mappedChildren($children, $ranges, $rebase, $spelling) as $at => $child) {
+                    if ($node->kind === NodeType::InlineFootnote) {
+                        $this->c->w->treeGroupState()->placeMappedCaret($child, $children[$at - 1] ?? null);
+                    }
                     $pending[] = [$child, $node];
                 }
             }

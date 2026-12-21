@@ -262,9 +262,10 @@ trait WriteBareEscapeChecks
         if ($at === false) {
             return $source;
         }
-        [$leaves, $prints] = $this->bracketKindLeaves($source, $options);
+        [$leaves, $prints, $protected] = $this->bracketKindLeaves($source, $options);
         $sorted = $this->sortedLeaves($leaves);
-        $pending = $this->prunableBrackets($source, $at, $leaves, $sorted);
+        $positions = $this->prunableBrackets($source, $at, $leaves, $sorted);
+        $pending = array_values(array_filter($positions, fn (int $offset): bool => !isset($protected[$offset])));
         // C2-W-010: the candidates are taken out together, so one parse decides many (carve-js `pruneInRounds`). A
         // candidate alone in a leaf that then differs keeps its backslash; of several there, the first is tried next.
         $removed = [];
@@ -509,7 +510,7 @@ trait WriteBareEscapeChecks
      * @param string $source
      * @param array<string, mixed> $options
      *
-     * @return array{array<array{int, int, bool}>, array<string>} The leaves, and the fingerprint of each.
+     * @return array{array<array{int, int, bool}>, array<string>, array<int, true>} Leaf ranges, fingerprints and image escapes.
      */
     private function bracketKindLeaves(string $source, array $options): array
     {
@@ -522,7 +523,9 @@ trait WriteBareEscapeChecks
         $leaves = $this->leafBlocks($this->compare->withForms($this->compare->read($source, $options)));
         $found = [];
         $prints = [];
+        $protected = [];
         foreach ($leaves as $index => $leaf) {
+            $protected += $this->imageEscapes($leaf, $source);
             $range = $this->nodeRead->offsets($leaf) ?? [-1, -1];
             $other = $bareLeaves[$index] ?? null;
             $reported = count($bareLeaves) !== count($leaves) || $other === null || $this->moreBracketNodes($other, $leaf, $bare);
@@ -530,7 +533,32 @@ trait WriteBareEscapeChecks
             $prints[] = TreeEquality::fingerprint($this->compare->form($leaf));
         }
 
-        return [$found, $prints];
+        return [$found, $prints, $protected];
+    }
+
+    /**
+     * Alt text has its own bracket spelling. Only ordinary inline text participates in note pruning.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $leaf
+     * @param string $source
+     *
+     * @return array<int, true>
+     */
+    private function imageEscapes(Node $leaf, string $source): array
+    {
+        $protected = [];
+        foreach ($this->descendants($leaf) as $node) {
+            if (!$this->nodeRead->is($node, NodeType::Image)) {
+                continue;
+            }
+            [$start, $end] = $this->nodeRead->offsets($node) ?? [0, 0];
+            $image = substr($source, $start, $end - $start);
+            for ($at = strpos($image, '\\[^]'); $at !== false; $at = strpos($image, '\\[^]', $at + 1)) {
+                $protected[$start + $at] = true;
+            }
+        }
+
+        return $protected;
     }
 
     /**

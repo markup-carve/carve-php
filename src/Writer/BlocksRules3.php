@@ -148,6 +148,9 @@ trait BlocksRules3
             $indent = str_repeat(' ', $this->leadColumns($prefix)) . $indent;
         }
         $this->w->lead = ($this->w->lead ?? $prefix) . $mark;
+        if ($node instanceof Paragraph && $this->w->repairTrace !== null) {
+            $this->w->repairTrace->paragraphStarts[$path] = [count($this->w->lines), strlen($this->w->lead)];
+        }
         $attributed = $read->is($node, NodeType::Paragraph) && BraceBlock::of($node) !== '';
         $c = $this->context($children, $mark === '', $prefix);
         $c->headingHost = $type === 'heading';

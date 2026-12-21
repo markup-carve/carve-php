@@ -750,7 +750,7 @@ trait WriteCheckInitialization
             $parsed !== null && $result->diagnostics === []
             && (str_contains($parsed, Atom::NOTE) || str_contains($parsed, Atom::REFERENCE))
             && !str_contains($parsed, '\\[') && !str_contains($parsed, '\\]')
-            && $this->onlyAddedEscapes($parsed, $result->source, '[](!^')
+            && !str_contains($parsed, '![') && $this->onlyAddedEscapes($parsed, $result->source, '[](!^')
             && substr_count($result->source, '\\^ ') === substr_count($parsed, '\\^ ')
         ) {
             return new WriteResult(str_ends_with($parsed, "\n") ? $parsed : $parsed . "\n", []);

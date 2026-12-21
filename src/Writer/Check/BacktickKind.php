@@ -11,8 +11,7 @@ use MarkupCarve\Carve\Writer\Inline;
 
 /**
  * C2-W-088 and C2-W-125 case six: a text tick glued to a code fence lengthens its run. A tick before the opening fence
- * takes its case-six escape first; the Stage B comparison then decides whether any other kind is reported. Where text
- * after a closing fence changes the bare pairing, every potential text opener of the reported kind takes an escape.
+ * takes its case-six escape first. A new span opening in text makes the whole group escape its text openers.
  * Offsets are bytes where carve-js counts UTF-16 units; only ASCII backticks and backslashes are read here.
  *
  * @internal
@@ -33,23 +32,17 @@ final class BacktickKind
         if (!$bare->glued) {
             return;
         }
-        if ($this->escapeBeforeFence($w, $bare)) {
+        $found = $this->bareSpans($bare);
+        if ($bare->gluedBefore === [] && array_diff($found, $bare->spans) === []) {
             return;
         }
-        $held = array_flip($bare->spans);
-        $differs = $bare->gluedBefore !== [];
-        foreach ($this->bareSpans($bare) as $span) {
-            if (!isset($held[$span])) {
-                $differs = true;
-
-                break;
-            }
-        }
-        if (!$differs) {
-            return;
-        }
+        // Only a span that starts in text reports the backtick kind. An opener on a node takes its own repair.
+        $bulk = $bare->gluedBefore === [] || $this->opensInText($bare, $found);
         $added = [];
         foreach ($bare->leaves as $node) {
+            if (!$bulk && !isset($bare->gluedBefore[spl_object_id($node)])) {
+                continue;
+            }
             $value = $node->value ?? '';
             $escapes = array_flip($w->escapesOf($node));
             $gluedRun = isset($bare->gluedBefore[spl_object_id($node)]) ? strlen(rtrim($value, '`')) : strlen($value);
@@ -63,31 +56,20 @@ final class BacktickKind
         $w->roundState()->addEscapes($added);
     }
 
-    private function escapeBeforeFence(WriterState $w, BareText $bare): bool
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\BareText $bare
+     * @param list<string> $spans
+     */
+    private function opensInText(BareText $bare, array $spans): bool
     {
-        if ($bare->gluedBefore === [] || $bare->gluedAfter || $bare->hasOtherInline) {
-            return false;
-        }
-        $held = array_fill_keys($bare->spans, true);
-        $read = array_fill_keys($this->bareSpans($bare, $bare->prefixOffsets), true);
-        if (array_diff_key($held, $read) !== [] || array_diff_key($read, $held) !== []) {
-            return false;
-        }
-        // The text tick before an opening fence takes case six. Let Stage B compare that form before it reports a
-        // backtick kind: the bare fence may have made its own closer pair with a later, otherwise harmless tick.
-        $prefix = [];
-        foreach ($bare->leaves as $node) {
-            if (!isset($bare->gluedBefore[spl_object_id($node)])) {
-                continue;
-            }
-            $at = strlen($node->value ?? '') - 1;
-            if ($at >= 0 && !in_array($at, $w->escapesOf($node), true)) {
-                $prefix[] = new Escape($node, $at);
+        foreach ($spans as $span) {
+            [$start] = explode(':', $span, 2);
+            if ($bare->fromText[(int)$start] === '1') {
+                return true;
             }
         }
-        $w->roundState()->addEscapes($prefix);
 
-        return true;
+        return false;
     }
 
     /**
@@ -103,12 +85,10 @@ final class BacktickKind
                 if (str_ends_with($value, Atom::TICK) && isset(Position::RUN_START[$nodes[$index + 1]->type ?? ''])) {
                     $bare->glued = true;
                     $bare->gluedBefore[spl_object_id($node)] = true;
-                    $bare->prefixOffsets[strlen($bare->text) + strlen($value) - 1] = true;
                 }
                 $glued = $before !== null && isset(Position::RUN_END[$before->type]) && $before->field('attrs') === null;
                 if ($glued && str_starts_with($value, Atom::TICK)) {
                     $bare->glued = true;
-                    $bare->gluedAfter = true;
                 }
                 $bare->leaves[] = $node;
                 $bare->add($value, true);
@@ -118,10 +98,8 @@ final class BacktickKind
                 $bare->spans[] = $start . ':' . ($start + strlen($spelled));
                 $bare->add($node->kind === NodeType::RawInline ? "{$spelled}\x01" : $spelled, false);
             } elseif ($node->isBreak()) {
-                $bare->hasOtherInline = true;
                 $bare->add("\n", false);
             } else {
-                $bare->hasOtherInline = true;
                 $bare->add("\x01", false);
                 $this->flatten($node->children(), $bare);
                 $bare->add("\x01", false);
@@ -134,11 +112,10 @@ final class BacktickKind
      * The code spans that bare text forms by its backtick runs (C2-I-015), as `start:end`.
      *
      * @param \MarkupCarve\Carve\Writer\Check\BareText $bare
-     * @param array<int, true> $escaped Ticks already escaped by the prefix case-six repair.
      *
      * @return list<string>
      */
-    private function bareSpans(BareText $bare, array $escaped = []): array
+    private function bareSpans(BareText $bare): array
     {
         $runs = [];
         $text = $bare->text;
@@ -154,15 +131,6 @@ final class BacktickKind
             $slashed = $start > 0 && ($bare->fromText[$start] ?? '') === '1' && $bare->fromText[$start - 1] === '1'
                 && $text[$start - 1] === Atom::ESCAPE;
             $partStart = $slashed ? $start + 1 : $start;
-            for ($k = $partStart; $k <= $at; $k++) {
-                if (!isset($escaped[$k])) {
-                    continue;
-                }
-                if ($partStart < $k) {
-                    $runs[] = [$partStart, $k];
-                }
-                $partStart = $k + 1;
-            }
             if ($partStart <= $at) {
                 $runs[] = [$partStart, $at + 1];
             }
