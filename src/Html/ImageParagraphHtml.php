@@ -235,7 +235,11 @@ trait ImageParagraphHtml
     public function withLongDescriptions(?string $html, int $from, int $depth): ?string
     {
         $extra = [];
-        foreach (array_slice($this->state->descriptions, $from) as $blocks) {
+        $pending = array_slice($this->state->descriptions, $from);
+        for ($remaining = count($pending); $remaining > 0; --$remaining) {
+            array_pop($this->state->descriptions);
+        }
+        foreach ($pending as $blocks) {
             array_push($extra, ...$this->blocks($blocks, $depth));
         }
         if ($extra === []) {

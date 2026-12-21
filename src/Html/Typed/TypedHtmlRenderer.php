@@ -481,7 +481,7 @@ final class TypedHtmlRenderer
         if (count($this->inline->longImages) === $from) {
             return $html;
         }
-        $images = array_slice($this->inline->longImages, $from);
+        $images = $this->inline->takeLongImages($from);
         if ($quote !== null) {
             $quote->describe($depth, fn (int $at): ?string => $this->figures->withLongDescriptions(null, $images, $at));
 

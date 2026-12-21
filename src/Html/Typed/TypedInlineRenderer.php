@@ -135,8 +135,7 @@ final class TypedInlineRenderer
     public readonly TypedPlainText $plain;
 
     /**
-     * The images with long descriptions met so far, in document order; a paragraph among blocks writes those it
-     * added after itself (C2-H-080).
+     * The images whose descriptions have yet to be written by their containing block (C2-H-080).
      *
      * @var array<\MarkupCarve\Carve\Ast\Node\Image>
      */
@@ -203,6 +202,21 @@ final class TypedInlineRenderer
     }
 
     /**
+     * @param int $from
+     *
+     * @return array<\MarkupCarve\Carve\Ast\Node\Image>
+     */
+    public function takeLongImages(int $from): array
+    {
+        $images = array_slice($this->longImages, $from);
+        for ($remaining = count($images); $remaining > 0; --$remaining) {
+            array_pop($this->longImages);
+        }
+
+        return $images;
+    }
+
+    /**
      * The HTML of an inline list. A comment writes nothing; a list of several nodes with one is written again without
      * the line breaks C2-H-069 drops.
      *
@@ -216,6 +230,10 @@ final class TypedInlineRenderer
         }
         if ($this->profile !== null) {
             return $this->profile->inlines($this, $nodes, $nested);
+        }
+        // A retry after a comment would run extension callbacks twice and retain both sets of descriptions.
+        if ($this->extensionRenderer !== null && $this->hasComment($nodes)) {
+            return $this->withoutCommentLines($nodes, $nested);
         }
         $out = '';
         try {
@@ -234,6 +252,20 @@ final class TypedInlineRenderer
         }
 
         return $out;
+    }
+
+    /**
+     * @param array<\MarkupCarve\Carve\Ast\InlineContent> $nodes
+     */
+    private function hasComment(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof Comment) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

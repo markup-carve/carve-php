@@ -7,6 +7,7 @@ namespace MarkupCarve\Carve\Html\Typed;
 use MarkupCarve\Carve\Ast\BlockContent;
 use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
 use MarkupCarve\Carve\Ast\InlineContent;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\Caption;
@@ -100,7 +101,7 @@ final class TypedFigures
                 continue;
             }
             $seen[spl_object_id($image)] = true;
-            $blocks = array_filter($image->longDescription ?? [], static fn (object $node): bool => $node instanceof BlockContent);
+            $blocks = array_filter($image->longDescription ?? [], static fn (Node $node): bool => $node instanceof BlockContent);
             array_push($extra, ...$this->r->blocks($blocks, $depth));
         }
         if ($extra === []) {

@@ -94,7 +94,7 @@ final class TypedNoteRenderer
             $content = $this->commentsAndBreaks($note->children) ? '' : $this->inline->inlines($note->children);
             $lines = [$pad . '  <p>' . $content . $back . '</p>'];
             if ($from < count($this->inline->longImages)) {
-                $images = array_slice($this->inline->longImages, $from);
+                $images = $this->inline->takeLongImages($from);
                 $description = $this->r->figures->withLongDescriptions(null, $images, $depth + 1);
                 if ($description !== null) {
                     $lines[] = $description;

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Test\Html;
 
 use MarkupCarve\Carve\Ast\Enum\CommentForm;
+use MarkupCarve\Carve\Ast\Enum\ParagraphRole;
+use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\BlockQuote;
 use MarkupCarve\Carve\Ast\Node\CodeBlock;
@@ -24,6 +26,8 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Engine;
 use MarkupCarve\Carve\EngineOptions;
 use MarkupCarve\Carve\Extension\ExtensionDefinition;
+use MarkupCarve\Carve\Extension\Output\Content;
+use MarkupCarve\Carve\Extension\RenderHost;
 use MarkupCarve\Carve\Html\Typed\TypedHtmlRenderer;
 use MarkupCarve\Carve\Json\TypedSources;
 use MarkupCarve\Carve\Option\RenderProfile;
@@ -261,5 +265,39 @@ final class QuoteVisibilityTest extends TestCase
             self::assertSame($html, Carve::render($tree));
             self::assertSame($html, Engine::renderWithDiagnostics(TypedSources::input($tree))->html);
         }
+    }
+
+    public function testCommentAfterExtensionDoesNotReplayItsImage(): void
+    {
+        $calls = 0;
+        $renderer = function (Node $node, RenderHost $host) use (&$calls): Content {
+            $calls++;
+            $description = new Paragraph([new Text('description ' . $calls)]);
+
+            return $host->inlines([new Image(src: 'i' . $calls, alt: 'x', longDescription: [$description])]);
+        };
+        $declaration = new DocumentExtensionsItem('shop.card', false, '1', []);
+        $extension = new InlineExtension([], 'shop.card', '1', fallback: [new Text('fallback')]);
+        $paragraph = new Paragraph([$extension, new Comment(CommentForm::Line, 'comment')]);
+        $tree = new Document([new BlockQuote([$paragraph])], extensions: [$declaration]);
+        $options = new Options(extensions: [new ExtensionDefinition('shop.card', '1', renderer: $renderer)]);
+        $expected = '<blockquote><p><img src="i1" alt="x"></p></blockquote>' . "\n<p>description 1</p>";
+        self::assertSame($expected, Carve::render($tree, $options));
+        self::assertSame(1, $calls);
+    }
+
+    public function testAnInnerBlockConsumesItsOwnDescriptions(): void
+    {
+        $description = new RawBlock('html', "<span>description</span>\n");
+        $image = new Image(src: 'i', alt: 'x', longDescription: [$description]);
+        $paragraph = new Paragraph([$image], role: ParagraphRole::Image);
+        $renderer = fn (Node $node, RenderHost $host): Content => $host->blocks([$paragraph]);
+        $declaration = new DocumentExtensionsItem('shop.card', false, '1', []);
+        $extension = new InlineExtension([], 'shop.card', '1', fallback: [new Text('fallback')]);
+        $tree = new Document([new BlockQuote([new Paragraph([$extension])])], extensions: [$declaration]);
+        $options = new Options(rawHtml: true, extensions: [new ExtensionDefinition('shop.card', '1', renderer: $renderer)]);
+        self::assertSame(1, substr_count(Carve::render($tree, $options), '<span>description</span>'));
+        $html = Engine::renderWithDiagnostics(TypedSources::input($tree), $options)->html;
+        self::assertSame(1, substr_count($html, '<span>description</span>'));
     }
 }
