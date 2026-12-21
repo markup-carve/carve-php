@@ -174,11 +174,8 @@ trait BlockHtml
         $previous = $this->log->currentNode;
         $this->log->currentNode = $node;
         try {
-            if ($quote !== null && $this->state->longDescriptions && $quote->compact()) {
-                $html = $this->paragraph($node, $depth, false);
-                $quote->after = $this->withLongDescriptions(null, $node, $depth - 1);
-
-                return $html;
+            if ($quote !== null && $this->state->longDescriptions) {
+                return $this->paragraphBlock($node, $depth, $quote);
             }
 
             return $this->blockContent($node, $depth);
@@ -216,14 +213,27 @@ trait BlockHtml
     /**
      * @param \MarkupCarve\Carve\Node $node
      * @param int $depth
+     * @param \MarkupCarve\Carve\Html\QuoteBody|null $quote
      *
      * @return string|null
      */
-    private function paragraphBlock(Node $node, int $depth): ?string
+    private function paragraphBlock(Node $node, int $depth, ?QuoteBody $quote = null): ?string
     {
+        if (!$this->state->longDescriptions) {
+            return $this->paragraph($node, $depth, false);
+        }
+        $from = count($this->state->descriptions);
         $html = $this->paragraph($node, $depth, false);
+        if ($from === count($this->state->descriptions)) {
+            return $html;
+        }
+        if ($quote !== null && $quote->compact()) {
+            $quote->after = $this->withLongDescriptions(null, $from, $depth - 1);
 
-        return $this->state->longDescriptions ? $this->withLongDescriptions($html, $node, $depth) : $html;
+            return $html;
+        }
+
+        return $this->withLongDescriptions($html, $from, $depth);
     }
 
     /**

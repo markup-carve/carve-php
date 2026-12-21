@@ -35,6 +35,14 @@ final class RenderState
      */
     private array $pads = [];
 
+    public function recordDescription(Node $node): void
+    {
+        $long = $node->f['longDescription'] ?? null;
+        if (is_array($long)) {
+            $this->descriptions[] = PlainText::nodes($long);
+        }
+    }
+
     /**
      * C2-X-048: the next generated id `<prefix>-<n>` whose ids with each of `$suffixes` no id in use takes.
      *
@@ -160,7 +168,14 @@ final class RenderState
 
     public ?Node $placingDirective = null;
 
-    // Images with long descriptions need a paragraph search.
+    /**
+     * Descriptions of images actually written by the inline renderer, in document order.
+     *
+     * @var list<array<\MarkupCarve\Carve\Node>>
+     */
+    public array $descriptions = [];
+
+    // A document without long descriptions needs no collection in its paragraphs.
     public bool $longDescriptions = false;
 
     // Comments require the C2-H-069 inline line check.

@@ -174,7 +174,7 @@ trait HeadingAndCodeHtml
         $lang = $child->f['lang'] ?? null;
 
         return $this->aw->hasWrapper($child->attrs(), is_string($lang) ? $lang : null, AttrWriter::dirOf($child))
-            ? true : $child->fallbackNodes();
+            ? true : iterator_to_array($this->documentBlocks($child->fallbackNodes()), false);
     }
 
     /**

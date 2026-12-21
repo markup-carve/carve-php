@@ -80,7 +80,7 @@ final class TypedFigures
         }
 
         return $this->aw->hasWrapper($this->inline->attrsOf($child->attrs), $child->lang, $child->dir?->value)
-            ? true : $child->fallback;
+            ? true : $this->r->expanded($child->fallback);
     }
 
     /**

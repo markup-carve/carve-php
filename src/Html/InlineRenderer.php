@@ -36,11 +36,6 @@ final class InlineRenderer
     ];
 
     /**
-     * C2-H-203: the `softBreak` values.
-     *
-     * @var array<string, string>
-     */
-    /**
      * The writer of each inline type, called with the node, its attributes, its language and the depth.
      *
      * @var array<string, string>
@@ -1035,6 +1030,7 @@ final class InlineRenderer
      */
     public function image(Node $node, ?Attrs $attrs, ?string $lang, int $depth = 0, ?int $sourceLine = null): string
     {
+        $this->state->recordDescription($node);
         $key = $node->f['key'] ?? null;
         $src = $node->f['src'] ?? null;
         if (is_string($key) && !is_string($src)) {
