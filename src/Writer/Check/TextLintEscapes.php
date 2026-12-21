@@ -510,9 +510,10 @@ final class TextLintEscapes
             $places[$next] = true;
         }
 
-        // Masking a tag can also complete an earlier tag whose attribute list it interrupted.
+        // Masking a tag can also complete an earlier tag whose attribute list it interrupted. An angle right after
+        // `<!` belongs to that bang and is no finding of its own.
         $before = substr($source, $line, $at - $line);
-        $chain = RegexDialect::pattern('(?:</?[a-zA-Z][a-zA-Z0-9_:-]*+\s++)++\z', 'u');
+        $chain = RegexDialect::pattern('(?<!<!)(?<!<!-)(?<!<!--)(?:</?[a-zA-Z][a-zA-Z0-9_:-]*+\s++)++\z', 'u');
         if (preg_match($chain, $before, $prefix, PREG_OFFSET_CAPTURE)) {
             for ($i = $line + $prefix[0][1]; $i < $at; $i++) {
                 if ($source[$i] !== '<') {

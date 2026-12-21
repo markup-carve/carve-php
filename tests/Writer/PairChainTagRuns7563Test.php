@@ -64,6 +64,26 @@ final class PairChainTagRuns7563Test extends TestCase
         ];
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function bangPrefixes(): array
+    {
+        return [
+            'bang alone' => ['<!<a <b>', '<!<a \\<b>'],
+            'bang after a pair' => ['_a_ <!<a <b>', '\\_a_ <!<a \\<b>'],
+            'bang and dash after a pair' => ['_a_ <!-<a <b>', '\\_a_ <!-<a \\<b>'],
+            'later tag after the bang' => ['<!<a <c <b>', '<!<a \\<c \\<b>'],
+        ];
+    }
+
+    #[DataProvider('bangPrefixes')]
+    public function testAngleAfterABangIsNoFinding(string $input, string $written): void
+    {
+        $this->assertSame($written . "\n", Carve::format($input));
+        $this->assertSame($written . "\n", Carve::format($written));
+    }
+
     #[DataProvider('gluedEquals')]
     public function testEqualsGluedToPunctuationKeepsTheOrderedRounds(string $input, string $written): void
     {
