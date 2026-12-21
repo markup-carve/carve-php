@@ -495,10 +495,6 @@ trait WriteCandidateAndSourceRules
         $w->planMode = $this->planModeFrom($options, $w->plan);
         $w->planEscapes = $this->plannedEscapesFrom($options);
         $w->checkForms = $this->checkFormsFrom($options);
-        $w->caseEightLinks = array_fill_keys(array_filter(
-            is_array($options['__caseEight'] ?? null) ? $options['__caseEight'] : [],
-            is_string(...),
-        ), true);
         $w->repairTrace = $trace;
         $w->authoredSource = $layout?->source !== null;
         $w->authoredLayout = $layout;
@@ -507,11 +503,7 @@ trait WriteCandidateAndSourceRules
         $w->recordGroups = $this->recordsGroups($keepRanges);
         $w->extensions = is_array($options['extensions'] ?? null) ? $options['extensions'] : [];
         $w->labels = $this->linkKeys($options);
-        $scope = $options['__groupScope'] ?? null;
-        if ($scope instanceof ReadbackScope) {
-            $w->abbreviations = $scope->abbreviations;
-            $w->labels += $scope->linkKeys;
-        }
+        $this->applyGroupOptions($w, $options);
         $children = $this->nodeRead->childList($tree);
         $this->collect($children, $w);
         if ($tree instanceof Document) {
@@ -557,6 +549,23 @@ trait WriteCandidateAndSourceRules
         }
         while ($w->lines !== [] && end($w->lines) === '') {
             array_pop($w->lines);
+        }
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\State $w
+     * @param array<string, DecodedValue> $options
+     */
+    private function applyGroupOptions(State $w, array $options): void
+    {
+        $w->caseEightLinks = array_fill_keys(array_filter(
+            is_array($options['__caseEight'] ?? null) ? $options['__caseEight'] : [],
+            is_string(...),
+        ), true);
+        $scope = $options['__groupScope'] ?? null;
+        if ($scope instanceof ReadbackScope) {
+            $w->abbreviations = $scope->abbreviations;
+            $w->labels += $scope->linkKeys;
         }
     }
 

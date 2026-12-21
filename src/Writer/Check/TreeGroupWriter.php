@@ -482,7 +482,7 @@ final class TreeGroupWriter implements GroupWriter
         if ($group[0]->path !== '/children/0') {
             $options['__laterGroup'] = true;
         }
-        if ($w->abbreviations !== [] || $w->linkKeys !== []) {
+        if (($options['extensions'] ?? []) !== [] && ($w->abbreviations !== [] || $w->linkKeys !== [])) {
             $options['__groupScope'] = new ReadbackScope($w->linkKeys, $w->abbreviations, false);
         }
         if ($forms !== []) {
