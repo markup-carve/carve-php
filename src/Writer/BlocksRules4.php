@@ -121,14 +121,15 @@ trait BlocksRules4
     private function fenceTitle(string $title, string $path, AstNode $node): string
     {
         $trace = $this->w->repairTrace;
-        if ($trace !== null && strpbrk($title, '"\\') === false) {
+        $quoted = substr(BraceBlock::quoted($title), 1, -1);
+        if ($trace !== null && $quoted === $title && !str_contains($title, '\\ ')) {
             $parts = $this->w->read->nodes($node, 'title') ?? [];
             if (count($parts) === 1 && $parts[0] instanceof ReadonlyText && $parts[0]->value === $title) {
                 return $trace->bareText($title, $path . '/title/0', ord('"'));
             }
         }
 
-        return substr(BraceBlock::quoted($title), 1, -1);
+        return $quoted;
     }
 
     /**

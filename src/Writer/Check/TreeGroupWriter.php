@@ -320,25 +320,23 @@ final class TreeGroupWriter implements GroupWriter
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param string $source
      * @param array<int, true> $places Group byte offsets.
-     * @param bool $independent
      *
      * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
      */
-    public function textEscapes(WriterState $w, array $group, string $source, array $places, bool $independent): array
+    public function textEscapes(WriterState $w, array $group, string $source, array $places): array
     {
         [$tree, $escapes, $forms] = $this->document($w, $group);
+        $lint = new TextLintEscapes();
         $texts = [];
         $map = [];
         foreach ($group as $at => $node) {
-            self::noteTexts($node, "/children/{$at}", $texts);
+            self::noteTexts($node, "/children/{$at}", $texts, $lint);
             $map[$w->groupFirst + $at] = $at;
         }
         $layout = $this->layoutFor($map);
         $options = $this->groupOptions($w, $group, $forms);
         $trace = $this->writer->markedCandidate($tree, $layout, $options, $escapes, $source);
-        if ($independent || ($source[array_key_first($places)] ?? null) === '<') {
-            $places = (new TextLintEscapes())->consecutive($source, $trace['text'], $places);
-        }
+        $places = $lint->consecutive($source, $trace['text'], $places, $trace['paths']);
         $asked = [];
         foreach ($places as $at => $_) {
             $code = $trace['text'][$at] ?? null;
@@ -400,16 +398,20 @@ final class TreeGroupWriter implements GroupWriter
      * @param \MarkupCarve\Carve\Writer\Check\Node $node
      * @param string $path
      * @param array<string, \MarkupCarve\Carve\Writer\Check\Node> $texts
+     * @param \MarkupCarve\Carve\Writer\Check\TextLintEscapes|null $lint
      */
-    public static function noteTexts(Node $node, string $path, array &$texts): void
+    public static function noteTexts(Node $node, string $path, array &$texts, ?TextLintEscapes $lint = null): void
     {
+        if ($node->kind === NodeType::Paragraph) {
+            $lint?->paragraph($path);
+        }
         if ($node->kind === NodeType::Text) {
             $texts[$path] = $node;
         }
         foreach ($node->slotLists() as $name => $list) {
             foreach ($list as $at => $child) {
                 $own = $child->path === "{$node->path}/{$name}" ? "{$path}/{$name}" : "{$path}/{$name}/{$at}";
-                self::noteTexts($child, $own, $texts);
+                self::noteTexts($child, $own, $texts, $lint);
             }
         }
     }

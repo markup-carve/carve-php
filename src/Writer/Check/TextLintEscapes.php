@@ -12,18 +12,40 @@ use MarkupCarve\Carve\Lint\Linter;
  *
  * @internal
  */
-final readonly class TextLintEscapes
+final class TextLintEscapes
 {
+    /**
+     * @var array<string, true>
+     */
+    private array $paragraphs = [];
+
+    public function paragraph(string $path): void
+    {
+        $this->paragraphs[$path] = true;
+    }
+
+    private function paragraphOf(string $path): ?string
+    {
+        while ($path !== '/' && $path !== '.') {
+            if (isset($this->paragraphs[$path])) {
+                return $path;
+            }
+            $path = dirname($path);
+        }
+
+        return null;
+    }
+
     /**
      * Necessary source marks only. The lint model decides the owner, masking and actual finding.
      */
     public function possible(string $source): bool
     {
-        return $this->titlePairs($source) || preg_match(
-            '%</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:/?>|\s)|[*/_~=]\{|~~~|:::\S'
+        return $this->pairContext($source) || preg_match(
+            '%</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:/?>|[\s\x80-\xff])|[*/_~=]\{|~~~|:::\S'
             . '|(?<!\])\{(?!(?:(?<=\A\{)|(?<=\n\n\{))#[a-zA-Z0-9._:-]++\}\n=++ )[.#_a-zA-Z]'
             . '|\*[a-zA-Z0-9_][^*\n\x60{<!\\\\\x25]*+(?:$|[^*])'
-            . '|(?:^|[\s(\[{])(?<!\]\()/[a-zA-Z0-9_][^/\n\x60{<!\\\\\x25]*+(?:$|[^/])'
+            . '|(?:^|[\s(\[{\x80-\xff])(?<!\]\()/[a-zA-Z0-9_][^/\n\x60{<!\\\\\x25]*+(?:$|[^/])'
             . '|\|[^|\n]++$|\\\\\|$%m',
             $source,
         ) !== 0;
@@ -39,12 +61,19 @@ final readonly class TextLintEscapes
         return preg_replace($marks, '', rtrim($before, "\n")) === preg_replace($marks, '', rtrim($after, "\n"));
     }
 
-    /**
-     * A code title participates in the pair round when its text has an unambiguous quoted spelling.
-     */
-    public function titlePairs(string $source): bool
+    public function needsRound(string $source, Document $read): bool
     {
-        return str_contains($source, '```') && preg_match('%```[^"\n]*+"[^"\n\\\\]*[_~=*][^"\n\\\\]*+"%', $source) === 1;
+        return $this->pairContext($source) || (new Linter())->writerFindings($source, $read) !== [];
+    }
+
+    /**
+     * A shortcut can hide a simultaneous request by escaping the underscore after an opener.
+     * A quoted fence title can also need a pair escape even if no text warning remains.
+     */
+    private function pairContext(string $source): bool
+    {
+        return str_contains($source, '```') && preg_match('%```[^"\n]*+"[^"\n]*[_~=*][^"\n]*+"%', $source) === 1
+            || str_contains($source, '\\_') && preg_match('%[*/]\\\\_%', $source) === 1;
     }
 
     /**
@@ -62,6 +91,7 @@ final readonly class TextLintEscapes
         if (!$tree instanceof Document || !$writer instanceof TreeGroupWriter) {
             return $asked;
         }
+        $asked = $this->sharedClosers($asked);
         $source = implode("\n", $w->lines) . "\n";
         $prefix = $first ? '' : "\n";
         $places = [];
@@ -77,9 +107,43 @@ final readonly class TextLintEscapes
         foreach ($asked as $escape) {
             $seen[spl_object_id($escape->node)][$escape->at] = true;
         }
-        foreach ($writer->textEscapes($w, $group, $source, $places, $asked === []) as $escape) {
+        foreach ($writer->textEscapes($w, $group, $source, $places) as $escape) {
             if (!isset($seen[spl_object_id($escape->node)][$escape->at])) {
                 $asked[] = $escape;
+            }
+        }
+
+        return $asked;
+    }
+
+    /**
+     * A sequence of word openers separated by spaces shares the reported pair's closer. No intervening
+     * mark can close the pair, so removing each opener would expose the next one in the same text run.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Escape> $asked
+     *
+     * @return list<\MarkupCarve\Carve\Writer\Check\Escape>
+     */
+    private function sharedClosers(array $asked): array
+    {
+        foreach ($asked as $escape) {
+            $value = $escape->node->value ?? '';
+            $at = $escape->at;
+            if ($at > 0 && $value[$at - 1] !== ' ') {
+                continue;
+            }
+            if (!preg_match('%\G(~~|~|_|=)[a-zA-Z0-9]++ ++%', $value, $match, 0, $at)) {
+                continue;
+            }
+            $mark = $match[1];
+            $size = strlen($mark);
+            $next = $at + strlen($match[0]);
+            $pattern = '%\G' . $mark . '[a-zA-Z0-9]++ ++%';
+            while (preg_match($pattern, $value, $word, 0, $next)) {
+                for ($i = 0; $i < $size; $i++) {
+                    $asked[] = new Escape($escape->node, $next + $i);
+                }
+                $next += strlen($word[0]);
             }
         }
 
@@ -93,34 +157,65 @@ final readonly class TextLintEscapes
      * @param string $source
      * @param array<int, int> $text Packed text offsets from the marked write.
      * @param array<int, true> $places
+     * @param array<int, string> $paths
      *
      * @return array<int, true>
      */
-    public function consecutive(string $source, array $text, array $places): array
+    public function consecutive(string $source, array $text, array $places, array $paths): array
     {
-        $at = array_key_first($places);
-        if (count($places) !== 1 || $at === null || !isset($text[$at])) {
+        if (count($places) === 1) {
+            $at = array_key_first($places);
+            if (isset($text[$at]) && ($source[$at] === '*' || $source[$at] === '/')) {
+                return $places + $this->precedingOpeners($source, $text, $at, $paths);
+            }
+        }
+        if (preg_match('%\n[^\n{]*+\{[^\n<]*+<%', $source)) {
             return $places;
         }
-        if ($source[$at] === '*' || $source[$at] === '/') {
-            return $places + $this->precedingOpeners($source, $text, $at);
+        $end = -1;
+        ksort($places);
+        foreach (array_keys($places) as $at) {
+            if (!isset($text[$at]) || $source[$at] !== '<' || $at <= $end) {
+                continue;
+            }
+            $line = $at;
+            while ($line > 0 && $source[$line - 1] !== "\n") {
+                $line--;
+            }
+            $end = strpos($source, "\n", $at) ?: strlen($source);
+            if ($this->independentTags(substr($source, $line, $end - $line), $at - $line)) {
+                $places += $this->tags($source, $text, $line, $at, $paths);
+            }
         }
-        if ($source[$at] !== '<' || !$this->independentTags($source, $at)) {
-            return $places;
-        }
+
+        return $places;
+    }
+
+    /**
+     * @param string $source
+     * @param array<int, int> $text
+     * @param int $line
+     * @param int $at
+     * @param array<int, string> $paths
+     *
+     * @return array<int, true>
+     */
+    private function tags(string $source, array $text, int $line, int $at, array $paths): array
+    {
+        $places = [];
         $owner = $text[$at] >> 32;
-        $tag = '%\G</?[a-zA-Z][a-zA-Z0-9_:-]*+/?>[a-zA-Z0-9 \t.,:;=!?-]*+%';
+        $tag = '%\G</?[a-zA-Z][a-zA-Z0-9_:-]*+(?:[ \t][^<>\n]*+)?/?>[a-zA-Z0-9 \t.,:;=!?-]*+%';
         for ($next = $at; preg_match($tag, $source, $match, 0, $next) === 1; $next += strlen($match[0])) {
-            if (!isset($text[$next]) || ($text[$next] >> 32) !== $owner) {
+            if (!isset($text[$next]) || dirname($paths[$text[$next] >> 32]) !== dirname($paths[$owner])) {
                 break;
             }
             $places[$next] = true;
         }
 
         // Masking a tag can also complete an earlier tag whose attribute list it interrupted.
-        $before = substr($source, 0, $at);
+        $before = substr($source, $line, $at - $line);
         if (preg_match('%(?:</?[a-zA-Z][a-zA-Z0-9_:-]*+[ \t]++)++$%D', $before, $prefix, PREG_OFFSET_CAPTURE)) {
-            for ($i = $prefix[0][1]; $i < $at; $i++) {
+            for ($i = $line + $prefix[0][1]; $i < $at; $i++) {
                 if ($source[$i] === '<' && isset($text[$i]) && ($text[$i] >> 32) === $owner) {
                     $places[$i] = true;
                 }
@@ -136,7 +231,7 @@ final readonly class TextLintEscapes
     private function independentTags(string $source, int $at): bool
     {
         $prefix = substr($source, 0, $at);
-        if (strpbrk($prefix, '{"') !== false || preg_match('%\n[^\n]*\{%D', $source)) {
+        if (strpbrk($prefix, '{"') !== false) {
             return false;
         }
         if (str_contains($source, '=') && preg_match('%[^\s=]=</?[a-zA-Z][^>]*>[^\s]*=%', $source)) {
@@ -153,14 +248,19 @@ final readonly class TextLintEscapes
      * @param string $source
      * @param array<int, int> $text
      * @param int $at
+     * @param array<int, string> $paths
      *
      * @return array<int, true>
      */
-    private function precedingOpeners(string $source, array $text, int $at): array
+    private function precedingOpeners(string $source, array $text, int $at, array $paths): array
     {
         $places = [];
         $owner = $text[$at] >> 32;
         if (strpos($source, $source[$at], $at + 1) !== false) {
+            return [];
+        }
+        $paragraph = $this->paragraphOf($paths[$owner]);
+        if ($paragraph === null) {
             return [];
         }
         $crossed = false;
@@ -175,6 +275,9 @@ final readonly class TextLintEscapes
                 continue;
             }
             if (!$boundary || !isset($text[$i]) || ($text[$i] >> 32) === $owner || ($text[$i] & 0xFFFFFFFF) === 0) {
+                break;
+            }
+            if (!str_starts_with($paths[$text[$i] >> 32], $paragraph . '/')) {
                 break;
             }
             $pattern = $crossed ? '%\G[ \t][*/][a-zA-Z0-9_]++(?=\n)%' : '%\G[ \t][*/][a-zA-Z0-9_]++(?=[ \t])%';

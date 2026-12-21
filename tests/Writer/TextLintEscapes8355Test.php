@@ -47,6 +47,15 @@ final class TextLintEscapes8355Test extends TestCase
             'opaque' => ['`<i> *word`', '`<i> *word`'],
             'protected title' => ['[x](/url "<u>") <b>', '[x](/url "<u>") <b>'],
             'unicode' => ['> - 🚀 <i> and </i>', '> - 🚀 \<i> and \</i>'],
+            'space in tag' => ["<a\u{a0}b>", "\\<a\u{a0}b>"],
+            'space before slash' => ["a\u{202f}/path x", "a\u{202f}\\/path x"],
+            'simultaneous opener and pair' => ['/_x_ q', '\/\_x_ q'],
+            'different list items' => ["- a /x\n- [x](u) /y foo", "- a /x\n- [x](u) \\/y foo"],
+            'heading and paragraph' => ["= a *x\n[x](u) *y foo", "= a *x\n\n[x](u) \\*y foo"],
+            'literal title backslash' => [
+                "``` \"C:\\temp ~{v}\"\ncode\n```",
+                "``` \"C:\\temp \\~{v}\"\ncode\n```",
+            ],
             'later group' => ["{#z} text\n\n<u>", "{#z} text\n\n\\<u>"],
             'mask' => ['*one `*`', '\*one `*`'],
             'last mark' => ['*one *two', '*one \*two'],
@@ -70,12 +79,29 @@ final class TextLintEscapes8355Test extends TestCase
 
     public function testLongRunsExposeOnlyTheNextWritableMark(): void
     {
+        $this->checkSpelling(str_repeat('<a href="x">', 70), str_repeat('\<a href="x">', 70));
+        $this->checkSpelling(
+            str_repeat('<i>', 65) . "\n" . str_repeat('<u>', 65),
+            str_repeat('\<i>', 65) . "\n" . str_repeat('\<u>', 65),
+        );
         $this->checkSpelling(str_repeat('<i>', 80), str_repeat('\<i>', 80));
         $this->checkSpelling(str_repeat('<a ', 100) . '<b>', str_repeat('\<a ', 100) . '\<b>');
         $this->checkSpelling(trim(str_repeat('[x](u) *x ', 80)), trim(str_repeat('[x](u) \*x ', 80)));
         $this->checkSpelling(trim(str_repeat('=<i>foo= ', 80)), trim(str_repeat('\=\<i>foo= ', 80)));
         $this->checkSpelling('<a> <b>' . "\n" . '{#z}{k=<i>}', '\<a> <b>' . "\n" . '{#z}{k=\<i>}');
         $this->checkSpelling('[x](u "<a y") <b> <c>', '[x](u "<a y") \<b> <c>');
+    }
+
+    public function testLongRunsShareTheCloserWithoutConsumingTheRepairBudget(): void
+    {
+        $this->checkSpelling(
+            str_repeat('~a ', 65) . 'end~ ~~a~~ ' . str_repeat('<i>', 65) . "\n{k=x}",
+            str_repeat('\~a ', 65) . 'end~ \~\~a~~ ' . str_repeat('\<i>', 65) . "\n{k=x}",
+        );
+        $this->checkSpelling(
+            str_repeat('~~a ', 64) . 'end~~ x ~' . str_repeat(' [x](u) *b', 65),
+            str_repeat('\~\~a ', 64) . 'end~~ x ~' . str_repeat(' [x](u) \*b', 65),
+        );
     }
 
     public function testClaimedFenceKeepsTheSameTitleWithOrWithoutTheRegistry(): void
@@ -87,6 +113,30 @@ final class TextLintEscapes8355Test extends TestCase
         $this->assertSame($expected, Carve::write(Carve::parse($input, $options)));
         $this->assertSame($expected, Carve::format($expected, $options));
         $this->assertSame(Carve::render($input, $options), Carve::render($expected, $options));
+    }
+
+    public function testRepeatedParagraphsKeepEscapesInEachCachedForm(): void
+    {
+        $input = str_repeat("go <a>\n\na *Hello\n\n", 300);
+        $expected = rtrim(str_repeat("go \\<a>\n\na \\*Hello\n\n", 300)) . "\n";
+        $this->assertSame($expected, Carve::format($input));
+        $this->assertSame($expected, Carve::format($expected));
+    }
+
+    public function testNestedAndUntitledFencesUseTheCodeFallback(): void
+    {
+        $options = Opts::of(['extensions' => [FencedRender::mermaid()]]);
+        foreach (
+            [
+                "> ```mermaid \"**{v}x**\"\n> x\n> ```\n",
+                "- ```mermaid \"**{v}x**\"\n  x\n  ```\n",
+                "```mermaid\nx\n```\n\n<i>\n",
+            ] as $input
+        ) {
+            $expected = str_replace(['**{v}', '<i>'], ['\*\*{v}', '\<i>'], $input);
+            $this->assertSame($expected, Carve::format($input, $options));
+            $this->assertSame($expected, Carve::write(Carve::parse($input, $options)));
+        }
     }
 
     private function checkSpelling(string $input, string $expected): void

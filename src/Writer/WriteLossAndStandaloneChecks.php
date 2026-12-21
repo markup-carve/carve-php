@@ -11,7 +11,6 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
-use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Writer\Check\TextLintEscapes;
 
 /**
@@ -72,15 +71,31 @@ trait WriteLossAndStandaloneChecks
      * @param \MarkupCarve\Carve\Ast\Node $tree
      * @param \MarkupCarve\Carve\Layout\Layout|null $layout
      * @param array<string, mixed> $options
+     * @param \MarkupCarve\Carve\Writer\WriteResult|null $written A checked group before caching its standalone form.
      */
-    private function writeLossChecked(Node $tree, ?Layout $layout, array $options): WriteResult
+    private function writeLossChecked(Node $tree, ?Layout $layout, array $options, ?WriteResult $written = null): WriteResult
     {
         $parsed = $this->parsedSource;
         $outer = $this->firstUndecided;
         $this->firstUndecided = null;
         try {
-            $written = $this->writeChecked($tree, $layout, $options);
-            $written = $this->checkedTextEscapes($tree, $layout, $options, $written);
+            $written ??= $this->writeChecked($tree, $layout, $options);
+            // Shortcuts can settle a spelling before Stage B. Check its lint requests in the same round as pairs.
+            $lint = new TextLintEscapes();
+            if ($written->diagnostics === [] && $lint->possible($written->source)) {
+                $read = $this->compare->read($written->source, $options);
+                if ($lint->needsRound($written->source, $read)) {
+                    $target = !isset($options['extensions']) && $tree instanceof Document && $tree->extensions !== null
+                        ? $this->fenceFallbacks($tree) : $tree;
+                    [$candidate, $lost] = $this->passesRepair($target, $layout, $options);
+                    if (
+                        !$lost && $candidate !== $written->source && $lint->sameSpelling($written->source, $candidate)
+                        && $this->readsBack($candidate, $this->compare->print($read), $options)
+                    ) {
+                        return new WriteResult($candidate, []);
+                    }
+                }
+            }
             $undecided = $this->firstUndecided();
         } finally {
             $this->firstUndecided = $outer;
@@ -97,59 +112,33 @@ trait WriteLossAndStandaloneChecks
     }
 
     /**
-     * A shortcut can settle the tree without running Stage B. Where a text rule can apply, use the group's
-     * combined lint round, including its rollback, and verify the assembled spelling in document context.
-     *
-     * @param \MarkupCarve\Carve\Ast\Node $tree
-     * @param \MarkupCarve\Carve\Layout\Layout|null $layout
-     * @param array<string, DecodedValue> $options
-     * @param \MarkupCarve\Carve\Writer\WriteResult $written
-     */
-    private function checkedTextEscapes(Node $tree, ?Layout $layout, array $options, WriteResult $written): WriteResult
-    {
-        $lint = new TextLintEscapes();
-        if ($written->diagnostics !== [] || !$lint->possible($written->source)) {
-            return $written;
-        }
-        $read = $this->compare->read($written->source, $options);
-        if (!$lint->titlePairs($written->source) && (new Linter())->writerFindings($written->source, $read) === []) {
-            return $written;
-        }
-        if (!isset($options['extensions']) && $tree instanceof Document && $tree->extensions !== null) {
-            $tree = $this->fenceFallbacks($tree);
-        }
-        [$candidate, $lost] = $this->passesRepair($tree, $layout, $options);
-        if (
-            $lost || $candidate === $written->source || !$lint->sameSpelling($written->source, $candidate)
-            || !$this->readsBack($candidate, $this->compare->print($read), $options)
-        ) {
-            return $written;
-        }
-
-        return new WriteResult($candidate, []);
-    }
-
-    /**
      * Without the extension registry a claimed fence reads as its code fallback. Only a matching title is writable.
      */
-    private function fenceFallbacks(Document $tree): Document
+    private function fenceFallbacks(Node $tree): Node
     {
-        $children = $tree->children;
-        foreach ($children as $at => $block) {
-            if (!$block instanceof BlockExtension || $this->nodeRead->sourceForm($block) !== 'fence') {
-                continue;
+        if ($tree instanceof BlockExtension && $this->nodeRead->sourceForm($tree) === 'fence') {
+            $fallback = $tree->fallback[0] ?? null;
+            if ($fallback instanceof CodeBlock) {
+                $title = $this->nodeRead->sourceTitle($tree);
+                $parts = $fallback->title ?? [];
+                if ($parts === [] && $title === null) {
+                    return $fallback;
+                }
+                if (count($parts) === 1 && $parts[0] instanceof ReadonlyText && $parts[0]->value === $title) {
+                    return $fallback;
+                }
             }
-            $fallback = $block->fallback[0] ?? null;
-            if (!$fallback instanceof CodeBlock || count($fallback->title ?? []) !== 1) {
-                continue;
-            }
-            $text = $fallback->title[0];
-            if ($text instanceof ReadonlyText && $text->value === $this->nodeRead->sourceTitle($block)) {
-                $children[$at] = $fallback;
-            }
+
+            return $tree;
+        }
+        $children = $this->nodeRead->childList($tree);
+        $changed = false;
+        foreach ($children as $at => $child) {
+            $children[$at] = $this->fenceFallbacks($child);
+            $changed = $changed || $children[$at] !== $child;
         }
 
-        return $tree->withChildren($children);
+        return $changed ? $this->nodeRead->withChildren($tree, $children) : $tree;
     }
 
     private function firstUndecided(): bool
@@ -368,8 +357,10 @@ trait WriteLossAndStandaloneChecks
                     [$local, $ranges] = $captures[0] ?? ['', null];
                     $text = $ranges === null || count($ranges) !== 1 ? null
                         : substr($local, $ranges[0][2], $ranges[0][3] - $ranges[0][2]);
-                    $forms[$key] = $text === null ? null
+                    $form = $text === null ? null
                         : $this->aloneForm($sub, $subLayout, $options, $text, 0, true, [$texts[$at], $verbatim]);
+                    $forms[$key] = $form === null ? null
+                        : rtrim($this->writeLossChecked($sub, $subLayout, $options, new WriteResult($form . "\n", []))->source, "\n");
                 }
                 if ($forms[$key] === null) {
                     return null;
@@ -380,9 +371,6 @@ trait WriteLossAndStandaloneChecks
             $this->firstUndecided = $outerUndecided;
         }
         $candidate = implode("\n\n", $joined) . "\n";
-        if ((new TextLintEscapes())->possible($candidate)) {
-            return null;
-        }
         if ($candidate === $parsed || $this->readsBack($candidate, $this->trimmedPrint($tree, $layout, $options), $options)) {
             return new WriteResult($candidate, []);
         }
