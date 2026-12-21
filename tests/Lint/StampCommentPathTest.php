@@ -21,4 +21,10 @@ final class StampCommentPathTest extends TestCase
             }
         }
     }
+
+    public function testAnInlineStampKeepsTheParagraphPath(): void
+    {
+        $finding = Carve::lint("> x\n> %%carve-version: 9.0\r\n")[0];
+        self::assertSame('/children/0/children/0', $finding->path);
+    }
 }

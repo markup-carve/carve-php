@@ -632,7 +632,16 @@ final class Linter
     {
         $paragraph = $type === 'paragraph' || $type === 'caption' || $type === 'definition_term';
         $opaque = in_array($type, ['code_block', 'raw_block', 'frontmatter', 'comment_block'], true);
-        $leaf = $paragraph || $type === 'heading' || $type === 'line' || $type === 'comment';
+        $leaf = $paragraph || $type === 'heading' || $type === 'line';
+        // C2-W-157: a standalone line comment owns the line. An inline comment keeps its block's path.
+        if ($type === 'comment') {
+            $line = $c->lines[$pos->startLine - 1] ?? null;
+            if ($line !== null && $line->path === '') {
+                $line->path = $path;
+            }
+
+            return;
+        }
         if (!$leaf && !$opaque) {
             return;
         }
