@@ -7,6 +7,8 @@ namespace MarkupCarve\Carve\Lint;
 use MarkupCarve\Carve\Ast\Node;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Resolve\ReferenceTargets;
 use stdClass;
 
 /**
@@ -183,6 +185,35 @@ final class DataRunState
         }
 
         return $kept;
+    }
+
+    public function applyDeferredInline(DataModel $model): void
+    {
+        $targets = null;
+        foreach ($this->deferredInline as $record) {
+            $node = $record->nodeSource ?? null;
+            if ($node instanceof Xref && $node->href === null) {
+                // A definition can lack the href that resolution sets on its expanded copy.
+                $targets ??= $this->referenceTargets($model);
+                $href = $targets->xrefHref($node->key);
+                if ($href !== null) {
+                    $record->nodeSource = $node->withHref($href);
+                }
+            }
+            $this->apply($record, 'inline', true);
+        }
+    }
+
+    private function referenceTargets(DataModel $model): ReferenceTargets
+    {
+        $targets = new ReferenceTargets();
+        foreach ($model->ids as $record) {
+            if ($record->xref) {
+                $targets->id($record->id);
+            }
+        }
+
+        return $targets;
     }
 
     public function apply(stdClass $record, string $kind, bool $lookups = false): void
