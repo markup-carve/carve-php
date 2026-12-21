@@ -17,6 +17,17 @@ final class WriterCharacterBoundariesTest extends TestCase
         $this->assertStable("{a=\"b\tc\"}\nx");
     }
 
+    public function testUnresolvedAttributeText(): void
+    {
+        foreach (["\r", "\f", "\u{FEFF}", "\u{2028}", "\u{2000}"] as $value) {
+            foreach (['[][a]', '![x][]'] as $reference) {
+                $source = $reference . '{k=' . $value . '}';
+                $this->assertSame('<p>' . $source . '</p>', Carve::render($source));
+            }
+        }
+        $this->assertSame('<p>[][a]{k="a b"}</p>', Carve::render('[][a]{k="a b"}'));
+    }
+
     private function assertStable(string $input): void
     {
         $first = Carve::formatWithDiagnostics($input);

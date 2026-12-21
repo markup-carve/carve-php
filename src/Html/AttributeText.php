@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Html;
 
 use MarkupCarve\Carve\Attrs;
+use MarkupCarve\Carve\Generated\Tables;
 
 /**
  * The attribute block of a node as text, for the degraded forms and the derived text of a note (C2-H-139).
@@ -34,8 +35,8 @@ final class AttributeText
             $parts[] = ':' . $lang;
         }
         foreach ($attrs !== null ? $attrs->pairs : [] as [$k, $v]) {
-            // C2-H-139: one anchored negated class, linear; roundtrip text only, not per node.
-            $parts[] = $v === '' ? $k : $k . '=' . (preg_match('/^[^\s"\'\\\\|}]+$/', $v) === 1 ? $v : '"' . addcslashes($v, '"\\') . '"');
+            $bare = strpbrk($v, Tables::ATTR_UNQUOTED_VALUE_EXCLUDED . "\n") === false;
+            $parts[] = $v === '' ? $k : $k . '=' . ($bare ? $v : '"' . addcslashes($v, '"\\') . '"');
         }
 
         return $parts === [] ? '' : '{' . implode(' ', $parts) . '}';
