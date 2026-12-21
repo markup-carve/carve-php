@@ -620,12 +620,23 @@ BODY;
         return $start . '        return $this->binaryValue(' . var_export($op, true) . ', $a, $b, ' . $literal . ', $record);';
     }
 
+    /**
+     * C2-W-139: use the catalog's separators where the ECMAScript whitespace class also admits U+FEFF.
+     */
+    private function matchPattern(string $pattern): string
+    {
+        return match ($this->rule) {
+            'line block-marker-as-text' => str_replace('\\S', '[^ \\t]', $pattern),
+            default => $pattern,
+        };
+    }
+
     /** @param array<mixed> $arg */
     private function matchBody(array $arg, string $start): string
     {
         $flags = is_string($arg[2] ?? null) ? $arg[2] : '';
         if (is_string($arg[1])) {
-            $pattern = var_export($arg[1], true);
+            $pattern = var_export($this->matchPattern($arg[1]), true);
             $flagCode = var_export($flags, true);
             $text = var_export($arg[0], true);
 
