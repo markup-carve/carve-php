@@ -81,10 +81,11 @@ trait WriteUnspelledGroupChecks
      */
     private function lossDiagnostics(array $losses, array $removed = []): array
     {
+        $paths = $removed === [] ? null : new SuppliedLossPaths($removed);
         $diagnostics = [];
         foreach ($losses as [$node, $field]) {
             $type = $node->type;
-            $path = LineEndBlanks::suppliedPath($node->path, $removed);
+            $path = $paths?->of($node->path) ?? $node->path;
             $diagnostics[] = $field === null
                 ? new Diagnostic(
                     new RecordCode(

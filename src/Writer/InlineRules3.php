@@ -204,6 +204,9 @@ trait InlineRules3
             return $this->spaceAtLineEnd($following, $beyond, $c, $next) ? -1 : $after;
         }
 
+        if ($c->inCell && $beyond instanceof SoftBreak) {
+            return 32;
+        }
         if ($next === -1 && $this->terminalHardBreak($nodes, $index, $c)) {
             return Atom::ESCAPE_CODE;
         }

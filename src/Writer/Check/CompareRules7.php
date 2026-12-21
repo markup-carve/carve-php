@@ -257,10 +257,16 @@ trait CompareRules7
             if ($end - $at > $available - $read && $this->blankAfterLineEnding($expected[$at])) {
                 continue;
             }
-            if ($expected[$at]->kind === NodeType::Table && $parsed[$read]->kind === NodeType::Table) {
-                $this->compareBlock($expected[$at], $parsed[$read]);
+            $other = $parsed[$read++];
+            $block = $expected[$at];
+            if ($block->kind !== $other->kind) {
+                continue;
             }
-            $read++;
+            if ($block->kind === NodeType::Table) {
+                $this->compareBlock($block, $other);
+            } elseif ($block->hasChildren() && $other->hasChildren()) {
+                $this->compareAlignedTables($block->children(), $other->children(), 0, 0);
+            }
         }
     }
 

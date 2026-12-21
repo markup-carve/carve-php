@@ -694,9 +694,9 @@ trait WriteLossAudit
         $shift = 0;
         for ($i = $head; $i < $n - $tail; $i++) {
             $readChild = $read[$i + $shift] ?? null;
-            // Skip trailing fragments of a split before matching the next intact block.
             while (
-                $shift < $m - $n && !isset($below[$paths[$i]]) && $readChild instanceof Node
+                $shift < $m - $n && $readChild instanceof Node
+                && (!isset($below[$paths[$i]]) || $readChild->type() !== $children[$i]->type())
                 && !$this->readEqual($children[$i], $readChild)
             ) {
                 $shift++;
