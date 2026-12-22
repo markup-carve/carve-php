@@ -371,7 +371,7 @@ trait PlusLines
 
     /**
      * C2-B-249: after the target opened, a comment-only line in the host belongs to the region only while the target
-     * takes it or stays eligible for a caption.
+     * is open or stays eligible for a caption.
      *
      * @param int $owner
      *
@@ -381,7 +381,7 @@ trait PlusLines
     {
         $r = $this->region;
         assert($r !== null);
-        if ($r->target === null || $owner > $r->host) {
+        if ($r->target === null || $owner > $r->host || in_array($r->target, $this->stack, true)) {
             return false;
         }
         $leaf = $this->leaf;
