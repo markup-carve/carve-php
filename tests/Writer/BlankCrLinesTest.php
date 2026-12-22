@@ -105,6 +105,21 @@ final class BlankCrLinesTest extends TestCase
                 "\r\n\\- ^[\\][^[a]][]\n\\- b\n",
                 [$first],
             ],
+            'authored lint escape before an arrow' => [
+                "= \\<u> \\---->\r",
+                "= \\<u> \\---->\r\n",
+                ['/children/0/children/2/value'],
+            ],
+            'lint escape of the rounds before a collapsed reference' => [
+                "= <u> ^ ^[\\][^[{,]][]\r",
+                "= \\<u> ^ ^[\\][^[{,]][]\r\n",
+                ['/children/0/children/2/value'],
+            ],
+            'collapsed reference above a separator the writer adds' => [
+                "> = ^ ^[\\][^[{,]][]\n> \\---->\r",
+                "> = ^ ^[\\][^[{,]][]\n>\n> \\---->\r\n",
+                ['/children/0/children/1/children/2/value'],
+            ],
             'tag behind an ordered marker' => [
                 "\r\r\n1. \\{#a}*x*\n1. b",
                 "\r\n1\\. \\{#a}*x*\n1\\. b\n",

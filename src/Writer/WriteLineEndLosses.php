@@ -94,7 +94,7 @@ trait WriteLineEndLosses
 
     /**
      * C2-W-117: the rounds changed more of the group than the CRs at its line ends. The group takes its lines from its
-     * local write, or else from its authored source, where that changes nothing else; the values of the CRs are reported
+     * authored source, or else from its local write, where that changes nothing else; the values of the CRs are reported
      * there. Both spell a line below such a CR as a later line of its paragraph, so it takes its opener escape from the
      * rounds (C2-W-092).
      *
@@ -115,9 +115,13 @@ trait WriteLineEndLosses
         }
         $local = $this->localGroupText($first, $first + count($group) - 1);
         $authored = $this->respelledLines($authored, $w->lines);
-        $candidates = [
-            $local, $this->withOpenerEscapes($local, $w->lines), $authored, $this->withOpenerEscapes($authored, $w->lines),
-        ];
+        $candidates = [];
+        // C2-W-146: the read-back cannot see a lost lint escape, so the authored ones and those of the rounds come first.
+        foreach ([$authored, $local] as $text) {
+            $candidates[] = $this->withEscapes($text, $w->lines, '[]');
+            $candidates[] = $this->withEscapes($text, $w->lines, '[]{}');
+            $candidates[] = $text;
+        }
         foreach (array_unique($candidates) as $text) {
             if ($text !== null && $this->losesOnlyLineEnds($w, $group, $before . $text . "\n")) {
                 $w->lines = explode("\n", $text);
@@ -147,53 +151,67 @@ trait WriteLineEndLosses
 
     /**
      * The authored lines of a group where only backslashes set them apart from the lines in `$written`. The blanks at a
-     * line end go (C2-W-022), and a heading takes the written marker (C2-W-035).
+     * line end go (C2-W-022), a heading takes the written marker (C2-W-035), and a blank line the writer adds stays.
      *
      * @param string|null $authored
      * @param list<string> $written
      */
     private function respelledLines(?string $authored, array $written): ?string
     {
-        $lines = $authored === null ? [] : explode("\n", $authored);
-        if (count($lines) !== count($written)) {
+        if ($authored === null) {
             return null;
         }
-        foreach ($lines as $at => $line) {
-            $line = $this->authoredLine($line, null);
-            $bare = str_replace(Atom::ESCAPE, '', $written[$at]);
+        $source = explode("\n", $authored);
+        $lines = [];
+        $at = 0;
+        foreach ($written as $round) {
+            $line = $this->authoredLine($source[$at] ?? '', null);
+            $bare = str_replace(Atom::ESCAPE, '', $round);
             if (str_replace(Atom::ESCAPE, '', $line) !== $bare) {
-                $marker = static fn (array $run): string => str_repeat('=', strlen($run[0]));
-                $line = preg_replace_callback('/#+(?= )/', $marker, $line, 1) ?? $line;
+                $line = preg_replace('/(?:^[^#]*|\G(?!^))\K#(?=#* )/', '=', $line) ?? $line;
             }
-            if (str_replace(Atom::ESCAPE, '', $line) !== $bare) {
+            if (isset($source[$at]) && str_replace(Atom::ESCAPE, '', $line) === $bare) {
+                $lines[] = $line;
+                $at++;
+            } elseif (trim($round, '> ') === '') {
+                $lines[] = $round;
+            } else {
                 return null;
             }
-            $lines[$at] = $line;
         }
 
-        return implode("\n", $lines);
+        return $at === count($source) ? implode("\n", $lines) : null;
     }
 
     /**
-     * The lines of `$text`, each with the first backslash of the same line in `$written` where only that one differs.
+     * `$text` with each backslash that only `$written` holds, but not one before a character of `$except`. Null where more
+     * than backslashes sets them apart.
      *
      * @param string|null $text
      * @param list<string> $written
+     * @param string $except
      */
-    private function withOpenerEscapes(?string $text, array $written): ?string
+    private function withEscapes(?string $text, array $written, string $except): ?string
     {
-        $lines = $text === null ? [] : explode("\n", $text);
-        if (count($lines) !== count($written)) {
+        if ($text === null) {
             return null;
         }
-        foreach ($lines as $at => $line) {
-            $same = strspn($line ^ $written[$at], "\0");
-            if (($written[$at][$same] ?? '') === Atom::ESCAPE) {
-                $lines[$at] = substr_replace($line, Atom::ESCAPE, $same, 0);
+        $rounds = implode("\n", $written);
+        [$out, $at, $from] = ['', 0, 0];
+        while (true) {
+            $same = strspn(substr($text, $at) ^ substr($rounds, $from), "\0");
+            $out .= substr($text, $at, $same);
+            $at += $same;
+            $from += $same;
+            if (($rounds[$from] ?? '') === Atom::ESCAPE) {
+                $from++;
+                $out .= str_contains($except, $rounds[$from] ?? "\n") ? '' : Atom::ESCAPE;
+            } elseif (($text[$at] ?? '') === Atom::ESCAPE) {
+                $out .= $text[$at++];
+            } else {
+                return $at === strlen($text) && $from === strlen($rounds) ? $out : null;
             }
         }
-
-        return implode("\n", $lines);
     }
 
     /**
