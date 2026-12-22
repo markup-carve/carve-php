@@ -226,7 +226,7 @@ final class Snippets
             return null;
         }
         $value = $marker[2];
-        if (($source[$value] ?? '') !== ' ' || trim(substr($source, $value + 1, $end - $value - 1)) === '') {
+        if (($source[$value] ?? '') !== ' ' || strspn($source, " \t", $value, $end - $value) === $end - $value) {
             return null;
         }
 
