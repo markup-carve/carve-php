@@ -86,6 +86,57 @@ final class BlankCrLines
     }
 
     /**
+     * The tree without such lines and without the CR at the end of any other line of text.
+     *
+     * @param array<mixed> $tree
+     *
+     * @return array<mixed>
+     */
+    public static function withoutLineEnds(array $tree): array
+    {
+        $changed = false;
+
+        return self::trimLineEnds(self::without($tree, $changed));
+    }
+
+    /**
+     * @param array<mixed> $tree
+     *
+     * @return array<mixed>
+     */
+    private static function trimLineEnds(array $tree): array
+    {
+        $nodes = array_is_list($tree);
+        $given = $tree;
+        foreach ($tree as $name => $value) {
+            if (!is_array($value)) {
+                continue;
+            }
+            $value = self::trimLineEnds($value);
+            if (self::is($value, NodeType::Text) && is_string($value['value'] ?? null) && self::endsLine($given, $name)) {
+                $value['value'] = rtrim($value['value'], "\r");
+                if ($value['value'] === '') {
+                    unset($tree[$name]);
+
+                    continue;
+                }
+            }
+            $tree[$name] = $value;
+        }
+
+        return $nodes ? array_values($tree) : $tree;
+    }
+
+    /**
+     * @param array<mixed> $nodes
+     * @param string|int $at
+     */
+    private static function endsLine(array $nodes, string|int $at): bool
+    {
+        return is_int($at) && (!isset($nodes[$at + 1]) || self::isBreak($nodes[$at + 1]));
+    }
+
+    /**
      * @param array<mixed> $tree
      * @param bool $changed
      *

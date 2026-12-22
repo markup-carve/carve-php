@@ -28,4 +28,9 @@ final class Cursor
      * The byte offset of that start.
      */
     public int $anchorByte = 0;
+
+    /**
+     * The line ends before the first node that the parse does not count (`BlankCrLines`).
+     */
+    public int $skippedBreaks = 0;
 }

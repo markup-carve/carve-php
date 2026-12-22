@@ -39,6 +39,22 @@ final class BlankCrLinesTest extends TestCase
             ],
             'authored arrow first' => ["\r\r\n\\---->\nb", "\r\n\\---->\nb\n", [$first]],
             'authored arrow below' => ["\r\r\na\n\\---->", "\r\na\n\\---->\n", [$first]],
+            'authored arrow above a last CR' => [
+                "\r\r\n\\---->\na\r",
+                "\r\n\\---->\na\r\n",
+                [$first, '/children/0/children/5/value'],
+            ],
+            'authored arrow above a pair and a last CR' => [
+                "\r\r\n\\---->\n*a*\r",
+                "\r\n\\---->\n*a*\r\n",
+                [$first, '/children/0/children/6/value'],
+            ],
+            'authored arrow above a last CR only' => ["\\---->\na\r", "\\---->\na\r\n", ['/children/0/children/3/value']],
+            'tag behind a later CR' => [
+                "\r\r\na\r\r\n\\{#a}*x*\nb",
+                "\r\na\r\n\\{#a}*x*\nb\n",
+                [$first, $third],
+            ],
             'authored arrow in a quote' => ["> \r\r\n> *a*\n> \\---->", "> \r\n> *a*\n> \\---->\n", [$quoted]],
         ];
     }

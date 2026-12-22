@@ -102,6 +102,7 @@ trait CompareRules6
         for ($left = BlankCrLines::count($es); $left > 0; $left--) {
             $this->c->losses[] = [$es[$at->i], 'value'];
             $at->i += 2;
+            $at->skippedBreaks++;
         }
     }
 

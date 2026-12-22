@@ -9,6 +9,8 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Json\TreeEquality;
+use MarkupCarve\Carve\Writer\Check\BlankCrLines;
 
 /**
  * @internal
@@ -86,6 +88,39 @@ trait WriteLineEndLosses
         }
 
         return new WriteResult($rounds->source, EntryOrder::sort($tree, $merged));
+    }
+
+    /**
+     * C2-W-117: the rounds report a structure that the local write spells, where the write reads back as the tree
+     * without the CRs at its line ends.
+     *
+     * @param \MarkupCarve\Carve\Ast\Node $tree
+     * @param \MarkupCarve\Carve\Writer\WriteResult $local
+     * @param \MarkupCarve\Carve\Writer\WriteResult $rounds
+     * @param array<string, mixed> $options
+     */
+    private function losesOnlyLineEnds(Node $tree, WriteResult $local, WriteResult $rounds, array $options): bool
+    {
+        if (!$this->reportsStructure($rounds) || $this->reportsStructure($local)) {
+            return false;
+        }
+        $arrays = new ReadonlyInput(kinds: true, nodeIds: false);
+
+        return TreeEquality::equal(
+            BlankCrLines::withoutLineEnds($arrays->subtree($tree)),
+            $arrays->subtree($this->compare->read($local->source, $options)),
+        );
+    }
+
+    private function reportsStructure(WriteResult $result): bool
+    {
+        foreach ($result->diagnostics as $entry) {
+            if ($entry->knownCode() === DiagnosticCode::StructureUnspellable) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function vanishingParagraph(Node $node): bool
