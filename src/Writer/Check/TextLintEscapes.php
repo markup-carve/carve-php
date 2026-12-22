@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Writer\Check;
 
 use MarkupCarve\Carve\Ast\Node as AstNode;
+use MarkupCarve\Carve\Ast\Node\BlockExtension;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Value\Position;
@@ -137,7 +138,7 @@ final class TextLintEscapes
      * A loss elsewhere in the retry must not undo the checked escape of an independent block. Accept
      * only backslash changes in corresponding block spans. The caller verifies the assembled document.
      */
-    public function merge(WriteResult $written, Document $read, string $retry, Document $after): string
+    public function merge(WriteResult $written, Document $read, string $retry, Document $after, AstNode $tree): string
     {
         $source = $written->source;
         if (count($read->children) !== count($after->children)) {
@@ -154,7 +155,9 @@ final class TextLintEscapes
         $at = 0;
         foreach ($read->children as $index => $block) {
             $owner = $this->original[$index] ?? $index;
-            if (isset($unspellable["/children/{$owner}"])) {
+            // A source-less extension explicitly writes its fallback as core content (C2-X-023).
+            $host = $tree instanceof Document ? ($tree->children[$owner] ?? null) : null;
+            if (isset($unspellable["/children/{$owner}"]) && !($host instanceof BlockExtension && $host->source === null)) {
                 continue;
             }
             $before = $block->pos ?? null;

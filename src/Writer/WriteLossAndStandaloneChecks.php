@@ -105,7 +105,7 @@ trait WriteLossAndStandaloneChecks
                     [$candidate, $lost] = $this->passesRepair($read, $layout, $options);
                     if ($lost || $written->diagnostics !== [] || !$lint->sameSpelling($written->source, $candidate)) {
                         $retry = $this->compare->read($candidate, $options);
-                        $candidate = $lint->merge($written, $read, $candidate, $retry);
+                        $candidate = $lint->merge($written, $read, $candidate, $retry, $tree);
                     }
                     if ($candidate !== $written->source && $this->readsBack($candidate, $this->compare->print($read), $options)) {
                         $written = new WriteResult($candidate, $written->diagnostics);
