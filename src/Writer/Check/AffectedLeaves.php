@@ -12,16 +12,6 @@ namespace MarkupCarve\Carve\Writer\Check;
  */
 final class AffectedLeaves
 {
-    /**
-     * @var array<string, true>
-     */
-    private const AUTHORED_LEAVES = [
-        'paragraph' => true,
-        'heading' => true,
-        'definition_term' => true,
-        'cell_paragraph' => true,
-    ];
-
     public function __construct(private readonly WriterState $w)
     {
     }
@@ -33,6 +23,7 @@ final class AffectedLeaves
      */
     public function any(array $group): bool
     {
+        $slots = new KindSlots();
         $pending = [];
         foreach (array_reverse($group) as $node) {
             $pending[] = [$node, false];
@@ -40,11 +31,16 @@ final class AffectedLeaves
         while (($item = array_pop($pending)) !== null) {
             [$node, $below] = $item;
             $inside = $below || $this->w->isLost($node);
-            if (isset(self::AUTHORED_LEAVES[$node->type])) {
-                if ($inside || $this->holdsLoss($node)) {
+            foreach ($slots->inlineLists($node) as $list) {
+                if ($inside || $this->holdsLoss($list)) {
                     return true;
                 }
-
+            }
+            $caption = $slots->caption($node);
+            if ($caption !== null) {
+                $pending[] = [$caption, $inside];
+            }
+            if (Compare::isInlineParent($node)) {
                 continue;
             }
             foreach (array_reverse($node->children()) as $child) {
@@ -55,9 +51,11 @@ final class AffectedLeaves
         return false;
     }
 
-    private function holdsLoss(Node $block): bool
+    /**
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $pending
+     */
+    private function holdsLoss(array $pending): bool
     {
-        $pending = [$block];
         while (($node = array_pop($pending)) !== null) {
             if ($this->w->isLost($node)) {
                 return true;

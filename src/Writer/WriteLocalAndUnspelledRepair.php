@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\AffectedLeaves;
+use MarkupCarve\Carve\Writer\Check\AuthoredSlots;
 use MarkupCarve\Carve\Writer\Check\Compare;
 use MarkupCarve\Carve\Writer\Check\WriterState;
 
@@ -523,6 +524,13 @@ trait WriteLocalAndUnspelledRepair
         // C2-W-016: a CR at a line end has no writer spelling, even in an authored fallback.
         if (preg_match('/\r[ \t]*(?:\n|$)/', $text) === 1) {
             return null;
+        }
+        $candidate = (new AuthoredSlots($w))->restore($text, implode("\n", $w->lines) . "\n");
+        if ($candidate !== null) {
+            $parsed = Compare::parseChunk($w, ($first ? '' : "\n") . $candidate);
+            if ($w->roundState()->groupEqual($group, $parsed->children())) {
+                return explode("\n", substr($candidate, 0, -1));
+            }
         }
         $written = $this->authoredLeafLines($w, $text) ?? $w->lines;
         $lines = explode("\n", preg_replace('/\n$/', '', $text) ?? $text);
