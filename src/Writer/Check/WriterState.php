@@ -18,6 +18,8 @@ use MarkupCarve\Carve\Writer\TextWriteContext;
  */
 final class WriterState
 {
+    public ?AuthoredSlots $authoredSlots = null;
+
     public TextWriteContext $text;
 
     public CompareSession $compare;

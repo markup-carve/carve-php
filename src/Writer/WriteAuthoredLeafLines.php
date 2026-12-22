@@ -12,6 +12,25 @@ use MarkupCarve\Carve\Writer\Check\WriterState;
 trait WriteAuthoredLeafLines
 {
     /**
+     * A caption can extend beyond an intervening comment that is last in tree order.
+     *
+     * @param array<string, array{int, int}> $spans
+     * @param int $first
+     * @param int $last
+     *
+     * @return array{int|null, int|null}
+     */
+    private function authoredExtent(array $spans, int $first, int $last): array
+    {
+        $end = $spans["/children/{$last}"][1] ?? null;
+        for ($i = $first; $i < $last; $i++) {
+            $end = max($end, $spans["/children/{$i}"][1] ?? null);
+        }
+
+        return [$spans["/children/{$first}"][0] ?? null, $end];
+    }
+
+    /**
      * The lines of a written group with each of its leaf blocks in its authored spelling, which the authored group
      * fallback compares its lines with (carve-js `authoredGroupReadsBack` after `authoredReadsBack`); null where a
      * read gives no block spans.

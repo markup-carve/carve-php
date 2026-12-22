@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\AffectedLeaves;
+use MarkupCarve\Carve\Writer\Check\AuthoredSlots;
 use MarkupCarve\Carve\Writer\Check\Compare;
 use MarkupCarve\Carve\Writer\Check\WriterState;
 
@@ -423,7 +424,7 @@ trait WriteLocalAndUnspelledRepair
                 $planWhy,
             );
             $groupNodes = array_slice($nodes, $first, $last - $first + 1);
-            $span = [$blockSpans["/children/{$first}"][0] ?? null, $blockSpans["/children/{$last}"][1] ?? null];
+            $span = $this->authoredExtent($blockSpans, $first, $last);
             // The whole-document write already guarded line one against frontmatter and a leading BOM.
             $guarded = !$written && $start === 1 && $bare[0] === "\n";
             $authoredLines = $this->passGroup(
@@ -485,8 +486,9 @@ trait WriteLocalAndUnspelledRepair
 
             return null;
         }
-        $lines = $authored !== null && (new AffectedLeaves($w))->any($group)
-            ? $this->authoredGroupLines($w, $group, $first, $authored, $span) : null;
+        $early = $authored !== null && (new AffectedLeaves($w))->any($group);
+        $lines = $early
+            ? $this->recoverGroup($w, $group, $first, $authored, $span) : null;
         if ($lines !== null) {
             $w->deferredRescue = null;
 
@@ -496,6 +498,8 @@ trait WriteLocalAndUnspelledRepair
             $w->lossLog = [];
             $w->lost = [];
             $w->lostKeys = [];
+        } elseif (!$early && $authored !== null) {
+            return $this->recoverGroup($w, $group, $first, $authored, $span, slotsOnly: true);
         }
 
         return null;
@@ -510,10 +514,11 @@ trait WriteLocalAndUnspelledRepair
      * @param bool $first
      * @param string $authored
      * @param array{int|null, int|null} $span
+     * @param bool $slotsOnly Keep whole-group fallback limited to the original block leaves.
      *
      * @return list<string>|null
      */
-    private function authoredGroupLines(WriterState $w, array $group, bool $first, string $authored, array $span): ?array
+    private function recoverGroup(WriterState $w, array $group, bool $first, string $authored, array $span, bool $slotsOnly = false): ?array
     {
         [$start, $end] = $span;
         if ($start === null || $end === null || $start < 0 || $end > strlen($authored) || $end <= $start) {
@@ -522,6 +527,17 @@ trait WriteLocalAndUnspelledRepair
         $text = str_replace("\r\n", "\n", substr($authored, $start, $end - $start));
         // C2-W-016: a CR at a line end has no writer spelling, even in an authored fallback.
         if (preg_match('/\r[ \t]*(?:\n|$)/', $text) === 1) {
+            return null;
+        }
+        $slots = new AuthoredSlots();
+        $slots->collect($w, $group, $text, $this->authoredContent(...));
+        if ($slots->content !== []) {
+            $lines = $w->passes()->recoveredLines($group, $first, $slots);
+            if ($lines !== null) {
+                return $lines;
+            }
+        }
+        if ($slotsOnly) {
             return null;
         }
         $written = $this->authoredLeafLines($w, $text) ?? $w->lines;

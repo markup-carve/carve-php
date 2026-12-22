@@ -484,6 +484,9 @@ final class TreeGroupWriter implements GroupWriter
         if ($group[0]->path !== '/children/0') {
             $options['__laterGroup'] = true;
         }
+        if ($w->authoredSlots !== null) {
+            $options['__authoredSlots'] = $w->authoredSlots;
+        }
         if ($forms !== []) {
             $options['__checkForms'] = $forms;
         }
