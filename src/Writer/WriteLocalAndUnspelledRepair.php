@@ -374,7 +374,7 @@ trait WriteLocalAndUnspelledRepair
             ? $this->unspelledSettled($tree, $layout, $options, $local[0], $local[1], $bare, $ranges)
             : $this->bareSettledGroups($tree, $plainWrite, $read, [$bare, $ranges, $standIn], $localForm, $nodes);
         $ranges ??= $children === [] ? [] : [[0, count($children) - 1, 0, strlen($bare), false]];
-        [$linkKeys, $abbreviations, $foldedScope] = $this->passesScope($children, $options);
+        [$scope, $foldedScope] = $this->passesScope($children, $options);
         $parseOptions = isset($options['extensions']) ? ['extensions' => $options['extensions']] : [];
         $joined = '';
         $joinedAuthored = '';
@@ -416,8 +416,7 @@ trait WriteLocalAndUnspelledRepair
                 strlen($joined) + $end - $start,
                 $charged,
                 $rewritten,
-                $linkKeys,
-                $abbreviations,
+                $scope,
                 $foldedScope,
                 $parseOptions,
                 $authored,
@@ -425,12 +424,14 @@ trait WriteLocalAndUnspelledRepair
             );
             $groupNodes = array_slice($nodes, $first, $last - $first + 1);
             $span = [$blockSpans["/children/{$first}"][0] ?? null, $blockSpans["/children/{$last}"][1] ?? null];
+            // The whole-document write already guarded line one against frontmatter and a leading BOM.
+            $guarded = !$written && $start === 1 && $bare[0] === "\n";
             $authoredLines = $this->passGroup(
                 $groupMemo,
                 $w,
                 $document,
                 $groupNodes,
-                [$first, $end - $start, !$written],
+                [$first, $end - $start, !$written && !$guarded],
                 $authored,
                 $span,
                 $recoverGroups,
@@ -443,8 +444,8 @@ trait WriteLocalAndUnspelledRepair
             $refused = $refused || $w->refused() || $w->exhausted();
             array_push($losses, ...$w->lossLog);
             $between = substr($bare, $at, $start - $at);
-            $between = $this->firstGroupGap($between, $w->blankFirst, $written);
             $form = implode("\n", $w->lines);
+            $between = $this->firstGroupGap($between, $w->blankFirst, $written, $guarded, $form);
             // A standalone group can need a line-one guard that the document's existing gap already supplies.
             $joined .= $between . $this->groupFormAfterGap($form, $between);
             $authoredGroup = $authoredLines === null ? $form : implode("\n", $authoredLines);
@@ -569,10 +570,13 @@ trait WriteLocalAndUnspelledRepair
      * C2-W-005: the first group stands below one blank line only where its passes put it there (carve-js `blankFirst`),
      * not where its bare form needed one.
      */
-    private function firstGroupGap(string $between, bool $blankFirst, bool $written): string
+    private function firstGroupGap(string $between, bool $blankFirst, bool $written, bool $guarded, string $form): string
     {
         if ($written) {
             return $between;
+        }
+        if ($guarded) {
+            $blankFirst = $this->needsFirstBlank($form . "\n", null);
         }
         if ($between === "\n" && !$blankFirst) {
             return '';

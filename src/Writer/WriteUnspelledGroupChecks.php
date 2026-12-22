@@ -557,8 +557,7 @@ trait WriteUnspelledGroupChecks
      * @param array<string, mixed> $options
      *
      * @return array{
-     *     array<string, true>,
-     *     array<string, string>,
+     *     \MarkupCarve\Carve\Writer\ReadbackScope,
      *     \MarkupCarve\Carve\Writer\ReadbackScope
      * }
      */
@@ -589,7 +588,7 @@ trait WriteUnspelledGroupChecks
             $foldedTerms[Chars::fold((string)$key)] ??= $expansion;
         }
 
-        return [$linkKeys, $abbreviations, new ReadbackScope($foldedKeys, $foldedTerms, true)];
+        return [new ReadbackScope($linkKeys, $abbreviations, false), new ReadbackScope($foldedKeys, $foldedTerms, true)];
     }
 
     /**
@@ -640,8 +639,7 @@ trait WriteUnspelledGroupChecks
      * @param int $sourceBytes
      * @param int $last
      * @param int $first
-     * @param array<string, true> $linkKeys
-     * @param array<string, string> $abbreviations
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope $scope
      * @param \MarkupCarve\Carve\Writer\ReadbackScope $foldedScope
      * @param array<string, mixed> $parseOptions
      * @param \MarkupCarve\Carve\Writer\Check\PlanWhy $planWhy
@@ -658,8 +656,7 @@ trait WriteUnspelledGroupChecks
         int $writtenBytes,
         int $charged,
         int $rewritten,
-        array $linkKeys,
-        array $abbreviations,
+        ReadbackScope $scope,
         ReadbackScope $foldedScope,
         array $parseOptions,
         ?string $authored,
@@ -672,13 +669,15 @@ trait WriteUnspelledGroupChecks
         $w->shared->limit = max(24_000_000, max($sourceBytes, $writtenBytes) * 1000);
         $w->groupFirst = $first;
         $groupLayout = $this->remapRange($layout, $layoutIndex, $first, $last);
-        $w->groupWriter = new TreeGroupWriter($options, $groupLayout, true, $this);
+        $definitions = ($options['extensions'] ?? []) !== [] && ($scope->abbreviations !== [] || $scope->linkKeys !== [])
+            ? $scope : null;
+        $w->groupWriter = new TreeGroupWriter($options, $groupLayout, true, $this, $definitions);
         if ($this->verbatimLayout !== null) {
             $rawLayout = $this->remapRange($this->verbatimLayout, $verbatimIndex, $first, $last);
-            $w->verbatimGroupWriter = new TreeGroupWriter($options, $rawLayout, true, $this);
+            $w->verbatimGroupWriter = new TreeGroupWriter($options, $rawLayout, true, $this, $definitions);
         }
-        $w->linkKeys = $linkKeys;
-        $w->abbreviations = $abbreviations;
+        $w->linkKeys = $scope->linkKeys;
+        $w->abbreviations = $scope->abbreviations;
         $w->foldedScope = $foldedScope;
         $w->options = $parseOptions;
         $w->authored = $authored;

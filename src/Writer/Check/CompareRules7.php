@@ -187,6 +187,13 @@ trait CompareRules7
             return;
         }
         $starts = ['paragraphs' => [], 'columns' => [], 'containers' => [], 'firstDiv' => PHP_INT_MAX, 'lineBlockLines' => []];
+        // A noninitial group has a one-byte blank line before it in the readback.
+        $at = $offset - 1;
+        $starts['lineOffsets'] = [];
+        foreach ($this->c->w->lines as $index => $line) {
+            $starts['lineOffsets'][$index] = $at;
+            $at += strlen($line) + 1;
+        }
         self::readStarts($parsed, $offset, $starts);
         foreach ($this->c->w->starts as [$node, $place]) {
             if ($node->field('attrs') === null && $node->field('lang') === null) {

@@ -107,6 +107,7 @@ trait WriteCandidatePlans
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
      * @param array{string, bool}|null $known The bare source of these inputs and the repair flag its write left.
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
      *
      * @return array{
      *     source: string,
@@ -120,18 +121,24 @@ trait WriteCandidatePlans
      *     nodeTypes?: list<string>
      * }
      */
-    public function rangeCandidate(Node $tree, ?Layout $layout, array $options, array $escapes, ?array $known = null): array
-    {
+    public function rangeCandidate(
+        Node $tree,
+        ?Layout $layout,
+        array $options,
+        array $escapes,
+        ?array $known = null,
+        ?ReadbackScope $scope = null,
+    ): array {
         if ($known !== null) {
             [$bare, $this->bareRepaired] = $known;
         } else {
-            $bare = $this->bareSource($tree, $layout, $options, $escapes);
+            $bare = $this->bareSource($tree, $layout, $options, $escapes, $scope);
         }
         do {
             $marker = "\x01" . bin2hex(random_bytes(6)) . "\x03";
         } while (str_contains($bare, $marker));
         $trace = new RepairTrace($escapes, true, $marker, false);
-        $result = $this->writeInternal($tree, $layout, $options, $trace);
+        $result = $this->writeInternal($tree, $layout, $options, $trace, $scope);
 
         $candidate = RepairAlignment::onto($trace->decode($result->source), $bare);
         $candidate['paragraphStarts'] = $trace->paragraphStarts;
@@ -163,6 +170,7 @@ trait WriteCandidatePlans
      * @param array<string, mixed> $options
      * @param array<string, array<int, true>> $escapes
      * @param string $bare
+     * @param \MarkupCarve\Carve\Writer\ReadbackScope|null $scope
      *
      * @return array{
      *     source: string,
@@ -172,19 +180,25 @@ trait WriteCandidatePlans
      *     ranges: array<string, array{int, int}>
      * }
      */
-    public function markedCandidate(Node $tree, ?Layout $layout, array $options, array $escapes, string $bare): array
-    {
-        $write = function () use ($tree, $layout, $options, $escapes, $bare): array {
+    public function markedCandidate(
+        Node $tree,
+        ?Layout $layout,
+        array $options,
+        array $escapes,
+        string $bare,
+        ?ReadbackScope $scope = null,
+    ): array {
+        $write = function () use ($tree, $layout, $options, $escapes, $bare, $scope): array {
             do {
                 $marker = "\x01" . bin2hex(random_bytes(6)) . "\x03";
             } while (str_contains($bare, $marker));
             $trace = new RepairTrace($escapes, true, $marker);
-            $result = $this->writeInternal($tree, $layout, $options, $trace);
+            $result = $this->writeInternal($tree, $layout, $options, $trace, $scope);
 
             return [RepairAlignment::onto($trace->decode($result->source), $bare), $this->bareRepaired];
         };
 
-        return $this->remembered('marked', [$tree, $layout, $options, $escapes, $bare], $write);
+        return $this->remembered('marked', [$tree, $layout, $options, $escapes, $bare, $scope], $write);
     }
 
     /**

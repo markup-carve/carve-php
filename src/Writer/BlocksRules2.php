@@ -319,6 +319,12 @@ trait BlocksRules2
             && $read->form($at) === 'block') ? $at : null;
     }
 
+    private function needsOpenFence(Node $node, ?Node $next): bool
+    {
+        return $next !== null && $this->isCommentLine($next) && !$this->isRegionMarker($next)
+            && $this->isOpenContainer($node) && $this->lastFence($node) !== null;
+    }
+
     /**
      * C2-W-123: the fence an open container ends with is written open where a comment line follows the container.
      *
@@ -330,10 +336,7 @@ trait BlocksRules2
      */
     private function markFenceBeforeComment(Node $node, string $path, ?Node $next): void
     {
-        if (
-            $next === null || !$this->isCommentLine($next) || $this->isRegionMarker($next) || !$this->isOpenContainer($node)
-            || $this->lastFence($node) === null
-        ) {
+        if (!$this->needsOpenFence($node, $next)) {
             return;
         }
         $at = $node;

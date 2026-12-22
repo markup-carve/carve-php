@@ -133,25 +133,6 @@ trait WriteLossAudit
     }
 
     /**
-     * @param array<string, mixed> $options
-     *
-     * @return array<string, true>
-     */
-    private function linkKeys(array $options): array
-    {
-        $keys = [];
-        if (is_array($options['linkKeys'] ?? null)) {
-            foreach ($options['linkKeys'] as $key => $_) {
-                if (is_string($key)) {
-                    $keys[$key] = true;
-                }
-            }
-        }
-
-        return $keys;
-    }
-
-    /**
      * C2-W-134: the entries a call that returns only source throws on.
      *
      * @param array<\MarkupCarve\Carve\Diagnostics\Diagnostic> $diagnostics
@@ -277,8 +258,13 @@ trait WriteLossAudit
     {
         [$abbreviations, $labels] = $this->text->blockListScans->definitions($children)
             ?? $this->text->blockListScans->rememberDefinitions($children, (new DefinitionKeys($this->nodeRead))->of($children));
-        $w->abbreviations += $abbreviations;
-        $w->labels += $labels;
+        // A union would copy the document's shared definitions on every group write.
+        foreach ($abbreviations as $key => $expansion) {
+            $w->abbreviations[$key] ??= $expansion;
+        }
+        foreach ($labels as $key => $_) {
+            $w->labels[$key] ??= true;
+        }
         if ($labels !== [] && $w->extensions !== []) {
             $w->rememberExtensionDefinitions($children);
         }
