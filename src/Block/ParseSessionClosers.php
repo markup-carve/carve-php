@@ -69,14 +69,7 @@ trait ParseSessionClosers
         $s = $this->source;
         if ($j < $end && $s[$j] === ':' && strspn($s, ':', $j, $end - $j) === $end - $j && $end - $j >= $f->level) {
             if ($f->lineComment !== null) {
-                $commentEnd = $this->ls;
-                if ($commentEnd > $f->lineComment->start && $s[$commentEnd - 1] === "\n") {
-                    $commentEnd--;
-                }
-                if ($commentEnd > $f->lineComment->start && $s[$commentEnd - 1] === "\r") {
-                    $commentEnd--;
-                }
-                $f->lineComment->end = $commentEnd;
+                $this->trimHeldBlank($f->lineComment);
                 $f->hiddenComments[] = $f->lineComment;
                 $f->lineComment = null;
             }

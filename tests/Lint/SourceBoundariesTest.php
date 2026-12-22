@@ -58,6 +58,18 @@ final class SourceBoundariesTest extends TestCase
         $this->assertStringContainsString('<p>A &amp; B</p>', Carve::render("{#a}\n= A & B\n\n" . $source));
     }
 
+    public function testUnclosedCommentDropsOnlyTrailingBlanks(): void
+    {
+        foreach (["\n", " \t\n\n", "\n  \n"] as $blanks) {
+            $source = "::: |\n%%%\n" . $blanks . ':::';
+            $comment = Carve::parse($source)->children[0]->children[0];
+            $this->assertSame('', $comment->value);
+            $this->assertSame(9, $comment->pos->endOffset);
+            $this->assertSame([['unclosed-comment-fence', 6, 9, '/children/0/children/0']], $this->entries($source));
+        }
+        $this->assertSame("a\n\nb\n", Carve::parse("::: |\n%%%\na\n\nb\n\n%%%\n:::")->children[0]->children[0]->value);
+    }
+
     /**
      * @return list<array{string, int|null, int|null, string|null}>
      */
