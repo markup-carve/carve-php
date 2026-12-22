@@ -39,6 +39,7 @@ use MarkupCarve\Carve\Ast\Node\TableCell;
 use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Ast\Value\Attributes;
 use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Block\LineShapes;
@@ -563,19 +564,11 @@ final class DataModel
                 $this->walkInline($item, $parentHolder, $holderOf);
             }
         }
-        $this->emitTextRuns($runs);
+        (new TextRunEmitter($this->context))->emit($runs, $this->mightUseInline, $this->onInline);
         unset($runs, $openRuns, $childCounts, $item, $node);
         $this->holderByPath = [];
 
         return [$rows, $pipeTables, $fragments, $seenIds];
-    }
-
-    /**
-     * @phpstan-param list<\MarkupCarve\Carve\Lint\TextRunRecord> $runs
-     */
-    private function emitTextRuns(array $runs): void
-    {
-        (new TextRunEmitter($this->context))->emit($runs, $this->mightUseInline, $this->onInline);
     }
 
     /**
@@ -701,22 +694,25 @@ final class DataModel
         $c = $this->context;
         $parentType = $c->nodeTypes[$item->parent] ?? 'document';
         if ($titled || isset(self::INLINE_PARENTS[$parentType])) {
-            $key = $item->parent;
+            // Shared fallback nodes leave gaps between their original siblings.
+            $extension = $parentType === NodeType::InlineExtension->value;
+            $key = $extension ? dirname($item->path) : $item->parent;
+            $index = $extension ? (int)basename($item->path) : $item->index;
             $open = $openRuns[$key] ?? null;
             $pending = $pendingRuns[$key] ?? null;
             if ($item->startLine > 0) {
-                if ($open !== null && $runs[$open]->next === $item->index) {
+                if ($open !== null && $runs[$open]->precedes($index, $item, $extension)) {
                     $runs[$open]->end = $item->end;
-                    $runs[$open]->next = $item->index + 1;
+                    $runs[$open]->next = $index + 1;
                 } else {
                     $candidate = new TextRunRecord(
                         'text_run',
-                        $key,
+                        $item->parent,
                         $parentType,
                         $parentHolder['type'] ?? $parentType,
-                        $pending !== null && $pending->next === $item->index ? $pending->start : $item->start,
+                        $pending !== null && $pending->precedes($index, $item, $extension) ? $pending->start : $item->start,
                         $item->end,
-                        $item->index + 1,
+                        $index + 1,
                     );
                     if (
                         $this->textRunNeedles !== ''
@@ -735,10 +731,10 @@ final class DataModel
                         unset($pendingRuns[$key]);
                     }
                 }
-            } elseif ($open !== null && $runs[$open]->next === $item->index) {
-                $runs[$open]->next = $item->index + 1;
-            } elseif ($pending !== null && $pending->next === $item->index) {
-                $pending->next = $item->index + 1;
+            } elseif ($open !== null && $runs[$open]->precedes($index, $item, $extension)) {
+                $runs[$open]->next = $index + 1;
+            } elseif ($pending !== null && $pending->precedes($index, $item, $extension)) {
+                $pending->next = $index + 1;
             }
         }
     }
@@ -782,7 +778,7 @@ final class DataModel
         } elseif ($parentHolder === null) {
             $this->blockWalked[$item->path] = $item;
         }
-        if (Support::kids($item->node) !== []) {
+        if (Support::kids($item->node) !== [] || ($item->node instanceof InlineExtension && $item->node->slots !== null)) {
             if (isset(self::INLINE_HOLDERS[$type])) {
                 // One shared array per holder type; there is one entry per path below a holder.
                 $holderOf[$type] ??= ['type' => $type, 'inline' => isset(self::INLINE_LEAVES[$type])];

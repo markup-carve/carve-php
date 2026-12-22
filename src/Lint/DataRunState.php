@@ -5,8 +5,18 @@ declare(strict_types=1);
 namespace MarkupCarve\Carve\Lint;
 
 use MarkupCarve\Carve\Ast\Node;
+use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Footnote;
 use MarkupCarve\Carve\Ast\Node\TableCell;
+use MarkupCarve\Carve\Ast\Node\Xref;
+use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\EngineOptions;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownCopyRefs;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownSnippets;
+use MarkupCarve\Carve\Export\Typed\TypedMarkdownTargets;
+use MarkupCarve\Carve\Html\Typed\TypedViewResolver;
+use MarkupCarve\Carve\Html\Typed\UnsupportedNode;
+use MarkupCarve\Carve\Resolve\ReferenceTargets;
 use stdClass;
 
 /**
@@ -183,6 +193,50 @@ final class DataRunState
         }
 
         return $kept;
+    }
+
+    public function applyDeferredInline(): void
+    {
+        $targets = null;
+        foreach ($this->deferredInline as $record) {
+            $node = $record->nodeSource ?? null;
+            if (
+                $node instanceof Xref && $node->href === null && $record instanceof InlineRecord
+                && $record->leaf === NodeType::SnippetDefinition->value
+            ) {
+                // A definition can lack the href that resolution sets on its expanded copy.
+                $targets ??= $this->referenceTargets();
+                $href = $targets->xrefHref($node->key);
+                if ($href !== null) {
+                    $record->nodeSource = $node->withHref($href);
+                }
+            }
+            $this->apply($record, 'inline', true);
+        }
+    }
+
+    private function referenceTargets(): ReferenceTargets
+    {
+        $targets = new ReferenceTargets();
+        $document = $this->context->layout->node('');
+        if (!$document instanceof Document) {
+            return $targets;
+        }
+        // C2-N-091. Expanding a use can change a heading ID or reach a note that contains a target.
+        $options = array_intersect_key($this->context->options, ['extensions' => true, 'headingIds' => true]);
+        $opts = EngineOptions::from($options, ['parse', 'resolve']);
+        $refs = new TypedMarkdownCopyRefs($document, $opts);
+        $expander = new TypedMarkdownSnippets($document, $refs);
+        $refs->targets = new TypedMarkdownTargets($expander, $document);
+        try {
+            $view = $expander->expand($document);
+            $resolver = new TypedViewResolver($opts, copyFiles: $expander->copyFiles(), export: true);
+            $resolver->resolve($view, $targets);
+        } catch (UnsupportedNode) {
+            // A view the resolver cannot verify supplies no additional targets.
+        }
+
+        return $targets;
     }
 
     public function apply(stdClass $record, string $kind, bool $lookups = false): void
