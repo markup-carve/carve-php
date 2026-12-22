@@ -70,6 +70,16 @@ final class BlankCrLinesTest extends TestCase
                 "\\^ ^[\\][^[ab]][]\r\n",
                 ['/children/0/children/2/value'],
             ],
+            'collapsed reference in a heading before a CR' => [
+                "= ^ ^[\\][^[{,]][]\r",
+                "= ^ ^[\\][^[{,]][]\r\n",
+                ['/children/0/children/2/value'],
+            ],
+            'authored arrow in a heading before a CR' => [
+                "= \\---->\r",
+                "= \\---->\r\n",
+                ['/children/0/children/2/value'],
+            ],
             'tag behind a later CR' => [
                 "\r\r\na\r\r\n\\{#a}*x*\nb",
                 "\r\na\r\n\\{#a}*x*\nb\n",
