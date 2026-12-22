@@ -104,6 +104,7 @@ final class LabelCommentsTest extends TestCase
             ["[x][a\r%% b %% c]", 10],
             // The note closes only because the footnote label in it takes the bracket before `x` (C2-I-089).
             ['^[a [^n [x][k %% b]]', 13],
+            ['^[a [^q [x][k %% b] [x][k [q]]', 13],
         ];
         foreach ($cases as $case) {
             yield $case[0] => $case;
@@ -166,6 +167,7 @@ final class LabelCommentsTest extends TestCase
             '^[a [^x][a[b] [^k %% b]]',
             '^[[^foo %% b][^n][^ ]',
             '^[note [^n [x] [^foo %% b]]',
+            "^[a [^n [x] [^q %% b]\n]",
             "^[note [^foo %% b]\n[^n [x]]",
         ];
         foreach ($sources as $source) {

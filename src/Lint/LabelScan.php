@@ -31,6 +31,11 @@ final class LabelScan
     private ?OpenBrackets $inNote = null;
 
     /**
+     * The brackets where each `[^` with a complete label is a footnote reference, null where the content holds no `^[`.
+     */
+    private ?OpenBrackets $labels = null;
+
+    /**
      * The unmatched `]` behind each line comment by its end, for each reading.
      *
      * @var array<int, array<int, int>>
@@ -101,6 +106,7 @@ final class LabelScan
         $this->parsed?->takeCarets();
         $this->parsed?->advance($start);
         $this->inNote?->advance($start);
+        $this->labels?->advance($start);
         $text = substr($this->source, $start, $end - $start);
 
         return $this->inReferenceLabel($last, $text, $end) || $this->inFootnoteLabel($last, $text, $end);
@@ -124,7 +130,7 @@ final class LabelScan
         // C2-I-089: a note that closes only because a caret pair in it opens is text, and the caret pairs are ordinary.
         return ($this->parsed?->lastNoteEnd() === $last && $this->inNote->lastNoteEnd() !== $last)
             || $this->isHeld($this->inNote, $last + 1, true, $this->brackets($comment, true, CaretReading::InNote), $end)
-            || $this->isHeld($this->parsed, $last + 1, false, $this->brackets($comment, false, CaretReading::Labels), $end);
+            || $this->isHeld($this->labels, $last + 1, false, $this->brackets($comment, false, CaretReading::Labels), $end);
     }
 
     private function inFootnoteLabel(int $last, string $comment, int $end): bool
@@ -134,7 +140,7 @@ final class LabelScan
                 // A note that holds the first `[^` holds the later ones. One that closes only because this label takes the
                 // brackets in it is text, and so is the caret (C2-I-089).
                 return !$this->isHeld($this->inNote, $at, false, $this->brackets($comment, false, CaretReading::InNote), $end)
-                    && !$this->isHeld($this->parsed, $at, true, $this->brackets($comment, true, CaretReading::Labels), $end);
+                    && !$this->isHeld($this->labels, $at, true, $this->brackets($comment, true, CaretReading::Labels), $end);
             }
         }
 
@@ -148,6 +154,7 @@ final class LabelScan
         $this->parsed = new OpenBrackets($part, CaretReading::Parsed);
         if (str_contains($part->text, '^[')) {
             $this->inNote = new OpenBrackets($part, CaretReading::InNote);
+            $this->labels = new OpenBrackets($part, CaretReading::Labels);
         }
 
         return $part;
@@ -218,7 +225,7 @@ final class LabelScan
         // The letter keeps the text from starting a block; with the percent signs changed no comment starts in it.
         $from = $label ? (LabelEnds::nextClose($comment, 0) ?? 0) + 1 : 0;
         $text = 'x' . str_replace('%%', 'xx', substr($comment, $from));
-        $nodes = strpbrk($text, '`{<(:^') === false ? [] : $this->below(Carve::parse($text));
+        $nodes = strpbrk($text, '`{<(:[') === false ? [] : $this->below(Carve::parse($text));
 
         return (new OpenBrackets(new BracketText($text, 0, strlen($text), $nodes), $reading))->advance(strlen($text));
     }
