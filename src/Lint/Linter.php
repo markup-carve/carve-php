@@ -706,7 +706,7 @@ final class Linter
             return;
         }
         for ($i = $pos->startLine - 1; $i < $pos->endLine && isset($c->lines[$i]); $i++) {
-            if ($leaf) {
+            if ($leaf && (!str_contains($path, '/fallback/') || !str_contains($c->lines[$i]->path, '/slots/'))) {
                 $c->lines[$i]->path = $path;
             }
             if ($paragraph) {
