@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Diagnostics\Diagnostic;
 use MarkupCarve\Carve\Writer\Writer;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -403,6 +404,7 @@ final class JoinedTextLosses8461Test extends TestCase
         self::assertSame($lost, self::paths([...self::texts("  \r", '  ', 'a ')]));
         self::assertSame($lost, self::paths([...self::texts("\t \r", ' '), $code, ...self::texts(' ', ' d')]));
         self::assertSame($lost, self::paths([...self::texts(' a', "\t"), $comment]));
+        self::assertSame([...$lost, '/children/0/children/2/value'], self::paths(self::texts(' ', "\r", "\r")));
     }
 
     /**
@@ -506,9 +508,13 @@ final class JoinedTextLosses8461Test extends TestCase
     /**
      * A break in a table cell is written as a blank, which is not that of the next text.
      */
-    public function testABlankBehindABreakInACellHasNoLoss(): void
+    #[TestWith(['soft_break', ' '])]
+    #[TestWith(['soft_break', "\t"])]
+    #[TestWith(['hard_break', ' '])]
+    public function testABlankBehindABreakInACellHasNoLoss(string $break, string $blank): void
     {
-        $content = [...self::texts('a'), ['type' => 'soft_break'], ...self::texts(' '), ['type' => 'code', 'value' => 'k']];
+        $strong = ['type' => 'strong', 'children' => self::texts('a')];
+        $content = [$strong, ['type' => $break], ...self::texts($blank), ['type' => 'code', 'value' => 'k']];
         $cell = ['type' => 'table_cell', 'header' => false, 'children' => [['type' => 'cell_paragraph', 'children' => $content]]];
         $body = ['type' => 'table_body', 'children' => [['type' => 'table_row', 'children' => [$cell]]]];
         $table = ['type' => 'table', 'columns' => [['type' => 'table_column']], 'children' => [$body]];

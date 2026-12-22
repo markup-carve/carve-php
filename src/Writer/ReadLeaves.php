@@ -167,9 +167,9 @@ final class ReadLeaves
     }
 
     /**
-     * The byte range of `$blanks`, text of only blanks, that the text at the cursor lacks. The cursor moves behind it.
+     * The byte ranges of `$blanks`, text of only blanks, that the text at the cursor lacks. The cursor moves behind it.
      *
-     * @return array{int, int}
+     * @return list<array{int, int}>
      */
     public function blanks(string $blanks): array
     {
@@ -177,10 +177,13 @@ final class ReadLeaves
             $this->next();
         }
         $shared = $this->shared($blanks);
+        if ($shared > 0) {
+            return [[$shared, strlen($blanks)]];
+        }
         // The start of a line drops its first blanks alone.
-        $rest = $shared === 0 ? ltrim($blanks, " \t") : '';
+        $lead = strspn($blanks, " \t");
 
-        return [$shared, strlen($blanks) - ($rest !== '' && $this->shared($rest) === strlen($rest) ? strlen($rest) : 0)];
+        return [[0, $lead], [$lead + $this->shared(substr($blanks, $lead)), strlen($blanks)]];
     }
 
     /**
@@ -225,16 +228,6 @@ final class ReadLeaves
         return null;
     }
 
-    /**
-     * Moves behind a blank that stands for a line break.
-     */
-    public function blank(): void
-    {
-        if ($this->exact) {
-            $this->shared(' ');
-        }
-    }
-
     public function lineBreak(): void
     {
         $this->skipEnd();
@@ -248,8 +241,11 @@ final class ReadLeaves
      */
     public function atom(NodeType $type): void
     {
+        if (!$this->exact) {
+            return;
+        }
         $this->skipEnd();
-        $this->exact = $this->exact && ($this->leaves[$this->leaf] ?? null) === [self::ATOM, $type->value];
+        $this->exact = ($this->leaves[$this->leaf] ?? null) === [self::ATOM, $type->value];
         if ($this->exact) {
             $this->next();
         }

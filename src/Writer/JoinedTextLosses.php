@@ -323,7 +323,7 @@ final class JoinedTextLosses
         if ($node instanceof Comment) {
             $this->comment($node, $path, $leaves);
         } elseif ($node instanceof SoftBreak || $node instanceof HardBreak) {
-            $this->lineBreak($node, $leaves);
+            $this->lineBreak($leaves);
         } elseif ($node instanceof Ruby) {
             return $this->ruby($node, $path, $leaves, $lost);
         } elseif ($node instanceof InlineExtension && $lost) {
@@ -357,11 +357,11 @@ final class JoinedTextLosses
         return true;
     }
 
-    private function lineBreak(Node $node, ReadLeaves $leaves): void
+    private function lineBreak(ReadLeaves $leaves): void
     {
-        // A cell has one line, so a soft break is a blank there.
-        if ($this->inCell && $this->open === null && $node instanceof SoftBreak) {
-            $leaves->blank();
+        // A cell has one line, so a break is another character there.
+        if ($this->inCell && $this->open === null) {
+            $leaves->exact = false;
         } else {
             $leaves->lineBreak();
         }
@@ -520,7 +520,7 @@ final class JoinedTextLosses
     {
         $core = trim($line, self::BLANK . "\r");
         if ($core === '') {
-            return $kept > 0 && $leaves->exact ? [$leaves->blanks($line)] : [];
+            return $kept > 0 && $leaves->exact ? $leaves->blanks($line) : [];
         }
         $around = $leaves->text($core, $line);
         if ($around === null) {
