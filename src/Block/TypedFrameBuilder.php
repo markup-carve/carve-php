@@ -28,6 +28,7 @@ use MarkupCarve\Carve\Ast\Value\ListNodeMarkerOrdered;
 use MarkupCarve\Carve\Ast\Value\Position;
 use MarkupCarve\Carve\Include\TypedExpansion;
 use MarkupCarve\Carve\Inline\InlineSyntax;
+use function array_slice;
 use function count;
 
 /**
@@ -481,8 +482,13 @@ final class TypedFrameBuilder
      */
     public function cut(int $from): array
     {
-        array_splice($this->starts, $from);
+        $cut = array_slice($this->children, $from);
+        // Popped, not spliced: a splice copies the whole list, for every caption of a long document.
+        for ($left = count($cut); $left > 0; $left--) {
+            array_pop($this->children);
+            array_pop($this->starts);
+        }
 
-        return array_splice($this->children, $from);
+        return $cut;
     }
 }

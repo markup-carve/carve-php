@@ -197,16 +197,18 @@ final class TreeSink implements Sink
         if ($at < 0) {
             return;
         }
-        $after = array_slice($children, $at + 1);
         $cap = Node::span(NodeType::Caption, $caption->start, $caption->end);
         $para = Node::span(NodeType::Paragraph, $caption->spans[0], $caption->end);
         $para->lines = $caption->spans;
         $cap->children = [$para];
         if ($target->takesCaptionComments()) {
-            foreach ($after as $comment) {
+            $comments = array_slice($children, $at + 1);
+            // Popped, not sliced: a copy of the child list for every caption is quadratic.
+            unset($children);
+            foreach ($comments as $comment) {
                 $node->children[] = $comment;
+                array_pop($parentNode->children);
             }
-            $parentNode->children = array_slice($children, 0, $at + 1);
         }
         $node->f['caption'] = $cap;
         $node->end = $caption->end;

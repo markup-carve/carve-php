@@ -134,8 +134,13 @@ final class OutlineSink implements Sink
             return;
         }
         if ($target->takesCaptionComments()) {
-            array_push($node->children, ...array_slice($children, $at + 1));
-            $parentNode->children = array_slice($children, 0, $at + 1);
+            $comments = array_slice($children, $at + 1);
+            // Popped, not sliced: a copy of the child list for every caption is quadratic.
+            unset($children);
+            foreach ($comments as $comment) {
+                $node->children[] = $comment;
+                array_pop($parentNode->children);
+            }
         }
         $node->end = $caption->end;
     }

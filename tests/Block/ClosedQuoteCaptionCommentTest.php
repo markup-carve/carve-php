@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Block;
 
+use MarkupCarve\Carve\Block\OutlineSink;
 use MarkupCarve\Carve\Carve;
+use MarkupCarve\Carve\Test\Support\Linearity;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -61,6 +63,26 @@ final class ClosedQuoteCaptionCommentTest extends TestCase
         $tree = self::tree("::: >\nx\n:::\n%% k\n");
 
         $this->assertSame(['block_quote', 'comment'], array_column($tree['children'], 'type'));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function repeated(): array
+    {
+        return ['no comment' => ["> x\n^ c\n\n"], 'comment' => ["> ```\n%% k\n^ c\n\n"]];
+    }
+
+    #[DataProvider('repeated')]
+    public function testManyCaptionedQuotesParseInLinearTime(string $quote): void
+    {
+        $small = str_repeat($quote, 1000);
+        $large = str_repeat($quote, 8000);
+
+        foreach ([Carve::parse(...), OutlineSink::read(...)] as $read) {
+            $excess = Linearity::excess(static fn () => $read($small), static fn () => $read($large), 8, 1);
+            $this->assertLessThanOrEqual(Linearity::LIMIT, $excess);
+        }
     }
 
     /**
