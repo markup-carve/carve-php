@@ -57,6 +57,13 @@ final class ReadLeaves
     private const EDGE = 4;
 
     /**
+     * The edge at the start of an inline node, the last kind.
+     *
+     * @var int
+     */
+    private const OPEN = 5;
+
+    /**
      * @var list<array{int, string}>
      */
     private array $leaves = [];
@@ -137,14 +144,16 @@ final class ReadLeaves
      */
     private function skipToUnchanged(string $core, string $line): void
     {
-        for ($at = $this->leaf; ($this->leaves[$at][0] ?? self::BREAK) !== self::BREAK; $at++) {
-            [$kind, $value] = $this->leaves[$at];
-            $from = $at === $this->leaf ? $this->offset : 0;
-            if ($kind === self::TEXT && $this->unchanged($value, $from, $core, $line) !== null) {
-                $this->leaf = $at;
-                $this->offset = $from;
+        foreach ([$line, substr($line, 0, (int)strpos($line, $core) + strlen($core))] as $spelled) {
+            for ($at = $this->leaf; ($this->leaves[$at][0] ?? self::BREAK) !== self::BREAK; $at++) {
+                [$kind, $value] = $this->leaves[$at];
+                $from = $at === $this->leaf ? $this->offset : 0;
+                if ($kind === self::TEXT && strpos($value, $spelled, $from) !== false) {
+                    $this->leaf = $at;
+                    $this->offset = $from;
 
-                return;
+                    return;
+                }
             }
         }
     }
@@ -174,6 +183,10 @@ final class ReadLeaves
     public function blanks(string $blanks): array
     {
         while ($this->atEnd()) {
+            // The text in the next inline node is not that before it.
+            if (($this->leaves[$this->leaf][0] ?? null) === self::OPEN) {
+                return [[0, strlen($blanks)]];
+            }
             $this->next();
         }
         $shared = $this->shared($blanks);
@@ -228,6 +241,20 @@ final class ReadLeaves
         return null;
     }
 
+    /**
+     * Moves into the inline node at the cursor.
+     */
+    public function enter(): void
+    {
+        while ($this->exact && $this->atEnd()) {
+            $open = ($this->leaves[$this->leaf][0] ?? null) === self::OPEN;
+            $this->next();
+            if ($open) {
+                return;
+            }
+        }
+    }
+
     public function lineBreak(): void
     {
         $this->skipEnd();
@@ -259,7 +286,7 @@ final class ReadLeaves
         while (isset($this->leaves[$this->leaf])) {
             [$kind, $value] = $this->leaves[$this->leaf];
             $blank = $kind === self::TEXT && strspn($value, " \t", $this->offset) === strlen($value) - $this->offset;
-            if (!$blank && $kind !== self::EDGE) {
+            if (!$blank && $kind < self::EDGE) {
                 return;
             }
             $this->next();
@@ -274,7 +301,7 @@ final class ReadLeaves
         while (isset($this->leaves[$this->leaf])) {
             [$kind, $value] = $this->leaves[$this->leaf];
             $blank = $kind === self::TEXT && strspn($value, " \t", $this->offset) === strlen($value) - $this->offset;
-            if (!$blank && $kind !== self::EDGE && $kind !== self::BREAK) {
+            if (!$blank && $kind < self::EDGE && $kind !== self::BREAK) {
                 return;
             }
             $this->next();
@@ -288,7 +315,7 @@ final class ReadLeaves
     {
         [$kind, $value] = $this->leaves[$this->leaf] ?? [self::BREAK, ''];
 
-        return $kind === self::EDGE || ($kind === self::TEXT && $this->offset === strlen($value));
+        return $kind >= self::EDGE || ($kind === self::TEXT && $this->offset === strlen($value));
     }
 
     private function next(): void
@@ -319,11 +346,12 @@ final class ReadLeaves
     {
         $inline = in_array($node->type(), NodeType::INLINE, true);
         $edge = [$inline ? self::EDGE : self::BREAK, ''];
+        $open = [$inline ? self::OPEN : self::BREAK, ''];
         if ($node instanceof Ruby) {
             foreach ($node->pairs as $pair) {
-                $this->leaves[] = $edge;
+                $this->leaves[] = $open;
                 $this->collect($this->read->nodes($pair, 'base') ?? []);
-                $this->leaves[] = $edge;
+                $this->leaves[] = $open;
                 $this->collect($this->read->nodes($pair, 'annotation') ?? []);
             }
             $this->leaves[] = $edge;
@@ -337,7 +365,7 @@ final class ReadLeaves
             return;
         }
         if ($inline || $this->leaves !== []) {
-            $this->leaves[] = $edge;
+            $this->leaves[] = $open;
         }
         $this->collect($children);
         $this->leaves[] = $edge;

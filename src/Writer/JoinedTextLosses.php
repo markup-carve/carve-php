@@ -334,7 +334,8 @@ final class JoinedTextLosses
                 $leaves,
                 false,
             );
-            $leaves->exact = false;
+            // Its attributes stand behind it.
+            $this->delimiter($leaves, false, false);
 
             return $aligned;
         } elseif (!$leaves->isAtom($node)) {
@@ -342,6 +343,9 @@ final class JoinedTextLosses
             $bare = !$lost || $node instanceof SmallCaps;
             $covers = $this->covers($lost && !$bare);
             $this->delimiter($leaves, $bare, $node instanceof SmallCaps);
+            if (!$node instanceof SmallCaps) {
+                $leaves->enter();
+            }
             $aligned = $this->inlines($this->read->childList($node), $path . '/children', $leaves, false);
             $this->delimiter($leaves, $bare, $node instanceof SmallCaps);
             $this->changed = $covers ?? $this->changed;
@@ -410,6 +414,9 @@ final class JoinedTextLosses
         $covers = $this->covers($lost);
         foreach ($node->pairs as $at => $pair) {
             foreach (['base', 'annotation'] as $slot) {
+                if (!$lost) {
+                    $leaves->enter();
+                }
                 if (!$this->inlines($this->read->nodes($pair, $slot) ?? [], $path . '/pairs/' . $at . '/' . $slot, $leaves, false)) {
                     return false;
                 }

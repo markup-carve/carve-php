@@ -470,6 +470,11 @@ final class JoinedTextLosses8461Test extends TestCase
         $pair = ['type' => 'ruby_pair', 'base' => self::texts('x', 'y'), 'annotation' => self::texts('z')];
 
         self::assertSame(['/children/0/children/0'], self::paths([$group, $code, ...self::texts(' x')]));
+        self::assertSame(['/children/0/children/0'], self::paths([$group, $code, ...self::texts('x', ' '), $code]));
+        self::assertSame(
+            ['/children/0/children/0/value'],
+            self::paths([...self::texts(' '), ['type' => 'strong', 'children' => self::texts(' a')]]),
+        );
         $blank = ['type' => 'strong', 'children' => self::texts(' ')];
         self::assertSame(['/children/0/children/0'], self::paths([$group, ...self::texts('x'), $blank]));
         self::assertSame(['/children/0/children/0/value'], self::paths([...self::texts(' a'), $braced, ...self::texts(' '), $code]));
