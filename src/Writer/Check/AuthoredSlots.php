@@ -9,119 +9,113 @@ use Generator;
 use MarkupCarve\Carve\Ast\NodeType;
 
 /**
- * C2-W-088. Copy changed inline ranges into the written group, retaining its markers and canonical siblings.
- * The caller checks the complete group before accepting the result.
+ * C2-W-088. Collect only the inline slots that failed readback, keyed by their group-local writer paths.
  *
  * @phpstan-type Inlines non-empty-list<\MarkupCarve\Carve\Writer\Check\Node>
  * @internal
  */
 final class AuthoredSlots
 {
-    private readonly KindSlots $slots;
+    /**
+     * @var array<string, string>
+     */
+    public array $content = [];
 
     /**
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
-     * @param \Closure(string): string $trimLine
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param string $source
+     * @param \Closure(string, \MarkupCarve\Carve\Ast\Node): ?string $normalize
      */
-    public function __construct(private readonly WriterState $w, private readonly Closure $trimLine)
+    public function collect(WriterState $w, array $group, string $source, Closure $normalize): void
     {
-        $this->slots = new KindSlots();
-    }
-
-    public function restore(string $source, string $written): ?string
-    {
-        $from = Compare::parseChunk($this->w, $source);
-        $to = Compare::parseChunk($this->w, $written);
-        $out = '';
-        $cursor = 0;
-        $previous = 0;
-        foreach ($this->pairs($from, $to) as [$before, $after]) {
+        $from = Compare::parseChunk($w, $source);
+        $to = Compare::parseChunk($w, implode("\n", $w->lines) . "\n");
+        $expected = Node::of(NodeType::Document, $group);
+        foreach ($this->pairs($from, $to, $expected, '') as $path => [$host, $before, $after, $wanted]) {
+            if ($w->roundState()->groupEqual($wanted, $after) || !$w->roundState()->groupEqual($wanted, $before)) {
+                continue;
+            }
             $start = $before[0]->start;
-            $end = $before[count($before) - 1]->end;
-            $left = $after[0]->start;
-            $right = $after[count($after) - 1]->end;
-            if ($start === null || $end === null || $left === null || $right === null) {
+            $last = $before[count($before) - 1];
+            if ($start === null || $last->end === null || $last->end <= $start) {
                 continue;
             }
-            if ($start < $previous || $left < $cursor || $end <= $start || $right <= $left) {
-                continue;
-            }
-            $slice = substr($source, $start, $end - $start);
+            $slice = substr($source, $start, $last->end - $start);
             if (str_contains($slice, "\n")) {
-                $slice = $this->multiline($slice, $before);
+                $leaf = $host->readonly();
+                $slice = $leaf === null ? null : $normalize($source, $leaf);
                 if ($slice === null) {
                     continue;
                 }
             }
-            $out .= substr($written, $cursor, $left - $cursor) . $slice;
-            $previous = $end;
-            $cursor = $right;
+            if (str_contains($slice, "\n")) {
+                $slice = $this->trimComments($slice, $before);
+            }
+            if ($last->kind === NodeType::Comment || $last->isBreak()) {
+                $slice = rtrim($slice, " \t");
+            }
+            $this->content[$path] = $slice;
         }
-
-        return $cursor === 0 ? null : $out . substr($written, $cursor);
     }
 
     /**
-     * Leave multiline braced comments to block recovery, which rebuilds their container prefixes.
-     * A trailing backslash inside a line comment never escapes the following blank.
+     * A line comment's final backslash cannot escape a trailing blank.
      *
      * @param string $slice
      * @param non-empty-list<\MarkupCarve\Carve\Writer\Check\Node> $nodes
      */
-    private function multiline(string $slice, array $nodes): ?string
+    private function trimComments(string $slice, array $nodes): string
     {
         $lines = explode("\n", $slice);
-        $pending = $nodes;
-        while (($node = array_pop($pending)) !== null) {
-            if ($node->kind === NodeType::Comment) {
-                if (str_contains($node->value ?? '', "\n")) {
-                    return null;
-                }
+        foreach ($nodes as $node) {
+            if ($node->kind === NodeType::Comment && $node->string('form') === 'line') {
                 $index = $node->line - $nodes[0]->line;
-                if ($node->string('form') === 'line' && isset($lines[$index])) {
+                if (isset($lines[$index])) {
                     $lines[$index] = rtrim($lines[$index], " \t");
                 }
             }
-            array_push($pending, ...$node->children());
-        }
-
-        for ($i = 0, $last = count($lines) - 1; $i < $last; $i++) {
-            $lines[$i] = ($this->trimLine)($lines[$i]);
         }
 
         return implode("\n", $lines);
     }
 
     /**
-     * @return \Generator<int, array{Inlines, Inlines}>
+     * @return \Generator<string, array{\MarkupCarve\Carve\Writer\Check\Node, Inlines, list<\MarkupCarve\Carve\Writer\Check\Node>, Inlines}>
      */
-    private function pairs(Node $from, Node $to): Generator
+    private function pairs(Node $from, Node $to, Node $expected, string $path): Generator
     {
-        if ($from->kind !== $to->kind) {
+        if ($from->kind !== $expected->kind || $to->kind !== $expected->kind) {
             return;
         }
-        $lists = $this->slots->inlineLists($to);
-        foreach ($this->slots->inlineLists($from) as $index => $before) {
-            $after = $lists[$index] ?? [];
-            if ($from->kind === NodeType::CellParagraph && (!$this->oneRow($before) || !$this->oneRow($after))) {
+        $slots = new KindSlots();
+        $lists = $slots->inlineLists($to);
+        $wanted = $slots->inlineLists($expected);
+        foreach ($slots->inlineLists($from) as $index => $before) {
+            if ($before === [] || empty($wanted[$index])) {
                 continue;
             }
-            if ($before !== [] && $after !== [] && !$this->w->roundState()->groupEqual($before, $after)) {
-                yield [$before, $after];
+            if ($from->kind === NodeType::CellParagraph && !$this->oneRow($before)) {
+                continue;
             }
+            $key = $index === 0 && $from->hasSlot('title') ? '/title' : '/children';
+
+            yield $path . $key => [$from, $before, $lists[$index] ?? [], $wanted[$index]];
         }
-        if (!Compare::isInlineParent($from)) {
+        if (!Compare::isInlineParent($expected)) {
             $children = $to->children();
+            $targets = $expected->children();
             foreach ($from->children() as $index => $child) {
-                if (isset($children[$index])) {
-                    yield from $this->pairs($child, $children[$index]);
+                if (isset($children[$index], $targets[$index])) {
+                    yield from $this->pairs($child, $children[$index], $targets[$index], $path . '/children/' . $index);
                 }
             }
         }
-        $caption = $this->slots->caption($from);
-        $target = $this->slots->caption($to);
-        if ($caption !== null && $target !== null) {
-            yield from $this->pairs($caption, $target);
+        $caption = $slots->caption($from);
+        $read = $slots->caption($to);
+        $target = $slots->caption($expected);
+        if ($caption !== null && $read !== null && $target !== null) {
+            yield from $this->pairs($caption, $read, $target, $path . '/caption');
         }
     }
 

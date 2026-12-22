@@ -15,6 +15,7 @@ use MarkupCarve\Carve\Diagnostics\Severity;
 use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Layout\LayoutNode;
+use MarkupCarve\Carve\Writer\Check\AuthoredSlots;
 
 /**
  * What one run of the writer holds: the lines written so far, the pending marker lead of the next line (C2-W-027), the
@@ -24,6 +25,8 @@ use MarkupCarve\Carve\Layout\LayoutNode;
  */
 final class State
 {
+    public ?AuthoredSlots $authoredSlots = null;
+
     public TextWriteContext $text;
 
     public CompareSession $compare;

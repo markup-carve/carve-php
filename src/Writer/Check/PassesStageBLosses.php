@@ -17,6 +17,33 @@ use MarkupCarve\Carve\Generated\WriterPositions as Position;
 trait PassesStageBLosses
 {
     /**
+     * Emit borrowed inlines through their original hosts, including table alignment and sibling lint rounds.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param bool $first
+     * @param \MarkupCarve\Carve\Writer\Check\AuthoredSlots $slots
+     *
+     * @return list<string>|null
+     */
+    public function recoveredLines(array $group, bool $first, AuthoredSlots $slots): ?array
+    {
+        $saved = $this->save();
+        $this->w->authoredSlots = $slots;
+        try {
+            $this->rewrite($group);
+            if (!$this->stageBReadsBack($group, $first) || $this->w->exhausted()) {
+                return null;
+            }
+            $this->finishStageBLint($group, $first);
+
+            return $this->w->exhausted() ? null : $this->w->lines;
+        } finally {
+            $this->w->authoredSlots = null;
+            $this->restore($saved);
+        }
+    }
+
+    /**
      * Uses the final parse to report every inline sibling that collapsed into text.
      *
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group

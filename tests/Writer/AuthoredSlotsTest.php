@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MarkupCarve\Carve\Test\Writer;
 
+use MarkupCarve\Carve\Ast\Node\Admonition;
+use MarkupCarve\Carve\Ast\Node\Paragraph;
+use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Carve;
 use MarkupCarve\Carve\Test\Support\Opts;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -37,6 +40,9 @@ final class AuthoredSlotsTest extends TestCase
             'multiline emphasis' => ["|a|\n^ \\----> *foo\n  | abc*\n", "| a |\n^ \\----> *foo\n  | abc*\n"],
             'comment before a break' => ["|a|\n^ \\----> %% x\\   \n  b\n", "| a |\n^ \\----> %% x\\\n  b\n"],
             'soft break' => ["|a|\n^ \\---->  \n  x\n", "| a |\n^ \\---->\n  x\n"],
+            'lint sibling' => ["::: warning \"\\---->\"\na <i> b\n:::\n", "::: warning \"\\---->\"\na \\<i> b\n:::\n"],
+            'final comment' => ["| \\----> |\n^ \\----> %% hi \t \n", "| \\----> |\n^ \\----> %% hi\n"],
+            'indent' => ["| \\----> |\n^ \\---->\n     x\n", "| \\----> |\n^ \\---->\n  x\n"],
             'many lines' => [$wide, str_replace('|a|', '| a |', $wide)],
         ];
     }
@@ -51,5 +57,23 @@ final class AuthoredSlotsTest extends TestCase
             $this->assertSame($expected, $result->source);
             $this->assertSame($expected, Carve::format($expected, $options));
         }
+    }
+
+    public function testEditedBody(): void
+    {
+        $source = "::: warning \"\\---->\"\nold\n:::\n";
+        $parsed = Carve::parseWithLayout($source);
+        $host = $parsed->tree->children[0];
+        $this->assertInstanceOf(Admonition::class, $host);
+        $tree = $parsed->tree->withChildren([$host->withChildren([new Paragraph([new Text('new')])])]);
+        $result = Carve::writeWithDiagnostics($tree, layout: $parsed->layout);
+        $this->assertSame([], $result->diagnostics);
+        $this->assertSame(str_replace('old', 'new', $source), $result->source);
+    }
+
+    public function testAlignedTable(): void
+    {
+        $source = "| \\----> |\n| abcdef |\n";
+        $this->assertSame($source, Carve::format($source, Opts::of(['alignTables' => true])));
     }
 }

@@ -86,6 +86,9 @@ trait InlineRules1
      */
     public function content(array $nodes, string $path, Context $c, int $next): string
     {
+        if (isset($this->w->authoredSlots->content[$path])) {
+            return $this->w->authoredSlots->content[$path];
+        }
         // C2-W-088: with a sidecar source the repair stops for the authored-block fallback; without one the node is lost.
         foreach ((new CodeAcrossCloser($this->read, $this->w->sourceMatchesTree))->lost($nodes) as $k) {
             if ($this->w->authoredSource) {

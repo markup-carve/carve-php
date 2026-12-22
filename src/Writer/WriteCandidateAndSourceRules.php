@@ -28,6 +28,7 @@ use MarkupCarve\Carve\Generated\Tables;
 use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\Check\AuthoredSlots;
 
 /**
  * @phpstan-import-type GroupRange from \MarkupCarve\Carve\Writer\WriteSession
@@ -506,7 +507,7 @@ trait WriteCandidateAndSourceRules
         $w->plan = $this->planFrom($options);
         $w->planMode = $this->planModeFrom($options, $w->plan);
         $w->planEscapes = $this->plannedEscapesFrom($options);
-        $w->checkForms = $this->checkFormsFrom($options);
+        $this->applyGroupOptions($w, $options);
         $w->caseEightLinks = array_fill_keys(array_filter(
             is_array($options['__caseEight'] ?? null) ? $options['__caseEight'] : [],
             is_string(...),
@@ -650,12 +651,13 @@ trait WriteCandidateAndSourceRules
     }
 
     /**
-     * @param array<string, DecodedValue> $options
-     *
-     * @return array<string, bool>
+     * @param \MarkupCarve\Carve\Writer\State $w
+     * @param array<string, DecodedValue|\MarkupCarve\Carve\Writer\Check\AuthoredSlots> $options
      */
-    private function checkFormsFrom(array $options): array
+    private function applyGroupOptions(State $w, array $options): void
     {
+        $slots = $options['__authoredSlots'] ?? null;
+        $w->authoredSlots = $slots instanceof AuthoredSlots ? $slots : null;
         $forms = [];
         foreach (is_array($options['__checkForms'] ?? null) ? $options['__checkForms'] : [] as $path => $form) {
             if (is_string($path) && is_bool($form)) {
@@ -663,7 +665,7 @@ trait WriteCandidateAndSourceRules
             }
         }
 
-        return $forms;
+        $w->checkForms = $forms;
     }
 
     /**
