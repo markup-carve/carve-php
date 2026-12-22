@@ -80,6 +80,26 @@ final class BlankCrLinesTest extends TestCase
                 "= \\---->\r\n",
                 ['/children/0/children/2/value'],
             ],
+            'authored arrow behind a block opener' => [
+                "\r\r\n> \\---->\n> b",
+                "\r\n\\> \\---->\n> b\n",
+                [$first],
+            ],
+            'collapsed reference behind a block opener' => [
+                "\r\r\n- ^ ^[\\][^[{,]][]\n- b",
+                "\r\n\\- ^ ^[\\][^[{,]][]\n\\- b\n",
+                [$first],
+            ],
+            'collapsed reference above an arrow before a CR' => [
+                "\r\r\n+ ^ ^[\\][^[{,]][]\n\\---->\r",
+                "\r\n+ ^ ^[\\][^[{,]][]\n\\---->\r\n",
+                [$first, '/children/0/children/7/value'],
+            ],
+            'tag behind an ordered marker' => [
+                "\r\r\n1. \\{#a}*x*\n1. b",
+                "\r\n1\\. \\{#a}*x*\n1\\. b\n",
+                [$first],
+            ],
             'tag behind a later CR' => [
                 "\r\r\na\r\r\n\\{#a}*x*\nb",
                 "\r\na\r\n\\{#a}*x*\nb\n",

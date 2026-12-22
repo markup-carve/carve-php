@@ -731,7 +731,9 @@ trait WriteUnspelledGroupChecks
         }
         $fresh = $this->noteRetry ? clone $w : $w;
         $w->passes()->writeGroup($document, $group, $lead);
+        $typed = null;
         if ($recoverGroups) {
+            $typed = $this->authoredLines($authored, $span);
             [$authored, $span] = (new BlankCrLines())->dropFrom($authored, $span);
         }
         $lines = $this->deferredKindRescue($w, $group, $lead, $authored, $span);
@@ -746,7 +748,7 @@ trait WriteUnspelledGroupChecks
             $w->lossLog = [];
             $w->lost = [];
         } elseif ($recoverGroups) {
-            $this->keepLocalGroup($w, $group, $index, $lead);
+            $this->keepLocalGroup($w, $group, $index, $lead, $typed);
         }
         $memo->record($key, $w, $chars, $rewritten);
 

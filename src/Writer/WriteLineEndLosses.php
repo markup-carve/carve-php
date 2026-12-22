@@ -9,6 +9,7 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Writer\Check\BlankCrLines;
 use MarkupCarve\Carve\Writer\Check\Compare;
 use MarkupCarve\Carve\Writer\Check\WriterState;
@@ -93,14 +94,17 @@ trait WriteLineEndLosses
 
     /**
      * C2-W-117: the rounds changed more of the group than the CRs at its line ends. The group takes its lines from its
-     * local write where that changes nothing else; the values of the CRs are reported there.
+     * local write, or else from its authored source, where that changes nothing else; the values of the CRs are reported
+     * there. Both spell a line below such a CR as a later line of its paragraph, so it takes its opener escape from the
+     * rounds (C2-W-092).
      *
      * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
      * @param int $first The index of the group's first block.
      * @param bool $lead
+     * @param string|null $authored
      */
-    private function keepLocalGroup(WriterState $w, array $group, int $first, bool $lead): void
+    private function keepLocalGroup(WriterState $w, array $group, int $first, bool $lead, ?string $authored): void
     {
         if (!(new BlankCrLines())->written($w)) {
             return;
@@ -109,13 +113,57 @@ trait WriteLineEndLosses
         if ($this->losesOnlyLineEnds($w, $group, $before . implode("\n", $w->lines) . "\n")) {
             return;
         }
-        $text = $this->localGroupText($first, $first + count($group) - 1);
-        if ($text === null || !$this->losesOnlyLineEnds($w, $group, $before . $text . "\n")) {
-            return;
+        $local = $this->localGroupText($first, $first + count($group) - 1);
+        $candidates = [
+            $local, $this->withOpenerEscapes($local, $w->lines), $authored, $this->withOpenerEscapes($authored, $w->lines),
+        ];
+        foreach (array_unique($candidates) as $text) {
+            if ($text !== null && $this->losesOnlyLineEnds($w, $group, $before . $text . "\n")) {
+                $w->lines = explode("\n", $text);
+                $w->lossLog = [];
+                $w->lost = [];
+
+                return;
+            }
         }
-        $w->lines = explode("\n", $text);
-        $w->lossLog = [];
-        $w->lost = [];
+    }
+
+    /**
+     * The authored source at `$span`, with bare line feeds.
+     *
+     * @param string|null $source
+     * @param array{int|null, int|null} $span
+     */
+    private function authoredLines(?string $source, array $span): ?string
+    {
+        [$start, $end] = $span;
+        if ($source === null || $start === null || $end === null || $start < 0 || $end <= $start) {
+            return null;
+        }
+
+        return rtrim(str_replace("\r\n", "\n", substr($source, $start, $end - $start)), "\n");
+    }
+
+    /**
+     * The lines of `$text`, each with the first backslash of the same line in `$written` where only that one differs.
+     *
+     * @param string|null $text
+     * @param list<string> $written
+     */
+    private function withOpenerEscapes(?string $text, array $written): ?string
+    {
+        $lines = $text === null ? [] : explode("\n", $text);
+        if (count($lines) !== count($written)) {
+            return null;
+        }
+        foreach ($lines as $at => $line) {
+            $same = strspn($line ^ $written[$at], "\0");
+            if (($written[$at][$same] ?? '') === Atom::ESCAPE) {
+                $lines[$at] = substr_replace($line, Atom::ESCAPE, $same, 0);
+            }
+        }
+
+        return implode("\n", $lines);
     }
 
     /**
