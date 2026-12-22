@@ -8,6 +8,9 @@ use MarkupCarve\Carve\Ast\Node as AstNode;
 use MarkupCarve\Carve\Ast\Node\Document;
 use MarkupCarve\Carve\Ast\Node\Text as ReadonlyText;
 use MarkupCarve\Carve\Ast\Value\Position;
+use MarkupCarve\Carve\AttributeMemo;
+use MarkupCarve\Carve\AttributeParser;
+use MarkupCarve\Carve\Attrs;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
 use MarkupCarve\Carve\Lint\Linter;
 use MarkupCarve\Carve\Lint\RegexDialect;
@@ -256,6 +259,7 @@ final class TextLintEscapes
         $places = [];
         // Pair and caret escapes can change the next set of text findings, or make its readback fail. A run of
         // simple tags does not depend on them, so it is still batched next to pair requests (carve-php#7563).
+        $batch = $batch && !$this->shieldsSyntax($source);
         $tagRuns = $asked !== [];
         $batchText = $batch && (!$tagRuns || (str_contains($source, '<') && !$this->competingMarks($source)));
         $masked = $batchText && str_contains($source, '<') ? '' : null;
@@ -304,7 +308,9 @@ final class TextLintEscapes
         foreach ($asked as $escape) {
             $seen[spl_object_id($escape->node)][$escape->at] = true;
         }
-        $places = $this->independentPrefix($source, $places, $asked === []);
+        if ($visible !== null) {
+            $places = $this->independentPrefix($source, $places, $asked === []);
+        }
         // Next to pair requests a round only counts as batched once its tag run grew.
         $this->batched = $this->batched || ($visible !== null && !$tagRuns);
         $direct = new LintTextRanges();
@@ -525,6 +531,47 @@ final class TextLintEscapes
         }
 
         return $places;
+    }
+
+    /**
+     * The first escape in a literal attribute can expose a link or either end of a span.
+     * Check that round before another escape can hide the new construct (C2-W-146).
+     */
+    private function shieldsSyntax(string $source): bool
+    {
+        $at = strpos($source, '{');
+        if ($at === false) {
+            return false;
+        }
+        $memo = new AttributeMemo();
+        $limit = strlen($source);
+        while ($at !== false) {
+            $end = AttributeParser::read($source, $at, $limit, new Attrs(), memo: $memo);
+            if ($end > $at && $this->unquotedMarks($source, $at + 1, $end - 1)) {
+                return true;
+            }
+            $at = strpos($source, '{', max($end, $at + 1));
+        }
+
+        return false;
+    }
+
+    private function unquotedMarks(string $source, int $at, int $end): bool
+    {
+        while ($at < $end) {
+            $at += strcspn($source, "'\"<{*/_~", $at, $end - $at);
+            if ($at === $end) {
+                return false;
+            }
+            if ($source[$at] !== '"' && $source[$at] !== "'") {
+                return true;
+            }
+            // The attribute parser already validated this quoted value.
+            $value = '';
+            $at = AttributeParser::quoted($source, $at, $end, $value);
+        }
+
+        return false;
     }
 
     /**
