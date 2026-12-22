@@ -40,7 +40,10 @@ trait WriteLossAndStandaloneChecks
             $trimmed = $this->text->trimmedTrees->of($tree, $this->tableFormats($layout, $options), $removed);
             $layout = LineEndBlanks::remapLayout($layout, $removed);
             $losses = [];
+            $previous = $this->authoredGroupForm;
             [$candidate, , $refused] = $this->passesRepair($trimmed, $layout, $options, $losses, recoverGroups: true);
+            // The candidate holds the authored groups already, and a form without losses would hide those of the CRs.
+            $this->authoredGroupForm = $previous;
             if (!$refused) {
                 return $this->lineEndLosses($tree, $local, new WriteResult($candidate, $this->lossDiagnostics($losses, $removed)));
             }

@@ -9,6 +9,9 @@ use MarkupCarve\Carve\Ast\Node\Paragraph;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Diagnostics\DiagnosticCode;
+use MarkupCarve\Carve\Writer\Check\BlankCrLines;
+use MarkupCarve\Carve\Writer\Check\Compare;
+use MarkupCarve\Carve\Writer\Check\WriterState;
 
 /**
  * @internal
@@ -86,6 +89,79 @@ trait WriteLineEndLosses
         }
 
         return new WriteResult($rounds->source, EntryOrder::sort($tree, $merged));
+    }
+
+    /**
+     * C2-W-117: the rounds changed more of the group than the CRs at its line ends. The group takes its lines from its
+     * local write where that changes nothing else; the values of the CRs are reported there.
+     *
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param int $first The index of the group's first block.
+     * @param bool $lead
+     */
+    private function keepLocalGroup(WriterState $w, array $group, int $first, bool $lead): void
+    {
+        if (!(new BlankCrLines())->written($w)) {
+            return;
+        }
+        $before = $lead && !$w->blankFirst ? '' : "\n";
+        if ($this->losesOnlyLineEnds($w, $group, $before . implode("\n", $w->lines) . "\n")) {
+            return;
+        }
+        $text = $this->localGroupText($first, $first + count($group) - 1);
+        if ($text === null || !$this->losesOnlyLineEnds($w, $group, $before . $text . "\n")) {
+            return;
+        }
+        $w->lines = explode("\n", $text);
+        $w->lossLog = [];
+        $w->lost = [];
+    }
+
+    /**
+     * @param \MarkupCarve\Carve\Writer\Check\WriterState $w
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $group
+     * @param string $source
+     */
+    private function losesOnlyLineEnds(WriterState $w, array $group, string $source): bool
+    {
+        $read = Compare::parseChunk($w, $source)->children();
+        if (count($read) !== count($group)) {
+            return false;
+        }
+        $lines = new BlankCrLines();
+        foreach ($group as $at => $block) {
+            if (!$lines->readBack($w, $block, $read[$at])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The local write of the blocks `$first` to `$last`, null where its ranges do not start and end with them.
+     */
+    private function localGroupText(int $first, int $last): ?string
+    {
+        [$source, $ranges] = $this->localRanges ?? ['', null];
+        $ranges ??= [];
+        [$low, $high] = [0, count($ranges)];
+        while ($low < $high) {
+            $middle = intdiv($low + $high, 2);
+            if ($ranges[$middle][0] < $first) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+        for ($at = $low; isset($ranges[$at]) && $ranges[$at][1] <= $last; $at++) {
+            if ($ranges[$low][0] === $first && $ranges[$at][1] === $last) {
+                return substr($source, $ranges[$low][2], $ranges[$at][3] - $ranges[$low][2]);
+            }
+        }
+
+        return null;
     }
 
     private function vanishingParagraph(Node $node): bool

@@ -12,6 +12,7 @@ use MarkupCarve\Carve\Inline\Content;
 use MarkupCarve\Carve\Inline\InlineBuilder;
 use MarkupCarve\Carve\Inline\InlineContext;
 use MarkupCarve\Carve\Inline\Scanner;
+use MarkupCarve\Carve\Utf8;
 
 /**
  * C2-W-097: spell image alternative text without letting its brackets or raw openers close the image early.
@@ -135,7 +136,8 @@ final class AltSource
     {
         $context = new InlineContext();
         $context->linkKeys[$key] = true;
-        $source = '!' . $raw;
+        // C2-B-218: the record keeps the source bytes, and the node holds their repaired values.
+        $source = '!' . Utf8::repairIfNeeded($raw);
         $read = (new Scanner(new Content($source, [0, strlen($source)]), $context, 0))->scan();
         $image = $read[0][1] ?? null;
 

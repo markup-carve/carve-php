@@ -10,6 +10,7 @@ use MarkupCarve\Carve\Ast\NodeType;
 use MarkupCarve\Carve\Layout\Layout;
 use MarkupCarve\Carve\Writer\Check\AffectedLeaves;
 use MarkupCarve\Carve\Writer\Check\AuthoredSlots;
+use MarkupCarve\Carve\Writer\Check\BlankCrLines;
 use MarkupCarve\Carve\Writer\Check\Compare;
 use MarkupCarve\Carve\Writer\Check\WriterState;
 
@@ -537,7 +538,7 @@ trait WriteLocalAndUnspelledRepair
                 return $lines;
             }
         }
-        if ($slotsOnly) {
+        if ($slotsOnly || (new BlankCrLines())->written($w)) {
             return null;
         }
         $written = $this->authoredLeafLines($w, $text) ?? $w->lines;

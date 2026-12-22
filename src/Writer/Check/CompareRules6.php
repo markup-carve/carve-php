@@ -83,6 +83,30 @@ trait CompareRules6
     }
 
     /**
+     * C2-W-016, C2-W-117: a first line of one CR reads as a blank line above the paragraph, so the paragraph starts at
+     * the next line. Only the value of that CR is lost.
+     *
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
+     * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
+     * @param \MarkupCarve\Carve\Writer\Check\Cursor $at
+     * @param \MarkupCarve\Carve\Writer\Check\Node $owner
+     */
+    private function stepOverBlankLines(array $es, array $as, Cursor $at, Node $owner): void
+    {
+        if (
+            $owner->kind !== NodeType::Paragraph || $owner->field('attrs') !== null || $owner->field('lang') !== null
+            || str_starts_with($as[0]->value ?? '', "\r")
+        ) {
+            return;
+        }
+        for ($left = (new BlankCrLines())->count($es); $left > 0; $left--) {
+            $this->c->losses[] = [$es[$at->i], 'value'];
+            $at->i += 2;
+            $at->skippedBreaks++;
+        }
+    }
+
+    /**
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $es
      * @param list<\MarkupCarve\Carve\Writer\Check\Node> $as
      * @param \MarkupCarve\Carve\Writer\Check\Node $owner
@@ -93,6 +117,7 @@ trait CompareRules6
         if ($this->c->boxed !== null && ($es[0] ?? null) === $this->c->boxed) {
             self::stepOverBox($es, $at);
         }
+        $this->stepOverBlankLines($es, $as, $at, $owner);
         $esCount = count($es);
         while ($at->i < $esCount) {
             self::setAnchor($es, $as, $at);

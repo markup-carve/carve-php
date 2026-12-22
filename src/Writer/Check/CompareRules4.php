@@ -182,7 +182,10 @@ trait CompareRules4
      */
     public static function writerEqual(WriterState $w, Node $expected, Node $actual): bool
     {
-        if (self::treesEqual($expected, $actual) || self::sourceCoreEquivalent($expected, $actual)) {
+        if (
+            self::treesEqual($expected, $actual) || self::sourceCoreEquivalent($expected, $actual)
+            || (new BlankCrLines())->readBack($w, $expected, $actual)
+        ) {
             return true;
         }
         // The array copy of a long group is large, so it is only built where standard data can make a difference.
@@ -586,6 +589,7 @@ trait CompareRules4
             }
             $this->c->parsed = $as;
             $this->c->parsedAt = $at->j;
+            $this->c->parsedOffset = $at->aj;
 
             return $this->c->stageB ? $this->mismatchedStageB($e, $es, $as, $at) : $this->mismatchedNode($e, $es, $as, $at);
         }

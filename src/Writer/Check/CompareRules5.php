@@ -450,7 +450,7 @@ trait CompareRules5
         $first = $as[0]->line ?? null;
         $actual = $as[$j]->line;
         // The line is read from the written spelling: the positions of the tree are those of its source.
-        if ($first === null || $actual === null || $actual - $first !== $this->writtenBreaks($es, $i)) {
+        if ($first === null || $actual === null || $actual - $first !== $this->writtenBreaks($es, $i) - $at->skippedBreaks) {
             return false;
         }
         if ($this->c->changes() === 0) {

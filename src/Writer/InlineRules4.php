@@ -17,6 +17,7 @@ use MarkupCarve\Carve\Ast\Node\Symbol;
 use MarkupCarve\Carve\Ast\Node\Tag;
 use MarkupCarve\Carve\Ast\Node\Text;
 use MarkupCarve\Carve\Ast\NodeType;
+use MarkupCarve\Carve\Generated\WriterDelimiters as Marks;
 use MarkupCarve\Carve\Generated\WriterInline as Atom;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
@@ -180,6 +181,9 @@ trait InlineRules4
         if ($type === NodeType::Ruby) {
             return $this->firstRuby($node, $c);
         }
+        if ($type === NodeType::SmallCaps) {
+            return $this->firstSmallCaps($node, $c);
+        }
         $text = match ($type) {
             NodeType::Text => $this->read->value($node),
             NodeType::SmartPunctuation => ($this->read->str($node, 'source')),
@@ -215,6 +219,22 @@ trait InlineRules4
         }
 
         return -1;
+    }
+
+    /**
+     * C2-A-175: the writer writes only the content of small caps, so that content is the right neighbor (C2-W-097).
+     */
+    private function firstSmallCaps(Node $node, Context $c): int
+    {
+        foreach ($this->read->childList($node) as $child) {
+            $first = $this->first($child, $c);
+            if ($first >= 0) {
+                // The reader takes a CR at the line end, and the backslash would then stand before the line feed.
+                return $first === ord("\r") ? ord(Marks::LBRACE) : $first;
+            }
+        }
+
+        return ord(Marks::LBRACE);
     }
 
     /**

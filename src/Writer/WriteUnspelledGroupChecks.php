@@ -16,6 +16,7 @@ use MarkupCarve\Carve\Generated\WriterBlocks as Shape;
 use MarkupCarve\Carve\Generated\WriterPositions as Position;
 use MarkupCarve\Carve\Inline\Chars;
 use MarkupCarve\Carve\Layout\Layout;
+use MarkupCarve\Carve\Writer\Check\BlankCrLines;
 use MarkupCarve\Carve\Writer\Check\Counter;
 use MarkupCarve\Carve\Writer\Check\GroupPassMemo;
 use MarkupCarve\Carve\Writer\Check\Node as CheckNode;
@@ -730,6 +731,9 @@ trait WriteUnspelledGroupChecks
         }
         $fresh = $this->noteRetry ? clone $w : $w;
         $w->passes()->writeGroup($document, $group, $lead);
+        if ($recoverGroups) {
+            [$authored, $span] = (new BlankCrLines())->dropFrom($authored, $span);
+        }
         $lines = $this->deferredKindRescue($w, $group, $lead, $authored, $span);
         if ($this->noteRetry && $lines === null && $w->lost !== [] && !$w->refused() && !$w->exhausted()) {
             $spent = max($w->shared->chars - $chars, $w->shared->rewritten - $rewritten);
@@ -741,6 +745,8 @@ trait WriteUnspelledGroupChecks
             $w->lines = $lines;
             $w->lossLog = [];
             $w->lost = [];
+        } elseif ($recoverGroups) {
+            $this->keepLocalGroup($w, $group, $index, $lead);
         }
         $memo->record($key, $w, $chars, $rewritten);
 

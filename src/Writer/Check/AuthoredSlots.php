@@ -49,6 +49,9 @@ final class AuthoredSlots
         $to = Compare::parseChunk($w, implode("\n", $w->lines) . "\n");
         $expected = Node::of(NodeType::Document, $group);
         foreach ($this->pairs($from, $to, $expected, '') as $path => [$host, $before, $after, $wanted]) {
+            // `$source` holds no CR-only first line, but the write still spells it.
+            $blank = $host->kind === NodeType::Paragraph ? (new BlankCrLines())->count($wanted) : 0;
+            $wanted = array_slice($wanted, 2 * $blank);
             if ($w->roundState()->groupEqual($wanted, $after) || !$w->roundState()->groupEqual($wanted, $before)) {
                 continue;
             }
@@ -61,7 +64,7 @@ final class AuthoredSlots
             if (str_contains($slice, "\n")) {
                 // The indentation inside a braced comment is its content, not a prefix of the paragraph.
                 if ($host->kind === NodeType::Paragraph && !$this->holdsMultilineComment($before)) {
-                    $this->authoredLines[$path] = explode("\n", $slice);
+                    $this->authoredLines[$path] = [...array_fill(0, $blank, ''), ...explode("\n", $slice)];
                 }
                 $leaf = $host->readonly();
                 $slice = $leaf === null ? null : $normalize($source, $leaf);
@@ -69,7 +72,7 @@ final class AuthoredSlots
                     continue;
                 }
             }
-            $this->content[$path] = $this->terminal($this->trimComments($slice, $before), $last, $host, $path);
+            $this->content[$path] = str_repeat("\r\n", $blank) . $this->terminal($this->trimComments($slice, $before), $last, $host, $path);
         }
     }
 
